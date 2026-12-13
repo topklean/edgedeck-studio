@@ -1,0 +1,8 @@
+digraph architecture {
+rankdir=TB;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="v0.5.15 — routage par instance de widget";
+r[label="AudioRoutingService\nAffectation par wid",fillcolor="#e7f0ff",color="#6489cf"]; a[label="Twitch Favoris — widget A\nAudioOutput indépendant",fillcolor="#f1e8ff",color="#9146ff"];b[label="Vidéo 1 — widget B\nAudioOutput indépendant"];c[label="Vidéo 2 — widget C\nAudioOutput indépendant"];m[label="medias",fillcolor="#e6f4eb",color="#269d73"];music[label="music",fillcolor="#e6f4eb",color="#269d73"];br[label="browser",fillcolor="#e6f4eb",color="#269d73"];r->a;r->b;r->c;a->m;b->music;c->br;{rank=same;a;b;c;}{rank=same;m;music;br;}
+}

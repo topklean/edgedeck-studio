@@ -1,0 +1,137 @@
+# État de développement
+
+## Complément utilisateur 0.6.9 — réglages et gestion Studio (2026-12-13)
+
+- Base cumulative : 0.6.9-partielle-correctif-ui-specifications. Demande : régler la police, le classement et la présentation depuis Studio, gérer directement les favoris/groupes depuis Studio et agrandir la fenêtre d’organisation. Aucun lot 0.7.0.
+- Inspecteur `StudioFavoriteProperties` : taille de texte 12–32 px (défaut 14, décision de présentation), mode, tri, filtre, recherche, dépliage global ; édition via DashboardStore et `favoritePrefs` par wid. Les champs existants sont conservés, normalisation additive sans changement de schéma. Les lignes, titres et largeur des cellules s’adaptent.
+- Dans Pages et widgets, bouton Gérer les favoris Twitch (aussi depuis l’inspecteur), fenêtre d’édition du service partagé, sans navigation ni lecteur ni inscription au collecteur de profils ; chargement local explicite si nécessaire, aucun avatar distant propre à cette vue. Préférences du gestionnaire locales à sa session. Le canvas Studio demeure passif. Les actions d’organisation, import, ajout et retrait sont celles du widget existant.
+- Dimensions choisies : panneau de consultation jusqu’à 720 px, organisation jusqu’à 960 px et hauteur disponible moins 32 px ; contrôles 56 px, texte 18 px, titre 24 px, marges 16 px. Fenêtre de gestion Studio jusqu’à 1150 px et hauteur disponible moins 32 px. Dimensions logiques, bornées, à vérifier sur la cible ; boutons jumelés de réorganisation et de création/renommage.
+- Gate préalable sur base : 77 (hors interface PASS, Qt/Quickshell SKIP). Tests ciblés Twitch, Studio et Design PASS ; gate final 77, hors interface PASS (159 Python, 51 suites JavaScript, Bash/AST/JSON/149 SVG). Lint Qt SKIP (qmllint absent), composants/INI SKIP (qmltestrunner absent), smoke SKIP (quickshell/sway/swaymsg absents, aucune nouvelle dérogation). Nouveau cas Qt StudioFavoritePropertiesRuntime et test de gestion sans collecte dans TwitchFavoritesWidgetRuntime non exécutés. Rendu, interactions et persistance réels restent à qualifier.
+- Référentiel fonctionnel, QA, roadmap et contextes mis à jour. VERSION reste 0.6.8. Retour arrière : reprendre l’archive entrante ; aucun changement backend/favoris ou migration. Les nouveaux paramètres de police peuvent être ignorés par l’ancienne version.
+
+## Référentiel fonctionnel (2026-12-13)
+
+- Documentation uniquement : `docs/FUNCTIONALITIES.md` centralise les comportements, paramètres, limites, états et scénarios de recette du socle 0.6.8 et du candidat 0.6.9 corrigé. Catalogue extrait du code courant (118 types, 94 métriques). Règle de maintenance ajoutée à AGENTS.md ; README et PROJECT_CONTEXT référencent le document.
+- Aucun changement applicatif, ni nouvelle qualification, ni développement 0.7.0. VERSION reste 0.6.8 ; les résultats QA ci-dessous restent ceux de la livraison UI, non réexécutés pour la documentation. Contrôles de livraison documentaire : cohérence du catalogue, liens relatifs, comparaison des fichiers à la base entrante et intégrité ZIP.
+
+## Correctif visuel v0.6.9 — menu des favoris (2026-12-13)
+
+- Retour utilisateur sur capture : panneau blanc Qt natif, contrôles trop petits. Correctif limité à `widgets/TwitchFavoritesWidget.qml` et tests/docs. Réutilisation de `Twitch.DeckButton`, `Design.EdgeButtonFace`, des tokens et des rôles du thème effectif ; champs, listes déroulantes (y compris les options), fonds, boutons, en-têtes de groupes, confirmations et profil minimal harmonisés. Pas de palette concurrente ni modification du lecteur historique.
+- Panneau de filtres/édition centré dans l’overlay de la fenêtre, largeur cible 560 px logiques, bornée par les dimensions disponibles avec 12 px de marge ; champs et options 48 px, texte 16 px, titre 20 px, espacements 8 à 12 px. Contenu défilant indépendant du bouton Fermer ; fermeture des sous-menus avec le panneau. Le choix de 560/48/16 est une décision de présentation, à confirmer sur le poste réel. Pas de changement des opérations, données, préférences, tris, services, OAuth ou schéma. Les boutons d’en-tête de groupe restent compacts (40 px, ligne 44 px).
+- Régression statique intégrée à `test_twitch_favorites_widget.js` et nouveau cas Qt `test_themed_settings_geometry` (petit widget, thème Nord puis Arctic Light, dimensions, couleurs, sélection, scroll, fermeture). Ce cas Qt est **non exécuté** ici.
+- Tests ciblés Twitch et design PASS, gate final sur sources corrigées : hors interface PASS (159 Python, 51 suites JS, Bash/AST/JSON/149 SVG), Qt lint SKIP, composants/INI SKIP, smoke SKIP (outils absents), code 77. Aucun PASS runtime revendiqué. La dérogation alpha.1 ne vaut pas pour 0.6.9. VERSION reste 0.6.8. Voir recette visuelle dans docs/QA.md. Retour arrière : reprendre l’archive 0.6.9-partielle précédente, sans migration ni changement des données. Aucun travail 0.7.0.
+
+## Reprise v0.6.9 — organisation des favoris (partielle, 2026-12-13)
+
+- Base cumulative : 0.6.8-partielle, qualification globale déclarée OK par l'utilisateur et accord de passage à 0.6.9. VERSION porté à 0.6.8 (dernière référence acceptée). Aucun résultat détaillé Qt/smoke communiqué pour 0.6.8 ; ne pas inventer de PASS individuels. La dérogation smoke alpha.1 ne vaut pas pour 0.6.9.
+- Backend : création, renommage, réorganisation et suppression de groupes (Non classés protégé, transfert sans perte), déplacements individuels/multiples avec ordre relatif, retrait multiple avec exclusions, ajout local. Commandes JSON via worker existant, transaction unique sous verrou ; projection détaillée facultative côté Python, API legacy conservée. Import paginé inchangé hors projection détaillée. Aucun nouveau scope, collecteur ou lecteur ; schéma 1 conservé.
+- Widget dédié : édition intégrée via Éditer puis ⋯, sélection multiple, confirmation unique, recherche chaîne/groupe, filtres, tris, liste/grille, replis, profil hors ligne/inconnu sans lecture automatique, poignées de drag & drop en édition/tri manuel sans recherche. Réorganisation par boutons disponible aussi. Ordre strict en édition, direct prioritaire en consultation. Préférences JSON validées par DashboardStore et persistées par wid ; aperçu Studio passif. Les groupes et favoris restent globaux. Le lecteur historique et le chat ne changent pas.
+- Tests : cinq nouveaux cas Python, une suite JS (tri, filtres, ordre, grille, préférences indépendantes) et un nouveau cas Qt dans TwitchFavoritesWidgetRuntime. Le premier ciblé FAIL sur le garde syntaxique des ancres groupées QML ; correction puis ciblé PASS. Gate initié avant modifications, achevé pendant les travaux : 77 ; ce n’est pas une preuve de qualification intégrale de la base. Gate final sur sources modifiées et VERSION 0.6.8 : 77, hors interface PASS. Aucun refactoring des contrôleurs/lecteur existants. 
+
+| Contrôle | Résultat dans le conteneur |
+|---|---|
+| `scripts/test-module.sh twitch` (dernier passage) | PASS |
+| Suite `scripts/test.sh` incluse au gate final | PASS, 159 tests Python, 51 suites JavaScript, Bash, AST/JSON/149 SVG |
+| Gate final strict | SKIP (77) |
+| Lint QML Qt 6 | SKIP, qmllint absent |
+| Composants Qt / INI | SKIP, qmltestrunner absent |
+| Smoke Quickshell | SKIP, quickshell/sway/swaymsg absents ; pas de dérogation nouvelle |
+| Gestes drag & drop, rendu, persistance réelle, lecteur et import sur le nouveau lot | Non exécutés |
+
+- Clôture 0.6.9 non acquise : valider lint/composants/INI et recette réelle, notamment glisser-déposer tactile/souris, petites tailles, deux instances et redémarrage. Voir docs/QA.md. Pas de développement 0.7.0. Retour arrière : réutiliser archive 0.6.8 entrante et sauvegardes dashboard/favoris avant essai ; schéma 1 inchangé, ancienne interface ne restitue pas les nouveaux réglages de présentation. Aucun désabonnement Twitch ni changement système.
+
+## Reprise v0.6.8 — widget dédié (partielle, 2026-12-13)
+
+- Base : archive cumulative alpha.2, validée globalement par l'utilisateur le 2026-12-13 (import réel fonctionnel, puis « tout est validé, on peut passer à la version suivante » après recette de conservation de l'ordre et des favoris). Acceptation de la transition consignée ; `VERSION` porté à 0.6.8-alpha.2, dernière référence acceptée. Aucun détail chiffré Qt ni résultat individuel du smoke communiqué pour alpha.2 ; ne pas les déclarer PASS. La dérogation explicite alpha.1 ne vaut pas automatiquement pour les autres lots.
+- Widget `twitch_favorites` (« Favoris Twitch · liste ») ajouté au catalogue, redimensionnable, plusieurs instances possibles, aucune migration du schéma 1. `favorites` (lecteur + chat historique) reste unique et inchangé. Le nouveau widget est une liste de consultation (avatar, nom, direct/hors ligne/inconnu, catégorie et audience), alimentée par `TwitchFavoritesService` existant. Métadonnées issues de la réponse Helix streams déjà lue, sans requête ni worker supplémentaire ; source officielle https://dev.twitch.tv/docs/api/reference/streams. Les valeurs absentes/invalides ne sont pas inventées.
+- Seules les listes actives participent à l'activation du service commun ; destruction/désactivation les désinscrit. Studio présente le cache réel passivement, sans activation, requête d'avatar ou lecture. Les initiales remplacent les images dans l'aperçu. Le nouveau widget est exclu du tiroir pour éviter une activation implicite. Aucune refonte de contrôleur, aucune dépendance nouvelle.
+- Clic explicite sur un direct confirmé : le shell cible le lecteur historique existant, utilise son action `select` et navigue vers sa page ; si absent/occupé, message local et aucune création de lecteur. La navigation suit l'acceptation de la demande, pas la confirmation du flux ; si la transaction échoue, le lecteur historique ne démarre pas. Hors ligne/inconnu : pas de lecture. L'import, l'aperçu Studio et la simple consultation ne déclenchent pas de lecture ; la reprise historique du lecteur au démarrage reste inchangée.
+- Périmètre 0.6.9 non entamé : groupes, édition intégrée, recherche, tri configurable, glisser-déposer, grille et profil hors ligne. Les opérations d'import/ajout/retrait demeurent dans les réglages du lecteur existant.
+
+| Contrôle | Résultat dans le conteneur |
+|---|---|
+| Gate préalable (base entrante) | 77, hors interface PASS, Qt/Quickshell SKIP |
+| Tests ciblés Twitch et nouveaux tests JS/Python | PASS |
+| Suite hors interface incluse au gate final | PASS, 154 Python, 50 suites JS, Bash, AST/JSON/149 SVG |
+| Gate final strict | 77, SKIP Qt/Quickshell (outils absents) |
+| Lint, Qt Quick Test dont TwitchFavoritesWidgetRuntime, INI | SKIP, non exécutés |
+| Smoke Quickshell | SKIP, aucune dérogation nouvelle présumée |
+| Recette réelle widget/Studio/lecteur | Non exécutée |
+
+Suite autonome relancée après mise à jour de VERSION : PASS (0). Premier passage : FAIL sur deux assertions de taille de catalogue et le harnais booléen Studio ; corrigés pour tenir compte du nouveau type, puis tests relancés. Les tests statiques et simulés ne qualifient pas le rendu tactile ni le flux réel. La livraison reste partielle jusqu'aux validations du nouveau lot ; voir docs/QA.md. Retour arrière : réutiliser l'archive alpha.2 d'origine et la sauvegarde du dashboard (le nouveau type est inconnu de l'ancien catalogue) ; aucun changement du stockage favoris.
+
+
+## Historique alpha.2 — état à la livraison partielle (2026-12-13)
+
+- Base cumulative : v0.6.8-alpha.1 clôturée ; `VERSION` reste 0.6.8-alpha.1 tant que la qualification alpha.2 est incomplète. Aucun travail du lot 0.6.8 (widget dédié) ni ultérieur.
+- OAuth : ajout du scope `user:read:follows` à l'autorisation interactive du compte existant via Studio → Comptes ; scopes chat conservés, statut de permission affiché. Les anciens jetons chat restent utilisables. Aucune réautorisation automatique. Import refusé si compte non vérifié, différent, occupé ou scope absent.
+- Import manuel depuis les réglages Twitch existants ; worker d'état partagé, aucun nouveau collecteur ni lecture automatique. Pagination Helix (100/page), curseurs contrôlés, délai et nombre de pages bornés ; fusion après récupération complète seulement, sous verrou compte et transaction favoris. Déduplication par ID, préservation de l'ordre et des groupes, ajout dans Non classés, aucun retrait des non-suivis. Renommages par ID et sélection persistée réconciliés ; conflits rejetés atomiquement. Exclusions par ID, avec `excludedLogins` optionnel pour les identités non résolues ; ajout manuel levant l'exclusion, résolution opportuniste par le worker existant. Schéma 1 conservé. Les profils sont désormais demandés par lots de 100 au sein du worker existant. Les modifications d'import ne déclenchent pas le lecteur actif.
+- Gate préalable : code 77 ; suite hors interface PASS, lint/composants/smoke SKIP (outils absents). Le lot ajoute les commandes/permissions et l'UI minimale existante, sans refactoring structurel QML. Dérogation smoke de l'alpha.1 non étendue à alpha.2.
+
+| Contrôle | Résultat réel |
+|---|---|
+| `scripts/test-module.sh twitch` | PASS, runtime non couvert |
+| `scripts/test.sh` | PASS, 153 tests Python, 49 suites JS, Bash, AST/JSON/149 SVG |
+| `scripts/test-release.sh` final | SKIP (77), hors interface PASS, lint Qt SKIP, composants/INI SKIP, smoke Quickshell SKIP |
+| OAuth/import Twitch réel | Non exécuté, aucun compte ni jeton réel utilisé |
+
+- Critères alpha.2 : pagination, déduplication, préservation groupes/ordre, exclusions/réintégration et atomicité couverts par tests backend PASS ; synchronisation et absence de déclenchement lecteur couvertes par JS PASS ; tests QML modifiés à exécuter. Les tests de fusion simulent Helix et erreurs réseau/écriture. Qualification runtime et clôture non acquises. Voir la recette alpha.2 dans docs/QA.md.
+- Retour arrière : conserver une sauvegarde du fichier favoris et des réglages avant essai ; restaurer l'archive alpha.1 et, si nécessaire, la sauvegarde des favoris (la projection schema 1 reste lisible par alpha.1, mais les exclusions ajoutées ne sont pas garanties préservées lors d'écritures anciennes). Les imports sont exclusivement locaux ; aucun désabonnement Twitch. Ne pas restaurer un ancien jeton expiré ou révoqué. Aucun changement système.
+
+## Reprise alpha.1 — état courant (2026-12-13)
+
+- `VERSION` : **0.6.8-alpha.1**, référence stable précédente 0.6.7. Clôture technique alpha.1 sur validations cumulées (hors interface dans le conteneur, Qt sur le poste utilisateur), avec smoke Quickshell SKIP accepté. Recette réelle Twitch/Wayland non effectuée. Aucun lot alpha.2 commencé. Les entrées historiques ci-dessous décrivent leurs états successifs.
+- Dérogation utilisateur explicite : poursuivre sans Sway/swaymsg ni smoke Quickshell ; **smoke SKIP accepté**, jamais PASS. Les autres contrôles restent exigés. La validation préalable utilisateur (Qt 6.12.1, lint PASS, 63 PASS, 0 FAIL, 2 SKIP matériels audio, INI/composants PASS) concernait les sources antérieures, pas le nouveau QML. Gate préalable de cette reprise : hors interface PASS, lint/composants SKIP (outils absents), smoke SKIP accepté, code 77. Travaux réalisables poursuivis conformément à la demande ; aucune installation système.
+- Acquis backend conservés sans changement : transactions verrouillées, migration schemaVersion 1 idempotente et non destructive, projection CLI channels/selected, résolution opportuniste des IDs via le worker existant.
+- `TwitchFavoritesService` unique dans ShellRoot, transmis par WidgetHost à FavoritesPage ; `TwitchFavoritesState` porte la projection commune (liste, sélection persistée, profils, tri, état d'opération), deux workers existants mutualisés et un timer 60 s actif si au moins un widget Favoris est actif. Une seule transaction QML à la fois, publication après succès, aucune copie modifiable par widget, réponse profils obsolète écartée même si la liste revient à sa valeur précédente. Pas de nouveau collecteur ni d'appel Twitch supplémentaire.
+- `TwitchFavoritesController` conserve l'intention de lecture, la reprise et la préférence INI par wid. `playbackChannel` distinct de la sélection persistée : ajout/sélection explicite réussi déclenche uniquement le lecteur demandeur (geste historique), suppression/chargement/sélection distante ne modifient pas le lecteur actif, y compris si le dernier favori disparaît. Stop reste disponible ; qualité, retries, première image, pan, réception et envoi chat suivent le canal de lecture. En l'absence de canal de lecture, le chat utilise la sélection existante. Studio reste passif. La synchronisation instantanée concerne les instances QML d'un même shell ; le client HTTP historique conserve sa transaction sur disque, sans mécanisme de notification interprocessus ajouté.
+- Régressions JS : deux instances, partage du cache, sérialisation, suppression du dernier favori, sélection/add ciblés, persistance de la préférence de lecture, échec API, réponse périmée/ABA, destruction du demandeur, recréation, qualité et câblage chat/pan. Nouveau test `tests/qml/tst_TwitchFavoritesShared.qml` avec deux vrais contrôleurs QML et doubles de workers, inclus dans la suite composants déclarée PASS par l’utilisateur (pas de détail par test transmis).
+
+### Validations exécutées sur les nouvelles sources
+
+| Contrôle | Résultat réel |
+|---|---|
+| `scripts/test-module.sh twitch` | PASS (0), 89 tests Python ciblés et 24 suites JS, hors runtime |
+| `scripts/test.sh` | PASS (0), 140 tests Python, 49 suites JS, Bash, AST/JSON/SVG ; relance PASS après mise à jour de VERSION |
+| `scripts/test-release.sh` | SKIP (77), hors interface PASS, lint SKIP, composants/INI SKIP, smoke SKIP accepté |
+| Qt 6 lint / Qt Quick Test / persistance INI | Conteneur : SKIP (outils absents). Poste utilisateur, archive partielle-reprise : lint PASS, composants PASS, INI PASS (écriture sur disque), résultats communiqués le 2026-12-13 ; nombre de tests et SKIP individuels non communiqués |
+| Smoke Quickshell | SKIP accepté : quickshell, sway, swaymsg absents |
+| Recette réelle Twitch/lecteur/Wayland | SKIP : environnement et compte de test indisponibles |
+
+Itérations : premier ciblé FAIL (deux assertions de câblage chat/pan historiques), premier global FAIL (contrat façade shell à étendre d'un alias), tous corrigés et relancés avec succès. Une tentative de gate intermédiaire interrompue (TIMEOUT de la commande englobante) ; le gate final a terminé code 77, sans FAIL. Aucun accès au compte Twitch réel ni donnée utilisateur.
+
+### Critères roadmap alpha.1 et reprise
+
+- Migration sans perte/idempotence, persistance backend/relecture, fonctionnement local sans réseau : PASS tests Python ; acquis historiques conservés. Profils indisponibles : données locales préservées, état inconnu en simulation PASS.
+- État partagé multi-instance, synchronisation et indépendance du canal de lecture : PASS tests JS/assemblage et suite composants Qt rapportée PASS. Absence de collecteur redondant : PASS statique et contrôle du service partagé avec workers factices. Lecture vidéo réelle non validée. Non-régression hors interface PASS.
+- Clôture technique : les deux commandes Qt demandées ont été déclarées PASS par l’utilisateur sur les sources livrées. VERSION actualisé sans changement de code métier. Les critères automatisables de la roadmap sont couverts par les validations cumulées ; la recette complémentaire sur dashboard réel (docs/QA.md) reste non exécutée, sans affirmation de validation matérielle ou de flux réel. Le gate strict reste 77 (SKIP), jamais PASS global ; seule la dérogation smoke est accordée. Aucun développement alpha.2.
+- Retour arrière : restaurer shell.qml, widgets/WidgetHost.qml, pages/FavoritesPage.qml, modules/twitch/{TwitchFavoritesController,TwitchToolbar,TwitchChat,ChatComposer}.qml, tests et documents modifiés depuis l'archive cumulative entrante ; supprimer les deux nouveaux types TwitchFavoritesState/Service et le test QML associé. Aucun retour arrière des données nécessaire pour ce lot QML ; les modifications persistées par le backend restent compatibles avec la reprise entrante.
+
+## Historique des reprises précédentes (conservé pour traçabilité)
+
+
+- Référence : v0.6.7 (VERSION inchangé).
+- v0.6.8-alpha.1 : préparation partielle, non livrable comme version terminée.
+- Transactions favoris natives et historiques sérialisées par verrou local ; test de concurrence ajouté.
+- Gate initial : hors interface PASS, Qt/Quickshell SKIP (77), outils absents. Refactoring QML bloqué par AGENTS.md.
+- Tests ciblés Twitch PASS ; suite finale interrompue par limite de temps.
+- Restent : migration, état QML partagé, séparation lecture/favoris, résolution des identités et recette runtime. Aucun lot suivant commencé.
+- Retour arrière : restaurer backend/favorites.py, backend/native_favorites.py et tests/test_favorites.py depuis v0.6.7 ; format de données inchangé.
+
+## Reprise alpha.1 — migration locale
+- Migration automatique sous verrou vers schemaVersion 1, groupe Non classés, identifiants non résolus conservés, projection historique channels/selected inchangée. Aucun appel réseau ajouté.
+- Tests ciblés Twitch et suite hors interface PASS ; nouvelle exécution du gate interrompue par limite de temps. Qt/Quickshell toujours non validés.
+- Restent la résolution des IDs, la synchronisation QML et l'indépendance du lecteur. VERSION inchangé ; alpha.1 non clôturée.
+- Retour arrière du format : avant restauration du backend historique, convertir favorites[].login en channels et conserver selected ; sauvegarder le fichier original.
+
+## Reprise alpha.1 — identités Twitch
+- Résolution opportuniste via le worker Helix existant ; écriture transactionnelle des IDs non résolus, sans écrasement ni réinsertion. Les collisions restent non résolues.
+- Tests ciblés Twitch PASS ; suite complète interrompue par timeout. Qt non validé, aucun changement QML.
+- Restent état QML partagé, indépendance du lecteur et recette runtime. VERSION inchangé. Retour arrière : restaurer favorite_profiles.py et favorites.py de la reprise précédente ; les IDs persistés restent compatibles.
+
+## Reprise de clôture — 2026-12-13
+- Gate préalable exécuté intégralement : hors interface PASS (140 tests Python, JavaScript, Bash, AST/JSON/SVG), lint et composants Qt SKIP (outils Qt 6 absents), smoke SKIP (quickshell, sway, swaymsg absents), code 77. AGENTS.md interdit donc le refactoring QML dans cet environnement.
+- Tests ciblés Twitch PASS (0). Suite autonome relancée ensuite : timeout pendant les tests JavaScript ; la suite intégrée au gate avait terminé avec succès sur les mêmes sources.
+- Validation utilisateur antérieure : Qt 6.12.1, lint PASS, 63 PASS / 0 FAIL / 2 SKIP audio, smoke SKIP, gate 77. Ce résultat ne constitue pas un gate compatible réussi.
+- Recette alpha.1 : migration, persistance du modèle et identités déjà validées par l'utilisateur ; état partagé, synchronisation multi-instance, indépendance du lecteur et leurs régressions restent à implémenter après gate compatible. Fonctionnement hors ligne et absence de collecteur supplémentaire à confirmer sur le résultat final ; non-régression hors interface PASS sur la base actuelle uniquement.
+- Aucun changement métier ni alpha.2 ; VERSION reste 0.6.7. Livraison cumulative partielle. Reprise : exécuter scripts/test-release.sh sur environnement compatible, obtenir 0, puis implémenter et tester le lot QML. Retour arrière de cette reprise : restaurer uniquement les documents modifiés.

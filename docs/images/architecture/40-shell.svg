@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1095" viewBox="0 0 1460 1095"><title>v0.6.1 · Persistance et données runtime</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4c3d6"/></marker></defs><rect width="100%" height="100%" fill="#0d0d0d"/>
+<text x="730" y="52" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="29">40   /   v0.6.1 · Persistance et données runtime</text>
+<path d="M730 183 L730 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L730 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 453 L730 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M862 550 H1018" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1150 512 L730 453" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 588 L350 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 588 L730 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 588 L1150 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M350 723 L350 782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M350 858 L350 917" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="598" y="107" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="152" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">launch.sh</text>
+<rect x="598" y="242" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="287" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">EDGE_STUDIO_CONFIG</text>
+<rect x="598" y="377" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">dashboard.json</text>
+<rect x="598" y="512" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardStore</text>
+<rect x="1018" y="512" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="1150" y="545" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">FileView</text>
+<text x="1150" y="569" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Écritures atomiques</text>
+<rect x="218" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="350" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Pages et widgets</text>
+<rect x="598" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Réglages globaux</text>
+<rect x="1018" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="1150" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Routes audio par wid</text>
+<rect x="218" y="782" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="350" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">DashboardRequirements</text>
+<rect x="218" y="917" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="350" y="962" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardCollectors</text>
+<text x="730" y="1067" text-anchor="middle" fill="#bdd0e6" font-family="DejaVu Sans,sans-serif" font-size="17">EdgeDeck Studio   /   Architecture logicielle</text>
+</svg>

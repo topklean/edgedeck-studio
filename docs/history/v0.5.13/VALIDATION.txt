@@ -1,0 +1,69 @@
+EdgeDeck Studio v0.5.13 — Extraction du service audio
+Base exclusive : v0.5.12.1 (archive intacte, test ZIP réussi).
+SHA-256 de la base : 8b7459d07c10d73b4cf7b0693af55dfab4743a363749002f22214c81195f5bd3
+
+Qualification de la base rapportée par l'utilisateur sur Arch : Python PASS,
+lint Qt 6 PASS, Qt Quick Test 6.12.1 PASS, aucun ResourceWarning ni binding
+loop dans le journal filtré. JavaScript et smoke SKIP (Node.js, sway/swaymsg
+absents), gate 77. Ce retour n'est pas une validation du nouveau service.
+
+Périmètre : extraction mécanique de la découverte, du tracking, du filtrage,
+de la stabilisation du tableau et de la clé audio vers un Scope non visuel
+modules/audio/AudioService.qml. Un seul tracker, initialisation au completed,
+réactivité conservée, aucun polling. Le shell garde les façades audioNodes
+(alias du même tableau) et audioKey(node). Les champs internes de découverte
+ne sont plus exposés par le shell ; aucun consommateur existant ne les lit.
+Les widgets, Studio, tiroir, lecteurs, core/Audio.js, store et backend restent
+identiques. Aucune nouvelle dépendance, migration, configuration ou route audio.
+
+Tests exécutés ici : Python 3.13.5, Node 22.16.0.
+- Avant : ./scripts/test.sh, 107 tests Python et 37 suites JS PASS.
+- Après : ./scripts/test-release.sh, 107 tests Python et 38 suites JS PASS,
+  Bash, AST Python, JSON backend et 80 SVG PASS ; gate global 77.
+- 45 assertions du nouveau test_audio_service.js : découverte, métadonnées,
+  filtrage des moniteurs, stabilité du tableau, remplacement d'objet, reconnexion
+  simulée, clés historiques, préservation volume/mute et raccordement statique.
+- 4443 assertions du test_audio_peak_meter.js PASS ; test déplacé vers le
+  nouveau propriétaire sans retirer de vérification. Garde AUX intacte.
+- ./scripts/test-module.sh audio, drawer, studio, navigation, design : PASS.
+- 85 liens Markdown locaux actifs vérifiés (hors historiques), aucun cassé.
+- Aucun ResourceWarning dans le journal local de validation.
+
+Limites : qmllint Qt 6, qmltestrunner, Quickshell et Sway indisponibles ici ;
+lint, components, smoke SKIP. Le test JS ne valide pas les bindings Qt, les
+notifications réelles de PipeWire, le rendu ou les interactions tactiles.
+Recette réelle requise : démarrage sous Niri, catalogue partagé, volume/mute,
+ordre et persistance, hotplug et apparition/disparition des flux, protection
+AUX, navigation et tiroir. Ne pas redémarrer PipeWire pour cette recette.
+Voir docs/QA.md et docs/INSTALLATION.md. Aucun changement sur le poste utilisateur.
+
+Références API consultées (Scope, Pipewire.nodes, PwObjectTracker) :
+https://quickshell.org/docs/v0.3.0/types/Quickshell/Scope/
+https://quickshell.org/docs/v0.3.1/types/Quickshell.Services.Pipewire/Pipewire/
+https://quickshell.org/docs/v0.2.0/types/Quickshell.Services.Pipewire/PwObjectTracker/
+
+Inventaire : 290 fichiers de référence, 293 finaux, 17 modifiés, 3 ajoutés, 0 supprimé, 273 inchangés. Permissions des fichiers existants préservées.
+
+Modifiés :
+CHANGELOG.md
+PROJECT_CONTEXT.md
+README.md
+VERSION
+docs/ARCHITECTURE.md
+docs/AUDIO_ROUTING.md
+docs/INSTALLATION.md
+docs/QA.md
+docs/ROADMAP.md
+docs/VALIDATION.txt
+docs/contracts/audio-service.md
+docs/qa/QML_VALIDATION.md
+docs/qa/TEST_STRATEGY.md
+modules/audio/MODULE_CONTEXT.md
+scripts/test-module.sh
+shell.qml
+tests/test_audio_peak_meter.js
+
+Ajoutés :
+docs/history/v0.5.12.1/VALIDATION.txt
+modules/audio/AudioService.qml
+tests/test_audio_service.js

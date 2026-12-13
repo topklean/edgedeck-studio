@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="960" viewBox="0 0 1460 960"><title>v0.6.0 · Activation des services</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4c3d6"/></marker></defs><rect width="100%" height="100%" fill="#0d0d0d"/>
+<text x="730" y="52" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="29">36   /   v0.6.0 · Activation des services</text>
+<path d="M730 183 L500 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 183 L960 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M500 318 L730 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M960 318 L730 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 453 L165 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 453 L735 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 453 L450 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 453 L1020 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M165 588 L165 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M735 588 L735 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M450 588 L450 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1020 588 L1120 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1300 588 L1120 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1120 723 L1120 782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M305 782 L165 723" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M305 782 L450 723" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="598" y="107" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="152" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardStore</text>
+<rect x="368" y="242" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="500" y="287" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">widgets</text>
+<rect x="828" y="242" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="960" y="287" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">revision</text>
+<rect x="598" y="377" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="730" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Calcul des besoins</text>
+<rect x="33" y="512" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="165" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">needsSystem</text>
+<rect x="318" y="512" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="450" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">needsTwitch</text>
+<rect x="603" y="512" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="735" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">needsMedia</text>
+<rect x="888" y="512" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="1020" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">needsChat</text>
+<rect x="1168" y="512" width="264" height="76" rx="12" fill="#452537" stroke="#f38bb0" stroke-width="2"/>
+<text x="1300" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">TwitchAccount.changing</text>
+<rect x="33" y="647" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="165" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">monitoring.py</text>
+<rect x="318" y="647" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="450" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">collector.py twitch</text>
+<rect x="603" y="647" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="735" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">MediaService</text>
+<rect x="988" y="647" width="264" height="76" rx="12" fill="#452537" stroke="#f38bb0" stroke-width="2"/>
+<text x="1120" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">syncOwnChat</text>
+<rect x="173" y="782" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="305" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Supervision 5 secondes</text>
+<rect x="988" y="782" width="264" height="76" rx="12" fill="#452537" stroke="#f38bb0" stroke-width="2"/>
+<text x="1120" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">chat.py</text>
+<text x="730" y="932" text-anchor="middle" fill="#bdd0e6" font-family="DejaVu Sans,sans-serif" font-size="17">EdgeDeck Studio   /   Architecture logicielle</text>
+</svg>

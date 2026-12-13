@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="570" viewBox="0 0 340 190">
+<title>05-aux-stereo</title><desc>Reproduction vectorielle des schémas du chat ; thème sombre ; fond noir.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<rect x="4" y="12" width="142" height="164" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<rect x="4" y="12" width="142" height="30" rx="6" fill="#9146ff" fill-opacity="0.17" stroke="none"/>
+<text x="75" y="31" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">quickshell [quickshell]</text>
+<rect x="55" y="52" width="91" height="22" rx="3" fill="#94a3b8" fill-opacity="0.16" stroke="#94a3b8"/>
+<text x="99" y="67" font-size="11" font-weight="normal" text-anchor="middle" fill="#f5f5f5">output_AUX0</text>
+<rect x="55" y="82" width="91" height="22" rx="3" fill="#94a3b8" fill-opacity="0.16" stroke="#94a3b8"/>
+<text x="99" y="97" font-size="11" font-weight="normal" text-anchor="middle" fill="#f5f5f5">output_AUX1</text>
+<rect x="55" y="112" width="91" height="22" rx="3" fill="#94a3b8" fill-opacity="0.16" stroke="#94a3b8"/>
+<text x="99" y="127" font-size="11" font-weight="normal" text-anchor="middle" fill="#f5f5f5">output_AUX2</text>
+<rect x="55" y="142" width="91" height="22" rx="3" fill="#94a3b8" fill-opacity="0.16" stroke="#94a3b8"/>
+<text x="99" y="157" font-size="11" font-weight="normal" text-anchor="middle" fill="#f5f5f5">output_AUX3</text>
+<rect x="231" y="12" width="105" height="98" rx="6" fill="#269d73" fill-opacity="0.08" stroke="#269d73"/>
+<rect x="231" y="12" width="105" height="30" rx="6" fill="#269d73" fill-opacity="0.16" stroke="none"/>
+<text x="283" y="31" font-size="12" font-weight="bold" text-anchor="middle" fill="#f5f5f5">medias</text>
+<rect x="231" y="52" width="90" height="22" rx="3" fill="#269d73" fill-opacity="0.16" stroke="#269d73"/>
+<text x="276" y="67" font-size="11" font-weight="normal" text-anchor="middle" fill="#f5f5f5">playback_FL</text>
+<path d="M149 63 H228" stroke="#269d73" stroke-width="2.5" fill="none"/>
+<rect x="231" y="82" width="90" height="22" rx="3" fill="#269d73" fill-opacity="0.16" stroke="#269d73"/>
+<text x="276" y="97" font-size="11" font-weight="normal" text-anchor="middle" fill="#f5f5f5">playback_FR</text>
+<path d="M149 93 H228" stroke="#269d73" stroke-width="2.5" fill="none"/>
+<text x="239" y="145" font-size="10" font-weight="normal" text-anchor="middle" fill="#94a3b8">AUX2 / AUX3</text>
+<text x="239" y="159" font-size="10" font-weight="normal" text-anchor="middle" fill="#94a3b8">Non connectés</text>
+</g></svg>

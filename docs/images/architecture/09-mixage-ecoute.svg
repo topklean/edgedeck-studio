@@ -1,0 +1,75 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1020" height="1050" viewBox="0 0 340 350">
+<title>09-mixage-ecoute</title><desc>Reproduction vectorielle des schémas du chat ; thème sombre ; fond noir.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<defs><symbol id="emoji-127911" viewBox="0 0 64 64"><image width="64" height="64" preserveAspectRatio="xMidYMid meet" xlink:href="data:image/png;base64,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"/></symbol></defs>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="53" y="14" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Sources</text>
+<text x="170" y="14" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Bus de mixage</text>
+<text x="287" y="14" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Bus d’écoute</text>
+<rect x="3" y="26" width="100" height="28" rx="5" fill="#e87930" fill-opacity="0.1" stroke="#e87930"/>
+<text x="53" y="43" font-size="9.5" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Firefox</text>
+<path d="M103 40 H123" stroke="#e87930" stroke-width="1.7" fill="none"/>
+<rect x="123" y="26" width="88" height="28" rx="5" fill="#e87930" fill-opacity="0.13" stroke="#e87930"/>
+<text x="167" y="43" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Browser</text>
+<path d="M211 40 H235" stroke="#e87930" stroke-width="1.7" fill="none"/>
+<rect x="235" y="26" width="102" height="28" rx="5" fill="#e87930" fill-opacity="0.08" stroke="#e87930"/>
+<g aria-label="🎧 Browser"><use xlink:href="#emoji-127911" x="259.46" y="34.40" width="9.38" height="10.00"/><text x="268.84" y="43.0" font-size="10.0" font-weight="normal" text-anchor="start" xml:space="preserve" fill="#f5f5f5"> Browser</text></g>
+<path d="M167 54 V58 H115 V280 H85 V298" stroke="#e87930" stroke-width="0.8" fill="none" stroke-dasharray="3 3"/>
+<path d="M337 40 H339 V283 H254 V298" stroke="#e87930" stroke-width="0.8" fill="none"/>
+<rect x="3" y="66" width="100" height="28" rx="5" fill="#9146ff" fill-opacity="0.1" stroke="#9146ff"/>
+<text x="53" y="83" font-size="9.5" font-weight="normal" text-anchor="middle" fill="#f5f5f5">EdgeDeck Twitch</text>
+<path d="M103 80 H123" stroke="#9146ff" stroke-width="1.7" fill="none"/>
+<rect x="123" y="66" width="88" height="28" rx="5" fill="#9146ff" fill-opacity="0.13" stroke="#9146ff"/>
+<text x="167" y="83" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Media</text>
+<path d="M211 80 H235" stroke="#9146ff" stroke-width="1.7" fill="none"/>
+<rect x="235" y="66" width="102" height="28" rx="5" fill="#9146ff" fill-opacity="0.08" stroke="#9146ff"/>
+<g aria-label="🎧 Media"><use xlink:href="#emoji-127911" x="264.71" y="74.40" width="9.38" height="10.00"/><text x="274.08" y="83.0" font-size="10.0" font-weight="normal" text-anchor="start" xml:space="preserve" fill="#f5f5f5"> Media</text></g>
+<path d="M167 94 V98 H115 V280 H85 V298" stroke="#9146ff" stroke-width="0.8" fill="none" stroke-dasharray="3 3"/>
+<path d="M337 80 H339 V283 H254 V298" stroke="#9146ff" stroke-width="0.8" fill="none"/>
+<rect x="3" y="106" width="100" height="28" rx="5" fill="#269d73" fill-opacity="0.1" stroke="#269d73"/>
+<text x="53" y="123" font-size="9.5" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Lecteur musical</text>
+<path d="M103 120 H123" stroke="#269d73" stroke-width="1.7" fill="none"/>
+<rect x="123" y="106" width="88" height="28" rx="5" fill="#269d73" fill-opacity="0.13" stroke="#269d73"/>
+<text x="167" y="123" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Music</text>
+<path d="M211 120 H235" stroke="#269d73" stroke-width="1.7" fill="none"/>
+<rect x="235" y="106" width="102" height="28" rx="5" fill="#269d73" fill-opacity="0.08" stroke="#269d73"/>
+<g aria-label="🎧 Music"><use xlink:href="#emoji-127911" x="265.50" y="114.40" width="9.38" height="10.00"/><text x="274.87" y="123.0" font-size="10.0" font-weight="normal" text-anchor="start" xml:space="preserve" fill="#f5f5f5"> Music</text></g>
+<path d="M167 134 V138 H115 V280 H85 V298" stroke="#269d73" stroke-width="0.8" fill="none" stroke-dasharray="3 3"/>
+<path d="M337 120 H339 V283 H254 V298" stroke="#269d73" stroke-width="0.8" fill="none"/>
+<rect x="3" y="146" width="100" height="28" rx="5" fill="#c99a45" fill-opacity="0.1" stroke="#c99a45"/>
+<text x="53" y="163" font-size="9.5" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Path of Exile</text>
+<path d="M103 160 H123" stroke="#c99a45" stroke-width="1.7" fill="none"/>
+<rect x="123" y="146" width="88" height="28" rx="5" fill="#c99a45" fill-opacity="0.13" stroke="#c99a45"/>
+<text x="167" y="163" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Games</text>
+<path d="M211 160 H235" stroke="#c99a45" stroke-width="1.7" fill="none"/>
+<rect x="235" y="146" width="102" height="28" rx="5" fill="#c99a45" fill-opacity="0.08" stroke="#c99a45"/>
+<g aria-label="🎧 Games"><use xlink:href="#emoji-127911" x="262.23" y="154.40" width="9.38" height="10.00"/><text x="271.61" y="163.0" font-size="10.0" font-weight="normal" text-anchor="start" xml:space="preserve" fill="#f5f5f5"> Games</text></g>
+<path d="M167 174 V178 H115 V280 H85 V298" stroke="#c99a45" stroke-width="0.8" fill="none" stroke-dasharray="3 3"/>
+<path d="M337 160 H339 V283 H254 V298" stroke="#c99a45" stroke-width="0.8" fill="none"/>
+<rect x="3" y="186" width="100" height="28" rx="5" fill="#6489cf" fill-opacity="0.1" stroke="#6489cf"/>
+<text x="53" y="203" font-size="9.5" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Machines virtuelles</text>
+<path d="M103 200 H123" stroke="#6489cf" stroke-width="1.7" fill="none"/>
+<rect x="123" y="186" width="88" height="28" rx="5" fill="#6489cf" fill-opacity="0.13" stroke="#6489cf"/>
+<text x="167" y="203" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">VMs</text>
+<path d="M211 200 H235" stroke="#6489cf" stroke-width="1.7" fill="none"/>
+<rect x="235" y="186" width="102" height="28" rx="5" fill="#6489cf" fill-opacity="0.08" stroke="#6489cf"/>
+<g aria-label="🎧 VMs"><use xlink:href="#emoji-127911" x="269.38" y="194.40" width="9.38" height="10.00"/><text x="278.76" y="203.0" font-size="10.0" font-weight="normal" text-anchor="start" xml:space="preserve" fill="#f5f5f5"> VMs</text></g>
+<path d="M167 214 V218 H115 V280 H85 V298" stroke="#6489cf" stroke-width="0.8" fill="none" stroke-dasharray="3 3"/>
+<path d="M337 200 H339 V283 H254 V298" stroke="#6489cf" stroke-width="0.8" fill="none"/>
+<rect x="3" y="226" width="100" height="28" rx="5" fill="#5865f2" fill-opacity="0.1" stroke="#5865f2"/>
+<text x="53" y="243" font-size="9.5" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Discord</text>
+<path d="M103 240 H123" stroke="#5865f2" stroke-width="1.7" fill="none"/>
+<rect x="123" y="226" width="88" height="28" rx="5" fill="#5865f2" fill-opacity="0.13" stroke="#5865f2"/>
+<text x="167" y="243" font-size="10" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Discord</text>
+<path d="M211 240 H235" stroke="#5865f2" stroke-width="1.7" fill="none"/>
+<rect x="235" y="226" width="102" height="28" rx="5" fill="#5865f2" fill-opacity="0.08" stroke="#5865f2"/>
+<g aria-label="🎧 Discord"><use xlink:href="#emoji-127911" x="260.93" y="234.40" width="9.38" height="10.00"/><text x="270.30" y="243.0" font-size="10.0" font-weight="normal" text-anchor="start" xml:space="preserve" fill="#f5f5f5"> Discord</text></g>
+<path d="M167 254 V258 H115 V280 H85 V298" stroke="#5865f2" stroke-width="0.8" fill="none" stroke-dasharray="3 3"/>
+<path d="M337 240 H339 V283 H254 V298" stroke="#5865f2" stroke-width="0.8" fill="none"/>
+<rect x="6" y="298" width="158" height="43" rx="6" fill="#94a3b8" fill-opacity="0.07" stroke="#94a3b8" stroke-dasharray="4 3"/>
+<text x="85" y="315" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">OBS / Capture possible</text>
+<text x="85" y="329" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Mixage indépendant</text>
+<rect x="180" y="298" width="157" height="43" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="258.5" y="314.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Audient iD4 Pro</text>
+<text x="258.5" y="329.5" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Écoute AUX0 / AUX1</text>
+</g></svg>

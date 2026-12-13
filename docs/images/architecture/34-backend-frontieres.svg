@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 470" width="760" height="470" role="img" aria-labelledby="title desc">
+<title id="title">Frontières du backend Python — v0.6.0</title><desc id="desc">Les workers historiques sont inchangés comme points d’entrée. Les primitives communes sont isolées ; le transport ne décide pas des reprises. Le compte et l’envoi n’importent pas EventSub.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<defs><marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L8 4 L0 8 Z" fill="#94a3b8"/></marker></defs>
+<g font-family="DejaVu Sans, sans-serif" fill="#f5f5f5" text-anchor="middle">
+<text x="380" y="27" font-size="19" font-weight="bold">Frontières du backend — v0.6.0</text>
+<rect x="22" y="43" width="716" height="48" rx="8" fill="#6489cf" fill-opacity=".12" stroke="#6489cf"/><text x="380" y="63" font-size="14" font-weight="bold">QML / Quickshell · Process</text><text x="380" y="80" font-size="11" fill="#cbd5e1">Mêmes points d’entrée, arguments et formats stdout</text>
+<g fill="none" stroke="#94a3b8" stroke-width="1.5" marker-end="url(#arrow)"><path d="M380 91 V106 H93 V126"/><path d="M380 106 H236 V126"/><path d="M380 106 V126"/><path d="M380 106 H524 V126"/><path d="M380 106 H667 V126"/></g>
+<g font-size="12" font-weight="bold">
+<rect x="22" y="126" width="142" height="62" rx="6" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="93" y="149">collector.py</text><text x="93" y="167" font-size="10" font-weight="normal">Système / Twitch</text>
+<rect x="174" y="126" width="124" height="62" rx="6" stroke="#9146ff" fill="#9146ff" fill-opacity=".09"/><text x="236" y="149">chat.py</text><text x="236" y="167" font-size="10" font-weight="normal">EventSub</text>
+<rect x="308" y="126" width="144" height="62" rx="6" stroke="#9146ff" fill="#9146ff" fill-opacity=".09"/><text x="380" y="149">twitch_account.py</text><text x="380" y="167" font-size="10" font-weight="normal">Statut / compte</text>
+<rect x="462" y="126" width="124" height="62" rx="6" stroke="#9146ff" fill="#9146ff" fill-opacity=".09"/><text x="524" y="149">chat_send.py</text><text x="524" y="167" font-size="10" font-weight="normal">Envoi explicite</text>
+<rect x="596" y="126" width="142" height="62" rx="6" stroke="#94a3b8" fill="#94a3b8" fill-opacity=".08"/><text x="667" y="149">favorite_profiles.py</text><text x="667" y="167" font-size="10" font-weight="normal">Profils / statut live</text>
+</g>
+<g stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#arrow)"><path d="M236 188 V213 H380 V232"/><path d="M380 188 V232"/><path d="M524 188 V213 H380"/><path d="M93 188 V313 H188 V331"/><path d="M667 188 V313 H188 V331"/></g>
+<rect x="216" y="232" width="328" height="65" rx="7" stroke="#9146ff" fill="#9146ff" fill-opacity=".12"/><text x="380" y="255" font-size="15" font-weight="bold">chat_auth.py</text><text x="380" y="274" font-size="11" fill="#cbd5e1">Jeton utilisateur · validation · autorisation · refresh</text><text x="380" y="288" font-size="10" fill="#cbd5e1">Même fichier privé et mêmes verrous</text>
+<path d="M380 297 V307 H188 V331" stroke="#94a3b8" stroke-width="1.5" fill="none" marker-end="url(#arrow)"/>
+<rect x="22" y="331" width="332" height="80" rx="7" stroke="#269d73" fill="#269d73" fill-opacity=".12"/><text x="188" y="355" font-size="15" font-weight="bold">twitch_transport.py</text><text x="188" y="375" font-size="11" fill="#cbd5e1">Configuration privée · HTTP 8 / 10 s</text><text x="188" y="392" font-size="10" fill="#cbd5e1">Aucune politique de retry partagée</text>
+<rect x="406" y="331" width="332" height="80" rx="7" stroke="#6489cf" fill="#6489cf" fill-opacity=".12"/><text x="572" y="355" font-size="15" font-weight="bold">backend_protocol.py</text><text x="572" y="375" font-size="11" fill="#cbd5e1">Émission JSON-lines commune</text><text x="572" y="392" font-size="10" fill="#cbd5e1">Utilisée par collecte, chat, compte et envoi</text>
+<text x="380" y="435" font-size="12" fill="#70c7a2" font-weight="bold">Aucun nouveau processus · Aucun changement QML / audio</text><text x="380" y="452" font-size="11" fill="#cbd5e1">Imports simplifiés ; configuration initiale via CLI séparée.</text>
+</g></svg>

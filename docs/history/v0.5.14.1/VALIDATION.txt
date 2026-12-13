@@ -1,0 +1,51 @@
+EdgeDeck Studio v0.5.14.1 - Correction des identifiants Qt
+Base exclusive : v0.5.14, ZIP controle intact.
+SHA-256 base : 9b84f47b0cca7f1291f709c2e0cc0943f5e3056614d4c71fc5ff575b352c7d39
+Retour utilisateur : id Qt serialise en objet vide, medias detecte ;
+move-sink-input refuse, graphe QPWGraph recable manuellement.
+Le recablage ne demontre pas le fonctionnement de AudioOutput.device.
+
+Correction : encodage hex sans perte des QByteArray/ArrayBuffer, namespace
+text distinct pour identifiants texte ; meme ID pour recherche, catalogue,
+selectedId ; selectedDescription supplementaire. Objet QAudioDevice original
+conserve pour AudioOutput.device. Aucun changement de routes externes,
+lecteurs, store, volumes, gestes, schema 1, themes ni dependances.
+
+Validation effectuee : Python 3.13.5, Node 22.16.0.
+- Base test.sh PASS : 108 Python, 40 suites JS, 63 assertions routage.
+- Final test.sh PASS : 108 Python, 40 suites JS, 101 assertions routage,
+  Bash / AST / JSON / 80 SVG PASS.
+- Modules audio, twitch, media, drawer, studio : PASS.
+- Gate : 77 ; hors interface PASS, lint/components/smoke SKIP (outils absents).
+- Test Qt enrichi NON execute : vrais ArrayBuffer synthetiques, catalogue
+  et selection si sorties presentes, independance des lecteurs sans son.
+- Aucun test Qt, QML, PipeWire reel, hotplug ou continuité execute ici.
+  La recette utilisateur doit verifier le graphe sans route manuelle imposee.
+- 94 liens documentaires locaux hors historique valides.
+- Pas de mutation des ressources externes, pas de nouveau bus ni persistance.
+  Fallback systeme preexistant conserve ; test a faible volume hors diffusion.
+
+References officielles consultees :
+https://doc.qt.io/qt-6.12/qaudiodevice.html
+https://doc.qt.io/qt-6.12/qtqml-cppintegration-data.html
+
+Fichiers modifies (rapport inclus) :
+CHANGELOG.md
+PROJECT_CONTEXT.md
+README.md
+VERSION
+docs/ARCHITECTURE.md
+docs/AUDIO_ROUTING.md
+docs/QA.md
+docs/ROADMAP.md
+docs/VALIDATION.txt
+docs/contracts/audio-service.md
+docs/qa/QML_VALIDATION.md
+docs/qa/TEST_STRATEGY.md
+modules/audio/AudioRouting.js
+modules/audio/MODULE_CONTEXT.md
+tests/qml/tst_AudioRouting.qml
+tests/test_audio_routing.js
+
+Fichiers ajoutes :
+docs/history/v0.5.14/VALIDATION.txt

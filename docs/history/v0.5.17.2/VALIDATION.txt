@@ -1,0 +1,41 @@
+EdgeDeck Studio v0.5.17.2 - Harmonisation UX, audio et chat Twitch
+Base exclusive : v0.5.17.1 ; unzip -t : PASS.
+SHA256 base : c51717f1b4c2d4ac1a2796b7dbcb31ce9d0b4045a26b3656b92163108fee6f95
+
+Demande : retirer le bouton Lecteurs et son popup, garder la configuration des
+routes dans Studio ; remplacer la composition modale par un champ au pied du chat
+et un clavier sur la largeur de la vidéo, semi-transparent, Design System.
+Aucun nouveau lecteur, worker, null sink, dépendance, schéma, thème ou changement
+système. Les services audio, lecteurs, shell, store, palettes et backend sont
+identiques à la base (hors contextes documentaires). Le widget Twitch conserve
+les mêmes vérifications OAuth, identité, limite 500, refus et envoi volontaire.
+Retrait du composant AudioPlayerControls.qml et de ses raccordements UI uniquement.
+Sélecteur Studio habillé avec StudioPalette ; icônes clavier/envoi dans les six
+variantes habituelles. Deux vues QML pures testables séparément sans OAuth.
+
+Contrôles exécutés :
+- Base test.sh : PASS (113 tests Python, 42 suites JS, Bash, AST/JSON/SVG).
+- Final test-release.sh : 116 tests Python PASS, 42 suites JS PASS, Bash PASS,
+  AST/JSON/118 SVG PASS ; lint, components, smoke SKIP (outils absents), code 77.
+- Six modules ciblés twitch, audio, drawer, studio, design, navigation : PASS.
+- 58 assertions de composition (JS/statique), vérification de l'édition,
+  brouillon, envoi volontaire, identités/canal, références au Design System.
+- Tests QML ajoutés : ChatComposerBarRuntime et VirtualKeyboardRuntime ; ils
+  chargent les vues réelles avec contrôleur fictif, sans envoi réseau.
+- 26 SVG documentaires rendus avec CairoSVG, fond opaque #0d0d0d vérifié.
+  Les trois nouveaux visuels contrôlés visuellement ; ancien schéma Lecteurs
+  historique. Les maquettes sont des reproductions/concepts, pas des captures QML.
+  189 liens Markdown locaux valides hors archives documentaires.
+- Les sources audio, backend, store, palettes, shell et lecteurs sont vérifiées
+  octet par octet. Huit thèmes, JSON schéma 1, aucun changement PipeWire.
+- Qt/Wayland/Quickshell réel NON exécuté : qmllint, qmltestrunner, quickshell,
+  sway et swaymsg absents. Aucune prétention de PASS runtime. La lisibilité,
+  la géométrie à tous les splits, le focus et la concurrence des gestes sur
+  XENEON EDGE restent à qualifier. Aucun message Twitch réel envoyé.
+
+Recette requise : ./scripts/test-release.sh ; ./launch.sh ; vérifier Studio et
+mixeur/tiroir sans bouton Lecteurs ; chat Twitch (pied, clavier overlay, envoi
+volontaire, refus, changement canal/compte, Overview, swipe/pinch et huit thèmes).
+Les avertissements d'incompatibilité Qt/Quickshell du système ne sont pas corrigés.
+Rollback : arrêter EdgeDeck, sauvegarder le JSON et relancer v0.5.17.1.
+Ancien rapport archivé : history/v0.5.17.1/VALIDATION.txt.

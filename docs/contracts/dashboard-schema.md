@@ -1,0 +1,13 @@
+# Dashboard — contrat actuel (schéma 1)
+
+v0.6.2 · `globalSettings.confirmDeletion` est un booléen facultatif du schéma 1. La valeur par défaut est true, y compris si la clé manque ou si son type est incorrect. Seul false désactive la confirmation des suppressions ordinaires. Dans Studio, ouvrir Réglages globaux → Interface Studio → Confirmer les suppressions. Le réglage s’applique aux pages, widgets et favoris. Il ne concerne ni la saisie de texte ni les confirmations de sécurité.
+
+v0.5.17.6 : la valeur `soft-b` est ajoutée à l’énumération existante `sliderHandleStyle`, sans nouvelle clé ni migration. Les sept valeurs historiques et le défaut original restent valides. Une version antérieure peut normaliser B vers Original.
+
+`core/Layout.js` (`validate`, `globalOptions`, définitions/options) et `core/DashboardStore.qml` (`snapshot`, `load`, `save`, setters) sont les références exécutables. JSON : `schemaVersion:1`, `themeIndex`, `globalSettings`, `currentPage`, `pages[{pid,name}]`, `widgets[{wid,pid,kind,gx,gy,gw,gh,...}]`. Les coordonnées sont en cellules ; grille 64 × 18, canvas nominal 1280 × 360. Maximum 32 pages, 128 widgets. Les identifiants sont stables ; une page neuve est vide. Champs et défauts détaillés : [configuration](../CONFIGURATION.md) et code.
+
+Le store est l'autorité des mutations et des snapshots ; ne pas écrire le fichier depuis un inspecteur. Sauvegarde atomique via FileView ; suspendre la sauvegarde automatique sur JSON illisible, conserver l'original. Les aperçus temporaires (ex. opacité Twitch) ne sont pas sérialisés. `drawerAudioSelection`: chaîne vide = automatique ; tableau JSON vide = sélection explicite vide. `audioOrderJson` et `drawerAudioOrder` sont indépendants. Les clés des pistes absentes restent mémorisées.
+
+v0.5.16 : rôle `audioDeviceId` facultatif, normalisé par `Layout.audioDeviceId`, vide par défaut pour ancien JSON et widgets non lecteurs. `DashboardStore.setAudioRoute(wid, id)` refuse un store non prêt, une instance non routable ou une valeur invalide ; une mutation effective incrémente `revision` et appelle la sauvegarde existante. `AudioRoutingService` valide en amont la présence du périphérique pour les nouvelles demandes. Une valeur sauvegardée bien formée mais absente du catalogue reste intacte. Aucune migration de schéma ; sauvegarder le JSON avant rollback.
+
+Dette à traiter ultérieurement : comparer normalisation au chargement et au setter, uniformiser les gardes `ready`, conserver les valeurs valides existantes. Aucune migration ni nouveau rôle en v0.5.11. Une future extension compatible du schéma 1 doit être testée avec anciens layouts et valeurs manquantes.

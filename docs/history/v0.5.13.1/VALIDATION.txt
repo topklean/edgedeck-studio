@@ -1,0 +1,64 @@
+EdgeDeck Studio v0.5.13.1 — Correctifs Studio
+Base exclusive : v0.5.13, archive ZIP testee intacte.
+SHA-256 base : 9e5e96394add41e6cc19f90ba3e3ed45a31d6d9e24b66d10ce33457c518b4b73
+
+Retour utilisateur v0.5.13 sur Arch : Configuration Loaded, trois ecrans
+detectes, favoris charges. QSettings AccessError / identifiants absents,
+StudioCanvasCatalog undefined vers bool. Quickshell officiel extra 0.3.2-1
+compile avec Qt 6.12.0, runtime 6.12.1. Recette audio complete non confirmee.
+
+Correctifs : StudioPreferences QtObject porte le Settings QtCore historique
+avec URL locale encodee par segment, meme INI, categorie et deux cles ;
+aucune migration, aucun identifiant global. Chemins relatifs resolus depuis
+le dossier du shell (launch.sh). Conversion bool explicite du catalogue.
+Aucun changement des gestes, themes, schema 1, widgets, audio, backend,
+shell, routage ni paquets. Aucun changement systeme utilisateur.
+
+Validation effectuee : Python 3.13.5, Node 22.16.0.
+- Base : test.sh PASS (107 tests Python, 38 suites JS) ; gate 77 (Qt absent).
+- Final : test.sh PASS (108 tests Python, 39 suites JS), Bash/AST/JSON/80 SVG PASS.
+- test_studio_preferences.js : 40 assertions URL, bool et raccordement.
+- test_qml_validation.py : regression du lanceur (refus de PASS si INI non ecrit).
+- Modules studio et audio PASS ; test-release.sh code 77 : hors interface PASS,
+  lint SKIP, components SKIP, smoke SKIP (outils absents).
+- Le nouveau test Qt lit l'INI prive existant, modifie le zoom et le modificateur,
+  detruit/recree le composant ; le lanceur controle ensuite le fichier sur disque.
+  Ce test n'a PAS ete execute en vrai Qt ici. Le bool du catalogue est teste en JS,
+  pas dans le vrai catalogue QML. Pas de preuve de rendu, persistance reelle,
+  compatibilite Qt/Quickshell ou fonctionnement PipeWire sur le poste.
+- 85 liens documentaires locaux hors historique valides ; fichiers audio,
+  widgets, shell, core et backend compares octet par octet ; permissions conservees.
+
+References : https://doc.qt.io/qt-6/qml-qtcore-settings.html
+https://codebrowser.dev/qt6/qtdeclarative/src/core/qqmlsettings.cpp.html
+https://doc.qt.io/qt-6/qml-qtcore-standardpaths.html
+
+Inventaire : 293 fichiers de reference, 297 finaux, 19 modifies,
+4 ajoutes, 0 supprimes, 274 inchanges.
+
+Modifies :
+CHANGELOG.md
+PROJECT_CONTEXT.md
+README.md
+VERSION
+docs/ARCHITECTURE.md
+docs/CONFIGURATION.md
+docs/INSTALLATION.md
+docs/QA.md
+docs/ROADMAP.md
+docs/VALIDATION.txt
+docs/qa/QML_VALIDATION.md
+docs/qa/TEST_STRATEGY.md
+scripts/test-module.sh
+scripts/test-qml.py
+studio/MODULE_CONTEXT.md
+studio/StudioCanvasCatalog.qml
+studio/StudioWindow.qml
+tests/test_qml_validation.py
+tests/test_zoom_wheel.js
+
+Ajoutes :
+docs/history/v0.5.13/VALIDATION.txt
+studio/StudioPreferences.qml
+tests/qml/tst_StudioPreferences.qml
+tests/test_studio_preferences.js

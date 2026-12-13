@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1050" height="741" viewBox="0 0 350 247">
+<title>12-bus-graphe-abandonne</title><desc>PROPOSITION ABANDONNÉE ; non normative.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<rect x="3" y="7" width="124" height="70" rx="5" fill="#94a3b8" fill-opacity="0.15" stroke="#94a3b8"/>
+<text x="65" y="23" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Lecteur Twitch</text>
+<rect x="179" y="7" width="168" height="70" rx="5" fill="#94a3b8" fill-opacity="0.15" stroke="#94a3b8"/>
+<text x="263" y="23" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">EdgeDeck — Twitch</text>
+<rect x="43" y="33" width="84" height="17" rx="3" fill="#187c36" fill-opacity="1" stroke="none"/>
+<text x="85.0" y="45" font-size="9" font-weight="normal" text-anchor="middle" fill="#ffffff">output_FL</text>
+<rect x="179" y="33" width="79" height="17" rx="3" fill="#187c36" fill-opacity="1" stroke="none"/>
+<text x="218.5" y="45" font-size="9" font-weight="normal" text-anchor="middle" fill="#ffffff">playback_FL</text>
+<rect x="268" y="33" width="79" height="17" rx="3" fill="#187c36" fill-opacity="1" stroke="none"/>
+<text x="307.5" y="45" font-size="9" font-weight="normal" text-anchor="middle" fill="#ffffff">monitor_FL</text>
+<path d="M127 42 H179" stroke="#269d73" stroke-width="2" fill="none"/>
+<rect x="43" y="53" width="84" height="17" rx="3" fill="#187c36" fill-opacity="1" stroke="none"/>
+<text x="85.0" y="65" font-size="9" font-weight="normal" text-anchor="middle" fill="#ffffff">output_FR</text>
+<rect x="179" y="53" width="79" height="17" rx="3" fill="#187c36" fill-opacity="1" stroke="none"/>
+<text x="218.5" y="65" font-size="9" font-weight="normal" text-anchor="middle" fill="#ffffff">playback_FR</text>
+<rect x="268" y="53" width="79" height="17" rx="3" fill="#187c36" fill-opacity="1" stroke="none"/>
+<text x="307.5" y="65" font-size="9" font-weight="normal" text-anchor="middle" fill="#ffffff">monitor_FR</text>
+<path d="M127 62 H179" stroke="#269d73" stroke-width="2" fill="none"/>
+<path d="M263 77 V106 H86 V138 M263 106 V138" stroke="#94a3b8" stroke-width="1" fill="none" stroke-dasharray="4 3"/>
+<text x="175" y="100" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Connexions facultatives</text>
+<rect x="3" y="138" width="166" height="47" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="86.0" y="156.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">OBS</text>
+<text x="86.0" y="171.5" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Capture du monitor</text>
+<rect x="180" y="138" width="167" height="47" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="263.5" y="156.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">medias_headphones</text>
+<text x="263.5" y="171.5" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Écoute personnelle</text>
+<path d="M263 185 V199" stroke="#94a3b8" stroke-width="1" fill="none" stroke-dasharray="4 3"/>
+<rect x="180" y="199" width="167" height="40" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="263.5" y="223.0" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Audient iD4 Pro</text>
+</g></svg>

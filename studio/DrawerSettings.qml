@@ -1,0 +1,235 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../design/Tokens.js" as Tokens
+import "../core/Audio.js" as AudioLogic
+import "../design" as Design
+import "../components" as Components
+import "StudioPalette.js" as StudioPalette
+
+Item {
+    id: panel
+    readonly property var editorColors: StudioPalette.forItem(panel)
+    required property var store
+    required property var service
+    readonly property var audioSource: { panel.store.revision; return panel.store.overlaySource() }
+    readonly property bool isAudio: audioSource !== null && audioSource.kind === "audio"
+    readonly property string drawerAudioSelection: store.globalSettings.drawerAudioSelection
+    readonly property bool customAudio: drawerAudioSelection !== ""
+    readonly property var audioRows: isAudio ? AudioLogic.selectionRows(service.audioNodes, drawerAudioSelection) : []
+    readonly property var previewNodes: isAudio ? AudioLogic.ordered(AudioLogic.visible(service.audioNodes, audioSource.hiddenJson, audioSource.showInputs, audioSource.showOutputs, audioSource.showApps, audioSource.audioSelectionJson), store.globalSettings.drawerAudioOrder) : []
+    readonly property var previewNames: previewNodes.map(n => n.description || n.nickname || n.name || AudioLogic.key(n))
+    readonly property real previewLogicalWidth: isAudio ? Tokens.audioDrawerWidth(store.theme,2560,previewNodes.length) : 800
+    readonly property real previewLogicalHeight: isAudio ? 350 : 320
+    readonly property var visibleAudioKeys: isAudio ? AudioLogic.selectionKeys(AudioLogic.visible(service.audioNodes, audioSource.hiddenJson, audioSource.showInputs, audioSource.showOutputs, audioSource.showApps, audioSource.audioSelectionJson)) : []
+    function selectDetected() {
+        // Keep selected offline tracks when adding all currently detected ones.
+        let keys = new Set(AudioLogic.parseKeys(drawerAudioSelection))
+        for (let k of AudioLogic.selectionKeys(service.audioNodes)) keys.add(k)
+        store.setGlobal("drawerAudioSelection", JSON.stringify([...keys]))
+    }
+    readonly property var overlayChoices: { panel.store.revision; return panel.store.overlayChoices() }
+    readonly property bool drawerEnabled: store.globalSettings.overlayWidget !== "off"
+
+    component Heading: Text {
+        Layout.fillWidth: true
+        color: panel.editorColors.text
+        font.bold: true
+        font.pixelSize: 20
+    }
+    component Note: Text {
+        Layout.fillWidth: true
+        color: panel.editorColors.muted
+        font.pixelSize: 14
+        wrapMode: Text.WordWrap
+        textFormat: Text.PlainText
+    }
+    ColumnLayout {
+        anchors.fill: parent; spacing: 12
+        RowLayout {
+            Layout.fillWidth:true
+            Text { text:"Tiroir"; color:panel.editorColors.text; font.pixelSize:24; font.bold:true }
+            Item { Layout.fillWidth:true }
+            StudioButton { text:"Enregistrer"; enabled:panel.store.ready; onClicked:panel.store.save() }
+        }
+        Note { text:"Configure le contenu et l’apparence de ton accès rapide. Les modifications sont sauvegardées automatiquement." }
+        SplitView {
+            Layout.fillWidth:true; Layout.fillHeight:true; orientation:Qt.Horizontal
+            handle: Rectangle { implicitWidth:6; color:SplitHandle.pressed || SplitHandle.hovered ? panel.editorColors.accent : panel.editorColors.bg }
+            Rectangle {
+                SplitView.preferredWidth:350; SplitView.minimumWidth:330; SplitView.maximumWidth:470
+                color:panel.editorColors.panel; radius:8; border.color:panel.editorColors.border
+                ColumnLayout {
+                    anchors.fill:parent; anchors.margins:12; spacing:10
+                    Text { text:"CONTENU DU TIROIR"; color:panel.editorColors.muted; font.pixelSize:11; font.bold:true }
+                    ScrollView {
+                        id: contentScroll
+                        Layout.fillWidth:true; Layout.fillHeight:true; contentWidth:availableWidth; clip:true
+                        ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
+                        ColumnLayout {
+                            width:contentScroll.availableWidth; spacing:10
+                            Heading { text: "Widget à afficher" }
+                            ComboBox {
+                                Layout.fillWidth: true
+                                enabled: panel.store.ready
+                                textRole: "label"
+                                valueRole: "value"
+                                Accessible.name: "Widget du tiroir supérieur"
+                                model: panel.overlayChoices
+                                currentIndex: Math.max(0, panel.overlayChoices.findIndex(o => o.value === panel.store.globalSettings.overlayWidget))
+                                onActivated: panel.store.setGlobal("overlayWidget", currentValue)
+                            }
+                            Note { text: panel.drawerEnabled ? "Tiroir actif" : "Tiroir désactivé"; color: panel.drawerEnabled ? panel.editorColors.accentText : panel.editorColors.muted }
+                            Note { text: "Le mixeur Audio global ne nécessite aucune page. Tu peux aussi choisir un widget compatible déjà placé sur une page, avec ses réglages et ses filtres, sauf sélection audio personnalisée. Si le widget est supprimé, le mixeur global est utilisé à la place." }
+                            Note { text: "Choisis Désactivé pour supprimer l'accès au tiroir. Les lecteurs vidéo, chats et panneaux composites système ne sont pas proposés." }
+                            Rectangle { Layout.fillWidth: true; height: 1; color: panel.editorColors.border }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                visible: panel.isAudio
+                                spacing: 6
+                                Heading { text: "Pistes audio du tiroir" }
+                                Note { text: "Choisis les volumes à afficher. Ce réglage ne change ni les volumes, ni le routage, ni les widgets des pages." }
+                                Note { text: "Maintiens le nom d’une piste pendant 450 ms, puis glisse-la horizontalement. La largeur du tiroir s’adapte aux pistes visibles." }
+                                StudioButton { text: "Rétablir l’ordre automatique"; enabled: panel.store.ready && panel.store.globalSettings.drawerAudioOrder !== "[]"; onClicked: panel.store.setGlobal("drawerAudioOrder", "[]") }
+                                StudioSwitch {
+                                    text: "Sélection personnalisée des pistes"
+                                    enabled: panel.store.ready
+                                    checked: panel.customAudio
+                                    onToggled: panel.store.setGlobal("drawerAudioSelection", checked ? JSON.stringify(panel.visibleAudioKeys) : "")
+                                }
+                                Note { text: panel.customAudio ? panel.visibleAudioKeys.length + " piste(s) affichée(s). Les nouvelles pistes ne sont pas ajoutées automatiquement." : "Mode automatique : toutes les pistes du mixeur global, ou les filtres du widget Audio choisi sur une page." }
+                                Flow {
+                                    visible: panel.customAudio
+                                    Layout.fillWidth: true; spacing:6
+                                    StudioButton { text: "Tout sélectionner"; enabled: panel.store.ready; onClicked: panel.selectDetected() }
+                                    StudioButton { text: "Tout désélectionner"; enabled: panel.store.ready; onClicked: panel.store.setGlobal("drawerAudioSelection", "[]") }
+                                }
+                                Note { visible: panel.audioRows.length === 0; text: "Aucune piste détectée actuellement par PipeWire." }
+                                GridLayout {
+                                    Layout.fillWidth: true
+                                    columns: 1
+                                    columnSpacing: 12
+                                    rowSpacing: 4
+                                    Repeater {
+                                        model: panel.audioRows
+                                        StudioTrackCheckBox {
+                                            id: audioCheck
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 1
+                                            Layout.minimumWidth: 0
+                                            clip: true
+                                            text: modelData.label
+                                            Accessible.name: modelData.label + " (" + modelData.key + ")"
+                                            enabled: panel.store.ready && panel.customAudio
+                                            checked: panel.customAudio ? AudioLogic.parseKeys(panel.drawerAudioSelection).includes(modelData.key) : panel.visibleAudioKeys.includes(modelData.key)
+                                            onToggled: panel.store.setGlobal("drawerAudioSelection", AudioLogic.toggleSelection(panel.drawerAudioSelection, modelData.key, checked))
+                                            ToolTip.visible: hovered
+                                            ToolTip.text: modelData.label + "\n" + modelData.key
+                                        }
+                                    }
+                                }
+                                Note { visible: panel.customAudio; text: "Les pistes sélectionnées mais indisponibles restent mémorisées. Désactiver la sélection personnalisée rétablit le mode automatique et efface cette sélection." }
+                                Rectangle { Layout.fillWidth: true; height: 1; color: panel.editorColors.border }
+                            }
+                        }
+                    }
+                }
+            }
+            ScrollView {
+                id: appearanceScroll
+                SplitView.fillWidth:true; SplitView.minimumWidth:460; clip:true; contentWidth:availableWidth
+                ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
+                ColumnLayout {
+                    width:appearanceScroll.availableWidth; spacing:14
+                    Heading { text:"Aperçu du tiroir" }
+                    Note { text:panel.drawerEnabled ? "Coque " + Math.round(panel.previewLogicalWidth) + " × " + Math.round(panel.previewLogicalHeight) + " px logiques · aperçu à échelle adaptée, données audio simulées" : "Le tiroir est désactivé." }
+                    Item {
+                        id: drawerPreview
+                        Layout.fillWidth:true; Layout.preferredHeight:258; clip:true
+                        readonly property real previewScale: Math.min(.68, Math.max(.01,(width-24)/(panel.previewLogicalWidth+160)))
+                        readonly property real previewFlare: Tokens.drawerFlare(2560,panel.previewLogicalWidth,panel.previewLogicalHeight,radiusSlider.value)
+                        Rectangle { anchors.fill:parent; color:panel.store.theme.bg; radius:8 }
+                        Row {
+                            anchors.fill:parent; anchors.margins:8; spacing:6
+                            Repeater {
+                                model:5
+                                Rectangle { width:Math.max(0,(drawerPreview.width-40)/5); height:Math.max(0,drawerPreview.height-16); radius:5; color:panel.store.theme.panel; opacity:.5 }
+                            }
+                        }
+                        Item {
+                            id: previewShell
+                            visible:panel.drawerEnabled
+                            width:panel.previewLogicalWidth; height:panel.previewLogicalHeight
+                            scale:drawerPreview.previewScale; transformOrigin:Item.Top
+                            x:(drawerPreview.width-width)/2; y:0
+                            Design.EdgeSurface {
+                                anchors.fill:parent; anchors.topMargin:4
+                                radius:Tokens.drawerRadius; color:panel.store.theme.panel
+                                visible:!panel.store.globalSettings.drawerTopFlare
+                                Components.CoqueRim {
+                                    anchors.fill:parent; theme:panel.store.theme
+                                    corner:Tokens.drawerRadius; thickness:Tokens.drawerRim
+                                    visible: panel.store.globalSettings.drawerShowBorder
+                                }
+                            }
+                            Design.DrawerFlare {
+                                width:previewShell.width+2*drawerPreview.previewFlare; height:previewShell.height
+                                anchors.horizontalCenter:parent.horizontalCenter
+                                theme:panel.store.theme; flare:drawerPreview.previewFlare
+                                showBorder: panel.store.globalSettings.drawerShowBorder
+                                visible:panel.store.globalSettings.drawerTopFlare
+                            }
+                            Rectangle { anchors.horizontalCenter:parent.horizontalCenter; y:12; width:44; height:4; radius:2; color:panel.store.theme.muted }
+                            StudioAudioPreview {
+                                visible:panel.isAudio
+                                anchors { left:parent.left; right:parent.right; top:parent.top; bottom:parent.bottom; leftMargin:8; rightMargin:8; topMargin:32; bottomMargin:8 }
+                                theme:panel.store.theme; names:panel.previewNames; compact:true
+                                stripWidth:Tokens.audioStripWidth(theme,976,panel.previewNames.length)
+                                color:"transparent"
+                            }
+                            Text { anchors.centerIn:parent; visible:!panel.isAudio; text:"Widget sélectionné"; color:panel.store.theme.text }
+                        }
+                        Text { anchors.centerIn:parent; visible:!panel.drawerEnabled; text:"Tiroir désactivé"; color:panel.store.theme.muted }
+                    }
+                    Heading { text: "Forme de la coque" }
+                    StudioSwitch {
+                        text: "Raccord supérieur arrondi vers l’extérieur"
+                        checked: panel.store.globalSettings.drawerTopFlare
+                        enabled: panel.store.ready
+                        onToggled: panel.store.setGlobal("drawerTopFlare",checked)
+                    }
+                    StudioSwitch {
+                        text: "Afficher le contour de la coque"
+                        checked: panel.store.globalSettings.drawerShowBorder
+                        enabled: panel.store.ready
+                        onToggled: panel.store.setGlobal("drawerShowBorder",checked)
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        enabled: panel.store.ready && panel.store.globalSettings.drawerTopFlare
+                        Text { text: "Rayon supérieur"; color: panel.editorColors.text; font.pixelSize: 15 }
+                        StudioSlider {
+                            id: radiusSlider
+                            Layout.fillWidth: true
+                            from: 0; to: 80; stepSize: 1
+                            snapMode: Slider.SnapAlways
+                            value: panel.store.globalSettings.drawerFlareRadius
+                            Accessible.name: "Rayon des raccords supérieurs"
+                            // Preview while dragging; write once on release. Keyboard commits immediately.
+                            onMoved: if (!pressed) panel.store.setGlobal("drawerFlareRadius", Math.round(value))
+                            onPressedChanged: if (!pressed && enabled) panel.store.setGlobal("drawerFlareRadius", Math.round(value))
+                        }
+                        Text { text: Math.round(radiusSlider.value) + " px"; color: panel.editorColors.text; font.pixelSize: 15; Layout.minimumWidth: 55 }
+                        StudioButton { text: "14 px"; Accessible.name: "Rétablir le rayon d’origine"; onClicked: panel.store.setGlobal("drawerFlareRadius",14) }
+                    }
+                    Note { text: "Activé : raccord affleurant au bord de l’écran, coins supérieurs concaves évasés. Désactivé : coque historique. Le contour peut être masqué dans les deux modes. Rayon 0–80 px logiques, limité par la place disponible ; aperçu à échelle adaptée. Le fond, le geste et le widget ne changent pas." }
+                    Rectangle { Layout.fillWidth: true; height: 1; color: panel.editorColors.border }
+                    Heading { text: "Gestes" }
+                    Note { text: "Glisse depuis le bord supérieur vers le bas pour ouvrir le tiroir. Glisse vers le haut depuis la poignée, touche la croix, l'extérieur du panneau ou Échap pour le fermer." }
+                    Note { text: "La bande supérieure et la durée d'animation restent réglables dans Réglages globaux. Le tiroir utilise les mêmes services et ne coupe pas la lecture en cours." }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,8 @@
+digraph architecture {
+rankdir=TB;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="v0.5.14.1 — sélection native de medias";
+q[label="Quickshell — Twitch\nAudioOutput.device",fillcolor="#f1e8ff",color="#9146ff"]; m[label="medias\nBus stéréo",fillcolor="#e6f4eb",color="#269d73"]; h[label="medias_headphones",fillcolor="#e6f4eb",color="#269d73"]; a[label="Audient iD4 Pro\nAUX0 / AUX1"]; o[label="Capture possible\nmonitor FL/FR",style="rounded,dashed"]; q->m->h->a[color="#269d73"];m->o[style=dashed];
+}

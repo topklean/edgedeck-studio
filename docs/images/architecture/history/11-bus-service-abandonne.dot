@@ -1,0 +1,8 @@
+digraph architecture {
+rankdir=TB;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="HISTORIQUE — gestionnaire de bus proposé puis abandonné";
+root[label="EdgeDeck Studio / IPC"]; s[label="AudioService\nCatalogue"]; r[label="AudioRouting\nAffectations"]; b[label="AudioBusService\nCréation / suppression",fillcolor="#fff0ef",color="#c04a45"]; pw[label="PipeWire / WirePlumber"]; external[label="Bus externes\nmedias, music, games"]; owned[label="Bus EdgeDeck proposés\nedgedeck_twitch, edgedeck_video",fillcolor="#fff0ef",color="#c04a45"]; root->s;root->r;root->b;s->pw;r->pw;b->pw;pw->external;pw->owned;note[shape=note,label="NON IMPLÉMENTÉ — refus utilisateur\nNe jamais créer de null sink.",fillcolor="#fff0ef",color="#c04a45"];owned->note[style=dashed];
+}

@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1095" viewBox="0 0 1460 1095"><title>v0.6.1 · Composition et façade</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4c3d6"/></marker></defs><rect width="100%" height="100%" fill="#0d0d0d"/>
+<text x="730" y="52" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="29">38   /   v0.6.1 · Composition et façade</text>
+<path d="M730 183 L730 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L165 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L480 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L900 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L1280 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M297 415 H348" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 453 L165 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 453 L480 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 453 L800 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1280 453 L1280 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M165 588 L165 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M165 588 L465 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M165 588 L800 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M800 723 L800 782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M800 858 L465 917" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M800 858 L800 917" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M800 858 L1135 917" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 V338 H20 V550 H33" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M900 453 V475 H965 V760 H800 V782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 588 V619 H635 V760 H760 V782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M800 588 V613 H950 V750 H840 V782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="598" y="107" width="264" height="76" rx="12" fill="#26354b" stroke="#91b7e9" stroke-width="2"/>
+<text x="730" y="152" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">launch.sh</text>
+<rect x="598" y="242" width="264" height="76" rx="12" fill="#26354b" stroke="#91b7e9" stroke-width="2"/>
+<text x="730" y="275" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">shell.qml</text>
+<text x="730" y="299" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Composition et façade</text>
+<rect x="33" y="377" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="165" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardStore</text>
+<rect x="348" y="377" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="480" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">DashboardRequirements</text>
+<rect x="768" y="377" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="900" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Services existants</text>
+<rect x="1148" y="377" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1280" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Fenêtres et canvas</text>
+<rect x="33" y="512" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="165" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardCollectors</text>
+<rect x="348" y="512" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="480" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">MediaService</text>
+<rect x="668" y="512" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="800" y="545" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Chat partagé</text>
+<text x="800" y="569" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">dans le shell</text>
+<rect x="1148" y="512" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1280" y="545" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Navigation et Overview</text>
+<text x="1280" y="569" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">inchangés</text>
+<rect x="33" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="165" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">monitoring.py</text>
+<rect x="333" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="465" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">collector.py twitch</text>
+<rect x="668" y="647" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="800" y="680" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">metrics · cpuHistory</text>
+<text x="800" y="704" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">stream</text>
+<rect x="668" y="782" width="264" height="76" rx="12" fill="#493719" stroke="#ffbe60" stroke-width="2"/>
+<text x="800" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Façade service · root</text>
+<rect x="333" y="917" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="465" y="962" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">WidgetHost</text>
+<rect x="668" y="917" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="800" y="962" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">StudioWindow</text>
+<rect x="1003" y="917" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1135" y="962" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">WidgetDrawer</text>
+<text x="730" y="1067" text-anchor="middle" fill="#bdd0e6" font-family="DejaVu Sans,sans-serif" font-size="17">Entrées de la façade   /   Collecteurs, services existants, MediaService et chat partagé</text>
+</svg>

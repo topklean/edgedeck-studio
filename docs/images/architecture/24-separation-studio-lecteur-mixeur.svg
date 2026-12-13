@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="960" viewBox="0 0 340 320">
+<title>24-separation-studio-lecteur-mixeur</title><desc>Reproduction du schéma de responsabilités présenté dans le chat ; même géométrie et mêmes libellés, fond noir.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<rect x="5" y="5" width="330" height="90" rx="8" fill="#6489cf" fill-opacity="0.08" stroke="#6489cf"/>
+<text x="170" y="26" font-size="13" font-weight="bold" fill="#f5f5f5" text-anchor="middle">Studio</text>
+<circle cx="23" cy="44" r="3" fill="#6489cf"/>
+<text x="34" y="48" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Configuration des widgets</text>
+<circle cx="23" cy="62" r="3" fill="#6489cf"/>
+<text x="34" y="66" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Affectation des sorties audio</text>
+<circle cx="23" cy="80" r="3" fill="#6489cf"/>
+<text x="34" y="84" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Persistance des paramètres</text>
+<rect x="5" y="115" width="330" height="90" rx="8" fill="#9146ff" fill-opacity="0.08" stroke="#9146ff"/>
+<text x="170" y="136" font-size="13" font-weight="bold" fill="#f5f5f5" text-anchor="middle">Lecteur multimédia</text>
+<circle cx="23" cy="154" r="3" fill="#9146ff"/>
+<text x="34" y="158" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Lecture / Pause</text>
+<circle cx="23" cy="172" r="3" fill="#9146ff"/>
+<text x="34" y="176" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Volume individuel</text>
+<circle cx="23" cy="190" r="3" fill="#9146ff"/>
+<text x="34" y="194" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Mute individuel</text>
+<rect x="5" y="225" width="330" height="90" rx="8" fill="#269d73" fill-opacity="0.08" stroke="#269d73"/>
+<text x="170" y="246" font-size="13" font-weight="bold" fill="#f5f5f5" text-anchor="middle">Mixeur audio</text>
+<circle cx="23" cy="264" r="3" fill="#269d73"/>
+<text x="34" y="268" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Volumes des pistes PipeWire</text>
+<circle cx="23" cy="282" r="3" fill="#269d73"/>
+<text x="34" y="286" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Mute des bus</text>
+<circle cx="23" cy="300" r="3" fill="#269d73"/>
+<text x="34" y="304" font-size="11" font-weight="normal" fill="#e5e7eb" text-anchor="start">Vumètres et mixage</text>
+
+</g></svg>

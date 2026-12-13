@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+"""Twitch EventSub chat and optional Helix write access. JSON lines."""
+import collections
+import datetime as dt
+import fcntl
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+from backend_protocol import emit
+import chat_auth as auth
+from chat_auth import AuthRequired, HELIX, SCOPE, WRITE_SCOPE, authorize, config, headers, token_info
+from twitch_transport import http
+from chat_icons import BadgeCache, message_icons
+
+BADGES = BadgeCache()
+
+WS = 'wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30'
+
+
+class Revoked(Exception): pass
+
+
+def status(message, channel=''):
+    emit(dict(type='status', message=message, channel=channel))
+
+
+def chat_message(packet, badge_catalog=None):
+    event = packet['payload']['event']
+    text = event['message']['text']
+    color = event.get('color', '')
+    if not re.fullmatch(r'#[0-9a-fA-F]{6}', color or ''): color = '#b7a0ff'
+    try:
+        stamp = dt.datetime.fromisoformat(packet['metadata']['message_timestamp'].replace('Z', '+00:00')).astimezone().strftime('%H:%M')
+    except (ValueError, KeyError): stamp = dt.datetime.now().strftime('%H:%M')
+    fragments, badges = message_icons(event, badge_catalog or {})
+    return dict(type='message', message_id=str(event.get('message_id') or '')[:128], reply_sender=str((event.get('reply') or {}).get('parent_user_name') or '')[:100], sender=str(event['chatter_user_name'])[:100], body=str(text)[:2000], stamp=stamp, color=color, fragments=fragments, badges=badges)
+
+
+def welcome(socket):
+    packet = json.loads(socket.recv(timeout=10))
+    if packet['metadata']['message_type'] != 'session_welcome': raise ValueError('Welcome missing')
+    return packet['payload']['session']
+
+
+def session(cfg, seen, connect):
+    token, info = token_info(cfg)
+    channel = cfg['channel']
+    h = headers(cfg, token)
+    users = http(HELIX + 'users?' + urllib.parse.urlencode({'login': channel}), headers=h)['data']
+    if not users: raise AuthRequired('Chaîne Twitch introuvable • vérifier twitch.json')
+    condition = {'broadcaster_user_id': users[0]['id'], 'user_id': info['user_id']}
+    # Preload outside the WebSocket welcome/subscription deadline.
+    badge_catalog = BADGES.load(http, HELIX, h, condition['broadcaster_user_id'], cfg['client_id'])
+    socket = connect(WS, open_timeout=10, close_timeout=2, ping_interval=None, max_size=2**20)
+    try:
+        ws = welcome(socket)
+        response = http(HELIX + 'eventsub/subscriptions', headers=h, body={'type': 'channel.chat.message', 'version': '1', 'condition': condition,
+                      'transport': {'method': 'websocket', 'session_id': ws['id']}})
+        if not response.get('data'): raise ValueError('Subscription missing')
+        status('Connecté • messages en direct', channel)
+        checked = time.monotonic()
+        while True:
+            packet = json.loads(socket.recv(timeout=int(ws.get('keepalive_timeout_seconds') or 30)+5))
+            meta = packet['metadata']; kind = meta['message_type']
+            if kind == 'notification' and meta.get('subscription_type') == 'channel.chat.message':
+                ident = meta['message_id']
+                if ident not in seen:
+                    emit(chat_message(packet, badge_catalog)); seen[ident] = None
+                    if len(seen) > 2048: seen.popitem(last=False)
+            elif kind == 'session_reconnect':
+                url = packet['payload']['session']['reconnect_url']
+                parsed = urllib.parse.urlsplit(url)
+                if parsed.scheme != 'wss' or parsed.hostname != 'eventsub.wss.twitch.tv': raise ValueError('Reconnect URL')
+                new = connect(url, open_timeout=10, close_timeout=2, ping_interval=None, max_size=2**20)
+                try: new_ws = welcome(new)
+                except Exception:
+                    new.close(); raise
+                socket.close(); socket, ws = new, new_ws
+            elif kind == 'revocation':
+                raise Revoked('Abonnement chat révoqué • vérifier les autorisations Twitch')
+            if time.monotonic() - checked >= 1800:
+                token, info = token_info(cfg)
+                checked = time.monotonic()
+    finally:
+        socket.close()
+
+
+def run(channel_override=None):
+    try:
+        from websockets.sync.client import connect
+    except ImportError:
+        status('Dépendance manquante : python-websockets'); return
+    seen = collections.OrderedDict(); delay = 5; previous = None
+    while True:
+        try:
+            cfg = dict(config())
+            if channel_override: cfg['channel'] = channel_override
+            if cfg['channel'] != previous:
+                seen.clear(); previous = cfg['channel']
+            status('Connexion au chat…', cfg['channel'])
+            session(cfg, seen, connect)
+        except (AuthRequired, Revoked) as e:
+            status(str(e), previous or ''); time.sleep(30); delay = 5
+        except urllib.error.HTTPError as e:
+            e.close()  # code and headers remain available; the response body is not needed.
+            if e.code in (401, 403):
+                status('Accès Twitch refusé • relancer chat.py authorize', previous or '')
+                time.sleep(60); continue
+            reset = e.headers.get('Ratelimit-Reset')
+            try: retry = max(0, int(reset) - int(time.time())) if reset else 0
+            except ValueError: retry = 0
+            wait = max(delay, min(3600, retry)) if e.code == 429 else delay
+            status(f'Twitch HTTP {e.code} • reconnexion dans {wait} s', previous or '')
+            time.sleep(wait); delay = min(60, delay * 2)
+        except Exception as e:
+            # Never log exception strings: they may contain request credentials.
+            status(f'Chat indisponible ({type(e).__name__}) • nouvel essai dans {delay} s', previous or '')
+            time.sleep(delay); delay = min(60, delay * 2)
+
+
+def main():
+    args = sys.argv[1:]
+    override = None
+    is_authorize = args in (['authorize'], ['authorize', '--write'])
+    if len(args) == 2 and args[0] == '--channel':
+        override = args[1].lower()
+        if not re.fullmatch(r'[a-z0-9_]{1,25}', override):
+            status('Pseudo Twitch invalide'); return 1
+    elif args and not is_authorize:
+        print('Usage: chat.py [authorize [--write] | --channel LOGIN]', file=sys.stderr); return 2
+    auth.TOKEN_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    # Own chat and authorization share the legacy lock. Favorite worker has a
+    # separate lifetime lock, but both use the same refresh lock above.
+    lock_path = auth.TOKEN_FILE.with_suffix('.favorite.lock' if override else '.lock')
+    fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
+    with os.fdopen(fd, 'w') as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            if is_authorize: print('Arrête EdgeDeck avant de lancer l’autorisation.'); return 1
+            status('Chat déjà actif dans une autre instance'); return 0
+        try:
+            if is_authorize:
+                fd2 = os.open(auth.TOKEN_FILE.with_suffix('.favorite.lock'), os.O_CREAT | os.O_RDWR, 0o600)
+                with os.fdopen(fd2, 'w') as favorite_lock:
+                    try: fcntl.flock(favorite_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    except BlockingIOError:
+                        print('Arrête EdgeDeck avant de lancer l’autorisation.'); return 1
+                    # Fail immediately if an import or account change is running.
+                    with auth.account_lock('.account.lock', timeout=0), auth.account_lock('.refresh.lock'):
+                        authorize(write='--write' in args)
+            else: run(override)
+        except KeyboardInterrupt: pass
+        except AuthRequired as e: print(str(e), file=sys.stderr); return 1
+        except urllib.error.HTTPError as e:
+            with e:
+                print('Erreur : ' + type(e).__name__, file=sys.stderr); return 1
+        except Exception as e: print('Erreur : ' + type(e).__name__, file=sys.stderr); return 1
+    return 0
+
+if __name__ == '__main__': sys.exit(main())

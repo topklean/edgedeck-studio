@@ -1,0 +1,37 @@
+EdgeDeck Studio v0.5.14 - Prototype de selection Qt
+Base exclusive : v0.5.13.1, ZIP controle intact.
+SHA-256 base : e35301ff150444d336f51f602356ce963ef712f09a76f3ec08ae48eaf0134ef4
+Retour utilisateur : « c bon next » ; recette precedente 8/9 cochee,
+absence avertissement QSettings non cochee. Aucun nouveau journal QA recu.
+Ne pas assimiler a un PASS complet. Compatibilite Qt/Quickshell distincte.
+
+Prototype : catalogue MediaDevices unique, AudioRoutingService partage,
+RoutedAudioOutput pour les deux lecteurs existants, IPC audioOutputs,
+audioRoute, audioReset. Choix par role (twitch/video), non persistant,
+ID Qt exact, rejet de requete inconnue, fallback defaut signale en cas de
+perte et restauration si meme ID. Aucun bus ni changement du defaut global.
+Le selectedId est la cible resolue, pas une preuve de liaison PipeWire.
+Pas de garantie de confidentialite lors du fallback ; recette hors production.
+
+Validation effectuee : Python 3.13.5, Node 22.16.0.
+- Base test.sh PASS : 108 Python, 39 suites JS.
+- Final test.sh PASS : 108 Python, 40 suites JS, Bash/AST/JSON/80 SVG.
+- test_audio_routing.js : 63 assertions du resolveur et du raccordement.
+- Modules audio, twitch, media, drawer, studio : PASS.
+- test-release.sh : 77 ; hors interface PASS ; lint, components, smoke SKIP
+  (qmllint Qt6, qmltestrunner Qt6, Quickshell/Sway absents).
+- Test Qt tst_AudioRouting.qml ajoute, NON execute ici. Deux lecteurs sans
+  source, rejet des requetes invalides, volumes/mute, selection distincte si
+  deux sorties disponibles. Le test isole ne joue pas de son.
+- Aucun test de routage physique, hotplug reel, changement a chaud, continuite
+  de lecture, ni rendu tactile execute ici. Recette Arch dans docs/QA.md.
+- 93 liens documentaires locaux hors historique valides.
+- Comparaison octet par octet : core, backend, studio, design, assets,
+  AudioService.qml, AudioMixer.qml, WidgetDrawer.qml, launch.sh inchanges.
+  Schema 1, huit themes, lecteurs et gestes preserves par changement cible.
+
+References officielles consultees :
+https://doc.qt.io/qt-6.12/qml-audiodevice.html
+https://doc.qt.io/qt-6.12/qml-qtmultimedia-mediadevices.html
+https://doc.qt.io/qt-6/qml-qtmultimedia-audiooutput.html
+https://quickshell.org/docs/v0.3.0/types/Quickshell.Io/IpcHandler/

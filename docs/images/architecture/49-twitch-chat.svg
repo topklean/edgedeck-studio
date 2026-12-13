@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="340" viewBox="0 0 1040 340" role="img" aria-labelledby="title">
+<title id="title">Sources du chat Twitch</title>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="sans-serif" fill="#ecf1fa">
+<text x="30" y="46" font-size="26">Chat Twitch · Choix de la source</text>
+<path d="M280 184 H340 M670 184 H702 V119 H740 M702 184 V249 H740" fill="none" stroke="#90dfce" stroke-width="3"/>
+<rect x="25" y="109" width="255" height="150" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="41" y="148" font-size="19" fill="#90dfce">TwitchChat.qml</text>
+<text x="41" y="182" font-size="19" fill="#ecf1fa">Messages et badges</text>
+<text x="41" y="216" font-size="19" fill="#ecf1fa">Gestes et réponses</text>
+<rect x="340" y="109" width="330" height="150" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="356" y="148" font-size="19" fill="#90dfce">FavoritesPage.qml</text>
+<text x="356" y="182" font-size="19" fill="#ecf1fa">Sélection du modèle</text>
+<text x="356" y="216" font-size="19" fill="#ecf1fa">selon la chaîne active</text>
+<rect x="740" y="69" width="275" height="100" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="756" y="108" font-size="19" fill="#90dfce">shell.qml</text>
+<text x="756" y="142" font-size="19" fill="#ecf1fa">Chat du compte</text>
+<rect x="740" y="199" width="275" height="100" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="756" y="238" font-size="19" fill="#90dfce">TwitchChatController.qml</text>
+<text x="756" y="272" font-size="19" fill="#ecf1fa">Autre chaîne · chat.py</text>
+</g></svg>

@@ -1,0 +1,2 @@
+# Archives documentaires v0.5.10
+Copies intégrales, non normatives, des documents remplacés lors de la consolidation v0.5.11. Les chemins relatifs, titres et commandes sont ceux de la version d'origine et ne sont pas maintenus. Ne pas utiliser ces copies comme instructions actuelles. Voir [architecture actuelle](../../ARCHITECTURE.md), [recette actuelle](../../QA.md) et [changelog](../../../CHANGELOG.md).

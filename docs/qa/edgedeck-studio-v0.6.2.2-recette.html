@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EdgeDeck Studio · Recette 0.6.2.2</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#10141b;color:#ebeff5;font:16px/1.5 system-ui,sans-serif;--a:#87e2cc;--line:#35404e;--panel:#19202b}main{max-width:970px;margin:auto;padding:32px 22px 80px}
+header{padding:10px 0 16px}small,h2 span{color:var(--a);font-weight:700;letter-spacing:1.6px}h1{font-size:clamp(26px,4.4vw,40px);line-height:1.15;margin:12px 0}p{color:#c4cedc;margin:10px 0}b{color:#fff}h2{font-size:20px;margin:32px 0 12px}h2 span{font-size:14px;margin-right:12px}
+#dash{position:sticky;top:0;background:#10141bf7;padding:15px 0 10px;z-index:2}#buttons, .line, .options{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#result{font-weight:600;flex:1;min-width:225px}progress{width:100%;height:9px;display:block;accent-color:var(--a);margin:12px 0 3px}button,input,textarea{font:inherit}button{border:1px solid #49586c;border-radius:8px;background:var(--panel);color:inherit;min-height:44px;padding:8px 14px;cursor:pointer;font-size:14px;font-weight:650}button.primary{background:var(--a);color:#082922}
+article{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:16px;margin:8px 0;break-inside:avoid}
+.line{justify-content:space-between}.task{display:flex;gap:12px;flex:1;min-width:235px;align-items:baseline}.num{font-size:13px;font-variant-numeric:tabular-nums;color:#9daec2}
+.options label{padding:9px;min-height:44px;display:flex;align-items:center;gap:7px;cursor:pointer;border:1px solid var(--line);border-radius:7px;font-size:14px}
+input[type=checkbox]{margin:0;width:19px;height:19px;accent-color:var(--a)}.options label:has(:checked){background:#193d36;color:var(--a);border-color:currentColor}.options label:nth-child(2):has(:checked){background:#482a32;color:#ffacb6}.options label:nth-child(3):has(:checked){background:#49381e;color:#ffd18b}
+textarea,input[type=text]{background:#111722;color:inherit;border:1px solid #455367;padding:10px;border-radius:7px;width:100%;resize:vertical;margin-top:8px}details{margin:8px 0 0 29px;color:#c1cedf}summary{cursor:pointer;font-size:14px}footer{margin-top:24px}#state{font-size:13px}#swatches{display:flex;gap:5px;height:5px;margin-bottom:24px}#swatches i{flex:1;border-radius:3px}button:hover{border-color:var(--a)}:focus-visible{outline:3px solid #e3b968;outline-offset:3px}
+@media(max-width:720px){main{padding:12px}.options{width:100%;margin-left:27px}.options label{padding:7px;font-size:13px}#dash{position:static}.task{min-width:100%}article{padding:12px}.options{gap:4px}}
+@media print{body,main,#dash,article,textarea,input[type=text],.options label:has(:checked){background:white!important;color:black!important}#dash{position:static}p,small,b,h2 span,.num,details{color:black}button,progress,#state,summary,#swatches{display:none}article{padding:6px;margin:3px}h2{break-after:avoid}main{padding:0}body{font-size:12px}.options label{font-size:11px;padding:4px;min-height:22px}.options{width:auto;margin:0}.task{min-width:190px}textarea{display:none}.paper{white-space:pre-wrap;overflow-wrap:anywhere}}
+@media screen{.paper{display:none}}
+</style>
+<main>
+<header>
+<div id="swatches"></div>
+<small>EDGEDECK STUDIO　 /　 V0.6.2.2</small>
+<h1>Focus et touche Suppr</h1>
+<p>Travaille sur une copie de test avec la confirmation activée. <b>Annule chaque demande de suppression.</b> Ne coche pas « Ne plus afficher ».</p>
+<label>Poste et versions (facultatif)<input type="text" id="env" placeholder="Arch Linux · Niri · Qt · Quickshell"></label>
+</header>
+<div id="dash"><div id="buttons"><span id="result" aria-live="polite"></span><button id="export" class="primary">Exporter le bilan (.txt)</button><button id="print">Imprimer</button></div><progress id="progress" value="0" max="12"></progress></div>
+<p id="state"></p>
+<p>Coche une réponse par ligne. Clique de nouveau pour la retirer. Pour un échec ou un test ignoré, précise la raison dans la note.</p>
+<div id="list"></div>
+<footer><label>Observations générales<textarea rows="4" id="notes" placeholder="Thème, zoom, étapes pour reproduire le problème… Ne saisis aucun jeton ni secret."></textarea></label><div class="paper"></div>
+<p>Ce formulaire fonctionne hors ligne. Exporte le bilan pour le conserver ou le joindre à la conversation. Aucune donnée n’est envoyée par la page.</p>
+<button id="clear">Effacer les réponses</button></footer>
+<noscript>Active JavaScript dans ton navigateur pour afficher le formulaire ou utilise la version PDF.</noscript>
+</main>
+<script>
+const groups=[["Préparation", ["Sur une copie de test, active la confirmation de suppression et prépare deux pages et un widget temporaire.", "Sélectionne une page sans widget sélectionné. Ferme Studio puis rouvre-le sur Pages et widgets."]], ["Premier appui", ["Sans cliquer dans Studio, appuie sur Suppr. Le dialogue cible la page en surbrillance.", "Annule avec Échap. La page et ses widgets restent présents.", "Passe dans Réglages globaux. Suppr ne demande aucune suppression de page ou de widget.", "Reviens sur Pages et widgets et appuie aussitôt sur Suppr. Vérifie la cible puis annule."]], ["Sélection et saisie", ["Sélectionne un widget temporaire. Suppr cible ce widget. Annule.", "Change d’onglet puis reviens. Si le widget reste sélectionné, Suppr le cible en priorité. Annule.", "Dans le nom de la page, place le curseur avant une lettre. Suppr efface la lettre sans ouvrir de dialogue. Rétablis le nom.", "Clique sur l’onglet Pages et widgets déjà actif. Suppr cible de nouveau la sélection. Annule."]], ["Protections", ["Après retour sur l’onglet, Ctrl + Suppr ne déclenche aucune suppression. Un appui maintenu sur Suppr ouvre un seul dialogue. Relâche et annule.", "Utilise les boutons de suppression de l’interface. Vérifie les cibles et le thème de chaque dialogue puis annule."]]], key="edgedeck-0.6.2.2-qa", el=id=>document.getElementById(id);
+const jobs=groups.flatMap(g=>g[1]), labels=["Réussi","Échec","Ignoré"];
+const blank=()=>({env:"",notes:"",answers:jobs.map(()=>({status:-1,note:""}))});
+let data=blank();
+try{const old=JSON.parse(localStorage.getItem(key));if(old?.answers?.length===jobs.length)data=old}catch{}
+el("swatches").innerHTML=["63e6e2","f2f2f2","88c0d0","94e2d5","fabd2f","f6e547","81e6a3","087a83"].map(c=>'<i style="background:#'+c+'"></i>').join("");
+function update(){
+ const nums=labels.map((_,n)=>data.answers.filter(a=>a.status===n).length), done=nums.reduce((a,b)=>a+b,0);
+ el("progress").max=jobs.length;el("progress").value=done;
+ el("result").textContent=done+"/"+jobs.length+" renseignés · "+nums[0]+" OK · "+nums[1]+" en échec · "+nums[2]+" ignorés";
+ try{localStorage.setItem(key,JSON.stringify(data));el("state").textContent="Réponses enregistrées dans ce navigateur pour ce fichier."}catch{el("state").textContent="Stockage local indisponible. Exporte le bilan avant de fermer."}
+}
+function draw(){
+ el("list").replaceChildren();let i=0;
+ for(const id of ["env","notes"]){el(id).value=data[id];el(id).oninput=()=>{data[id]=el(id).value;update()}}
+ groups.forEach(([title,tasks],section)=>{
+ const h=document.createElement("h2");h.innerHTML='<span>0'+(section+1)+'</span>'+title;el("list").append(h);
+ tasks.forEach(task=>{
+  const j=i++,a=data.answers[j],row=document.createElement("article");
+  row.innerHTML='<div class="line"><div class="task"><span class="num">'+String(j+1).padStart(2,"0")+'</span><span>'+task+'</span></div><div class="options"></div></div><details><summary>Note</summary><textarea rows="2" aria-label="Note du test '+(j+1)+'"></textarea></details><div class="paper"></div>';
+  const note=row.querySelector("textarea"),details=row.querySelector("details");
+  note.value=a.note;details.open=!!a.note||a.status>0;note.oninput=()=>{a.note=note.value;update()};
+  labels.forEach((v,n)=>{
+   const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=a.status===n;c.setAttribute("aria-label","Test "+(j+1)+" · "+v);
+   c.onchange=()=>{a.status=c.checked?n:-1;row.querySelectorAll("input").forEach((box,k)=>box.checked=k===a.status);if(a.status>0)details.open=true;update()};
+   l.append(c,v);row.querySelector(".options").append(l);
+  });el("list").append(row);
+ })});update()
+}
+el("export").onclick=()=>{
+ const lines=["EdgeDeck Studio v0.6.2.2 — Focus et touche Suppr",new Date().toLocaleString("fr-FR"),data.env,el("result").textContent,""];
+ data.answers.forEach((a,i)=>{lines.push((i+1)+". ["+(labels[a.status]||"À tester")+"] "+jobs[i]);if(a.note)lines.push("   "+a.note)});
+ lines.push("",data.notes);
+ const link=document.createElement("a");link.download="EdgeDeck-0.6.2.2-bilan.txt";link.href=URL.createObjectURL(new Blob([lines.join("\n")],{type:"text/plain;charset=utf-8"}));link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000)
+};
+el("print").onclick=()=>window.print();
+window.onbeforeprint=()=>document.querySelectorAll(".paper").forEach((p,i)=>p.textContent=i<jobs.length?data.answers[i].note:data.notes);
+el("clear").onclick=()=>{if(confirm("Effacer toutes les réponses et notes de ce formulaire ?")){data=blank();draw()}};
+draw()
+</script></html>

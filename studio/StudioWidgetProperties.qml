@@ -1,0 +1,210 @@
+import QtQuick
+import "StudioPalette.js" as StudioPalette
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../design/Tokens.js" as Tokens
+import "../design" as Design
+
+StudioSection {
+    id: propertiesPanel
+    readonly property var editorColors: StudioPalette.forItem(propertiesPanel)
+    required property var win
+    theme: propertiesPanel.editorColors
+    Layout.preferredWidth:310; Layout.fillHeight:true
+    ColumnLayout {
+        anchors.fill:parent; anchors.margins:10; spacing:7
+        StudioHeading { theme: propertiesPanel.editorColors; text:"INSPECTEUR" }
+        StudioSmallText { theme: propertiesPanel.editorColors; visible:!win.selected; text:"Sélectionne un widget dans l'aperçu pour modifier ses propriétés." }
+        Item { Layout.fillHeight: true; visible: !win.selected }
+        ScrollView {
+            id:props; Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:0; Layout.preferredHeight:200; visible:!!win.selected; clip:true; contentWidth:availableWidth
+            ColumnLayout {
+                width:props.availableWidth; spacing:7
+                StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }
+                StudioFold {
+                    title:"Général"; expanded:true
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text:"Titre / texte personnalisé" }
+                    StudioPropertyInput { win: propertiesPanel.win; Layout.fillWidth:true; roleName:"label"; maximumLength:500; placeholderText:"Titre par défaut" }
+                }
+                StudioFold {
+                    title:"Position et dimensions"; expanded:true
+                    StudioGeoField { win: propertiesPanel.win; caption:"X (cellules)"; roleName:"gx"; high:63 }
+                    StudioGeoField { win: propertiesPanel.win; caption:"Y (cellules)"; roleName:"gy"; high:17 }
+                    StudioGeoField { win: propertiesPanel.win; caption:"Largeur"; roleName:"gw"; low:1; high:64 }
+                    StudioGeoField { win: propertiesPanel.win; caption:"Hauteur"; roleName:"gh"; low:1; high:18 }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text:"Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille." }
+                    StudioGeoField { win: propertiesPanel.win;
+                        visible:!!win.selected && !["audio","favorites","twitch_favorites","twitch","system","video","chat","image"].includes(win.selected.kind)
+                        caption:"Police (px logiques)"; roleName:"fontSize"; low:10; high:80
+                    }
+                }
+                StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
+                MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null }
+                StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:"Chemin absolu du fichier / dossier" }
+                StudioPropertyInput { win: propertiesPanel.win; visible:!!win.selected && ["image","video"].includes(win.selected.kind); Layout.fillWidth:true; roleName:"path"; maximumLength:2000; placeholderText:"/home/…" }
+                StudioAudioRoute {
+                    visible: !!win.selected && ["favorites","video"].includes(win.selected.kind)
+                    routing: propertiesPanel.win.service.audioRouting
+                    popupZoom: propertiesPanel.win.uiScale
+                    widgetId: visible ? propertiesPanel.win.selected.wid : ""
+                    canEdit: propertiesPanel.win.store.ready
+                }
+                StudioFold {
+                    visible: !!win.selected && !!win.store.spec(win.selected.kind) && !!win.store.spec(win.selected.kind).media
+                    Layout.fillWidth: true
+                    title:"Lecteur MPRIS"
+                    ComboBox {
+                        id: mediaChoice
+                        Layout.fillWidth: true
+                        readonly property var candidates: win.service.mediaService.candidates
+                        readonly property var keys: [""].concat(candidates.map(p=>p.key))
+                        model: ["Automatique"].concat(candidates.map(p=>p.name + (p.playing ? " · lecture" : "")))
+                        Binding {
+                            target: mediaChoice; property: "currentIndex"
+                            value: Math.max(0,mediaChoice.keys.indexOf(win.service.mediaService.preferredKey))
+                        }
+                        onActivated: win.service.mediaService.preferredKey = keys[currentIndex]
+                    }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Sélection commune à tous les widgets multimédias, pour cette session. Automatique : priorité aux lecteurs en cours de lecture. L’aperçu ne déclenche aucune commande." }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Actif : " + (win.service.mediaService.player ? win.service.mediaService.player.identity : "aucun lecteur MPRIS") }
+                }
+                StudioFold {
+                    visible: !!win.selected && win.selected.kind === "favorites"
+                    Layout.fillWidth: true
+                    title:"Latence Twitch"
+                    ComboBox {
+                        id: latencyChooser
+                        Layout.fillWidth: true
+                        model: ["Stable", "Low Latency", "Ultra Low Latency"]
+                        readonly property var profiles: ["stable", "low", "ultra"]
+                        Binding {
+                            target: latencyChooser; property: "currentIndex"
+                            value: { win.store.revision; return win.selected ? Math.max(0, latencyChooser.profiles.indexOf(win.selected.latencyProfile)) : 1 }
+                        }
+                        onActivated: if (win.selected && win.selected.kind === "favorites") win.store.setOption(win.selected.wid, "latencyProfile", profiles[currentIndex])
+                    }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Appliqué au prochain lancement ou rechargement du flux. Stable : HLS direct. Low et Ultra : relais Streamlink avec repli direct. Analyse initiale de 1 Mio en Low et 512 Kio en Ultra." }
+                }
+                StudioFold {
+                    visible: !!win.selected && win.selected.kind === "favorites"
+                    Layout.fillWidth: true
+                    title: "Twitch View — Barre flottante"
+                    expanded: true
+                    StudioSwitch {
+                        text: "Afficher la barre flottante"
+                        enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
+                        checked: win.selected ? win.selected.twitchToolbarEnabled !== false : true
+                        onToggled: if (enabled) win.store.setOption(win.selected.wid, "twitchToolbarEnabled", checked)
+                    }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Les changements de configuration réaffichent la barre si elle est activée. Désactivée, elle reste masquée même au toucher." }
+                    StudioSwitch {
+                        text: "Afficher le contour extérieur"
+                        enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
+                        checked: win.selected ? win.selected.twitchToolbarShowBorder !== false : true
+                        onToggled: if (enabled) win.store.setOption(win.selected.wid, "twitchToolbarShowBorder", checked)
+                    }
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Opacité du fond" }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        StudioSlider {
+                            id: toolbarAlpha
+                            Layout.fillWidth: true; from: 0; to: 100; stepSize: 1
+                            enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
+                            property string editingWid: ""
+                            value: win.selected && win.selected.kind === "favorites" ? win.selected.twitchToolbarOpacity : 90
+                            snapMode: Slider.SnapAlways
+                            Accessible.name: "Opacité du fond de la barre Twitch"
+                            onMoved: {
+                                if (!enabled) return
+                                if (pressed && editingWid === win.selected.wid) win.store.previewTwitchToolbar(editingWid, Math.round(value))
+                                else if (!pressed) win.store.setOption(win.selected.wid, "twitchToolbarOpacity", Math.round(value))
+                            }
+                            onPressedChanged: {
+                                if (pressed) {
+                                    editingWid = enabled ? win.selected.wid : ""
+                                    if (editingWid) win.store.previewTwitchToolbar(editingWid, Math.round(value))
+                                } else {
+                                    if (enabled && editingWid === win.selected.wid) win.store.setOption(editingWid, "twitchToolbarOpacity", Math.round(value))
+                                    if (editingWid) win.store.clearTwitchToolbarPreview(editingWid)
+                                    editingWid = ""
+                                }
+                            }
+                            onEnabledChanged: if (!enabled && editingWid) { win.store.clearTwitchToolbarPreview(editingWid); editingWid = "" }
+                            Component.onDestruction: if (editingWid && win && win.store) win.store.clearTwitchToolbarPreview(editingWid)
+                        }
+                        Text { Layout.minimumWidth: 42; color: propertiesPanel.editorColors.text; text: Math.round(toolbarAlpha.value) + " %" }
+                    }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: "0 % = transparent, 100 % = opaque. Les boutons et les icônes restent inchangés." }
+                    Rectangle {
+                        Layout.fillWidth: true; Layout.preferredHeight: 76; radius: 6; clip: true
+                        color: win.store.theme.bg
+                        Repeater {
+                            model: 12
+                            Rectangle { required property int index; width: parent.width / 12; height: parent.height; x: index * width; color: index % 2 ? win.store.theme.surface : win.store.theme.bg }
+                        }
+                        Design.EdgeSurface {
+                            anchors.centerIn: parent; width: Math.max(0, Math.min(parent.width - 12, 210)); height: 48; radius: Tokens.toolbarRadius
+                            visible: !win.selected || win.selected.twitchToolbarEnabled !== false
+                            readonly property color panelTone: Tokens.shade(win.store.theme, "#192437", "panel")
+                            color: Qt.rgba(panelTone.r, panelTone.g, panelTone.b, Tokens.twitchToolbarBackgroundOpacity({twitchToolbarOpacity:toolbarAlpha.value}))
+                            border.width: Tokens.twitchToolbarBorderWidth(win.selected)
+                            border.color: win.store.theme.border
+                            Row {
+                                anchors.centerIn: parent; spacing: 5
+                                Repeater {
+                                    model: ["play", "volume-on", "more"]
+                                    Design.EdgeButtonFace {
+                                        required property string modelData
+                                        width: 40; height: 40; appearance: win.store.theme; baseRadius: Tokens.buttonRadius
+                                        normalColor: "transparent"
+                                        selected: modelData === "volume-on"
+                                        selectedColor: Tokens.shade(win.store.theme, "#23454e", "surface")
+                                        filledColor: Tokens.shade(win.store.theme, "#253248", "surface")
+                                        outlineColor: win.store.theme.border
+                                        Design.EdgeCommandIcon { anchors.centerIn: parent; width: Tokens.iconSizeFor(win.store.theme, Tokens.iconSize, Math.min(parent.width,parent.height)); height: width; appearance: win.store.theme; source: Qt.resolvedUrl("../pages/icons/" + Tokens.iconPath(win.store.theme, modelData)) }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    StudioButton {
+                        text: "Rétablir la barre flottante"; Layout.fillWidth: true
+                        enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
+                        onClicked: {
+                            win.store.setOption(win.selected.wid, "twitchToolbarEnabled", true)
+                            win.store.setOption(win.selected.wid, "twitchToolbarShowBorder", true)
+                            win.store.setOption(win.selected.wid, "twitchToolbarOpacity", 90)
+                        }
+                    }
+                }
+                StudioFold {
+                    visible:!!win.selected && win.selected.kind==="audio"; Layout.fillWidth:true
+                    title:"Pistes audio"
+                    StudioSmallText { theme: propertiesPanel.editorColors; text:"Masquer une piste ne modifie ni son volume ni son routage." }
+                    CheckBox { text:"Sorties audio"; checked:win.selected?win.selected.showOutputs:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showOutputs",checked) }
+                    CheckBox { text:"Entrées audio"; checked:win.selected?win.selected.showInputs:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showInputs",checked) }
+                    CheckBox { text:"Applications / captures"; checked:win.selected?win.selected.showApps:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showApps",checked) }
+                    Rectangle { Layout.fillWidth:true; height:1; color:propertiesPanel.editorColors.border }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text:"Périphériques et applications détectés" }
+                    Repeater {
+                        model:win.service.audioNodes
+                        CheckBox {
+                            id:nodeCheck
+                            required property var modelData
+                            readonly property string nodeKey:win.service.audioKey(modelData)
+                            Layout.fillWidth:true; Layout.minimumWidth:0; clip:true
+                            ToolTip.visible:hovered
+                            ToolTip.text:text
+                            text:(modelData.isStream?"APP · ":modelData.isSink?"OUT · ":"IN · ")+(modelData.description||modelData.name)
+                            checked:{let s=win.selected;if(!s)return true;try{return JSON.parse(s.hiddenJson).indexOf(nodeKey)===-1}catch(e){return true}}
+                            onToggled:{let s=win.selected;if(!s||s.kind!=="audio")return;let a=[];try{a=JSON.parse(s.hiddenJson)}catch(e){};a=a.filter(k=>k!==nodeKey);if(!checked)a.push(nodeKey);win.store.setOption(s.wid,"hiddenJson",JSON.stringify(a))}
+                        }
+                    }
+                    StudioButton { Layout.fillWidth:true;text:"Réafficher toutes les pistes";onClicked:if(win.selected)win.store.setOption(win.selected.wid,"hiddenJson","[]") }
+                }
+                StudioButton { Layout.fillWidth:true; text:"Supprimer le widget"; enabled:!!win.selected; onClicked:win.requestDeletion("widget", win.store.selectedWidget)
+                    Keys.onPressed: event => win.deleteKey(event, "widget", win.store.selectedWidget) }
+            }
+        }
+    }
+}

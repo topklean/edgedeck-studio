@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="340" viewBox="0 0 1040 340" role="img" aria-labelledby="title">
+<title id="title">Contrôleur de lecture Twitch</title>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="sans-serif" fill="#ecf1fa">
+<text x="30" y="46" font-size="26">Lecture Twitch · Un lecteur par widget</text>
+<path d="M280 184 H340 M670 184 H702 V119 H740 M702 184 V249 H740" fill="none" stroke="#90dfce" stroke-width="3"/>
+<rect x="25" y="109" width="255" height="150" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="41" y="148" font-size="19" fill="#90dfce">FavoritesPage.qml</text>
+<text x="41" y="182" font-size="19" fill="#ecf1fa">Sorties audio et vidéo</text>
+<text x="41" y="216" font-size="19" fill="#ecf1fa">Commandes et gestes</text>
+<rect x="340" y="109" width="330" height="150" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="356" y="148" font-size="19" fill="#90dfce">TwitchPlaybackController.qml</text>
+<text x="356" y="182" font-size="19" fill="#ecf1fa">MediaPlayer et mesures</text>
+<text x="356" y="216" font-size="19" fill="#ecf1fa">Repli et reconnexion</text>
+<rect x="740" y="69" width="275" height="100" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="756" y="108" font-size="19" fill="#90dfce">native_favorites.py</text>
+<text x="756" y="142" font-size="19" fill="#ecf1fa">Relais ou HLS direct</text>
+<rect x="740" y="199" width="275" height="100" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="756" y="238" font-size="19" fill="#90dfce">TwitchStats.qml</text>
+<text x="756" y="272" font-size="19" fill="#ecf1fa">Statistiques à la demande</text>
+</g></svg>

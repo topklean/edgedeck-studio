@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="1050" viewBox="0 0 340 350">
+<title>02-extraction-catalogue</title><desc>Reproduction vectorielle des schémas du chat ; thème sombre ; fond noir.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<text x="170" y="12" font-size="10" font-weight="bold" text-anchor="middle" fill="#d97706">AVANT — v0.5.12.1</text>
+<rect x="5" y="23" width="330" height="72" rx="7" fill="#d97706" fill-opacity="0.06" stroke="#d97706"/>
+<text x="170" y="40" font-size="12" font-weight="bold" text-anchor="middle" fill="#f5f5f5">shell.qml</text>
+<rect x="12" y="53" width="76" height="29" rx="4" fill="#d97706" fill-opacity="0.12" stroke="none"/>
+<text x="50" y="71" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">PipeWire</text>
+<rect x="92" y="53" width="76" height="29" rx="4" fill="#d97706" fill-opacity="0.12" stroke="none"/>
+<text x="130" y="71" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">ObjectTracker</text>
+<rect x="172" y="53" width="76" height="29" rx="4" fill="#d97706" fill-opacity="0.12" stroke="none"/>
+<text x="210" y="71" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Filtrage</text>
+<rect x="252" y="53" width="76" height="29" rx="4" fill="#d97706" fill-opacity="0.12" stroke="none"/>
+<text x="290" y="71" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Catalogue</text>
+<path d="M170 95 V109 H57 V123 M170 109 V123 M170 109 H283 V123" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<rect x="5" y="123" width="104" height="29" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="57.0" y="141.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Mixeur</text>
+<rect x="118" y="123" width="104" height="29" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="170.0" y="141.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Tiroir</text>
+<rect x="231" y="123" width="104" height="29" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="283.0" y="141.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Studio</text>
+<path d="M5 169 H335" stroke="#94a3b8" stroke-width="1" fill="none" stroke-dasharray="4 4"/>
+<text x="170" y="188" font-size="10" font-weight="bold" text-anchor="middle" fill="#269d73">APRÈS — v0.5.13</text>
+<rect x="5" y="200" width="330" height="48" rx="6" fill="#269d73" fill-opacity="0.08" stroke="#269d73"/>
+<text x="170" y="218" font-size="12" font-weight="bold" text-anchor="middle" fill="#f5f5f5">modules/audio/AudioService.qml</text>
+<text x="170" y="234" font-size="10" font-weight="normal" text-anchor="middle" fill="#f5f5f5">Découverte · Tracker unique · Catalogue stable</text>
+<path d="M170 248 V261" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<rect x="5" y="261" width="330" height="32" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="170" y="274" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">shell.qml — façade compatible</text>
+<text x="170" y="285" font-size="9" font-weight="normal" text-anchor="middle" fill="#f5f5f5">audioNodes · audioKey(node)</text>
+<path d="M170 293 V307 H57 V318 M170 307 V318 M170 307 H283 V318" stroke="#94a3b8" stroke-width="1.5" fill="none"/>
+<rect x="5" y="318" width="104" height="29" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="57.0" y="336.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Mixeur</text>
+<rect x="118" y="318" width="104" height="29" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="170.0" y="336.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Tiroir</text>
+<rect x="231" y="318" width="104" height="29" rx="6" fill="#94a3b8" fill-opacity="0.08" stroke="#94a3b8"/>
+<text x="283.0" y="336.5" font-size="11" font-weight="bold" text-anchor="middle" fill="#f5f5f5">Studio</text>
+</g></svg>

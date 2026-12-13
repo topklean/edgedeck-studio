@@ -1,0 +1,35 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const s = require('./helpers/design_tokens').expandDesign(fs.readFileSync(__dirname + '/../studio/StudioWindow.qml', 'utf8') + fs.readFileSync(__dirname + '/../studio/StudioHeader.qml', 'utf8'));
+for (const token of ['import QtQuick.Templates as T', 'component StudioTab: T.TabButton', 'anchors.fill: tab', 'topLeftRadius: Math.max(5, Math.round(6 * win.uiScale))', 'topRightRadius: topLeftRadius', 'bottomLeftRadius: 0', 'bottomRightRadius: 0', 'topMargin: 2; bottomMargin: 1; leftMargin: 4', 'contentHeight: availableHeight', 'anchors.fill: studioTabs', 'model: studioTabs.contentModel', 'height: studioTabs.height', 'topMargin: 0; rightMargin: 10', 'font.pixelSize: Math.min(Math.round(15 * win.uiScale)', 'studioHeader.currentIndex === 0', 'studioHeader.currentIndex === 1', 'studioHeader.currentIndex === 2', 'studioHeader.currentIndex === 3']) assert.ok(s.includes(token), token);
+const evalExpr = (start, env) => {
+  const line = s.split('\n').find(l => l.trim().startsWith(start));
+  assert.ok(line, start);
+  const expression = line.trim().slice(line.trim().indexOf(':')+1).trim();
+  return Function(...Object.keys(env), 'return ('+expression+')')(...Object.values(env));
+};
+let cases=0;
+for(let zoom=75;zoom<=200;zoom++) for(const actionsHeight of [24,32,40,48]) for(const windowWidth of [900,1000,1400,1920,2560,3200]) {
+  const win={uiScale:zoom/100}, headerActions={implicitHeight:actionsHeight,x:windowWidth-250}, x=windowWidth>=1250 && zoom<=150 ? 175 : 4;
+  const header=evalExpr('height: Math.max(Math.round(40', {win,headerActions});
+  const tabHeight=header-2-1;
+  const width=evalExpr('width: Math.max(0, Math.min(Math.round(680', {win,headerActions,x});
+  const spacing=4;
+  const tabSpace=evalExpr('readonly property real tabSpace:', {width,spacing});
+  const studioTabs={width,spacing,tabSpace};
+  const left=evalExpr('width: Math.floor(studioTabs.tabSpace', {studioTabs});
+  const middle=left;
+  const drawer=evalExpr('width: Math.floor(studioTabs.tabSpace * 0.16)', {studioTabs});
+  const right=evalExpr('width: Math.max(0, studioTabs.tabSpace', {studioTabs});
+  const radius=evalExpr('topLeftRadius:', {win});
+  assert.equal(2+tabHeight,header-1);
+  assert.ok(left>0 && middle>0 && drawer>0 && right>0);
+  assert.equal(left+middle+drawer+right+3*spacing,width);
+  assert.ok(x+width+12<=headerActions.x);
+  assert.ok(radius>=5 && radius<=tabHeight/2);
+  cases++;
+}
+assert.equal((s.match(/StudioTab\s*\{/g)||[]).length,4);
+assert.equal((s.match(/width: Math.floor\(studioTabs.tabSpace \* 0.32\)/g)||[]).length,2);
+console.log(cases+' simulated four-tab geometries and static wiring OK');

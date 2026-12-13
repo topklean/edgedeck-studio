@@ -1,0 +1,33 @@
+EdgeDeck Studio v0.5.17.1 - Correctif de démarrage et illustrations sombres
+Base exclusive : v0.5.17 ; unzip -t : PASS.
+SHA256 base : 52f15ce556031e41a92f5938b7279238a37ad91e036d2fed5477df5e983eb46e
+
+Retour utilisateur : Failed to load configuration ; cascade WidgetHost / FavoritesPage /
+RoutedAudioOutput.qml:22 Non-existent attached object. QtQml manquait pour Component.
+Correction de production : une ligne import QtQml, aucune autre modification QML/JS,
+aucun changement de registre, de route, de volume, de schéma, de thème, de bus ou
+de configuration système. L'avertissement de compilation Quickshell 6.12.0 / Qt
+6.12.1 reste distinct et n'est pas résolu ici. Référence API officielle :
+https://doc.qt.io/qt-6/qml-qtqml-component.html
+
+Contrôles exécutés :
+- Base test.sh : PASS (111 tests Python, 42 suites JS, Bash, AST/JSON/SVG).
+- Final test-release.sh : 113 tests Python PASS, 42 suites JS PASS, Bash PASS,
+  AST/JSON/103 SVG PASS ; lint, components et smoke SKIP (outils absents), code 77.
+- Tests ciblés audio, twitch, media, drawer : PASS hors interface.
+- Garde Python explicite de l'import QtQml et des deux signaux attachés ; ajout
+  de Non-existent attached object aux diagnostics fatals du smoke.
+- Les 23 SVG documentaires sont rendus avec CairoSVG, contrôlés par planches,
+  fond opaque #0d0d0d vérifié en pixels. Coordonnées et éléments graphiques
+  conservés, texte/contraste ajustés. 175 liens Markdown locaux valides
+  hors archives documentaires. Maquettes statiques non identiques au client.
+  Les anciens DOT restent historiques, les propositions abandonnées le restent.
+- Contrôle Qt réel et démarrage sur Arch NON exécutés : qmllint, qmltestrunner,
+  quickshell, sway et swaymsg absents. Aucune prétention de PASS runtime.
+
+Recette requise : ./scripts/test-release.sh ; test AudioRoutingRuntime
+(test_registration_lifetime) ; ./launch.sh ; Configuration Loaded sans erreur
+Non-existent attached object ; vérifier volume/mute et popup Lecteurs dans le
+mixeur et le tiroir. Tester deux lecteurs si disponibles, sans changer les bus.
+Rollback : v0.5.16 si v0.5.17 bloquée, avec sauvegarde préalable du JSON.
+Ancien rapport archivé : history/v0.5.17/VALIDATION.txt.

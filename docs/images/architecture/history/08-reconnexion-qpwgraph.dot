@@ -1,0 +1,9 @@
+digraph architecture {
+rankdir=LR;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="QPWGraph — connexions avant / après la recette manuelle";
+subgraph cluster_before {label="Avant : liens directs"; color="#c04a45"; q1[shape=record,label="Quickshell|<l>AUX0|<r>AUX1"]; m1[shape=record,label="medias|<l>monitor_FL|<r>monitor_FR"]; h1[shape=record,label="medias_headphones|<l>playback_FL|<r>playback_FR"];q1:l->h1:l[color="#c04a45"];q1:r->h1:r[color="#c04a45"];m1:l->h1:l[color="#269d73"];m1:r->h1:r[color="#269d73"];}
+subgraph cluster_after {label="Après : bus de mixage";color="#269d73";q2[shape=record,label="Quickshell|<l>AUX0|<r>AUX1"];m2[shape=record,label="medias|<il>playback_FL|<ir>playback_FR|<ol>monitor_FL|<or>monitor_FR"];h2[shape=record,label="medias_headphones|<l>playback_FL|<r>playback_FR"];q2:l->m2:il[color="#269d73"];q2:r->m2:ir[color="#269d73"];m2:ol->h2:l[color="#269d73"];m2:or->h2:r[color="#269d73"];}
+}

@@ -1,0 +1,25 @@
+# Module core
+
+## Responsabilité
+Store, catalogue, géométrie, suppression et orchestration des collecteurs.
+
+## Points d’entrée
+DashboardStore.qml, Layout.js, DashboardRequirements.qml, DashboardCollectors.qml, Deletion.js. Rechercher les symboles dans les sources si nécessaire.
+
+## Invariants
+Façade Layout.js stable ; store unique, IDs stables, suppression vérifiée par révision et cible ; deux processus hors fenêtres. Collecteurs : rejet JSON non objet et CPU invalide avant publication ; erreurs métier acceptées.
+
+## Contrat détaillé
+[Référence v0.6.6](../docs/history/v0.6.6/core/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
+
+## Validation
+`./scripts/test-module.sh core` ; suite complète avant livraison. Recette réelle si impact runtime.
+
+Préparation alpha.1 : la façade ShellRoot expose aussi `twitchFavorites`, unique service de favoris transmis aux widgets. Les autres services, collecteurs et signatures IPC restent inchangés. Voir le contexte Twitch et DEV_STATE.md.
+
+Reprise 0.6.8 : nouveau type de catalogue `twitch_favorites`, non éligible au tiroir ; schéma 1, store et contraintes du lecteur historique inchangés.
+
+
+0.6.9 : favoritePrefs, rôle scalaire JSON normalisé par LayoutOptions et DashboardStore, persisté par wid (mode, tri, recherche, filtre, replis). Les réglages sont indépendants des groupes/favoris globaux ; aucune migration du schéma.
+
+Complément 0.6.9 : favoritePrefs.fontSize entier 12–32, défaut 14, normalisé et persisté par wid sans changement de schéma.

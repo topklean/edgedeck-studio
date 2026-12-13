@@ -1,0 +1,33 @@
+EdgeDeck Studio v0.5.17.5 — Lisibilité de la sélection audio du tiroir
+Base exclusive v0.5.17.4, intégrité ZIP vérifiée.
+Retour utilisateur sur VERSION 0.5.17.4 : Qt 6.12.1, 28 PASS, 1 FAIL,
+2 SKIP audio isolés. Le test du popup échoue à la ligne 83 (largeur à 150 %).
+Effacement Unicode réel et clavier PASS ; Studio INI PASS. L'utilisateur
+indique que le rendu du sélecteur audio est bon et souhaite harmoniser les
+cases de la liste de pistes dans Studio > Tiroir.
+
+Changement ciblé : StudioTrackCheckBox conserve la sémantique native et
+utilise StudioPalette, tokens 44/24/15 px logiques, zoom existant une fois.
+Aucun changement des clés, sélection, ordre, persistance, mixeur, audio ou
+Twitch. Le popup audio de production reste inchangé. Le test de largeur
+attend l'ouverture et tient compte de la fenêtre effective et des marges ;
+le clic réel est conservé. La cause exacte de l'échec sur Arch n'a pas été
+reproduite ; il ne s'agit pas d'une qualification réelle de ce test.
+
+Contrôles exécutés :
+- Base test.sh : PASS (118 Python, 42 JS, Bash, AST/JSON/SVG).
+- Final test-release.sh : 77 ; 119 Python PASS, 42 JS PASS, Bash PASS,
+  AST/JSON/121 SVG PASS ; lint, components et smoke SKIP (outils absents).
+- Modules studio, drawer, audio, design : PASS.
+- 204 liens locaux Markdown hors historique : valides.
+- 29 SVG documentaires : galerie et fond noir contrôlés par les tests.
+  Le nouveau schéma a été rendu en PNG et examiné ; maquette conceptuelle,
+  pas une capture du logiciel. Les 28 SVG précédents sont préservés.
+- Nouveau test Qt : clic sur la ligne et la coche, clavier, désactivation,
+  actualisation du modèle et zoom 75/100/125/150/200 %.
+- Test popup : largeur bornée et vérification de la visibilité de l'option
+  avant le clic, avec diagnostic si la largeur ne se stabilise pas.
+
+NON exécuté dans cet environnement : Qt Quick Test, qmllint, Quickshell,
+recette tactile et matérielle. Gate 77 n'est pas PASS. La version doit
+être qualifiée sur Arch avant reprise des grands chantiers.

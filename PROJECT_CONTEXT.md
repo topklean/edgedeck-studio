@@ -1,0 +1,28 @@
+# EdgeDeck Studio — v0.6.8 (0.6.9 en qualification)
+
+Dashboard tactile Arch Linux/Niri/Wayland/Quickshell, 2560 × 720, canvas logique 1280 × 360. Studio sur autre écran. Qt 6/QML/JS et Python.
+
+## Architecture
+shell.qml assemble ; core contient store, catalogue et orchestration ; widgets et pages portent les vues ; modules contient les services spécialisés (certains dossiers sont des cartes documentaires) ; design fournit les composants ; studio configure ; backend collecte. DashboardStore est l’autorité persistante (schéma 1). Layout.js reste la façade.
+
+## Index des modules
+- [core](core/MODULE_CONTEXT.md) : Store, catalogue, géométrie, suppression et orchestration des collecteurs.
+- [backend](backend/MODULE_CONTEXT.md) : Workers Python, transport et collecte.
+- [studio](studio/MODULE_CONTEXT.md) : Configuration, fenêtre et aperçus.
+- [design](design/MODULE_CONTEXT.md) : Tokens, composants visuels et thèmes.
+- [audio](modules/audio/MODULE_CONTEXT.md) : PipeWire, mixeur et routage.
+- [drawer](modules/drawer/MODULE_CONTEXT.md) : Tiroir et commandes audio.
+- [monitoring](modules/monitoring/MODULE_CONTEXT.md) : Métriques système et widgets.
+- [system](modules/system/MODULE_CONTEXT.md) : Collecte système et intégration du poste.
+- [media](modules/media/MODULE_CONTEXT.md) : Lecteurs locaux, MPRIS et sorties audio.
+- [navigation](modules/navigation/MODULE_CONTEXT.md) : Swipe, Overview et arbitrage des gestes.
+- [twitch](modules/twitch/MODULE_CONTEXT.md) : Favoris, lecture, chat et compte Twitch.
+
+## État et suite
+Complément utilisateur 0.6.9 : présentation de la liste réglable dans l’inspecteur, police par wid et gestion globale depuis Studio via le service partagé, distincte de l’aperçu passif. Panneau d’organisation agrandi. Qualification restante.
+Reprise 0.6.9 : 0.6.8 acceptée globalement par l'utilisateur. Groupes, ordre et mutations restent globaux sous verrou favoris ; widget dédié enrichi, préférences `favoritePrefs` validées et sauvegardées par DashboardStore (schéma 1), aperçu passif. VERSION 0.6.8 ; qualification nouveau lot restante, aucune 0.7.0.
+v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : contexte documentaire compact, aucune modification métier. v0.6.7 : validation des échantillons collecteurs et tests de régression. v0.6.8-alpha.1 : état des favoris partagé implémenté, clôture technique sur validations hors interface et Qt utilisateur, smoke SKIP accepté, recette réelle restante ; optimisations et alpha.2 reportées. Voir [état de reprise](DEV_STATE.md). Voir [roadmap](docs/ROADMAP.md).
+
+## Références ciblées
+[Référentiel fonctionnel et spécifications](docs/FUNCTIONALITIES.md) : inventaire, exigences, catalogue complet et recette transversale, à maintenir à chaque évolution.
+[Architecture](docs/ARCHITECTURE.md), [contrats](docs/contracts/INDEX.md), [QA](docs/QA.md), [validation](docs/VALIDATION.txt). [Passation détaillée v0.6.6](docs/history/v0.6.6/PROJECT_CONTEXT.md) conserve les décisions et retours historiques. Ne pas confondre tests hors interface et recette réelle.

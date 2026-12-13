@@ -1,0 +1,34 @@
+'use strict';
+const assert=require('node:assert/strict'), fs=require('node:fs'), vm=require('node:vm'), path=require('node:path');
+const base=path.join(__dirname,'..','core');
+function moduleFrom(name) {const c=vm.createContext({});vm.runInContext(fs.readFileSync(path.join(base,name),'utf8'),c);return c;}
+const L=require('./helpers/layout')(), A=moduleFrom('Audio.js');
+const plain=x=>JSON.parse(JSON.stringify(x));
+let tests=0;
+function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
+function ok(x){assert.ok(x);tests++}
+function throws(f){assert.throws(f);tests++}
+eq(L.catalog.length,118);eq(L.themes.length,8);
+eq(L.defaultConfig().widgets,[]);eq(L.validate(L.defaultConfig()),L.defaultConfig());
+for(const c of L.catalog){
+ for(const x of [-500,0,20,63,200])for(const y of [-20,0,7,17,50])for(const w of [-5,c.mw,c.w,100])for(const h of [-4,c.mh,c.h,40]){
+  const r=L.rect(c.kind,x,y,w,h);
+  ok(r.gx>=0&&r.gy>=0&&r.gx+r.gw<=64&&r.gy+r.gh<=18&&r.gw>=c.mw&&r.gh>=c.mh);
+ }
+ const r=L.findFree(c.kind,[]);eq(r,{gx:0,gy:0,gw:c.w,gh:c.h});
+}
+eq(L.rect('cpu',NaN,0,5,5),null);eq(L.rect('unknown',0,0,5,5),null);
+ok(!L.overlaps({gx:0,gy:0,gw:10,gh:10},{gx:10,gy:0,gw:10,gh:10}));
+ok(L.overlaps({gx:0,gy:0,gw:10,gh:10},{gx:9,gy:0,gw:10,gh:10}));
+const all={wid:'full',gx:0,gy:0,gw:64,gh:18};eq(L.findFree('audio',[all]),null);ok(L.fits(all,[all],'full'));
+const cfg=L.defaultConfig();cfg.widgets.push({...L.findFree('audio',[]),wid:'audio1',pid:'page-1',kind:'audio',hiddenJson:'["in:mic"]',showInputs:false});
+const saved=L.validate(cfg);eq(saved.widgets[0].hiddenJson,'["in:mic"]');eq(saved.widgets[0].showInputs,false);eq(L.validate(JSON.parse(JSON.stringify(saved))),saved);
+throws(()=>L.validate({...cfg,schemaVersion:9}));throws(()=>L.validate({...cfg,pages:[]}));
+throws(()=>L.validate({...cfg,widgets:[cfg.widgets[0],{...cfg.widgets[0],wid:'other'}]}));
+throws(()=>L.validate({...cfg,widgets:[{...cfg.widgets[0],pid:'missing'}]}));
+throws(()=>L.validate({...cfg,widgets:[{...cfg.widgets[0],kind:'unknown'}]}));
+throws(()=>L.validate({...cfg,widgets:[{...cfg.widgets[0],gw:NaN}]}));
+const out={name:'speakers',id:10,isSink:true,isStream:false}, mic={name:'mic',id:20,isSink:false,isStream:false}, app={name:'browser',id:30,isSink:false,isStream:true}, cap={name:'obs',id:31,isSink:true,isStream:true};
+eq(A.key(mic),A.key({...mic,id:999}));eq(A.key(out),'out:speakers');eq(A.key(app),'app:browser');eq(A.key(cap),'capture:obs');
+const ns=[out,mic,app,cap];eq(A.visible(ns,'[]',true,true,true),ns);eq(A.visible(ns,'["in:mic"]',true,true,true),[out,app,cap]);eq(A.visible(ns,'[]',false,true,false),[out]);eq(A.visible(ns,'bad',true,false,false),[mic]);eq(A.visible(ns,'[]',false,false,false),[]);
+console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).`);

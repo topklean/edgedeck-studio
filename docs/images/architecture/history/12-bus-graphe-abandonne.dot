@@ -1,0 +1,8 @@
+digraph architecture {
+rankdir=TB;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="HISTORIQUE — exemple de null sink non retenu";
+t[label="Lecteur Twitch\nFL / FR"]; b[label="edgedeck_twitch\nNull sink proposé",fillcolor="#fff0ef",color="#c04a45"]; o[label="OBS / capture monitor"]; h[label="medias_headphones"]; a[label="Audient iD4 Pro"]; t->b;b->o[style=dashed];b->h[style=dashed];h->a; note[shape=note,label="ABANDONNÉ : utiliser medias existant",fillcolor="#fff0ef",color="#c04a45"];b->note[style=dashed];
+}

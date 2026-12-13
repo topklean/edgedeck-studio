@@ -1,0 +1,17 @@
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.log
+*.bak
+*.pre-v*
+.backup-*/
+*.zip
+.env
+.env.*
+twitch.json
+chat-token.json
+favorites.json
+audio.ini
+studio.ini
+dashboard.json
+dashboard.*.json

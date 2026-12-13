@@ -1,0 +1,44 @@
+EdgeDeck Studio v0.5.17 — Commandes des lecteurs et fidélité documentaire
+Base exclusive : v0.5.16, archive vérifiée (unzip -t).
+SHA256 base : e6f205d3f5390761fa1f61de884282f8b788582d2ffeb9415e00bb171f4d6f4b
+
+Périmètre : handles Qt vivants par wid ; bouton Lecteurs dans le mixeur et le
+tiroir audio si largeur suffisante, commandes Qt distinctes des faders PipeWire.
+Refus des handles absents/ambigus, registre non persistant, writer Twitch
+historique et mute volontaire distinct de la protection. Les routes, le store,
+le schéma 1, les clés, les faders, les gestes existants et la garde AUX ne changent
+pas. Pas de nouveau MediaPlayer, sink, moniteur, dépendance, changement système
+ou identification native par heuristique. Nommage natif non résolu.
+
+Documentation : 23 SVG autonomes : 18 schémas techniques précédents reproduits
+selon la géométrie, les libellés et les couleurs du chat, 4 maquettes statiques
+approximatives (19–22) et un nouveau schéma 23. Les 21 anciens DOT sont conservés
+comme historique, pas comme sources actuelles. Les fichiers SVG sont éditables ;
+les pictogrammes embarqués évitent de dépendre d'une police emoji locale.
+Le rendu client exact (thème, polices, cartes interactives) n'est pas accessible,
+donc aucune promesse pixel à pixel. Pas de captures privées utilisateur.
+Les propositions de création de null sinks restent non normatives et abandonnées.
+
+Contrôles exécutés :
+- Base test.sh : PASS, 111 tests Python, 41 suites JS.
+- Final test.sh (via test-release.sh) : PASS, 111 tests Python, 42 suites JS,
+  Bash, AST, JSON et 103 SVG : PASS. Nouveau test des commandes Qt, simulation
+  JavaScript de la logique et raccordements statiques.
+- Tests ciblés audio, drawer, twitch, media, studio, design, navigation : PASS.
+- Gate : 77 ; qmllint Qt 6 absent, qmltestrunner Qt 6 absent, Quickshell/Sway absents.
+  Les nouveaux tests QML du registre et de son cycle de vie sont fournis, non exécutés.
+- Liens Markdown locaux hors archives documentaires : 175, aucun manquant.
+- Les 23 SVG sont rendus avec CairoSVG et contrôlés sur planches contact ;
+  les pictogrammes et chevrons sont embarqués ou dessinés, sans police jointe.
+- Retour utilisateur v0.5.16 : recette cochée 11/11, pas de nouveau journal complet.
+  Retour v0.5.15 : liens natifs FL/FR de Quickshell vers medias observés.
+- Aucun test d'écoute, geste, hotplug ni ouverture réelle du nouveau popup ici.
+
+À qualifier : affichage et fermeture du popup Lecteurs (page et tiroir), sélection
+par wid, deux lecteurs simultanés, volume et mute indépendants, conservation
+du volume Twitch, suppression d'un widget, garde AUX et gestes inchangés.
+Le volume Qt n'est pas celui du bus. Aucun nommage natif PipeWire garanti.
+Voir QA.md, AUDIO_ROUTING.md et images/architecture/README.md.
+
+Les vérifications ZIP et patch aller/retour, empreintes et journaux détaillés
+sont consignées dans le rapport de livraison externe.

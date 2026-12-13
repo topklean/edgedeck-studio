@@ -1,0 +1,32 @@
+EdgeDeck Studio v0.5.17.4 — Finitions UX et effacement Unicode
+Base exclusive v0.5.17.3 ; unzip -t PASS ; SHA256 c659c194e3ce06576668bd572ad8f9fe465ab85e64a74193e1e187e606d4aee9.
+Recette utilisateur de la base : VERSION 0.5.17.3 ; Qt 6.12.1, 27 PASS,
+0 FAIL, 2 SKIP audio isolés, Studio INI PASS, aucune boucle signalée.
+Le dossier portait toujours le nom v0.5.17. Le menu audio était jugé trop petit.
+Le clavier v0.5.17.2 montrait la pagination sur Espace ; l’utilisateur signale
+ensuite espace puis caractère de remplacement puis effacement complet d’un emoji.
+Correctif : géométrie clavier stable, hauteur 162 px, alpha fond 60 %, touches
+88 % au repos, états actifs, pagination masquée pendant clavier visible.
+Popup audio Studio dimensionné à son zoom, lignes 44 px logiques, police 13 px,
+largeur du champ à l’échelle de l’overlay bornée par fenêtre, coche active.
+ChatDraft.js : bornes UTF-16 explicites pour paires, sélecteurs de variantes,
+modificateurs, accents combinés, drapeaux et séquences ZWJ courantes ; ce helper
+ne prétend pas implémenter l’intégralité de la segmentation Unicode UAX #29.
+Le worker, le clavier physique, les lecteurs, les routes, les huit thèmes,
+le schéma 1, PipeWire et QPWGraph restent inchangés.
+
+Contrôles exécutés :
+- Base test.sh : PASS (117 Python, 42 JS, Bash, AST/JSON/SVG).
+- Final test-release.sh : 77 ; 118 Python PASS, 42 JS PASS, Bash PASS,
+  AST/JSON/120 SVG PASS ; lint, components, smoke SKIP (outils absents).
+- 88 assertions du composeur JS, dont 30 nouvelles sur l’effacement Unicode.
+- Six modules ciblés : twitch, design, studio, navigation, audio, drawer PASS.
+- Liens Markdown locaux hors archives : 199/199 valides.
+- 26 anciens dessins préservés ; 2 SVG nouveaux rendus et contrôlés visuellement,
+  fond noir opaque, pictogrammes de substitution signalés.
+- Deux nouveaux scénarios Qt : effacement via le helper de production dans un
+  vrai TextField ; dimensions et clic du popup au zoom 150 %.
+
+NON exécuté dans l’environnement de livraison : Qt Quick Test, qmllint,
+smoke Quickshell, démarrage et recette matérielle. Gate 77 n’est pas PASS.
+La v0.5.17.4 doit être qualifiée sur Arch avant reprise des grands chantiers.

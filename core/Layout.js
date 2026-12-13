@@ -1,0 +1,48 @@
+.import "LayoutCatalog.js" as Catalog
+.import "LayoutGeometry.js" as Geometry
+.import "LayoutOptions.js" as Options
+.import "LayoutValidation.js" as Validation
+
+// Public schema-1 API. Keep object references and function signatures stable.
+var catalog = Catalog.catalog
+var themes = Catalog.themes
+var COLS = Geometry.COLS
+var ROWS = Geometry.ROWS
+var monitorDefaults = Options.monitorDefaults
+var globalDefaults = Options.globalDefaults
+var globalRanges = Options.globalRanges
+function spec(kind) { return Catalog.spec(kind) }
+function clamp(v,min,max) { return Geometry.clamp(v,min,max) }
+function rect(kind,x,y,w,h) { return Geometry.rect(kind,x,y,w,h) }
+function overlaps(a,b) { return Geometry.overlaps(a,b) }
+function fits(w,items,ignore) { return Geometry.fits(w,items,ignore) }
+function findFree(kind,items) { return Geometry.findFree(kind,items) }
+function twitchToolbarOptions(w, legacy) { return Options.twitchToolbarOptions(w, legacy) }
+function twitchToolbarOpacity(value) { return Options.twitchToolbarOpacity(value) }
+function audioDeviceId(value) { return Options.audioDeviceId(value) }
+function integratedAudio(kind) { return Options.integratedAudio(kind) }
+function latencyProfile(value) { return Options.latencyProfile(value) }
+function monitorOption(key,value) { return Options.monitorOption(key,value) }
+function monitorOptions(w) { return Options.monitorOptions(w) }
+function audioOrder(value) { return Options.audioOrder(value) }
+function globalOption(key,value) { return Options.globalOption(key,value) }
+function globalOptions(raw) { return Options.globalOptions(raw) }
+// Only reuse views that do not create a second video player or chat session.
+function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system"].includes(kind); }
+function overlaySource(choice, widgets, audioSelection) {
+ if(choice==='off')return null;
+ let source=null;
+ if(typeof choice==='string'&&choice.startsWith('widget:'))
+  source=widgets.find(w=>w.wid===choice.slice(7)&&overlayEligible(w.kind));
+ if(!source)source={kind:'audio',label:'',path:'',hiddenJson:'[]',showInputs:true,showOutputs:true,showApps:true,fontSize:24};
+ let selection=globalOption('drawerAudioSelection',audioSelection);
+ // An explicit selection overrides inherited filters, without editing the page widget.
+ if(source.kind==='audio'&&selection!=='')return Object.assign({},source,{audioSelectionJson:selection,hiddenJson:'[]',showInputs:true,showOutputs:true,showApps:true});
+ return source;
+}
+function defaultConfig() { return Validation.defaultConfig() }
+function cleanString(v,limit,fallback) { return Options.cleanString(v,limit,fallback) }
+function validate(d) { return Validation.validate(d) }
+function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
+
+function favoritePreferences(value) { return Options.favoritePreferences(value) }

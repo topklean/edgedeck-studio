@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="960" viewBox="0 0 340 320">
+<title>25-maquette-inspecteur-audio</title><desc>Reproduction statique approximative de la maquette interactive de l’inspecteur du chat ; pas une capture du logiciel.</desc>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="Arial, DejaVu Sans, sans-serif">
+<rect x="5" y="5" width="330" height="310" rx="10" fill="#0d0d0d" fill-opacity="1" stroke="#303642"/>
+<rect x="17" y="17" width="40" height="40" rx="7" fill="#9146ff" fill-opacity="0.13" stroke="#9146ff"/>
+<text x="37" y="43" font-size="13" font-weight="bold" fill="#ad80ff" text-anchor="middle">TV</text>
+<text x="69" y="32" font-size="16" font-weight="bold" fill="#f5f5f5" text-anchor="start">Twitch Favoris</text>
+<text x="69" y="48" font-size="11" font-weight="normal" fill="#a1aab8" text-anchor="start">Configuration du widget</text>
+<path d="M17 69 L323 69" stroke="#303642" stroke-width="1.5" fill="none"/>
+<text x="17" y="91" font-size="14" font-weight="bold" fill="#8bbecb" text-anchor="start">Audio</text>
+<text x="17" y="115" font-size="11" font-weight="normal" fill="#f5f5f5" text-anchor="start">Destination audio</text>
+<rect x="17" y="124" width="306" height="36" rx="6" fill="#252b35" fill-opacity="1" stroke="#303642"/>
+<text x="28" y="146" font-size="13" font-weight="normal" fill="#f5f5f5" text-anchor="start">Media</text>
+<g transform="translate(310.0 141.72) scale(1.0)" fill="none" stroke="#a1aab8" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"><path d="M-4 -1 0 3 4 -1"/></g>
+<rect x="17" y="173" width="306" height="99" rx="6" fill="#1b1f27" fill-opacity="1" stroke="#303642"/>
+<text x="28" y="195" font-size="10" font-weight="normal" fill="#a1aab8" text-anchor="start">État de la destination</text>
+<text x="311" y="195" font-size="11" font-weight="normal" fill="#69c99e" text-anchor="end">Disponible</text>
+<path d="M28 204 L312 204" stroke="#303642" stroke-width="1.5" fill="none"/>
+<text x="28" y="223" font-size="10" font-weight="normal" fill="#a1aab8" text-anchor="start">Mode de routage</text>
+<text x="311" y="223" font-size="11" font-weight="normal" fill="#f5f5f5" text-anchor="end">Individuel</text>
+<path d="M28 232 L312 232" stroke="#303642" stroke-width="1.5" fill="none"/>
+<text x="28" y="251" font-size="10" font-weight="normal" fill="#a1aab8" text-anchor="start">Persistance</text>
+<text x="311" y="251" font-size="11" font-weight="normal" fill="#f5f5f5" text-anchor="end">Activée</text>
+<text x="17" y="292" font-size="10" font-weight="normal" fill="#a1aab8" text-anchor="start">Cette affectation concerne uniquement ce widget.</text>
+
+</g></svg>

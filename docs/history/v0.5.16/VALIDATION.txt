@@ -1,0 +1,45 @@
+EdgeDeck Studio v0.5.16 — Sélecteur et persistance audio / documentation illustrée
+Base exclusive : v0.5.15, archive vérifiée (unzip -t).
+SHA256 base : 9b365ee98ac914dfccd0450e4f9d36443f931f2d87c05cfde634af69830c35a6
+
+Périmètre : sélection des sorties existantes dans l’inspecteur Twitch Favoris et
+Vidéo locale, sauvegarde des demandes par wid via DashboardStore ; aucun nouveau
+bus, aucune modification du mixeur, du système, des lecteurs ou du profil audio.
+Le schéma 1 garde un champ facultatif audioDeviceId. IPC et Studio partagent la
+mutation. Requête explicite malformée : validation refusée ; destination bien
+formée absente : demande conservée, mute de protection applicatif. ok:true est
+une acceptation de mutation, pas une preuve indépendante d’écriture physique.
+L’ancienne v0.5.15 ignore le nouveau champ et peut l’effacer si elle sauvegarde.
+Sauvegarder le JSON avant rollback. Aucune nouvelle dépendance runtime.
+
+Documentation : 21 SVG et 21 sources DOT, reconstitutions des schémas/maquettes
+présentés et du nouveau flux de persistance. Les captures privées utilisateur ne
+sont pas incluses. Les propositions de création de null sinks sont archivées,
+explicitement abandonnées et non normatives. Images et références relatives dans
+les documents concernés. Règle permanente dans AGENTS.md. Rendus des 21 SVG
+contrôlés visuellement (Graphviz + rendu PNG temporaire, hors archive).
+Graphviz n’est pas nécessaire à l’exécution ni à la consultation.
+
+Contrôles exécutés :
+- Base test.sh : PASS, 108 tests Python, 40 suites JS, 154 assertions routage.
+- Final test.sh (via test-release.sh) : PASS, 111 tests Python, 41 suites JS,
+  158 assertions routage, 57 assertions persistance (simulation JS / statique).
+  Bash, AST, JSON et 101 SVG : PASS. Trois nouveaux tests Python pour les images.
+- Tests ciblés audio, studio, twitch, media, drawer, navigation : PASS.
+- Gate : 77 ; qmllint Qt 6 absent, qmltestrunner Qt 6 absent, Quickshell/Sway absents.
+  Les tests QML du service et du nouveau sélecteur sont fournis, non exécutés.
+- Liens Markdown locaux hors archives documentaires : 163, aucun manquant.
+- Retour utilisateur v0.5.15 : 14 sorties Qt ; liens natifs FL/FR de Quickshell
+  vers medias FL/FR constatés. Deux lecteurs simultanés non qualifiés.
+- Aucun test d’écoute, geste, hotplug ni persistance disque réelle v0.5.16 ici.
+  Le patchbay QPWGraph actif peut influer sur les liens. Recette Arch nécessaire.
+
+À qualifier : affichage de Sortie audio, sélection via Studio et IPC, sauvegarde
+réelle du JSON, relance avec deux routes distinctes, destination absente puis
+restaurée, retour défaut, volume/mute/tiroir/vumètres et graphe externe inchangés.
+Les sources de lecture restent celles de la v0.5.15 ; aucun flux de preview ajouté.
+Le nom PipeWire reste générique (limite Qt publique), FL/FR dépend du device.
+Voir QA.md, AUDIO_ROUTING.md et images/architecture/README.md.
+
+Les vérifications ZIP et patch aller/retour, empreintes et journaux détaillés
+sont consignées dans le rapport de livraison externe.

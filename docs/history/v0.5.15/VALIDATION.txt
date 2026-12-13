@@ -1,0 +1,62 @@
+EdgeDeck Studio v0.5.15 — Routage individuel vers sorties existantes
+Base exclusive : v0.5.14.1, ZIP intact (unzip -t).
+SHA256 base : 09b6ed862752ba658dad03bca4e02f70d6fd40af780b65907769d0a324b2af94
+Périmètre modifié par demande utilisateur : aucun null sink, aucune administration de bus.
+Routes de session par wid ; un seul catalogue Qt ; anciens rôles univoques acceptés.
+Perte de cible explicite : mute applicatif séparé du mute volontaire ; pas de garantie
+matérielle de zéro fuite transitoire. Le backend peut encore négocier des ports AUX
+et nommer le flux quickshell. Qt 6.12 AudioOutput public ne permet pas de forcer
+le nom PipeWire ou la carte de canaux. Aucun autre moteur ni dépendance ajouté.
+Aucun routage réel, renommage natif, test d'écoute, geste ou hotplug confirmé ici.
+Musique et YouTube non implémentés. Twitch Favoris unique ; vidéo multi-instance.
+
+Contrôles exécutés :
+- Base test.sh : PASS, 108 tests Python, 40 suites JS, 101 assertions routage.
+- Final test.sh via test-release.sh : PASS, 108 Python, 40 suites JS,
+  154 assertions routage (simulation JS et raccordement statique), Bash et AST/JSON/80 SVG PASS.
+- Tests ciblés audio, twitch, media, drawer, studio, navigation : PASS.
+- Gate : 77 ; lint, components, smoke SKIP (outils absents). Test QML de trois
+  lecteurs sans source et perte de cible simulée fourni, non exécuté.
+- 92 liens documentaires locaux hors historique valides.
+- Aucun cache détecté. Pas de mutation du store, du schéma 1, des huit thèmes,
+  du catalogue PipeWire, du mixeur, du backend ou du système.
+- Recette utilisateur : audioOutputs, deux destinations existantes et deux instances
+  vidéo, vérifier graphe réel sans patchbay imposant les routes, son et canaux.
+
+Référence officielle consultée : https://doc.qt.io/qt-6.12/qml-qtmultimedia-audiooutput.html
+
+Inventaire : 305 fichiers, 30 modifiés, 1 ajoutés, 0 supprimés,
+274 inchangés.
+Modifiés :
+AGENTS.md
+CHANGELOG.md
+PROJECT_CONTEXT.md
+README.md
+VERSION
+core/WidgetDrawer.qml
+docs/ARCHITECTURE.md
+docs/AUDIO_ROUTING.md
+docs/CONFIGURATION.md
+docs/QA.md
+docs/ROADMAP.md
+docs/SECURITY.md
+docs/TROUBLESHOOTING.md
+docs/VALIDATION.txt
+docs/contracts/audio-service.md
+docs/contracts/widget-interface.md
+docs/qa/QML_VALIDATION.md
+modules/audio/AudioRouting.js
+modules/audio/AudioRoutingService.qml
+modules/audio/MODULE_CONTEXT.md
+modules/audio/RoutedAudioOutput.qml
+modules/media/MODULE_CONTEXT.md
+modules/twitch/MODULE_CONTEXT.md
+modules/twitch/TwitchToolbar.qml
+pages/FavoritesPage.qml
+pages/VideoPage.qml
+shell.qml
+tests/qml/tst_AudioRouting.qml
+tests/test_audio_routing.js
+widgets/WidgetHost.qml
+Ajoutés :
+docs/history/v0.5.14.1/VALIDATION.txt

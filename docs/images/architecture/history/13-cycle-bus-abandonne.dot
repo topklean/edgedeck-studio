@@ -1,0 +1,8 @@
+digraph architecture {
+rankdir=TB;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="HISTORIQUE — cycle de création abandonné";
+a[label="Demande de création"];b[label="Validation nom / propriété"];c[label="Création PipeWire",fillcolor="#fff0ef",color="#c04a45"];d[label="Confirmation existence"];e[label="Découverte Qt / AudioService"];f[label="Bus prêt pour routage"];a->b->c->d->e->f;note[shape=note,label="NON IMPLÉMENTÉ\nAucune administration de bus EdgeDeck",fillcolor="#fff0ef",color="#c04a45"];c->note[style=dashed];
+}

@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="340" viewBox="0 0 1040 340" role="img" aria-labelledby="title">
+<title id="title">Structure de Studio</title>
+<rect width="100%" height="100%" fill="#0d0d0d"/>
+<g font-family="sans-serif" fill="#ecf1fa">
+<text x="30" y="46" font-size="26">Studio · Onglets et zoom</text>
+<path d="M280 184 H340 M670 184 H702 V119 H740 M702 184 V249 H740" fill="none" stroke="#90dfce" stroke-width="3"/>
+<rect x="25" y="109" width="255" height="150" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="41" y="148" font-size="19" fill="#90dfce">StudioHeader.qml</text>
+<text x="41" y="182" font-size="19" fill="#ecf1fa">Quatre onglets</text>
+<text x="41" y="216" font-size="19" fill="#ecf1fa">Index et clic sur Pages</text>
+<rect x="340" y="109" width="330" height="150" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="356" y="148" font-size="19" fill="#90dfce">StudioWindow.qml</text>
+<text x="356" y="182" font-size="19" fill="#ecf1fa">Panneaux et défilement</text>
+<text x="356" y="216" font-size="19" fill="#ecf1fa">Focus et dialogues</text>
+<rect x="740" y="69" width="275" height="100" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="756" y="108" font-size="19" fill="#90dfce">StudioZoomController</text>
+<text x="756" y="142" font-size="19" fill="#ecf1fa">Molette et zoom</text>
+<rect x="740" y="199" width="275" height="100" rx="14" fill="#17212b" stroke="#90dfce"/>
+<text x="756" y="238" font-size="19" fill="#90dfce">StudioPreferences</text>
+<text x="756" y="272" font-size="19" fill="#ecf1fa">Zoom et thème</text>
+</g></svg>

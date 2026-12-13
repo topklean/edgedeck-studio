@@ -1,0 +1,224 @@
+import QtQuick
+import Quickshell.Io
+import "Layout.js" as L
+import "Overview.js" as O
+import "Swipe.js" as S
+
+Item {
+    id: store
+    visible: false
+    property string configPath
+    property alias pages: pageModel
+    property alias widgets: widgetModel
+    readonly property var catalog: L.catalog
+    readonly property var themes: L.themes
+    property int themeIndex: 0
+    property var globalSettings: L.globalOptions({})
+    // Non-persistent direction hint, valid only during choosePage's synchronous signal.
+    property int navigationStep: 0
+    function setGlobal(key,value) {
+        if(!ready)return false
+        let v=L.globalOption(key,value)
+        if(v===undefined)return false
+        if(globalSettings[key]!==v){let next=Object.assign({},globalSettings);next[key]=v;globalSettings=next;save()}
+        return true
+    }
+    function resetGlobals() {if(!ready)return;globalSettings=L.globalOptions({});themeIndex=0;save()}
+    // Visual preferences travel with the effective palette, not the stored theme list.
+    readonly property string buttonShape: globalSettings.buttonShape
+    readonly property string buttonStyle: globalSettings.buttonStyle
+    readonly property var theme: Object.assign({}, themes[themeIndex], {buttonShape:buttonShape, buttonStyle:buttonStyle,
+        widgetShape:globalSettings.widgetShape, widgetStyle:globalSettings.widgetStyle, widgetOpacity:globalSettings.widgetOpacity,
+        iconScale:globalSettings.iconScale, iconColor:globalSettings.iconColor, iconWeight:globalSettings.iconWeight, sliderTrackWidth:globalSettings.sliderTrackWidth, audioStripWidth:globalSettings.audioStripWidth, audioPeakMeter:globalSettings.audioPeakMeter, sliderShape:globalSettings.sliderShape, sliderStyle:globalSettings.sliderStyle, sliderHandleStyle:globalSettings.sliderHandleStyle})
+    property string currentPage: "page-1"
+    property string selectedWidget: ""
+    property string status: ""
+    property int revision: 0
+    property bool ready: false
+    property int serial: 0
+    ListModel { id: pageModel }
+    ListModel { id: widgetModel }
+    FileView {
+        id: disk
+        path: store.configPath
+        blockLoading: true
+        blockWrites: true
+        atomicWrites: true
+        onSaveFailed: error => store.status = "Échec de sauvegarde : " + error
+    }
+    function uid(prefix) { return prefix + "-" + Date.now() + "-" + (++serial) }
+    function pageIndex(id) { for(let i=0;i<pages.count;i++) if(pages.get(i).pid===id) return i; return -1 }
+    function widgetIndex(id) { for(let i=0;i<widgets.count;i++) if(widgets.get(i).wid===id) return i; return -1 }
+    function widget(id) { let i=widgetIndex(id); return i<0?null:widgets.get(i) }
+    function spec(kind) { return L.spec(kind) }
+    function isMonitor(kind) { let s=L.spec(kind);return !!(s && s.monitor) }
+    function isSummary(kind) { let s=L.spec(kind);return !!(s && s.summary) }
+    function overlayChoices() {
+        let choices=[{label:"Mixeur audio (global)",value:"audio"},{label:"Désactivé",value:"off"}]
+        for(let i=0;i<widgets.count;i++) {
+            let w=widgets.get(i)
+            if(!L.overlayEligible(w.kind))continue
+            let pi=pageIndex(w.pid), name=pi>=0?pages.get(pi).name:""
+            choices.push({label:name+" · "+(w.label||L.spec(w.kind).name),value:"widget:"+w.wid})
+        }
+        return choices
+    }
+    function overlaySource() {
+        let choice=globalSettings.overlayWidget, w=choice.startsWith("widget:")?widget(choice.slice(7)):null
+        // Copy roles before model changes: never retain a ListModel.get object.
+        let rows=w?[Object.assign({wid:w.wid,kind:w.kind,label:w.label,path:w.path,hiddenJson:w.hiddenJson,showInputs:w.showInputs,showOutputs:w.showOutputs,showApps:w.showApps,fontSize:w.fontSize},L.monitorOptions(w))]:[]
+        let source=L.overlaySource(choice,rows,globalSettings.drawerAudioSelection)
+        if(!source)return null
+        return Object.assign({},source,{spec:L.spec(source.kind),options:L.monitorOptions(source)})
+    }
+    function monitorOptionsFor(id) { let w=widget(id); return L.monitorOptions(w || {}) }
+    function items(pid) {
+        let a=[]; for(let i=0;i<widgets.count;i++) {let w=widgets.get(i);if(w.pid===pid) a.push({wid:w.wid,gx:w.gx,gy:w.gy,gw:w.gw,gh:w.gh})} return a
+    }
+    function has(kind) { for(let i=0;i<widgets.count;i++) if(widgets.get(i).kind===kind) return true; return false }
+    function snapshot() {
+        let p=[],w=[]
+        for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
+        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
+        return {schemaVersion:1,themeIndex:themeIndex,globalSettings:L.globalOptions(globalSettings),currentPage:currentPage,pages:p,widgets:w}
+    }
+    function save() {
+        if(!ready) return
+        status = "Configuration enregistrée localement"
+        disk.setText(JSON.stringify(snapshot(),null,2)+"\n")
+    }
+    function load() {
+        let d=L.defaultConfig(), bad=false
+        try { let raw=disk.text(); d=L.validate(JSON.parse(raw)) }
+        catch(e) { bad=true; console.warn("EdgeDeck Studio: configuration invalide; sauvegarde automatique suspendue") }
+        pages.clear(); widgets.clear()
+        for(let p of d.pages) pages.append(p)
+        for(let w of d.widgets) widgets.append(w)
+        globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
+        ready=!bad
+        status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
+    }
+    Component.onCompleted: load()
+    function resetBroken() { if(!ready) {ready=true; save()} }
+    function choosePage(id,step) {
+        if(pageIndex(id)<0 || id===currentPage) return
+        navigationStep=step===1||step===-1?step:0
+        currentPage=id;navigationStep=0;selectedWidget="";revision++;save()
+    }
+    function nextPage(delta) {
+        let i=pageIndex(currentPage), target=S.adjacent(i,delta,pages.count,globalSettings.wrapPages)
+        if(target>=0 && target!==i)choosePage(pages.get(target).pid,delta)
+    }
+    function addPage() {
+        if(pages.count>=32){status="Limite : 32 pages";return}
+        let id=uid("page");pages.append({pid:id,name:"Page "+(pages.count+1)});currentPage=id;selectedWidget="";revision++;save()
+    }
+    function addMonitoringPreset() {
+        if(!ready){status="Restaure la configuration avant d’ajouter un modèle";return false}
+        let d
+        try { d=L.withMonitoringPreset(snapshot(),uid("page")) }
+        catch(e) {status=String(e.message || e);return false}
+        const p=d.pages[d.pages.length-1]
+        pages.append(p)
+        for(let w of d.widgets) if(w.pid===p.pid) widgets.append(w)
+        currentPage=p.pid;selectedWidget="";revision++;save()
+        return true
+    }
+    function renamePage(value) { let i=pageIndex(currentPage); if(i<0||!value.trim()) return;pages.setProperty(i,"name",value.trim().slice(0,80));revision++;save() }
+    function movePageTo(id, to) {
+        if (!ready) return false
+        let from=pageIndex(id)
+        if(!O.validMove(from,to,pages.count)) return false
+        pages.move(from,to,1);revision++;save();return true
+    }
+    function movePage(delta) { return movePageTo(currentPage,pageIndex(currentPage)+delta) }
+    function deletePage(id) {
+        const pid = id === undefined ? currentPage : id
+        if (!ready) return
+        if (pages.count <= 1) { status = "Conserver au moins une page"; return }
+        const i = pageIndex(pid)
+        if (i < 0) return
+        for (let j = widgets.count - 1; j >= 0; --j)
+            if (widgets.get(j).pid === pid) widgets.remove(j)
+        pages.remove(i)
+        if (pid === currentPage) currentPage = pages.get(Math.min(i, pages.count - 1)).pid
+        if (!widget(selectedWidget)) selectedWidget = ""
+        revision++
+        save()
+    }
+    function addWidget(kind) {
+        let s=spec(kind);if(!s)return
+        if(widgets.count>=128){status="Limite : 128 widgets";return}
+        if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
+        let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
+        let id=uid("widget")
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({}),L.twitchToolbarOptions({})))
+        selectedWidget=id;revision++;save()
+    }
+    function canMoveWidgetTo(id,pid,x,y) {
+        let i=widgetIndex(id)
+        if(!ready||i<0||pageIndex(pid)<0)return null
+        let w=widgets.get(i),r=L.rect(w.kind,x,y,w.gw,w.gh)
+        if(!r||!L.fits(r,items(pid),id))return null
+        return r
+    }
+    function moveWidgetTo(id,pid,x,y) {
+        let i=widgetIndex(id),r=canMoveWidgetTo(id,pid,x,y)
+        if(!r){status="Déplacement refusé : emplacement occupé ou invalide";return false}
+        let w=widgets.get(i)
+        if(w.pid===pid&&w.gx===r.gx&&w.gy===r.gy)return true
+        // Mutate the existing model row, preserving widget ID, settings and Loader.
+        widgets.set(i,Object.assign({pid:pid},r));revision++;save();return true
+    }
+    function setGeometry(id,x,y,w,h,write) {
+        let i=widgetIndex(id);if(i<0)return false
+        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h)
+        if(!r||!L.fits(r,items(old.pid),id)){status="Placement refusé : chevauchement";return false}
+        if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
+        widgets.set(i,r);revision++;if(write)save();return true
+    }
+    // Ephemeral Studio feedback: never serialized or written to disk.
+    property var twitchToolbarPreview: null
+    function previewTwitchToolbar(id, alpha) {
+        const i=widgetIndex(id)
+        if(!ready||i<0||widgets.get(i).kind!=="favorites")return
+        twitchToolbarPreview={wid:id,alpha:L.twitchToolbarOpacity(alpha)}
+    }
+    function clearTwitchToolbarPreview(id) {
+        if(twitchToolbarPreview && (!id || twitchToolbarPreview.wid===id))twitchToolbarPreview=null
+    }
+    // Sole mutation path for both Studio and IPC. Never write a suspended config.
+    function setAudioRoute(id,value) {
+        let i=widgetIndex(id)
+        if(!ready||i<0||typeof value!=="string"||!L.integratedAudio(widgets.get(i).kind))return false
+        let route=L.audioDeviceId(value)
+        if(route===undefined)return false
+        if(widgets.get(i).audioDeviceId===route)return true
+        widgets.setProperty(i,"audioDeviceId",route);revision++;save();return true
+    }
+    function setOption(id,key,value) {
+        let i=widgetIndex(id);if(i<0)return
+        if(["label","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(key==="favoritePrefs"){if(!ready||widgets.get(i).kind!=="twitch_favorites")return;value=L.favoritePreferences(value)}
+        if(key==="audioOrderJson"){if(!ready||widgets.get(i).kind!=="audio")return;value=L.audioOrder(value)}
+        if(key==="twitchToolbarShowBorder"||key==="twitchToolbarOpacity"||key==="twitchToolbarEnabled") {
+            if(!ready||widgets.get(i).kind!=="favorites")return
+            value=key==="twitchToolbarOpacity"?L.twitchToolbarOpacity(value):value!==false
+        }
+        if(key==="label")value=String(value).slice(0,500)
+        if(key==="path")value=String(value).slice(0,2000)
+        if(key==="fontSize")value=L.clamp(value,10,80)
+        if(key==="latencyProfile")value=L.latencyProfile(value)
+        if(widgets.get(i)[key]===value)return
+        widgets.setProperty(i,key,value);revision++;save()
+    }
+    function removeWidget(id) {
+        const i = widgetIndex(id)
+        if (!ready || i < 0) return
+        widgets.remove(i)
+        if (selectedWidget === id) selectedWidget = ""
+        revision++
+        save()
+    }
+    function setTheme(i) {if(i>=0&&i<themes.length){themeIndex=i;save()}}
+}

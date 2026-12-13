@@ -1,0 +1,39 @@
+# Module twitch
+
+## Responsabilité
+Favoris, lecture, chat et compte Twitch.
+
+## Points d’entrée
+pages/FavoritesPage.qml, TwitchFavoritesController.qml, TwitchPlaybackController.qml, TwitchChatController.qml. Rechercher les symboles dans les sources si nécessaire.
+
+## Invariants
+Lecteur unique et continu ; compte unique, verrous, contrôle identité ; 100 messages max, pas de relance infinie ni envoi automatique.
+
+## Contrat détaillé
+[Référence v0.6.6](../../docs/history/v0.6.6/modules/twitch/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
+
+## Validation
+`./scripts/test-module.sh twitch` ; suite complète avant livraison. Recette réelle si impact runtime.
+
+## Préparation alpha.1 — état courant
+
+`ShellRoot` possède un `TwitchFavoritesService` unique, transmis par `WidgetHost` à chaque `FavoritesPage`. `TwitchFavoritesState` contient l'unique projection des favoris, sélection persistée, profils, tri et état d'opération ; un worker état, un worker profils, un timer 60 s (au moins une page active). Aucune requête concurrente de même type ; réponses profils associées à la révision de la liste. La persistance et les identités restent sous l'autorité du backend verrouillé ; aucun changement CLI/schéma.
+
+`TwitchFavoritesController` par widget conserve la reprise et `playbackChannel`, distinct de `selected`. Ajout/sélection réussi déclenche la lecture uniquement chez le demandeur ; les autres instances voient les données, sans changer de lecteur. Suppression/chargement ne modifient ni média ni canal actif, même sans favori. Le chat et sa saisie suivent le canal de lecture, avec repli sur la sélection avant toute lecture. Qualité, retries, pan et mémorisation de première image utilisent le canal de lecture. Stop reste accessible sans favori. Studio reste passif.
+
+Tests hors interface PASS ; suite composants Qt (incluant le nouveau test multi-instance), lint et INI déclarés PASS par l’utilisateur ; smoke SKIP accepté sans Sway/swaymsg. Recette Twitch réelle non exécutée. VERSION 0.6.8-alpha.1 ; voir DEV_STATE.md et docs/QA.md. Les nombres de workers historiques de la référence v0.6.6 ne s'appliquent plus à ce lot.
+
+## Reprise alpha.2 — partielle
+
+Le compte existant expose `follows` ; compléter les autorisations dans Studio, puis lancer manuellement l’import dans les réglages Twitch. Le service favoris partagé réutilise le worker état (`import`, ID du compte vérifié) ; aucune activation du lecteur. `followed_channels.py` récupère toutes les pages avant `favorites.transact`, qui conserve ordre/groupes et exclusions. Le worker profils traite les lots de 100 sans collecteur supplémentaire. Qualification Qt/Quickshell et réelle restante.
+
+## Reprise 0.6.8 — widget dédié partiel
+
+`widgets/TwitchFavoritesWidget.qml` consomme le service unique et enregistre uniquement les listes actives ; aperçu Studio sans enregistrement ni chargement d'images. Le shell dirige les clics directs vers le `FavoritesPage` historique par `updateState("select", channel)`, sans second lecteur. Le worker profils enrichit la réponse existante de category/viewers. Aucun groupe ou tri configurable ajouté. Qt/recette réelle restant à qualifier.
+
+
+0.6.9 : la projection native inclut groupes et lignes, en plus de channels/selected. Le service unique applique les opérations d’organisation JSON, sans nouveau worker. FavoriteView.js calcule les sections/tri/filtre sans mutation. Le widget dédié émet ses préférences locales, gère sélection et confirmation, profil minimal et drag manuel. Le lecteur historique n’est pas modifié. Runtime restant à qualifier.
+
+Correctif visuel 0.6.9 : `TwitchFavoritesWidget` réutilise DeckButton et EdgeButtonFace pour les contrôles, thème effectif et overlay de la fenêtre pour les réglages (560 px max, 48 px champs/options). Pas de changement de logique métier. Tests statiques PASS ; nouveau cas Qt et rendu réel à qualifier.
+
+Complément 0.6.9 : gestion explicite depuis Studio avec le widget en managementMode, chargement local si nécessaire et commandes transactionnelles existantes. Aucun client actif de profils ajouté, aucune lecture, aperçu canvas passif.

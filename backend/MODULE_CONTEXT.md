@@ -1,0 +1,23 @@
+# Module backend
+
+## Responsabilité
+Workers Python, transport et collecte.
+
+## Points d’entrée
+collector.py, monitoring.py, system_io.py, backend_protocol.py, twitch_transport.py, chat_auth.py. Rechercher les symboles dans les sources si nécessaire.
+
+## Invariants
+CLI et JSON-lines stables ; workers non importés comme services ; verrous et secrets préservés ; relais local confidentiel.
+
+## Contrat détaillé
+[Référence v0.6.6](../docs/history/v0.6.6/backend/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
+
+## Validation
+`./scripts/test-module.sh system` et `./scripts/test-module.sh twitch` selon le worker ; suite complète avant livraison. Recette réelle si impact runtime.
+
+## Alpha.2 (en cours)
+
+`followed_channels.py` : import manuel Helix avec le compte existant, pagination bornée, vérification identité et scope, fusion atomique via `favorites.transact`. Exclusions persistées par ID et résolution différée des logins supprimés ; aucun changement de schemaVersion. `favorite_profiles.py` : lots de 100. Tests simulés, pas de compte réel.
+
+
+0.6.9 : organize() sous le verrou transact existant, création/renommage/suppression/réorganisation, déplacements et suppressions multiples, ajout local sans changement du canal de lecture. La projection détaillée est opt-in côté Python et utilisée par native_favorites, y compris import. Schéma 1 et API legacy conservés.

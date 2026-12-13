@@ -1,0 +1,183 @@
+import Quickshell
+import "../core" as Dashboard
+import QtQuick
+import QtQuick.Controls
+import "../widgets" as Widgets
+
+FloatingWindow {
+    id: win
+    required property var store
+    required property var service
+    implicitWidth: 1400; implicitHeight: 850
+    minimumSize: Qt.size(900,600)
+    title: "EdgeDeck Studio"
+    color: editorTheme.colors.bg
+    StudioTheme { id: editorTheme; store: win.store; preferences: studioPrefs; zoom: win.uiScale }
+    StudioPreferences {
+        id: studioPrefs
+        configPath: win.store.configPath
+    }
+    StudioZoomController {
+        id: studioZoom
+        preferences: studioPrefs
+        wheelDebug: Quickshell.env("EDGE_STUDIO_WHEEL_DEBUG") === "1"
+    }
+    readonly property int zoomPercent: studioZoom.zoomPercent
+    readonly property real uiScale: studioZoom.uiScale
+    readonly property string zoomModifier: studioZoom.zoomModifier
+    function changeZoom(percent) { studioZoom.changeZoom(percent) }
+    function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
+    readonly property bool pagesTab: studioHeader.currentIndex === 0
+    readonly property bool globalTab: studioHeader.currentIndex === 1
+    readonly property bool drawerTab: studioHeader.currentIndex === 2
+    readonly property bool accountsTab: studioHeader.currentIndex === 3
+    signal hideRequested()
+    onClosed: hideRequested()
+    onVisibleChanged: if (!visible && store) {
+        store.clearTwitchToolbarPreview()
+        if (deletion) deletion.close()
+        if (favoriteManager) favoriteManager.close()
+    }
+    onPagesTabChanged: if (!pagesTab) {
+        if (store) store.clearTwitchToolbarPreview()
+        if (deletion) deletion.close()
+        if (favoriteManager) favoriteManager.close()
+    }
+    Connections { target: win.store; function onSelectedWidgetChanged() { win.store.clearTwitchToolbarPreview() } }
+    readonly property var selected: { store.revision; return store.widget(store.selectedWidget) }
+    function pageName() { store.revision; let i=store.pageIndex(store.currentPage);return i<0?"":store.pages.get(i).name }
+    Rectangle {
+        id: studioRoot
+        readonly property var studioThemeScope: editorTheme
+        readonly property var windowContext: win
+        anchors.fill: parent; color:editorTheme.colors.bg
+        palette.window: editorTheme.colors.bg
+        palette.base: editorTheme.colors.panel
+        palette.alternateBase: editorTheme.colors.surface
+        palette.placeholderText: editorTheme.colors.muted
+        palette.toolTipBase: editorTheme.colors.panel
+        palette.toolTipText: editorTheme.colors.text
+        palette.text: editorTheme.colors.text
+        palette.windowText: editorTheme.colors.text
+        palette.button: editorTheme.colors.surface
+        palette.buttonText: editorTheme.colors.text
+        palette.highlight: editorTheme.colors.accent
+        palette.highlightedText: editorTheme.colors.onAccent
+        palette.mid: editorTheme.colors.border
+        palette.dark: editorTheme.colors.bg
+        palette.light: editorTheme.colors.surface
+        StudioSelectionFocus { id: selectionFocus; win: studioRoot.windowContext }
+        StudioHeader {
+            id: studioHeader
+            win: studioRoot.windowContext
+            colors: editorTheme.colors
+            onPagesClicked: selectionFocus.restore()
+        }
+        Flickable {
+            id: studioViewport
+            anchors { top: studioHeader.bottom; bottom: studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 4 }
+            clip: true
+            acceptedButtons: Qt.NoButton
+            boundsBehavior: Flickable.StopAtBounds
+            contentWidth: zoomedUi.width * zoomedUi.scale
+            contentHeight: zoomedUi.height * zoomedUi.scale
+            ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+            Connections { target:studioHeader; function onCurrentIndexChanged(){studioViewport.contentX=0;studioViewport.contentY=0} }
+            onContentWidthChanged: contentX = Math.max(0, Math.min(contentX, contentWidth-width))
+            onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight-height))
+            Item {
+                id: zoomedUi
+                width: Math.max(win.globalTab ? 1080 : win.drawerTab ? 920 : 1000, studioViewport.width / scale)
+                height: Math.max(win.pagesTab ? 570 : 490, studioViewport.height / scale)
+                scale: win.uiScale
+                transformOrigin: Item.TopLeft
+                GlobalSettings {
+                    editorThemeContext: editorTheme
+                    anchors.fill:parent; anchors.margins:12
+                    visible:win.globalTab; store:win.store; zoom:win.zoomPercent
+                    onZoomRequested: percent => win.changeZoom(percent)
+                    zoomModifier:win.zoomModifier
+                    onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
+                }
+                DrawerSettings {
+                    id: drawerSettings
+                    anchors.fill:parent; anchors.margins:12
+                    visible:win.drawerTab; store:win.store; service:win.service
+                }
+                AccountSettings {
+                    anchors.fill:parent; anchors.margins:12
+                    visible:win.accountsTab; account:win.service.twitchAccount
+                    active:win.accountsTab && win.visible
+                }
+                StudioPages {
+                    anchors.fill:parent; anchors.margins:12
+                    visible:win.pagesTab
+                    win: studioRoot.windowContext
+                    viewportHeight: zoomedUi.height
+                    onDeletePageRequested: win.requestDeletion("page", win.store.currentPage)
+                    onResetRequested: resetDialog.open()
+                }
+            }
+        }
+        Text {
+            id: studioStatus
+            anchors { left:parent.left; right:parent.right; bottom:parent.bottom; leftMargin:14; rightMargin:14; bottomMargin:5 }
+            height:20; verticalAlignment:Text.AlignVCenter; elide:Text.ElideRight; textFormat:Text.PlainText
+            text:win.store.status; color:editorTheme.colors.muted; font.pixelSize:12
+        }
+        // A wheel-only overlay. MouseArea receives the actual QWheelEvent and
+        // does not restrict delivery to a particular pointing-device type.
+        // No buttons are accepted: clicks and drags go to the underlying UI.
+        MouseArea {
+            id: studioWheelCapture
+            anchors.fill: parent
+            z: 1000
+            acceptedButtons: Qt.NoButton
+            hoverEnabled: false
+            scrollGestureEnabled: true
+            onWheel: function(event) { studioZoom.handleWheel(event) }
+        }
+    }
+    function openFavoriteManager() { if (visible && pagesTab) favoriteManager.open() }
+    Dialog {
+        id: favoriteManager
+        objectName: "studioFavoriteManager"
+        parent: studioRoot
+        anchors.centerIn: parent
+        width: Math.max(1, Math.min(1150, parent.width - 32))
+        height: Math.max(1, parent.height - 32)
+        modal: true; focus: true; padding: 12
+        popupType: Popup.Item
+        background: Rectangle { color: editorTheme.colors.panel; border.color: editorTheme.colors.border; radius: 10 }
+        header: Text { text: "Gestion des favoris Twitch · commune à tous les widgets"; color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight }
+        footer: StudioButton { readonly property var studioThemeScope: editorTheme; text: "Fermer"; onClicked: favoriteManager.close() }
+        contentItem: Widgets.TwitchFavoritesWidget {
+            favorites: win.service.twitchFavorites
+            twitchAccount: win.service.twitchAccount
+            theme: editorTheme.colors
+            managementMode: true
+            activePage: favoriteManager.visible && win.visible && win.pagesTab
+            preferencesJson: '{"sort":"manual","fontSize":18}'
+            onPreferencesRequested: value => preferencesJson = value
+        }
+        onOpened: win.service.twitchFavorites.ensureLoaded()
+    }
+    function restoreSelectionFocus() { selectionFocus.restore() }
+    function requestDeletion(kind, id) {
+        if (visible && pagesTab && !resetDialog.visible && !deletion.visible)
+            deletion.request(kind, id, false)
+    }
+    function deleteKey(event, kind, id) {
+        if (event.key !== Qt.Key_Delete || event.modifiers !== Qt.NoModifier) return
+        event.accepted = true
+        if (!event.isAutoRepeat) requestDeletion(kind, id)
+    }
+    Dashboard.DeletionDialog {
+        id: deletion
+        store: win.store
+        theme: editorTheme.colors
+        zoomFactor: win.uiScale
+    }
+    Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
+}

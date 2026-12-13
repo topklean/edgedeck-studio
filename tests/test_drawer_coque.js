@@ -1,0 +1,34 @@
+// Static regression: the decorative frame is opt-in and does not own gestures.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const read = p => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
+let count = 0;
+function ok(value, message) { assert.ok(value, message); count++; }
+const drawer = read('core/WidgetDrawer.qml');
+const host = read('widgets/WidgetHost.qml');
+const audio = require('./helpers/design_tokens').expandDesign(read('widgets/AudioMixer.qml'));
+ok(drawer.includes('coqueStyle:true'), 'Drawer must opt into the new style');
+ok(host.includes('property bool coqueStyle: false'), 'Ordinary page widgets must retain their style');
+ok(host.includes('coqueStyle:host.coqueStyle'), 'Only AudioMixer receives the style');
+ok(audio.includes('property bool coqueStyle: false'), 'Audio defaults to existing appearance');
+const rim = read('components/CoqueRim.qml');
+ok(rim.includes('enabled: false'), 'Decoration must not take input');
+ok(!/\b(MouseArea|TapHandler|DragHandler|PinchHandler|MultiPointTouchArea)\s*\{/.test(rim), 'No input handler in rim');
+ok(rim.includes('border.width: rim.thickness'), 'Thick outer rim');
+ok(rim.includes('anchors.margins: rim.thickness'), 'Inset bevel');
+ok(rim.includes('Qt.darker(rim.theme.border'), 'Dark outer edge from theme');
+ok(rim.includes('Qt.lighter(rim.theme.border'), 'Light inner bevel from theme');
+ok(drawer.includes('model: 3') && drawer.includes('rotation: -28'), 'Three diagonal corner marks');
+ok(drawer.includes('anchors.rightMargin:46'), 'Header drag still excludes close button');
+ok(drawer.includes('onClicked:drawer.setOpened(false)'), 'Close button preserved');
+ok(drawer.includes('active:drawer.shown') && drawer.includes('enabled:drawer.opened && !drawer.dragging'), 'Content lifecycle preserved');
+ok(drawer.includes('navigation:null'), 'No navigation from drawer content');
+ok(drawer.includes('Math.min(320,height-20)') && drawer.includes('Tokens.audioDrawerWidth(store.theme,width,audioCount)') && drawer.includes('Math.min(width-32,800)') && drawer.includes('Math.min(350, height-8)'), 'Audio drawer height preserved; only Audio width adapts');
+ok(audio.includes('border.width: mixer.frameless ? 0 : 1') && audio.includes('radius: mixer.coqueStyle ? 9 : 5'), 'Drawer tracks retain rounded surfaces without borders');
+ok(audio.includes('radius: Tokens.familyRadius(mixer.theme, "sliderShape", mixer.coqueStyle ? 6 : fader.handleStyle === "soft-b" ? 6 : 4, width, height)'), 'Opt-in fader styling');
+ok(!audio.includes('Components.CoqueRim') && (drawer.match(/Components\.CoqueRim\s*\{/g) || []).length === 1, 'Only the outer drawer has a decorative rim');
+ok(audio.includes('height: strips.height') && audio.includes('height: fader.handleHeight; radius:'), 'Track and handle hit target geometry preserved');
+ok(audio.includes('SwipeLogic.faderLevel(y, height, handleHeight)') && audio.includes('if (axis === 0) fader.setAt(mouse.y)'), 'Volume behavior preserved');
+ok(audio.replace(/\s/g,'').includes('onClicked:if(strip.usable)strip.node.audio.muted=!strip.node.audio.muted'), 'Mute action preserved');
+console.log(`${count} assertions coque: opt-in style, decorative rims, geometry and static input wiring OK`);

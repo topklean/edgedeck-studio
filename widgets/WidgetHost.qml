@@ -1,0 +1,107 @@
+import QtQuick
+import "../pages"
+import "../design/Tokens.js" as Tokens
+Item {
+    id: host
+    required property var service
+    required property var theme
+    required property string kind
+    required property string widgetId
+    property string label: ""
+    property string path: ""
+    property string hiddenJson: "[]"
+    property string audioSelectionJson: ""
+    property string favoritePrefs: "{}"
+    signal favoritePrefsRequested(string value)
+    property string audioOrderJson: "[]"
+    signal audioOrderRequested(string order)
+    property bool showInputs: true
+    property bool showOutputs: true
+    property bool showApps: true
+    property int valueSize: 24
+    property bool activePage: false
+    property string latencyProfile: "low"
+    property bool twitchToolbarShowBorder: true
+    property int twitchToolbarOpacity: 90
+    property bool twitchToolbarEnabled: true
+    property var twitchToolbarPreview: null
+    readonly property var twitchView: kind === "favorites" && loader.item ? loader.item.twitchView : null
+    property var navigation: null
+    property bool coqueStyle: false
+    property bool frameless: false
+    property var monitorSpec: null
+    property var monitorOptions: ({})
+    clip: true
+    function metric(k,suffix) { let v=service.metrics[k];return v===null||v===undefined?"—":String(v)+(suffix||"") }
+    function streamVal(k) { let v=service.stream[k];return v===null||v===undefined?"—":String(v) }
+    function pct(k) { let v=service.metrics[k];return v===null||v===undefined?-1:v/100 }
+    function elapsed(seconds) { if(!Number.isFinite(seconds)||seconds<0)return "—";return Math.floor(seconds/3600)+"h "+String(Math.floor(seconds/60)%60).padStart(2,"0")+"m" }
+    function metricData() {
+        let m=service.metrics,s=service.stream,k=kind
+        switch(k){
+        case "cpu":return ["CPU",metric(k," %"),"Temp. "+metric("temp"," °C"),pct(k)]
+        case "ram":return ["RAM",metric(k," %"),metric("ram_used"," Gio")+" / "+metric("ram_total"," Gio"),pct(k)]
+        case "gpu":return ["GPU",metric(k," %"),m.gpu_name||"",pct(k)]
+        case "vram":return ["VRAM",metric(k," Gio"),metric("vram_total"," Gio total"),m.vram_total>0?m.vram/m.vram_total:-1]
+        case "temp":return ["TEMPÉRATURE CPU",metric(k," °C"),"Capteurs hwmon",-1]
+        case "disk":return ["DISQUE /",metric(k," %"),metric("disk_free"," Gio libres"),pct(k)]
+        case "rx":return ["RÉCEPTION",metric(k," Mo/s"),"Interfaces cumulées",-1]
+        case "tx":return ["ÉMISSION",metric(k," Mo/s"),"Interfaces cumulées",-1]
+        case "uptime":return ["UPTIME",elapsed(m.uptime),"Depuis le démarrage",-1]
+        case "viewers":return ["SPECTATEURS",streamVal("viewers"),s.channel||s.message||"Helix",-1]
+        case "peak":return ["PIC OBSERVÉ",streamVal("peak"),"Session collectée",-1]
+        case "average":return ["MOYENNE OBSERVÉE",streamVal("average"),streamVal("samples")+" échantillons",-1]
+        case "duration":return ["DURÉE LIVE",s.started?elapsed((service.now.getTime()-Date.parse(s.started))/1000):"—",s.channel||"",-1]
+        case "streamtitle":return [s.channel||"TWITCH",s.title||s.message||"—",s.category||"",-1]
+        case "clock":return ["HEURE",Qt.formatTime(service.now,"HH:mm:ss"),"",-1]
+        case "date":return ["DATE",Qt.formatDate(service.now,"ddd d MMM yyyy"),"",-1]
+        case "text":return ["",label||"Note", "",-1]
+        default:return ["", "—", "",-1]
+        }
+    }
+    Loader {
+        id: loader; anchors.fill:parent
+        anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
+        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
+    }
+    Component { id:mediaComp
+        MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
+    }
+    Component { id:summaryComp
+        MonitorSummary { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation }
+    }
+    Component { id:monitorComp
+        MonitorWidget { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation }
+    }
+    Component { id:metricComp
+        MetricWidget { frameless:host.frameless; property var values:host.metricData(); theme:host.theme; label:host.kind==="text"?"":host.label||values[0]; value:values[1]; detail:values[2]; fraction:values[3]; valueSize:host.valueSize; history:host.kind==="cpu"?host.service.cpuHistory:[] }
+    }
+    Component { id:audioComp
+        AudioMixer { frameless:host.frameless; coqueStyle:host.coqueStyle; navigation:host.navigation; theme:host.theme; nodes:host.service.audioNodes; keyFor:host.service.audioKey; hiddenJson:host.hiddenJson; selectionJson:host.audioSelectionJson; orderJson:host.audioOrderJson; onOrderRequested: order => host.audioOrderRequested(order); showInputs:host.showInputs; showOutputs:host.showOutputs; showApps:host.showApps; peakActive:host.activePage }
+    }
+    Component { id:chatComp
+        ChatWidget { navigation:host.navigation; theme:host.theme; messages:host.service.chatModel; channel:host.service.chatChannel; status:host.service.chatStatus }
+    }
+    Component { id:imageComp
+        Rectangle { color:host.frameless ? host.theme.panel : Tokens.widgetFill(host.theme, host.theme.panel, false); border.color:host.theme.border; border.width:Tokens.widgetBorder(host.theme, 1, host.frameless); radius:host.frameless ? Tokens.widgetRadius : Tokens.familyRadius(host.theme, "widgetShape", Tokens.widgetRadius, width, height); clip:true
+            Image { id:photo; anchors.fill:parent; anchors.margins:4; source:host.path.startsWith("/")?"file://"+host.path:host.path.startsWith("file://")?host.path:""; fillMode:Image.PreserveAspectFit; asynchronous:true }
+            Text { anchors.centerIn:parent; width:parent.width-8; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.Wrap; visible:photo.status!==Image.Ready; text:"Choisis une image locale dans Studio"; color:host.theme.muted; font.pixelSize:12 }
+        }
+    }
+    // Composite legacy widgets retain the original coordinate system and native player.
+    Component { id:favoriteListComp
+        TwitchFavoritesWidget { favorites:host.service.twitchFavorites; theme:host.theme; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
+    }
+    Component { id:favComp
+        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.service.twitchFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
+    }
+    Component { id:twitchComp
+        Item { TwitchPage { navigation:host.navigation; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; streamData:host.service.stream; chatModel:host.service.chatModel; chatStatus:host.service.chatStatus; chatChannel:host.service.chatChannel } }
+    }
+    Component { id:systemComp
+        Item { SystemPage { width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; metrics:host.service.metrics; history:host.service.cpuHistory } }
+    }
+    Component { id:videoComp
+        Item { VideoPage { audioRouting:host.service.audioRouting; widgetId:host.widgetId; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; folderPath:host.path.startsWith("/")?host.path:host.service.videosDir; activePage:host.activePage; navigation:host.navigation } }
+    }
+}

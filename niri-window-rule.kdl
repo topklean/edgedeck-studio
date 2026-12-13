@@ -1,0 +1,7 @@
+// Optional. Copy this rule into your existing Niri config after backup.
+// This file is not applied by the launcher.
+window-rule {
+    match title="^EdgeDeck Studio$"
+    open-on-output "DP-1"
+    open-floating true
+}

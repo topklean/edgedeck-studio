@@ -1,0 +1,26 @@
+EdgeDeck Studio v0.5.17.3 — Correctif du clavier virtuel
+Base exclusive v0.5.17.2 ; unzip -t PASS ; SHA256 d71bc1d835d3e149fdfffbaa69d766e0851986dcfb0498ecb2110a767fb423b2.
+Journal utilisateur : Qt 6.12.1, 26 PASS / 1 FAIL / 2 SKIP. Le dossier
+s'appelle v0.5.17, mais les nouveaux tests de composition et clavier sont présents.
+Deux warnings implicitWidth au bouton de réaction ; saisie aA?? au lieu de aA1.
+La boucle provient de la taille de police dépendant de la largeur du bouton.
+L'erreur de clic est compatible avec la reconstruction des delegates avant
+stabilisation de leur position ; cause exacte non démontrée sans runtime.
+Correctif : géométrie explicite, trois rangées de dix emplacements stables,
+libellés/valeurs dynamiques, emplacements inutilisés masqués, aucun changement
+de DeckButton partagé, ChatComposer, backend, audio, configuration ou thèmes.
+Test Qt : surveillance des warnings avant création, coordonnées des centres,
+identité stable du premier bouton, clics lettre/numérique/symboles/retour.
+
+Contrôles exécutés :
+- Base test.sh : PASS (116 Python, 42 JS, Bash, AST/JSON/SVG).
+- Final test.sh : PASS (117 Python, 42 JS, Bash, AST/JSON/118 SVG).
+- test-release.sh : 77 ; hors interface PASS ; lint, components, smoke SKIP
+  (outils Qt/Quickshell/Sway absents dans l'environnement de livraison).
+- Modules twitch, design, navigation : PASS.
+- Liens Markdown locaux hors archives : 190/190 valides.
+- 26 illustrations documentaires conservées octet pour octet ; aucun nouveau dessin.
+- Seul QML de production modifié : modules/twitch/VirtualKeyboardOverlay.qml.
+
+NON exécuté : Qt Quick Test 6.12.1, lancement Quickshell, recette tactile réelle.
+Ne pas interpréter le gate 77 comme validation du défaut Qt. Voir docs/QA.md.

@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="1242" viewBox="0 0 1460 1242"><title>Gestion des suppressions · v0.6.2</title><defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4c3d6"/></marker></defs><rect width="100%" height="100%" fill="#0d0d0d"/>
+<text x="730" y="56" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="31">41   /   Gestion des suppressions · v0.6.2</text>
+<path d="M945 179V235" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M515 314L686 370" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M945 314L774 370" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M730 449V505" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M1045 545H886" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M730 584V645" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M575 545H350V820H574" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M730 724V780" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M885 685H1044" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M1200 646V585" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M855 724L1110 780" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M660 859L475 925" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M800 859L985 925" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M475 1004V1060" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M985 1004V1060" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<rect x="790" y="101" width="310" height="78" rx="14" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="945" y="147" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Touche Suppr</text>
+<rect x="360" y="236" width="310" height="78" rx="14" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="515" y="282" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Bouton Supprimer</text>
+<rect x="790" y="236" width="310" height="78" rx="14" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="945" y="282" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Contrôle du contexte</text>
+<rect x="575" y="371" width="310" height="78" rx="14" fill="#493719" stroke="#ffbe60" stroke-width="2"/>
+<text x="730" y="417" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Demande de suppression</text>
+<rect x="575" y="506" width="310" height="78" rx="14" fill="#493719" stroke="#ffbe60" stroke-width="2"/>
+<text x="730" y="552" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Confirmation activée ?</text>
+<rect x="1045" y="506" width="310" height="78" rx="14" fill="#493719" stroke="#ffbe60" stroke-width="2"/>
+<text x="1200" y="552" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Réglages globaux</text>
+<text x="650" y="615" text-anchor="middle" fill="#d0dfef" font-family="DejaVu Sans,sans-serif" font-size="18">Oui</text>
+<text x="315" y="615" text-anchor="middle" fill="#d0dfef" font-family="DejaVu Sans,sans-serif" font-size="18">Non</text>
+<rect x="575" y="646" width="310" height="78" rx="14" fill="#452537" stroke="#f38bb0" stroke-width="2"/>
+<text x="730" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Dialogue thématisé</text>
+<rect x="1045" y="646" width="310" height="78" rx="14" fill="#493719" stroke="#ffbe60" stroke-width="2"/>
+<text x="1200" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Ne plus afficher</text>
+<text x="998" y="731" text-anchor="middle" fill="#d0dfef" font-family="DejaVu Sans,sans-serif" font-size="18">Annuler</text>
+<text x="815" y="756" text-anchor="middle" fill="#d0dfef" font-family="DejaVu Sans,sans-serif" font-size="18">Confirmer</text>
+<rect x="1045" y="781" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="1200" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Aucune modification</text>
+<rect x="575" y="781" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="730" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Vérification de la cible</text>
+<rect x="320" y="926" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="475" y="972" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardStore</text>
+<rect x="830" y="926" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="985" y="972" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Gestion des favoris Twitch</text>
+<rect x="320" y="1061" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="475" y="1107" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Persistance existante</text>
+<rect x="830" y="1061" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="985" y="1107" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Backend existant</text>
+<text x="730" y="1208" text-anchor="middle" fill="#bdcde0" font-family="DejaVu Sans,sans-serif" font-size="18">Le choix « Ne plus afficher » est enregistré après la suppression. Toute cible devenue invalide est refusée.</text>
+</svg>

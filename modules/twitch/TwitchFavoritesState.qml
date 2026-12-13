@@ -1,0 +1,188 @@
+import QtQml
+
+// One authoritative projection of the persistent favorites file per shell.
+// Transport is injected so the real state machine can also run in Qt Quick Test.
+QtObject {
+    id: controller
+    required property var stateWorker
+    required property var profileWorker
+    required property string script
+    required property string profileScript
+    property var activeClients: []
+    readonly property bool activePage: activeClients.length > 0
+    property bool loaded: false
+    property bool receivedState: false
+    property string stateAction: ""
+    property var requester: null
+    property string notice: "Chargement des favoris…"
+    property string selected: ""
+    signal operationStarted(string action)
+    signal operationApplied(var client, string action, string channel)
+    signal stateSettled()
+    signal profilesSettled(bool valid)
+
+    function setActive(client, active) {
+        const next = activeClients.filter(item => item !== client)
+        if (active) next.push(client)
+        activeClients = next
+    }
+    function detach(client) {
+        setActive(client, false)
+        if (requester === client) requester = null
+    }
+    function ensureLoaded() {
+        if (!loaded && !stateWorker.running) updateState(null, "load", "")
+    }
+    onActivePageChanged: {
+        if (activePage) {
+            if (Date.now() - lastProfileAttempt >= 60000) profileStatusValid = false
+            ensureLoaded()
+            refreshProfiles()
+        }
+    }
+    function updateState(client, action, value) {
+        if (stateWorker.running) return false
+        receivedState = false
+        requester = client
+        stateAction = action
+        stateWorker.command = ["python3", "-u", script, action].concat(action === "load" ? [] : [value])
+        if (action === "import") notice = "Import en cours…"
+        operationStarted(action)
+        stateWorker.running = true
+        return true
+    }
+    function acceptState(line) {
+        try {
+            const data = JSON.parse(line)
+            if (!data.ok) { receivedState = true; notice = (stateAction === "import" ? "Import : " : "") + data.message; return }
+            if (!Array.isArray(data.channels) || !data.channels.every(channel => typeof channel === "string") ||
+                    typeof data.selected !== "string" || (data.selected && !data.channels.includes(data.selected)))
+                throw new Error("Invalid favorites projection")
+            // Legacy fixtures and older workers may omit the detailed projection.
+            const nextGroups = Array.isArray(data.groups) ? data.groups : [{id:"ungrouped", name:"Non classés"}]
+            const nextRows = Array.isArray(data.favorites) ? data.favorites : data.channels.map(c => ({login:c, groupId:"ungrouped"}))
+            if (!nextGroups.some(g => g.id === "ungrouped") || nextRows.length !== data.channels.length ||
+                    nextRows.some((r,i) => r.login !== data.channels[i] || !nextGroups.some(g => g.id === r.groupId)))
+                throw new Error("Invalid favorites groups")
+            receivedState = true
+            groups = nextGroups
+            favoriteRows = nextRows
+            if (data.channels.length !== channels.length || data.channels.some((channel, index) => channel !== channels[index])) {
+                channelsRevision++
+                profileStatusValid = false
+                channels = data.channels
+            }
+            selected = data.selected
+            loaded = true
+            notice = (stateAction === "import" ? "Import terminé · " : "") + channels.length + " favori(s)"
+            operationApplied(requester, stateAction, selected)
+        } catch (e) { notice = (stateAction === "import" ? "Import : " : "") + "Réponse favoris invalide." }
+    }
+    function stateExited(code) {
+        requester = null
+        if (!receivedState) notice = (stateAction === "import" ? "Import : " : "") + "Service favoris indisponible."
+        stateSettled()
+    }
+    property var groups: [{id:"ungrouped", name:"Non classés"}]
+    property var favoriteRows: []
+    property var channels: []
+    // Presentation only; never reorder the stored favorites or select by index.
+    property var orderedChannels: []
+    property var profiles: ({})
+    property bool profileStatusValid: false
+    property bool receivedProfiles: false
+    property int channelsRevision: 0
+    property int profileRequestRevision: -1
+    property string lastProfileKey: ""
+    property double lastProfileAttempt: 0
+    function profileName(channel) {
+        const info = Object.prototype.hasOwnProperty.call(profiles, channel) ? profiles[channel] : null
+        return info && info.name ? info.name : channel
+    }
+    function profileAvatar(channel) {
+        const info = Object.prototype.hasOwnProperty.call(profiles, channel) ? profiles[channel] : null
+        return info && info.avatar ? info.avatar : ""
+    }
+    function profileOffline(channel) {
+        const info = Object.prototype.hasOwnProperty.call(profiles, channel) ? profiles[channel] : null
+        return profileStatusValid && !!info && info.live === false
+    }
+    function updateFavoriteOrder() {
+        const live = [], unknown = [], offline = []
+        for (const channel of channels) {
+            const info = Object.prototype.hasOwnProperty.call(profiles, channel) ? profiles[channel] : null
+            if (profileOffline(channel)) offline.push(channel)
+            else if (profileStatusValid && info && info.live === true) live.push(channel)
+            else unknown.push(channel)
+        }
+        const next = live.concat(unknown, offline)
+        // Avoid resetting the ListView on avatar-only or unchanged status updates.
+        if (next.length !== orderedChannels.length || next.some((channel, index) => channel !== orderedChannels[index]))
+            orderedChannels = next
+    }
+    readonly property Connections ordering: Connections {
+        target: controller
+        function onChannelsChanged() { Qt.callLater(controller.updateFavoriteOrder) }
+        function onProfilesChanged() { Qt.callLater(controller.updateFavoriteOrder) }
+        function onProfileStatusValidChanged() { Qt.callLater(controller.updateFavoriteOrder) }
+    }
+    function logProfileStatus(data) {
+        let live = 0, offline = 0, unknown = 0
+        for (const channel of controller.channels) {
+            const info = Object.prototype.hasOwnProperty.call(data.profiles, channel) ? data.profiles[channel] : null
+            if (info && info.live === true) live++
+            else if (info && info.live === false) offline++
+            else unknown++
+        }
+        // Only aggregate counts and a sanitized error from the local worker.
+        console.log("[EdgeDeck favorites] live=" + live + " offline=" + offline + " unknown=" + unknown
+                    + (data.status_error ? " status_error=" + data.status_error : ""))
+    }
+    function refreshProfiles(periodic) {
+        if (!activePage || !channels.length || !profileWorker || profileWorker.running) return
+        const key = channels.join(",")
+        const now = Date.now()
+        if (!periodic && profileRequestRevision === channelsRevision && key === lastProfileKey && now - lastProfileAttempt < 60000) return
+        if (profileRequestRevision !== channelsRevision || key !== lastProfileKey) profileStatusValid = false
+        profileRequestRevision = channelsRevision
+        lastProfileKey = key; lastProfileAttempt = now
+        receivedProfiles = false
+        profileWorker.command = ["python3", "-u", profileScript].concat(channels)
+        profileWorker.running = true
+    }
+    onChannelsChanged: Qt.callLater(refreshProfiles)
+    function profileLive(channel) {
+        const info = Object.prototype.hasOwnProperty.call(profiles, channel) ? profiles[channel] : null
+        return profileStatusValid && !!info && info.live === true
+    }
+
+    function acceptProfiles(line) {
+        if (profileRequestRevision !== channelsRevision || lastProfileKey !== channels.join(",")) return
+        try {
+            const data = JSON.parse(line)
+            if (data.ok && data.profiles) {
+                profiles = data.profiles
+                receivedProfiles = true
+                profileStatusValid = true
+                logProfileStatus(data)
+            } else {
+                profileStatusValid = false
+                console.warn("[EdgeDeck favorites] " + (data.message || "Profils indisponibles"))
+            }
+        } catch (e) {
+            profileStatusValid = false
+            console.warn("[EdgeDeck favorites] Réponse JSON invalide")
+        }
+    }
+    function profilesExited(code) {
+        const current = profileRequestRevision === channelsRevision && lastProfileKey === channels.join(",")
+        if (current && (code !== 0 || !receivedProfiles)) profileStatusValid = false
+        if (!receivedProfiles) console.warn("[EdgeDeck favorites] Worker sans profils valides, code=" + code)
+        if (current) profilesSettled(code === 0 && receivedProfiles && profileStatusValid)
+        Qt.callLater(refreshProfiles)
+    }
+    readonly property Timer profileTimer: Timer {
+        interval: 60000; repeat: true; running: controller.activePage
+        onTriggered: controller.refreshProfiles(true)
+    }
+}

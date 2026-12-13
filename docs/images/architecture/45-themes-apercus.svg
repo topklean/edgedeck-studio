@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="822" viewBox="0 0 1460 822"><title>v0.6.2.1 · Répartition visuelle dans Studio</title><defs><marker id="end" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4c3d6"/></marker></defs><rect width="100%" height="100%" fill="#0d0d0d"/>
+<text x="730" y="56" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="31">45   /   v0.6.2.1 · Répartition visuelle dans Studio</text>
+<path d="M340 189V295" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M1120 189V295" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M650 189L425 295" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M810 189L1035 295" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M275 374L195 480" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M415 374L530 480" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M185 335H18V680H39" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M495 335H709V680H686" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M1050 374L930 480" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M1190 374L1265 480" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M965 335H748V680H774" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<path d="M1275 335H1441V680H1421" fill="none" stroke="#b4c3d6" stroke-width="2.5" marker-end="url(#end)"/>
+<rect x="575" y="111" width="310" height="78" rx="14" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="730" y="157" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Fenêtre Studio</text>
+<rect x="185" y="111" width="310" height="78" rx="14" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="340" y="157" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Thème Studio</text>
+<rect x="965" y="111" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="1120" y="157" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Thème Dashboard</text>
+<rect x="185" y="296" width="310" height="78" rx="14" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="340" y="342" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Habillage de l’éditeur</text>
+<rect x="965" y="296" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="1120" y="342" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Contenus prévisualisés</text>
+<rect x="40" y="481" width="310" height="78" rx="14" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="195" y="527" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Onglets et menus</text>
+<rect x="375" y="481" width="310" height="78" rx="14" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="530" y="527" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Inspecteurs</text>
+<rect x="775" y="481" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="930" y="527" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Canvas du dashboard</text>
+<rect x="1110" y="481" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="1265" y="527" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Aperçu des widgets</text>
+<rect x="40" y="641" width="310" height="78" rx="14" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="195" y="687" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Boutons et dialogues</text>
+<rect x="375" y="641" width="310" height="78" rx="14" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="530" y="687" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Panneaux et séparateurs</text>
+<rect x="775" y="641" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="930" y="687" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Aperçu du tiroir</text>
+<rect x="1110" y="641" width="310" height="78" rx="14" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="1265" y="687" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Aperçu du mixeur</text>
+<text x="730" y="788" text-anchor="middle" fill="#bdcde0" font-family="DejaVu Sans,sans-serif" font-size="18">L’éditeur et les aperçus sont alimentés par deux palettes. Les contrôles de sélection appartiennent à Studio.</text>
+</svg>

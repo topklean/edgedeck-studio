@@ -1,0 +1,135 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "StudioPalette.js" as StudioPalette
+
+Item {
+    id: panel
+    readonly property var editorColors: StudioPalette.forItem(panel)
+    required property var account
+    property bool active: false
+    property string category: "Twitch"
+    onActiveChanged: if (active && account) account.refresh()
+    component Note: Text {
+        Layout.fillWidth: true; color: panel.editorColors.muted; font.pixelSize: 13
+        wrapMode: Text.WordWrap; textFormat: Text.PlainText
+    }
+    component Heading: Text {
+        Layout.fillWidth: true; color: panel.editorColors.text; font.bold: true; font.pixelSize: 20
+        textFormat: Text.PlainText
+    }
+    component Rule: Rectangle { Layout.fillWidth: true; height: 1; color: panel.editorColors.border }
+    component PermissionRow: RowLayout {
+        property string label: ""
+        property bool granted: false
+        Layout.fillWidth: true
+        Text { Layout.fillWidth: true; text: parent.label; color: panel.editorColors.text; font.pixelSize: 14 }
+        Text { text: parent.granted ? "Autorisé" : "Non autorisé"; color: parent.granted ? panel.editorColors.accentText : panel.editorColors.muted; font.pixelSize: 13 }
+    }
+    RowLayout {
+        anchors.fill: parent; spacing: 12
+        Rectangle {
+            Layout.preferredWidth: 214; Layout.fillHeight: true; radius: 8; color: panel.editorColors.panel
+            ColumnLayout {
+                anchors.fill: parent; anchors.margins: 12; spacing: 8
+                Note { text: "PLATEFORMES"; font.bold: true }
+                Repeater {
+                    model: ["Twitch", "YouTube"]
+                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: modelData; selected: panel.category === modelData; onClicked: panel.category = modelData }
+                }
+                Rule {}
+                Note { text: "OUTILS"; font.bold: true }
+                Repeater {
+                    model: ["OBS Studio", "Autres outils"]
+                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: modelData; selected: panel.category === modelData; onClicked: panel.category = modelData }
+                }
+                Item { Layout.fillHeight: true }
+                Note { text: "Les connexions sont indépendantes des thèmes et des pages." }
+            }
+        }
+        ScrollView {
+            id: accountScroll
+            Layout.fillWidth: true; Layout.fillHeight: true; clip: true; contentWidth: availableWidth
+            ColumnLayout {
+                width: accountScroll.availableWidth; spacing: 12
+                Heading { text: panel.category; font.pixelSize: 24 }
+                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : "Cette intégration sera disponible dans une prochaine version." }
+                Rectangle {
+                    visible: panel.category === "Twitch"; Layout.fillWidth: true; implicitHeight: accountContent.implicitHeight + 32
+                    radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                    ColumnLayout {
+                        id: accountContent
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                        spacing: 12
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            Rectangle {
+                                width: 48; height: 48; radius: 24; color: "#49366b"
+                                Text { anchors.centerIn: parent; text: panel.account.info.login ? panel.account.info.login.slice(0, 1).toUpperCase() : "T"; font.pixelSize: 22; font.bold: true; color: "#e5d6ff" }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 3
+                                Heading { text: panel.account.info.connected ? "@" + panel.account.info.login : "Aucun compte vérifié" }
+                                Note { text: panel.account.changing ? "Changement de compte en cours" : panel.account.info.message }
+                            }
+                            StudioButton { text: "Actualiser"; enabled: !panel.account.busy; onClicked: panel.account.refresh() }
+                        }
+                        Rule {}
+                        PermissionRow { label: "Lecture du chat"; granted: panel.account.info.read && !panel.account.changing }
+                        PermissionRow { label: "Écriture et réponses"; granted: panel.account.info.write && !panel.account.changing }
+                        PermissionRow { label: "Lecture des chaînes suivies"; granted: panel.account.info.follows === true && !panel.account.changing }
+                        Rule {}
+                        Note { text: "Le compte d’envoi est distinct de la chaîne regardée et des identifiants de l’application Twitch." }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 8
+                            StudioButton {
+                                text: !panel.account.info.connected ? "Connecter Twitch" : panel.account.info.write && panel.account.info.follows === true ? "Changer de compte" : "Compléter les autorisations"
+                                highlighted: true; enabled: panel.account.info.configured && !panel.account.busy
+                                onClicked: panel.account.start("authorize")
+                            }
+                            StudioButton { text: "Déconnecter localement"; enabled: panel.account.info.has_token && !panel.account.busy; onClicked: disconnectDialog.open() }
+                        }
+                        Note { visible: !panel.account.info.configured; text: "Configuration initiale requise : python3 backend/configure_twitch.py (Client ID et secret). Aucun secret n’est affiché ici." }
+                        Rectangle {
+                            Layout.fillWidth: true; visible: panel.account.operation === "authorize"; implicitHeight: deviceContent.implicitHeight + 24
+                            radius: 6; color: panel.editorColors.bg; border.color: panel.editorColors.border
+                            ColumnLayout {
+                                id: deviceContent
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                spacing: 8
+                                Heading { text: "Autorisation Twitch"; font.pixelSize: 16 }
+                                Note { text: panel.account.deviceCode ? "Ouvre Twitch, connecte-toi au compte voulu et saisis ce code. Ne le partage pas." : "Préparation du code d’autorisation…" }
+                                Text { Layout.fillWidth: true; visible: panel.account.deviceCode !== ""; text: panel.account.deviceCode; font.pixelSize: 26; font.bold: true; color: panel.editorColors.accent; textFormat: Text.PlainText }
+                                RowLayout {
+                                    StudioButton { text: "Ouvrir Twitch"; enabled: panel.account.deviceCode !== ""; onClicked: Qt.openUrlExternally("https://www.twitch.tv/activate") }
+                                    StudioButton { text: "Annuler"; onClicked: panel.account.cancel() }
+                                }
+                            }
+                        }
+                        Note { visible: panel.account.feedback !== ""; text: panel.account.feedback }
+                        Note { visible: panel.account.changing; text: "Le chat et l’envoi sont suspendus. La lecture vidéo continue." }
+                    }
+                }
+                Rectangle {
+                    visible: panel.category !== "Twitch"; Layout.fillWidth: true; implicitHeight: 116; radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                    ColumnLayout {
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                        Heading { text: "À venir"; font.pixelSize: 17 }
+                        Note { text: panel.category === "OBS Studio" ? "Connexion OBS WebSocket : scènes, sources et contrôle du streaming." : panel.category === "YouTube" ? "Connexion de compte et chat YouTube." : "Cet espace accueillera de nouvelles intégrations." }
+                    }
+                }
+                Item { Layout.fillHeight: true }
+            }
+        }
+    }
+    Dialog {
+        palette: panel.palette
+        id: disconnectDialog
+        title: "Déconnecter le compte Twitch ?"; standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
+        // Fix the Dialog implicit width itself, independent of wrapped Text sizing.
+        implicitWidth: 350 + leftPadding + rightPadding
+        objectName: "twitchDisconnectDialog"
+        contentItem: Text { wrapMode: Text.WordWrap; text: "Le jeton chat local sera supprimé. La lecture vidéo et la configuration de l’application restent intactes. Pour révoquer l’accès distant, utilise les paramètres Twitch."; color: panel.editorColors.text; textFormat: Text.PlainText }
+        onAccepted: panel.account.start("disconnect")
+    }
+}

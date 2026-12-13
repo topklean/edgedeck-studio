@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1460" height="960" viewBox="0 0 1460 960"><title>v0.6.0 · Architecture observée</title><defs><marker id="arrow" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0L8 4L0 8Z" fill="#b4c3d6"/></marker></defs><rect width="100%" height="100%" fill="#0d0d0d"/>
+<text x="730" y="52" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="29">35   /   v0.6.0 · Architecture observée</text>
+<path d="M420 183 L730 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 183 L730 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1040 183 L730 242" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L165 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L480 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L815 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M730 318 L1190 377" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 453 L165 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 453 L450 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M480 453 L735 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M165 588 L165 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1190 453 L1020 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1190 453 L1300 512" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1300 588 L1300 647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1300 723 L735 782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1300 723 L1020 782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M1300 723 L1300 782" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M815 453 V484 H880 V619 H450 V647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M880 619 H735 V647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<path d="M880 619 H1020 V647" fill="none" stroke="#b4c3d6" stroke-width="2" marker-end="url(#arrow)"/>
+<rect x="288" y="107" width="264" height="76" rx="12" fill="#26354b" stroke="#91b7e9" stroke-width="2"/>
+<text x="420" y="152" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">launch.sh</text>
+<rect x="598" y="107" width="264" height="76" rx="12" fill="#26354b" stroke="#91b7e9" stroke-width="2"/>
+<text x="730" y="152" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">IPC edgedeck</text>
+<rect x="908" y="107" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="1040" y="152" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Tray Python</text>
+<rect x="598" y="242" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="730" y="275" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">shell.qml</text>
+<text x="730" y="299" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">ShellRoot</text>
+<rect x="33" y="377" width="264" height="76" rx="12" fill="#26354b" stroke="#91b7e9" stroke-width="2"/>
+<text x="165" y="410" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Configuration</text>
+<text x="165" y="434" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">et écrans</text>
+<rect x="348" y="377" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="480" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Services partagés</text>
+<rect x="683" y="377" width="264" height="76" rx="12" fill="#663b16" stroke="#ffb454" stroke-width="2"/>
+<text x="815" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Collecteurs et chat</text>
+<rect x="1058" y="377" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1190" y="422" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Composition graphique</text>
+<rect x="33" y="512" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="165" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">DashboardStore</text>
+<rect x="318" y="512" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="450" y="545" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">AudioService</text>
+<text x="450" y="569" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">AudioRoutingService</text>
+<rect x="603" y="512" width="264" height="76" rx="12" fill="#123e34" stroke="#45d6a0" stroke-width="2"/>
+<text x="735" y="545" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">MediaService</text>
+<text x="735" y="569" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">TwitchAccount</text>
+<rect x="888" y="512" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1020" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">StudioWindow</text>
+<rect x="1168" y="512" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1300" y="557" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">PanelWindow</text>
+<rect x="33" y="647" width="264" height="76" rx="12" fill="#26354b" stroke="#91b7e9" stroke-width="2"/>
+<text x="165" y="680" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">dashboard.json</text>
+<text x="165" y="704" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Schéma 1</text>
+<rect x="318" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="450" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">monitoring.py</text>
+<rect x="603" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="735" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">collector.py twitch</text>
+<rect x="888" y="647" width="264" height="76" rx="12" fill="#162d50" stroke="#69aaff" stroke-width="2"/>
+<text x="1020" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">chat.py</text>
+<rect x="1168" y="647" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1300" y="692" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="18">Canvas et navigation</text>
+<rect x="603" y="782" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="735" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">WidgetHost</text>
+<rect x="888" y="782" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1020" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">Overview</text>
+<rect x="1168" y="782" width="264" height="76" rx="12" fill="#35274e" stroke="#bb94ff" stroke-width="2"/>
+<text x="1300" y="827" text-anchor="middle" fill="#f5f5f5" font-family="DejaVu Sans,sans-serif" font-size="20">WidgetDrawer</text>
+<text x="730" y="932" text-anchor="middle" fill="#bdd0e6" font-family="DejaVu Sans,sans-serif" font-size="17">Collecteurs et chat   →   monitoring.py   /   collector.py twitch   /   chat.py</text>
+</svg>

@@ -1,0 +1,8 @@
+digraph architecture {
+rankdir=TB;
+graph [bgcolor="#ffffff", pad="0.22", nodesep="0.34", ranksep="0.48", fontname="DejaVu Sans", fontsize=17, labelloc=t, labeljust=l, color="#cbd5e1"];
+node [shape=box, style="rounded,filled", color="#94a3b8", fillcolor="#f1f5f9", fontcolor="#172033", fontname="DejaVu Sans", fontsize=11, margin="0.16,0.10"];
+edge [color="#64748b", arrowsize=0.68, fontname="DejaVu Sans", fontsize=10, fontcolor="#334155"];
+label="MAQUETTE — inspecteur par widget (concept)";
+a[shape=record,label="Inspecteur — Audio|Widget : Twitch|Destination : medias|Volume / mute du lecteur (concept)",fillcolor="#e7f0ff",color="#6489cf"];b[label="Twitch → medias\nVidéo → medias\nMusique future → music\nYouTube futur → browser"];a->b; note[shape=note,label="v0.5.16 livre uniquement la sélection de sortie.\nLes contrôles volume/mute existants restent en place."];b->note[style=dashed];
+}

@@ -1,0 +1,69 @@
+const fs = require('fs'), assert = require('assert');
+const read = p => fs.readFileSync(p, 'utf8');
+const widget = read('widgets/TwitchFavoritesWidget.qml');
+assert.ok(!/\b(?:Process|Timer|MediaPlayer)\s*\{/.test(widget));
+assert.ok(widget.includes('!preview && activePage'));
+assert.ok(widget.includes('View.entries(root.favorites.groups'));
+assert.ok(widget.includes('root.favorites.profileLive(channel)') || widget.includes('favorites.profileLive(channel)'));
+assert.ok(widget.includes('navigation.playFavorite(channel)'));
+assert.ok(read('core/LayoutCatalog.js').includes("kind:'twitch_favorites'"));
+assert.ok(read('widgets/WidgetHost.qml').includes('host.kind==="twitch_favorites"?favoriteListComp'));
+assert.ok(read('studio/StudioCanvasCatalog.qml').includes('label:block.label; preview:true'));
+assert.ok(read('shell.qml').includes('view.updateState("select", channel)'));
+assert.ok(read('shell.qml').includes('dashboard.choosePage(item.pid)'));
+assert.ok(read('core/Layout.js').includes('"favorites","twitch_favorites"'));
+console.log('Twitch favorites widget: static wiring PASS');
+// Exercise the actual shell routing functions with a single existing player.
+const vm = require('vm');
+function fn(src,name) {
+  const start = src.indexOf('function '+name+'('), open=src.indexOf('{',start);
+  assert.ok(start>=0); let depth=1,i=open+1;
+  for (;depth && i<src.length;i++) {if(src[i]==='{')depth++; if(src[i]==='}')depth--;}
+  assert.equal(depth,0); return src.slice(start,i);
+}
+const shell=read('shell.qml'), calls=[];
+const view={stateWorker:{running:false},channels:['alice'],updateState:(...args)=>calls.push(args)};
+const context=vm.createContext({widgetHost:{twitchView:view},inOverview:false,drawer:{shown:false},root:{twitchFavorites:{profileLive:c=>c==='alice'}},dashboard:{choosePage:p=>calls.push(['page',p])}});
+vm.runInContext(fn(shell,'requestFavoritePlayback')+'\n'+fn(shell,'playFavorite'),context);
+const item={pid:'player',requestFavoritePlayback:context.requestFavoritePlayback};
+context.widgetRepeater={count:2,itemAt:i=>i===0?null:item};
+assert.equal(context.playFavorite('bob'),false); assert.deepEqual(calls,[]);
+context.inOverview=true; assert.equal(context.playFavorite('alice'),false); context.inOverview=false;
+view.stateWorker.running=true; assert.equal(context.playFavorite('alice'),false); view.stateWorker.running=false;
+assert.equal(context.playFavorite('alice'),true); assert.deepEqual(calls,[['select','alice'],['page','player']]);
+context.widgetHost.twitchView=null; assert.equal(context.playFavorite('alice'),false);
+const L=require('./helpers/layout')();
+const config=L.defaultConfig(), pid=config.pages[0].pid;
+config.widgets=[{...L.findFree('twitch_favorites',[]),wid:'list',pid,kind:'twitch_favorites'}];
+assert.equal(L.validate(config).widgets[0].kind,'twitch_favorites');
+assert.equal(L.overlayEligible('twitch_favorites'),false);
+console.log('Twitch favorites widget: routing and persistence PASS');
+
+// The dedicated settings panel uses the actual dashboard theme and screen overlay,
+// never the small widget dimensions or the default Qt control surfaces.
+assert.match(widget, /component FavoriteButton: Twitch\.DeckButton/);
+assert.match(widget, /component FavoriteField: Basic\.TextField/);
+assert.match(widget, /component FavoriteCombo: Basic\.ComboBox/);
+assert.match(widget, /readonly property int controlHeight: 56/);
+assert.match(widget, /readonly property int settingsFont: 18/);
+assert.match(widget, /popupHost: Overlay\.overlay \|\| root/);
+assert.match(widget, /width: root\.popupWidth\(root\.editing \? 960 : 720\)/);
+assert.match(widget, /background: FavoritePopupFace/);
+assert.match(widget, /color: root\.theme\.panel/);
+assert.match(widget, /color: root\.theme\.surface/);
+assert.match(widget, /id: closeButton[\s\S]*onClicked: settings\.close\(\)/);
+console.log('Twitch favorites widget: theme and popup contracts PASS (static)');
+
+// The Studio manager reuses the service without registering a collector or playing a stream.
+assert.match(widget, /collect: !preview && activePage && !managementMode/);
+assert.match(widget, /if \(preview \|\| managementMode \|\| !activePage/);
+assert.match(widget, /nameFont: prefs.fontSize/);
+assert.match(widget, /height: modelData.header \? root.headerHeight : root.rowHeight/);
+const manager = read('studio/StudioWindow.qml');
+assert.match(manager, /managementMode: true/);
+assert.match(manager, /onOpened: win.service.twitchFavorites.ensureLoaded\(\)/);
+assert.match(read('studio/StudioPages.qml'), /win.openFavoriteManager\(\)/);
+const inspector = read('studio/StudioFavoriteProperties.qml');
+assert.match(inspector, /win.store.setOption\(wid, "favoritePrefs", Options.favoritePreferences/);
+assert.match(read('studio/StudioWidgetProperties.qml'), /StudioFavoriteProperties \{/);
+console.log('Studio favorites: preferences, explicit shared management and no playback (static) PASS');

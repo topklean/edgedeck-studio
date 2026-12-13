@@ -1,0 +1,540 @@
+EdgeDeck Studio v0.5.10 - Correctif de demarrage QML
+Base exclusive: edgedeck-studio-v0.5.9(1).zip (259 fichiers).
+SHA256 source: e19f8300c5d3200b921a4173b9e10219262c3c36b1d18db5c8c9cc24e0d1380c
+Integrite ZIP source: OK (unzip -t).
+Cause: studio/AccountSettings.qml:126, affectation Text.implicitWidth en lecture seule.
+Correction: Dialog.contentWidth: 350; Text conserve wrapMode et son contenu.
+Reference: https://doc.qt.io/qt-6/qml-qtquick-item.html et https://doc.qt.io/qt-6/qml-qtquick-controls-popup.html
+Baseline: scripts/test.sh, 88 Python, 37 JS, 39 assertions compte, 3024 simulations onglets.
+Final: scripts/test.sh, 88 Python, 37 JS, 45 assertions compte (+6), 3024 simulations onglets, 80 SVG; syntaxe Bash, AST Python et JSON backend OK.
+Cibles: scripts/test-module.sh studio et twitch, succes.
+Regression: nouveau test applique a AccountSettings v0.5.9, echec attendu; sur v0.5.10, succes.
+Inspection des affectations implicitWidth/implicitHeight dans Studio: pas d'autre affectation directe de ce type sur Text identifiee. Pas un analyseur QML exhaustif.
+Pas de nouvelle dependance, pas de changement de schema 1, backend, widgets, audio, navigation ou OAuth.
+Limites: Quickshell, qmllint et PySide6 non disponibles; pas de chargement QML, rendu, toucher, OAuth reel ou PipeWire reel. Recette docs/QA.md a executer sur le poste, notamment ouverture Studio et dialogue de deconnexion (choisir Non pour ne pas modifier le compte).
+
+========== Historique v0.5.9 (conserve) ==========
+EdgeDeck Studio v0.5.9 - Comptes et integrations
+Base exclusive v0.5.8, version figee v0.5.1 conservee.
+
+Resultats: baseline 78 Python / 36 JS, final 88 Python / 37 JS; 39 assertions compte, 3024 geometries quatre onglets; cibles Twitch, Studio, Navigation, Design reussies.
+Aucun appel OAuth reel, aucun message envoye, aucune donnee utilisateur dans la livraison. Tests unitaires et simulations uniquement; Quickshell et qmllint absents. A verifier: rendu Qt, autorisation Twitch, reprise des deux chats, envoi reel et zoom.
+Aucun nouveau paquet, schema 1, un seul compte chat et lecteur inchange. Deconnexion locale sans revocation distante. Configuration initiale Twitch via configure_twitch.py si necessaire.
+Archive et patch controles separement lors de la livraison.
+
+========== baseline.log ==========
+EdgeDeck Studio 0.5.8 - tests hors interface graphique
+..............................................................................
+----------------------------------------------------------------------
+Ran 78 tests in 0.122s
+
+OK
+
+tests/test_audio_gestures.js
+5691 assertions gestures/volume OK
+10237 assertions cumulées : gestes, dimensions, scroll borné et non-régression page (simulation JS/QML statique)
+
+tests/test_audio_peak_meter.js
+4443 assertions vumetres: niveaux, segments, filtrage des flux internes, cycle de vie, configuration et raccordements statiques
+
+tests/test_audio_reorder.js
+4062 assertions ordre audio, largeur dynamique, migration, gestes simules et raccordements statiques OK
+
+tests/test_audio_strip_design.js
+15160 assertions largeur audio, migration, bornes du scroll, icones et action mute (JS/statique)
+
+tests/test_button_appearance.js
+2765 assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)
+
+tests/test_chat_composer.js
+22 checks chat compose, channel isolation, native reply wiring and failure preservation (no QML runtime)
+
+tests/test_chat_edit.js
+3220 assertions passed (logic and static wiring; no QML runtime)
+
+tests/test_chat_icons.js
+37 assertions passed (chat icon rendering and static wiring)
+
+tests/test_chat_links.js
+126 assertions passed (link parsing, emotes, safety, and static gesture/copy wiring)
+
+tests/test_chat_resume.js
+2138 assertions passed (actual QML JS functions with simulated model/view and static wiring; no QML runtime)
+
+tests/test_design_system.js
+7260 checks design tokens, palette, button states, fader geometry, imports and isolation (static/JS, not QML runtime)
+
+tests/test_drawer_audio_selection.js
+636 assertions selection audio du tiroir, migration, hotplug simule, persistance et raccordements statiques OK
+
+tests/test_drawer_clean.js
+145 assertions simplified drawer, frameless page isolation and three tabs (logic/static QML; no runtime)
+
+tests/test_drawer_coque.js
+22 assertions coque: opt-in style, decorative rims, geometry and static input wiring OK
+
+tests/test_drawer_qml_syntax.js
+3 assertions: targeted QML grouped-property regression OK (not a QML parser)
+
+tests/test_emote_aspect.js
+9634 assertions passed (emote geometry, rendering, fallback and wiring)
+
+tests/test_extended_appearance.js
+12966 assertions extended appearance: schema, legacy defaults, SVG variants, local overrides, bounded faders, actual drawer contour and static QML wiring
+
+tests/test_favorite_geometry.js
+Favorite geometry: compact rows, unchanged chooser, selection and offline wiring OK (static QML)
+
+tests/test_favorite_status.js
+42 assertions favorites status, refresh and static QML wiring OK (no QML runtime)
+
+tests/test_favorites_toolbar.js
+83947 checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)
+
+tests/test_favorites_view.js
+634 checks favorite ordering, chat visibility, split geometry and static QML wiring (no runtime)
+
+tests/test_global_settings.js
+347405 assertions global settings, migration, circular swipe, store and canvas harness OK
+
+tests/test_latency.js
+41 checks passed (profile validation, config roundtrip and static wiring).
+
+tests/test_layout.js
+46945 assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).
+
+tests/test_media.js
+68 assertions MPRIS, sélection, droits de contrôle, artwork, catalogue et gestes.
+
+tests/test_module_architecture.js
+224 checks module assembly, aliases, single instances, editor commits and relative imports (static/JS, not QML runtime)
+
+tests/test_monitor_options.js
+1279 assertions monitoring catalogue, validation et migration.
+
+tests/test_monitor_preset.js
+1224 assertions: preset, migration, géométrie, données réelles et raccordements.
+
+tests/test_overview.js
+33437 assertions overview (geometry, gestures, model relocation, static wiring) OK
+
+tests/test_studio_minimal.js
+3334 assertions Studio Minimal: category coverage, reset scopes, preview isolation, geometry, split panes and static wiring (not QML runtime)
+
+tests/test_swipe.js
+34852 assertions swipe OK
+
+tests/test_tab_geometry.js
+3024 simulated three-tab geometries and static wiring OK
+
+tests/test_video_pan.js
+2449 checks video pan (geometry, gesture function harness and static QML wiring; no runtime)
+
+tests/test_video_pinch.js
+12761 checks pinch zoom (geometry, bounds, focal point and static wiring; no runtime)
+
+tests/test_widget_drawer.js
+8238 assertions drawer: selection, migration, bounds, simulated gestures, store and static wiring OK
+
+tests/test_zoom_wheel.js
+1747 assertions wheel zoom, modifiers, bounds and static wiring OK
+Python AST, JSON backend et 80 SVG : OK
+
+Tests termines. QML/Wayland et materiel reel non couverts.
+
+========== final-test.log ==========
+EdgeDeck Studio 0.5.9 - tests hors interface graphique
+........................................................................................
+----------------------------------------------------------------------
+Ran 88 tests in 0.107s
+
+OK
+
+tests/test_audio_gestures.js
+5691 assertions gestures/volume OK
+10237 assertions cumulées : gestes, dimensions, scroll borné et non-régression page (simulation JS/QML statique)
+
+tests/test_audio_peak_meter.js
+4443 assertions vumetres: niveaux, segments, filtrage des flux internes, cycle de vie, configuration et raccordements statiques
+
+tests/test_audio_reorder.js
+4062 assertions ordre audio, largeur dynamique, migration, gestes simules et raccordements statiques OK
+
+tests/test_audio_strip_design.js
+15160 assertions largeur audio, migration, bornes du scroll, icones et action mute (JS/statique)
+
+tests/test_button_appearance.js
+2765 assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)
+
+tests/test_chat_composer.js
+22 checks chat compose, channel isolation, native reply wiring and failure preservation (no QML runtime)
+
+tests/test_chat_edit.js
+3220 assertions passed (logic and static wiring; no QML runtime)
+
+tests/test_chat_icons.js
+37 assertions passed (chat icon rendering and static wiring)
+
+tests/test_chat_links.js
+126 assertions passed (link parsing, emotes, safety, and static gesture/copy wiring)
+
+tests/test_chat_resume.js
+2138 assertions passed (actual QML JS functions with simulated model/view and static wiring; no QML runtime)
+
+tests/test_design_system.js
+7260 checks design tokens, palette, button states, fader geometry, imports and isolation (static/JS, not QML runtime)
+
+tests/test_drawer_audio_selection.js
+636 assertions selection audio du tiroir, migration, hotplug simule, persistance et raccordements statiques OK
+
+tests/test_drawer_clean.js
+152 assertions simplified drawer, frameless page isolation and four tabs (logic/static QML; no runtime)
+
+tests/test_drawer_coque.js
+22 assertions coque: opt-in style, decorative rims, geometry and static input wiring OK
+
+tests/test_drawer_qml_syntax.js
+3 assertions: targeted QML grouped-property regression OK (not a QML parser)
+
+tests/test_emote_aspect.js
+9634 assertions passed (emote geometry, rendering, fallback and wiring)
+
+tests/test_extended_appearance.js
+12966 assertions extended appearance: schema, legacy defaults, SVG variants, local overrides, bounded faders, actual drawer contour and static QML wiring
+
+tests/test_favorite_geometry.js
+Favorite geometry: compact rows, unchanged chooser, selection and offline wiring OK (static QML)
+
+tests/test_favorite_status.js
+42 assertions favorites status, refresh and static QML wiring OK (no QML runtime)
+
+tests/test_favorites_toolbar.js
+83947 checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)
+
+tests/test_favorites_view.js
+634 checks favorite ordering, chat visibility, split geometry and static QML wiring (no runtime)
+
+tests/test_global_settings.js
+347405 assertions global settings, migration, circular swipe, store and canvas harness OK
+
+tests/test_latency.js
+41 checks passed (profile validation, config roundtrip and static wiring).
+
+tests/test_layout.js
+46945 assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).
+
+tests/test_media.js
+68 assertions MPRIS, sélection, droits de contrôle, artwork, catalogue et gestes.
+
+tests/test_module_architecture.js
+224 checks module assembly, aliases, single instances, editor commits and relative imports (static/JS, not QML runtime)
+
+tests/test_monitor_options.js
+1279 assertions monitoring catalogue, validation et migration.
+
+tests/test_monitor_preset.js
+1224 assertions: preset, migration, géométrie, données réelles et raccordements.
+
+tests/test_overview.js
+33437 assertions overview (geometry, gestures, model relocation, static wiring) OK
+
+tests/test_studio_minimal.js
+3334 assertions Studio Minimal: category coverage, reset scopes, preview isolation, geometry, split panes and static wiring (not QML runtime)
+
+tests/test_swipe.js
+34852 assertions swipe OK
+
+tests/test_tab_geometry.js
+3024 simulated four-tab geometries and static wiring OK
+
+tests/test_twitch_account.js
+39 assertions account state transitions, cancellation, identity and static wiring (no QML runtime)
+
+tests/test_video_pan.js
+2449 checks video pan (geometry, gesture function harness and static QML wiring; no runtime)
+
+tests/test_video_pinch.js
+12761 checks pinch zoom (geometry, bounds, focal point and static wiring; no runtime)
+
+tests/test_widget_drawer.js
+8238 assertions drawer: selection, migration, bounds, simulated gestures, store and static wiring OK
+
+tests/test_zoom_wheel.js
+1747 assertions wheel zoom, modifiers, bounds and static wiring OK
+Python AST, JSON backend et 80 SVG : OK
+
+Tests termines. QML/Wayland et materiel reel non couverts.
+
+========== twitch.log ==========
+EdgeDeck Studio 0.5.9 - tests cibles : twitch
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+OK
+.....
+----------------------------------------------------------------------
+Ran 5 tests in 0.010s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.003s
+
+OK
+.............
+----------------------------------------------------------------------
+Ran 13 tests in 0.001s
+
+OK
+........
+----------------------------------------------------------------------
+Ran 8 tests in 0.002s
+
+OK
+.........
+----------------------------------------------------------------------
+Ran 9 tests in 0.003s
+
+OK
+......
+----------------------------------------------------------------------
+Ran 6 tests in 0.516s
+
+OK
+.......
+----------------------------------------------------------------------
+Ran 7 tests in 0.003s
+
+OK
+
+test_layout
+46945 assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).
+
+test_module_architecture
+224 checks module assembly, aliases, single instances, editor commits and relative imports (static/JS, not QML runtime)
+
+test_design_system
+7260 checks design tokens, palette, button states, fader geometry, imports and isolation (static/JS, not QML runtime)
+
+test_button_appearance
+2765 assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)
+
+test_extended_appearance
+12966 assertions extended appearance: schema, legacy defaults, SVG variants, local overrides, bounded faders, actual drawer contour and static QML wiring
+
+test_twitch_account
+39 assertions account state transitions, cancellation, identity and static wiring (no QML runtime)
+
+test_chat_composer
+22 checks chat compose, channel isolation, native reply wiring and failure preservation (no QML runtime)
+
+test_chat_edit
+3220 assertions passed (logic and static wiring; no QML runtime)
+
+test_chat_icons
+37 assertions passed (chat icon rendering and static wiring)
+
+test_chat_links
+126 assertions passed (link parsing, emotes, safety, and static gesture/copy wiring)
+
+test_chat_resume
+2138 assertions passed (actual QML JS functions with simulated model/view and static wiring; no QML runtime)
+
+test_emote_aspect
+9634 assertions passed (emote geometry, rendering, fallback and wiring)
+
+test_favorite_geometry
+Favorite geometry: compact rows, unchanged chooser, selection and offline wiring OK (static QML)
+
+test_favorite_status
+42 assertions favorites status, refresh and static QML wiring OK (no QML runtime)
+
+test_favorites_toolbar
+83947 checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)
+
+test_favorites_view
+634 checks favorite ordering, chat visibility, split geometry and static QML wiring (no runtime)
+
+test_latency
+41 checks passed (profile validation, config roundtrip and static wiring).
+
+test_video_pan
+2449 checks video pan (geometry, gesture function harness and static QML wiring; no runtime)
+
+test_video_pinch
+12761 checks pinch zoom (geometry, bounds, focal point and static wiring; no runtime)
+
+test_swipe
+34852 assertions swipe OK
+
+Tests cibles termines. Livraison: executer ./scripts/test.sh. Runtime Qt/Wayland non couvert.
+
+========== studio.log ==========
+EdgeDeck Studio 0.5.9 - tests cibles : studio
+..........
+----------------------------------------------------------------------
+Ran 10 tests in 0.007s
+
+OK
+
+test_layout
+46945 assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).
+
+test_module_architecture
+224 checks module assembly, aliases, single instances, editor commits and relative imports (static/JS, not QML runtime)
+
+test_design_system
+7260 checks design tokens, palette, button states, fader geometry, imports and isolation (static/JS, not QML runtime)
+
+test_button_appearance
+2765 assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)
+
+test_extended_appearance
+12966 assertions extended appearance: schema, legacy defaults, SVG variants, local overrides, bounded faders, actual drawer contour and static QML wiring
+
+test_twitch_account
+39 assertions account state transitions, cancellation, identity and static wiring (no QML runtime)
+
+test_studio_minimal
+3334 assertions Studio Minimal: category coverage, reset scopes, preview isolation, geometry, split panes and static wiring (not QML runtime)
+
+test_audio_peak_meter
+4443 assertions vumetres: niveaux, segments, filtrage des flux internes, cycle de vie, configuration et raccordements statiques
+
+test_audio_strip_design
+15160 assertions largeur audio, migration, bornes du scroll, icones et action mute (JS/statique)
+
+test_drawer_audio_selection
+636 assertions selection audio du tiroir, migration, hotplug simule, persistance et raccordements statiques OK
+
+test_chat_edit
+3220 assertions passed (logic and static wiring; no QML runtime)
+
+test_drawer_clean
+152 assertions simplified drawer, frameless page isolation and four tabs (logic/static QML; no runtime)
+
+test_global_settings
+347405 assertions global settings, migration, circular swipe, store and canvas harness OK
+
+test_monitor_options
+1279 assertions monitoring catalogue, validation et migration.
+
+test_monitor_preset
+1224 assertions: preset, migration, géométrie, données réelles et raccordements.
+
+test_latency
+41 checks passed (profile validation, config roundtrip and static wiring).
+
+test_media
+68 assertions MPRIS, sélection, droits de contrôle, artwork, catalogue et gestes.
+
+test_tab_geometry
+3024 simulated four-tab geometries and static wiring OK
+
+test_zoom_wheel
+1747 assertions wheel zoom, modifiers, bounds and static wiring OK
+
+Tests cibles termines. Livraison: executer ./scripts/test.sh. Runtime Qt/Wayland non couvert.
+
+========== navigation.log ==========
+EdgeDeck Studio 0.5.9 - tests cibles : navigation
+
+test_layout
+46945 assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).
+
+test_module_architecture
+224 checks module assembly, aliases, single instances, editor commits and relative imports (static/JS, not QML runtime)
+
+test_design_system
+7260 checks design tokens, palette, button states, fader geometry, imports and isolation (static/JS, not QML runtime)
+
+test_button_appearance
+2765 assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)
+
+test_extended_appearance
+12966 assertions extended appearance: schema, legacy defaults, SVG variants, local overrides, bounded faders, actual drawer contour and static QML wiring
+
+test_audio_reorder
+4062 assertions ordre audio, largeur dynamique, migration, gestes simules et raccordements statiques OK
+
+test_swipe
+34852 assertions swipe OK
+
+test_overview
+33437 assertions overview (geometry, gestures, model relocation, static wiring) OK
+
+test_global_settings
+347405 assertions global settings, migration, circular swipe, store and canvas harness OK
+
+test_widget_drawer
+8238 assertions drawer: selection, migration, bounds, simulated gestures, store and static wiring OK
+
+test_audio_gestures
+5691 assertions gestures/volume OK
+10237 assertions cumulées : gestes, dimensions, scroll borné et non-régression page (simulation JS/QML statique)
+
+test_video_pan
+2449 checks video pan (geometry, gesture function harness and static QML wiring; no runtime)
+
+test_video_pinch
+12761 checks pinch zoom (geometry, bounds, focal point and static wiring; no runtime)
+
+test_favorites_toolbar
+83947 checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)
+
+test_chat_resume
+2138 assertions passed (actual QML JS functions with simulated model/view and static wiring; no QML runtime)
+
+Tests cibles termines. Livraison: executer ./scripts/test.sh. Runtime Qt/Wayland non couvert.
+
+========== design.log ==========
+EdgeDeck Studio 0.5.9 - tests cibles : design
+
+test_layout
+46945 assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).
+
+test_module_architecture
+224 checks module assembly, aliases, single instances, editor commits and relative imports (static/JS, not QML runtime)
+
+test_design_system
+7260 checks design tokens, palette, button states, fader geometry, imports and isolation (static/JS, not QML runtime)
+
+test_button_appearance
+2765 assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)
+
+test_extended_appearance
+12966 assertions extended appearance: schema, legacy defaults, SVG variants, local overrides, bounded faders, actual drawer contour and static QML wiring
+
+test_studio_minimal
+3334 assertions Studio Minimal: category coverage, reset scopes, preview isolation, geometry, split panes and static wiring (not QML runtime)
+
+test_audio_peak_meter
+4443 assertions vumetres: niveaux, segments, filtrage des flux internes, cycle de vie, configuration et raccordements statiques
+
+test_audio_reorder
+4062 assertions ordre audio, largeur dynamique, migration, gestes simules et raccordements statiques OK
+
+test_audio_strip_design
+15160 assertions largeur audio, migration, bornes du scroll, icones et action mute (JS/statique)
+
+test_drawer_coque
+22 assertions coque: opt-in style, decorative rims, geometry and static input wiring OK
+
+test_drawer_clean
+152 assertions simplified drawer, frameless page isolation and four tabs (logic/static QML; no runtime)
+
+test_favorite_geometry
+Favorite geometry: compact rows, unchanged chooser, selection and offline wiring OK (static QML)
+
+test_favorites_toolbar
+83947 checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)
+
+test_audio_gestures
+5691 assertions gestures/volume OK
+10237 assertions cumulées : gestes, dimensions, scroll borné et non-régression page (simulation JS/QML statique)
+
+test_tab_geometry
+3024 simulated four-tab geometries and static wiring OK
+
+Tests cibles termines. Livraison: executer ./scripts/test.sh. Runtime Qt/Wayland non couvert.
