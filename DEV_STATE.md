@@ -1,5 +1,13 @@
 # État de développement
 
+## Captures publiques Deck et Studio — 2026-12-13 (état courant)
+
+- Base Git `main` : commit `f116f2a435da68f92008a83136844cb2d68fa2d290034dcb5274483f92561242`, tree distant `9e8c9ea08e2de0761c8ae8572c3e1428ef0114a930dde87f57f542c753f8b363` identique au tree local reconstruit (504 fichiers). Périmètre : publication des 9 captures WebP du mainteneur et documentation associée, sans autre dépôt.
+- Cinq captures Deck et quatre Studio, conservées octet pour octet ; pseudo et chemin local visibles explicitement acceptés par le mainteneur. Les deux README présentent le dashboard et cinq autres exemples réels, la galerie contient les neuf captures avec dimensions et contexte. Commit exact du runtime non communiqué ; ces captures ne valent pas qualification globale de 0.6.9.
+- `./scripts/test.sh` PASS : 159 tests Python, 51 suites JavaScript, Bash/AST/JSON/149 SVG. Aucun changement de code, tests, dépendances, VERSION ou statut de qualification ; Qt/INI/Quickshell et gate strict non relancés. Retour arrière : revert du lot documentaire, sans migration.
+- Publication à vérifier sur la branche distante ; le Git CLI du conteneur ne résout pas github.com et le connecteur ne permet pas de lire directement les fichiers binaires du conteneur. Ne pas annoncer de publication avant contrôle de la tête distante.
+
+
 ## Vitrine publique GitHub — 2026-12-13 (état courant)
 
 - Base distante `main` : commit `479bfcfcef63380d21e1c2edad77a31ad4a2a9b871823cd2a503e3aaa0b2a42d`. Demande utilisateur : refondre le README et commiter directement, sans confirmation intermédiaire, uniquement sur `topklean/edgedeck-studio`.

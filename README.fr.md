@@ -10,6 +10,8 @@
 
 > État du développement : 0.6.8 est la dernière référence acceptée ; le candidat 0.6.9 est en qualification runtime. Il ne s'agit pas d'une release 0.6.9 stable. Voir [l'état du développement](DEV_STATE.md).
 
+![Dashboard de monitoring (CPU, GPU, mémoire, réseau, stockage)](docs/images/screenshots/dashboard.webp)
+
 ## Fonctionnalités
 
 | Domaine | Possibilités |
@@ -26,11 +28,23 @@
 
 ## Aperçu visuel
 
-![Disposition conceptuelle du lecteur Twitch et du clavier tactile](docs/images/architecture/26-chat-clavier-overlay.svg)
+Captures réelles fournies par le mainteneur : dashboard Nord, Studio Minimal. Le candidat 0.6.9 reste en qualification.
 
-*Illustration conceptuelle existante du lecteur Twitch, du chat et du clavier tactile — ce n'est pas une capture du logiciel en fonctionnement.*
+### Deck — navigation et widgets
 
-Les véritables captures du dashboard, de Studio, du mixeur et de Twitch seront ajoutées à la [galerie de captures](docs/images/screenshots/README.md) après acquisition sur le système cible. Consulter aussi les [illustrations de conception et schémas techniques](docs/images/architecture/README.md).
+![Vue d’ensemble des six pages](docs/images/screenshots/overview.webp)
+
+![Lecteur Twitch et chat](docs/images/screenshots/twitch-player.webp)
+
+![Tiroir global avec mixeur PipeWire et vumètres](docs/images/screenshots/audio-drawer.webp)
+
+![Favoris Twitch organisés en groupes, vue grille](docs/images/screenshots/twitch-favorites.webp)
+
+### Studio — éditeur de pages
+
+![Studio : pages, aperçu, catalogue et inspecteur](docs/images/screenshots/studio-pages-and-widgets.webp)
+
+Voir les neuf captures dans la [galerie complète](docs/images/screenshots/README.md), notamment les réglages des thèmes, du tiroir et du compte Twitch. Les [illustrations conceptuelles et schémas techniques](docs/images/architecture/README.md) restent séparés.
 
 ## Démarrage rapide
 

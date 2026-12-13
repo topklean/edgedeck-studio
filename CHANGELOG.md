@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Documentation — captures réelles Deck et Studio
+
+- Neuf captures WebP fournies par le mainteneur : monitoring, Overview, Twitch, tiroir audio, favoris et quatre onglets de Studio. Vitrine EN/FR et galerie mises à jour ; aucune retouche et aucun changement applicatif.
+
 ## Documentation — vitrine GitHub et guide utilisateur
 
 - README public en anglais et version française synchronisée, présentation du produit, état de qualification et démarrage Git. Ancien README archivé intégralement avec liens relatifs adaptés ; guide utilisateur et galerie de captures créés.

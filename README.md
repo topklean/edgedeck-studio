@@ -10,6 +10,8 @@
 
 > Development status: 0.6.8 is the last accepted baseline; the current 0.6.9 candidate is undergoing runtime qualification. This is not a stable 0.6.9 release. See [development status](DEV_STATE.md).
 
+![System monitoring dashboard (CPU, GPU, memory, network, storage)](docs/images/screenshots/dashboard.webp)
+
 ## Features
 
 | Area | What you can do |
@@ -26,11 +28,23 @@
 
 ## Visual preview
 
-![Conceptual Twitch player and touch keyboard layout](docs/images/architecture/26-chat-clavier-overlay.svg)
+Real screenshots supplied by the maintainer: Nord dashboard theme and Studio Minimal. The 0.6.9 candidate is still undergoing qualification.
 
-*Existing conceptual illustration of the Twitch player/chat and on-screen keyboard — not a screenshot of the running application.*
+### Deck — navigation and widgets
 
-Real dashboard, Studio, mixer and Twitch screenshots will be added to the [screenshot gallery](docs/images/screenshots/README.md) once captured on the target system. More [design illustrations and technical diagrams](docs/images/architecture/README.md) are available.
+![Overview of six pages](docs/images/screenshots/overview.webp)
+
+![Twitch player and chat](docs/images/screenshots/twitch-player.webp)
+
+![Global drawer with PipeWire mixer and peak meters](docs/images/screenshots/audio-drawer.webp)
+
+![Twitch favorites grouped in grid view](docs/images/screenshots/twitch-favorites.webp)
+
+### Studio — page editor
+
+![Studio: pages, canvas, catalog and inspector](docs/images/screenshots/studio-pages-and-widgets.webp)
+
+See all nine screenshots in the [complete gallery](docs/images/screenshots/README.md), including theme, drawer and Twitch account settings. The [conceptual illustrations and technical diagrams](docs/images/architecture/README.md) remain separate.
 
 ## Getting started
 
