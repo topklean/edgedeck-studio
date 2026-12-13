@@ -1,5 +1,16 @@
 # Changelog — EdgeDeck Studio
 
+## Documentation — transition Git (0.6.9 en qualification)
+
+- Dépôt exclusif `topklean/edgedeck-studio` comme source de vérité ; reprise depuis Git, publication vérifiée, protection des modifications locales et historique, ZIP facultatif de release. AGENTS, RELEASE, DEVELOPMENT et index harmonisés.
+- Intégration de la refonte documentaire, sans changement applicatif ni de VERSION ou qualification.
+
+## Documentation — refonte des règles de développement (0.6.9 en qualification)
+
+- `AGENTS.md` réorganisé en règles permanentes, lectures ciblées, autonomie encadrée, invariants, commandes, QA et Definition of Done. Chemins réels des contrats et commandes vérifiés.
+- Ajout de `docs/RELEASE.md` et `docs/DOCS_GUIDE.md` ; harmonisation de DEVELOPMENT, Design System et QA, navigation documentaire actualisée. La dérogation smoke alpha.1 est conservée comme décision historique dans DEV_STATE, pas comme autorisation courante.
+- Documentation uniquement : aucun changement applicatif, de schéma, de VERSION ni de qualification 0.6.9.
+
 ## v0.6.9 · Complément Studio et agrandissement (en qualification)
 
 - Inspecteur de la liste Twitch : police 12–32 px (défaut 14), mode, classement, statut, recherche, dépliage ; persistance individuelle via `favoritePrefs`. Lignes et grille adaptatives.

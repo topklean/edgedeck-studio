@@ -1,5 +1,31 @@
 # Recette actuelle — développement v0.6.9
 
+## Règles de qualification permanentes
+
+Appliquer [AGENTS](../AGENTS.md), la [procédure Qt](qa/QML_VALIDATION.md) et les critères du lot dans [ROADMAP](ROADMAP.md). La recette fonctionnelle se rattache aux IDs de [FUNCTIONALITIES](FUNCTIONALITIES.md) ; distinguer preuves automatisées et recette réelle.
+
+| Statut | Signification |
+|---|---|
+| PASS | Contrôle effectivement exécuté et réussi sur l'état identifié. |
+| FAIL | Contrôle exécuté et échoué ; conserver la cause et corriger/retester. |
+| SKIP | Contrôle non exécuté, ignoré ou indisponible ; préciser la raison. |
+| TIMEOUT | Délai dépassé, résultat incomplet ; préciser le contrôle et le délai si connu. |
+| SKIP accepté | SKIP couvert par une dérogation utilisateur explicite et applicable, jamais PASS. |
+| Non relancé | Contrôle non répété sur une livraison documentaire ; résultat antérieur distinct, pas un nouveau PASS. |
+
+Le gate strict renvoie 0 si tous les contrôles demandés réussissent, 1 si un contrôle échoue (y compris timeout interne signalé comme erreur), 77 si au moins un contrôle est indisponible sans échec. Un timeout de la commande englobante est distinct du code du gate. Ne pas inventer un code de sortie ni des chiffres absents. Un FAIL prime sur un SKIP ; un gate 0 ne prouve pas la recette matérielle. Un lint réussi ne prouve pas l'instanciation, et un test Qt offscreen ne prouve ni le rendu Wayland réel ni les gestes ou périphériques physiques.
+
+### Dérogations et qualification utilisateur
+
+Pour chaque dérogation, noter dans `DEV_STATE.md` : demande ou accord explicite, date, lot et état des sources, contrôle couvert, raison, durée/condition d'expiration, contrôles restant exigés. La dérogation smoke alpha.1 est **historique et expirée** pour les autres lots. Aucun Sway ou paquet supplémentaire n'est imposé sur le poste utilisateur ; l'indisponibilité reste visible dans la qualification.
+
+Associer les preuves à la version et à l'état précis du code. Une validation globale communiquée par l'utilisateur peut être consignée comme telle, sans en déduire un PASS par contrôle, un nombre de tests ou une nouvelle dérogation. Toute modification ultérieure exige la requalification adaptée. Pour un gate préalable à un refactoring QML, obtenir 0 sur un environnement compatible sauf accord explicite et limité ; sinon reporter le refactoring et poursuivre les autres travaux autorisés.
+
+### Recette UI transversale
+
+Pour toute surface modifiée, appliquer les exigences du [Design System](DESIGN_SYSTEM.md) : thème actif, contrôles habillés y compris popups, focus/contraste, taille logique et tactile, défilement et fermeture, zoom, petits/grands widgets, interaction souris et tactile, cohérence Deck/Studio et aperçu passif. Consigner ce qui a réellement été contrôlé. Les simulations statiques ne remplacent pas cette recette.
+
+
 ## Correctif visuel 0.6.9 — thème et dimensions
 
 - Dans un petit puis un grand widget dédié, ouvrir ⋯ en consultation et en édition. Le panneau se centre dans la fenêtre, largeur jusqu’à 720 px en consultation et 960 px en édition (hauteur disponible), reste dans les limites disponibles et ne se limite pas à la surface du widget. Les champs/options ont 56 px de hauteur logique, texte 18 px ; titre, libellés, fonds et bordures suivent le thème effectif.

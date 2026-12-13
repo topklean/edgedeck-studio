@@ -1,6 +1,6 @@
 # EdgeDeck Studio — Référentiel fonctionnel et spécifications
 
-**Révision documentaire : 2026-12-13.** Base : archive `edgedeck-studio-v0.6.9-partielle-correctif-ui.zip`. Version de référence acceptée (`VERSION`) : **0.6.8**. Candidat : **0.6.9 avec correctif UI et gestion Studio**, en qualification.
+**Révision documentaire : 2026-12-13.** Base applicative : dépôt `topklean/edgedeck-studio` ; import initial du candidat `edgedeck-studio-v0.6.9-partielle-studio-favoris.zip` (voir DEV_STATE). Version de référence acceptée (`VERSION`) : **0.6.8**. Candidat : **0.6.9 avec correctif UI et gestion Studio**, en qualification.
 
 ## 0. Objet, lecture et statut
 
@@ -242,7 +242,7 @@ Les commandes acceptées ne prouvent pas forcément l'écriture physique ni le s
 
 ## 14. Matrice de recette
 
-Cette matrice définit les vérifications, **pas** des résultats déjà obtenus. Consigner date, archive, environnement Qt/Quickshell, résultat PASS/FAIL/SKIP/TIMEOUT et preuve dans [QA](QA.md) / [DEV_STATE](../DEV_STATE.md). Ne jamais déduire un PASS matériel d'un test statique.
+Cette matrice définit les vérifications, **pas** des résultats déjà obtenus. Consigner date, commit Git (ou archive historique), environnement Qt/Quickshell, résultat PASS/FAIL/SKIP/TIMEOUT et preuve dans [QA](QA.md) / [DEV_STATE](../DEV_STATE.md). Ne jamais déduire un PASS matériel d'un test statique.
 
 | Domaine / IDs | Scénario de non-régression et résultat attendu |
 |---|---|
@@ -266,6 +266,8 @@ Cette matrice définit les vérifications, **pas** des résultats déjà obtenus
 - Commandes de recette : `./scripts/test-module.sh <module>`, `./scripts/test.sh`, `python3 scripts/test-qml.py lint`, `python3 scripts/test-qml.py components`, `./scripts/test-release.sh`. Voir les préconditions dans [QA](QA.md) et [DEVELOPMENT](DEVELOPMENT.md).
 
 ## 15. Maintenance du référentiel
+
+La maintenance suit [AGENTS.md](../AGENTS.md), le [guide documentaire](DOCS_GUIDE.md) et la [procédure de livraison](RELEASE.md). Les IDs, les exigences et les statuts fonctionnels ne sont pas modifiés par une simple refonte documentaire.
 
 Chaque ajout, modification ou retrait fonctionnel doit mettre à jour ce document dans la même livraison : ID stable, description, accès, paramètres, interactions, version, statut, limitations, sources et scénario de recette. Ajouter un ID sans renuméroter les anciens ; marquer explicitement les retraits. Répercuter toute évolution du catalogue et des défauts de configuration. Ne pas transformer une proposition en fonctionnalité livrée ni une qualification partielle en PASS. Le document reste un index fonctionnel : les contrats détaillés, la roadmap, le code et l'état de validation conservent leurs responsabilités. Les données utilisateur ne doivent jamais être copiées dans ce référentiel.
 

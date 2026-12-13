@@ -182,6 +182,9 @@ Adapter les sorties aux écrans réels. `./studio.sh` ouvre Studio, `./overview.
 | Design et invariants | [DESIGN_SYSTEM](docs/DESIGN_SYSTEM.md) |
 | Sécurité | [SECURITY](docs/SECURITY.md) |
 | Développement / tests | [DEVELOPMENT](docs/DEVELOPMENT.md), [QA](docs/QA.md), [VALIDATION](docs/VALIDATION.txt) |
+| Dépôt source unique | [topklean/edgedeck-studio](https://github.com/topklean/edgedeck-studio) ; Git pour développement et passation, ZIP facultatif de release. |
+| Règles agent / livraison | [AGENTS](AGENTS.md), [RELEASE](docs/RELEASE.md) |
+| Maintenance documentaire | [DOCS_GUIDE](docs/DOCS_GUIDE.md), [galerie](docs/images/architecture/README.md) |
 | Routage audio actuel et futur | [AUDIO_ROUTING](docs/AUDIO_ROUTING.md), [contrat audio](docs/contracts/audio-service.md) |
 | Plan de consolidation | [ROADMAP](docs/ROADMAP.md) |
 | Historique | [CHANGELOG](CHANGELOG.md), [archives](docs/history/v0.5.10/INDEX.md) |
