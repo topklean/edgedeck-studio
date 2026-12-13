@@ -1,3 +1,6 @@
+EdgeDeck Studio — candidat Audio Waveform (qualification ouverte)
+PASS Node.js 22.16.0 : test isolé initial des 8 formes, sources, tailles, silence et historique sur blobs Git vérifiés ; PASS simulation des fonctions JS du vrai AudioPeakBroker.qml (inscription, transfert, changement de nœud et retrait). Suite intégrée finale, modules et suite globale : non exécutés (clone Git indisponible). Qt/INI/Quickshell, gate et recette matérielle : non exécutés, outils absents ; aucun code de gate ni nouvelle qualification. VERSION 0.6.8. Voir DEV_STATE.md.
+
 EdgeDeck Studio — complément 0.6.9 Studio (2026-12-13)
 Gate préalable 77. Ciblés Twitch, Studio, Design PASS. Gate final 77 : hors interface PASS (159 Python, 51 JS, Bash, AST/JSON/149 SVG) ; lint, composants/INI et smoke SKIP (outils absents). Nouveaux cas Qt non exécutés ; rendu et persistance réels à qualifier. VERSION 0.6.8.
 

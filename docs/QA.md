@@ -21,6 +21,13 @@ Pour chaque dérogation, noter dans `DEV_STATE.md` : demande ou accord explicite
 
 Associer les preuves à la version et à l'état précis du code. Une validation globale communiquée par l'utilisateur peut être consignée comme telle, sans en déduire un PASS par contrôle, un nombre de tests ou une nouvelle dérogation. Toute modification ultérieure exige la requalification adaptée. Pour un gate préalable à un refactoring QML, obtenir 0 sur un environnement compatible sauf accord explicite et limité ; sinon reporter le refactoring et poursuivre les autres travaux autorisés.
 
+## Complément Audio Waveform — qualification ouverte
+
+- Sur une configuration de test sauvegardée, ajouter deux widgets Audio → Waveform audio depuis Studio ; redimensionner (6×4 minimum), essayer les huit formes, zoom et thèmes clair/sombre. Aperçu statique identifié, pas de capture, commandes ni lecture.
+- Tester Automatique avec aucun flux puis plusieurs lecteurs ; confirmer le maximum des crêtes de lecture et l’absence de microphone implicite. Sélection explicite : application, entrée, sortie ; source absente ou ambiguë ne bascule pas automatiquement ; retrouver la même clé lors de la reconnexion. Vérifier mute/silence, canaux MONO/FL-FR, rejet AUX, aucune mesure inventée.
+- Tester sensibilité 25–300 %, indépendance de deux widgets, sauvegarde/redémarrage ; aucune modification du volume, mute ou routage, aucun arrêt du lecteur lors d’un changement de page, ouverture du tiroir ou Studio. Les captures d’un widget caché/inactif sont libérées ; deux consommateurs d’une même piste ne doivent activer qu’un moniteur natif. Vérifier le graphe réel sans en modifier les connexions.
+- `node tests/test_waveform.js`, `./scripts/test-module.sh audio`, `./scripts/test-module.sh studio`, `./scripts/test-module.sh design`, `./scripts/test-release.sh` ; cas Qt `AudioPeakBrokerRuntime`, puis recette sur Niri/PipeWire. Aucun résultat QML ou matériel présumé.
+
 ### Recette UI transversale
 
 Pour toute surface modifiée, appliquer les exigences du [Design System](DESIGN_SYSTEM.md) : thème actif, contrôles habillés y compris popups, focus/contraste, taille logique et tactile, défilement et fermeture, zoom, petits/grands widgets, interaction souris et tactile, cohérence Deck/Studio et aperçu passif. Consigner ce qui a réellement été contrôlé. Les simulations statiques ne remplacent pas cette recette.

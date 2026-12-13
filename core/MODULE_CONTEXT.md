@@ -12,6 +12,8 @@ Façade Layout.js stable ; store unique, IDs stables, suppression vérifiée par
 ## Contrat détaillé
 [Référence v0.6.6](../docs/history/v0.6.6/core/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
 
+Complément Waveform : type `audio_waveform`, rôle JSON `waveformPrefs` normalisé par LayoutWaveform/LayoutOptions, mutation limitée à l’instance via DashboardStore ; schéma 1 conservé, non éligible au tiroir.
+
 ## Validation
 `./scripts/test-module.sh core` ; suite complète avant livraison. Recette réelle si impact runtime.
 

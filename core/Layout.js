@@ -28,7 +28,7 @@ function audioOrder(value) { return Options.audioOrder(value) }
 function globalOption(key,value) { return Options.globalOption(key,value) }
 function globalOptions(raw) { return Options.globalOptions(raw) }
 // Only reuse views that do not create a second video player or chat session.
-function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system"].includes(kind); }
+function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system","audio_waveform"].includes(kind); }
 function overlaySource(choice, widgets, audioSelection) {
  if(choice==='off')return null;
  let source=null;
@@ -45,4 +45,5 @@ function cleanString(v,limit,fallback) { return Options.cleanString(v,limit,fall
 function validate(d) { return Validation.validate(d) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 
+function waveformPreferences(value) { return Options.waveformPreferences(value) }
 function favoritePreferences(value) { return Options.favoritePreferences(value) }

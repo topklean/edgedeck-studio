@@ -79,7 +79,7 @@ Item {
     function snapshot() {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
-        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
+        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,waveformPrefs:L.waveformPreferences(x.waveformPrefs),favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
         return {schemaVersion:1,themeIndex:themeIndex,globalSettings:L.globalOptions(globalSettings),currentPage:currentPage,pages:p,widgets:w}
     }
     function save() {
@@ -152,7 +152,7 @@ Item {
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
-        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({}),L.twitchToolbarOptions({})))
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:L.waveformPreferences(""),favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({}),L.twitchToolbarOptions({})))
         selectedWidget=id;revision++;save()
     }
     function canMoveWidgetTo(id,pid,x,y) {
@@ -198,7 +198,8 @@ Item {
     }
     function setOption(id,key,value) {
         let i=widgetIndex(id);if(i<0)return
-        if(["label","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(["label","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","waveformPrefs","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(key==="waveformPrefs"){if(!ready||widgets.get(i).kind!=="audio_waveform")return;value=L.waveformPreferences(value)}
         if(key==="favoritePrefs"){if(!ready||widgets.get(i).kind!=="twitch_favorites")return;value=L.favoritePreferences(value)}
         if(key==="audioOrderJson"){if(!ready||widgets.get(i).kind!=="audio")return;value=L.audioOrder(value)}
         if(key==="twitchToolbarShowBorder"||key==="twitchToolbarOpacity"||key==="twitchToolbarEnabled") {

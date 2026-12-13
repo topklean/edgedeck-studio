@@ -19,6 +19,7 @@ shell.qml assemble ; core contient store, catalogue et orchestration ; widgets e
 - [twitch](modules/twitch/MODULE_CONTEXT.md) : Favoris, lecture, chat et compte Twitch.
 
 ## État et suite
+Complément demandé Audio Waveform : `audio_waveform`, huit formes, sélection PipeWire automatique/explicite, `waveformPrefs` par wid, aperçu passif sur exemple identifié et arbitre des moniteurs partagé. Candidat séparé, qualification ouverte ; VERSION et roadmap Twitch inchangées hors ajout de ce périmètre.
 Complément utilisateur 0.6.9 : présentation de la liste réglable dans l’inspecteur, police par wid et gestion globale depuis Studio via le service partagé, distincte de l’aperçu passif. Panneau d’organisation agrandi. Qualification restante.
 Reprise 0.6.9 : 0.6.8 acceptée globalement par l'utilisateur. Groupes, ordre et mutations restent globaux sous verrou favoris ; widget dédié enrichi, préférences `favoritePrefs` validées et sauvegardées par DashboardStore (schéma 1), aperçu passif. VERSION 0.6.8 ; qualification nouveau lot restante, aucune 0.7.0.
 v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : contexte documentaire compact, aucune modification métier. v0.6.7 : validation des échantillons collecteurs et tests de régression. v0.6.8-alpha.1 : état des favoris partagé implémenté, clôture technique sur validations hors interface et Qt utilisateur, smoke SKIP accepté, recette réelle restante ; optimisations et alpha.2 reportées. Voir [état de reprise](DEV_STATE.md). Voir [roadmap](docs/ROADMAP.md).

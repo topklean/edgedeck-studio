@@ -34,10 +34,11 @@ StudioSection {
                     StudioGeoField { win: propertiesPanel.win; caption:"Hauteur"; roleName:"gh"; low:1; high:18 }
                     StudioSmallText { theme: propertiesPanel.editorColors; text:"Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille." }
                     StudioGeoField { win: propertiesPanel.win;
-                        visible:!!win.selected && !["audio","favorites","twitch_favorites","twitch","system","video","chat","image"].includes(win.selected.kind)
+                        visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","chat","image"].includes(win.selected.kind)
                         caption:"Police (px logiques)"; roleName:"fontSize"; low:10; high:80
                     }
                 }
+                StudioWaveformProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
                 MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null }
                 StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:"Chemin absolu du fichier / dossier" }

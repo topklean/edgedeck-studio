@@ -12,6 +12,9 @@ Widget dédié intégré au Studio et au lecteur existant ; affichage des chaîn
 ## v0.6.9
 Groupes personnalisés, tri, recherche, ordre manuel, glisser-déposer, sélection multiple, liste/grille, profil hors ligne minimal et préférences par widget. Complément utilisateur : réglages de présentation et police par widget dans Studio, gestion globale explicite depuis Studio et panneau d’organisation agrandi.
 
+## Complément utilisateur — Audio Waveform (candidat séparé)
+Huit visualisations de l’enveloppe de crêtes audio réelle, choix de forme/source et sensibilité par widget dans Studio, détection des flux de lecture via le catalogue audio partagé, aperçu passif et arbitrage des moniteurs. Qualification Qt/PipeWire requise avant fusion ; ne change ni l’ordre de qualification Twitch ni VERSION. Pas de PCM/FFT dans ce périmètre initial.
+
 ## v0.7.0
 Tests complets, recette fonctionnelle, stabilisation, corrections et documentation finale.
 

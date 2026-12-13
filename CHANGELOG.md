@@ -1,5 +1,10 @@
 # Changelog — EdgeDeck Studio
 
+## Candidat — Audio Waveform (qualification ouverte)
+
+- Widget audio redimensionnable : Retro LED, Modern Mirror, Scope Trace, Silk Ribbon, Radial Halo, Pulse Rings, Alien Helix, Pixel Rain. Enveloppe des crêtes natives, sans FFT/PCM.
+- Studio : forme, source automatique ou explicite (application/entrée/sortie), sensibilité graphique 25–300 %, aperçu d’exemple passif et persistance par instance. Arbitrage des moniteurs existants, sans modification de volume ou routage. VERSION inchangé ; recette Qt/PipeWire et suite complète requises.
+
 ## Documentation — captures réelles Deck et Studio
 
 - Neuf captures WebP fournies par le mainteneur : monitoring, Overview, Twitch, tiroir audio, favoris et quatre onglets de Studio. Vitrine EN/FR et galerie mises à jour ; aucune retouche et aucun changement applicatif.

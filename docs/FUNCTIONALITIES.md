@@ -7,7 +7,7 @@
 Ce document inventorie les fonctions accessibles et leurs règles de comportement, indépendamment de la chronologie du changelog. Il sert de référentiel de non-régression et de point de départ à la recette v0.7.0. Les identifiants Fxx sont des repères documentaires stables, pas des identifiants de configuration.
 
 - **S** : socle livré, conservé dans la référence 0.6.8 acceptée globalement par l'utilisateur. Cela ne signifie pas que chaque fonction a un PASS matériel individuel.
-- **Q** : fonction ou modification 0.6.9 implémentée, qualification Qt/Wayland et réelle encore ouverte.
+- **Q** : fonction ou modification du candidat 0.6.9 ou d'un complément demandé implémentée, qualification Qt/Wayland et réelle encore ouverte.
 - **P** : planifié ou non implémenté ; ne constitue pas un engagement de livraison hors roadmap.
 - Les versions indiquées sont des repères établis par le changelog (introduction ou évolution explicitement documentée) ; « socle » signifie que l'introduction exacte n'a pas été établie.
 - Les sources courantes font foi pour l'implémentation, [ROADMAP.md](ROADMAP.md) pour le périmètre futur, [DEV_STATE.md](../DEV_STATE.md) pour les validations réelles. En cas d'écart, documenter et vérifier avant de modifier le code. Les documents historiques servent à éclairer les acquis, non à réintroduire des fonctions supprimées.
@@ -91,6 +91,7 @@ Sources : [DESIGN_SYSTEM](DESIGN_SYSTEM.md), [design](../design/MODULE_CONTEXT.m
 | F05.06 | Affecter une sortie Qt existante à Twitch Favoris ou à chaque vidéo locale, indépendamment par `wid` ; Défaut système efface la demande ; choix sauvegardé. | Studio → Pages et widgets → inspecteur → Sortie audio | 0.5.14–16 · S |
 | F05.07 | Destination explicite disparue : conserver l'ID et appliquer mute de protection ; reconnexion du même ID rétablit la route sans annuler le mute volontaire. | Automatique ; diagnostic IPC | 0.5.16 · S |
 | F05.08 | IPC `audioOutputs`, `audioRoute`, `audioReset` ; cible `widget:<wid>` ou rôle non ambigu ; erreurs explicites. | Instance active, voir routage | 0.5.16 · S |
+| F05.09 | Waveform audio redimensionnable : huit formes animées par enveloppe de crêtes natives MONO/FL-FR, sensibilité graphique 25–300 %, historique volatil 64 mesures à 40 ms ; automatique = maximum des flux de lecture applicatifs, ou choix explicite d’une entrée, sortie ou application. Source absente/ambiguë : aucune substitution ; silence et mesure indisponible distincts. Pas de PCM/FFT ni d’enregistrement. | Studio → Audio → Waveform audio ; préférences par widget, aperçu statique identifié, aucun contrôle du volume. | Candidat complément demandé · Q |
 
 **Limites :** pas de création/administration de bus, de modification de défaut système, de renommage garanti des nœuds natifs ou de carte FL/FR forcée. Le mute de protection n'est pas une garantie de confidentialité sans qualification matérielle. L'ancien popup Lecteurs est retiré depuis 0.5.17.2 ; les commandes logiques internes restent distinctes des pistes PipeWire. La sélection des sorties se fait dans Studio.
 
@@ -249,6 +250,7 @@ Cette matrice définit les vérifications, **pas** des résultats déjà obtenus
 | F01–02, F12 | Démarrer sur copie des réglages, tester ajout/édition/suppression/annulation, zoom 75/125/200 %, Entrée/Tab/Échap, relance : IDs et réglages conservés, aucune mutation depuis aperçu. |
 | F03 | Swipe seuil, boucle, trois doigts, Overview et retour, gestes en vidéo/chat/mixeur : pas de duplication ni action involontaire. |
 | F04 | Huit thèmes, Studio indépendant/suivi, styles et états focus ; panneau favoris en petit/grand widget, thème clair/sombre et grande liste, scroll/fermeture. |
+| F05.09 | Huit formes, deux widgets indépendants, choix de source, déconnexion/reconnexion, silence, mute, garde AUX, aperçu passif, un seul moniteur actif par nœud partagé avec mixeur et tiroir ; aucun effet sur lecture/volume. |
 | F05–06 | Volume/mute, réordre, sélection vide, Auto/70/150, huit sabots, MONO/FL-FR/AUX ; ouvrir/fermer tiroir sans modifier page/live ; deux sorties existantes indépendantes, perte/reconnexion hors diffusion. |
 | F07 | Preset non destructif, styles, valeurs absentes, capteurs réels disponibles, sondes opt-in ; une collecte partagée, dernier échantillon valide conservé. |
 | F08 | Lecteur MPRIS externe, commandes respectant ses capacités, vidéo locale pause hors page et route audio. |
@@ -273,9 +275,9 @@ Chaque ajout, modification ou retrait fonctionnel doit mettre à jour ce documen
 
 ## Annexe A — Catalogue des widgets
 
-Inventaire extrait de `core/LayoutCatalog.js` du candidat 0.6.9 corrigé. Les dimensions sont en cellules de grille (20 px logiques nominalement) ; le style affiché est le style de catalogue, distinct d'un override individuel. Les métriques ne garantissent pas la disponibilité matérielle. Tous les types sont dans le socle S ; le type `twitch_favorites` est livré en 0.6.8 et enrichi en 0.6.9 (Q).
+Inventaire extrait de `core/LayoutCatalog.js` du candidat 0.6.9 corrigé. Les dimensions sont en cellules de grille (20 px logiques nominalement) ; le style affiché est le style de catalogue, distinct d'un override individuel. Les métriques ne garantissent pas la disponibilité matérielle. Les types historiques restent dans le socle S ; `twitch_favorites` est enrichi en 0.6.9 (Q), `audio_waveform` est un complément candidat (Q).
 
-**118 types au catalogue**, dont 94 métriques de monitoring.
+**119 types au catalogue**, dont 94 métriques de monitoring.
 
 ### CPU
 
@@ -425,6 +427,7 @@ Inventaire extrait de `core/LayoutCatalog.js` du candidat 0.6.9 corrigé. Les di
 | Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
 |---|---|---|---|---|
 | `audio` | Mixeur audio vertical | — | — | 28×18 / 10×8 |
+| `audio_waveform` | Waveform audio | — | Modern Mirror | 18×9 / 6×4 |
 
 ### Twitch
 

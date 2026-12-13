@@ -1,4 +1,5 @@
 .import "LayoutGeometry.js" as Geometry
+.import "LayoutWaveform.js" as Waveform
 
 // Per-widget toolbar design; old global outline migrates on schema-1 load.
 function twitchToolbarOptions(w, legacy) {
@@ -70,6 +71,7 @@ function globalOptions(raw) {let out={};if(!raw||typeof raw!=="object"||Array.is
 function cleanString(v,limit,fallback) { return typeof v==='string' ? v.slice(0,limit) : fallback; }
 
 // One validated scalar role per widget; no schema migration or shared view state.
+function waveformPreferences(value) { return Waveform.preferences(value) }
 function favoritePreferences(value) {
  let p={}; try { let parsed=JSON.parse(value || '{}'); if(parsed && typeof parsed==='object')p=parsed; } catch(e) {}
  return JSON.stringify({fontSize:Number.isFinite(p.fontSize)?Math.max(12,Math.min(32,Math.round(p.fontSize))):14,mode:p.mode==='grid'?'grid':'list',sort:['manual','name','audience','live'].includes(p.sort)?p.sort:'live',

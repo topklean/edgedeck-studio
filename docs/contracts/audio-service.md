@@ -1,5 +1,9 @@
 # Contrat audio — actuel et proposition de conception
 
+## Complément candidat — Waveform audio
+
+`AudioPeakBroker` est attaché à l’unique AudioService ; `AudioPeakTap` enregistre les demandes des mixeurs (page et tiroir) et des visualiseurs. Un seul grant par objet nœud ; révoquer avant d’accorder, désactiver à la sortie du viewport/page, en muet ou à la disparition, partager les crêtes du moniteur accordé. Les moniteurs existants restent dans leurs delegates ; pas de nouveau tracker ni modification du graphe ou du routage. Qt/PipeWire réel à qualifier. Les modes utilisent les crêtes natives validées, non les échantillons PCM et non des bandes de fréquence ; maximum des flux applicatifs de lecture en automatique, entrée/sortie/application explicitement sélectionnable. L’aperçu Studio ne s’enregistre pas ; historique borné en mémoire et non persisté.
+
 ## Mesures natives v0.5.17.6
 
 Les sept sabots existants conservent leurs identifiants, leurs formes et leur course ; retrait des contours/ombres noirs et rail pro dérivé du thème. Nouveau choix opt-in `soft-b` (Épuré — B), rail 14–18 px et poignée compacte. Le vumètre utilise les mesures individuelles de `PwNodePeakMonitor.peaks` et la carte capturée `channels`, avec un seul moniteur par piste visible. FL/FR : deux colonnes de 14 segments, MONO : une colonne M, AUX/surround/inconnu ou mesure incohérente : indisponible. Aucune duplication ni nouveau flux de capture ; garde de compatibilité historique conservée. Schéma 1, routage, volumes, mute et gestes inchangés. Qt/PipeWire réel à qualifier. `peakValues` exige le même nombre de canaux et de mesures, des valeurs finies positives ou nulles, des positions compatibles ; une carte inversée est réordonnée par position. Aucun échantillon ni nouvelle configuration. API : [PwNodePeakMonitor 0.3.2](https://quickshell.org/docs/v0.3.2/types/Quickshell.Services.Pipewire/PwNodePeakMonitor/).
