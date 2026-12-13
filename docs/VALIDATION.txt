@@ -1,4 +1,7 @@
-EdgeDeck Studio — candidat Audio Waveform (qualification ouverte)
+EdgeDeck Studio — correctif Waveform stationnaire (qualification ouverte)
+PASS du script tests/test_waveform.js exécuté sur les blobs du candidat dans V8 avec adaptateurs fs/vm/assert, 136979 appels d’assertion ; dix formes, invariance spatiale, attaque/release, silence et arrêt, maintien, stéréo, persistance simulée, broker et raccordements. Premier essai FAIL (trace Canvas ne capturait pas les changements d’opacité), assertion corrigée par enregistrement des propriétés, contrôle final PASS. Node CLI, suites modules/globales, Qt/INI/Quickshell, gate et recette matérielle : SKIP/non exécutés ; pas de code gate. VERSION 0.6.8. Voir DEV_STATE.md.
+
+Historique : EdgeDeck Studio — candidat Audio Waveform (qualification ouverte)
 PASS Node.js 22.16.0 : test isolé initial des 8 formes, sources, tailles, silence et historique sur blobs Git vérifiés ; PASS simulation des fonctions JS du vrai AudioPeakBroker.qml (inscription, transfert, changement de nœud et retrait). Suite intégrée finale, modules et suite globale : non exécutés (clone Git indisponible). Qt/INI/Quickshell, gate et recette matérielle : non exécutés, outils absents ; aucun code de gate ni nouvelle qualification. VERSION 0.6.8. Voir DEV_STATE.md.
 
 EdgeDeck Studio — complément 0.6.9 Studio (2026-12-13)

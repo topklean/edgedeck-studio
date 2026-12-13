@@ -1,5 +1,10 @@
 # Changelog — EdgeDeck Studio
 
+## Candidat — Waveform stationnaire type Winamp (qualification ouverte)
+
+- Correction du défilement : ancrages fixes et déformation locale interpolée par les crêtes MONO/FL-FR. Mesure à 25 Hz, rendu cible 50 Hz, arrêt du timer de rendu au silence stabilisé. Pas de PCM/FFT ni capture supplémentaire.
+- Huit IDs conservés, Retro LED et Scope Trace renommés Winamp Bars et Winamp Scope ; Wire Mesh et Neon Dual ajoutés d’après les deux références visuelles utilisateur (couleurs du thème). Réactivité, maintien des crêtes, halo, symétrie et densité réglables dans Studio. VERSION inchangé ; Qt/Wayland/PipeWire à qualifier.
+
 ## Candidat — Audio Waveform (qualification ouverte)
 
 - Widget audio redimensionnable : Retro LED, Modern Mirror, Scope Trace, Silk Ribbon, Radial Halo, Pulse Rings, Alien Helix, Pixel Rain. Enveloppe des crêtes natives, sans FFT/PCM.

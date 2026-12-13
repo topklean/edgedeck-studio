@@ -1,6 +1,6 @@
 # Dashboard — contrat actuel (schéma 1)
 
-Complément candidat Waveform : `audio_waveform` possède le rôle scalaire JSON `waveformPrefs` (mode parmi huit IDs, source vide=automatique ou clé `app:`, `out:`, `in:`, gain graphique entier 25–300, défaut `mirror`/vide/100). Le store normalise à la lecture et à la mutation ; schéma 1 inchangé. Une ancienne version ne connaît pas ce nouveau type : sauvegarder la configuration et retirer les instances avant retour arrière.
+Complément candidat Waveform : `audio_waveform` possède le rôle scalaire JSON `waveformPrefs` (mode parmi dix IDs (huit historiques conservés, `wire` et `neon` ajoutés), source vide=automatique ou clé `app:`, `out:`, `in:`, gain graphique entier 25–300, défaut `mirror`/vide/100 ; `response` fast/balanced/soft (balanced), `hold`, `glow`, `symmetric` (booléens, true par défaut), `density` 32/64 (64)). Le store normalise à la lecture et à la mutation ; schéma 1 inchangé. Une ancienne version ne connaît pas ce nouveau type : sauvegarder la configuration et retirer les instances avant retour arrière.
 
 v0.6.2 · `globalSettings.confirmDeletion` est un booléen facultatif du schéma 1. La valeur par défaut est true, y compris si la clé manque ou si son type est incorrect. Seul false désactive la confirmation des suppressions ordinaires. Dans Studio, ouvrir Réglages globaux → Interface Studio → Confirmer les suppressions. Le réglage s’applique aux pages, widgets et favoris. Il ne concerne ni la saisie de texte ni les confirmations de sécurité.
 

@@ -12,7 +12,7 @@ Palette indépendante par défaut ; aperçus store.theme passifs ; quatre onglet
 ## Contrat détaillé
 [Référence v0.6.6](../docs/history/v0.6.6/studio/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
 
-Complément Waveform : `StudioWaveformProperties` utilise les boutons Studio et le catalogue audio commun ; aperçu statique identifié, sans capture ni activation de lecteur, préférences indépendantes par wid.
+Complément Waveform : `StudioWaveformProperties` utilise les boutons Studio et le catalogue audio commun ; aperçu statique identifié, sans capture ni activation de lecteur, préférences indépendantes par wid. Dix styles stationnaires et réglages de réactivité, densité, maintien des crêtes, halo et symétrie selon le mode.
 
 ## Validation
 `./scripts/test-module.sh studio` ; suite complète avant livraison. Recette réelle si impact runtime.

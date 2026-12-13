@@ -18,7 +18,7 @@
 |---|---|
 | Touch dashboard | Create pages, position and resize widgets, swipe between pages, use the Overview and global drawer. |
 | Studio | Edit layouts, widget properties, global settings, drawer contents and Twitch accounts from a separate screen. |
-| Audio | Control PipeWire volume and mute, compatible mono/stereo peak meters, fader styles and per-widget routing to existing outputs. Waveform candidate: eight peak-envelope styles, configurable audio source and visual gain in Studio (runtime qualification pending). |
+| Audio | Control PipeWire volume and mute, compatible mono/stereo peak meters, fader styles and per-widget routing to existing outputs. Waveform candidate: ten stationary peak-envelope styles (including Winamp-inspired bars/scope, wire mesh and dual neon), configurable audio source, visual gain and animation in Studio (runtime qualification pending). |
 | Twitch | Watch live streams, choose quality and latency profiles, zoom/pan, view statistics and chat; browse favorites without starting a stream automatically. |
 | Monitoring | Display CPU, GPU, memory, storage, network and other available system metrics. |
 | Media | Control external MPRIS players and play local video. |

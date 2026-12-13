@@ -19,10 +19,12 @@ Rectangle {
     readonly property bool captureActive: !preview && !!broker && activePage && visible && enabled
     readonly property var selectedNodes: !preview && service ? Waveform.selectNodes(service.audioNodes || [],prefs.source,AudioLogic.key) : []
     readonly property var eligibleNodes: selectedNodes.filter(n=>n.ready && n.audio && !n.audio.muted && AudioLogic.peakChannelsSupported(n.audio.channels,PwAudioChannel.Mono,PwAudioChannel.FrontLeft,PwAudioChannel.FrontRight))
-    property var history: []
-    onSelectedNodesChanged: history=[]
-    onEligibleNodesChanged: history=[]
-    onCaptureActiveChanged: history=[]
+    property var targetSample: null
+    property var animationFrame: null
+    function resetSignal() { targetSample=null; animationFrame=null }
+    onSelectedNodesChanged: resetSignal()
+    onEligibleNodesChanged: resetSignal()
+    onCaptureActiveChanged: resetSignal()
     function sample() {
         if (!captureActive) return
         const samples=[]
@@ -30,10 +32,11 @@ Rectangle {
             const monitor=broker.monitorFor(node)
             if (monitor && node.audio) samples.push(AudioLogic.peakValues(monitor.channels,monitor.peaks,node.audio.channels.length,PwAudioChannel.Mono,PwAudioChannel.FrontLeft,PwAudioChannel.FrontRight))
         }
-        history=Waveform.append(history,Waveform.level(samples))
+        targetSample=Waveform.stereo(samples)
+        if (targetSample===null) animationFrame=null
     }
     readonly property string sourceLabel: prefs.source ? (selectedNodes.length===1 ? (selectedNodes[0].description || selectedNodes[0].name || prefs.source) : prefs.source) : "Automatique"
-    readonly property string status: preview ? "Aperçu de forme · exemple" : !captureActive ? "En pause" : !selectedNodes.length ? (prefs.source ? "Source indisponible ou ambiguë" : "Aucun flux de lecture") : !eligibleNodes.length ? "Source muette ou format incompatible" : !history.length ? "Mesure indisponible" : history[history.length-1]===0 ? "Silence" : "Signal audio"
+    readonly property string status: preview ? "Aperçu de forme · exemple" : !captureActive ? "En pause" : !selectedNodes.length ? (prefs.source ? "Source indisponible ou ambiguë" : "Aucun flux de lecture") : !eligibleNodes.length ? "Source muette ou format incompatible" : targetSample===null ? "Mesure indisponible" : Math.max(targetSample.left,targetSample.right)===0 ? "Silence" : "Signal audio"
     color: Tokens.widgetFill(theme,theme.panel,false)
     border.color: theme.border
     border.width: Tokens.widgetBorder(theme,1,false)
@@ -62,6 +65,11 @@ Rectangle {
         }
     }
     Timer { interval: 40; repeat:true; running:visualizer.captureActive && visualizer.eligibleNodes.length>0; onTriggered:visualizer.sample() }
+    Timer {
+        interval: 20; repeat:true
+        running:visualizer.captureActive && Waveform.needsAnimation(visualizer.animationFrame,visualizer.targetSample)
+        onTriggered:visualizer.animationFrame=Waveform.advance(visualizer.animationFrame,visualizer.targetSample,interval,visualizer.prefs)
+    }
     ColumnLayout {
         anchors.fill: parent; anchors.margins: 5; spacing: 2
         Text {
@@ -71,18 +79,20 @@ Rectangle {
         Canvas {
             id: canvas
             Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:1
-            readonly property var samples: visualizer.preview ? Waveform.demo() : visualizer.history
+            readonly property var visualFrame: visualizer.preview ? Waveform.demo(visualizer.prefs) : visualizer.animationFrame
+            readonly property var visualPrefs: visualizer.prefs
             readonly property string mode: visualizer.prefs.mode
             readonly property int gain: visualizer.prefs.gain
             readonly property var appearance: visualizer.theme
-            onSamplesChanged: requestPaint()
+            onVisualFrameChanged: requestPaint()
+            onVisualPrefsChanged: requestPaint()
             onModeChanged: requestPaint()
             onGainChanged: requestPaint()
             onAppearanceChanged: requestPaint()
             onWidthChanged: requestPaint()
             onHeightChanged: requestPaint()
             onAvailableChanged: if (available) requestPaint()
-            onPaint: Waveform.draw(getContext("2d"),width,height,samples,mode,appearance,gain)
+            onPaint: Waveform.draw(getContext("2d"),width,height,visualFrame,mode,appearance,gain,visualPrefs)
         }
         Text {
             Layout.fillWidth:true; text:visualizer.preview ? visualizer.status : visualizer.sourceLabel+" · "+visualizer.status
