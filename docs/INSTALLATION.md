@@ -1,4 +1,4 @@
-# Installation et retour arrière — v0.5.14
+# Installation, mise à jour Git et retour arrière
 
 ## Installation / mise à jour
 
@@ -6,23 +6,42 @@ Arrêter l'ancienne instance d'EdgeDeck (Quitter dans la tray ou Ctrl+C dans son
 
 ```bash
 cfg="${EDGE_STUDIO_CONFIG:-${XDG_CONFIG_HOME:-$HOME/.config}/edge-deck-studio}"
-backup="$cfg/backup-pre-v05131-$(date +%Y%m%d-%H%M%S)"
+backup="$cfg/backup-pre-update-$(date +%Y%m%d-%H%M%S)"
 mkdir -p -m 700 "$backup"
 for f in dashboard.json studio.ini; do
     if [ -f "$cfg/$f" ]; then cp -a "$cfg/$f" "$backup/"; fi
 done
 ```
 
-Depuis le dossier parent de l'installation actuelle :
+## Depuis GitHub
+
+Le dépôt de référence est `https://github.com/topklean/edgedeck-studio.git`. `VERSION` indique 0.6.8, dernière référence acceptée ; `main` contient le candidat 0.6.9 en qualification. Vérifier le [statut courant](../DEV_STATE.md) avant utilisation.
+
+Première récupération, depuis le dossier parent choisi :
 
 ```bash
-unzip ~/Downloads/edgedeck-studio-v0.5.14.zip
-cd edgedeck-studio-v0.5.14
-chmod +x launch.sh studio.sh overview.sh scripts/test.sh scripts/test-module.sh
+git clone https://github.com/topklean/edgedeck-studio.git
+cd edgedeck-studio
+```
+
+Mise à jour d'un clone existant : arrêter l'instance, sauvegarder les réglages, vérifier que l'origine est le dépôt ci-dessus, que la branche active est `main` et que l'arbre de travail est propre. Préserver les modifications locales et traiter toute divergence avant mise à jour.
+
+```bash
+git remote get-url origin
+git branch --show-current
+git status --short
+git rev-parse HEAD
+# Seulement après vérification :
+git pull --ff-only origin main
+```
+
+Après vérification des dépendances ci-dessous :
+
+```bash
 EDGE_OUTPUT=DP-3 EDGE_STUDIO_OUTPUT=DP-1 EDGE_STUDIO_OPEN=1 ./launch.sh
 ```
 
-Pour un autre écran, adapter les noms des sorties. Les anciens fichiers utilisateur sont lus automatiquement. La première page d'une configuration neuve est vide. Ne pas lancer deux versions en parallèle. Aucun nouveau paquet ni scope OAuth pour les utilisateurs de la v0.3.0 ; le module natif `QtQuick.Effects` de Qt 6 est utilisé pour désaturer les avatars.
+Adapter les noms de sorties aux écrans réels. Une configuration neuve contient une page vide ; ajouter les widgets dans Studio. Ne pas lancer deux versions en parallèle. Les ZIP de release sont facultatifs ; pour une ancienne archive, respecter ses instructions historiques. Avant essai, sauvegarder également les favoris locaux si nécessaire (voir [configuration](CONFIGURATION.md)) sans partager de données privées ou de jetons OAuth.
 
 Première installation Arch uniquement (commande héritée de la version précédente, à vérifier selon les paquets disponibles sur le poste) :
 
@@ -34,4 +53,4 @@ Qt Multimedia 6.10+ requis pour les profils de latence. L'environnement cible ra
 
 ## Retour arrière
 
-Arrêter v0.5.14 ; relancer v0.5.13.1 depuis son propre dossier avec les mêmes variables d'environnement. Aucun changement de schéma ni migration à inverser. Si des réglages ont été modifiés depuis la sauvegarde, conserver aussi leur état actuel avant de restaurer les fichiers sauvegardés, uniquement si nécessaire. Ne pas copier des fichiers OAuth dans l'archive du projet et ne pas supprimer la configuration Twitch. Voir [configuration](CONFIGURATION.md) et [dépannage](TROUBLESHOOTING.md).
+Arrêter l'instance, puis relancer l'état précédent identifié par son commit Git, de préférence depuis un worktree ou un dossier distinct, avec les mêmes variables d'environnement. Ne pas réécrire l'historique distant. Vérifier les notes du lot pour la compatibilité des données et les éventuelles migrations ; un retour de code ne restaure pas automatiquement des données modifiées. Si des réglages ont été modifiés depuis la sauvegarde, conserver aussi leur état actuel avant de restaurer les fichiers sauvegardés, uniquement si nécessaire. Ne pas copier des fichiers OAuth dans l'archive du projet et ne pas supprimer la configuration Twitch. Voir [configuration](CONFIGURATION.md) et [dépannage](TROUBLESHOOTING.md).

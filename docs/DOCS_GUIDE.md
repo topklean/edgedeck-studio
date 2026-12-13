@@ -17,3 +17,9 @@ La [galerie et sa procédure de maintenance](images/architecture/README.md) dét
 - Signaler explicitement les approximations, polices/pictogrammes de substitution et maquettes statiques ; une reproduction n'est pas une capture pixel à pixel. N'affirmer une fidélité réelle que sur preuve appropriée ; les captures privées ne sont pas redistribuées.
 - Ne pas régénérer les SVG à partir des DOT historiques, ni introduire de dépendance Graphviz au runtime. Le SVG autonome reste sa source éditable.
 - Vérifier la lisibilité et le rendu des nouvelles illustrations, les liens relatifs et la correspondance avec le code et les décisions. Ne pas retoucher les illustrations existantes sans besoin.
+
+## Vitrine publique et captures
+
+`README.md` (anglais) et `README.fr.md` (français) présentent le produit : fonctionnalités actuelles, statut, aperçu, démarrage et navigation documentaire. Les deux versions restent synchronisées ; le détail d'utilisation appartient à [USER_GUIDE](USER_GUIDE.md), les versions à [CHANGELOG](../CHANGELOG.md), les validations à QA/DEV_STATE. Ne pas réintroduire un journal de développement dans le README. L'ancien README est [archivé](history/README_LEGACY.md).
+
+Héberger les captures réelles dans [docs/images/screenshots](images/screenshots/README.md) et les mettre à jour lors des évolutions visuelles significatives. Distinguer capture, maquette et schéma ; ne pas créer de lien vers un fichier non acquis. Vérifier la lisibilité et la confidentialité avant publication (aucun secret ni donnée privée). Réutiliser l'identité visuelle existante plutôt que multiplier les logos.

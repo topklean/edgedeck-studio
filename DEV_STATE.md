@@ -1,5 +1,11 @@
 # État de développement
 
+## Vitrine publique GitHub — 2026-12-13 (état courant)
+
+- Base distante `main` : commit `479bfcfcef63380d21e1c2edad77a31ad4a2a9b871823cd2a503e3aaa0b2a42d`. Demande utilisateur : refondre le README et commiter directement, sans confirmation intermédiaire, uniquement sur `topklean/edgedeck-studio`.
+- README anglais et français, guide utilisateur, galerie de captures préparée, ancien README intégralement archivé (liens adaptés), installation par Git et maintenance documentaire actualisées. Icône existante et illustration conceptuelle réutilisées ; aucun nouveau branding ni capture runtime réelle disponible. Captures à réaliser sur le poste cible, puis intégrer selon la galerie. Aucun changement de fonctionnalité, de code, de VERSION ni de qualification ; pas de lot 0.7.0.
+- Copie de travail reconstruite depuis le tree distant exact `ad97ca03667863fc556014e8cd3ba5f41a6b94b0feb6114c41333026d51efcbe` (500 fichiers). `./scripts/test.sh` PASS (0) : 159 tests Python, 51 suites JavaScript, Bash/AST/JSON/149 SVG. Contrôle de 171 liens locaux (chemins et ancres Markdown) PASS ; ancien README récupérable à l'identique après inversion du rebasage de liens. Qt/INI/Quickshell, gate strict et recette matérielle non relancés pour cette livraison documentaire. Pas de nouvelle preuve de CI ni de qualification runtime. Le conteneur ne résout pas github.com ; publication par intégration GitHub. Retour arrière : revert du commit documentaire, sans migration.
+
 ## Transition Git — 2026-12-13 (état courant)
 
 - Demande utilisateur : travailler uniquement sur `https://github.com/topklean/edgedeck-studio.git`, source de vérité distante ; aucun autre dépôt. Accès GitHub lecture/écriture confirmé. Base `main` : commit `f67239d7826662ae9ee7e862d950292a61bfb7973d94f95065ea341c8a0672fb` ; tree `45d618eea64f28ab6bbb339e1d4c20b2cf8bc918bdac76f12fd4ae7d3f707e26` identique au tree Git SHA-256 reconstruit localement depuis les 498 fichiers de l’archive Studio favoris. Le candidat applicatif est donc déjà sur GitHub.

@@ -1,5 +1,10 @@
 # Changelog — EdgeDeck Studio
 
+## Documentation — vitrine GitHub et guide utilisateur
+
+- README public en anglais et version française synchronisée, présentation du produit, état de qualification et démarrage Git. Ancien README archivé intégralement avec liens relatifs adaptés ; guide utilisateur et galerie de captures créés.
+- Illustration existante explicitement conceptuelle ; aucune capture runtime réelle disponible pour publication à ce stade. Installation et règles de maintenance documentaire actualisées. Aucun changement applicatif ni de VERSION.
+
 ## Documentation — transition Git (0.6.9 en qualification)
 
 - Dépôt exclusif `topklean/edgedeck-studio` comme source de vérité ; reprise depuis Git, publication vérifiée, protection des modifications locales et historique, ZIP facultatif de release. AGENTS, RELEASE, DEVELOPMENT et index harmonisés.

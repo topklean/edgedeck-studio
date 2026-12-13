@@ -28,3 +28,5 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 [Architecture](docs/ARCHITECTURE.md), [contrats](docs/contracts/INDEX.md), [QA](docs/QA.md), [validation](docs/VALIDATION.txt). [Passation détaillée v0.6.6](docs/history/v0.6.6/PROJECT_CONTEXT.md) conserve les décisions et retours historiques. Ne pas confondre tests hors interface et recette réelle.
 
 [Règles permanentes](AGENTS.md), [développement](docs/DEVELOPMENT.md), [publication Git et release](docs/RELEASE.md), [maintenance documentaire](docs/DOCS_GUIDE.md). Dépôt de référence exclusif : `https://github.com/topklean/edgedeck-studio.git`. La refonte documentaire ne change ni les sources applicatives ni leur qualification.
+
+[Présentation EN](README.md) · [Présentation FR](README.fr.md) · [Guide utilisateur](docs/USER_GUIDE.md) · [Galerie de captures](docs/images/screenshots/README.md) · [README historique](docs/history/README_LEGACY.md).
