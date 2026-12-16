@@ -33,6 +33,11 @@ Item {
             tryCompare(sort,"currentIndex",0)
             sort.activated(2)
             tryCompare(sort,"currentIndex",2)
+            compare(JSON.parse(host.store.rows.a.favoritePrefs).sort,"audience")
+            const revision = host.store.revision
+            sort.activated(-1)
+            sort.activated(4)
+            compare(host.store.revision,revision)
             panel.setPreference("fontSize",29)
             compare(JSON.parse(host.store.rows.a.favoritePrefs).fontSize,29)
             compare(JSON.parse(host.store.rows.a.favoritePrefs).collapsed[0],"g")

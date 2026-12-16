@@ -3,6 +3,7 @@ import QtTest
 import "../../widgets"
 import "../../modules/twitch" as Twitch
 import "../../core/LayoutCatalog.js" as Catalog
+import "../../studio/StudioPalette.js" as Palette
 
 Item {
     id: scene
@@ -24,7 +25,7 @@ Item {
         id: widgetComponent
         TwitchFavoritesWidget {
             width: 300; height: 200
-            theme: ({name:"Test",panel:"#101010",surface:"#202020",border:"#404040",text:"#ffffff",muted:"#aaaaaa",accent:"#00ffff"})
+            theme: Catalog.themes[2]
             navigation: navFixture
             onPreferencesRequested: value => preferencesJson = value
         }
@@ -80,6 +81,7 @@ Item {
             tryCompare(menu, "visible", false)
         }
         function test_groups_and_preferences() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             const state = createTemporaryObject(stateComponent, scene)
             const first = createTemporaryObject(widgetComponent, scene, {favorites:state, activePage:true})
             const second = createTemporaryObject(widgetComponent, scene, {favorites:state, activePage:true})
@@ -98,10 +100,16 @@ Item {
             state.acceptState('{"ok":true,"channels":["bob","alice"],"selected":"alice","groups":[{"id":"ungrouped","name":"Non classés"},{"id":"g","name":"Gaming"}],"favorites":[{"login":"bob","groupId":"ungrouped"},{"login":"alice","groupId":"ungrouped"}]}')
             state.stateWorker.running=false; state.stateExited(0)
             compare(state.favoriteRows[1].groupId,"ungrouped"); compare(first.chosen.length,0)
+            first.destroy()
+            tryVerify(() => state.activeClients.length === 1)
+            second.destroy()
+            tryVerify(() => state.activeClients.length === 0)
+            verify(!state.profileTimer.running)
         }
         function test_studio_management_without_collecting() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             const state = createTemporaryObject(stateComponent, scene)
-            const manager = createTemporaryObject(widgetComponent, scene, {favorites:state, managementMode:true, activePage:true})
+            const manager = createTemporaryObject(widgetComponent, scene, {favorites:state, managementMode:true, activePage:true, theme:Palette.fallback})
             verify(!!manager)
             verify(manager.editing)
             compare(state.activeClients.length, 0)
@@ -118,8 +126,11 @@ Item {
             manager.activePage = false
             verify(!manager.canEdit)
             compare(state.activeClients.length, 0)
+            manager.destroy()
+            tryCompare(state, "requester", null)
         }
         function test_passive_and_shared() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             const state = createTemporaryObject(stateComponent, scene)
             const preview = createTemporaryObject(widgetComponent, scene, {favorites:state, preview:true, activePage:true})
             verify(!!preview)

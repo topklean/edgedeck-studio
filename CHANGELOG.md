@@ -517,3 +517,5 @@ Résumé issu des échanges de développement, non réaudité intégralement pou
 - Lot 0 : clôture documentaire après vérification du diff, des liens et de la suite hors interface ; qualification applicative inchangée.
 
 - Lot 1 (en cours) : baseline et correction du harnais QA pour une cible `qmltestrunner` absente via `qtchooser` ; régression simulée, suite hors interface PASS, gate partiel 77. Aucun changement applicatif.
+
+- Lot 1 : après retour Qt 6.12.1, correction ciblée de l’index activé dans les préférences Favoris Studio et garde de destruction des clients ; régressions renforcées, revalidation Qt en attente.

@@ -29,7 +29,9 @@ StudioFold {
         required property var values
         Layout.fillWidth: true
         Binding { target: choice; property: "currentIndex"; value: Math.max(0, choice.values.indexOf(panel.prefs[choice.preference])) }
-        onActivated: panel.setPreference(preference, values[currentIndex])
+        onActivated: index => {
+            if (index >= 0 && index < values.length) panel.setPreference(preference, values[index])
+        }
     }
     StudioFieldLabel { theme: panel.editorColors; text: "Taille du texte : " + panel.prefs.fontSize + " px" }
     RowLayout {

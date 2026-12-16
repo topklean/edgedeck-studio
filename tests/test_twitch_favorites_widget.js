@@ -66,4 +66,12 @@ assert.match(read('studio/StudioPages.qml'), /win.openFavoriteManager\(\)/);
 const inspector = read('studio/StudioFavoriteProperties.qml');
 assert.match(inspector, /win.store.setOption\(wid, "favoritePrefs", Options.favoritePreferences/);
 assert.match(read('studio/StudioWidgetProperties.qml'), /StudioFavoriteProperties \{/);
-console.log('Studio favorites: preferences, explicit shared management and no playback (static) PASS');
+// Exercise the real activation handler even when currentIndex has not changed yet.
+const activation = inspector.match(/onActivated:\s*(index\s*=>\s*\{[^}]*\})/);
+assert.ok(activation);
+const changes = [];
+const activationContext = vm.createContext({currentIndex:0, preference:'sort',
+  values:['manual','name','audience','live'], panel:{setPreference:(...args)=>changes.push(args)}});
+for (const index of [2,-1,4]) vm.runInContext(`(${activation[1]})(${index})`, activationContext);
+assert.deepEqual(changes,[['sort','audience']]);
+console.log('Studio favorites: preferences, explicit shared management and no playback (static/simulated) PASS');
