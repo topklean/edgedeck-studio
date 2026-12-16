@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 1 — retour QA utilisateur après correctif (2026-12-16)
+
+- PR #2 en cours, branche `fix/lot1-qualification-favoris` affichée dans le terminal utilisateur ; tête distante vérifiée `d3998a8faeb1c25f721470c2ff7117a84a6f247c88e16377c454690b48aba269` (tree `55099e661804388093c2663e3750d6ceca29f2c5af8f3056558372efedb6dcc3`). SHA et état de travail locaux utilisateur non inclus dans l'extrait ; provenance par branche rapportée, pas de preuve individuelle de SHA local. Aucun changement de code dans ce suivi documentaire.
+- `python3 scripts/test-qml.py components` puis gate complet rapportés réussis pour les composants sur le poste : **75 PASS / 0 FAIL / 2 SKIP** (audio réel dans le journal précédent ; détails des SKIP non réaffichés), 2152 ms au gate ; `Studio INI: PASS (ecriture sur disque)` confirmé, lint PASS. Le FAIL de l'inspecteur Studio n'est plus présent. L'extrait ne permet pas de confirmer l'absence de tous les warnings. Aucun PASS matériel.
+- Gate utilisateur `./scripts/test-release.sh` : hors interface SKIP (77), Qt/Quickshell SKIP (77), lint PASS, composants PASS, smoke SKIP (sway/swaymsg absents), code global **77**, zéro étape FAIL rapportée. Le détail hors interface du nouveau passage n'est pas communiqué ; Node absent dans le journal précédent. Suite hors interface déjà PASS dans le conteneur sur le correctif (160 Python, 51 JS, Bash/AST/JSON/149 SVG). Ces preuves croisées ne constituent pas un gate 0. Suite globale relancée sur le suivi exclusivement documentaire : PASS (0), mêmes 160 Python et 51 JS ; Qt non relancé dans le conteneur, aucun nouveau PASS runtime.
+- Lot 1 reste ouvert : recette réelle 0.6.9 de `docs/QA.md` (préférences par wid, groupes, drag tactile/souris, lecture/import, aperçu passif, persistance après relance) et gate complet sur environnement compatible restent à qualifier. Aucun accord de dérogation nouveau, pas de fusion/stable, aucune extraction QML ; VERSION 0.6.8 conservée. Retour arrière : conserver `main` ou revert ciblé, aucune migration.
+
 ## Lot 1 — correction ciblée après retour QA Qt 6.12.1 (2026-12-16)
 
 - Base distante vérifiée : `main` `89379c50e23e3fdb8b5ca9d50a815a5aaa111f1544881b2d889d9747fd7e16b0`, VERSION 0.6.8, candidat 0.6.9. Branche de qualification `fix/lot1-qualification-favoris`, pas de fusion avant revalidation. Journal utilisateur du 16 décembre : VERSION 0.6.8, 160 Python, SHA non affiché (cohérent avec la base, à confirmer au prochain essai). Aucun journal privé ni chemin personnel livré.
