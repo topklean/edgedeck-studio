@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 3 — registre des extensions hors ligne (2026-12-16)
+
+- Branche `feature/lot3-registre` sur `main` a5efbcf1850a454cca098fb11cbec8e5146a3841b890f3bb75be18e9033220bd, tree distant et copie de travail concordants avant reprise. Référence acceptée 0.6.9 conservée. Candidat en validation, sans fusion ni nouvelle dérogation.
+- [Manifeste API 1 et registre](plugins/README.md) dans [Core](core/plugin_registry.py), uniquement bibliothèque standard Python. Découverte explicite sans QML, tri déterministe, validation stricte, collisions rejetées en bloc, propagation aux dépendants. Les liens symboliques sont interdits même internes. Les quatre identités d’onglets sont réservées. Extraction des kinds liée au format actuel du catalogue JS, parité des 118 valeurs vérifiée avec le helper JS. Le dépôt ne contient aucune extension active.
+- Tests sur HOME/XDG isolés. Base `./scripts/test.sh` PASS (160 Python, 51 JS). Premier ciblé FAIL sur le paramètre name du helper de fixture, renommé sans toucher aux assertions. `./scripts/test-module.sh core` PASS (0), dont 13 tests M01. CLI du dépôt PASS (0), registre vide. Gate `./scripts/test-release.sh` 77, hors interface PASS (173 Python, 51 JS, Bash/AST/JSON/149 SVG), lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qtchooser absente), smoke SKIP (quickshell/sway/swaymsg absents). Aucun FAIL final ou PASS matériel. Pas de recette utilisateur relancée.
+- Reprise sur la PR du lot 3 pour intégration après qualification applicable. Relancer le gate sur environnement compatible pour lever les SKIP. Dérogation du lot 1 expirée. Aucune modification du dashboard, des hôtes, services, données, VERSION ou branche Waveform. Aucune implémentation du lot 4. Retour arrière par maintien de main ou revert du commit après intégration, sans migration.
+
 ## Lot 2 — définition de l’architecture modulaire (2026-12-16)
 
 - Base distante exclusive : `main` `722bcdbf299d1dfe84f5e2bfff5de9ee7746610af5a301e2bfa66bd66713e096` ; tree `96e6e7a3081364441c473ce7c8647a7e8a3b86224f3bd1aeb1caefda12e352d8`, VERSION et dernière référence acceptée **0.6.9**. Clone HTTPS direct indisponible (certificat du conteneur), sans contournement TLS ; récupération par l’API GitHub de chaque blob et mode des 514 fichiers, empreintes SHA-256 individuelles et arbre local reconstruits identiques au distant. Copie propre avant modification, origin vérifié. Aucun autre dépôt source, aucune modification utilisateur écrasée.

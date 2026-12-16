@@ -25,3 +25,5 @@ Reprise 0.6.8 : nouveau type de catalogue `twitch_favorites`, non éligible au t
 Complément 0.6.9 : favoritePrefs.fontSize entier 12–32, défaut 14, normalisé et persisté par wid sans changement de schéma.
 
 Lot 2 (conception uniquement) : [frontières Core/Deck/registre/persistance](../docs/contracts/modular-boundaries.md) et [cartographie des couplages](../docs/ARCHITECTURE_TARGET.md). Façades, rôles, schéma et ownership actuels conservés ; l’échec sur kind inconnu reste fail-closed, aucune nouvelle API ni migration.
+
+Lot 3 — [plugin_registry.py](plugin_registry.py) produit le [registre API 1](../plugins/README.md) hors ligne. Lire les kinds dans LayoutCatalog.js sans exécution JS. La validation des manifestes et la résolution de dépendances restent isolées du store et des hôtes. Tests via la suite core.

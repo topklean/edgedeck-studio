@@ -1,0 +1,45 @@
+# Registre des extensions internes · API 1
+
+Depuis la racine du dépôt, exécuter `python3 core/plugin_registry.py`. La commande produit sur stdout un registre JSON en mémoire. Elle lit le catalogue et les manifestes, vérifie les fichiers référencés et laisse les sources QML inertes. Aucun catalogue généré à maintenir dans Git. Aucun chargement Deck ou Studio et aucune écriture du dashboard. Voir [M01](../docs/contracts/modular-boundaries.md) et [le validateur](../core/plugin_registry.py).
+
+## Déclaration
+
+Chaque sous-dossier direct de `plugins/` correspond à une extension interne et doit contenir `plugin.json` en UTF-8. Les fichiers ordinaires à la racine sont ignorés. Exemple fictif pour `plugins/demo/plugin.json`, avec deux fichiers réguliers voisins `View.qml` et `Panel.qml` à fournir pour valider la déclaration.
+
+```json
+{
+  "id": "demo",
+  "name": "Démonstration",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "dependencies": [],
+  "services": ["metrics"],
+  "widgets": [
+    {"kind": "demo_meter", "name": "Mesure", "category": "Divers",
+     "view": "View.qml", "w": 12, "h": 6, "mw": 5, "mh": 3}
+  ],
+  "studioTabs": [
+    {"id": "demo_panel", "title": "Démonstration", "order": 10, "view": "Panel.qml"}
+  ]
+}
+```
+
+- Les quatre premiers champs sont obligatoires. Version de contribution en trois groupes de chiffres décimaux. Compatibilité stricte avec l’entier `apiVersion` 1. Les quatre tableaux sont facultatifs et prennent par défaut la valeur vide. Au moins un widget ou onglet requis. Champs inconnus et clés JSON répétées refusés. Libellés imprimables et non blancs.
+- ID d’extension identique au nom du dossier. Les IDs, kinds et références interextensions suivent `[a-z][a-z0-9_-]{0,63}`. Espaces distincts pour extensions, kinds et onglets. Les kinds de [LayoutCatalog.js](../core/LayoutCatalog.js) et les IDs logiques `pages`, `global`, `drawer`, `accounts` sont réservés dans leurs espaces respectifs. Ces noms d’onglets sont des réservations pour les quatre pages natives actuelles, encore sélectionnées par index.
+- Chaque widget exige les champs de l’exemple. Dimensions entières en cellules, minimum positif inférieur ou égal au défaut, limites 64 × 18. Champs facultatifs `single` booléen, `settings` et `preview` chemins QML. Pas d’éligibilité au tiroir accordée par la découverte. Pour les onglets, tous les champs de l’exemple sont obligatoires, ordre entier de 0 à 2147483647.
+- Chaque chemin de vue est relatif au dossier du manifeste. Segments de lettres ASCII, chiffres, tirets ou underscores, séparés par un seul slash et suffixe final `.qml`. Fichier régulier existant requis. Liens symboliques interdits, même internes, y compris racine, dossier, manifeste et répertoires intermédiaires. Le contrôle porte sur les entrées déclarées, sans analyse des imports ni garantie d’isolation du code.
+- `dependencies` contient des IDs d’extensions requises sans contrainte de version supplémentaire. `services` contient uniquement des capacités connues parmi `metrics`, `stream`, `chat`, `audio`, `audioRouting`, `media`, `twitchAccount`, `twitchFavorites`. Doublons interdits. Ces demandes ne déclenchent aucune activation.
+
+## Résultat et erreurs
+
+`discover(root)` reçoit un Path vers le dossier des extensions et renvoie un objet avec `apiVersion`, `plugins` et `errors`. Racine absente ou vide acceptée. Chaque entrée retenue contient le manifeste normalisé, chemins relatifs à son dossier. Les dépendances et services sont triés, les widgets classés par kind et les onglets de chaque manifeste par ordre puis ID. L’ordre des extensions respecte les dépendances par passages successifs sur les dossiers triés, avec disponibilité immédiate des entrées déjà acceptées pendant le passage. Aucune priorité implicite liée au disque.
+
+Une erreur invalide le manifeste entier. Les collisions entre manifestes individuellement valides écartent tous les propriétaires concurrents avant résolution des dépendances. Un dossier qui usurpe un autre ID est rejeté dès le contrôle du nom. Les dépendants d’une entrée refusée sont écartés à leur tour. En l’absence de progression, le reliquat est cyclique ou dépend d’un cycle. Les contributions indépendantes valides restent visibles. Le diagnostic par dossier retient la première cause déterministe, sans recopier de contenu JSON brut.
+
+| Code CLI | Signification |
+|---|---|
+| 0 | Registre valide, dictionnaire errors vide |
+| 1 | Registre partiel, errors associe les dossiers rejetés à un motif, par exemple collision-kind:cpu, dependency:absent ou cycle-or-dependent |
+| 2 | Erreur globale de lecture, racine ou catalogue incompatible, diagnostic sur stderr et aucun registre publié |
+
+La lecture statique du catalogue historique dépend de sa présentation actuelle, un objet littéral par ligne avec kind en premier. Toute évolution de format doit être accompagnée d’une vérification de parité. Les [tests du registre](../tests/test_plugin_registry.py) exercent le dépôt et des dossiers temporaires. Utiliser `./scripts/test-module.sh core` puis la suite globale. La résolution des vues à l’exécution et la persistance de kinds amovibles restent soumises aux lots dédiés et à la protection des données de M04.

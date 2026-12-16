@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 3 — registre hors ligne en validation (2026-12-16)
+
+- Découverte des manifestes API 1, contrôle des vues, identités et dépendances, diagnostics déterministes et tests Core. Aucun chargement QML ni changement de schéma ou de VERSION.
+
 ## Documentation — lot 2, architecture modulaire (2026-12-16)
 
 - Cartographie de la base 0.6.9, frontières Core/Deck/Studio/extensions/services, décisions, couplages et risques ; contrats M01–M06 avec critères vérifiables et distinction entre existant et cible.

@@ -49,11 +49,11 @@ Statut : clos — référence 0.6.9 acceptée, baseline et dépendances document
 
 ## Lot 2 — Définir l'architecture modulaire
 Préciser frontières et contrats minimaux ; aucune nouvelle technologie. Sortie : contrats et critères vérifiables.
-Statut : clos sur le seul périmètre documentaire — [architecture cible](ARCHITECTURE_TARGET.md), cartographie de l'existant, décisions et risques, [contrats M01–M06 et critères](contracts/modular-boundaries.md). VERSION 0.6.9 inchangée ; preuves dans [DEV_STATE](../DEV_STATE.md). Aucun registre implémenté, aucune nouvelle qualification runtime ni dérogation QA. Le lot 3 reste à engager sur demande ; avant tout refactoring QML, gate compatible 0 ou dérogation explicite applicable.
+Statut : clos sur le seul périmètre documentaire — [architecture cible](ARCHITECTURE_TARGET.md), cartographie de l'existant, décisions et risques, [contrats M01–M06 et critères](contracts/modular-boundaries.md). VERSION 0.6.9 inchangée ; preuves dans [DEV_STATE](../DEV_STATE.md). Aucun registre implémenté, aucune nouvelle qualification runtime ni dérogation QA. Avant tout refactoring QML, gate compatible 0 ou dérogation explicite applicable.
 
 ## Lot 3 — Créer le système d'extensions
 Manifeste, registre déterministe, validation IDs, chemins et dépendances. Sortie : tests de découverte et rejet.
-Statut : à engager.
+Statut : [registre hors ligne API 1](../plugins/README.md) implémenté et testé sur branche, intégration en attente. Gate 77 sans dérogation, voir [DEV_STATE](../DEV_STATE.md). Aucun raccordement QML.
 
 ## Lot 4 — Découpler les widgets du Core
 Hôte générique et contexte minimal ; adapter sans casser l'historique. Sortie : ajout sans modification de shell.qml.
