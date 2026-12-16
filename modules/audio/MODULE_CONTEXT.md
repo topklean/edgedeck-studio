@@ -14,3 +14,5 @@ Un service partagé ; routes par wid, sorties existantes seulement ; FL/FR indé
 
 ## Validation
 `./scripts/test-module.sh audio` ; suite complète avant livraison. Recette réelle si impact runtime.
+
+Lot 2 (conception uniquement) : [frontière des services partagés](../../docs/contracts/modular-boundaries.md#m05--services-partag%C3%A9s-et-ressources). Préserver les deux catalogues distincts, le routage par wid et les propriétaires actuels ; aucune extraction ou modification matérielle.

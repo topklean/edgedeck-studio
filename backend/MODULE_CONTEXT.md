@@ -21,3 +21,5 @@ CLI et JSON-lines stables ; workers non importés comme services ; verrous et se
 
 
 0.6.9 : organize() sous le verrou transact existant, création/renommage/suppression/réorganisation, déplacements et suppressions multiples, ajout local sans changement du canal de lecture. La projection détaillée est opt-in côté Python et utilisée par native_favorites, y compris import. Schéma 1 et API legacy conservés.
+
+Lot 2 (conception uniquement) : [frontière des services et du backend](../docs/contracts/modular-boundaries.md). CLI, propriétés des workers, verrous, transport et secrets restent inchangés ; aucune nouvelle couche RPC ou collecte.

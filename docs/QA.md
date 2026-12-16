@@ -2,6 +2,8 @@
 
 Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot 1 clos sur validations cumulées et dérogation QA limitée (gate 77, smoke non exécuté). Les scénarios ci-dessous restent les références de non-régression, pas des PASS individuels. Voir [DEV_STATE](../DEV_STATE.md).
 
+Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
+
 ## Règles de qualification permanentes
 
 Appliquer [AGENTS](../AGENTS.md), la [procédure Qt](qa/QML_VALIDATION.md) et les critères du lot dans [ROADMAP](ROADMAP.md). La recette fonctionnelle se rattache aux IDs de [FUNCTIONALITIES](FUNCTIONALITIES.md) ; distinguer preuves automatisées et recette réelle.

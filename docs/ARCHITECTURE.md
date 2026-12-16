@@ -1,4 +1,6 @@
-# Architecture actuelle — v0.6.8-alpha.1
+# Architecture — repères historiques jusqu’à v0.6.8-alpha.1
+
+La cartographie vérifiée sur 0.6.9 (`722bcdb`), les couplages et la cible de modularisation sont dans [ARCHITECTURE_TARGET](ARCHITECTURE_TARGET.md) (lot 2). Les descriptions et schémas ci-dessous conservent leurs repères de version ; ne pas les assimiler à l’implémentation actuelle complète.
 
 ## v0.6.8-alpha.1 · Favoris mutualisés
 

@@ -1,5 +1,10 @@
 # Changelog — EdgeDeck Studio
 
+## Documentation — lot 2, architecture modulaire (2026-12-16)
+
+- Cartographie de la base 0.6.9, frontières Core/Deck/Studio/extensions/services, décisions, couplages et risques ; contrats M01–M06 avec critères vérifiables et distinction entre existant et cible.
+- Livraison uniquement documentaire : VERSION 0.6.9, schéma, runtime, services, tests et ressources inchangés. Aucun registre, extraction QML, fusion Waveform ou nouvelle dérogation QA.
+
 ## v0.6.9 — clôture du lot 1 (2026-12-16)
 
 - Organisation des favoris Twitch et réglages par instance, gestion globale explicite depuis Studio : recette R01–R10 acceptée globalement par le mainteneur.

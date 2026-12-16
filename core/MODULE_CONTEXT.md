@@ -23,3 +23,5 @@ Reprise 0.6.8 : nouveau type de catalogue `twitch_favorites`, non éligible au t
 0.6.9 : favoritePrefs, rôle scalaire JSON normalisé par LayoutOptions et DashboardStore, persisté par wid (mode, tri, recherche, filtre, replis). Les réglages sont indépendants des groupes/favoris globaux ; aucune migration du schéma.
 
 Complément 0.6.9 : favoritePrefs.fontSize entier 12–32, défaut 14, normalisé et persisté par wid sans changement de schéma.
+
+Lot 2 (conception uniquement) : [frontières Core/Deck/registre/persistance](../docs/contracts/modular-boundaries.md) et [cartographie des couplages](../docs/ARCHITECTURE_TARGET.md). Façades, rôles, schéma et ownership actuels conservés ; l’échec sur kind inconnu reste fail-closed, aucune nouvelle API ni migration.
