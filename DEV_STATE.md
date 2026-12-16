@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 3 — qualification du registre M01 (2026-12-16)
+
+- PR #3, branche `feature/lot3-registre`, candidat `46ad21e7329fa541cb64cc9cc6a1a1a8335adf16d0100b3585e5d5461f3da696`. Arbre local identique au distant. Base main a5efbcf, VERSION 0.6.9. Seules les preuves documentaires sont ajoutées après qualification.
+- `python3 core/plugin_registry.py` et `./scripts/test-module.sh core` PASS (0), dont 13 tests M01. Vérifications complémentaires ponctuelles sur fichiers temporaires hors dépôt, sans exécuter de vue : exemple de plugins/README.md accepté, égalité des 118 kinds avec tests/helpers/layout.js, 512 graphes dirigés sur trois extensions (boucles incluses) avec une quatrième indépendante. Pour chaque graphe, ensemble accepté comparé à la clôture obtenue par ajouts successifs des extensions dont les dépendances sont satisfaites, autres entrées rejetées et dépendances placées avant leurs consommateurs. Même sortie sur le graphe complet avec PYTHONHASHSEED de 0 à 4.
+- Gate strict 77 sans FAIL, détails dans [VALIDATION](docs/VALIDATION.txt). Critères hors interface du registre satisfaits. Qualification globale partielle, PR en brouillon sans fusion. Aucune dérogation active. Reprise avec `./scripts/test-release.sh` sur poste compatible et relevé des résultats lint, composants/INI et smoke. Aucun changement de données, branche Waveform ou lot 4. Retour arrière par conservation de main.
+
 ## Lot 3 — registre des extensions hors ligne (2026-12-16)
 
 - Branche `feature/lot3-registre` sur `main` a5efbcf1850a454cca098fb11cbec8e5146a3841b890f3bb75be18e9033220bd, tree distant et copie de travail concordants avant reprise. Référence acceptée 0.6.9 conservée. Candidat en validation, sans fusion ni nouvelle dérogation.

@@ -1,3 +1,9 @@
+Lot 3 — qualification PR #3, candidat 46ad21e (2026-12-16)
+Conteneur, HOME/XDG isolés. CLI et core PASS (0). Vérifications complémentaires M01 PASS (voir DEV_STATE).
+./scripts/test-release.sh : 77. Hors interface PASS (0), 173 Python, 51 suites JS, Bash, AST, JSON et 149 SVG.
+Lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents).
+Aucun FAIL. Aucun nouveau PASS runtime, matériel ou CI. Dérogation du lot 1 expirée.
+
 Lot 3 — registre hors ligne API 1, branche feature/lot3-registre sur a5efbcf (2026-12-16)
 VERSION 0.6.9 inchangée. CLI du dépôt et ciblé core PASS (13 tests registre). Suite hors interface PASS, 173 Python, 51 JS, Bash/AST/JSON/149 SVG.
 Gate test-release.sh 77. Lint Qt 6 non confirmé, cible qmltestrunner absente, smoke sans quickshell/sway/swaymsg. Trois SKIP, aucune dérogation. Voir DEV_STATE pour la portée et la reprise.
