@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 1 — reprise du dashboard de recette (2026-12-16)
+
+- Retour utilisateur : Deck et Studio vides sur `fix/lot1-qualification-favoris` avec une configuration issue de Waveform. Fichier original intact et lisible (schéma 1, 7 pages, 33 widgets dont un `audio_waveform` ; sauvegarde plus ancienne disponible). `LayoutValidation.validate` rejette un kind absent du catalogue ; `DashboardStore.load` présente le défaut vide et suspend la sauvegarde. Le catalogue de la PR #2 ne contient volontairement pas Waveform (PR #1 distincte). Aucun changement du chemin de configuration par le correctif.
+- Solution de recette : copie privée du JSON courant (seul le widget `audio_waveform` écarté de la copie : 7 pages, 32 widgets attendus) et de `studio.ini`, lancement explicite avec `EDGE_STUDIO_CONFIG` vers cette copie. L'utilisateur confirme que le lancement a retrouvé son dashboard. Pas de restauration de la sauvegarde ancienne, de modification de l'original, de migration automatique ou de fusion Waveform. Les données globales Twitch/audio restent partagées et nécessitent une sauvegarde avant mutations de recette.
+- Reprise : continuer la recette réelle de `docs/QA.md` sur la copie compatible ; ne pas assimiler le démarrage retrouvé à la validation complète. PR #2 reste ouverte ; gate 77 et recette restante, aucun PASS nouveau sur le matériel ni dérogation. Suivi exclusivement documentaire ; suite hors interface PASS (160 Python, 51 JS, Bash/AST/JSON/149 SVG), code et modes inchangés, VERSION 0.6.8 conservée.
+
 ## Lot 1 — retour QA utilisateur après correctif (2026-12-16)
 
 - PR #2 en cours, branche `fix/lot1-qualification-favoris` affichée dans le terminal utilisateur ; tête distante vérifiée `d3998a8faeb1c25f721470c2ff7117a84a6f247c88e16377c454690b48aba269` (tree `55099e661804388093c2663e3750d6ceca29f2c5af8f3056558372efedb6dcc3`). SHA et état de travail locaux utilisateur non inclus dans l'extrait ; provenance par branche rapportée, pas de preuve individuelle de SHA local. Aucun changement de code dans ce suivi documentaire.

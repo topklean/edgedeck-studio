@@ -42,7 +42,7 @@ Pour toute surface modifiée, appliquer les exigences du [Design System](DESIGN_
 
 ## v0.6.9 — organisation des favoris
 
-1. Sur une copie des réglages, lancer `python3 scripts/test-qml.py lint`, `python3 scripts/test-qml.py components`, puis `./scripts/test-release.sh`. Relever les statuts sans assimiler SKIP à PASS.
+1. Sur une copie des réglages, lancer `python3 scripts/test-qml.py lint`, `python3 scripts/test-qml.py components`, puis `./scripts/test-release.sh`. Relever les statuts sans assimiler SKIP à PASS. Si la configuration provient de la branche Waveform, utiliser une copie privée compatible excluant uniquement `audio_waveform` (voir [dépannage](TROUBLESHOOTING.md#dashboard-vide-après-changement-de-branche)), préserver l’original, puis sauvegarder les favoris et audio legacy avant toute mutation.
 2. Dans deux widgets dédiés, Éditer → ⋯ : créer deux groupes dont un vide, renommer puis réorganiser. Non classés ne peut pas être supprimé. Sélectionner plusieurs chaînes et les déplacer vers un groupe. Supprimer ce groupe : mêmes favoris dans Non classés, ordre relatif conservé, aucune exclusion.
 3. Dans ⋯, sélectionner tri Manuel et vider la recherche ; en édition, faire glisser les poignées ↕ de chaînes ou groupes vers une ligne ou un en-tête (déplacement en fin du groupe). Tester souris et tactile. En recherche ou tri non manuel, aucun drag. Vérifier ordre strict en édition, directs prioritaires en consultation.
 4. Tester recherche chaîne/groupe, filtre direct/hors ligne/inconnu, tris, liste/grille et repli. Dans une deuxième instance, modifier les préférences indépendamment et vérifier leur restauration après redémarrage, sans impact sur l’organisation globale.

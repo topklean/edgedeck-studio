@@ -521,3 +521,5 @@ Résumé issu des échanges de développement, non réaudité intégralement pou
 - Lot 1 : après retour Qt 6.12.1, correction ciblée de l’index activé dans les préférences Favoris Studio et garde de destruction des clients ; régressions renforcées, revalidation Qt en attente.
 
 - Lot 1 : revalidation utilisateur rapportée (75 PASS, 0 FAIL, 2 SKIP Qt ; INI et lint PASS) ; gate partiel 77, qualification réelle toujours ouverte.
+
+- Lot 1 : diagnostic de compatibilité interbranche Waveform et procédure de recette sur copie ; démarrage retrouvé rapporté, aucun changement de code ni qualification nouvelle.
