@@ -26,6 +26,8 @@ Le gate tente la suite hors interface et les trois contrôles Qt même si une é
 | 1 | Échec d'un contrôle, erreur d'exécution ou timeout |
 | 77 | Au moins un contrôle indisponible ; aucun succès global déclaré |
 
+Un lien `qmltestrunner` vers `qtchooser` n'est pas une preuve d'installation : si le lanceur échoue uniquement avec son diagnostic de cible absente (`could not exec … No such file or directory`), les composants et la vérification INI restent SKIP (77). Une autre erreur de lancement, une exécution Qt 6 en échec ou un résultat non identifié reste FAIL ; aucune assertion runtime n'est supprimée.
+
 Un échec prime sur un SKIP ; `all` tente les trois contrôles. Une absence d'outil n'est pas assimilée à une erreur QML. Un échec du compositeur ou d'import peut relever de l'environnement : conserver les journaux et diagnostiquer avant de changer le code.
 
 ## Ce que vérifie chaque étape

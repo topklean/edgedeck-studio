@@ -45,7 +45,7 @@ Statut : clos (documentation uniquement ; voir les preuves dans DEV_STATE).
 
 ## Lot 1 — Sécuriser l'existant
 Qualifier 0.6.9 et traiter la stabilisation Twitch 0.7.0 selon la roadmap existante ; établir baseline et dépendances. Sortie : preuves et gate préalable compatible avant refactoring.
-Statut : à engager.
+Statut : en cours — baseline hors interface et dépendances établies ; qualification 0.6.9, gate compatible et recette réelle restent ouverts (DEV_STATE).
 
 ## Lot 2 — Définir l'architecture modulaire
 Préciser frontières et contrats minimaux ; aucune nouvelle technologie. Sortie : contrats et critères vérifiables.

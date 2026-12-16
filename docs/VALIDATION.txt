@@ -1,3 +1,6 @@
+EdgeDeck Studio — lot 1, baseline et correction du harnais QA (2026-12-16)
+Base 9405d11 : suite hors interface PASS (159 Python, 51 JS, Bash, AST/JSON/149 SVG), gate FAIL (1) car qtchooser ne trouve pas son qmltestrunner ; lint et smoke SKIP. Après correction ciblée QA : 18 tests de harnais, ciblés Twitch/Studio/Design et suite hors interface PASS (160 Python, 51 JS, Bash, AST/JSON/149 SVG). Gate 77 : lint, composants/INI et smoke SKIP (outils indisponibles). Aucun test Qt réel, nouvelle qualification applicative ou CI PASS. VERSION 0.6.8, candidat 0.6.9 toujours en qualification. Voir DEV_STATE pour la provenance, la reprise et les limites. Résultats applicatifs antérieurs conservés ci-dessous.
+
 EdgeDeck Studio — complément 0.6.9 Studio (2026-12-13)
 Gate préalable 77. Ciblés Twitch, Studio, Design PASS. Gate final 77 : hors interface PASS (159 Python, 51 JS, Bash, AST/JSON/149 SVG) ; lint, composants/INI et smoke SKIP (outils absents). Nouveaux cas Qt non exécutés ; rendu et persistance réels à qualifier. VERSION 0.6.8.
 

@@ -106,6 +106,22 @@ class QmlValidationTests(unittest.TestCase):
         with patch.object(qa,'tool',return_value='/fake/qmltestrunner'), patch.object(qa.subprocess,'run',return_value=subprocess.CompletedProcess([],0,stdout='QtTest library 6.12.1')):
             self.assertEqual(qa.components(), 1)
 
+    def test_components_qtchooser_missing_target_only(self):
+        missing = "qmltestrunner: could not exec '/usr/lib/qt5/bin/qmltestrunner': No such file or directory\n"
+        with tempfile.TemporaryDirectory() as tmp:
+            chooser = Path(tmp) / 'qtchooser'
+            chooser.touch(mode=0o755)
+            launcher = Path(tmp) / 'qmltestrunner'
+            launcher.symlink_to(chooser)
+            for path, output, expected in (
+                (launcher, missing, 77),
+                (launcher, missing.replace('No such file or directory', 'Permission denied'), 1),
+                (launcher, 'QtTest library 6.12.1\nFAIL!\n' + missing, 1),
+                (Path(tmp) / 'other-runner', missing, 1),
+            ):
+                with self.subTest(path=path, output=output), patch.object(qa, 'tool', return_value=str(path)), patch.object(qa.subprocess, 'run', return_value=subprocess.CompletedProcess([], 1, stdout=output)):
+                    self.assertEqual(qa.components(), expected)
+
     def test_release_gate_continues_after_offline_skip_or_failure(self):
         # Tiny fixture: no Qt or Node required. Do not recurse into the real suite.
         for offline, runtime, expected in [(77,0,77), (1,77,1), (77,1,1), (0,0,0)]:

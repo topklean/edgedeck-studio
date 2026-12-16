@@ -1,5 +1,25 @@
 # État de développement
 
+## Lot 1 — sécuriser l'existant : baseline et harnais QA (2026-12-16)
+
+- Base distante vérifiée : `main` `ad331da51e4750d503978a2c9f2fa8cc21b73509361dd3c7ba45a5c376506103` (clôture documentaire lot 0, tree `e0b2bb2c93f6efb151f2741bd2c4b6dde043a266961bae5737579402948745df`). Dernière référence acceptée 0.6.8, candidat 0.6.9 non qualifié ; stabilisation 0.7.0 non engagée au sens applicatif. PR Waveform #1 distincte, ouverte et non fusionnée. Aucun changement de code applicatif, QML, configuration, contrat, schéma, dépendance ou VERSION. Aucun lot 2+.
+- Correction limitée au harnais `scripts/test-qml.py` : un `qmltestrunner` qui résout réellement vers `qtchooser`, se termine en erreur et n'émet que le diagnostic exact de cible absente est indisponible (SKIP 77). Erreurs de permission, sortie d'un vrai runner Qt 6 en échec et runner non identifié restent FAIL ; la vérification INI sur disque et les assertions existantes sont inchangées. Nouveau test de régression simulé (quatre cas). Aucun contournement du gate ni dérogation.
+- Baseline de dépendances : Debian 13, utilisateur non-root, Python 3.12.16 et Node 24.24.0 disponibles, D-Bus et module websockets présents ; wrappers Qt sans exécutables réels, quickshell/sway/swaymsg, PySide6 et Streamlink absents. Cible décrite dans [INSTALLATION](docs/INSTALLATION.md) : Arch/Niri/Wayland, Qt 6 et Quickshell compatibles (Qt Multimedia 6.10+ ; Qt 6.12.1 / Quickshell 0.3.2 historiquement rapportés, à vérifier sur la cible), Qt SVG, PySide6, Streamlink, websockets ; outils de métriques facultatifs. Sway headless/swaymsg et D-Bus nécessaires au smoke, séparé du poste réel. Aucun paquet installé, aucun lancement de l'application ou accès au compte Twitch, HOME/XDG et données de tests isolés.
+- Frontières existantes à préserver : `backend/favorites.py` (transactions), `native_favorites.py`/`followed_channels.py`/`favorite_profiles.py` (workers/import/profils), `TwitchFavoritesService` + `TwitchFavoritesState` (état unique), `FavoriteView.js` (projection), `TwitchFavoritesWidget`/`FavoritesPage` (liste et lecteur historique), `StudioFavoriteProperties`/`StudioWindow` (préférences/gestion explicite), `DashboardStore` + `LayoutOptions` (schéma 1, préférences par wid). Référentiel F11.11–F11.24 reste en qualification ; aucune extraction ou nouveau contrat. Les contextes et [contrats existants](docs/contracts/INDEX.md) restent applicables.
+
+| Contrôle | Base 9405d11 | Après correction QA |
+|---|---|---|
+| Suite hors interface (`test.sh`, via gate) | PASS (0) : 159 Python, 51 JS, Bash/AST/JSON/149 SVG | PASS (0) : 160 Python, 51 JS, Bash/AST/JSON/149 SVG |
+| Régression harnais QA (`test_qml_validation.py`) | — | PASS (0) : 18 tests (simulés) |
+| Ciblés Twitch, Studio, Design | — | PASS (0) chacun ; hors interface |
+| Lint Qt 6 | SKIP | SKIP : Qt 6 non confirmé |
+| Composants Qt / INI | FAIL du lanceur (cible Qt absente, pas de test exécuté) | SKIP : cible Qt absente, aucun test exécuté |
+| Smoke Quickshell | SKIP | SKIP : outils absents |
+| Gate strict (`test-release.sh`) | FAIL (1) | SKIP (77), pas un gate 0 |
+| Recette réelle 0.6.9 / Twitch | SKIP | SKIP : cible et compte de test indisponibles |
+
+- Reprise : sur environnement compatible, exécuter `./scripts/test-release.sh` (obtenir 0, conserver résultats individuels), puis recette ciblée [QA](docs/QA.md) 0.6.9 (organisation, drag tactile/souris, thème et dimensions, préférences sur deux instances et redémarrage, gestion Studio, continuité lecteur et import). Distinguer runtime, matériel et simulations. Qualifier 0.6.9 puis traiter uniquement les défauts constatés pour la stabilisation 0.7.0 ; lot 1 reste ouvert. Sans gate compatible et sans dérogation, aucun refactoring QML. Aucun PASS CI disponible sur la base ; ne pas assimiler absence de CI à succès. Retour arrière : revert du seul commit de correction QA ; base ci-dessus, aucun rollback des données nécessaire.
+
 ## Lot 0 — clôture documentaire (2026-12-16)
 
 - Source : `main` au commit de cadrage `9405d114725523c0a06dc976fde1b5cfd7f8f7c3c848e89ec1278ec2577f3976` (tree `7c2135eb2f0055dcf085febe94fc3d1d70c863ce55aec8cfeebe64833d96a549`), clone Git propre, origine exclusive et tête distante concordantes. Diff depuis `dd5a2f9f1004540253e6f3124b284fd27c28e119f5ebf4f3dbfdf6ded10b341e` : six Markdown, aucun changement des blobs ou modes hors documentation ; `git diff --check` PASS ; 40 liens locaux dans ces six documents (chemins et ancres) PASS. Waveform PR #1 ouverte, non fusionnée et inchangée.

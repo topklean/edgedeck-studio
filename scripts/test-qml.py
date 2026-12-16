@@ -115,6 +115,14 @@ def components():
                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                 text=True, errors='replace')
         print(result.stdout, end='' if result.stdout.endswith('\n') else '\n', flush=True)
+        # Some distributions expose qtchooser even when its target is absent.
+        # Only the launcher's exact missing-executable diagnostic is a SKIP;
+        # unidentified runners and actual Qt test failures remain FAIL.
+        if (result.returncode and Path(executable).resolve().name == 'qtchooser'
+                and re.fullmatch(r"qmltestrunner: could not exec '[^'\n]+': No such file or directory",
+                                 result.stdout.strip())):
+            print('SKIP components: cible qmltestrunner de qtchooser absente', flush=True)
+            return SKIP
         if re.search(r'QtTest library\s+5\.', result.stdout):
             print('SKIP components: Qt 5 detecte; Qt 6 requis', flush=True)
             return SKIP

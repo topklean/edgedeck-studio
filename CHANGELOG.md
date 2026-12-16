@@ -515,3 +515,5 @@ Résumé issu des échanges de développement, non réaudité intégralement pou
 - Architecture cible et plan de lots ajoutés ; règles de reprise progressive et index actualisés. Aucun changement applicatif, VERSION ou qualification.
 
 - Lot 0 : clôture documentaire après vérification du diff, des liens et de la suite hors interface ; qualification applicative inchangée.
+
+- Lot 1 (en cours) : baseline et correction du harnais QA pour une cible `qmltestrunner` absente via `qtchooser` ; régression simulée, suite hors interface PASS, gate partiel 77. Aucun changement applicatif.
