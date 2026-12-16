@@ -16,6 +16,12 @@
 - Livraison : lire `docs/RELEASE.md` ; illustrations : lire `docs/DOCS_GUIDE.md` et la galerie `docs/images/architecture/README.md`.
 - Ne pas charger README, changelog, historique ou tous les modules systématiquement. Les règles détaillées antérieures restent applicables dans leur périmètre : `docs/history/v0.6.6/AGENTS.md` (sections utiles, sans réintroduire les choix remplacés ni imposer ses anciennes procédures de reprise).
 
+## 2 bis. Modularisation et reprise ciblée
+
+- Lire [l'architecture cible](docs/ARCHITECTURE_TARGET.md) pour les lots de modularisation. Elle ne remplace pas les contrats existants ni la qualification Twitch.
+- Développements parallèles : isoler les changements par extension et branche/worktree si nécessaire ; coordonner tout changement de contrat partagé. Ne pas anticiper les adaptateurs matériels ni inventer de framework.
+- La reprise limitée au contexte local d'une extension ne sera activée qu'après qualification des contrats et des pilotes (lot 15), avec mise à jour explicite de ces règles. Jusqu'alors les lectures de la section 1 restent obligatoires. Les exigences QA et de livraison ne sont jamais réduites.
+
 ## 3. Autonomie et sécurité
 
 - Autorisés d'office dans le seul dépôt : lecture, recherche, clone, fetch, comparaison/diff, édition ciblée, tests, nettoyage de ses artefacts, branches, commits, push sans force et pull requests ; fusion selon les protections et l'état de qualification. Respecter les branches existantes ; ne pas créer de stratégie de branches sans nécessité. Voir `docs/RELEASE.md`.

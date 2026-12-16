@@ -1,5 +1,13 @@
 # État de développement
 
+## Lot 0 — cadrage modularisation (2026-12-16)
+
+- Base distante main : dd5a2f9f1004540253e6f3124b284fd27c28e119f5ebf4f3dbfdf6ded10b341e ; VERSION 0.6.8, candidat 0.6.9 non qualifié, 0.7.0 non engagé. PR #1 Waveform distincte, non fusionnée (cb9f9896cbe1bd3fca7a3d7d26c3dbf3ab8d269be84962ce49e413a7fe7d2d8c).
+- Architecture cible, 17 lots, règles de reprise et index documentés ; aucun code, test, ressource ou VERSION modifié. Pas de nouvelle dérogation. Reprise ciblée conditionnée à la qualification des pilotes ; règles actuelles maintenues.
+- Livraison documentaire partielle : suite globale SKIP (non exécutée dans cette session), Qt/INI/Quickshell et recette non relancés. Aucun nouveau PASS runtime ni CI. Vérification des liens et du diff distant à effectuer à la publication ; clôture définitive conditionnée aux contrôles requis. Les preuves antérieures restent inchangées.
+- Suite : lot 1, qualification de l'existant et baseline avant refactoring. Retour arrière : revert du commit documentaire, aucune migration.
+
+
 ## Captures publiques Deck et Studio — 2026-12-13 (état courant)
 
 - Base Git `main` : commit `f116f2a435da68f92008a83136844cb2d68fa2d290034dcb5274483f92561242`, tree distant `9e8c9ea08e2de0761c8ae8572c3e1428ef0114a930dde87f57f542c753f8b363` identique au tree local reconstruit (504 fichiers). Périmètre : publication des 9 captures WebP du mainteneur et documentation associée, sans autre dépôt.

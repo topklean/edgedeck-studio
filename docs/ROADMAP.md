@@ -33,3 +33,79 @@ Alpha.2 : pagination, déduplication, préservation groupes/ordre, exclusions et
 0.7.0 : recette complète ; distinguer PASS, FAIL et SKIP, ne pas assimiler statique et runtime Qt/Quickshell.
 
 Ne pas anticiper les lots suivants. Les décisions antérieures restent consultables dans [la roadmap historique](ROADMAP_HISTORY_v0.6.7.md), sauf calendrier remplacé par celui-ci.
+
+
+# Chantier transversal — modularisation EdgeDeck
+
+Cadrage du 16 décembre 2026 : [architecture cible](ARCHITECTURE_TARGET.md). Numérotation indépendante des versions Twitch ci-dessus. Aucun remplacement de la qualification 0.6.9/0.7.0 ; aucun numéro de version attribué à ces lots. Waveform reste sur sa branche de travail. Chaque lot nécessite un périmètre autorisé, des preuves et un retour arrière ; les lots indépendants peuvent être parallélisés après stabilisation des contrats. Aucun refactoring QML avant gate compatible ou dérogation explicite limitée.
+
+## Lot 0 — Formalisation documentaire
+Architecture, plan, règles de reprise et suivi ; aucun code. Voir DEV_STATE pour la validation réelle.
+
+## Lot 1 — Sécuriser l'existant
+Qualifier 0.6.9 et traiter la stabilisation Twitch 0.7.0 selon la roadmap existante ; établir baseline et dépendances. Sortie : preuves et gate préalable compatible avant refactoring.
+Statut : à engager.
+
+## Lot 2 — Définir l'architecture modulaire
+Préciser frontières et contrats minimaux ; aucune nouvelle technologie. Sortie : contrats et critères vérifiables.
+Statut : à engager.
+
+## Lot 3 — Créer le système d'extensions
+Manifeste, registre déterministe, validation IDs, chemins et dépendances. Sortie : tests de découverte et rejet.
+Statut : à engager.
+
+## Lot 4 — Découpler les widgets du Core
+Hôte générique et contexte minimal ; adapter sans casser l'historique. Sortie : ajout sans modification de shell.qml.
+Statut : à engager.
+
+## Lot 5 — Découpler Studio GUI
+Onglets par ID, hôte générique, chargement à la demande des nouvelles contributions ; préserver focus, zoom et cycle historique. Sortie : ajout sans modifier StudioWindow.qml.
+Statut : à engager.
+
+## Lot 6 — Généraliser les paramètres
+Persistance additive par instance, validation locale, conservation des données inconnues. Sortie : round-trip et non-régression schéma 1.
+Statut : à engager.
+
+## Lot 7 — Stabiliser les services partagés
+Interfaces étroites, cycle de vie, unicité collecteurs et lecteurs. Sortie : tests multi-consommateurs et aperçu passif.
+Statut : à engager.
+
+## Lot 8 — Préparer le multi-device
+Contrat minimal Deck/cible/capacités, écrans natifs ; aucun adaptateur futur. Sortie : contrat testé sans changement matériel.
+Statut : à engager.
+
+## Lot 9 — Créer un Lab générique
+Lancement isolé widget/onglet, doubles de services, design existant. Sortie : tests sans compte ni matériel réel.
+Statut : à engager.
+
+## Lot 10 — Automatiser les extensions
+Modèle et commandes create-plugin, dev-plugin, test-plugin, test-contracts ; intégration aux tests existants. Sortie : création et validation reproductibles.
+Statut : à engager.
+
+## Lot 11 — Adapter documentation et règles
+Contextes locaux, dépendances publiques, reprise ciblée conditionnée aux pilotes qualifiés. Sortie : procédure de reprise et périmètres explicites.
+Statut : à engager.
+
+## Lot 12 — Pilote Audio Waveform
+Partir de la branche existante après qualification et intégration coordonnée ; regrouper code, paramètres, animations, tests. Sortie : autonomie et non-régression.
+Statut : à engager.
+
+## Lot 13 — Pilote Devices
+Onglet indépendant, écrans disponibles et association Deck ; aucun inventaire généraliste. Sortie : intégration sans édition manuelle de l'hôte.
+Statut : à engager.
+
+## Lot 14 — Valider le parallèle
+Branches/worktrees séparés, Waveform et Devices, aucun conflit central pour changements locaux. Sortie : intégration et coexistence testées.
+Statut : à engager.
+
+## Lot 15 — Qualifier et stabiliser
+Tests unitaires, contrats, intégration, configurations, ressources et recette Qt/Quickshell. Sortie : qualification réelle, activation explicite de la reprise ciblée.
+Statut : à engager.
+
+## Lot 16 — Migrer progressivement l'historique
+Uniquement bénéfice concret, coexistence et rollback. Sortie : non-régression par migration.
+Statut : à engager.
+
+## Lot 17 — Reporter les évolutions non indispensables
+Stream Deck, Android Wi-Fi/USB, IPC, renderers alternatifs et plugins tiers : études/lots distincts sur autorisation, pas d'implémentation dans ce chantier.
+Statut : reporté.

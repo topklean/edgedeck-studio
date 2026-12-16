@@ -509,3 +509,7 @@ Résumé issu des échanges de développement, non réaudité intégralement pou
 - Reprise alpha.1 : migration locale des favoris vers un modèle versionné, projection historique conservée ; validation hors interface PASS.
 
 - Alpha.1 (préparation) : persistance opportuniste des identités Twitch via Helix existant ; tests ciblés PASS.
+
+
+## 2026-12-16 — Cadrage documentaire modularisation
+- Architecture cible et plan de lots ajoutés ; règles de reprise progressive et index actualisés. Aucun changement applicatif, VERSION ou qualification.

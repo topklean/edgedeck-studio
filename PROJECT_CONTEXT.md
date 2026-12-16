@@ -30,3 +30,6 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 [Règles permanentes](AGENTS.md), [développement](docs/DEVELOPMENT.md), [publication Git et release](docs/RELEASE.md), [maintenance documentaire](docs/DOCS_GUIDE.md). Dépôt de référence exclusif : `https://github.com/topklean/edgedeck-studio.git`. La refonte documentaire ne change ni les sources applicatives ni leur qualification.
 
 [Présentation EN](README.md) · [Présentation FR](README.fr.md) · [Guide utilisateur](docs/USER_GUIDE.md) · [Galerie de captures](docs/images/screenshots/README.md) · [README historique](docs/history/README_LEGACY.md).
+
+## Architecture cible (planifiée)
+[Modularisation progressive](docs/ARCHITECTURE_TARGET.md) et [lots](docs/ROADMAP.md) : monolithe modulaire, extensions internes, registre et hôtes génériques, services existants. Aucun changement de runtime au lot 0.
