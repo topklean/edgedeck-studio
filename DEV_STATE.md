@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 1 — recette fonctionnelle acceptée par l'utilisateur (2026-12-16)
+
+- Retour explicite : « La recette R01 à R10 est validée. » Acceptation globale des dix scénarios de recette 0.6.9 sur la branche de qualification, après rétablissement du dashboard sur la copie compatible sans Waveform. Pas de journal individuel ni de SHA local fourni ; tête distante vérifiée avant ce suivi : `e9dabdfba1c5d687a97ebb4143a55e46d212ea349c0f06a2dd559ec31f14df72`, fichiers applicatifs identiques au correctif `d3998a8faeb1c25f721470c2ff7117a84a6f247c88e16377c454690b48aba269`. Aucun résultat individuel matériel supplémentaire déduit.
+- Preuves cumulées : suite hors interface PASS dans le conteneur ; lint, composants (75 PASS, 0 FAIL, 2 SKIP) et INI disque PASS rapportés sur le poste. Gate utilisateur 77 : hors interface SKIP (Node absent lors du passage précédent), smoke SKIP (sway/swaymsg absents). Le gate strict n'a pas retourné 0 ; l'acceptation fonctionnelle ne vaut pas dérogation implicite.
+- Reste à obtenir le gate 0 compatible ou une décision explicite et limitée sur les contrôles non exécutés avant clôture. VERSION 0.6.8 conservée, PR #2 non fusionnée, lot 1 ouvert ; Waveform et lots suivants inchangés. Suivi documentaire seulement, suite globale relancée PASS (0) : 160 Python, 51 scripts JS, Bash/AST/JSON/149 SVG ; aucun nouveau test runtime.
+
 ## Lot 1 — reprise du dashboard de recette (2026-12-16)
 
 - Retour utilisateur : Deck et Studio vides sur `fix/lot1-qualification-favoris` avec une configuration issue de Waveform. Fichier original intact et lisible (schéma 1, 7 pages, 33 widgets dont un `audio_waveform` ; sauvegarde plus ancienne disponible). `LayoutValidation.validate` rejette un kind absent du catalogue ; `DashboardStore.load` présente le défaut vide et suspend la sauvegarde. Le catalogue de la PR #2 ne contient volontairement pas Waveform (PR #1 distincte). Aucun changement du chemin de configuration par le correctif.

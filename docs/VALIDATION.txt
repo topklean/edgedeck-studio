@@ -1,3 +1,6 @@
+EdgeDeck Studio — lot 1, acceptation fonctionnelle utilisateur (2026-12-16)
+Recette R01 à R10 acceptée globalement par l'utilisateur après lancement sur une copie de configuration compatible sans Waveform. Pas de SHA local ni de résultats individuels supplémentaires communiqués ; voir DEV_STATE. Gate 77 antérieur inchangé, aucun PASS nouveau automatisé, aucune dérogation implicite. Clôture et VERSION 0.6.9 en attente.
+
 EdgeDeck Studio — lot 1, revalidation utilisateur après correctif (2026-12-16)
 Branche utilisateur affichée fix/lot1-qualification-favoris (tête distante d3998a8 ; SHA local non affiché). Gate rapporté : lint PASS, composants 75 PASS / 0 FAIL / 2 SKIP (2152 ms), Studio INI PASS sur disque ; smoke SKIP (sway/swaymsg absents), hors interface SKIP 77 (détail non fourni ; Node absent au test précédent). Gate global SKIP 77, aucun FAIL rapporté. Hors interface PASS déjà établi dans le conteneur sur le correctif. Recette réelle et gate complet restent ouverts, aucune dérogation nouvelle. VERSION 0.6.8. Voir DEV_STATE pour la provenance.
 
