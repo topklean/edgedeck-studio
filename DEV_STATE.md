@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 0 — clôture documentaire (2026-12-16)
+
+- Source : `main` au commit de cadrage `9405d114725523c0a06dc976fde1b5cfd7f8f7c3c848e89ec1278ec2577f3976` (tree `7c2135eb2f0055dcf085febe94fc3d1d70c863ce55aec8cfeebe64833d96a549`), clone Git propre, origine exclusive et tête distante concordantes. Diff depuis `dd5a2f9f1004540253e6f3124b284fd27c28e119f5ebf4f3dbfdf6ded10b341e` : six Markdown, aucun changement des blobs ou modes hors documentation ; `git diff --check` PASS ; 40 liens locaux dans ces six documents (chemins et ancres) PASS. Waveform PR #1 ouverte, non fusionnée et inchangée.
+- `./scripts/test.sh` via le gate exécuté sur la base : PASS (0), 159 tests Python, 51 suites JavaScript, Bash/AST/JSON/149 SVG. Lot 0 clos **sur le périmètre documentaire seulement**. Aucun nouveau PASS runtime, recette réelle ou CI ; aucune qualification 0.6.9. VERSION 0.6.8 conservée.
+- Préparatif lot 1 : gate sur la base FAIL (1), suite hors interface PASS, lint SKIP (Qt 6 non confirmé), composants FAIL (le lien `/usr/bin/qmltestrunner` pointe vers `qtchooser`, dont le binaire Qt 5 cible est absent ; aucun test Qt/INI n'a tourné), smoke SKIP (quickshell, sway, swaymsg absents). Cette anomalie du lanceur, déjà observée dans les validations historiques, ne démontre ni échec ni réussite du QML. Pas de dérogation. Retour arrière documentaire : revert de la clôture ou du cadrage, aucune migration.
+
 ## Lot 0 — cadrage modularisation (2026-12-16)
 
 - Base distante main : dd5a2f9f1004540253e6f3124b284fd27c28e119f5ebf4f3dbfdf6ded10b341e ; VERSION 0.6.8, candidat 0.6.9 non qualifié, 0.7.0 non engagé. PR #1 Waveform distincte, non fusionnée (cb9f9896cbe1bd3fca7a3d7d26c3dbf3ab8d269be84962ce49e413a7fe7d2d8c).

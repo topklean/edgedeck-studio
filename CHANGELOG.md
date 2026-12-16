@@ -513,3 +513,5 @@ Résumé issu des échanges de développement, non réaudité intégralement pou
 
 ## 2026-12-16 — Cadrage documentaire modularisation
 - Architecture cible et plan de lots ajoutés ; règles de reprise progressive et index actualisés. Aucun changement applicatif, VERSION ou qualification.
+
+- Lot 0 : clôture documentaire après vérification du diff, des liens et de la suite hors interface ; qualification applicative inchangée.

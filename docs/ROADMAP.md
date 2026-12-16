@@ -41,6 +41,7 @@ Cadrage du 16 décembre 2026 : [architecture cible](ARCHITECTURE_TARGET.md). Num
 
 ## Lot 0 — Formalisation documentaire
 Architecture, plan, règles de reprise et suivi ; aucun code. Voir DEV_STATE pour la validation réelle.
+Statut : clos (documentation uniquement ; voir les preuves dans DEV_STATE).
 
 ## Lot 1 — Sécuriser l'existant
 Qualifier 0.6.9 et traiter la stabilisation Twitch 0.7.0 selon la roadmap existante ; établir baseline et dépendances. Sortie : preuves et gate préalable compatible avant refactoring.
