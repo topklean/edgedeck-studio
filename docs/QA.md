@@ -1,4 +1,6 @@
-# Recette actuelle — développement v0.6.9
+# Recette — référence v0.6.9
+
+Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot 1 clos sur validations cumulées et dérogation QA limitée (gate 77, smoke non exécuté). Les scénarios ci-dessous restent les références de non-régression, pas des PASS individuels. Voir [DEV_STATE](../DEV_STATE.md).
 
 ## Règles de qualification permanentes
 

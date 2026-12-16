@@ -1,5 +1,12 @@
 # Changelog — EdgeDeck Studio
 
+## v0.6.9 — clôture du lot 1 (2026-12-16)
+
+- Organisation des favoris Twitch et réglages par instance, gestion globale explicite depuis Studio : recette R01–R10 acceptée globalement par le mainteneur.
+- Stabilisation : choix de préférence sur l'index du signal, protection de la destruction des clients du service, régressions Qt et JS ; harnais Qt distinguant une cible qtchooser absente d'un vrai échec.
+- Suite hors interface PASS ; lint, composants (75 PASS, 0 FAIL, 2 SKIP) et INI PASS rapportés sur le poste avant passage de VERSION. Gate 77 (smoke non exécuté) accepté par dérogation limitée au lot 1 ; pas de gate 0 ni de nouvelle qualification matérielle.
+- VERSION 0.6.9 ; aucune migration, intégration Waveform ni modification du périmètre des lots suivants. La livraison 0.7.0 reste distincte.
+
 ## Documentation — captures réelles Deck et Studio
 
 - Neuf captures WebP fournies par le mainteneur : monitoring, Overview, Twitch, tiroir audio, favoris et quatre onglets de Studio. Vitrine EN/FR et galerie mises à jour ; aucune retouche et aucun changement applicatif.

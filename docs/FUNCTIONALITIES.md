@@ -1,13 +1,13 @@
 # EdgeDeck Studio — Référentiel fonctionnel et spécifications
 
-**Révision documentaire : 2026-12-13.** Base applicative : dépôt `topklean/edgedeck-studio` ; import initial du candidat `edgedeck-studio-v0.6.9-partielle-studio-favoris.zip` (voir DEV_STATE). Version de référence acceptée (`VERSION`) : **0.6.8**. Candidat : **0.6.9 avec correctif UI et gestion Studio**, en qualification.
+**Révision documentaire : 2026-12-16.** Base applicative : dépôt `topklean/edgedeck-studio`. Version de référence acceptée (`VERSION`) : **0.6.9**, recette R01–R10 validée globalement et dérogation QA limitée au lot 1 ; gate 77, voir DEV_STATE.
 
 ## 0. Objet, lecture et statut
 
 Ce document inventorie les fonctions accessibles et leurs règles de comportement, indépendamment de la chronologie du changelog. Il sert de référentiel de non-régression et de point de départ à la recette v0.7.0. Les identifiants Fxx sont des repères documentaires stables, pas des identifiants de configuration.
 
-- **S** : socle livré, conservé dans la référence 0.6.8 acceptée globalement par l'utilisateur. Cela ne signifie pas que chaque fonction a un PASS matériel individuel.
-- **Q** : fonction ou modification 0.6.9 implémentée, qualification Qt/Wayland et réelle encore ouverte.
+- **S** : fonctionnalité livrée dans la référence 0.6.9 acceptée globalement par l'utilisateur. Cela ne signifie pas que chaque fonction a un PASS matériel individuel ni que le gate strict a réussi.
+- **Q** : fonction ou modification implémentée, qualification encore ouverte.
 - **P** : planifié ou non implémenté ; ne constitue pas un engagement de livraison hors roadmap.
 - Les versions indiquées sont des repères établis par le changelog (introduction ou évolution explicitement documentée) ; « socle » signifie que l'introduction exacte n'a pas été établie.
 - Les sources courantes font foi pour l'implémentation, [ROADMAP.md](ROADMAP.md) pour le périmètre futur, [DEV_STATE.md](../DEV_STATE.md) pour les validations réelles. En cas d'écart, documenter et vérifier avant de modifier le code. Les documents historiques servent à éclairer les acquis, non à réintroduire des fonctions supprimées.
@@ -42,9 +42,9 @@ Sources : [core](../core/MODULE_CONTEXT.md), [contrat dashboard](contracts/dashb
 | F02.04 | Préférences d'apparence, navigation, tiroir, commandes audio et compte Twitch ; rétablissements de familles et réinitialisation globale. | Onglets dédiés | 0.5.0–0.6.2.1 · S |
 | F02.05 | Aperçus passifs utilisant le thème dashboard et les données disponibles ; aucun lecteur, capture audio, ordre envoyé au MPRIS, mutation ou appel Twitch implicite. | Canvas Studio | socle ; 0.6.8 · S |
 | F02.06 | Survol, pression, sélection, focus et désactivation lisible ; contrôle du contraste. | Toute la fenêtre | 0.6.5 · S |
-| F02.07 | Aperçu de la liste de favoris avec cache réel/initiales et préférences du widget ; pas d'avatar distant ni activation du service. | Canvas Studio | 0.6.8 · S ; préférences 0.6.9 · Q |
-| F02.08 | Inspecteur de la liste Twitch : taille du texte, mode, classement, statut, recherche et dépliage global de cette instance. | Pages et widgets → sélectionner Favoris Twitch → Favoris Twitch — présentation | 0.6.9 · Q |
-| F02.09 | Gestion globale explicite des favoris depuis Studio (F11.23), distincte de l’aperçu passif. | Pages et widgets → Gérer les favoris Twitch | 0.6.9 · Q |
+| F02.07 | Aperçu de la liste de favoris avec cache réel/initiales et préférences du widget ; pas d'avatar distant ni activation du service. | Canvas Studio | 0.6.8 · S ; préférences 0.6.9 · S |
+| F02.08 | Inspecteur de la liste Twitch : taille du texte, mode, classement, statut, recherche et dépliage global de cette instance. | Pages et widgets → sélectionner Favoris Twitch → Favoris Twitch — présentation | 0.6.9 · S |
+| F02.09 | Gestion globale explicite des favoris depuis Studio (F11.23), distincte de l’aperçu passif. | Pages et widgets → Gérer les favoris Twitch | 0.6.9 · S |
 
 **Interaction :** le zoom des menus overlay et du canvas est appliqué une seule fois ; l'aperçu d'opacité Twitch est temporaire, la sauvegarde se fait à la validation. Le thème Studio est indépendant par défaut (voir F04.02). Accès via `./studio.sh` ou démarrage avec `EDGE_STUDIO_OPEN=1`.
 
@@ -73,7 +73,7 @@ Sources : [navigation tactile](contracts/touch-navigation.md), [navigation](../m
 | F04.04 | Opacité widget 0–100 %, échelle des icônes 75–125 %, couleur original/accent/text/muted et traits original/thin/bold ; ne pas recolorer arbitrairement les images. | Réglages globaux | 0.4.3 · S |
 | F04.05 | Réglettes : largeur du rail 4–12 px (7 défaut), style original/accent/muted, huit sabots (voir F05.05). | Réglages globaux | 0.4.3–5, 0.5.17.6 · S |
 | F04.06 | Tokens communs, surfaces et états accessibles ; priorité aux overrides monitoring et variantes frameless ; aperçus sans effet réel. | Design System | 0.4.1, 0.6.5 · S |
-| F04.07 | Panneau favoris harmonisé sur le thème effectif, y compris options déroulantes, confirmations et profil ; centré dans overlay, cible 720 px en consultation et 960 px en organisation (hauteur disponible), bornée à la fenêtre avec marge 16 px ; contrôles/options 56 px, texte 18 px, titre 24 px ; contenu défilant et Fermer accessible. | Widget Favoris → ⋯ | correctif 0.6.9 · Q |
+| F04.07 | Panneau favoris harmonisé sur le thème effectif, y compris options déroulantes, confirmations et profil ; centré dans overlay, cible 720 px en consultation et 960 px en organisation (hauteur disponible), bornée à la fenêtre avec marge 16 px ; contrôles/options 56 px, texte 18 px, titre 24 px ; contenu défilant et Fermer accessible. | Widget Favoris → ⋯ | correctif 0.6.9 · S |
 
 **Critère transversal :** aucun contrôle natif blanc imposé sur thème sombre ; vérifier aussi Arctic Light. Les dimensions de F04.07 sont des pixels logiques et des objectifs bornés, pas une promesse de taille physique. Ne pas modifier le thème utilisateur ni les gestes lors d'un correctif visuel.
 
@@ -185,26 +185,26 @@ Les panneaux YouTube/OBS/autres outils de Comptes sont informatifs. Pas de modé
 
 **Préconditions :** compte valide et scope pour importer, réseau/API pour rafraîchir. Le stockage local reste utilisable sans réseau. Les profils sont traités par lots de 100 ; cela ne fixe pas une limite de 100 favoris. La sélection persistée n'est pas le canal actif ; seule une demande explicite acceptée déclenche un changement de lecture.
 
-### 11.2 Organisation avancée (0.6.9 en qualification)
+### 11.2 Organisation avancée (0.6.9 acceptée)
 
 Dans Studio, sélectionner le widget pour régler sa présentation ; ouvrir **Gérer les favoris Twitch** pour organiser la bibliothèque commune. Dans le widget dédié : **⋯** pour consulter les filtres et préférences ; **Éditer → ⋯** pour les mutations. Les favoris, groupes, ordre et exclusions sont globaux ; les préférences d'affichage sont propres à chaque `wid`.
 
 | ID | Fonction | Comportement attendu | État |
 |---|---|---|---|
-| F11.11 | Créer, renommer, réorganiser des groupes personnalisés | Un niveau, un groupe par chaîne, groupes vides autorisés. Non classés protégé. | Q |
-| F11.12 | Supprimer un groupe | Confirmation explicite puis transfert des favoris vers Non classés dans leur ordre relatif, sans retrait ni exclusion. | Q |
-| F11.13 | Déplacement individuel ou multiple | Sélection des lignes en édition, destination puis Déplacer ici ; transaction unique, ordre relatif conservé. | Q |
-| F11.14 | Retrait multiple | Une confirmation explicite par opération (dialogue du widget dédié), annulation sans mutation ; exclusions persistantes et lecteur inchangé. | Q |
-| F11.15 | Ajout local et import dans le widget dédié | Sans changement de canal de lecture ; mêmes services et règles d'import/exclusion que le lecteur. | Q |
-| F11.16 | Recherche chaîne/groupe et filtre de statut | Tous/direct/hors ligne/inconnu ; aucun changement de données ou du lecteur. | Q |
-| F11.17 | Tris manuel, alphabétique, audience, direct | Direct prioritaire en consultation ; ordre manuel strict en édition ; pas de réécriture implicite du stockage. | Q |
-| F11.18 | Glisser-déposer des chaînes/groupes | En édition, tri Manuel et recherche vide uniquement ; poignée ↕ ; cible ligne/en-tête (fin de groupe) ; boutons de réorganisation également disponibles. | Q |
-| F11.19 | Liste/grille adaptative et sections repliables | Rendu selon espace disponible ; avatar, nom, statut, catégorie/audience si disponibles. Pas de miniature vidéo. | Q |
-| F11.20 | Profil minimal hors ligne/inconnu | Toucher la chaîne ne lance pas un flux ; état et informations disponibles. | Q |
-| F11.21 | Préférences persistantes par widget | `favoritePrefs` : mode list/grid (list), sort manual/name/audience/live (live), search (vide, max 120), filter all/live/offline/unknown (all), collapsed (vide), fontSize (14 px, entier 12–32). | Q |
-| F11.22 | Panneau filtres/édition accessible et thémé | Voir F04.07 ; même pour widget petit ou centaines de favoris, fermer sans défilement. En-têtes et lignes s’adaptent à la police ; les boutons du bandeau restent à 40 px. | Q |
-| F11.23 | Gestion globale depuis Studio | Fenêtre dédiée ouverte explicitement, chargement local si nécessaire, sélection multiple et commandes d’organisation/import via le service unique ; aucun lecteur, collecte de profils ou chargement distant d’avatar propre à Studio. Les préférences du gestionnaire restent locales à la session. | Q |
-| F11.24 | Taille du texte par widget | 12–32 px, défaut 14, réglable depuis Studio et ⋯ ; texte secondaire, titres, hauteur des lignes et largeur des cellules de grille adaptés. Les autres instances gardent leur réglage. | Q |
+| F11.11 | Créer, renommer, réorganiser des groupes personnalisés | Un niveau, un groupe par chaîne, groupes vides autorisés. Non classés protégé. | S |
+| F11.12 | Supprimer un groupe | Confirmation explicite puis transfert des favoris vers Non classés dans leur ordre relatif, sans retrait ni exclusion. | S |
+| F11.13 | Déplacement individuel ou multiple | Sélection des lignes en édition, destination puis Déplacer ici ; transaction unique, ordre relatif conservé. | S |
+| F11.14 | Retrait multiple | Une confirmation explicite par opération (dialogue du widget dédié), annulation sans mutation ; exclusions persistantes et lecteur inchangé. | S |
+| F11.15 | Ajout local et import dans le widget dédié | Sans changement de canal de lecture ; mêmes services et règles d'import/exclusion que le lecteur. | S |
+| F11.16 | Recherche chaîne/groupe et filtre de statut | Tous/direct/hors ligne/inconnu ; aucun changement de données ou du lecteur. | S |
+| F11.17 | Tris manuel, alphabétique, audience, direct | Direct prioritaire en consultation ; ordre manuel strict en édition ; pas de réécriture implicite du stockage. | S |
+| F11.18 | Glisser-déposer des chaînes/groupes | En édition, tri Manuel et recherche vide uniquement ; poignée ↕ ; cible ligne/en-tête (fin de groupe) ; boutons de réorganisation également disponibles. | S |
+| F11.19 | Liste/grille adaptative et sections repliables | Rendu selon espace disponible ; avatar, nom, statut, catégorie/audience si disponibles. Pas de miniature vidéo. | S |
+| F11.20 | Profil minimal hors ligne/inconnu | Toucher la chaîne ne lance pas un flux ; état et informations disponibles. | S |
+| F11.21 | Préférences persistantes par widget | `favoritePrefs` : mode list/grid (list), sort manual/name/audience/live (live), search (vide, max 120), filter all/live/offline/unknown (all), collapsed (vide), fontSize (14 px, entier 12–32). | S |
+| F11.22 | Panneau filtres/édition accessible et thémé | Voir F04.07 ; même pour widget petit ou centaines de favoris, fermer sans défilement. En-têtes et lignes s’adaptent à la police ; les boutons du bandeau restent à 40 px. | S |
+| F11.23 | Gestion globale depuis Studio | Fenêtre dédiée ouverte explicitement, chargement local si nécessaire, sélection multiple et commandes d’organisation/import via le service unique ; aucun lecteur, collecte de profils ou chargement distant d’avatar propre à Studio. Les préférences du gestionnaire restent locales à la session. | S |
+| F11.24 | Taille du texte par widget | 12–32 px, défaut 14, réglable depuis Studio et ⋯ ; texte secondaire, titres, hauteur des lignes et largeur des cellules de grille adaptés. Les autres instances gardent leur réglage. | S |
 
 **Invariants :** aucune action de présentation ne modifie les groupes ou la lecture ; les mutations utilisent le verrou transactionnel existant, sans nouveau schéma ni collecteur. Le correctif UI ne modifie pas le backend. À vérifier sur deux instances, après redémarrage, au tactile et à la souris.
 
@@ -220,7 +220,7 @@ Sources : [ROADMAP](ROADMAP.md), [DEV_STATE](../DEV_STATE.md), [QA](QA.md), [REA
 | F12.04 | Sortie audio exacte `audioDeviceId` par wid ; chaîne vide = défaut, `hex:`/`text:` opaque, max 4096 caractères ; ID indisponible conservé, malformé refusé. | JSON dashboard ; IPC et Studio même mutation | S |
 | F12.05 | Volume Twitch et dernière chaîne ayant produit première image ; mute temporaire non persisté. | `audio.ini` config Qt edge-deck, groupes Favorites et TwitchPlayback | S |
 | F12.06 | Favoris : `schemaVersion:1`, groupes et favoris avec ID/login/groupId, exclusions et ordre des tableaux ; compatibilité projection historique channels/selected, verrou et migration sans perte. | `${XDG_CONFIG_HOME:-$HOME/.config}/edge-deck/favorites.json` | S |
-| F12.07 | Préférences de liste/grille, filtre, recherche, tri, replis et police par wid ; normalisation et sauvegarde sans migration. | `favoritePrefs` dans dashboard.json | Q |
+| F12.07 | Préférences de liste/grille, filtre, recherche, tri, replis et police par wid ; normalisation et sauvegarde sans migration. | `favoritePrefs` dans dashboard.json | S |
 | F12.08 | Compte et secrets Twitch séparés du dashboard. | `twitch.json`, `chat-token.json` dans config edge-deck | S |
 | F12.09 | Démarrage, choix des écrans (`EDGE_OUTPUT`, `EDGE_STUDIO_OUTPUT`), ouverture Studio, tray et IPC ; sauvegarder avant retour arrière, jamais deux versions simultanées. | `launch.sh`, `studio.sh`, `overview.sh` | S |
 
@@ -261,8 +261,8 @@ Cette matrice définit les vérifications, **pas** des résultats déjà obtenus
 ### État QA à la date du référentiel
 
 - 0.6.8 : qualification globale déclarée OK par l'utilisateur. Aucun détail chiffré Qt/smoke individuel fourni pour ce lot.
-- 0.6.9 correctif UI et Studio : dernière validation consignée, hors interface PASS (159 Python, 51 suites JavaScript, Bash/AST/JSON/149 SVG) ; lint Qt, composants/INI et smoke Quickshell SKIP dans le conteneur ; gate strict 77. Rendu, gestes et persistance réels du nouveau lot restent à qualifier. Ce document ne relance ni ne valide ces tests à lui seul.
-- La dérogation smoke de l'alpha.1 est spécifique à ce lot ; aucun PASS smoke ni dérogation 0.6.9 supposés.
+- 0.6.9 : recette R01–R10 déclarée validée globalement par l'utilisateur ; hors interface PASS (160 Python, 51 scripts JavaScript, Bash/AST/JSON/149 SVG) dans le conteneur, lint Qt, composants (75 PASS, 0 FAIL, 2 SKIP) et INI disque PASS rapportés sur le poste avant modification de VERSION. Gate 77 : smoke Quickshell SKIP ; validation cumulée et dérogation limitée au lot 1, aucun PASS nouveau runtime ou matériel inféré. Voir DEV_STATE pour la provenance.
+- Les dérogations alpha.1 et lot 1 sont expirées à leur clôture ; aucun PASS smoke ni dérogation pour les lots suivants.
 - Commandes de recette : `./scripts/test-module.sh <module>`, `./scripts/test.sh`, `python3 scripts/test-qml.py lint`, `python3 scripts/test-qml.py components`, `./scripts/test-release.sh`. Voir les préconditions dans [QA](QA.md) et [DEVELOPMENT](DEVELOPMENT.md).
 
 ## 15. Maintenance du référentiel
@@ -273,7 +273,7 @@ Chaque ajout, modification ou retrait fonctionnel doit mettre à jour ce documen
 
 ## Annexe A — Catalogue des widgets
 
-Inventaire extrait de `core/LayoutCatalog.js` du candidat 0.6.9 corrigé. Les dimensions sont en cellules de grille (20 px logiques nominalement) ; le style affiché est le style de catalogue, distinct d'un override individuel. Les métriques ne garantissent pas la disponibilité matérielle. Tous les types sont dans le socle S ; le type `twitch_favorites` est livré en 0.6.8 et enrichi en 0.6.9 (Q).
+Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimensions sont en cellules de grille (20 px logiques nominalement) ; le style affiché est le style de catalogue, distinct d'un override individuel. Les métriques ne garantissent pas la disponibilité matérielle. Tous les types sont dans le socle S ; le type `twitch_favorites` est livré en 0.6.8 et enrichi en 0.6.9 (S).
 
 **118 types au catalogue**, dont 94 métriques de monitoring.
 

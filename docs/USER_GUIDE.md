@@ -1,6 +1,6 @@
 # Guide utilisateur — EdgeDeck Studio
 
-Ce guide décrit le socle 0.6.8 et signale les fonctions du candidat 0.6.9 encore en qualification. Pour l'inventaire exhaustif et les limites, consulter [FUNCTIONALITIES](FUNCTIONALITIES.md). Les instructions historiques sont conservées dans [README_LEGACY](history/README_LEGACY.md).
+Ce guide décrit la référence 0.6.9, acceptée après recette fonctionnelle R01–R10 et dérogation QA limitée au lot 1 (voir [DEV_STATE](../DEV_STATE.md)). Pour l'inventaire exhaustif et les limites, consulter [FUNCTIONALITIES](FUNCTIONALITIES.md). Les instructions historiques sont conservées dans [README_LEGACY](history/README_LEGACY.md).
 
 ## 1. Démarrage
 
@@ -39,7 +39,7 @@ Le chat est interactif sur sa propre chaîne avec le compte connecté ; les autr
 
 Le widget **Favoris Twitch · liste** est disponible dans Studio → Pages et widgets → Twitch. Il partage ses favoris avec le lecteur historique, à conserver. Plusieurs instances du widget liste sont possibles. Un clic sur un direct confirmé utilise le lecteur existant ; consulter la liste ou importer les suivis ne lance pas un flux automatiquement.
 
-**Fonctions du candidat 0.6.9 (qualification ouverte)** :
+**Fonctions introduites en 0.6.9** :
 
 - Dans le widget, **⋯** ouvre les préférences : recherche, statut, classement manuel/alphabétique/audience/direct et affichage liste/grille. Les groupes sont repliables. Hors ligne ou statut inconnu, ouvrir le profil minimal sans démarrage de lecture.
 - **Éditer**, puis **⋯**, ouvre les commandes de groupes et de favoris : créer, renommer, réordonner, supprimer un groupe, ajouter/importer, déplacer ou retirer une sélection. Toucher une ligne en édition la sélectionne. Le glisser-déposer avec poignée ↕ exige le tri manuel sans recherche. Les boutons de réorganisation restent disponibles.

@@ -1,3 +1,9 @@
+EdgeDeck Studio — clôture 0.6.9 / lot 1 (2026-12-16)
+Base main 89379c5 ; branche de qualification 17ed730 avant versionnement. Code applicatif du correctif d3998a8 inchangé.
+Gate final dans le conteneur (VERSION 0.6.9) : hors interface PASS (160 Python, 51 JS, Bash/AST/JSON/149 SVG) ; lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qtchooser absente), smoke SKIP (quickshell/sway/swaymsg absents), code 77, aucun FAIL.
+Poste utilisateur avant versionnement : lint PASS, composants 75 PASS / 0 FAIL / 2 SKIP, INI disque PASS rapportés ; hors interface SKIP et smoke SKIP (sway/swaymsg absents), gate 77. Recette R01–R10 validée globalement par l'utilisateur sur copie compatible sans Waveform, sans SHA local ni résultats individuels supplémentaires.
+Clôture acceptée sur validations cumulées et dérogation limitée au lot 1 (« on continue » en réponse à la demande de dérogation explicite). SKIP ne devient pas PASS ; dérogation expirée à clôture, aucune validation complète 0.7.0, aucun nouveau PASS runtime/matériel/CI. Voir DEV_STATE pour la provenance, les limites et le retour arrière.
+
 EdgeDeck Studio — lot 1, acceptation fonctionnelle utilisateur (2026-12-16)
 Recette R01 à R10 acceptée globalement par l'utilisateur après lancement sur une copie de configuration compatible sans Waveform. Pas de SHA local ni de résultats individuels supplémentaires communiqués ; voir DEV_STATE. Gate 77 antérieur inchangé, aucun PASS nouveau automatisé, aucune dérogation implicite. Clôture et VERSION 0.6.9 en attente.
 

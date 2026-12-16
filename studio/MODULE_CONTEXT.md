@@ -21,3 +21,5 @@ Reprise 0.6.8 : aperçu passif du cache réel de `twitch_favorites` dans StudioC
 0.6.9 : StudioCanvasCatalog transmet les préférences du widget à l’aperçu passif, toujours sans worker, lecture ni avatar distant.
 
 Complément 0.6.9 : StudioFavoriteProperties expose les préférences par wid, dont police 12–32 px. StudioWindow héberge un gestionnaire explicitement ouvert, distinct du canvas, avec service commun, lecture interdite et sans inscription au collecteur de profils.
+
+Clôture 0.6.9 : choix de préférence via l'index transmis par activated, pas l'index courant ; limites et isolation par wid testées. Qt/INI PASS rapportés, recette R01–R10 acceptée globalement ; gate 77 (dérogation limitée au lot 1, voir DEV_STATE).

@@ -15,7 +15,7 @@ done
 
 ## Depuis GitHub
 
-Le dépôt de référence est `https://github.com/topklean/edgedeck-studio.git`. `VERSION` indique 0.6.8, dernière référence acceptée ; `main` contient le candidat 0.6.9 en qualification. Vérifier le [statut courant](../DEV_STATE.md) avant utilisation.
+Le dépôt de référence est `https://github.com/topklean/edgedeck-studio.git`. `VERSION` indique 0.6.9, référence acceptée après recette fonctionnelle et dérogation QA limitée au lot 1 (gate 77). Vérifier le [statut courant](../DEV_STATE.md) avant utilisation. Une configuration provenant de la branche Waveform nécessite une copie compatible sans le type `audio_waveform` ; conserver son original (voir [dépannage](TROUBLESHOOTING.md#dashboard-vide-après-changement-de-branche)).
 
 Première récupération, depuis le dossier parent choisi :
 

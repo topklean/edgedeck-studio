@@ -1,5 +1,24 @@
 # État de développement
 
+## Lot 1 — clôture 0.6.9 sur validations cumulées (2026-12-16)
+
+- Base : `main` `89379c50e23e3fdb8b5ca9d50a815a5aaa111f1544881b2d889d9747fd7e16b0` ; candidat PR #2 `fix/lot1-qualification-favoris` `17ed7306a0bce1d324eb7fe813507f56a42ec76ee24e08dfba35ddff83fc1d3d` (tree `60bcc1074196aa19ef2bca1c73b263743bdca9e2103731fd6b39881d53bd8091`). Têtes distantes et arbre propre vérifiés. VERSION porté à 0.6.9 pour clôture ; seuls VERSION et documents changent par rapport au candidat testé (exigences et IDs inchangés, statuts actualisés). VERSION n'est lu que par les scripts QA, pas le runtime. Les correctifs applicatifs de la PR #2 restent identiques au commit d3998a8 ; aucune nouvelle qualification runtime revendiquée après la recette, car aucun code exécutable ni ressource n'a changé.
+- Décision : après la validation globale « La recette R01 à R10 est validée », le mainteneur répond « on continue » à la demande explicite d'accepter les SKIP restants par dérogation QA limitée au lot 1. Accord de poursuivre la clôture 0.6.9 dans ces conditions, enregistré sans étendre sa portée : JavaScript non exécuté sur le poste (Node absent lors du passage précédent, détail du dernier SKIP hors interface non communiqué) mais exécuté dans le conteneur ; smoke Quickshell non exécuté faute de sway/swaymsg sur le poste et de quickshell/sway/swaymsg ici. Deux SKIP Qt rapportés, audio matériel au journal précédent ; détail du dernier passage non réaffiché, aucun PASS matériel individuel. La dérogation expire à la clôture, n'autorise aucun futur gate partiel pour un refactoring QML, ne convertit aucun SKIP en PASS.
+- Recette fonctionnelle : R01–R10 acceptée globalement par l'utilisateur, sur configuration privée compatible sans Waveform ; SHA local et résultats individuels non communiqués. Le code de qualification est identifié par la branche distante et les commits ci-dessous, pas par un SHA local inventé. Aucune migration ni modification du dashboard réel ; conserver l'original contenant `audio_waveform`.
+- Stabilisation lot 1 : baseline et dépendances établies ; harnais Qt corrigé, inspecteur des préférences par wid, libération à la destruction et fixtures Qt corrigés, régressions et contrôles disponibles réussis. Le périmètre des corrections constatées est traité. La livraison 0.7.0 (recette complète distincte) n'est pas déclarée achevée ; aucun lot 2 ni refactoring structurel commencé.
+
+| Contrôle | Poste utilisateur (avant changement de VERSION) | Conteneur, gate final VERSION 0.6.9 |
+|---|---|---|
+| Hors interface | SKIP (77), Node absent au journal précédent | PASS (0) : 160 Python, 51 scripts JS, Bash/AST/JSON/149 SVG |
+| Lint Qt 6 | PASS rapporté | SKIP : Qt 6 non confirmé |
+| Composants Qt / INI | PASS rapporté : 75 PASS, 0 FAIL, 2 SKIP ; INI disque PASS | SKIP : cible qmltestrunner qtchooser absente |
+| Smoke Quickshell | SKIP : sway/swaymsg absents | SKIP : quickshell/sway/swaymsg absents |
+| Gate strict `./scripts/test-release.sh` | SKIP (77) | SKIP (77), aucun FAIL |
+| Recette réelle R01–R10 | Acceptation globale communiquée | Non relancée |
+
+- Clôture lot 1 acceptée sur ces preuves cumulées avec dérogation limitée : **gate 77, jamais gate 0**. Pas de nouveau PASS runtime, matériel ou CI ; aucune exécution sur compte réel dans le conteneur. Statut de la branche et PR à vérifier à la publication ; pas de tag/release GitHub annoncé. PR #1 Waveform reste distincte et ouverte, tête `cb9f9896cbe1bd3fca7a3d7d26c3dbf3ab8d269be84962ce49e413a7fe7d2d8c`.
+- Reprise : prochaine intervention seulement sur demande ; avant tout refactoring QML, gate compatible 0 ou nouvelle dérogation explicite. Retour arrière Git : revert ciblé de l'intégration PR #2 (base main ci-dessus), sans réécriture ; sauvegarder dashboard, INI et favoris avant changement de version, réutiliser la configuration compatible ou restaurer une copie sauvegardée si nécessaire. Aucune migration bloquante.
+
 ## Lot 1 — recette fonctionnelle acceptée par l'utilisateur (2026-12-16)
 
 - Retour explicite : « La recette R01 à R10 est validée. » Acceptation globale des dix scénarios de recette 0.6.9 sur la branche de qualification, après rétablissement du dashboard sur la copie compatible sans Waveform. Pas de journal individuel ni de SHA local fourni ; tête distante vérifiée avant ce suivi : `e9dabdfba1c5d687a97ebb4143a55e46d212ea349c0f06a2dd559ec31f14df72`, fichiers applicatifs identiques au correctif `d3998a8faeb1c25f721470c2ff7117a84a6f247c88e16377c454690b48aba269`. Aucun résultat individuel matériel supplémentaire déduit.
@@ -94,8 +113,9 @@
 | Décision utilisateur | Périmètre et durée | Contrôle couvert et limite | État |
 |---|---|---|---|
 | 2026-12-13 : autorisation explicite de poursuivre l’alpha.1 sans Sway ni swaymsg et sans validation du smoke Quickshell, malgré le gate préalable incomplet. | v0.6.8-alpha.1 uniquement, jusqu’à sa clôture ; reprise QML sur sources de ce lot. | Smoke Quickshell : SKIP accepté, jamais PASS. Autres contrôles exigés ; code 77 conservé si gate partiel. Poursuivre les travaux réalisables ; ne pas demander d’installation supplémentaire sur le poste utilisateur. | Historique, expirée pour tout lot ultérieur ; preuves détaillées ci-dessous. |
+| 2026-12-16 : « on continue » en réponse à la demande d'acceptation explicite de la dérogation QA limitée au lot 1. | Clôture 0.6.9 / lot 1 uniquement, sources applicatives de la PR #2 inchangées depuis d3998a8 ; expire à la clôture. | Gate 77 : smoke Quickshell SKIP, JavaScript SKIP sur le poste mais PASS dans le conteneur ; Qt du poste et recette globale requis et rapportés, deux SKIP Qt non assimilés à PASS. | Dérogation appliquée pour cette clôture seulement ; aucune reconduction, voir l'entrée de clôture ci-dessus. |
 
-Aucune nouvelle dérogation individuelle n’a été communiquée pour la 0.6.9. Les acceptations globales antérieures ne sont pas des PASS individuels non documentés. Pour la suite : qualifier la 0.6.9 sur les sources applicatives actuelles, avec les recettes Studio/Deck de `docs/QA.md`, avant de clôturer ou d’engager 0.7.0.
+Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 
 ## Complément utilisateur 0.6.9 — réglages et gestion Studio (2026-12-13)
 
