@@ -1,5 +1,13 @@
 # État de développement
 
+## Lot 3 — clôture du registre M01 (2026-12-16)
+
+- Le mainteneur a explicitement accepté la dérogation pour le lot 3 sur le candidat `db63604` de la PR #3, base `main` `a5efbcf`. Seuls les documents de clôture changent après ce retour. VERSION 0.6.9 conservée.
+- Poste utilisateur, résultat communiqué sur `db63604` : lint et composants PASS, smoke SKIP, hors interface SKIP (77), Qt/Quickshell SKIP (77), gate 77. Motifs et décompte détaillé du poste non fournis. Aucun PASS individuel déduit pour l’INI ou le matériel.
+- Conteneur sur le candidat : commande du registre, ciblé Core et suite hors interface PASS (0). Les preuves précédentes couvrent 173 tests Python, 51 suites JS et les contrôles complémentaires M01. Le smoke reste sans couverture dans les deux environnements. Voir [validation](docs/VALIDATION.txt).
+- Le gate reste à 77. La dérogation couvre les SKIP résiduels pour cette seule intégration et expire à la clôture. Aucun changement de QML, de données utilisateur ou de Waveform. Lot 4 non engagé. Un refactoring QML exige un gate préalable compatible 0 ou une nouvelle dérogation explicite applicable.
+- Retour arrière par revert du commit de fusion de la PR #3 en conservant le premier parent, sans migration.
+
 ## Lot 3 — qualification du registre M01 (2026-12-16)
 
 - PR #3, branche `feature/lot3-registre`, candidat `46ad21e7329fa541cb64cc9cc6a1a1a8335adf16d0100b3585e5d5461f3da696`. Arbre local identique au distant. Base main a5efbcf, VERSION 0.6.9. Seules les preuves documentaires sont ajoutées après qualification.
@@ -145,6 +153,7 @@
 |---|---|---|---|
 | 2026-12-13 : autorisation explicite de poursuivre l’alpha.1 sans Sway ni swaymsg et sans validation du smoke Quickshell, malgré le gate préalable incomplet. | v0.6.8-alpha.1 uniquement, jusqu’à sa clôture ; reprise QML sur sources de ce lot. | Smoke Quickshell : SKIP accepté, jamais PASS. Autres contrôles exigés ; code 77 conservé si gate partiel. Poursuivre les travaux réalisables ; ne pas demander d’installation supplémentaire sur le poste utilisateur. | Historique, expirée pour tout lot ultérieur ; preuves détaillées ci-dessous. |
 | 2026-12-16 : « on continue » en réponse à la demande d'acceptation explicite de la dérogation QA limitée au lot 1. | Clôture 0.6.9 / lot 1 uniquement, sources applicatives de la PR #2 inchangées depuis d3998a8 ; expire à la clôture. | Gate 77 : smoke Quickshell SKIP, JavaScript SKIP sur le poste mais PASS dans le conteneur ; Qt du poste et recette globale requis et rapportés, deux SKIP Qt non assimilés à PASS. | Dérogation appliquée pour cette clôture seulement ; aucune reconduction, voir l'entrée de clôture ci-dessus. |
+| 2026-12-16 : « Dérogation acceptée pour le lot 3 » | Clôture de la PR #3 uniquement, candidat db63604 et suivi documentaire. | Gate 77 accepté sur preuves croisées, smoke non exécuté, hors interface SKIP sur poste et Qt SKIP dans le conteneur. | Expirée à la clôture, sans effet sur le lot 4. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 

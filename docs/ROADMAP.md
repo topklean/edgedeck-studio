@@ -53,7 +53,7 @@ Statut : clos sur le seul périmètre documentaire — [architecture cible](ARCH
 
 ## Lot 3 — Créer le système d'extensions
 Manifeste, registre déterministe, validation IDs, chemins et dépendances. Sortie : tests de découverte et rejet.
-Statut : [registre hors ligne API 1](../plugins/README.md) implémenté et testé sur branche, intégration en attente. Gate 77 sans dérogation, voir [DEV_STATE](../DEV_STATE.md). Aucun raccordement QML.
+Statut : [registre hors ligne API 1](../plugins/README.md) clos sur preuves croisées. Gate 77 accepté par dérogation limitée à la clôture du lot 3 et désormais expirée, voir [DEV_STATE](../DEV_STATE.md). Aucun raccordement QML.
 
 ## Lot 4 — Découpler les widgets du Core
 Hôte générique et contexte minimal ; adapter sans casser l'historique. Sortie : ajout sans modification de shell.qml.
