@@ -8,7 +8,7 @@
 
 **Linux · Wayland · Quickshell · Qt 6 / QML · Python · PipeWire**
 
-> Development status: 0.6.8 is the last accepted baseline; the current 0.6.9 candidate is undergoing runtime qualification. This is not a stable 0.6.9 release. See [development status](DEV_STATE.md).
+> Development status: 0.6.9 is the accepted baseline after functional acceptance (R01–R10) and a limited QA exception for lot 1. The strict gate remains partial (77); the Quickshell smoke test was not run. See [development status](DEV_STATE.md).
 
 ![System monitoring dashboard (CPU, GPU, memory, network, storage)](docs/images/screenshots/dashboard.webp)
 
@@ -24,11 +24,11 @@
 | Media | Control external MPRIS players and play local video. |
 | Appearance | Eight dashboard themes, independent Studio palette, customizable controls and Studio zoom. |
 
-**New in the 0.6.9 candidate:** organize Twitch favorites into groups, search, sort, filter, switch list/grid, multi-select and reorder. Adjust font size (12–32 px) and presentation per widget in Studio, or open the shared favorites manager directly there. Runtime qualification remains open.
+**New in 0.6.9:** organize Twitch favorites into groups, search, sort, filter, switch list/grid, multi-select and reorder. Adjust font size (12–32 px) and presentation per widget in Studio, or open the shared favorites manager directly there.
 
 ## Visual preview
 
-Real screenshots supplied by the maintainer: Nord dashboard theme and Studio Minimal. The 0.6.9 candidate is still undergoing qualification.
+Real screenshots supplied by the maintainer: Nord dashboard theme and Studio Minimal. Captured during 0.6.9 development.
 
 ### Deck — navigation and widgets
 

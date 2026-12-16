@@ -1,3 +1,18 @@
+EdgeDeck Studio — clôture 0.6.9 / lot 1 (2026-12-16)
+Base main 89379c5 ; branche de qualification 17ed730 avant versionnement. Code applicatif du correctif d3998a8 inchangé.
+Gate final dans le conteneur (VERSION 0.6.9) : hors interface PASS (160 Python, 51 JS, Bash/AST/JSON/149 SVG) ; lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qtchooser absente), smoke SKIP (quickshell/sway/swaymsg absents), code 77, aucun FAIL.
+Poste utilisateur avant versionnement : lint PASS, composants 75 PASS / 0 FAIL / 2 SKIP, INI disque PASS rapportés ; hors interface SKIP et smoke SKIP (sway/swaymsg absents), gate 77. Recette R01–R10 validée globalement par l'utilisateur sur copie compatible sans Waveform, sans SHA local ni résultats individuels supplémentaires.
+Clôture acceptée sur validations cumulées et dérogation limitée au lot 1 (« on continue » en réponse à la demande de dérogation explicite). SKIP ne devient pas PASS ; dérogation expirée à clôture, aucune validation complète 0.7.0, aucun nouveau PASS runtime/matériel/CI. Voir DEV_STATE pour la provenance, les limites et le retour arrière.
+
+EdgeDeck Studio — lot 1, acceptation fonctionnelle utilisateur (2026-12-16)
+Recette R01 à R10 acceptée globalement par l'utilisateur après lancement sur une copie de configuration compatible sans Waveform. Pas de SHA local ni de résultats individuels supplémentaires communiqués ; voir DEV_STATE. Gate 77 antérieur inchangé, aucun PASS nouveau automatisé, aucune dérogation implicite. Clôture et VERSION 0.6.9 en attente.
+
+EdgeDeck Studio — lot 1, revalidation utilisateur après correctif (2026-12-16)
+Branche utilisateur affichée fix/lot1-qualification-favoris (tête distante d3998a8 ; SHA local non affiché). Gate rapporté : lint PASS, composants 75 PASS / 0 FAIL / 2 SKIP (2152 ms), Studio INI PASS sur disque ; smoke SKIP (sway/swaymsg absents), hors interface SKIP 77 (détail non fourni ; Node absent au test précédent). Gate global SKIP 77, aucun FAIL rapporté. Hors interface PASS déjà établi dans le conteneur sur le correctif. Recette réelle et gate complet restent ouverts, aucune dérogation nouvelle. VERSION 0.6.8. Voir DEV_STATE pour la provenance.
+
+EdgeDeck Studio — lot 1, correction ciblée après retour Qt (2026-12-16)
+Journal utilisateur (VERSION 0.6.8, SHA non affiché) : Python 3.14.10, 160 PASS ; JS SKIP (Node absent), Bash/AST/JSON/SVG PASS ; lint Qt 6.12.1 PASS avec warnings ; composants 74 PASS / 1 FAIL (StudioFavoritePropertiesRuntime) / 2 SKIP audio ; test INI QML PASS mais vérification disque du lanceur non atteinte ; smoke SKIP (sway/swaymsg absents), gate FAIL (1). Correctif restreint sur base 89379c5 : simulation d'activation, ciblés Twitch/Studio/Design et suite hors interface PASS (160 Python, 51 JS, Bash/AST/JSON/149 SVG). Gate 77 (Qt, INI et smoke SKIP dans le conteneur) : aucune nouvelle réussite runtime revendiquée. Revalidation sur branche fix/lot1-qualification-favoris nécessaire. VERSION 0.6.8.
+
 EdgeDeck Studio — lot 1, baseline et correction du harnais QA (2026-12-16)
 Base 9405d11 : suite hors interface PASS (159 Python, 51 JS, Bash, AST/JSON/149 SVG), gate FAIL (1) car qtchooser ne trouve pas son qmltestrunner ; lint et smoke SKIP. Après correction ciblée QA : 18 tests de harnais, ciblés Twitch/Studio/Design et suite hors interface PASS (160 Python, 51 JS, Bash, AST/JSON/149 SVG). Gate 77 : lint, composants/INI et smoke SKIP (outils indisponibles). Aucun test Qt réel, nouvelle qualification applicative ou CI PASS. VERSION 0.6.8, candidat 0.6.9 toujours en qualification. Voir DEV_STATE pour la provenance, la reprise et les limites. Résultats applicatifs antérieurs conservés ci-dessous.
 

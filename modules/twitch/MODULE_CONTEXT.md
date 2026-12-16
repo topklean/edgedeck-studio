@@ -32,8 +32,10 @@ Le compte existant expose `follows` ; compléter les autorisations dans Studio, 
 `widgets/TwitchFavoritesWidget.qml` consomme le service unique et enregistre uniquement les listes actives ; aperçu Studio sans enregistrement ni chargement d'images. Le shell dirige les clics directs vers le `FavoritesPage` historique par `updateState("select", channel)`, sans second lecteur. Le worker profils enrichit la réponse existante de category/viewers. Aucun groupe ou tri configurable ajouté. Qt/recette réelle restant à qualifier.
 
 
-0.6.9 : la projection native inclut groupes et lignes, en plus de channels/selected. Le service unique applique les opérations d’organisation JSON, sans nouveau worker. FavoriteView.js calcule les sections/tri/filtre sans mutation. Le widget dédié émet ses préférences locales, gère sélection et confirmation, profil minimal et drag manuel. Le lecteur historique n’est pas modifié. Runtime restant à qualifier.
+0.6.9 : la projection native inclut groupes et lignes, en plus de channels/selected. Le service unique applique les opérations d’organisation JSON, sans nouveau worker. FavoriteView.js calcule les sections/tri/filtre sans mutation. Le widget dédié émet ses préférences locales, gère sélection et confirmation, profil minimal et drag manuel. Le lecteur historique n’est pas modifié.
 
-Correctif visuel 0.6.9 : `TwitchFavoritesWidget` réutilise DeckButton et EdgeButtonFace pour les contrôles, thème effectif et overlay de la fenêtre pour les réglages (560 px max, 48 px champs/options). Pas de changement de logique métier. Tests statiques PASS ; nouveau cas Qt et rendu réel à qualifier.
+Correctif visuel 0.6.9 : `TwitchFavoritesWidget` réutilise DeckButton et EdgeButtonFace pour les contrôles, thème effectif et overlay de la fenêtre pour les réglages (560 px max, 48 px champs/options). Pas de changement de logique métier. Tests statiques PASS ; suite composants Qt et recette globale acceptées ultérieurement (voir DEV_STATE).
 
 Complément 0.6.9 : gestion explicite depuis Studio avec le widget en managementMode, chargement local si nécessaire et commandes transactionnelles existantes. Aucun client actif de profils ajouté, aucune lecture, aperçu canvas passif.
+
+Clôture 0.6.9 : correctifs ciblés de libération des clients/demandeurs à la destruction ; recette R01–R10 acceptée globalement, gate 77 (dérogation limitée au lot 1). Aucun contrat, collecteur, lecteur ni stockage changé par la clôture.

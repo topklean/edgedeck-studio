@@ -1,5 +1,11 @@
 # Dépannage
 
+## Dashboard vide après changement de branche
+
+Un `dashboard.json` de schéma 1 peut être lisible mais contenir un widget absent du catalogue courant (par exemple `audio_waveform`, uniquement sur la branche Waveform). Dans ce cas, le validateur rejette le layout, affiche une page vide et suspend la sauvegarde. Ne pas cliquer sur Réinitialiser, ne pas recréer les widgets et ne pas remplacer l'original par un ancien backup sans diagnostic.
+
+Arrêter EdgeDeck. Lire le JSON pour vérifier les types et le nombre de pages/widgets, en particulier le type `audio_waveform`. Pour la seule recette 0.6.9 hors Waveform, préparer un dossier privé neuf : copier le JSON en écartant uniquement les entrées `widgets` de type `audio_waveform`, copier `studio.ini` voisin, puis lancer `EDGE_STUDIO_CONFIG=/chemin/absolu/vers/copie EDGE_STUDIO_OPEN=1 ./launch.sh`. Conserver l'original et les réglages Waveform ; ne pas filtrer d'autres types automatiquement. Si le layout reste vide, arrêter et diagnostiquer la validation. Le dossier de recette n'isole pas `favorites.json` ni `audio.ini` legacy : sauvegarder ces fichiers avant toute mutation de recette, sans copier ni partager les secrets. Voir [configuration](CONFIGURATION.md) et [recette](QA.md).
+
 ## v0.6.3.0 · Prototype Twitch faible latence
 
 Dans les statistiques vidéo, vérifier « Transport ». Streamlink · 2 segments indique le relais. HLS direct · repli indique un échec du relais. Le débit vers Qt mesure les octets transmis localement sur des intervalles d’au moins deux secondes. Il ne mesure pas la capacité réseau. Les journaux de chronométrage indiquent transport=streamlink, fallback ou direct.

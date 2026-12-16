@@ -8,7 +8,7 @@
 
 **Linux · Wayland · Quickshell · Qt 6 / QML · Python · PipeWire**
 
-> État du développement : 0.6.8 est la dernière référence acceptée ; le candidat 0.6.9 est en qualification runtime. Il ne s'agit pas d'une release 0.6.9 stable. Voir [l'état du développement](DEV_STATE.md).
+> État du développement : 0.6.9 est la référence acceptée après la recette R01–R10 et une dérogation QA limitée au lot 1. Le gate strict reste partiel (77) ; le smoke Quickshell n'a pas été exécuté. Voir [l'état du développement](DEV_STATE.md).
 
 ![Dashboard de monitoring (CPU, GPU, mémoire, réseau, stockage)](docs/images/screenshots/dashboard.webp)
 
@@ -24,11 +24,11 @@
 | Multimédia | Contrôler les lecteurs externes MPRIS et lire les vidéos locales. |
 | Apparence | Huit thèmes du dashboard, palette Studio indépendante, commandes personnalisables et zoom de Studio. |
 
-**Nouveautés du candidat 0.6.9 :** organiser les favoris Twitch par groupes, rechercher, trier, filtrer, basculer liste/grille, sélectionner plusieurs chaînes et les réordonner. Régler la police (12–32 px) et la présentation de chaque widget dans Studio ou ouvrir directement le gestionnaire commun. Qualification runtime restante.
+**Nouveautés de la 0.6.9 :** organiser les favoris Twitch par groupes, rechercher, trier, filtrer, basculer liste/grille, sélectionner plusieurs chaînes et les réordonner. Régler la police (12–32 px) et la présentation de chaque widget dans Studio ou ouvrir directement le gestionnaire commun.
 
 ## Aperçu visuel
 
-Captures réelles fournies par le mainteneur : dashboard Nord, Studio Minimal. Le candidat 0.6.9 reste en qualification.
+Captures réelles fournies par le mainteneur : dashboard Nord, Studio Minimal. Captures réalisées pendant le développement de la 0.6.9.
 
 ### Deck — navigation et widgets
 

@@ -34,6 +34,7 @@ Item {
             state.stateExited(0)
         }
         function test_shared_state_and_playback() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             const base = decodeURIComponent(String(Core.StandardPaths.writableLocation(Core.StandardPaths.HomeLocation)).replace(/^file:\/\//, ""))
             verify(/\/edge-qml-[^/]+\/home$/.test(base), "Use scripts/test-qml.py components")
             const state = createTemporaryObject(stateComponent, scene)
@@ -103,6 +104,8 @@ Item {
             a.activePage = false
             compare(state.activeClients.length, 0)
             verify(!state.profileTimer.running)
+            a.destroy()
+            wait(0)
         }
     }
 }

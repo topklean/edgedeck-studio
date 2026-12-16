@@ -50,7 +50,7 @@ QtObject {
         sharedState.ensureLoaded()
         Qt.callLater(resumeFavorite)
     }
-    Component.onDestruction: if (initialized && sharedState) sharedState.detach(controller)
+    Component.onDestruction: if (initialized && sharedState && typeof sharedState.detach === "function") sharedState.detach(controller)
     onActivePageChanged: {
         if (!activePage) cancelResume()
         if (initialized) sharedState.setActive(controller, activePage)

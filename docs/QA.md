@@ -1,4 +1,6 @@
-# Recette actuelle — développement v0.6.9
+# Recette — référence v0.6.9
+
+Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot 1 clos sur validations cumulées et dérogation QA limitée (gate 77, smoke non exécuté). Les scénarios ci-dessous restent les références de non-régression, pas des PASS individuels. Voir [DEV_STATE](../DEV_STATE.md).
 
 ## Règles de qualification permanentes
 
@@ -36,13 +38,13 @@ Pour toute surface modifiée, appliquer les exigences du [Design System](DESIGN_
 ## 0.6.9 — réglages et organisation depuis Studio
 
 - Dans Pages et widgets, sélectionner une liste Favoris Twitch ; dans l’inspecteur, modifier la taille du texte (12, 14, 32 px), mode, tri, statut et recherche. Vérifier l’aperçu passif et le Deck, y compris les lignes et la grille à grande police. Entrée/Tab valide la recherche ; Échap annule. Changer de widget au milieu d’une saisie : aucun report vers une autre instance.
-- Avec deux widgets, vérifier que les préférences sont indépendantes, persistées après redémarrage, et que les changements effectués sur le Deck se reflètent dans l’inspecteur. Déplier tous les groupes et effacer la recherche depuis Studio.
+- Avec deux widgets, vérifier que les préférences sont indépendantes, persistées après redémarrage, et que les changements effectués sur le Deck se reflètent dans l’inspecteur. Déplier tous les groupes et effacer la recherche depuis Studio. Le test Qt `StudioFavoritePropertiesRuntime` contrôle le choix Audience même si l’index courant est encore Manuel, les indices invalides sans écriture et le changement de widget.
 - Dans Pages et widgets → Gérer les favoris Twitch (également accessible depuis l’inspecteur), ouvrir la fenêtre sans widget actif. Vérifier chargement local si nécessaire, aucun lancement de lecture ou collecteur de profils par la fenêtre, thème Studio, fermeture, sélection et opérations via Organiser / importer : créer/renommer/réordonner/supprimer des groupes, ajout/import, déplacement et retrait confirmés. Vérifier la répercussion sur les listes du Deck, sans couper le lecteur. Les réglages de cette fenêtre ne modifient pas les préférences d’un widget.
-- Tester petit et grand écran, thème sombre/clair, souris et tactile. La fenêtre d’organisation vise 960 px et toute la hauteur disponible moins les marges ; le bouton Fermer reste hors du scroll. Exécuter `TwitchFavoritesWidgetRuntime` et `StudioFavoritePropertiesRuntime` via le script composants.
+- Tester petit et grand écran, thème sombre/clair, souris et tactile. La fenêtre d’organisation vise 960 px et toute la hauteur disponible moins les marges ; le bouton Fermer reste hors du scroll. Exécuter `TwitchFavoritesWidgetRuntime` et `StudioFavoritePropertiesRuntime` via le script composants. Vérifier également la destruction des clients et du gestionnaire pendant une opération : désinscription et demandeur libérés sans TypeError ; aucune collecte additionnelle.
 
 ## v0.6.9 — organisation des favoris
 
-1. Sur une copie des réglages, lancer `python3 scripts/test-qml.py lint`, `python3 scripts/test-qml.py components`, puis `./scripts/test-release.sh`. Relever les statuts sans assimiler SKIP à PASS.
+1. Sur une copie des réglages, lancer `python3 scripts/test-qml.py lint`, `python3 scripts/test-qml.py components`, puis `./scripts/test-release.sh`. Relever les statuts sans assimiler SKIP à PASS. Si la configuration provient de la branche Waveform, utiliser une copie privée compatible excluant uniquement `audio_waveform` (voir [dépannage](TROUBLESHOOTING.md#dashboard-vide-après-changement-de-branche)), préserver l’original, puis sauvegarder les favoris et audio legacy avant toute mutation.
 2. Dans deux widgets dédiés, Éditer → ⋯ : créer deux groupes dont un vide, renommer puis réorganiser. Non classés ne peut pas être supprimé. Sélectionner plusieurs chaînes et les déplacer vers un groupe. Supprimer ce groupe : mêmes favoris dans Non classés, ordre relatif conservé, aucune exclusion.
 3. Dans ⋯, sélectionner tri Manuel et vider la recherche ; en édition, faire glisser les poignées ↕ de chaînes ou groupes vers une ligne ou un en-tête (déplacement en fin du groupe). Tester souris et tactile. En recherche ou tri non manuel, aucun drag. Vérifier ordre strict en édition, directs prioritaires en consultation.
 4. Tester recherche chaîne/groupe, filtre direct/hors ligne/inconnu, tris, liste/grille et repli. Dans une deuxième instance, modifier les préférences indépendamment et vérifier leur restauration après redémarrage, sans impact sur l’organisation globale.

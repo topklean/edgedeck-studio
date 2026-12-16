@@ -81,7 +81,7 @@ Rectangle {
     }
     Component.onCompleted: { initialized = true; if (managementMode && activePage) editing = true; syncActive() }
     onCollectChanged: syncActive()
-    Component.onDestruction: if ((registered || managementMode) && favorites) favorites.detach(root)
+    Component.onDestruction: if ((registered || managementMode) && favorites && typeof favorites.detach === "function") favorites.detach(root)
     function shade(original, role) { return Tokens.shade(theme, original, role) }
     function profileAvatar(channel) { return preview || managementMode ? "" : favorites.profileAvatar(channel) }
     function profileOffline(channel) { return favorites.profileOffline(channel) }
