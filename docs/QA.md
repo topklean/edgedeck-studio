@@ -295,3 +295,7 @@ Retour arrière : arrêter EdgeDeck puis relancer v0.5.17.1 (même JSON schéma 
 4. Retirer un favori suivi, réimporter : il reste exclu, y compris après redémarrage. Le rajouter manuellement puis réimporter : une seule entrée. Vérifier le lecteur actif inchangé à la suppression. Aucun désabonnement Twitch.
 5. Simuler une erreur réseau sur une copie de configuration, vérifier absence de modification partielle, message d’erreur et reprise manuelle. Tests Python couvrent aussi erreurs de page ultérieure, conflit, jeton inadéquat et erreur d’écriture.
 6. Consigner les résultats et clôturer uniquement après qualification requise ou dérogation explicite applicable.
+
+## Lot 3 — découverte M01
+
+Exécuter `python3 core/plugin_registry.py` puis `./scripts/test-module.sh core`. Sur le dépôt sans extension, attendre le code 0 et les deux collections vides. Les [cas isolés](../tests/test_plugin_registry.py) vérifient les manifestes, collisions natives et croisées, chemins, dépendances, permutations et codes 0/1/2. Vérifier la parité des kinds avec le catalogue JS si sa structure change. Voir [contrat API 1](../plugins/README.md). Le gate global reste distinct.

@@ -1,3 +1,18 @@
+Lot 3 — clôture du registre M01 (2026-12-16), PR #3, candidat db63604
+Poste utilisateur : hors interface SKIP (77), lint PASS, composants PASS, smoke SKIP, Qt/Quickshell SKIP (77), gate 77. Pas de motif détaillé ni de compte individuel communiqué.
+Conteneur : CLI, Core et suite hors interface PASS. Les résultats du gate antérieur figurent ci-dessous. Le smoke reste non exécuté.
+Dérogation explicite limitée au gate 77 de cette clôture sur preuves croisées. Expiration immédiate à la clôture. Aucun nouveau PASS runtime déduit.
+
+Lot 3 — qualification PR #3, candidat 46ad21e (2026-12-16)
+Conteneur, HOME/XDG isolés. CLI et core PASS (0). Vérifications complémentaires M01 PASS (voir DEV_STATE).
+./scripts/test-release.sh : 77. Hors interface PASS (0), 173 Python, 51 suites JS, Bash, AST, JSON et 149 SVG.
+Lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents).
+Aucun FAIL. Aucun nouveau PASS runtime, matériel ou CI. Dérogation du lot 1 expirée.
+
+Lot 3 — registre hors ligne API 1, branche feature/lot3-registre sur a5efbcf (2026-12-16)
+VERSION 0.6.9 inchangée. CLI du dépôt et ciblé core PASS (13 tests registre). Suite hors interface PASS, 173 Python, 51 JS, Bash/AST/JSON/149 SVG.
+Gate test-release.sh 77. Lint Qt 6 non confirmé, cible qmltestrunner absente, smoke sans quickshell/sway/swaymsg. Trois SKIP, aucune dérogation. Voir DEV_STATE pour la portée et la reprise.
+
 EdgeDeck Studio — clôture 0.6.9 / lot 1 (2026-12-16)
 Base main 89379c5 ; branche de qualification 17ed730 avant versionnement. Code applicatif du correctif d3998a8 inchangé.
 Gate final dans le conteneur (VERSION 0.6.9) : hors interface PASS (160 Python, 51 JS, Bash/AST/JSON/149 SVG) ; lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qtchooser absente), smoke SKIP (quickshell/sway/swaymsg absents), code 77, aucun FAIL.

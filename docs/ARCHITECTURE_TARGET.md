@@ -1,5 +1,7 @@
 # Architecture cible — modularisation progressive
 
+**Actualisation lot 3.** Le [registre hors ligne](../plugins/README.md) implémente la découverte M01. Le cadrage ci-dessous décrit la base du lot 2.
+
 Lot 2, 16 décembre 2026. Décisions de conception fondées sur `main` 0.6.9 (`722bcdb`). Ce document définit la cible et analyse les écarts ; **aucune des nouvelles interfaces n'est implémentée ni qualifiée par ce lot**. Le [contrat des frontières modulaires](contracts/modular-boundaries.md) fixe les obligations et les critères de vérification. Pour le comportement livré, les [contrats existants](contracts/INDEX.md), le code et [FUNCTIONALITIES](FUNCTIONALITIES.md) restent applicables. Le calendrier demeure celui de la [roadmap](ROADMAP.md).
 
 ## Objectif et limites
@@ -96,4 +98,4 @@ Les [critères de validation M01–M06](contracts/modular-boundaries.md#validati
 
 ## Reprise
 
-Lire [AGENTS](../AGENTS.md), [DEV_STATE](../DEV_STATE.md) et le lot dans [ROADMAP](ROADMAP.md). Le lot 3, non engagé, utilisera seulement M01 et les invariants de compatibilité pour définir et tester la découverte et le rejet ; il ne rendra pas les hôtes génériques ni la persistance extensible. Les autres critères sont des conditions pour leurs lots, pas des tâches autorisées maintenant. Indiquer le lot demandé, vérifier la tête distante, analyser les dépendances, réaliser uniquement le périmètre autorisé, tester, documenter et publier selon [RELEASE](RELEASE.md). Une nouvelle conversation par lot est recommandée ; Git seul fait foi.
+Lire [AGENTS](../AGENTS.md), [DEV_STATE](../DEV_STATE.md) et le lot dans [ROADMAP](ROADMAP.md). Le [registre du lot 3](../plugins/README.md) couvre la découverte et le rejet M01. Hôtes et persistance restent inchangés. Les autres critères sont des conditions pour leurs lots, pas des tâches autorisées maintenant. Indiquer le lot demandé, vérifier la tête distante, analyser les dépendances, réaliser uniquement le périmètre autorisé, tester, documenter et publier selon [RELEASE](RELEASE.md). Une nouvelle conversation par lot est recommandée ; Git seul fait foi.
