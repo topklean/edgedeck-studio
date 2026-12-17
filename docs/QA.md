@@ -4,6 +4,14 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 5 — M03 à rejouer après clôture sous dérogation
+
+1. Relever SHA, état Git, VERSION, versions Qt et Quickshell. Sur copie privée compatible, exécuter `./scripts/test-module.sh studio`, `./scripts/test-module.sh design` puis `./scripts/test-release.sh`. Conserver les codes, détails de StudioTabs, StudioSelectionFocus et INI disque, warnings, SKIP et smoke.
+2. Sans extension, ouvrir, masquer, rouvrir Studio. Vérifier les quatre panneaux natifs dans le même ordre, la conservation de leur état, le retour en haut au changement et le défilement local. Tester Entrée, Tab, Échap, clic répété sur Pages, Suppr sur sélection puis annuler, gestionnaire de favoris et fin de prévisualisation à la sortie.
+3. Dans une copie de test distincte, copier le seul dossier `tests/fixtures/plugins/panel` sous `plugins/` puis relancer. Vérifier `python3 core/plugin_registry.py`, puis le cinquième onglet Exemple et son texte « Exemple M03 · sample ». Aucun changement de StudioWindow. Contrôler le premier chargement, l’inactivité au masquage et la conservation de la page avec le test Qt StudioTabs. Relancer sans la fixture et vérifier le retour aux quatre natifs.
+4. À 900 × 600 et en grande fenêtre, parcourir au clavier, à la souris et au tactile à 75, 100, 125, 150 et 200 %. Contrôler le débordement horizontal, le focus, les contrastes Studio Minimal, Nord et Arctic Light, la molette, les popups et le zoom unique. Vérifier le suivi du thème et la persistance INI après relance.
+5. Contrôler sur copie isolée sans compte réel que le simple aperçu ne démarre ni lecteur, ni collecte, ni commande, ni écriture. Vérifier la continuité d’une lecture existante si disponible. Distinguer validation automatique, recette et matériel dans le relevé.
+
 ## Lot 4 — complément M02 à exécuter
 
 Sur la branche, lancer `./scripts/test-release.sh`, relever les trois phases Qt et vérifier que ContributionHost est exécuté. Vérifier deux wid, copie des métriques, refus des intentions périmées, aperçu passif et retrait du registre. Sur Deck, rejouer F03/F06/F09 avec déplacement, swipe, Overview, retour de page et ouverture du tiroir. Contrôler gestes et focus, dimensions et thème, lecture Twitch continue, pause vidéo locale et absence de lecteur doublé. Ne jamais enregistrer le kind de test dans le dashboard.

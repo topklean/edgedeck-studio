@@ -7,7 +7,7 @@ Configuration, fenêtre et aperçus.
 StudioWindow.qml, StudioHeader.qml, StudioZoomController.qml, StudioPalette.js. Rechercher les symboles dans les sources si nécessaire.
 
 ## Invariants
-Palette indépendante par défaut ; aperçus store.theme passifs ; quatre onglets, scroll local, zoom 75–200 %, focus et édition clavier.
+Palette indépendante par défaut ; aperçus store.theme passifs ; quatre onglets natifs, scroll local, zoom 75–200 %, focus et édition clavier.
 
 ## Contrat détaillé
 [Référence v0.6.6](../docs/history/v0.6.6/studio/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
@@ -25,3 +25,9 @@ Complément 0.6.9 : StudioFavoriteProperties expose les préférences par wid, d
 Clôture 0.6.9 : choix de préférence via l'index transmis par activated, pas l'index courant ; limites et isolation par wid testées. Qt/INI PASS rapportés, recette R01–R10 acceptée globalement ; gate 77 (dérogation limitée au lot 1, voir DEV_STATE).
 
 Lot 2 (conception uniquement) : [frontière Studio et aperçus](../docs/contracts/modular-boundaries.md#m03--core--studio--contributions). Quatre onglets et cycle actuels préservés ; contexte borné, onglets par ID et contributions d’inspecteur restent à qualifier dans les lots dédiés.
+
+## Lot 5 — M03 sous dérogation limitée
+
+StudioWindow lance une fois le validateur M01 à la première ouverture. StudioTabs.js ordonne les déclarations acceptées. StudioHeader expose currentId, garde currentIndex pour compatibilité et défile horizontalement en cas de débordement. Les panneaux natifs restent instanciés. Le changement d’ID remet le viewport à zéro. Le retour sur Pages restaure le focus de sélection.
+
+StudioTabHost charge la vue au premier accès visible et la conserve pendant la vie de la fenêtre. La page reçoit uniquement le [contexte Studio](../plugins/README.md). Aucun changement de l’inspecteur, des aperçus ou du store. Voir [recette M03](../docs/QA.md).

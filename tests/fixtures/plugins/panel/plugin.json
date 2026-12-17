@@ -1,0 +1,6 @@
+{
+  "id": "panel", "name": "Panel", "apiVersion": 1, "version": "1.0.0",
+  "studioTabs": [
+    {"id": "sample", "title": "Exemple", "view": "Page.qml", "order": 10}
+  ]
+}

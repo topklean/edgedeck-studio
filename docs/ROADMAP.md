@@ -61,7 +61,7 @@ Statut : clos sous dérogation limitée, hôte M02 par injection en mémoire. Ga
 
 ## Lot 5 — Découpler Studio GUI
 Onglets par ID, hôte générique, chargement à la demande des nouvelles contributions ; préserver focus, zoom et cycle historique. Sortie : ajout sans modifier StudioWindow.qml.
-Statut : à engager.
+Statut : clos sous dérogation limitée du mainteneur, gate 77 et recette M03 non confirmée. Voir [recette M03](QA.md) et [état du lot](../DEV_STATE.md).
 
 ## Lot 6 — Généraliser les paramètres
 Persistance additive par instance, validation locale, conservation des données inconnues. Sortie : round-trip et non-régression schéma 1.
