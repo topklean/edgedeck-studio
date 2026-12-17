@@ -1,3 +1,10 @@
+Lot 6 — préparation M04 hors QML, feature/lot6-parametres sur b292eb0 (2026-12-17)
+Conteneur non root, HOME/XDG et temporaires privés. VERSION 0.6.9.
+Gate préalable ./scripts/test-release.sh 77, hors interface PASS (173 Python, 53 suites JavaScript).
+./scripts/test-module.sh core PASS (0). Test JS des fonctions Layout, fixture schéma 1, deux instances, refus et données opaques, écriture et restauration sur disque temporaire via Node.
+Gate après préparation 77, hors interface PASS (173 Python, 54 suites JavaScript, Bash, AST/JSON, 149 SVG).
+Deux gates sans FAIL. Lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents). Aucun test réel de FileView, aucune recette runtime. Dérogation précédente expirée.
+
 Lot 5 — clôture PR #5 sur candidat 90b881b (2026-12-17)
 Poste mainteneur, SHA local non communiqué. Lint et composants PASS, Studio INI PASS avec écriture disque. Smoke SKIP sans sway et swaymsg. Hors interface SKIP (77), motif non communiqué. Qt/Quickshell SKIP (77), gate partiel. Résultats individuels StudioTabs et focus non communiqués.
 Conteneur sur candidat, voir ci-dessous. Dérogation explicite du mainteneur pour les SKIP restants et la recette M03 non confirmée. Aucune nouvelle validation runtime sur le suivi documentaire.

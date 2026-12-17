@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 6 — préparation des paramètres M04 (2026-12-17)
+
+- Ajout des fonctions JavaScript de conservation et de validation par instance et de la recette sur copie. Pas encore de raccordement au store.
+
 ## Lot 5 — Studio M03 sous dérogation limitée (2026-12-17)
 
 - Sélection par ID. Les quatre panneaux natifs restent montés. Studio lit M01 à la première ouverture et charge chaque nouvelle page à sa première visite. Aucun changement de VERSION ou de données.

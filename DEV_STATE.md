@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 6 — préparation M04 hors QML (2026-12-17)
+
+- Branche `feature/lot6-parametres` sur main `b292eb0c20308aaa5442f003dfa96bce566ee99e0b6a20db70863d2b378687eb`, arbre vérifié `252c50c7694fd5d0c7dae90b7042cac0df1d87b4a37c8708e06497cb8c279fde`. Dernière référence acceptée 0.6.9 conservée.
+- [Façade Layout](core/Layout.js), conservation des champs opaques par identité, réglages versionnés à validation locale, [fixture](tests/fixtures/dashboard-m04.json) et tests JS sur disque temporaire. Aucun kind ajouté, aucune migration, aucune modification du store ou des données utilisateur. Le chemin de sauvegarde actuel ne protège pas encore ces champs. Ne pas essayer la fixture enrichie sur des données réelles.
+- [Preuves](docs/VALIDATION.txt). Core et suite hors interface PASS, gate préalable et final 77. Dérogation du lot 5 expirée. Aucun PASS Qt, INI ou Quickshell. PR partielle sans fusion.
+- Reprendre après gate préalable 0 sur environnement compatible ou dérogation explicite applicable. Raccorder lecture et snapshot au store unique, vérifier ready, révision, wid et kind avant publication, tester refus et sauvegarde avec le vrai code du store, puis effectuer la [recette M04](docs/QA.md). Retour arrière par maintien de main ou revert de la préparation, sans migration.
+
 ## Lot 5 — clôture M03 sous dérogation (2026-12-17)
 
 - PR #5, candidat 90b881b sur main 72ad968. Le mainteneur accepte explicitement les SKIP restants et la recette M03 non confirmée et autorise la fusion. Seuls les documents de clôture changent après le candidat. VERSION 0.6.9 conservée.

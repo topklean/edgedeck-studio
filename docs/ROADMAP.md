@@ -65,7 +65,7 @@ Statut : clos sous dérogation limitée du mainteneur, gate 77 et recette M03 no
 
 ## Lot 6 — Généraliser les paramètres
 Persistance additive par instance, validation locale, conservation des données inconnues. Sortie : round-trip et non-régression schéma 1.
-Statut : à engager.
+Statut : préparation JavaScript M04 sur branche, intégration et qualification en attente. Voir [état](../DEV_STATE.md).
 
 ## Lot 7 — Stabiliser les services partagés
 Interfaces étroites, cycle de vie, unicité collecteurs et lecteurs. Sortie : tests multi-consommateurs et aperçu passif.
