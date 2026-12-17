@@ -1,6 +1,6 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 5 — Studio M03 en qualification (2026-12-17)
+## Lot 5 — Studio M03 sous dérogation limitée (2026-12-17)
 
 - Sélection par ID. Les quatre panneaux natifs restent montés. Studio lit M01 à la première ouverture et charge chaque nouvelle page à sa première visite. Aucun changement de VERSION ou de données.
 

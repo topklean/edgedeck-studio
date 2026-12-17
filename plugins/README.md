@@ -44,7 +44,7 @@ Une erreur invalide le manifeste entier. Les collisions entre manifestes individ
 
 La lecture statique du catalogue historique dépend de sa présentation actuelle, un objet littéral par ligne avec kind en premier. Toute évolution de format doit être accompagnée d’une vérification de parité. Les [tests du registre](../tests/test_plugin_registry.py) exercent le dépôt et des dossiers temporaires. Utiliser `./scripts/test-module.sh core` puis la suite globale. La résolution des vues à l’exécution et la persistance de kinds amovibles restent soumises aux lots dédiés et à la protection des données de M04.
 
-## Onglets Studio M03 en qualification
+## Onglets Studio M03 sous dérogation limitée
 
 Pour ajouter une page interne autonome, suivre [le manifeste de test](../tests/fixtures/plugins/panel/plugin.json) et [sa vue](../tests/fixtures/plugins/panel/Page.qml). Redémarrer le shell après ajout. Studio lit le registre une seule fois à sa première ouverture. Les onglets acceptés suivent les quatre natifs, par ordre croissant puis ID ASCII. Un registre absent laisse les natifs accessibles. Les contributions rejetées par M01 sont exclues.
 

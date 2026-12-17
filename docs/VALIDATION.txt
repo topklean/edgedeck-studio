@@ -1,3 +1,7 @@
+Lot 5 — clôture PR #5 sur candidat 90b881b (2026-12-17)
+Poste mainteneur, SHA local non communiqué. Lint et composants PASS, Studio INI PASS avec écriture disque. Smoke SKIP sans sway et swaymsg. Hors interface SKIP (77), motif non communiqué. Qt/Quickshell SKIP (77), gate partiel. Résultats individuels StudioTabs et focus non communiqués.
+Conteneur sur candidat, voir ci-dessous. Dérogation explicite du mainteneur pour les SKIP restants et la recette M03 non confirmée. Aucune nouvelle validation runtime sur le suivi documentaire.
+
 Lot 5 — Studio M03, feature/lot5-studio sur 72ad968 (2026-12-17)
 Conteneur non root, HOME/XDG et temporaires isolés, VERSION 0.6.9.
 Gate préalable ./scripts/test-release.sh 77. Hors interface PASS (173 Python, 52 suites JS). Dérogation préalable pour développement QML sur branche uniquement.

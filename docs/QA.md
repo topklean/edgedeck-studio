@@ -4,7 +4,7 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
-## Lot 5 — M03 avant fusion
+## Lot 5 — M03 à rejouer après clôture sous dérogation
 
 1. Relever SHA, état Git, VERSION, versions Qt et Quickshell. Sur copie privée compatible, exécuter `./scripts/test-module.sh studio`, `./scripts/test-module.sh design` puis `./scripts/test-release.sh`. Conserver les codes, détails de StudioTabs, StudioSelectionFocus et INI disque, warnings, SKIP et smoke.
 2. Sans extension, ouvrir, masquer, rouvrir Studio. Vérifier les quatre panneaux natifs dans le même ordre, la conservation de leur état, le retour en haut au changement et le défilement local. Tester Entrée, Tab, Échap, clic répété sur Pages, Suppr sur sélection puis annuler, gestionnaire de favoris et fin de prévisualisation à la sortie.

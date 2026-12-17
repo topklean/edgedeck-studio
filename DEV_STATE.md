@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 5 — clôture M03 sous dérogation (2026-12-17)
+
+- PR #5, candidat 90b881b sur main 72ad968. Le mainteneur accepte explicitement les SKIP restants et la recette M03 non confirmée et autorise la fusion. Seuls les documents de clôture changent après le candidat. VERSION 0.6.9 conservée.
+- [Preuves croisées](docs/VALIDATION.txt) partielles, gate 77. Aucun PASS individuel déduit pour StudioTabs ou le focus. Pour lever le risque résiduel, rejouer le gate complet et la [recette M03](docs/QA.md) avec et sans fixture.
+- Dérogation expirant à la fusion. Aucun lot suivant engagé. Retour arrière par revert de l’intégration de la PR #5 sans migration.
+
 ## Lot 5 — Studio M03 en qualification (2026-12-17)
 
 - Branche `feature/lot5-studio` sur main `72ad96835566af0977ec5f038365a677f35f5fef4bf34ba6cc2c25227c5f5133`. Clone HTTPS indisponible, récupération par API GitHub, 524 blobs et modes vérifiés, arbre `1c9bbeec6156c5bb743bfa8549e0a5d7e9241da4a44b688fd497f8ca2bf18d2e`. Référence 0.6.9 conservée.
@@ -182,6 +188,7 @@
 | 2026-12-17 « Dérogation préalable lot 4 acceptée » | Développement QML isolé du lot 4 uniquement. | Gate préalable 77, Qt non exécuté. | Expire avant intégration, aucune dispense de qualification ou de fusion. |
 | 2026-12-17 « Oui, clôturer et fusionner sous cette dérogation limitée » | PR #4, e0589de et suivi documentaire exclusivement. | Gate 77 et recette Deck non confirmée, smoke indisponible et couvertures complémentaires partielles. Aucun PASS déduit. | Expire à la fusion du lot 4. Aucun effet sur M03. |
 | 2026-12-17 « Oui, dérogation préalable limitée au lot 5 sur branche » | Développement QML M03 isolé uniquement, jusqu’à qualification. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Aucune dispense de qualification ou de fusion, aucun SKIP converti. |
+| 2026-12-17 Accord explicite de clôture et fusion | PR #5, 90b881b et suivi documentaire uniquement. | SKIP restants et recette M03 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 

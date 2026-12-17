@@ -26,7 +26,7 @@ Clôture 0.6.9 : choix de préférence via l'index transmis par activated, pas l
 
 Lot 2 (conception uniquement) : [frontière Studio et aperçus](../docs/contracts/modular-boundaries.md#m03--core--studio--contributions). Quatre onglets et cycle actuels préservés ; contexte borné, onglets par ID et contributions d’inspecteur restent à qualifier dans les lots dédiés.
 
-## Lot 5 — M03 en qualification
+## Lot 5 — M03 sous dérogation limitée
 
 StudioWindow lance une fois le validateur M01 à la première ouverture. StudioTabs.js ordonne les déclarations acceptées. StudioHeader expose currentId, garde currentIndex pour compatibilité et défile horizontalement en cas de débordement. Les panneaux natifs restent instanciés. Le changement d’ID remet le viewport à zéro. Le retour sur Pages restaure le focus de sélection.
 
