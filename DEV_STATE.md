@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 6 — M04 en qualification sur branche (2026-12-17)
+
+- PR #6, `feature/lot6-parametres` après 03542c6 sur main b292eb0. VERSION 0.6.9 conservée. Gate préalable répété sur la préparation, 77 sans échec. Dérogation limitée du mainteneur consignée dans le registre ci-dessous.
+- [DashboardStore](core/DashboardStore.qml) conserve les données opaques en mémoire hors des rôles et les restitue au snapshot. API locale par wid et kind, contrôle de révision après validation. Aucun changement de catalogue, schéma, aperçu, service ou INI. Pas de nouveau réglage métier. Un kind absent bloque toujours l’écriture. [Contrat et limites](docs/contracts/dashboard-schema.md).
+- [Preuves](docs/VALIDATION.txt). Ciblés et suite hors interface PASS, gate strict 77. [Régression](tests/test_store_settings.js) sur fonctions réelles du store avec modèles JS et disque temporaire. Test audio adapté par initialisation du nouvel état de la doublure, sans changement des assertions. Contrôle FileView distinct SKIP.
+- Reprendre sur le SHA de la PR avec `python3 scripts/test-store.py`, `./scripts/test-release.sh` et la [recette M04](docs/QA.md). Aucune dispense finale. PR en brouillon, pas de fusion. Retour arrière par maintien de main ou revert de l’intégration. Arrêter le shell et restaurer le JSON compatible sauvegardé avant essai. Conserver séparément le fichier enrichi car une ancienne version peut perdre les champs supplémentaires.
+
 ## Lot 6 — préparation M04 hors QML (2026-12-17)
 
 - Branche `feature/lot6-parametres` sur main `b292eb0c20308aaa5442f003dfa96bce566ee99e0b6a20db70863d2b378687eb`, arbre vérifié `252c50c7694fd5d0c7dae90b7042cac0df1d87b4a37c8708e06497cb8c279fde`. Dernière référence acceptée 0.6.9 conservée.
@@ -196,6 +203,7 @@
 | 2026-12-17 « Oui, clôturer et fusionner sous cette dérogation limitée » | PR #4, e0589de et suivi documentaire exclusivement. | Gate 77 et recette Deck non confirmée, smoke indisponible et couvertures complémentaires partielles. Aucun PASS déduit. | Expire à la fusion du lot 4. Aucun effet sur M03. |
 | 2026-12-17 « Oui, dérogation préalable limitée au lot 5 sur branche » | Développement QML M03 isolé uniquement, jusqu’à qualification. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Aucune dispense de qualification ou de fusion, aucun SKIP converti. |
 | 2026-12-17 Accord explicite de clôture et fusion | PR #5, 90b881b et suivi documentaire uniquement. | SKIP restants et recette M03 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
+| 2026-12-17 « J’accepte la dérogation préalable limitée au lot 6. » | Développement QML sur branche M04 uniquement. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Expire avant intégration. Aucune dispense de qualification finale ni de fusion. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 

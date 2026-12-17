@@ -14,7 +14,7 @@ Dette à traiter ultérieurement : comparer normalisation au chargement et au se
 
 ## Lot 6 — paramètres locaux M04
 
-Préparation JavaScript uniquement. Le store de production n’utilise pas encore cette frontière. Le format reste au schéma 1. Un widget peut porter un objet facultatif `pluginSettings`. L’exemple ci-dessous concerne uniquement la [fixture M04](../../tests/fixtures/dashboard-m04.json).
+Raccordement au store en qualification sur branche. Le format reste au schéma 1. Un widget peut porter un objet facultatif `pluginSettings`. L’exemple ci-dessous concerne uniquement la [fixture M04](../../tests/fixtures/dashboard-m04.json).
 
 ```json
 {"version":1,"values":{"density":2,"compact":false}}
@@ -33,6 +33,12 @@ const contract = {
 ```
 
 Les règles sont pures et idempotentes. Seuls une chaîne, un booléen ou un nombre fini dans la plage sûre sont admis. Une clé commence par une lettre ASCII et peut ensuite contenir lettres, chiffres et underscores. Une règle absente, une exception ou une valeur refusée ne produit pas de mutation. Une version différente, une enveloppe incompatible ou une valeur existante illisible restent opaques. Aucune activation d’extension, lecture de manifeste ou modification du catalogue par ce mécanisme.
+
+### Accès par le store
+
+Le code interne appelle `store.pluginSetting(wid, contract, key)` et `store.setPluginSetting(wid, contract, key, value)`. Par exemple, avec le contrat ci-dessus, `store.setPluginSetting("a", contract, "density", 3)` change seulement la densité de a. L’ajout d’une règle locale ne demande aucun rôle QML. Les clés existantes des widgets natifs gardent leurs setters historiques. Aucun inspecteur ou réglage visible supplémentaire dans ce lot.
+
+La lecture indisponible renvoie `undefined`. Le setter renvoie false sur refus, notamment si la cible disparaît, change de type, si le store devient indisponible ou si la révision change pendant la validation. Une valeur normalisée identique renvoie true sans nouvelle écriture. Une mutation acceptée incrémente la révision et appelle la sauvegarde atomique habituelle. Le retour true indique l’acceptation en mémoire, une erreur de disque reste signalée par le statut du store.
 
 ### Frontière de persistance
 

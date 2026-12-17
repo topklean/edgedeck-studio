@@ -1,3 +1,10 @@
+Lot 6 — M04 sur feature/lot6-parametres, après 03542c6 (2026-12-17)
+Conteneur non root, HOME/XDG et temporaires privés. VERSION 0.6.9. Gate préalable sur 03542c6, code 77, hors interface PASS (173 Python, 54 JS). Dérogation préalable limitée au développement QML sur branche.
+./scripts/test-module.sh pour core, studio, audio, twitch, drawer PASS (0).
+./scripts/test-release.sh 77. Hors interface PASS (173 Python, 55 suites JS, Bash, AST/JSON, 149 SVG). Fonctions du store en VM JS, modèles simulés et fichier temporaire Node, contrôles de relecture, refus, non-réécriture et suppression.
+Deux gates sans FAIL. Lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents).
+python3 scripts/test-store.py SKIP (77, quickshell absent). Aucun PASS FileView ou runtime. Recette M04 à exécuter. Pas de dérogation finale.
+
 Lot 6 — préparation M04 hors QML, feature/lot6-parametres sur b292eb0 (2026-12-17)
 Conteneur non root, HOME/XDG et temporaires privés. VERSION 0.6.9.
 Gate préalable ./scripts/test-release.sh 77, hors interface PASS (173 Python, 53 suites JavaScript).

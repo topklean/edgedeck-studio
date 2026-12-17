@@ -1,8 +1,8 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 6 — préparation des paramètres M04 (2026-12-17)
+## Lot 6 — paramètres M04 en qualification (2026-12-17)
 
-- Ajout des fonctions JavaScript de conservation et de validation par instance et de la recette sur copie. Pas encore de raccordement au store.
+- Ajout des fonctions JavaScript de conservation et de validation par instance et de la recette sur copie. DashboardStore restitue les données inconnues par identité et vérifie la cible après validation. Contrôle FileView isolé à exécuter.
 
 ## Lot 5 — Studio M03 sous dérogation limitée (2026-12-17)
 

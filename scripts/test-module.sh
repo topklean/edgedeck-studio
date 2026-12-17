@@ -8,7 +8,7 @@ if [[ $# != 1 ]]; then
     exit 2
 fi
 case "$1" in
-    core) py=(test_shell_contracts.py test_plugin_registry.py); js=(test_layout_persistence test_widget_contribution test_dashboard_requirements test_dashboard_collectors test_deletion);;
+    core) py=(test_shell_contracts.py test_plugin_registry.py); js=(test_layout_persistence test_store_settings test_widget_contribution test_dashboard_requirements test_dashboard_collectors test_deletion);;
     twitch)
         py=(test_backend_boundaries.py test_chat_ui.py test_twitch_account.py test_chat.py test_chat_send.py test_chat_icons.py test_favorite_profiles.py test_favorite_status.py test_favorites.py test_followed_channels.py test_favorite_groups.py test_native_favorites.py test_twitch_relay.py)
         js=(test_favorite_groups test_twitch_favorites_widget test_audio_routing test_twitch_account test_chat_composer test_chat_edit test_chat_icons test_chat_links test_chat_resume test_emote_aspect test_favorite_geometry test_favorite_status test_favorites_toolbar test_favorites_view test_twitch_favorites_controller test_twitch_chat_controller test_latency test_playback_stats test_video_pan test_video_pinch test_swipe)

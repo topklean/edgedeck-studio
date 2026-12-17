@@ -35,6 +35,8 @@ Item {
     property string status: ""
     property int revision: 0
     property bool ready: false
+    // Opaque JSON is never appended to a ListModel or passed to a view.
+    property string preservedJson: "{}"
     property int serial: 0
     ListModel { id: pageModel }
     ListModel { id: widgetModel }
@@ -80,7 +82,9 @@ Item {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
         for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
-        return {schemaVersion:1,themeIndex:themeIndex,globalSettings:L.globalOptions(globalSettings),currentPage:currentPage,pages:p,widgets:w}
+        return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
+            globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
+            pages:p, widgets:w}, preservedJson)
     }
     function save() {
         if(!ready) return
@@ -88,9 +92,17 @@ Item {
         disk.setText(JSON.stringify(snapshot(),null,2)+"\n")
     }
     function load() {
-        let d=L.defaultConfig(), bad=false
-        try { let raw=disk.text(); d=L.validate(JSON.parse(raw)) }
-        catch(e) { bad=true; console.warn("EdgeDeck Studio: configuration invalide; sauvegarde automatique suspendue") }
+        ready = false
+        let d = L.defaultConfig(), bad = false
+        try {
+            const state = L.readDashboard(disk.text())
+            preservedJson = state.preserved
+            d = state.model
+        } catch (error) {
+            bad = true
+            preservedJson = "{}"
+            console.warn("EdgeDeck Studio: configuration invalide; sauvegarde automatique suspendue")
+        }
         pages.clear(); widgets.clear()
         for(let p of d.pages) pages.append(p)
         for(let w of d.widgets) widgets.append(w)
@@ -99,7 +111,34 @@ Item {
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     Component.onCompleted: load()
-    function resetBroken() { if(!ready) {ready=true; save()} }
+    function resetBroken() {
+        if (!ready) {
+            preservedJson = L.readDashboard(JSON.stringify(L.defaultConfig())).preserved
+            ready = true
+            save()
+        }
+    }
+    function pluginSetting(id, contract, key) {
+        const index = widgetIndex(id)
+        if (!ready || index < 0) return undefined
+        return L.pluginSetting(preservedJson, id, widgets.get(index).kind, contract, key)
+    }
+    function setPluginSetting(id, contract, key, value) {
+        const index = widgetIndex(id)
+        if (!ready || index < 0) return false
+        const kind = widgets.get(index).kind
+        const start = revision
+        const next = L.changePluginSetting(preservedJson, id, kind, contract, key, value)
+        // Local validation can run JS. Never retain a model row across that call.
+        const target = widgetIndex(id)
+        if (next === undefined || !ready || revision !== start || target < 0 ||
+                widgets.get(target).kind !== kind) return false
+        if (next === preservedJson) return true
+        preservedJson = next
+        revision++
+        save()
+        return true
+    }
     function choosePage(id,step) {
         if(pageIndex(id)<0 || id===currentPage) return
         navigationStep=step===1||step===-1?step:0

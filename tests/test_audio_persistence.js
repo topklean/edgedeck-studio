@@ -42,7 +42,7 @@ eq(L.validate(serial(restored)).widgets[0].audioDeviceId,routeB); eq(L.validate(
 eq(store.setAudioRoute('tw',undefined),false);
 // Exercise actual snapshot/save/load code with a fake atomic FileView and model, not disk or QML.
 function mutableModel(initial) { let rows=serial(initial); return {get count(){return rows.length},get:i=>rows[i],clear:()=>{rows=[]},append:x=>rows.push(serial(x)),setProperty:(i,k,v)=>{rows[i][k]=v}}; }
-const store2=vm.createContext({L,ready:true,revision:0,themeIndex:restored.themeIndex,globalSettings:restored.globalSettings,currentPage:restored.currentPage,pages:mutableModel(restored.pages),widgets:mutableModel(restored.widgets),status:'',console:{warn:()=>{}}});
+const store2=vm.createContext({L,preservedJson:"{}",ready:true,revision:0,themeIndex:restored.themeIndex,globalSettings:restored.globalSettings,currentPage:restored.currentPage,pages:mutableModel(restored.pages),widgets:mutableModel(restored.widgets),status:'',console:{warn:()=>{}}});
 let persisted=''; store2.disk={setText:text=>{persisted=text},text:()=>persisted}; store2.widgetIndex=id=>Array.from({length:store2.widgets.count},(_,i)=>i).find(i=>store2.widgets.get(i).wid===id)??-1;
 vm.runInContext(source.slice(source.indexOf('    function snapshot('),source.indexOf('    Component.onCompleted: load()')),store2);
 vm.runInContext(source.slice(source.indexOf('    function setAudioRoute('),source.indexOf('    function setOption(')),store2);
