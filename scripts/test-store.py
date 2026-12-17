@@ -23,11 +23,12 @@ def main():
         file.write_bytes(fixture.read_bytes())
         original = json.loads(file.read_bytes())
         env.update(QT_QPA_PLATFORM='offscreen', EDGE_M04_FILE=str(file))
+        # Quickshell confines relative imports to the entry file's directory.
         for phase in ('write', 'reload'):
             env['EDGE_M04_PHASE'] = phase
             try:
                 result = qa['probe']([qa['tool']('quickshell'), '-p',
-                                      str(ROOT / 'tests/fixtures/StoreM04.qml')], env)
+                                      str(ROOT / 'store-m04.qml')], env)
             except subprocess.TimeoutExpired:
                 print('TIMEOUT M04', phase)
                 return 1

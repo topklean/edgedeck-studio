@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import "../../core" as Core
+import "core" as Core
 
 // Launched only by scripts/test-store.py with a private copy of the M04 fixture.
 ShellRoot {

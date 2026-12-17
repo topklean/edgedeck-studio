@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 6 — correction du lanceur M04 (2026-12-17)
+
+- PR #6, après b6cbe96. Poste mainteneur, SHA local non communiqué. FAIL de la phase write avant instanciation du store. Le point d’entrée sous tests/fixtures plaçait core hors de la racine Quickshell. Avertissement de versions Qt distinct, sans crash établi.
+- [Point d’entrée M04](store-m04.qml) déplacé à la racine, import local de core. Dashboard temporaire et assertions conservés. Aucun changement de production. Régression simulée en échec avant correction puis PASS. Core et hors interface PASS, gate 77, [preuves](docs/VALIDATION.txt).
+- Rejouer `python3 scripts/test-store.py` sur le nouveau SHA, puis le gate et la [recette M04](docs/QA.md). Aucune validation FileView acquise. PR en brouillon. Retour arrière du lanceur par revert du correctif sans migration.
+
 ## Lot 6 — M04 en qualification sur branche (2026-12-17)
 
 - PR #6, `feature/lot6-parametres` après 03542c6 sur main b292eb0. VERSION 0.6.9 conservée. Gate préalable répété sur la préparation, 77 sans échec. Dérogation limitée du mainteneur consignée dans le registre ci-dessous.

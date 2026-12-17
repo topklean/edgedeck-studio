@@ -1,3 +1,7 @@
+Lot 6 — correctif de qualification après b6cbe96 (2026-12-17)
+Poste mainteneur, SHA local absent du relevé. python3 scripts/test-store.py FAIL write. Core.DashboardStore indisponible, import hors racine et qrc:/qs-blackhole. Aucun résultat de persistance ou de relance. Quickshell compilé avec Qt 6.12.0, runtime 6.12.1 selon avertissement.
+Conteneur isolé. Régression de chemin FAIL avant correction puis 19 tests du lanceur PASS, dont commande simulée. Core PASS. Hors interface PASS (174 Python, 55 JS, Bash, AST/JSON, 149 SVG). Gate 77, lint Qt 6 non confirmé, composants et INI SKIP, smoke SKIP sans quickshell, sway ni swaymsg. Test M04 SKIP (77, quickshell absent). Qualification sur poste toujours requise.
+
 Lot 6 — M04 sur feature/lot6-parametres, après 03542c6 (2026-12-17)
 Conteneur non root, HOME/XDG et temporaires privés. VERSION 0.6.9. Gate préalable sur 03542c6, code 77, hors interface PASS (173 Python, 54 JS). Dérogation préalable limitée au développement QML sur branche.
 ./scripts/test-module.sh pour core, studio, audio, twitch, drawer PASS (0).
