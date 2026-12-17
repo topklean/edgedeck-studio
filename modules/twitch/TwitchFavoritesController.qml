@@ -78,9 +78,9 @@ QtObject {
         updateState("remove", channel)
     }
     function updateState(action, value) {
-        if (stateWorker.running) return
-        if (action !== "load") cancelResume()
-        sharedState.updateState(controller, action, value)
+        if (!sharedState || !stateWorker || stateWorker.running) return false
+        // operationStarted cancels pending resumes only for accepted requests.
+        return sharedState.updateState(controller, action, value)
     }
     function applyOperation(client, action, channel) {
         if (client !== controller) return

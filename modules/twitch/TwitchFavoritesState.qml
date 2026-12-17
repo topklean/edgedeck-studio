@@ -22,6 +22,7 @@ QtObject {
     signal profilesSettled(bool valid)
 
     function setActive(client, active) {
+        if (!client || activeClients.includes(client) === active) return
         const next = activeClients.filter(item => item !== client)
         if (active) next.push(client)
         activeClients = next
@@ -31,7 +32,7 @@ QtObject {
         if (requester === client) requester = null
     }
     function ensureLoaded() {
-        if (!loaded && !stateWorker.running) updateState(null, "load", "")
+        if (!loaded && stateWorker && !stateWorker.running) updateState(null, "load", "")
     }
     onActivePageChanged: {
         if (activePage) {
@@ -41,7 +42,8 @@ QtObject {
         }
     }
     function updateState(client, action, value) {
-        if (stateWorker.running) return false
+        if (!stateWorker || stateWorker.running) return false
+        if (action === "select" && !channels.includes(value)) return false
         receivedState = false
         requester = client
         stateAction = action
@@ -55,7 +57,11 @@ QtObject {
         try {
             const data = JSON.parse(line)
             if (!data.ok) { receivedState = true; notice = (stateAction === "import" ? "Import : " : "") + data.message; return }
-            if (!Array.isArray(data.channels) || !data.channels.every(channel => typeof channel === "string") ||
+            if (stateAction === "select" && data.selected !== stateWorker.command[4])
+                throw new Error("Unexpected selection")
+            if (data.ok !== true || (data.groups !== undefined && !Array.isArray(data.groups)) ||
+                    (data.favorites !== undefined && !Array.isArray(data.favorites)) ||
+                    !Array.isArray(data.channels) || !data.channels.every(channel => typeof channel === "string") ||
                     typeof data.selected !== "string" || (data.selected && !data.channels.includes(data.selected)))
                 throw new Error("Invalid favorites projection")
             // Legacy fixtures and older workers may omit the detailed projection.
@@ -160,7 +166,14 @@ QtObject {
         if (profileRequestRevision !== channelsRevision || lastProfileKey !== channels.join(",")) return
         try {
             const data = JSON.parse(line)
-            if (data.ok && data.profiles) {
+            if (data.ok === true && data.profiles) {
+                const next = data.profiles
+                const requested = new Set(channels)
+                if (typeof next !== "object" || Array.isArray(next) || Object.keys(next).some(login => {
+                    const info = next[login]
+                    return !requested.has(login) || !info || typeof info !== "object" || Array.isArray(info)
+                        || (info.live !== undefined && typeof info.live !== "boolean")
+                })) throw new Error("Invalid profiles")
                 profiles = data.profiles
                 receivedProfiles = true
                 profileStatusValid = true

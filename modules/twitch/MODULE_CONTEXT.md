@@ -41,3 +41,7 @@ Complément 0.6.9 : gestion explicite depuis Studio avec le widget en management
 Clôture 0.6.9 : correctifs ciblés de libération des clients/demandeurs à la destruction ; recette R01–R10 acceptée globalement, gate 77 (dérogation limitée au lot 1). Aucun contrat, collecteur, lecteur ni stockage changé par la clôture.
 
 Lot 2 (conception uniquement) : [frontière des services partagés](../../docs/contracts/modular-boundaries.md#m05--services-partag%C3%A9s-et-ressources). La lecture historique, les transactions globales et les préférences individuelles restent distinctes ; aucun changement de service, worker, compte ou stockage.
+
+## Lot 7 — M05 en qualification
+
+`updateState` renvoie une acceptation booléenne jusqu’au shell. Le succès de la transaction puis la première image restent distincts. Pour select, le service contrôle la présence du login et sa concordance avec la réponse. Une liste désactivée appelle detach sans arrêter le worker commun. Le lecteur historique conserve son cycle hors page. Une réponse profils mal formée conserve la dernière projection avec statut inconnu. Voir [recette](../../docs/QA.md).

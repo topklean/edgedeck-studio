@@ -31,7 +31,8 @@ function widgetContext(definition, instance, theme, snapshots) {
     for (const key of definition.services) {
         if (key !== "metrics" && key !== "stream") return null
         if (!snapshots || !Object.prototype.hasOwnProperty.call(snapshots, key)
-                || snapshots[key] == null) return null
+                || !snapshots[key] || typeof snapshots[key] !== "object"
+                || Array.isArray(snapshots[key])) return null
         services[key] = snapshots[key]
     }
     return JSON.parse(JSON.stringify({

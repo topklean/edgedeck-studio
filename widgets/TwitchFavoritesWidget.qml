@@ -75,7 +75,8 @@ Rectangle {
     function syncActive() {
         if (!initialized || !favorites) return
         if (collect !== registered) {
-            favorites.setActive(root, collect)
+            if (collect) favorites.setActive(root, true)
+            else favorites.detach(root)
             registered = collect
         }
     }

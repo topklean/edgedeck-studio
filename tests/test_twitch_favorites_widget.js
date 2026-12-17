@@ -22,7 +22,7 @@ function fn(src,name) {
   assert.equal(depth,0); return src.slice(start,i);
 }
 const shell=read('shell.qml'), calls=[];
-const view={stateWorker:{running:false},channels:['alice'],updateState:(...args)=>calls.push(args)};
+const view={stateWorker:{running:false},channels:['alice'],updateState:(...args)=>{calls.push(args);return true}};
 const context=vm.createContext({widgetHost:{twitchView:view},inOverview:false,drawer:{shown:false},root:{twitchFavorites:{profileLive:c=>c==='alice'}},dashboard:{choosePage:p=>calls.push(['page',p])}});
 vm.runInContext(fn(shell,'requestFavoritePlayback')+'\n'+fn(shell,'playFavorite'),context);
 const item={pid:'player',requestFavoritePlayback:context.requestFavoritePlayback};
@@ -31,7 +31,22 @@ assert.equal(context.playFavorite('bob'),false); assert.deepEqual(calls,[]);
 context.inOverview=true; assert.equal(context.playFavorite('alice'),false); context.inOverview=false;
 view.stateWorker.running=true; assert.equal(context.playFavorite('alice'),false); view.stateWorker.running=false;
 assert.equal(context.playFavorite('alice'),true); assert.deepEqual(calls,[['select','alice'],['page','player']]);
+calls.length=0;
+view.updateState=()=>false;
+assert.equal(context.playFavorite('alice'),false);
+assert.deepEqual(calls,[]);
 context.widgetHost.twitchView=null; assert.equal(context.playFavorite('alice'),false);
+// A deactivated list no longer owns an in-flight transaction.
+const clients=new Set();
+const list=vm.createContext({root:{},initialized:true,registered:false,collect:false,
+    favorites:{setActive(client,active){assert.equal(active,true); clients.add(client)},
+        detach(client){assert.ok(clients.delete(client))}}});
+vm.runInContext(fn(widget,'syncActive'),list);
+for (const active of [false,true,true,false,false,true,false]) {
+    list.collect=active;
+    list.syncActive();
+    assert.equal(clients.size, Number(active));
+}
 const L=require('./helpers/layout')();
 const config=L.defaultConfig(), pid=config.pages[0].pid;
 config.widgets=[{...L.findFree('twitch_favorites',[]),wid:'list',pid,kind:'twitch_favorites'}];

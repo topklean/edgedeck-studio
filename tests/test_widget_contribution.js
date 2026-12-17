@@ -41,6 +41,12 @@ assert.equal(snapshots.metrics.cpu,23);
 assert.equal(theme.bg,'#000');
 assert.equal(host.widgetContext(preview,instance,theme,snapshots).active,false);
 assert.equal(host.widgetContext(deck,instance,theme,{}),null);
+for (const definition of [deck,preview]) {
+    for (const key of ['metrics','stream']) {
+        for (const value of [null, [], 42, true, 'invalid'])
+            assert.equal(host.widgetContext({...definition,services:[key]},instance,theme,{[key]:value}),null);
+    }
+}
 assert.equal(host.widgetContext({...deck,services:['audio']},instance,theme,snapshots),null);
 assert.equal(host.widgetContext(deck,{...instance,wid:''},theme,snapshots),null);
 assert.equal(host.widgetContext(deck,{...instance,kind:'video'},theme,snapshots),null);

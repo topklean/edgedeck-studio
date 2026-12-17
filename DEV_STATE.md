@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 7 — M05 partiel sur branche (2026-12-17)
+
+- Base main a694bdb56599c341fce2679b7fae365dee2f8d8e8b73ee7b472d9a8f3dd45a6f, branche feature/lot7-services. Clone HTTPS indisponible (certificat), copie API GitHub vérifiée, 536 fichiers et modes, arbre b57abaa1f7bbc617bc67905db8e745914e0381769eeabcf10a6df331a75a077f. VERSION 0.6.9 et schéma 1 conservés.
+- Gate préalable 77. Aucune dérogation active. Corrections ciblées des refus, des réponses invalides et de la désactivation, contrôles M02 et tests M05. Aucun déplacement de responsabilités QML. Les accès historiques au worker restent en place. Avant réduction structurelle de ces accès, obtenir un gate préalable 0 ou une dérogation spécifique.
+- [Résultats](docs/VALIDATION.txt) et [recette avant fusion](docs/QA.md). Rejouer le gate sur le SHA de la PR et consigner les observations réelles. Brouillon, sans fusion ni clôture. Retour arrière par maintien de main ou revert du changement, sans migration.
+
 ## Lot 6 — clôture M04 sous dérogation limitée (2026-12-17)
 
 - PR #6, candidat distant 8f6af16 sur main b292eb0. Le mainteneur accepte explicitement les SKIP restants et la recette M04 non confirmée et autorise la fusion. Seuls les documents de clôture changent après le candidat. VERSION 0.6.9 et schéma 1 conservés.

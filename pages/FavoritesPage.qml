@@ -85,7 +85,7 @@ Item {
     function profileOffline(channel) { return favorites.profileOffline(channel) }
     function profileLive(channel) { return favorites.profileLive(channel) }
     function refreshProfiles(periodic) { favorites.refreshProfiles(periodic) }
-    function updateState(action, value) { favorites.updateState(action, value) }
+    function updateState(action, value) { return favorites.updateState(action, value) }
 
     Twitch.TwitchFavoritesController {
         id: favorites
