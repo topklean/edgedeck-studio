@@ -60,7 +60,7 @@ Invariants associés : F02, F04, F11.21–24, F12.03 ; [Design System](../DESIGN
 
 ## M04 — Persistance et validation
 
-**Suivi du lot 6.** Le [contrat du schéma 1](dashboard-schema.md) décrit le raccordement au store en qualification. Les écarts ci-dessous décrivent la base du lot 2. Le refus des kinds inconnus est maintenu.
+**Suivi du lot 6.** Le [contrat du schéma 1](dashboard-schema.md) décrit le raccordement au store du lot 6, clos sous dérogation limitée. Les écarts ci-dessous décrivent la base du lot 2. Le refus des kinds inconnus est maintenu.
 
 Un propriétaire par catégorie d'état ; **aucun stockage supplémentaire** dans le lot 2, aucune modification du schéma 1. Les chemins, les valeurs par défaut et les identités sont des contrats de compatibilité.
 

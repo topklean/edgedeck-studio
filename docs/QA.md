@@ -4,7 +4,7 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
-## Lot 6 — M04 avant fusion
+## Lot 6 — M04 à rejouer après clôture sous dérogation
 
 1. Relever SHA, VERSION, état Git et versions Qt/Quickshell. Arrêter le shell de test avant copie. Utiliser uniquement un HOME/XDG privé et une copie de configuration, sans compte ni données réelles. Sauvegarder le JSON et les INI de test hors du dossier courant.
 2. Exécuter `./scripts/test-module.sh core` puis `./scripts/test-release.sh`. Exécuter aussi `python3 scripts/test-store.py` en utilisateur non-root. Laisser [store-m04.qml](../store-m04.qml) à la racine du dépôt pour que Quickshell puisse résoudre core. Ce contrôle indépendant du gate lance deux fois Quickshell hors écran, sans Sway ni services du Deck, dans un environnement temporaire. Il teste les refus, deux valeurs indépendantes, le fichier écrit par FileView et la relecture après relance. Conserver son résultat séparément. Le test JS sur disque temporaire ne qualifie pas FileView. Relever séparément les codes et la preuve INI.

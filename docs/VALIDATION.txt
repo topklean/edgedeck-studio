@@ -1,3 +1,8 @@
+Lot 6 — clôture PR #6, candidat distant 8f6af16 (2026-12-17)
+Poste mainteneur après correction du lanceur, SHA local non communiqué. python3 scripts/test-store.py PASS M04, FileView, deux instances, disque et relance. Lint et composants PASS, Studio INI PASS avec écriture disque.
+Smoke SKIP sans sway et swaymsg. Hors interface SKIP (77), motif non communiqué. Qt/Quickshell SKIP (77), gate 77. Aucun FAIL signalé sur ces derniers passages.
+Conteneur sur candidat, voir ci-dessous. Dérogation explicite du mainteneur pour les SKIP restants et la recette M04 non confirmée, limitée à cette fusion. Aucun PASS runtime supplémentaire sur le suivi documentaire.
+
 Lot 6 — correctif de qualification après b6cbe96 (2026-12-17)
 Poste mainteneur, SHA local absent du relevé. python3 scripts/test-store.py FAIL write. Core.DashboardStore indisponible, import hors racine et qrc:/qs-blackhole. Aucun résultat de persistance ou de relance. Quickshell compilé avec Qt 6.12.0, runtime 6.12.1 selon avertissement.
 Conteneur isolé. Régression de chemin FAIL avant correction puis 19 tests du lanceur PASS, dont commande simulée. Core PASS. Hors interface PASS (174 Python, 55 JS, Bash, AST/JSON, 149 SVG). Gate 77, lint Qt 6 non confirmé, composants et INI SKIP, smoke SKIP sans quickshell, sway ni swaymsg. Test M04 SKIP (77, quickshell absent). Qualification sur poste toujours requise.

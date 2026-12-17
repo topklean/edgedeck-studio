@@ -1,8 +1,8 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 6 — paramètres M04 en qualification (2026-12-17)
+## Lot 6 — paramètres M04, clôture sous dérogation limitée (2026-12-17)
 
-- Ajout des fonctions JavaScript de conservation et de validation par instance et de la recette sur copie. DashboardStore restitue les données inconnues par identité et vérifie la cible après validation. Le lanceur FileView isolé utilise la racine du dépôt pour résoudre les imports Quickshell. Revalidation sur poste requise.
+- Ajout des fonctions JavaScript de conservation et de validation par instance et de la recette sur copie. DashboardStore restitue les données inconnues par identité et vérifie la cible après validation. Le lanceur FileView isolé utilise la racine du dépôt pour résoudre les imports Quickshell. Contrôle FileView réussi sur poste. Gate 77 et recette M04 non confirmée acceptés pour cette clôture.
 
 ## Lot 5 — Studio M03 sous dérogation limitée (2026-12-17)
 

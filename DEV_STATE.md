@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 6 — clôture M04 sous dérogation limitée (2026-12-17)
+
+- PR #6, candidat distant 8f6af16 sur main b292eb0. Le mainteneur accepte explicitement les SKIP restants et la recette M04 non confirmée et autorise la fusion. Seuls les documents de clôture changent après le candidat. VERSION 0.6.9 et schéma 1 conservés.
+- Poste mainteneur après correction du lanceur, SHA local non communiqué. FileView, deux instances, disque et relance PASS. Lint, composants et INI disque PASS. Gate 77, voir [preuves](docs/VALIDATION.txt). Pour lever le risque résiduel, rejouer le gate et la [recette M04](docs/QA.md) sur copie privée.
+- La dérogation expire à la fusion et ne s’applique à aucun autre lot. Retour arrière par revert de l’intégration de la PR #6. Arrêter le shell et restaurer la copie compatible sauvegardée avant essai. Conserver séparément le JSON enrichi, une ancienne version peut supprimer ses champs supplémentaires.
+
 ## Lot 6 — correction du lanceur M04 (2026-12-17)
 
 - PR #6, après b6cbe96. Poste mainteneur, SHA local non communiqué. FAIL de la phase write avant instanciation du store. Le point d’entrée sous tests/fixtures plaçait core hors de la racine Quickshell. Avertissement de versions Qt distinct, sans crash établi.
@@ -210,6 +216,7 @@
 | 2026-12-17 « Oui, dérogation préalable limitée au lot 5 sur branche » | Développement QML M03 isolé uniquement, jusqu’à qualification. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Aucune dispense de qualification ou de fusion, aucun SKIP converti. |
 | 2026-12-17 Accord explicite de clôture et fusion | PR #5, 90b881b et suivi documentaire uniquement. | SKIP restants et recette M03 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 | 2026-12-17 « J’accepte la dérogation préalable limitée au lot 6. » | Développement QML sur branche M04 uniquement. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Expire avant intégration. Aucune dispense de qualification finale ni de fusion. |
+| 2026-12-17 Accord explicite de clôture et fusion | PR #6, 8f6af16 et suivi documentaire uniquement. | SKIP restants et recette M04 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 

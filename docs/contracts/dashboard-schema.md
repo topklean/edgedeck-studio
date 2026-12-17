@@ -14,7 +14,7 @@ Dette à traiter ultérieurement : comparer normalisation au chargement et au se
 
 ## Lot 6 — paramètres locaux M04
 
-Raccordement au store en qualification sur branche. Le format reste au schéma 1. Un widget peut porter un objet facultatif `pluginSettings`. L’exemple ci-dessous concerne uniquement la [fixture M04](../../tests/fixtures/dashboard-m04.json).
+Lot clos sous dérogation limitée, voir les [preuves de qualification](../VALIDATION.txt). Le format reste au schéma 1. Un widget peut porter un objet facultatif `pluginSettings`. L’exemple ci-dessous concerne uniquement la [fixture M04](../../tests/fixtures/dashboard-m04.json).
 
 ```json
 {"version":1,"values":{"density":2,"compact":false}}

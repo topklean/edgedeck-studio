@@ -65,7 +65,7 @@ Statut : clos sous dérogation limitée du mainteneur, gate 77 et recette M03 no
 
 ## Lot 6 — Généraliser les paramètres
 Persistance additive par instance, validation locale, conservation des données inconnues. Sortie : round-trip et non-régression schéma 1.
-Statut : M04 raccordé au store, qualification sur branche en cours. Voir [état](../DEV_STATE.md).
+Statut : clos sous dérogation limitée. FileView PASS sur poste, gate 77 et recette M04 non confirmée. Voir [état](../DEV_STATE.md).
 
 ## Lot 7 — Stabiliser les services partagés
 Interfaces étroites, cycle de vie, unicité collecteurs et lecteurs. Sortie : tests multi-consommateurs et aperçu passif.

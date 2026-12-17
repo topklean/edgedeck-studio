@@ -214,7 +214,7 @@ Sources : [ROADMAP](ROADMAP.md), [DEV_STATE](../DEV_STATE.md), [QA](QA.md), [REA
 
 | ID | Fonction / donnée | Autorité / emplacement | État |
 |---|---|---|---|
-| F12.01 | Pages, widgets, géométrie, page active, thème et réglages globaux ; schéma 1, IDs stables. [M04](contracts/dashboard-schema.md) en qualification sur branche — paramètres locaux facultatifs par wid, conservation des champs opaques, refus des mutations incompatibles ou périmées. | DashboardStore ; `$EDGE_STUDIO_CONFIG/dashboard.json` sinon `${XDG_CONFIG_HOME:-$HOME/.config}/edge-deck-studio/dashboard.json` | S |
+| F12.01 | Pages, widgets, géométrie, page active, thème et réglages globaux ; schéma 1, IDs stables. [M04](contracts/dashboard-schema.md) clos sous dérogation limitée — paramètres locaux facultatifs par wid, conservation des champs opaques, refus des mutations incompatibles ou périmées. | DashboardStore ; `$EDGE_STUDIO_CONFIG/dashboard.json` sinon `${XDG_CONFIG_HOME:-$HOME/.config}/edge-deck-studio/dashboard.json` | S |
 | F12.02 | Sauvegarde atomique, validation, suspendre autosave si JSON illisible ; préserver original ; aperçu temporaire non sérialisé. | Store unique, aucun inspecteur writer parallèle | S |
 | F12.03 | Zoom/raccourci et thème Studio. | `studio.ini` voisin du JSON, section Studio | S |
 | F12.04 | Sortie audio exacte `audioDeviceId` par wid ; chaîne vide = défaut, `hex:`/`text:` opaque, max 4096 caractères ; ID indisponible conservé, malformé refusé. | JSON dashboard ; IPC et Studio même mutation | S |
