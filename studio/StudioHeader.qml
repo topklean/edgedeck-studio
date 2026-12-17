@@ -9,10 +9,14 @@ Rectangle {
     required property var win
     required property var colors
     readonly property alias currentIndex: studioTabs.currentIndex
+    property var contributions: []
+    readonly property string currentId: studioTabs.currentItem ? studioTabs.currentItem.tabId : "pages"
     signal pagesClicked()
 
     component StudioTab: T.TabButton {
         id: tab
+        required property string tabId
+        objectName: "studioTab_" + tabId
         required property var header
         readonly property var win: header.win
         readonly property var colors: header.colors
@@ -30,6 +34,7 @@ Rectangle {
         topPadding: 0
         bottomPadding: Math.max(1, Math.round(3 * win.uiScale))
         contentItem: Text {
+            textFormat: Text.PlainText
             text: tab.text
             font: tab.font
             color: tab.checked ? colors.accentText : tab.hovered ? colors.text : colors.muted
@@ -80,7 +85,7 @@ Rectangle {
     T.TabBar {
         id: studioTabs
         anchors { top: parent.top; bottom: parent.bottom; left: studioBrand.visible ? studioBrand.right : parent.left; topMargin: 2; bottomMargin: 1; leftMargin: 4 }
-        width: Math.max(0, Math.min(Math.round(680 * win.uiScale), headerActions.x - x - 12))
+        width: Math.max(0, Math.min(Math.round(680 * win.uiScale + extraSpace), headerActions.x - x - 12))
         position: T.TabBar.Header
         currentIndex: 0
         padding: 0
@@ -90,7 +95,9 @@ Rectangle {
         leftInset: 0
         rightInset: 0
         spacing: 4
-        readonly property real tabSpace: Math.max(0, width - 3 * spacing)
+        readonly property int extraWidth: Math.round(160 * win.uiScale)
+        readonly property real extraSpace: studioHeader.contributions.length * (extraWidth + spacing)
+        readonly property real tabSpace: Math.max(0, width - 3 * spacing - Math.min(extraSpace, width * 0.25))
         background: Rectangle { color: "transparent" }
         // Supply the view ourselves rather than inherit a platform style.
         contentItem: ListView {
@@ -99,12 +106,13 @@ Rectangle {
             currentIndex: studioTabs.currentIndex
             spacing: studioTabs.spacing
             orientation: ListView.Horizontal
-            interactive: false
+            interactive: contentWidth > width
             clip: true
             boundsBehavior: Flickable.StopAtBounds
         }
         StudioTab {
             header: studioHeader
+            tabId: "pages"
             text: "Pages et widgets"
             onClicked: studioHeader.pagesClicked()
             width: Math.floor(studioTabs.tabSpace * 0.32)
@@ -112,21 +120,35 @@ Rectangle {
         }
         StudioTab {
             header: studioHeader
+            tabId: "global"
             text: "Réglages globaux"
             width: Math.floor(studioTabs.tabSpace * 0.32)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
+            tabId: "drawer"
             text: "Tiroir"
             width: Math.floor(studioTabs.tabSpace * 0.16)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
+            tabId: "accounts"
             text: "Comptes"
             width: Math.max(0, studioTabs.tabSpace - 2 * Math.floor(studioTabs.tabSpace * 0.32) - Math.floor(studioTabs.tabSpace * 0.16))
             height: studioTabs.height
+        }
+        Repeater {
+            model: studioHeader.contributions
+            delegate: StudioTab {
+                required property var modelData
+                header: studioHeader
+                tabId: modelData.id
+                text: modelData.title
+                width: studioTabs.extraWidth
+                height: studioTabs.height
+            }
         }
     }
     RowLayout {

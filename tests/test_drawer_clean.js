@@ -54,11 +54,12 @@ ok(read('widgets/MetricWidget.qml').includes('border.width: Tokens.widgetBorder(
 for(const [prop,index] of [['pagesTab',0],['globalTab',1],['drawerTab',2],['accountsTab',3]]) {
     const expr=studio.match(new RegExp('readonly property bool '+prop+': ([^\\n]+)'))[1];
     const enabled=Function('studioHeader','return ('+expr+')');
-    for(let i=0;i<4;i++)eq(enabled({currentIndex:i}),i===index,prop);
+    const ids=['pages','global','drawer','accounts','extra'];
+    ids.forEach((currentId,i)=>eq(enabled({currentId,currentIndex:4-i}),i===index,prop));
 }
 ok(studio.includes('visible:win.pagesTab') && studio.includes('visible:win.globalTab') && studio.includes('visible:win.drawerTab') && studio.includes('visible:win.accountsTab'), 'Four exclusive panels');
 ok(read('studio/StudioCanvasCatalog.qml').includes('active: win.pagesTab && block.visible && block.graphical && win.visible'), 'Page previews disabled on both settings tabs');
-ok(studio.includes('target:studioHeader; function onCurrentIndexChanged(){studioViewport.contentX=0;studioViewport.contentY=0}'), 'All tab changes reset scroll');
+ok(studio.includes('target:studioHeader; function onCurrentIdChanged(){studioViewport.contentX=0;studioViewport.contentY=0}'), 'All tab changes reset scroll');
 ok(read('studio/StudioHeader.qml').includes('contentHeight: availableHeight'), 'Existing tab height fix');
 ok(!globals.includes('setGlobal("overlayWidget"'), 'No duplicated drawer selector');
 const settings=read('studio/DrawerSettings.qml');

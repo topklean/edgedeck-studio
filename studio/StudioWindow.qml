@@ -1,4 +1,6 @@
 import Quickshell
+import Quickshell.Io
+import "StudioTabs.js" as Tabs
 import "../core" as Dashboard
 import QtQuick
 import QtQuick.Controls
@@ -27,10 +29,38 @@ FloatingWindow {
     readonly property string zoomModifier: studioZoom.zoomModifier
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
-    readonly property bool pagesTab: studioHeader.currentIndex === 0
-    readonly property bool globalTab: studioHeader.currentIndex === 1
-    readonly property bool drawerTab: studioHeader.currentIndex === 2
-    readonly property bool accountsTab: studioHeader.currentIndex === 3
+    readonly property bool pagesTab: studioHeader.currentId === "pages"
+    readonly property bool globalTab: studioHeader.currentId === "global"
+    readonly property bool drawerTab: studioHeader.currentId === "drawer"
+    readonly property bool accountsTab: studioHeader.currentId === "accounts"
+    property var contributions: []
+    // Read metadata once, on first opening. Never execute a page for discovery.
+    Process {
+        id: registry
+        property bool startedOnce: false
+        command: ["python3", Quickshell.shellDir + "/core/plugin_registry.py"]
+        function discover() {
+            if (!win.visible || startedOnce) return
+            startedOnce = true
+            running = true
+        }
+        Component.onCompleted: discover()
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const data = JSON.parse(text)
+                    win.contributions = Tabs.contributions(data)
+                    if (Object.keys(data.errors).length) console.warn("Studio : extensions rejetées par le registre")
+                } catch (error) {
+                    console.warn("Studio : registre indisponible")
+                }
+            }
+        }
+    }
+    Connections {
+        target: win
+        function onVisibleChanged() { registry.discover() }
+    }
     signal hideRequested()
     onClosed: hideRequested()
     onVisibleChanged: if (!visible && store) {
@@ -71,6 +101,7 @@ FloatingWindow {
             id: studioHeader
             win: studioRoot.windowContext
             colors: editorTheme.colors
+            contributions: win.contributions
             onPagesClicked: selectionFocus.restore()
         }
         Flickable {
@@ -83,7 +114,7 @@ FloatingWindow {
             contentHeight: zoomedUi.height * zoomedUi.scale
             ScrollBar.horizontal: ScrollBar { policy: ScrollBar.AsNeeded }
             ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-            Connections { target:studioHeader; function onCurrentIndexChanged(){studioViewport.contentX=0;studioViewport.contentY=0} }
+            Connections { target:studioHeader; function onCurrentIdChanged(){studioViewport.contentX=0;studioViewport.contentY=0} }
             onContentWidthChanged: contentX = Math.max(0, Math.min(contentX, contentWidth-width))
             onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight-height))
             Item {
@@ -92,6 +123,18 @@ FloatingWindow {
                 height: Math.max(win.pagesTab ? 570 : 490, studioViewport.height / scale)
                 scale: win.uiScale
                 transformOrigin: Item.TopLeft
+                Repeater {
+                    model: win.contributions
+                    delegate: StudioTabHost {
+                        required property var modelData
+                        anchors.fill: parent
+                        anchors.margins: 12
+                        definition: modelData
+                        colors: editorTheme.colors
+                        selected: studioHeader.currentId === modelData.id
+                        windowVisible: win.visible
+                    }
+                }
                 GlobalSettings {
                     editorThemeContext: editorTheme
                     anchors.fill:parent; anchors.margins:12

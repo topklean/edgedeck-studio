@@ -1,6 +1,6 @@
 # Registre des extensions internes · API 1
 
-Depuis la racine du dépôt, exécuter `python3 core/plugin_registry.py`. La commande produit sur stdout un registre JSON en mémoire. Elle lit le catalogue et les manifestes, vérifie les fichiers référencés et laisse les sources QML inertes. Aucun catalogue généré à maintenir dans Git. Aucun chargement Deck ou Studio et aucune écriture du dashboard. Voir [M01](../docs/contracts/modular-boundaries.md) et [le validateur](../core/plugin_registry.py).
+Depuis la racine du dépôt, exécuter `python3 core/plugin_registry.py`. La commande produit sur stdout un registre JSON en mémoire. Elle lit le catalogue et les manifestes, vérifie les fichiers référencés et laisse les sources QML inertes. Aucun catalogue généré à maintenir dans Git. La commande ne charge aucune vue et n’écrit pas le dashboard. Voir [M01](../docs/contracts/modular-boundaries.md) et [le validateur](../core/plugin_registry.py).
 
 ## Déclaration
 
@@ -25,7 +25,7 @@ Chaque sous-dossier direct de `plugins/` correspond à une extension interne et 
 ```
 
 - Les quatre premiers champs sont obligatoires. Version de contribution en trois groupes de chiffres décimaux. Compatibilité stricte avec l’entier `apiVersion` 1. Les quatre tableaux sont facultatifs et prennent par défaut la valeur vide. Au moins un widget ou onglet requis. Champs inconnus et clés JSON répétées refusés. Libellés imprimables et non blancs.
-- ID d’extension identique au nom du dossier. Les IDs, kinds et références interextensions suivent `[a-z][a-z0-9_-]{0,63}`. Espaces distincts pour extensions, kinds et onglets. Les kinds de [LayoutCatalog.js](../core/LayoutCatalog.js) et les IDs logiques `pages`, `global`, `drawer`, `accounts` sont réservés dans leurs espaces respectifs. Ces noms d’onglets sont des réservations pour les quatre pages natives actuelles, encore sélectionnées par index.
+- ID d’extension identique au nom du dossier. Les IDs, kinds et références interextensions suivent `[a-z][a-z0-9_-]{0,63}`. Espaces distincts pour extensions, kinds et onglets. Les kinds de [LayoutCatalog.js](../core/LayoutCatalog.js) et les IDs logiques `pages`, `global`, `drawer`, `accounts` sont réservés dans leurs espaces respectifs. Ces noms d’onglets sont des réservations pour les quatre pages natives actuelles, sélectionnées par ID dans M03.
 - Chaque widget exige les champs de l’exemple. Dimensions entières en cellules, minimum positif inférieur ou égal au défaut, limites 64 × 18. Champs facultatifs `single` booléen, `settings` et `preview` chemins QML. Pas d’éligibilité au tiroir accordée par la découverte. Pour les onglets, tous les champs de l’exemple sont obligatoires, ordre entier de 0 à 2147483647.
 - Chaque chemin de vue est relatif au dossier du manifeste. Segments de lettres ASCII, chiffres, tirets ou underscores, séparés par un seul slash et suffixe final `.qml`. Fichier régulier existant requis. Liens symboliques interdits, même internes, y compris racine, dossier, manifeste et répertoires intermédiaires. Le contrôle porte sur les entrées déclarées, sans analyse des imports ni garantie d’isolation du code.
 - `dependencies` contient des IDs d’extensions requises sans contrainte de version supplémentaire. `services` contient uniquement des capacités connues parmi `metrics`, `stream`, `chat`, `audio`, `audioRouting`, `media`, `twitchAccount`, `twitchFavorites`. Doublons interdits. Ces demandes ne déclenchent aucune activation.
@@ -43,3 +43,9 @@ Une erreur invalide le manifeste entier. Les collisions entre manifestes individ
 | 2 | Erreur globale de lecture, racine ou catalogue incompatible, diagnostic sur stderr et aucun registre publié |
 
 La lecture statique du catalogue historique dépend de sa présentation actuelle, un objet littéral par ligne avec kind en premier. Toute évolution de format doit être accompagnée d’une vérification de parité. Les [tests du registre](../tests/test_plugin_registry.py) exercent le dépôt et des dossiers temporaires. Utiliser `./scripts/test-module.sh core` puis la suite globale. La résolution des vues à l’exécution et la persistance de kinds amovibles restent soumises aux lots dédiés et à la protection des données de M04.
+
+## Onglets Studio M03 en qualification
+
+Pour ajouter une page interne autonome, suivre [le manifeste de test](../tests/fixtures/plugins/panel/plugin.json) et [sa vue](../tests/fixtures/plugins/panel/Page.qml). Redémarrer le shell après ajout. Studio lit le registre une seule fois à sa première ouverture. Les onglets acceptés suivent les quatre natifs, par ordre croissant puis ID ASCII. Un registre absent laisse les natifs accessibles. Les contributions rejetées par M01 sont exclues.
+
+La racine visuelle déclare `required property var studioContext`. Elle reçoit `tabId`, une copie de la palette `colors`, `windowVisible` et `active` (sélectionnée, visible et activée). Utiliser les dimensions locales, sans multiplier le zoom. Préserver la saisie lors du passage en arrière-plan et suspendre toute activité. Aucune commande métier à l’ouverture. Aucun accès à win, au store ou aux services par ce contrat. Les pages des extensions demandant des services, y compris le manifeste mixte donné plus haut, affichent « Onglet indisponible » sans instanciation. Même repli en cas d’erreur de chargement QML. Il s’agit de code interne de confiance, sans isolation de sécurité.

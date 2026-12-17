@@ -1,3 +1,11 @@
+Lot 5 — Studio M03, feature/lot5-studio sur 72ad968 (2026-12-17)
+Conteneur non root, HOME/XDG et temporaires isolés, VERSION 0.6.9.
+Gate préalable ./scripts/test-release.sh 77. Hors interface PASS (173 Python, 52 suites JS). Dérogation préalable pour développement QML sur branche uniquement.
+./scripts/test-module.sh pour studio, design, drawer, twitch, core PASS (0).
+Gate candidat ./scripts/test-release.sh 77. Hors interface PASS (173 Python, 53 suites JS, Bash, AST/JSON, 149 SVG). Test M03 avec registre Python et fixture hors production.
+Deux gates sans FAIL. Lint SKIP (Qt 6 non confirmé), composants dont StudioTabs et INI disque SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway, swaymsg absents).
+Recette M03 SKIP. Aucun PASS runtime, clavier, tactile ou matériel. Qualification et fusion en attente.
+
 Lot 4 — clôture PR #4 le 17 décembre 2026, candidat distant e0589de
 Poste mainteneur (SHA local absent du relevé) : Studio INI PASS avec écriture disque, lint PASS, composants PASS. Détail individuel ContributionHost non fourni. Smoke SKIP sans sway et swaymsg. Hors interface SKIP (motif non communiqué), Qt/Quickshell SKIP, gate 77.
 Conteneur : voir résultats ci-dessous. Recette M02 (gestes, Overview, tiroir, vidéo) non confirmée. Accord explicite pour clôture et fusion sur preuves partielles, sans PASS supplémentaire ni reconduction au lot 5.

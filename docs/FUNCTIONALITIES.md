@@ -36,7 +36,7 @@ Sources : [core](../core/MODULE_CONTEXT.md), [contrat dashboard](contracts/dashb
 
 | ID | Fonction et comportement attendu | Accès / réglage | Repère / état |
 |---|---|---|---|
-| F02.01 | Quatre onglets : Pages et widgets, Réglages globaux, Tiroir, Comptes ; en-tête fixe et défilement local. | Fenêtre Studio | 0.5.0, 0.5.9, 0.6.4 · S |
+| F02.01 | Quatre onglets natifs (Pages et widgets, Réglages globaux, Tiroir, Comptes), en-tête fixe et défilement local. M03 en qualification — sélection par ID, contributions internes après Comptes, chargement à la première visite et conservation en mémoire. Voir [recette](QA.md). | Fenêtre Studio | 0.5.0, 0.5.9, 0.6.4 · S |
 | F02.02 | Édition de la géométrie et des paramètres selon le type ; sélection et focus cohérents après création ; Entrée/Tab valide une saisie numérique, Échap annule. | Inspecteur | 0.2.4, 0.6.2.2–3 · S |
 | F02.03 | Zoom 75–200 %, 125 % par défaut, pas molette 10 points ; raccourci modificateur + molette configurable (Ctrl par défaut). | Réglages globaux → Interface Studio | 0.2.3, 0.2.13–14, 0.6.4 · S |
 | F02.04 | Préférences d'apparence, navigation, tiroir, commandes audio et compte Twitch ; rétablissements de familles et réinitialisation globale. | Onglets dédiés | 0.5.0–0.6.2.1 · S |

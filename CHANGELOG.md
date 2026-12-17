@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 5 — Studio M03 en qualification (2026-12-17)
+
+- Sélection par ID. Les quatre panneaux natifs restent montés. Studio lit M01 à la première ouverture et charge chaque nouvelle page à sa première visite. Aucun changement de VERSION ou de données.
+
 ## Lot 4 — clôture sous dérogation limitée (2026-12-17)
 
 - Résolution JavaScript des vues déclarées et projection isolée du contexte par instance, avec tests hors interface. Montage QML par registre injecté pour les contributions non natives hors tiroir. Gate 77 et recette Deck non confirmée, aucun nouveau type persistant.
