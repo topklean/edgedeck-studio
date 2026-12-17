@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 4 — clôture M02 sous dérogation (2026-12-17)
+
+- PR #4, candidat e0589de sur main 1db99d2. Accord explicite du mainteneur pour clôturer et fusionner sous dérogation limitée. Seuls les documents changent après ce candidat. VERSION 0.6.9 conservée.
+- Hôte Deck par injection en mémoire, fixture hors production. Aucun kind persistant ajouté. [Preuves et limites](docs/VALIDATION.txt) conservées, gate 77 et recette Deck non confirmée. Rejouer M02 sur environnement compatible pour lever le risque résiduel.
+- Lot 5 M03 à engager depuis main après fusion. Nouveau gate préalable requis avant refactoring QML, aucune dérogation reconduite. Retour arrière par revert du commit de fusion avec premier parent, sans migration.
+
 ## Lot 4 — hôte M02 sur branche (2026-12-17)
 
 - PR #4 en brouillon, suite de 5dd34cf, VERSION 0.6.9. Gate préalable répété sur cette base, code 77. Dérogation préalable du mainteneur limitée au développement QML sur branche, voir registre ci-dessous.
@@ -168,6 +174,7 @@
 | 2026-12-16 : « on continue » en réponse à la demande d'acceptation explicite de la dérogation QA limitée au lot 1. | Clôture 0.6.9 / lot 1 uniquement, sources applicatives de la PR #2 inchangées depuis d3998a8 ; expire à la clôture. | Gate 77 : smoke Quickshell SKIP, JavaScript SKIP sur le poste mais PASS dans le conteneur ; Qt du poste et recette globale requis et rapportés, deux SKIP Qt non assimilés à PASS. | Dérogation appliquée pour cette clôture seulement ; aucune reconduction, voir l'entrée de clôture ci-dessus. |
 | 2026-12-16 : « Dérogation acceptée pour le lot 3 » | Clôture de la PR #3 uniquement, candidat db63604 et suivi documentaire. | Gate 77 accepté sur preuves croisées, smoke non exécuté, hors interface SKIP sur poste et Qt SKIP dans le conteneur. | Expirée à la clôture, sans effet sur le lot 4. |
 | 2026-12-17 « Dérogation préalable lot 4 acceptée » | Développement QML isolé du lot 4 uniquement. | Gate préalable 77, Qt non exécuté. | Expire avant intégration, aucune dispense de qualification ou de fusion. |
+| 2026-12-17 « Oui, clôturer et fusionner sous cette dérogation limitée » | PR #4, e0589de et suivi documentaire exclusivement. | Gate 77 et recette Deck non confirmée, smoke indisponible et couvertures complémentaires partielles. Aucun PASS déduit. | Expire à la fusion du lot 4. Aucun effet sur M03. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 

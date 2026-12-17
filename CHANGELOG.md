@@ -1,8 +1,8 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 4 — préparation sur branche (2026-12-17)
+## Lot 4 — clôture sous dérogation limitée (2026-12-17)
 
-- Résolution JavaScript des vues déclarées et projection isolée du contexte par instance, avec tests hors interface. Montage QML par registre injecté pour les contributions non natives hors tiroir. Qualification ouverte, aucun nouveau type persistant.
+- Résolution JavaScript des vues déclarées et projection isolée du contexte par instance, avec tests hors interface. Montage QML par registre injecté pour les contributions non natives hors tiroir. Gate 77 et recette Deck non confirmée, aucun nouveau type persistant.
 
 ## Lot 3 — registre hors ligne accepté par dérogation QA limitée (2026-12-16)
 
