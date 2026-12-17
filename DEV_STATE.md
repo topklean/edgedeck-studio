@@ -1,5 +1,24 @@
 # État de développement
 
+## Lot 4 — clôture M02 sous dérogation (2026-12-17)
+
+- PR #4, candidat e0589de sur main 1db99d2. Accord explicite du mainteneur pour clôturer et fusionner sous dérogation limitée. Seuls les documents changent après ce candidat. VERSION 0.6.9 conservée.
+- Hôte Deck par injection en mémoire, fixture hors production. Aucun kind persistant ajouté. [Preuves et limites](docs/VALIDATION.txt) conservées, gate 77 et recette Deck non confirmée. Rejouer M02 sur environnement compatible pour lever le risque résiduel.
+- Lot 5 M03 à engager depuis main après fusion. Nouveau gate préalable requis avant refactoring QML, aucune dérogation reconduite. Retour arrière par revert du commit de fusion avec premier parent, sans migration.
+
+## Lot 4 — hôte M02 sur branche (2026-12-17)
+
+- PR #4 en brouillon, suite de 5dd34cf, VERSION 0.6.9. Gate préalable répété sur cette base, code 77. Dérogation préalable du mainteneur limitée au développement QML sur branche, voir registre ci-dessous.
+- [Contrat](docs/contracts/widget-interface.md) et fixture en mémoire. Aucun changement de shell.qml, Studio, schéma, services ou Waveform. Pas de découverte automatique ni de persistance. Risque résiduel sur le cycle du Loader et les gestes, à contrôler sur Qt réel.
+- Ciblés et hors interface PASS, gate 77, voir [preuves](docs/VALIDATION.txt). Reprendre par la [recette](docs/QA.md) sur poste compatible avant toute fusion. Retour arrière par maintien de main ou revert du changement sur branche sans migration.
+
+## Lot 4 — préparation M02, partielle (2026-12-17)
+
+- Branche `feature/lot4-widget-host`, base main `1db99d25373834c3908a3422f3269db5ee3c5b2d828c5a32706140909a22735b`, tree vérifié `50bbd90265e0b1b259552844326dabbaa405e0021c3697a70b41753954c9d212`. VERSION 0.6.9. Gate préalable `./scripts/test-release.sh` sur base propre, répété après redémarrage, code 77. Hors interface PASS, lint Qt 6 non confirmé, cible qmltestrunner absente, smoke sans quickshell/sway/swaymsg. Dérogation du lot 3 expirée.
+- [Résolution JS](widgets/WidgetContribution.js) et [régression M01 vers M02](tests/test_widget_contribution.js) sans branchement runtime. Vérification du chemin de vue, aperçu explicite, contexte isolé par wid et refus des capacités non disponibles. Le test utilise le vrai registre Python sur deux dossiers temporaires. Premier ciblé en échec car /tmp absent dans le conteneur, corrigé via TemporaryDirectory Python sans suppression d’assertion.
+- HOME/XDG isolés, suites ciblées core, navigation et drawer PASS (0). Suite globale PASS (173 Python, 52 JS, Bash/AST/JSON/149 SVG). Aucun PASS Qt ou matériel. Aucun changement de QML, persistance, services ou Waveform.
+- Reprise après gate préalable 0 ou dérogation explicite applicable. Le montage générique et ses tests Qt restent à réaliser. Préserver notamment les accès historiques à twitchView, la continuité hors page, le tiroir et le garde de schéma 1. Pas de fusion. Retour arrière par maintien de main ou revert de la préparation sans migration.
+
 ## Lot 3 — clôture du registre M01 (2026-12-16)
 
 - Le mainteneur a explicitement accepté la dérogation pour le lot 3 sur le candidat `db63604` de la PR #3, base `main` `a5efbcf`. Seuls les documents de clôture changent après ce retour. VERSION 0.6.9 conservée.
@@ -154,6 +173,8 @@
 | 2026-12-13 : autorisation explicite de poursuivre l’alpha.1 sans Sway ni swaymsg et sans validation du smoke Quickshell, malgré le gate préalable incomplet. | v0.6.8-alpha.1 uniquement, jusqu’à sa clôture ; reprise QML sur sources de ce lot. | Smoke Quickshell : SKIP accepté, jamais PASS. Autres contrôles exigés ; code 77 conservé si gate partiel. Poursuivre les travaux réalisables ; ne pas demander d’installation supplémentaire sur le poste utilisateur. | Historique, expirée pour tout lot ultérieur ; preuves détaillées ci-dessous. |
 | 2026-12-16 : « on continue » en réponse à la demande d'acceptation explicite de la dérogation QA limitée au lot 1. | Clôture 0.6.9 / lot 1 uniquement, sources applicatives de la PR #2 inchangées depuis d3998a8 ; expire à la clôture. | Gate 77 : smoke Quickshell SKIP, JavaScript SKIP sur le poste mais PASS dans le conteneur ; Qt du poste et recette globale requis et rapportés, deux SKIP Qt non assimilés à PASS. | Dérogation appliquée pour cette clôture seulement ; aucune reconduction, voir l'entrée de clôture ci-dessus. |
 | 2026-12-16 : « Dérogation acceptée pour le lot 3 » | Clôture de la PR #3 uniquement, candidat db63604 et suivi documentaire. | Gate 77 accepté sur preuves croisées, smoke non exécuté, hors interface SKIP sur poste et Qt SKIP dans le conteneur. | Expirée à la clôture, sans effet sur le lot 4. |
+| 2026-12-17 « Dérogation préalable lot 4 acceptée » | Développement QML isolé du lot 4 uniquement. | Gate préalable 77, Qt non exécuté. | Expire avant intégration, aucune dispense de qualification ou de fusion. |
+| 2026-12-17 « Oui, clôturer et fusionner sous cette dérogation limitée » | PR #4, e0589de et suivi documentaire exclusivement. | Gate 77 et recette Deck non confirmée, smoke indisponible et couvertures complémentaires partielles. Aucun PASS déduit. | Expire à la fusion du lot 4. Aucun effet sur M03. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 

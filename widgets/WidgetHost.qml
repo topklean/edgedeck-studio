@@ -1,5 +1,6 @@
 import QtQuick
 import "../pages"
+import "../core/Layout.js" as Layout
 import "../design/Tokens.js" as Tokens
 Item {
     id: host
@@ -59,8 +60,29 @@ Item {
         default:return ["", "—", "",-1]
         }
     }
+    // M01 is supplied by the embedding Deck, never by a dashboard field.
+    property var contributionRegistry: null
+    property var contributionSettings: ({})
+    property var contributionSnapshots: ({})
+    property var contributionNavigation: null
+    readonly property bool nativeKind: !!Layout.spec(kind)
     Loader {
-        id: loader; anchors.fill:parent
+        anchors.fill: parent
+        active: !host.nativeKind && !host.frameless
+        sourceComponent: ContributionHost {
+            registry: host.contributionRegistry
+            kind: host.kind
+            widgetId: host.widgetId
+            theme: host.theme
+            activePage: host.activePage
+            settings: host.contributionSettings
+            snapshots: host.contributionSnapshots
+            navigate: host.contributionNavigation
+        }
+    }
+    Loader {
+        id: loader;
+        active: host.nativeKind; anchors.fill:parent
         anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
         sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
     }

@@ -1,3 +1,13 @@
+Lot 4 — clôture PR #4 le 17 décembre 2026, candidat distant e0589de
+Poste mainteneur (SHA local absent du relevé) : Studio INI PASS avec écriture disque, lint PASS, composants PASS. Détail individuel ContributionHost non fourni. Smoke SKIP sans sway et swaymsg. Hors interface SKIP (motif non communiqué), Qt/Quickshell SKIP, gate 77.
+Conteneur : voir résultats ci-dessous. Recette M02 (gestes, Overview, tiroir, vidéo) non confirmée. Accord explicite pour clôture et fusion sur preuves partielles, sans PASS supplémentaire ni reconduction au lot 5.
+
+Lot 4 — M02 sur feature/lot4-widget-host, après 5dd34cf (2026-12-17)
+Conteneur HOME/XDG isolés. Gate préalable 77, dérogation préalable seulement.
+./scripts/test-module.sh pour core, navigation, drawer, twitch, audio, media, design PASS (0).
+./scripts/test-release.sh 77. Hors interface PASS (173 Python, 52 suites JS), dont registre Python sur fixture M02 et contrôles statiques du routage natif.
+Lint SKIP (Qt 6 non confirmé), composants SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents). Aucun PASS runtime, tactile ou vidéo. Recette M02 ouverte.
+
 Lot 3 — clôture du registre M01 (2026-12-16), PR #3, candidat db63604
 Poste utilisateur : hors interface SKIP (77), lint PASS, composants PASS, smoke SKIP, Qt/Quickshell SKIP (77), gate 77. Pas de motif détaillé ni de compte individuel communiqué.
 Conteneur : CLI, Core et suite hors interface PASS. Les résultats du gate antérieur figurent ci-dessous. Le smoke reste non exécuté.

@@ -1,0 +1,9 @@
+{
+  "id": "demo", "name": "Demo", "apiVersion": 1, "version": "1.0.0",
+  "services": ["metrics"],
+  "widgets": [{
+    "kind": "demo_meter", "name": "Meter", "category": "test",
+    "view": "View.qml", "preview": "View.qml",
+    "w": 6, "h": 3, "mw": 1, "mh": 1
+  }]
+}
