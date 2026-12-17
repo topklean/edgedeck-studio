@@ -79,3 +79,16 @@ const ctx = host.widgetContext(valid,{wid:'x',kind:'valid',active:true},{},{stre
 assert.equal(ctx.services.stream.viewers,10);
 assert.deepEqual(Object.keys(ctx.services),['stream']);
 console.log('M01 -> M02: real registry with accepted and rejected contributions PASS');
+
+const adapter = fs.readFileSync(path.join(__dirname, '../widgets/WidgetHost.qml'), 'utf8');
+assert.match(adapter, /nativeKind: !!Layout\.spec\(kind\)/);
+assert.match(adapter, /active: host\.nativeKind/);
+assert.match(adapter, /active: !host\.nativeKind && !host\.frameless/);
+assert.match(adapter, /registry: host\.contributionRegistry/);
+assert.ok(!adapter.includes('demo_meter'));
+const sample = JSON.parse(execFileSync('python3', ['-B', '-c',
+    'import json; from pathlib import Path; from core.plugin_registry import discover; print(json.dumps(discover(Path("tests/fixtures/plugins"))))'],
+    {cwd:path.resolve(__dirname,'..'), encoding:'utf8'}));
+assert.deepEqual(sample.errors, {});
+for (const surface of ['deck', 'preview'])
+    assert.equal(resolve(sample, surface).path, 'plugins/demo/View.qml');

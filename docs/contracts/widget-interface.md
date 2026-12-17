@@ -6,12 +6,15 @@ Le tiroir utilise un montage compatible et transmet `frameless` ; il ne possède
 
 Un registre plus déclaratif et des interfaces ciblées sont des propositions de refactoring, pas des API disponibles. Les deux pages Qt reçoivent explicitement `audioRouting` et `widgetId` ; le routage persistant par instance depuis v0.5.16 sont décrits dans le [contrat audio](audio-service.md).
 
-## Préparation M02 sur branche, sans intégration QML
+## M02 sur branche — montage par injection
 
 [WidgetContribution.js](../../widgets/WidgetContribution.js) attend exclusivement le résultat validé du [registre M01](../../plugins/README.md). La validation physique des chemins et des collisions natives reste à la charge de M01. Le JSON utilisateur ne doit jamais fournir directement ce registre.
 
 - `resolveWidget(registry, kind, surface)` retourne une définition avec chemin relatif à la racine du projet ou null. Les surfaces admises sont `deck` et `preview`. L’aperçu exige un fichier explicitement déclaré. Le tiroir reste exclu. Une résolution absente ou ambiguë ne doit déclencher aucun chargement.
 - `widgetContext(definition, instance, theme, snapshots)` attend des valeurs JSON normalisées par l’hôte. Il copie kind, wid, thème, réglages locaux, activité et projections demandées. Seuls les caches publics metrics et stream sont pris en charge à ce stade. Une capacité manquante ou non prise en charge entraîne un retour null. Un aperçu est toujours inactif. Les objets QML, le store et les commandes restent hors contexte.
-- Aucun raccordement de ces fonctions aux vues existantes. La future intégration devra garder les types natifs prioritaires, distinguer mise à jour des données et recréation de la vue, et vérifier les intentions côté hôte. Aucun kind amovible ajouté au schéma 1.
 
-[Test JS](../../tests/test_widget_contribution.js) inclus dans `./scripts/test-module.sh core`. Le test de passage M01 vers M02 requiert Python 3 et Node et laisse les fichiers QML temporaires inertes.
+[WidgetHost](../../widgets/WidgetHost.qml) conserve son chemin historique pour tout kind de Layout. Hors catalogue et hors tiroir, il instancie [ContributionHost](../../widgets/ContributionHost.qml). Le compositeur fournit contributionRegistry (sortie M01), contributionSettings et contributionSnapshots (JSON public), contributionNavigation (facultatif). Aucun balayage disque par instance. Le shell de production ne fournit encore aucun registre. Le schéma 1 refuse toujours les kinds inconnus. Le cas couvert est un montage en mémoire, sans sauvegarde.
+
+La racine Item déclare `required property var widgetContext` et utilise ses dimensions locales. La vue reçoit une copie réactive et une seule intention `requestPage(delta)`. Seuls +1 et -1 passent au délégué (wid, delta), qui doit contrôler la page, les gestes et l’Overview et retourner true pour accepter. Absence de délégué, vue masquée, désactivée, remplacée ou passive entraînent un refus. Le Deck doit désactiver les interactions pendant l’Overview. Identité, fichier ou surface changés déclenchent un remontage. Les données, le thème et la géométrie seuls conservent la vue. Perte de capacité ou erreur de chargement affiche un tiret. Le QML local reste du code de confiance, sans isolation de sécurité. Racine du projet et registre sont réservés au compositeur.
+
+Le [test JS](../../tests/test_widget_contribution.js) valide aussi le [manifeste de test](../../tests/fixtures/plugins/demo/plugin.json) par M01. Le [test Qt](../../tests/qml/tst_ContributionHost.qml) injecte les champs correspondants et charge la vue de cette fixture sans modifier shell.qml. Les accès spéciaux Twitch restent sur le chemin historique.

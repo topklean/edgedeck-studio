@@ -4,6 +4,10 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 4 — complément M02 à exécuter
+
+Sur la branche, lancer `./scripts/test-release.sh`, relever les trois phases Qt et vérifier que ContributionHost est exécuté. Vérifier deux wid, copie des métriques, refus des intentions périmées, aperçu passif et retrait du registre. Sur Deck, rejouer F03/F06/F09 avec déplacement, swipe, Overview, retour de page et ouverture du tiroir. Contrôler gestes et focus, dimensions et thème, lecture Twitch continue, pause vidéo locale et absence de lecteur doublé. Ne jamais enregistrer le kind de test dans le dashboard.
+
 ## Règles de qualification permanentes
 
 Appliquer [AGENTS](../AGENTS.md), la [procédure Qt](qa/QML_VALIDATION.md) et les critères du lot dans [ROADMAP](ROADMAP.md). La recette fonctionnelle se rattache aux IDs de [FUNCTIONALITIES](FUNCTIONALITIES.md) ; distinguer preuves automatisées et recette réelle.

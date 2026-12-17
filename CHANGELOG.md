@@ -2,7 +2,7 @@
 
 ## Lot 4 — préparation sur branche (2026-12-17)
 
-- Résolution JavaScript des vues déclarées et projection isolée du contexte par instance, avec tests hors interface. Aucun chargement de contribution par le Deck à ce stade.
+- Résolution JavaScript des vues déclarées et projection isolée du contexte par instance, avec tests hors interface. Montage QML par registre injecté pour les contributions non natives hors tiroir. Qualification ouverte, aucun nouveau type persistant.
 
 ## Lot 3 — registre hors ligne accepté par dérogation QA limitée (2026-12-16)
 

@@ -57,7 +57,7 @@ Statut : [registre hors ligne API 1](../plugins/README.md) clos sur preuves croi
 
 ## Lot 4 — Découpler les widgets du Core
 Hôte générique et contexte minimal ; adapter sans casser l'historique. Sortie : ajout sans modification de shell.qml.
-Statut : en cours, préparation JavaScript M02 testée hors interface. Hôte QML en attente du prérequis QA décrit dans [DEV_STATE](../DEV_STATE.md).
+Statut : en cours, hôte M02 par injection sur branche. Qualification Qt et tactile ouverte, voir le suivi décrit dans [DEV_STATE](../DEV_STATE.md).
 
 ## Lot 5 — Découpler Studio GUI
 Onglets par ID, hôte générique, chargement à la demande des nouvelles contributions ; préserver focus, zoom et cycle historique. Sortie : ajout sans modifier StudioWindow.qml.
