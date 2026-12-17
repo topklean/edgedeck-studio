@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "themeIndex": 2,
+  "currentPage": "p",
+  "futureRoot": {"nested":[false,0,null,{"__proto__":"opaque"}]},
+  "globalSettings": {"drawerAudioSelection":"[]","drawerAudioOrder":"[\"out:absent\"]","futureGlobal":"keep"},
+  "pages": [{"pid":"p","name":"Une","futurePage":1},{"pid":"q","name":"Deux","futurePage":2}],
+  "widgets": [
+    {"wid":"a","pid":"p","kind":"twitch_favorites","gx":0,"gy":0,"gw":20,"gh":12,
+     "favoritePrefs":"{\"fontSize\":19,\"futurePref\":true}",
+     "futureWidget":[1,2],"pluginSettings":{"version":1,"values":{"density":2,"opaque":{"list":[1,2]}},"future":null}},
+    {"wid":"b","pid":"q","kind":"twitch_favorites","gx":0,"gy":0,"gw":20,"gh":12,
+     "favoritePrefs":"{\"fontSize\":16}"},
+    {"wid":"c","pid":"q","kind":"video","gx":32,"gy":0,"gw":32,"gh":18,
+     "audioDeviceId":"text:absent","pluginSettings":{"version":7,"unavailable":[null,"keep"]}}
+  ]
+}

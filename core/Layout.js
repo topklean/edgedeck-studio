@@ -2,6 +2,7 @@
 .import "LayoutGeometry.js" as Geometry
 .import "LayoutOptions.js" as Options
 .import "LayoutValidation.js" as Validation
+.import "LayoutPersistence.js" as Persistence
 
 // Public schema-1 API. Keep object references and function signatures stable.
 var catalog = Catalog.catalog
@@ -46,3 +47,17 @@ function validate(d) { return Validation.validate(d) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 
 function favoritePreferences(value) { return Options.favoritePreferences(value) }
+
+// Persistence boundary. validate() alone remains the historical model projection.
+function readDashboard(text) {
+    const source = JSON.parse(text)
+    const model = validate(source)
+    return {model:model, preserved:Persistence.capture(source, model)}
+}
+function dashboardSnapshot(model, preserved) { return Persistence.restore(model, preserved) }
+function pluginSetting(preserved, wid, kind, contract, key) {
+    return Persistence.setting(preserved, wid, kind, contract, key, false)
+}
+function changePluginSetting(preserved, wid, kind, contract, key, value) {
+    return Persistence.setting(preserved, wid, kind, contract, key, true, value)
+}

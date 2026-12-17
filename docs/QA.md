@@ -4,6 +4,14 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 6 — M04 à rejouer après clôture sous dérogation
+
+1. Relever SHA, VERSION, état Git et versions Qt/Quickshell. Arrêter le shell de test avant copie. Utiliser uniquement un HOME/XDG privé et une copie de configuration, sans compte ni données réelles. Sauvegarder le JSON et les INI de test hors du dossier courant.
+2. Exécuter `./scripts/test-module.sh core` puis `./scripts/test-release.sh`. Exécuter aussi `python3 scripts/test-store.py` en utilisateur non-root. Laisser [store-m04.qml](../store-m04.qml) à la racine du dépôt pour que Quickshell puisse résoudre core. Ce contrôle indépendant du gate lance deux fois Quickshell hors écran, sans Sway ni services du Deck, dans un environnement temporaire. Il teste les refus, deux valeurs indépendantes, le fichier écrit par FileView et la relecture après relance. Conserver son résultat séparément. Le test JS sur disque temporaire ne qualifie pas FileView. Relever séparément les codes et la preuve INI.
+3. Placer une copie de [dashboard-m04.json](../tests/fixtures/dashboard-m04.json) sous le nom dashboard.json dans la configuration isolée. Avec le vrai shell, renommer puis réordonner les pages, changer uniquement la police de la première liste, masquer Studio, arrêter et relancer. Contrôler dans le JSON puis à l’écran les IDs, la géométrie, les deux polices indépendantes, le thème et le choix audio absent. Vérifier les champs future*, opaque, la version 7 inchangée, la sélection audio vide explicite et l’absence de création implicite de pluginSettings pour b.
+4. Sur copies distinctes, remplacer le kind video par un type absent puis essayer un document tronqué. Vérifier la suspension de sauvegarde et l’identité octet par octet du fichier après relance. Ne pas confirmer de réinitialisation. Vérifier séparément le statut d’erreur sur une destination de test non inscriptible.
+5. Arrêter le shell, restaurer les sauvegardes de test et comparer les fichiers. Relancer sur ancienne configuration compatible sans paramètres ajoutés. Ne jamais confier l’original enrichi à une ancienne version. Consigner les résultats et les contrôles non exécutés.
+
 ## Lot 5 — M03 à rejouer après clôture sous dérogation
 
 1. Relever SHA, état Git, VERSION, versions Qt et Quickshell. Sur copie privée compatible, exécuter `./scripts/test-module.sh studio`, `./scripts/test-module.sh design` puis `./scripts/test-release.sh`. Conserver les codes, détails de StudioTabs, StudioSelectionFocus et INI disque, warnings, SKIP et smoke.

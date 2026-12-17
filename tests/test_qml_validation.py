@@ -7,7 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location('qml_validation', ROOT / 'scripts/test-qml.py')
@@ -168,6 +168,26 @@ class QmlValidationTests(unittest.TestCase):
     def test_root_smoke_refused(self):
         with patch.object(qa,'tool',return_value='/fake/tool'), patch.object(qa.os,'geteuid',return_value=0), contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(qa.smoke(),77)
+
+
+class StoreConfigTests(unittest.TestCase):
+    def test_quickshell_root_contains_store(self):
+        spec = importlib.util.spec_from_file_location('store_validation', ROOT / 'scripts/test-store.py')
+        runner = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(runner)
+        probe = Mock(side_effect=RuntimeError('stop before launch'))
+        with patch.object(runner.os, 'geteuid', return_value=1000), \
+                patch.dict(runner.qa, missing=lambda *args: False, tool=lambda name: name, probe=probe):
+            with self.assertRaisesRegex(RuntimeError, 'stop before launch'):
+                runner.main()
+        args, env = probe.call_args.args
+        self.assertEqual(args[:2], ['quickshell', '-p'])
+        entry = Path(args[2]).resolve(strict=True)
+        self.assertEqual(entry.parent, ROOT)
+        self.assertIn('import "core" as Core', entry.read_text())
+        self.assertIn('Core.DashboardStore {', entry.read_text())
+        self.assertNotEqual(entry, ROOT / 'shell.qml')
+        self.assertEqual(Path(env['EDGE_M04_FILE']).parent, Path(env['EDGE_STUDIO_CONFIG']))
 
 
 if __name__ == '__main__':

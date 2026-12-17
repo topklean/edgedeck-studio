@@ -1,3 +1,26 @@
+Lot 6 — clôture PR #6, candidat distant 8f6af16 (2026-12-17)
+Poste mainteneur après correction du lanceur, SHA local non communiqué. python3 scripts/test-store.py PASS M04, FileView, deux instances, disque et relance. Lint et composants PASS, Studio INI PASS avec écriture disque.
+Smoke SKIP sans sway et swaymsg. Hors interface SKIP (77), motif non communiqué. Qt/Quickshell SKIP (77), gate 77. Aucun FAIL signalé sur ces derniers passages.
+Conteneur sur candidat, voir ci-dessous. Dérogation explicite du mainteneur pour les SKIP restants et la recette M04 non confirmée, limitée à cette fusion. Aucun PASS runtime supplémentaire sur le suivi documentaire.
+
+Lot 6 — correctif de qualification après b6cbe96 (2026-12-17)
+Poste mainteneur, SHA local absent du relevé. python3 scripts/test-store.py FAIL write. Core.DashboardStore indisponible, import hors racine et qrc:/qs-blackhole. Aucun résultat de persistance ou de relance. Quickshell compilé avec Qt 6.12.0, runtime 6.12.1 selon avertissement.
+Conteneur isolé. Régression de chemin FAIL avant correction puis 19 tests du lanceur PASS, dont commande simulée. Core PASS. Hors interface PASS (174 Python, 55 JS, Bash, AST/JSON, 149 SVG). Gate 77, lint Qt 6 non confirmé, composants et INI SKIP, smoke SKIP sans quickshell, sway ni swaymsg. Test M04 SKIP (77, quickshell absent). Qualification sur poste toujours requise.
+
+Lot 6 — M04 sur feature/lot6-parametres, après 03542c6 (2026-12-17)
+Conteneur non root, HOME/XDG et temporaires privés. VERSION 0.6.9. Gate préalable sur 03542c6, code 77, hors interface PASS (173 Python, 54 JS). Dérogation préalable limitée au développement QML sur branche.
+./scripts/test-module.sh pour core, studio, audio, twitch, drawer PASS (0).
+./scripts/test-release.sh 77. Hors interface PASS (173 Python, 55 suites JS, Bash, AST/JSON, 149 SVG). Fonctions du store en VM JS, modèles simulés et fichier temporaire Node, contrôles de relecture, refus, non-réécriture et suppression.
+Deux gates sans FAIL. Lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents).
+python3 scripts/test-store.py SKIP (77, quickshell absent). Aucun PASS FileView ou runtime. Recette M04 à exécuter. Pas de dérogation finale.
+
+Lot 6 — préparation M04 hors QML, feature/lot6-parametres sur b292eb0 (2026-12-17)
+Conteneur non root, HOME/XDG et temporaires privés. VERSION 0.6.9.
+Gate préalable ./scripts/test-release.sh 77, hors interface PASS (173 Python, 53 suites JavaScript).
+./scripts/test-module.sh core PASS (0). Test JS des fonctions Layout, fixture schéma 1, deux instances, refus et données opaques, écriture et restauration sur disque temporaire via Node.
+Gate après préparation 77, hors interface PASS (173 Python, 54 suites JavaScript, Bash, AST/JSON, 149 SVG).
+Deux gates sans FAIL. Lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qtchooser absente), smoke SKIP (quickshell, sway et swaymsg absents). Aucun test réel de FileView, aucune recette runtime. Dérogation précédente expirée.
+
 Lot 5 — clôture PR #5 sur candidat 90b881b (2026-12-17)
 Poste mainteneur, SHA local non communiqué. Lint et composants PASS, Studio INI PASS avec écriture disque. Smoke SKIP sans sway et swaymsg. Hors interface SKIP (77), motif non communiqué. Qt/Quickshell SKIP (77), gate partiel. Résultats individuels StudioTabs et focus non communiqués.
 Conteneur sur candidat, voir ci-dessous. Dérogation explicite du mainteneur pour les SKIP restants et la recette M03 non confirmée. Aucune nouvelle validation runtime sur le suivi documentaire.
