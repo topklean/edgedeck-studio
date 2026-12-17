@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 4 — préparation sur branche (2026-12-17)
+
+- Résolution JavaScript des vues déclarées et projection isolée du contexte par instance, avec tests hors interface. Aucun chargement de contribution par le Deck à ce stade.
+
 ## Lot 3 — registre hors ligne accepté par dérogation QA limitée (2026-12-16)
 
 - Découverte des manifestes API 1, contrôle des vues, identités et dépendances, diagnostics déterministes et tests Core. Aucun chargement QML ni changement de schéma ou de VERSION.

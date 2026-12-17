@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 4 — préparation M02, partielle (2026-12-17)
+
+- Branche `feature/lot4-widget-host`, base main `1db99d25373834c3908a3422f3269db5ee3c5b2d828c5a32706140909a22735b`, tree vérifié `50bbd90265e0b1b259552844326dabbaa405e0021c3697a70b41753954c9d212`. VERSION 0.6.9. Gate préalable `./scripts/test-release.sh` sur base propre, répété après redémarrage, code 77. Hors interface PASS, lint Qt 6 non confirmé, cible qmltestrunner absente, smoke sans quickshell/sway/swaymsg. Dérogation du lot 3 expirée.
+- [Résolution JS](widgets/WidgetContribution.js) et [régression M01 vers M02](tests/test_widget_contribution.js) sans branchement runtime. Vérification du chemin de vue, aperçu explicite, contexte isolé par wid et refus des capacités non disponibles. Le test utilise le vrai registre Python sur deux dossiers temporaires. Premier ciblé en échec car /tmp absent dans le conteneur, corrigé via TemporaryDirectory Python sans suppression d’assertion.
+- HOME/XDG isolés, suites ciblées core, navigation et drawer PASS (0). Suite globale PASS (173 Python, 52 JS, Bash/AST/JSON/149 SVG). Aucun PASS Qt ou matériel. Aucun changement de QML, persistance, services ou Waveform.
+- Reprise après gate préalable 0 ou dérogation explicite applicable. Le montage générique et ses tests Qt restent à réaliser. Préserver notamment les accès historiques à twitchView, la continuité hors page, le tiroir et le garde de schéma 1. Pas de fusion. Retour arrière par maintien de main ou revert de la préparation sans migration.
+
 ## Lot 3 — clôture du registre M01 (2026-12-16)
 
 - Le mainteneur a explicitement accepté la dérogation pour le lot 3 sur le candidat `db63604` de la PR #3, base `main` `a5efbcf`. Seuls les documents de clôture changent après ce retour. VERSION 0.6.9 conservée.
