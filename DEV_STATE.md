@@ -1,5 +1,10 @@
 # État de développement
 
+## Lot 9 — retour de qualification du correctif (2026-12-18)
+
+- PR #10, candidat bc44495. Le mainteneur rapporte composants et écriture INI PASS en exécution ciblée et dans le gate, lint PASS. Le gate passe de FAIL à SKIP (77). [Détail des contrôles](docs/VALIDATION.txt).
+- Suivi documentaire uniquement, ./scripts/test.sh PASS en environnement isolé. VERSION 0.6.9 inchangée. Avant fusion, lever les SKIP restants ou obtenir une dérogation propre à la PR #10.
+
 ## Lot 9 — correction de ContributionLab en qualification (2026-12-18)
 
 - Branche fix/lot9-qt-lab sur main ebe34a6 (PR #9). VERSION 0.6.9. Le mainteneur signale deux échecs Qt 6.12.1 malgré les trois montages Quickshell réussis. SHA du poste non communiqué. La dérogation initiale a expiré.
