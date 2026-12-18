@@ -47,7 +47,7 @@ Les tests hors interface utilisent Python 3 (`unittest`) et Node.js pour les sui
 
 ## Extensions internes
 
-Suivre les [exemples de création et de test](../plugins/README.md). Lancer `./scripts/test-contracts` pour la suite core, puis le gate global pour la qualification. Les montages ciblés avec `test-plugin` sont distincts du gate.
+Suivre la [procédure de reprise et les périmètres](EXTENSION_DEVELOPMENT.md), le [modèle de contexte local](templates/PLUGIN_CONTEXT.md) et les [exemples de création et de test](../plugins/README.md). La reprise ciblée reste inactive jusqu'à l'activation explicite du lot 15 ; les lectures globales ci-dessus sont toujours obligatoires. Lancer `./scripts/test-contracts` pour la suite core, puis le gate global pour la qualification. Les montages ciblés avec `test-plugin` sont distincts du gate.
 
 ## Lab de contributions
 

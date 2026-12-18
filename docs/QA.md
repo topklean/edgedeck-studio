@@ -4,6 +4,12 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 11 — qualification documentaire avant fusion
+
+- Vérifier le SHA de base et le candidat ; confirmer que seuls les documents du périmètre changent, avec identité des blobs et modes de tous les fichiers non documentaires, VERSION incluse. Vérifier les liens et ancres ajoutés/modifiés et le diff.
+- Relire le [guide](EXTENSION_DEVELOPMENT.md) et le [modèle de contexte local](templates/PLUGIN_CONTEXT.md) : cas d’une vue locale sans service, cas de dépendance déclarée mais non injectée, et cas d’une modification partagée (store, hôte, service ou contrat) imposant analyse élargie et coordination. Vérifier que la reprise ciblée reste inactive et que les lots 12–15 ne sont pas engagés.
+- Exécuter `./scripts/test.sh` sur base et candidat lorsque possible ; relever les codes et résultats dans DEV_STATE. Qt, INI, smoke, gate strict et recette matérielle non relancés pour le seul lot documentaire selon RELEASE. Ne pas modifier VALIDATION.txt ni transformer les SKIP antérieurs en PASS.
+
 ## Lot 10 — Commandes des extensions à rejouer après clôture sous dérogation
 
 1. Relever le SHA, la version de Qt et celle de Quickshell. Utiliser une copie de travail temporaire sans compte ni données réelles. Exécuter les [commandes de développement](../plugins/README.md) une par une. Ne pas publier les deux exemples.

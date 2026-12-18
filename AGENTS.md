@@ -20,7 +20,8 @@
 
 - Lire [l'architecture cible](docs/ARCHITECTURE_TARGET.md) pour les lots de modularisation. Elle ne remplace pas les contrats existants ni la qualification Twitch.
 - Développements parallèles : isoler les changements par extension et branche/worktree si nécessaire ; coordonner tout changement de contrat partagé. Ne pas anticiper les adaptateurs matériels ni inventer de framework.
-- La reprise limitée au contexte local d'une extension ne sera activée qu'après qualification des contrats et des pilotes (lot 15), avec mise à jour explicite de ces règles. Jusqu'alors les lectures de la section 1 restent obligatoires. Les exigences QA et de livraison ne sont jamais réduites.
+- Suivre la [procédure des extensions](docs/EXTENSION_DEVELOPMENT.md) : documenter le périmètre, les dépendances publiques et le contexte local `plugins/<id>/MODULE_CONTEXT.md` selon le modèle. Élargir l'analyse aux propriétaires et consommateurs pour tout impact partagé, doute ou divergence ; coordonner et obtenir une autorisation si hors lot.
+- Reprise limitée au contexte local **inactive** : seules la qualification réelle des contrats, des pilotes et de leur coexistence au lot 15 et une activation explicite dans AGENTS, le guide et DEV_STATE permettent de réduire les lectures. Jusqu'alors la section 1 reste obligatoire intégralement. Les gates, recettes, exigences Git et livraison ne sont jamais réduits ; les dérogations expirées ne valent pas activation.
 
 ## 3. Autonomie et sécurité
 

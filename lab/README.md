@@ -23,3 +23,5 @@ Pour une extension interne du [registre](../plugins/README.md), omettre `--fixtu
 Le processus reçoit un HOME et des répertoires XDG temporaires. Il ne reçoit ni les variables de compte ni les sockets audio ou D-Bus de la session. Seul le mode fenêtre transmet le chemin du socket Wayland. Les doubles restent dans le Lab, sans lancement du dashboard, de ses workers ou de ses lecteurs. Utiliser uniquement des contributions internes de confiance. Le système de fichiers et le réseau ne sont pas cloisonnés par le système d’exploitation.
 
 Codes du lanceur : 0 pour montage signalé sans erreur détectée, 1 pour refus, échec ou dépassement du délai hors écran de 15 secondes, 2 pour syntaxe invalide, 77 si prérequis indisponible. Voir [recette](../docs/QA.md).
+
+La [procédure de reprise des extensions](../docs/EXTENSION_DEVELOPMENT.md) précise les frontières publiques et le contexte local à maintenir. Un montage isolé ne qualifie ni l’intégration réelle du shell ni les pilotes ; la reprise ciblée reste inactive jusqu’au lot 15.
