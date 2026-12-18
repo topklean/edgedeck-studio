@@ -29,6 +29,9 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 ## Pilote Devices
 - [Contexte local Devices](plugins/devices/MODULE_CONTEXT.md) : contribution M03, lecture native bornée, association de test en mémoire et diagnostic multi-Deck ; lot 13 clos sous dérogation limitée (gate 77, recette acceptée globalement). Coexistence à tester au lot 14 ; reprise ciblée inactive.
 
+## Validation du parallèle
+- Lot 14 en qualification : régressions Waveform et Devices séparées, intégration dans les deux ordres sans conflit central, test de coexistence avec doubles. Voir [DEV_STATE](DEV_STATE.md) et [QA](docs/QA.md#lot-14--validation-du-parallèle). Aucun changement applicatif, qualification complète réservée au lot 15.
+
 ## Extensions internes
 - [Registre API 1 et commandes](plugins/README.md), [Lab](lab/README.md), [guide de reprise et frontières publiques](docs/EXTENSION_DEVELOPMENT.md).
 - Pour une extension durable, consulter `plugins/<id>/MODULE_CONTEXT.md` et `plugin.json` ; [modèle de contexte](docs/templates/PLUGIN_CONTEXT.md). Aucun pilote actif ajouté au lot 11. Les dépendances et contrats partagés imposent une lecture élargie.

@@ -97,7 +97,7 @@ Statut : clos sous dérogation limitée du mainteneur (PR #14, gate 77, recette 
 
 ## Lot 14 — Valider le parallèle
 Branches/worktrees séparés, Waveform et Devices, aucun conflit central pour changements locaux. Sortie : intégration et coexistence testées.
-Statut : à engager.
+Statut : en qualification — régressions locales sur branches distinctes, fusion sans conflit dans les deux ordres (arbres identiques), coexistence simulée. [Recette](QA.md#lot-14--validation-du-parallèle) Qt/Quickshell à confirmer ; aucun changement applicatif ni activation de la reprise ciblée.
 
 ## Lot 15 — Qualifier et stabiliser
 Tests unitaires, contrats, intégration, configurations, ressources et recette Qt/Quickshell. Sortie : qualification réelle, activation explicite de la reprise ciblée.
