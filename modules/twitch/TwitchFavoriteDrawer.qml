@@ -83,7 +83,7 @@ Item {
                     id: tile
                     required property string modelData
                     width: grid.cellWidth; height: grid.cellHeight
-                    enabled: !drawer.page.stateWorker.running
+                    enabled: drawer.page.canUpdateFavorites
                     padding: 3
                     readonly property bool live: drawer.page.profileLive(modelData)
                     readonly property bool current: modelData === drawer.page.selected

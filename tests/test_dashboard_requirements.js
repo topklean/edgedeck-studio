@@ -34,3 +34,32 @@ check(['system'], '1000');
 check(['unknown'], '0000');
 check([], '0000');
 console.log('Dashboard requirements: simulated store, all four flags PASS');
+
+// Drive both real collector handlers from changes in the configuration-wide flags.
+const collectors = read('core/DashboardCollectors.qml');
+function processDouble() {
+    return {starts:0, stops:0, state:false, get running(){return this.state},
+        set running(value){this.state=value; if(value)this.starts++; else this.stops++;}};
+}
+const workers=vm.createContext({sysProc:processDouble(),twitchProc:processDouble(),
+    needsSystem:false,needsTwitch:false});
+vm.runInContext(collectors.match(/function checkCollectors\(\) \{[\s\S]*?\n    \}/)[0],workers);
+for (const [widgets,starts,stops] of [
+    [[],0,0], [['system','peak'],1,0], [['system','peak','monitor','viewers'],1,0],
+    [['monitor','viewers'],1,0], [[],1,1], [['summary','average'],2,1]
+]) {
+    kinds=widgets;
+    store.revision++;
+    for (const domain of ['System','Twitch']) {
+        const flag='needs'+domain;
+        const requested=ctx[flag]();
+        if(requested!==workers[flag]) {
+            workers[flag]=requested;
+            const handler=collectors.match(new RegExp('onNeeds'+domain+'Changed: (.+)'))[1];
+            vm.runInContext(handler,workers);
+        }
+    }
+    workers.checkCollectors();
+    for(const worker of [workers.sysProc,workers.twitchProc])
+        assert.deepEqual([worker.starts,worker.stops],[starts,stops]);
+}

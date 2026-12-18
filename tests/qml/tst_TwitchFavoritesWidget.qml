@@ -12,8 +12,18 @@ Item {
         id: stateComponent
         Twitch.TwitchFavoritesState {
             script: "favorites.py"; profileScript: "profiles.py"
-            stateWorker: QtObject { property bool running: false; property var command: [] }
-            profileWorker: QtObject { property bool running: false; property var command: [] }
+            stateWorker: QtObject {
+                property bool running: false
+                property var command: []
+                property int starts: 0
+                onRunningChanged: if (running) starts++
+            }
+            profileWorker: QtObject {
+                property bool running: false
+                property var command: []
+                property int starts: 0
+                onRunningChanged: if (running) starts++
+            }
         }
     }
     QtObject {
@@ -126,8 +136,30 @@ Item {
             manager.activePage = false
             verify(!manager.canEdit)
             compare(state.activeClients.length, 0)
+            compare(state.requester, null)
             manager.destroy()
             tryCompare(state, "requester", null)
+        }
+        function test_service_replacement() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            const a = createTemporaryObject(stateComponent, scene)
+            const b = createTemporaryObject(stateComponent, scene)
+            const list = createTemporaryObject(widgetComponent, scene, {favorites:a, activePage:true})
+            compare(a.activeClients.length, 1)
+            list.favorites = null
+            compare(a.activeClients.length, 0)
+            verify(!list.canEdit)
+            verify(!list.play("alice"))
+            verify(!list.mutate("group_create", {name:"Missing"}))
+            list.favorites = b
+            compare(b.activeClients.length, 1)
+            compare(b.stateWorker.starts, 1)
+            list.favorites = a
+            compare(b.activeClients.length, 0)
+            compare(a.activeClients.length, 1)
+            compare(a.stateWorker.starts, 1)
+            list.destroy()
+            tryVerify(() => a.activeClients.length === 0)
         }
         function test_passive_and_shared() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
@@ -137,8 +169,11 @@ Item {
             compare(state.activeClients.length, 0)
             verify(!state.stateWorker.running)
             const first = createTemporaryObject(widgetComponent, scene, {favorites:state, activePage:true})
+            compare(state.activeClients.length, 1)
+            verify(state.profileTimer.running)
             const second = createTemporaryObject(widgetComponent, scene, {favorites:state, activePage:true})
             verify(!!first && !!second)
+            compare(state.stateWorker.starts, 1)
             compare(state.activeClients.length, 2)
             verify(state.stateWorker.running)
             state.acceptState('{"ok":true,"channels":["alice","bob"],"selected":"alice"}')
@@ -149,8 +184,23 @@ Item {
             compare(navFixture.plays, 0)
             verify(!preview.play("alice")); verify(!first.play("bob"))
             verify(first.play("alice")); compare(navFixture.plays, 1)
-            first.activePage = false; compare(state.activeClients.length, 1)
-            second.activePage = false; compare(state.activeClients.length, 0)
+            verify(!preview.mutate("group_create", {name:"Preview"}))
+            preview.destroy()
+            wait(0)
+            compare(state.activeClients.length, 2)
+            compare(state.profileWorker.starts, 1)
+            verify(first.mutate("group_create", {name:"Active"}))
+            verify(state.requester === first)
+            first.activePage = false
+            compare(state.activeClients.length, 1)
+            compare(state.requester, null)
+            verify(state.profileTimer.running)
+            second.activePage = false
+            compare(state.activeClients.length, 0)
+            verify(!state.profileTimer.running)
+            state.refreshProfiles(true)
+            compare(state.profileWorker.starts, 1)
+            compare(state.stateWorker.starts, 2)
         }
     }
 }

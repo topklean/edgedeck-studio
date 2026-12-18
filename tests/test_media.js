@@ -11,3 +11,16 @@ let cfg=L.defaultConfig(),kinds=['media_previous','media_play','media_next','med
 for(let [x,y,a] of [[0,0,0],[5,0,0],[6,0,1],[-6,0,1],[0,6,-1],[5,10,-1],[10,5,1]])eq(S.lockedAxis(0,x,y),a);
 for(let file of ['shell.qml','widgets/WidgetHost.qml','studio/StudioCanvasCatalog.qml']){let s=fs.readFileSync(path.join(base,file),'utf8');eq(s.includes(file==='shell.qml'?'MediaService {':file==='widgets/WidgetHost.qml'?'MediaWidget {':'id:mediaPreview'),true)}
 console.log(n+' assertions MPRIS, sélection, droits de contrôle, artwork, catalogue et gestes.');
+
+// Two consumers may still display different frames of the shared selection.
+const service = fs.readFileSync(path.join(base,'core/MediaService.qml'),'utf8');
+const commands=[];
+const media=vm.createContext({Logic:M,player:null});
+vm.runInContext(service.match(/function act\(.*?\) \{[\s\S]*?\n    \}/)[0],media);
+eq(media.act('next','a'),false);
+media.player={dbusName:'b',canControl:true,canGoNext:true,next(){ commands.push('b') }};
+eq(media.act('next','a'),false);
+eq(media.act('next','b'),true);
+media.player.canGoNext=false;
+eq(media.act('next','b'),false);
+eq(commands,['b']);

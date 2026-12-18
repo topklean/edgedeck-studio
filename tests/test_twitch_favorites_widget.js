@@ -9,7 +9,10 @@ assert.ok(widget.includes('navigation.playFavorite(channel)'));
 assert.ok(read('core/LayoutCatalog.js').includes("kind:'twitch_favorites'"));
 assert.ok(read('widgets/WidgetHost.qml').includes('host.kind==="twitch_favorites"?favoriteListComp'));
 assert.ok(read('studio/StudioCanvasCatalog.qml').includes('label:block.label; preview:true'));
-assert.ok(read('shell.qml').includes('view.updateState("select", channel)'));
+assert.ok(read('shell.qml').includes('view.requestLive(channel)'));
+for (const path of ['shell.qml','widgets/TwitchFavoritesWidget.qml',
+    ...['TwitchSettings','TwitchToolbar','TwitchFavorites','TwitchFavoriteDrawer'].map(n=>'modules/twitch/'+n+'.qml')])
+    assert.doesNotMatch(read(path), /\b(?:stateWorker|profileWorker|stateProc)\b/,path);
 assert.ok(read('shell.qml').includes('dashboard.choosePage(item.pid)'));
 assert.ok(read('core/Layout.js').includes('"favorites","twitch_favorites"'));
 console.log('Twitch favorites widget: static wiring PASS');
@@ -22,16 +25,57 @@ function fn(src,name) {
   assert.equal(depth,0); return src.slice(start,i);
 }
 const shell=read('shell.qml'), calls=[];
-const view={stateWorker:{running:false},channels:['alice'],updateState:(...args)=>calls.push(args)};
-const context=vm.createContext({widgetHost:{twitchView:view},inOverview:false,drawer:{shown:false},root:{twitchFavorites:{profileLive:c=>c==='alice'}},dashboard:{choosePage:p=>calls.push(['page',p])}});
+const view=vm.createContext({canUpdateFavorites:true,channels:['alice','bob'],
+    profileLive:c=>c==='alice'||c==='unknown',updateState:(...args)=>{calls.push(args);return true}});
+vm.runInContext(fn(read('pages/FavoritesPage.qml'),'requestLive'),view);
+const context=vm.createContext({widgetHost:{twitchView:view},inOverview:false,drawer:{shown:false},dashboard:{choosePage:p=>calls.push(['page',p])}});
 vm.runInContext(fn(shell,'requestFavoritePlayback')+'\n'+fn(shell,'playFavorite'),context);
 const item={pid:'player',requestFavoritePlayback:context.requestFavoritePlayback};
 context.widgetRepeater={count:2,itemAt:i=>i===0?null:item};
 assert.equal(context.playFavorite('bob'),false); assert.deepEqual(calls,[]);
 context.inOverview=true; assert.equal(context.playFavorite('alice'),false); context.inOverview=false;
-view.stateWorker.running=true; assert.equal(context.playFavorite('alice'),false); view.stateWorker.running=false;
+context.drawer.shown=true; assert.equal(context.playFavorite('alice'),false); context.drawer.shown=false;
+assert.equal(context.playFavorite('unknown'),false);
+view.canUpdateFavorites=false; assert.equal(context.playFavorite('alice'),false); view.canUpdateFavorites=true;
 assert.equal(context.playFavorite('alice'),true); assert.deepEqual(calls,[['select','alice'],['page','player']]);
+calls.length=0;
+view.updateState=()=>false;
+assert.equal(context.playFavorite('alice'),false);
+assert.deepEqual(calls,[]);
 context.widgetHost.twitchView=null; assert.equal(context.playFavorite('alice'),false);
+// A deactivated list no longer owns an in-flight transaction.
+const clients=new Set();
+const list=vm.createContext({root:{},initialized:true,registeredService:null,registeredCollector:false,collect:false,activePage:false,preview:false,
+    favorites:{setActive(client,active){assert.equal(active,true); clients.add(client)},
+        detach(client){assert.ok(clients.delete(client))}}});
+vm.runInContext(fn(widget,'syncActive'),list);
+for (const active of [false,true,true,false,false,true,false]) {
+    list.activePage=list.collect=active;
+    list.syncActive();
+    assert.equal(clients.size, Number(active));
+}
+list.activePage=list.collect=true;
+list.syncActive();
+const oldService=list.favorites;
+list.favorites=null;
+list.syncActive();
+assert.equal(clients.size,0);
+list.favorites=oldService;
+list.syncActive();
+assert.equal(clients.size,1);
+let starts=0;
+let releases=0;
+list.favorites={setActive(){starts++},detach(){releases++}};
+list.syncActive();
+assert.equal(clients.size,0);
+assert.equal(starts,1);
+list.collect=false;
+list.syncActive();
+assert.equal(releases,1); // management mode releases the active subscription
+list.preview=true;
+list.syncActive();
+assert.equal(releases,2); // manager can no longer own a pending mutation
+assert.equal(starts,1);
 const L=require('./helpers/layout')();
 const config=L.defaultConfig(), pid=config.pages[0].pid;
 config.widgets=[{...L.findFree('twitch_favorites',[]),wid:'list',pid,kind:'twitch_favorites'}];
@@ -61,7 +105,7 @@ assert.match(widget, /nameFont: prefs.fontSize/);
 assert.match(widget, /height: modelData.header \? root.headerHeight : root.rowHeight/);
 const manager = read('studio/StudioWindow.qml');
 assert.match(manager, /managementMode: true/);
-assert.match(manager, /onOpened: win.service.twitchFavorites.ensureLoaded\(\)/);
+assert.match(manager, /onOpened: if \(win.service.twitchFavorites\) win.service.twitchFavorites.ensureLoaded\(\)/);
 assert.match(read('studio/StudioPages.qml'), /win.openFavoriteManager\(\)/);
 const inspector = read('studio/StudioFavoriteProperties.qml');
 assert.match(inspector, /win.store.setOption\(wid, "favoritePrefs", Options.favoritePreferences/);

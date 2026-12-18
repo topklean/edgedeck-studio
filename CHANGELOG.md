@@ -1,5 +1,10 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 7 — services partagés, clôture sous dérogation limitée (2026-12-18)
+
+- Les vues consultent les capacités du service et libèrent les références lors de son remplacement. Le shell demande la lecture à la page existante.
+- Favoris partagés, refus des sélections absentes ou incohérentes, navigation après acceptation, conservation du cache sur réponse invalide et détachement des listes inactives. Contrôle du format des caches fournis aux contributions Deck et aperçu. Régressions multi-consommateurs et [recette M05](docs/QA.md).
+
 ## Lot 6 — paramètres M04, clôture sous dérogation limitée (2026-12-17)
 
 - Ajout des fonctions JavaScript de conservation et de validation par instance et de la recette sur copie. DashboardStore restitue les données inconnues par identité et vérifie la cible après validation. Le lanceur FileView isolé utilise la racine du dépôt pour résoudre les imports Quickshell. Contrôle FileView réussi sur poste. Gate 77 et recette M04 non confirmée acceptés pour cette clôture.

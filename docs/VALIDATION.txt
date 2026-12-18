@@ -1,3 +1,19 @@
+Lot 7 — clôture PR #7 sous dérogation limitée (2026-12-18)
+Candidat distant ea335be, suivi documentaire 13a01b6. Hors interface PASS dans le conteneur. Poste mainteneur, SHA non communiqué, lint, composants et INI disque PASS. Gate 77 sur les deux environnements. Smoke SKIP des deux côtés. SKIP restants et recette M05 non confirmée acceptés pour cette fusion uniquement. Qt et matériel non relancés pour la clôture documentaire.
+
+Lot 7 — retour du poste mainteneur, PR #7 (2026-12-18)
+Candidat distant ea335be, SHA local et décompte des tests non communiqués. Lint PASS, composants PASS, Studio INI PASS avec écriture disque. Smoke SKIP, sway et swaymsg absents. Hors interface SKIP (77), cause non fournie. Qt/Quickshell SKIP (77), gate 77 sans FAIL rapporté.
+Aucun résultat individuel déduit pour les composants M05 ou le matériel. Recette M05 non confirmée. Les résultats du conteneur ci-dessous restent distincts.
+
+Lot 7 — M05 après 5161dc7 sur feature/lot7-services (2026-12-18)
+Conteneur non root, HOME/XDG et temporaires privés. Gate préalable sur 5161dc7 et gate candidat ./scripts/test-release.sh 77. Hors interface PASS (175 Python, 55 JS, Bash, AST/JSON, 149 SVG). Lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qmltestrunner absente), smoke SKIP (quickshell, sway et swaymsg absents).
+./scripts/test-module.sh twitch, core, studio, media, audio, monitoring, navigation, drawer et design PASS (0). Test JS de perte du service en échec avant correction (un client restant), puis PASS. Contrôles de sélection et reprise sur fonctions réelles avec doubles. Qt renforcé mais non exécuté. Recette M05, lecture et routage physiques SKIP. Dérogation préalable uniquement.
+
+Lot 7 — M05 sur feature/lot7-services, base a694bdb (2026-12-17)
+Conteneur non root, HOME/XDG et temporaires privés. Gate préalable ./scripts/test-release.sh 77, hors interface PASS (174 Python, 55 JS). Régressions reproduites en simulation avant correction, cache remplacé par un tableau, navigation malgré refus et sélection inconnue acceptée.
+./scripts/test-module.sh core, twitch, audio, media, studio et monitoring PASS (0). Gate candidat ./scripts/test-release.sh 77, hors interface PASS (175 Python, 55 suites JS, Bash, AST/JSON, 149 SVG). Comptage statique des ressources, transitions simulées et tests sur doubles.
+Sur les deux gates, lint SKIP (Qt 6 non confirmé), composants et INI SKIP (cible qmltestrunner absente), smoke SKIP (quickshell, sway et swaymsg absents). Test Qt renforcé non exécuté. Recette M05, lecture, compte et audio réels SKIP. Aucune dispense.
+
 Lot 6 — clôture PR #6, candidat distant 8f6af16 (2026-12-17)
 Poste mainteneur après correction du lanceur, SHA local non communiqué. python3 scripts/test-store.py PASS M04, FileView, deux instances, disque et relance. Lint et composants PASS, Studio INI PASS avec écriture disque.
 Smoke SKIP sans sway et swaymsg. Hors interface SKIP (77), motif non communiqué. Qt/Quickshell SKIP (77), gate 77. Aucun FAIL signalé sur ces derniers passages.

@@ -15,7 +15,6 @@ Design.EdgeSurface {
     property alias chatControl: chatButton
     property alias detailsControl: detailsButton
     property alias backgroundArea: toolbarBackground
-    readonly property var stateProc: page.stateWorker
     readonly property var audio: page.audioController
     readonly property var metrics: Tokens.twitchToolbarLayout(page.width, page.chatPaneWidth, page.toolbarPinned)
     readonly property bool compact: metrics.compact
@@ -141,7 +140,7 @@ Design.EdgeSurface {
             id: chooser
             visible: !toolbar.compact
             width: toolbar.metrics.selector; height: Tokens.iconButtonSize
-            enabled: visible && !stateProc.running && page.channels.length > 0
+            enabled: visible && page.canUpdateFavorites && page.channels.length > 0
             padding: 5
             Accessible.name: "Choisir un favori Twitch"
             text: page.selected ? page.profileName(page.selected) : "Favoris"

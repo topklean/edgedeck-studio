@@ -4,6 +4,18 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 7 — M05 à rejouer après clôture sous dérogation
+
+Consigner le SHA de la branche, les versions Qt et Quickshell, le résultat de chaque étape et les écarts. Utiliser une copie privée compatible schéma 1, sans Waveform, sans modifier le système. Un compte de test ou une manipulation matérielle nécessite une autorisation distincte. Sans autorisation, noter SKIP.
+
+1. Lancer `./scripts/test-release.sh`. Relever séparément hors interface, lint, composants (dont TwitchFavoritesWidgetRuntime, TwitchFavoritesSharedRuntime, AudioRouting et StereoMeter), INI disque et smoke. Conserver les SKIP individuels. Le smoke sur dashboard vide ne couvre pas les cas suivants.
+2. Sur un Deck, partir sans consommateur. Ajouter une puis deux métriques système et Twitch sur deux pages. Relever les démarrages de monitoring.py et collector.py twitch sans journaliser les arguments privés. Un processus par domaine demandé, aucun redémarrage au changement de page, en Overview ou au retrait du premier consommateur. Retirer le dernier et vérifier l’arrêt après le prochain watchdog.
+3. Sans lecteur, ouvrir et fermer l’aperçu Studio, puis activer une et deux listes. Vérifier zéro opération en aperçu seul, un seul chargement à froid, un seul rafraîchissement partagé par échéance de 60 s. Retirer une liste pendant une opération puis la dernière. La transaction globale peut finir, sans demandeur détruit ni nouveau cycle. Vérifier la gestion Studio explicite sans abonnement aux profils. Dans les tests Qt sur doubles, contrôler le retrait du demandeur dès fermeture, le passage du service à null puis son remplacement, sans réabonnement de l’aperçu ni relance de lecture.
+4. Ajouter le lecteur historique. Sur compte de test autorisé, vérifier refus occupé ou absent sans navigation, clic accepté sur un direct, premier rendu et continuité hors page, en Overview et après retrait du favori. Compter un seul lecteur et au plus un relais selon profil. Vérifier que l’import et la seconde liste ne changent pas le canal actif.
+5. Avec deux commandes MPRIS, changer de lecteur entre appui et relâchement. Aucun ordre vers la nouvelle cible. Vérifier la pause hors page de la vidéo locale. Sur deux sorties autorisées, tester perte et retour de la cible explicite, mute de protection, mute volontaire et indépendance par wid selon la recette audio ci-dessous. Aucun tracker, lecteur ou capture supplémentaire en aperçu.
+
+Rattacher les observations aux critères [M05](contracts/modular-boundaries.md#validation). Les doubles et comptages dans les sources ne mesurent ni les processus réels ni le routage physique.
+
 ## Lot 6 — M04 à rejouer après clôture sous dérogation
 
 1. Relever SHA, VERSION, état Git et versions Qt/Quickshell. Arrêter le shell de test avant copie. Utiliser uniquement un HOME/XDG privé et une copie de configuration, sans compte ni données réelles. Sauvegarder le JSON et les INI de test hors du dossier courant.

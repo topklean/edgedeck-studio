@@ -21,12 +21,13 @@ shared.controller=shared;
 load('TwitchFavoritesState',shared);
 function client(id,last) {
     const events=[], writes=[];
-    const c=vm.createContext({sharedState:shared,activePage:true,inOverview:false,wantPlayback:false,initialized:false,
+    const c=vm.createContext({sharedState:shared,boundService:null,activePage:true,inOverview:false,wantPlayback:false,initialized:false,
         widgetId:id,playbackChannel:'',startupPending:false,removalOptOut:'',Qt:{callLater(){}},
         playbackPrefs:{value:()=>last,setValue:(...args)=>writes.push(args),sync(){}},
         playRequested(auto){events.push([auto,c.playbackChannel]); c.wantPlayback=true;},
         stateApplied(){events.push('applied');},removalOptOutConfirmed(){events.push('confirmed');}});
     c.controller=c;
+    Object.defineProperty(c,'canUpdate',{get:()=>shared.canUpdate()});
     for(const key of ['stateWorker','channels','selected','profileStatusValid','profiles','orderedChannels'])
         Object.defineProperty(c,key,{get:()=>shared[key]});
     load('TwitchFavoritesController',c); c.events=events;c.writes=writes;clients.push(c);c.initialize();return c;
@@ -79,3 +80,51 @@ const pageSource=read('pages/FavoritesPage.qml');vm.runInContext(pageSource.matc
 page.startPlayback(true);assert.equal(page.playbackChannel,'d');page.selected='';page.startPlayback(true);assert.equal(page.playbackChannel,'d');
 page.wantPlayback=false;page.selected='c';page.startPlayback();assert.equal(page.playbackChannel,'c');
 console.log('Shared favorites, per-widget playback, serialization, failure, stale response and lifetime transitions PASS');
+
+// M05: malformed responses cannot replace the shared cache or certify a live.
+shared.refreshProfiles(true);
+profile({ok:true,profiles:{c:{name:'C',live:true},d:{live:false}}});
+const cache=shared.profiles;
+assert.equal(shared.profilesReady(),true);
+shared.profileRequestRevision--;
+assert.equal(shared.profilesReady(),false);
+shared.profileRequestRevision++;
+assert.equal(shared.profilesReady(),true);
+for (const profiles of [[], 'invalid', {c:null}, {c:{live:'false'}}, {other:{live:true}}]) {
+    shared.refreshProfiles(true);
+    profile({ok:true,profiles});
+    assert.equal(shared.profiles,cache);
+    assert.equal(shared.profileLive('c'),false);
+    assert.equal(shared.profileOffline('d'),false);
+    shared.refreshProfiles();
+    assert.equal(shared.profileWorker.running,false);
+}
+const previous=shared.channels;
+for(const invalid of [{groups:{}},{favorites:42},{ok:'false'}]) {
+    assert.equal(shared.updateState(c,'load',''),true);
+    shared.acceptState(JSON.stringify({ok:true,channels:['changed'],selected:'changed',...invalid}));
+    shared.stateWorker.running=false;
+    shared.stateExited(0);
+    assert.equal(shared.channels,previous);
+}
+const active=shared.activeClients;
+vm.runInContext('sharedState.setActive(controller,true)',a);
+assert.equal(shared.activeClients,active);
+shared.setActive(null,true);
+assert.equal(shared.activeClients,active);
+console.log('M05: cache, unknown status, retry and idempotent subscriptions PASS');
+
+// A reply naming another known channel must not redirect either player.
+const events=a.events.length, selection=shared.selected;
+assert.equal(a.updateState('select','missing'),false);
+assert.equal(a.updateState('select','c'),true);
+assert.equal(c.updateState('select','d'),false);
+state(['c','d','imported'],'imported');
+assert.equal(shared.selected,selection);
+assert.equal(a.events.length,events);
+assert.equal(a.playbackChannel,playingA);
+assert.equal(c.playbackChannel,playingC);
+shared.stateWorker=null;
+assert.equal(a.updateState('select','c'),false);
+assert.equal(shared.updateState(a,'select','c'),false);
+assert.equal(shared.requester,null);

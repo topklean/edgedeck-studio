@@ -13,7 +13,7 @@ function has(fragment) { ok(assembled.includes(fragment), fragment); }
 const controllerSource = require('./helpers/module_sources').read('modules/twitch/TwitchFavoritesController.qml');
 const stateSource = require('./helpers/module_sources').read('modules/twitch/TwitchFavoritesState.qml');
 function extract(name) {
-    const text = ['profileOffline','updateFavoriteOrder','profileLive'].includes(name) ? stateSource : ['resumeFavorite','rememberPlayback','cancelResume'].includes(name) ? controllerSource : source;
+    const text = ['profileOffline','updateFavoriteOrder','profileLive','canUpdate','profilesReady'].includes(name) ? stateSource : ['resumeFavorite','rememberPlayback','cancelResume'].includes(name) ? controllerSource : source;
     const match = text.match(new RegExp('^    function '+name+'\\([^\\n]*?\\) \\{(?:[^\\n]*?\\}\\s*$|[\\s\\S]*?^    \\})','m'));
     ok(match, name); return match[0];
 }
@@ -112,6 +112,11 @@ function startup(last,overrides={}) {
         profiles:{bob:{live:true},alice:{live:true},charlie:{live:false}},
         playRequested(resume){eq(resume,true);calls.push(page.playbackChannel)}
     },overrides));
+    const state=vm.createContext({...page.sharedState,channels:page.channels,stateWorker:page.stateWorker,
+        profileStatusValid:page.profileStatusValid,channelsRevision:1,profileRequestRevision:1});
+    vm.runInContext(extract('canUpdate')+'\n'+extract('profilesReady'),state);
+    page.sharedState=state;
+    page.canUpdate=state.canUpdate();
     vm.runInContext(extract('resumeFavorite')+'\n'+extract('profileLive')+'\n'+extract('cancelResume'),page);
     page.resumeFavorite();
     page.resumeFavorite();
@@ -123,7 +128,7 @@ eq(startup('removed'),['bob']);
 eq(startup('',{selected:'alice'}),['alice']);
 eq(startup('alice',{profiles:{bob:{live:false},alice:{}}}),[]);
 for(const deny of [{activePage:false},{startupPending:false},{profileStatusValid:false},
-        {wantPlayback:true},{inOverview:true},{stateWorker:{running:true}},
+        {wantPlayback:true},{inOverview:true},{stateWorker:{running:true}},{stateWorker:null},
         {sharedState:{loaded:false}},{sharedState:{loaded:true,profileWorker:{running:true}}},{sharedState:{loaded:true,profileWorker:{running:false},receivedProfiles:false}},{sharedState:{loaded:true,profileWorker:{running:false},receivedProfiles:true,lastProfileKey:'outdated'}}])
     eq(startup('alice',deny),[]);
 assert.match(source,/onFrameConfirmed: favorites[.]rememberPlayback[(][)]/);

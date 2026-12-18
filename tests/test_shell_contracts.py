@@ -42,6 +42,26 @@ class ShellContracts(unittest.TestCase):
             self.assertIn(f'needs{name}: root.needs{name}', SHELL)
             self.assertIn(f'onRead: line => collectors.accept{name}Line(line)', COL)
 
+    def test_service_resources(self):
+        def instances(path, kind):
+            source = (ROOT / path).read_text()
+            return len(re.findall(r'\b' + kind + r'\s*\{', source))
+
+        for path, kind in (
+            ('modules/audio/AudioService.qml', 'PwObjectTracker'),
+            ('modules/audio/AudioRoutingService.qml', 'MediaDevices'),
+            ('widgets/WidgetHost.qml', 'FavoritesPage'),
+            ('pages/FavoritesPage.qml', 'TwitchPlaybackController'),
+            ('pages/FavoritesPage.qml', 'RoutedAudioOutput'),
+            ('modules/twitch/TwitchPlaybackController.qml', 'MediaPlayer'),
+            ('modules/twitch/TwitchPlaybackController.qml', 'Process'),
+        ):
+            self.assertEqual(instances(path, kind), 1, (path, kind))
+        for path in ('studio/StudioCanvasCatalog.qml', 'widgets/TwitchFavoritesWidget.qml'):
+            for kind in ('MediaPlayer', 'FavoritesPage', 'TwitchPlaybackController',
+                         'Process', 'PwObjectTracker', 'MediaDevices', 'TwitchFavoritesService'):
+                self.assertEqual(instances(path, kind), 0, (path, kind))
+
     def test_ipc(self):
         ipc = SHELL.split('IpcHandler {')[1].split('\n    }')[0]
         self.assertIn('target:"edgedeck"', ipc)

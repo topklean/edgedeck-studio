@@ -1,5 +1,28 @@
 # État de développement
 
+## Lot 7 — clôture M05 sous dérogation limitée (2026-12-18)
+
+- PR #7 sur main a694bdb, candidat applicatif ea335be, suivi 13a01b6. À la demande explicite de clôture et de fusion sous réserves, le mainteneur répond « clôture le lot 7 ». Accord limité aux SKIP restants et à la recette M05 non confirmée. Seule la documentation change après le candidat. VERSION 0.6.9 et schéma 1 conservés.
+- Gate 77 sur les deux environnements. Clôture documentaire, ./scripts/test.sh PASS (175 Python, 55 JS, Bash, AST/JSON et 149 SVG). [Preuves croisées](docs/VALIDATION.txt). Pour lever les réserves, rejouer ./scripts/test-release.sh et la [recette M05](docs/QA.md) sur cible compatible en relevant le SHA. Aucune validation individuelle supplémentaire déduite.
+- La dérogation expire à la fusion. Aucun lot suivant engagé. Retour arrière par revert du commit de fusion de la PR #7 avec premier parent, sans migration.
+
+## Lot 7 — retour de qualification sur poste (2026-12-18)
+
+- PR #7, candidat distant ea335be sur main a694bdb. SHA local absent de l’extrait transmis. Le mainteneur rapporte lint, composants et écriture INI PASS. Gate 77, hors interface SKIP sans motif précisé et smoke SKIP sans sway ni swaymsg. Voir [preuves](docs/VALIDATION.txt).
+- Suivi documentaire, ./scripts/test.sh PASS dans le conteneur (175 Python, 55 JS, Bash, AST/JSON, 149 SVG). Qt non relancé. Version 0.6.9 inchangée. Confirmer le SHA essayé et les résultats de la [recette M05](docs/QA.md), puis lever les SKIP ou obtenir une décision finale explicite. La dérogation préalable ne couvre pas la fusion. PR en brouillon. Retour arrière par maintien de main ou revert du suivi sans migration.
+
+## Lot 7 — M05 en qualification avant fusion (2026-12-18)
+
+- PR #7 sur feature/lot7-services après 5161dc7, main a694bdb, VERSION 0.6.9 et schéma 1 conservés. Gate préalable répété sur 5161dc7, code 77. Dérogation du mainteneur limitée au développement QML sur branche, consignée dans le registre ci-dessous.
+- Le lecteur reçoit une intention requestLive. Les vues utilisent les décisions du service. L’alias historique stateWorker reste compatible. Perte et remplacement du service testés sur doubles, lecture hors page indépendante. Aucun nouveau processus, stockage ou changement de compte. Les assertions portant sur les anciens accès au processus suivent les nouvelles capacités et conservent les refus et les contrôles d’identité.
+- [Preuves](docs/VALIDATION.txt). Avant fusion, rejouer ./scripts/test-release.sh sur le SHA de la PR et exécuter la [recette M05](docs/QA.md). Aucun PASS runtime ou matériel dans le conteneur. Dérogation préalable sans effet sur la qualification finale. PR en brouillon. Retour arrière par maintien de main ou revert du changement sur la branche, sans migration.
+
+## Lot 7 — M05 partiel sur branche (2026-12-17)
+
+- Base main a694bdb56599c341fce2679b7fae365dee2f8d8e8b73ee7b472d9a8f3dd45a6f, branche feature/lot7-services. Clone HTTPS indisponible (certificat), copie API GitHub vérifiée, 536 fichiers et modes, arbre b57abaa1f7bbc617bc67905db8e745914e0381769eeabcf10a6df331a75a077f. VERSION 0.6.9 et schéma 1 conservés.
+- Gate préalable 77. Aucune dérogation active. Corrections ciblées des refus, des réponses invalides et de la désactivation, contrôles M02 et tests M05. Aucun déplacement de responsabilités QML. Les accès historiques au worker restent en place. Avant réduction structurelle de ces accès, obtenir un gate préalable 0 ou une dérogation spécifique.
+- [Résultats](docs/VALIDATION.txt) et [recette avant fusion](docs/QA.md). Rejouer le gate sur le SHA de la PR et consigner les observations réelles. Brouillon, sans fusion ni clôture. Retour arrière par maintien de main ou revert du changement, sans migration.
+
 ## Lot 6 — clôture M04 sous dérogation limitée (2026-12-17)
 
 - PR #6, candidat distant 8f6af16 sur main b292eb0. Le mainteneur accepte explicitement les SKIP restants et la recette M04 non confirmée et autorise la fusion. Seuls les documents de clôture changent après le candidat. VERSION 0.6.9 et schéma 1 conservés.
@@ -217,6 +240,8 @@
 | 2026-12-17 Accord explicite de clôture et fusion | PR #5, 90b881b et suivi documentaire uniquement. | SKIP restants et recette M03 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 | 2026-12-17 « J’accepte la dérogation préalable limitée au lot 6. » | Développement QML sur branche M04 uniquement. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Expire avant intégration. Aucune dispense de qualification finale ni de fusion. |
 | 2026-12-17 Accord explicite de clôture et fusion | PR #6, 8f6af16 et suivi documentaire uniquement. | SKIP restants et recette M04 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
+| 2026-12-17 « dérogation donnée pour le lot 7 » | Développement QML M05 sur feature/lot7-services à partir de 5161dc7 uniquement. | Gate préalable 77 sans FAIL, lint Qt 6, composants/INI et smoke indisponibles. | Expire avant intégration. Gate final et recette M05 restent exigés, aucune autorisation de fusion. |
+| 2026-12-18 « clôture le lot 7 » en réponse à la demande de clôture et fusion sous dérogation | PR #7 uniquement, ea335be et suivi documentaire. | Gate 77, SKIP résiduels et recette M05 non confirmée acceptés. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 
