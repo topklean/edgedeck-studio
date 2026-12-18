@@ -1,3 +1,9 @@
+Lot 13 — pilote Devices, qualification ouverte (2026-12-18)
+Base main ebfd444, candidat applicatif local 392e87a, distant API 5e010e7 (arbre identique 719d99f209398c40c01c1d3e797e7906a8d9145e0990a71c5961593767643541), feature/lot13-devices. Conteneur non root, HOME/XDG/TMPDIR isolés. VERSION 0.6.9.
+Gate préalable 77 : hors interface PASS (185 Python, 58 JS, Bash/AST/JSON, 149 SVG). Aucun refactoring QML, aucune dérogation.
+Ciblés core, studio, design, test-contracts PASS (0). test-plugin devices --static PASS (0). Test Devices JS direct PASS (registre réel M01/M03, modèle Deck/cible, parité du repli Studio, noms exacts, perte/ambiguïté, géométrie inconnue, préconditions et intentions QML simulées). Premier garde statique FAIL (préfixe win dans windowVisible), expression délimitée puis PASS. test-plugin devices et dev-plugin tab devices SKIP (77, quickshell absent).
+Gate final 77 : hors interface PASS (185 Python, 59 JS, Bash/AST/JSON, 149 SVG). Lint SKIP (version Qt 6 non confirmée), composants/INI SKIP (cible qmltestrunner qtchooser absente), smoke SKIP (quickshell/sway/swaymsg absents) sur les deux gates. DevicesView et recette Qt/Wayland non exécutés ; aucun PASS matériel, aucune instance Deck supplémentaire. PR en brouillon sans fusion, voir DEV_STATE et QA.
+
 Lot 12 — clôture PR #13 sous dérogation limitée (2026-12-18)
 Candidat f0f141c, validation globale communiquée par le mainteneur puis acceptation explicite des SKIP résiduels pour cette fusion uniquement. SHA du poste, détail de la recette et résultats individuels non communiqués. Gate conteneur 77, Qt/INI/smoke et AudioPeakBrokerRuntime SKIP ; aucun PASS runtime ajouté. Suite globale de clôture documentaire PASS (185 Python, 58 JS, Bash/AST/JSON/149 SVG), Qt non relancé. VERSION 0.6.9 inchangée.
 
