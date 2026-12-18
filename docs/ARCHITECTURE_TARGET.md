@@ -90,7 +90,7 @@ Distinguer Deck logique et cible physique. Écrans locaux et tactile utilisent l
 
 ## Développement et validation
 
-Le [Lab du lot 9](../lab/README.md) utilise les hôtes existants avec projections simulées et thèmes du runtime. Montage réel à confirmer. Commandes envisagées create-plugin, dev-plugin, test-plugin et test-contracts ; elles ne sont pas encore disponibles. Branches/worktrees indépendants dans le même dépôt, PR selon règles existantes. Un changement de contrat partagé est transversal et doit être coordonné ; ne pas modifier silencieusement le Core pour un besoin local.
+Le [Lab du lot 9](../lab/README.md) utilise les hôtes existants avec projections simulées et thèmes du runtime. Les trois montages Quickshell ont réussi sur le poste du mainteneur. Le rendu Wayland reste à confirmer. Commandes envisagées create-plugin, dev-plugin, test-plugin et test-contracts ; elles ne sont pas encore disponibles. Branches/worktrees indépendants dans le même dépôt, PR selon règles existantes. Un changement de contrat partagé est transversal et doit être coordonné ; ne pas modifier silencieusement le Core pour un besoin local.
 
 Les règles de reprise ciblée ne deviennent applicables qu'après qualification du registre, des contrats et des pilotes. Jusqu'alors les lectures globales actuelles restent obligatoires. Après activation explicite : règles racine, état global et lot pertinent, contrat public et contexte local ; élargir si dépendance ou contrat partagé touché. Aucun assouplissement de QA.
 

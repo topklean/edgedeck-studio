@@ -1,5 +1,10 @@
 # État de développement
 
+## Lot 9 — clôture du correctif ContributionLab (2026-12-18)
+
+- PR #10 sur main ebe34a6, correctif de test bc44495 puis suivi f0905e0. Le mainteneur accepte les SKIP restants pour cette fusion uniquement (registre ci-dessous). [Résultats](docs/VALIDATION.txt). Gate 77, rendu Wayland non confirmé.
+- Clôture documentaire, ./scripts/test.sh PASS en environnement isolé. VERSION 0.6.9 inchangée. Retour arrière par revert de la fusion avec premier parent, sans migration.
+
 ## Lot 9 — retour de qualification du correctif (2026-12-18)
 
 - PR #10, candidat bc44495. Le mainteneur rapporte composants et écriture INI PASS en exécution ciblée et dans le gate, lint PASS. Le gate passe de FAIL à SKIP (77). [Détail des contrôles](docs/VALIDATION.txt).
@@ -270,6 +275,7 @@
 | 2026-12-17 Accord explicite de clôture et fusion | PR #6, 8f6af16 et suivi documentaire uniquement. | SKIP restants et recette M04 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 | 2026-12-17 « dérogation donnée pour le lot 7 » | Développement QML M05 sur feature/lot7-services à partir de 5161dc7 uniquement. | Gate préalable 77 sans FAIL, lint Qt 6, composants/INI et smoke indisponibles. | Expire avant intégration. Gate final et recette M05 restent exigés, aucune autorisation de fusion. |
 | 2026-12-18 « go lot 9. tu as dérogation pour tout faire » | Développement et clôture du lot 9 uniquement. | Gate préalable et final 77, lint, composants/INI, smoke et montage du Lab indisponibles, recette Wayland non confirmée. Aucun PASS déduit. | Expire à la fusion du lot 9, sans reconduction. |
+| 2026-12-18 « Dérogation accordée pour les SKIP restants, fusionne la PR #10 et clôture le lot 9. » | PR #10 uniquement, correctif bc44495 et suivi documentaire. | Gate 77, hors interface sur le poste et smoke Sway. Les contrôles non exécutés restent SKIP. | Expire à la fusion de la PR #10. |
 | 2026-12-18 Dérogation explicite pour les SKIP restants, clôture et fusion | PR #8 uniquement, candidat 6025533 et suivi documentaire. | Gate 77, Qt 6 et Quickshell indisponibles, recette F12.09 non confirmée. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 | 2026-12-18 « clôture le lot 7 » en réponse à la demande de clôture et fusion sous dérogation | PR #7 uniquement, ea335be et suivi documentaire. | Gate 77, SKIP résiduels et recette M05 non confirmée acceptés. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 
