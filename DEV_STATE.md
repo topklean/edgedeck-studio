@@ -1,5 +1,10 @@
 # État de développement
 
+## Lot 9 — correction de ContributionLab en qualification (2026-12-18)
+
+- Branche fix/lot9-qt-lab sur main ebe34a6 (PR #9). VERSION 0.6.9. Le mainteneur signale deux échecs Qt 6.12.1 malgré les trois montages Quickshell réussis. SHA du poste non communiqué. La dérogation initiale a expiré.
+- Seul le test change de comportement. Il décode la configuration JSON comme lab.qml et contrôle le tableau des plugins avant le montage. [Résultats et limites](docs/VALIDATION.txt). Rejouer python3 scripts/test-qml.py components puis ./scripts/test-release.sh sur la branche avant fusion. Retour arrière par maintien de main ou revert du correctif sans migration.
+
 ## Lot 9 — Lab générique sous dérogation limitée (2026-12-18)
 
 - Branche feature/lot9-lab sur main 5e657c4e4c966af9f029ffca77446dd779e4116386e249f8858392e157494322. Arbre de base vérifié par API GitHub, 5a2c442d77e34d467e3769b6ad5fac83b6d49d0cb90f64b13d00ef0cc30af653. VERSION 0.6.9 et schéma 1 conservés.
