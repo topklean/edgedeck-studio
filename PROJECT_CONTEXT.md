@@ -36,4 +36,4 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 
 Lot 6 clos sous dérogation limitée, persistance additive par instance dans DashboardStore. Voir [Core](core/MODULE_CONTEXT.md) et le [contrat de persistance](docs/contracts/dashboard-schema.md).
 
-Lot 7 M05 en qualification sur branche. Demande de lecture portée par la page, disponibilité et validité des profils décidées par le service. Voir [Twitch](modules/twitch/MODULE_CONTEXT.md), [contrat des widgets](docs/contracts/widget-interface.md) et [recette](docs/QA.md).
+Lot 7 M05 clos sous dérogation limitée, gate 77 et recette non confirmée. Demande de lecture portée par la page, disponibilité et validité des profils décidées par le service. Voir [Twitch](modules/twitch/MODULE_CONTEXT.md), [contrat des widgets](docs/contracts/widget-interface.md) et [recette](docs/QA.md).

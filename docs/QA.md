@@ -4,7 +4,7 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
-## Lot 7 — qualification M05 avant fusion
+## Lot 7 — M05 à rejouer après clôture sous dérogation
 
 Consigner le SHA de la branche, les versions Qt et Quickshell, le résultat de chaque étape et les écarts. Utiliser une copie privée compatible schéma 1, sans Waveform, sans modifier le système. Un compte de test ou une manipulation matérielle nécessite une autorisation distincte. Sans autorisation, noter SKIP.
 

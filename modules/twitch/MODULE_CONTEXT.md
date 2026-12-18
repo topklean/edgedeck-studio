@@ -42,8 +42,8 @@ Clôture 0.6.9 : correctifs ciblés de libération des clients/demandeurs à la 
 
 Lot 2 (conception uniquement) : [frontière des services partagés](../../docs/contracts/modular-boundaries.md#m05--services-partag%C3%A9s-et-ressources). La lecture historique, les transactions globales et les préférences individuelles restent distinctes ; aucun changement de service, worker, compte ou stockage.
 
-## Lot 7 — M05 en qualification
+## Lot 7 — M05 clos sous dérogation limitée
 
 `updateState` renvoie une acceptation booléenne jusqu’au shell. Le succès de la transaction puis la première image restent distincts. Pour select, le service contrôle la présence du login et sa concordance avec la réponse. Une liste désactivée appelle detach sans arrêter le worker commun. Le lecteur historique conserve son cycle hors page. Une réponse profils mal formée conserve la dernière projection avec statut inconnu. Voir [recette](../../docs/QA.md).
 
-M05 sur branche. Le service fournit stateAvailable, canUpdate() et profilesReady() (révision et liste courantes). Le shell appelle requestLive(channel) sur la page du lecteur, qui vérifie disponibilité, appartenance et direct. Les contrôles utilisent canUpdateFavorites. Conserver stateWorker pour compatibilité historique uniquement. Un changement de service détache l’ancien demandeur et annule la reprise en attente sans changer playbackChannel. La liste active s’abonne au nouveau service. Le gestionnaire libère sa demande à la fermeture sans s’inscrire à la collecte.
+Le service fournit stateAvailable, canUpdate() et profilesReady() (révision et liste courantes). Le shell appelle requestLive(channel) sur la page du lecteur, qui vérifie disponibilité, appartenance et direct. Les contrôles utilisent canUpdateFavorites. Conserver stateWorker pour compatibilité historique uniquement. Un changement de service détache l’ancien demandeur et annule la reprise en attente sans changer playbackChannel. La liste active s’abonne au nouveau service. Le gestionnaire libère sa demande à la fermeture sans s’inscrire à la collecte.

@@ -69,7 +69,7 @@ Statut : clos sous dérogation limitée. FileView PASS sur poste, gate 77 et rec
 
 ## Lot 7 — Stabiliser les services partagés
 Interfaces étroites, cycle de vie, unicité collecteurs et lecteurs. Sortie : tests multi-consommateurs et aperçu passif.
-Statut : interfaces et cycle de vie sur branche, [qualification M05](QA.md) ouverte. Voir [état](../DEV_STATE.md).
+Statut : clos sous dérogation limitée. Gate 77 et [recette M05](QA.md) non confirmée. Voir [état](../DEV_STATE.md).
 
 ## Lot 8 — Préparer le multi-device
 Contrat minimal Deck/cible/capacités, écrans natifs ; aucun adaptateur futur. Sortie : contrat testé sans changement matériel.

@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 7 — clôture M05 sous dérogation limitée (2026-12-18)
+
+- PR #7 sur main a694bdb, candidat applicatif ea335be, suivi 13a01b6. À la demande explicite de clôture et de fusion sous réserves, le mainteneur répond « clôture le lot 7 ». Accord limité aux SKIP restants et à la recette M05 non confirmée. Seule la documentation change après le candidat. VERSION 0.6.9 et schéma 1 conservés.
+- Gate 77 sur les deux environnements. Clôture documentaire, ./scripts/test.sh PASS (175 Python, 55 JS, Bash, AST/JSON et 149 SVG). [Preuves croisées](docs/VALIDATION.txt). Pour lever les réserves, rejouer ./scripts/test-release.sh et la [recette M05](docs/QA.md) sur cible compatible en relevant le SHA. Aucune validation individuelle supplémentaire déduite.
+- La dérogation expire à la fusion. Aucun lot suivant engagé. Retour arrière par revert du commit de fusion de la PR #7 avec premier parent, sans migration.
+
 ## Lot 7 — retour de qualification sur poste (2026-12-18)
 
 - PR #7, candidat distant ea335be sur main a694bdb. SHA local absent de l’extrait transmis. Le mainteneur rapporte lint, composants et écriture INI PASS. Gate 77, hors interface SKIP sans motif précisé et smoke SKIP sans sway ni swaymsg. Voir [preuves](docs/VALIDATION.txt).
@@ -235,6 +241,7 @@
 | 2026-12-17 « J’accepte la dérogation préalable limitée au lot 6. » | Développement QML sur branche M04 uniquement. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Expire avant intégration. Aucune dispense de qualification finale ni de fusion. |
 | 2026-12-17 Accord explicite de clôture et fusion | PR #6, 8f6af16 et suivi documentaire uniquement. | SKIP restants et recette M04 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 | 2026-12-17 « dérogation donnée pour le lot 7 » | Développement QML M05 sur feature/lot7-services à partir de 5161dc7 uniquement. | Gate préalable 77 sans FAIL, lint Qt 6, composants/INI et smoke indisponibles. | Expire avant intégration. Gate final et recette M05 restent exigés, aucune autorisation de fusion. |
+| 2026-12-18 « clôture le lot 7 » en réponse à la demande de clôture et fusion sous dérogation | PR #7 uniquement, ea335be et suivi documentaire. | Gate 77, SKIP résiduels et recette M05 non confirmée acceptés. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.
 
