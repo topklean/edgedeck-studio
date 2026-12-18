@@ -37,3 +37,5 @@ Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_D
 Lot 13 — [Devices](../plugins/devices/MODULE_CONTEXT.md) : onglet M03 découvert par manifeste sans modification de l’hôte ; lecture des écrans natifs, association simulée M06 et diagnostic d’écran multi-Deck. Aucun accès au store, aucune mutation de la sélection historique. Lot clos sous dérogation limitée (PR #14, gate 77, recette acceptée globalement).
 
 Lot 12 — [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md) : aperçu exemple statique, inspecteur local via M04, lot clos sous dérogation limitée (gate 77).
+
+Lot 16 — les appels historiques LayoutOptions/Layout de l'inspecteur Twitch restent inchangés ; la normalisation pure relève du [module Twitch](../modules/twitch/MODULE_CONTEXT.md). Aucune modification de Studio ou de ses aperçus ; vérifier la compatibilité des préférences au gate et à la recette.

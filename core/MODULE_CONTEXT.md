@@ -35,3 +35,5 @@ Lot 8 — [DeckTarget.js](DeckTarget.js) expose resolveDeck pour une sortie nati
 Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_DEVELOPMENT.md). Registre, catalogue, store et contrats partagés restent sous responsabilité Core ; aucune vue locale ne doit modifier ces fichiers implicitement. Depuis le lot 15, les changements Core partagés restent soumis à la reprise globale.
 
 Lot 12 — kind audio_waveform natif ; lecture du champ historique waveformPrefs sans réécriture, mutations locales M04. Voir [contexte Waveform](../modules/audio/waveform/MODULE_CONTEXT.md).
+
+Lot 16 — les quatre fonctions historiques de normalisation Twitch délèguent à [TwitchPreferences.js](../modules/twitch/TwitchPreferences.js) ; façades Layout/LayoutOptions, validation, store et schema 1 inchangés. Le Core garde l'autorité persistante ; les décisions locales sur préférences n'exigent plus de modifier LayoutOptions. Voir [recette](../docs/QA.md#lot-16--migration-ciblée-des-préférences-twitch).
