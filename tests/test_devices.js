@@ -91,3 +91,37 @@ assert.equal(ui.requestedOutput,'DP-3');
 
 assert.doesNotMatch(entry+view,/DashboardStore|FileView|\bProcess\s*\{|\bSettings\s*\{|studioContext\.(?:store|win)\b|Quickshell\.exec/);
 console.log('Devices: registre réel M01/M03, projection, ambiguïtés, préconditions et passivité PASS');
+
+// Lot 14: two independent page states, with a shared immutable native snapshot.
+const sharedScreens=Object.freeze([a,b,c]);
+function pageState(screens,configuredOutput) {
+    const page=vm.createContext({Targets:{resolveDeck},enabled:true,screens,
+        configuredOutput,requestedOutput:configuredOutput});
+    vm.runInContext(actions[0],page);
+    return page;
+}
+const one=pageState(sharedScreens,'DP-3');
+const two=pageState(sharedScreens,'DP-1');
+const screensBefore=JSON.stringify(sharedScreens);
+assert.equal(one.choose('HDMI-A-1'),true);
+assert.equal(two.requestedOutput,'DP-1');
+assert.equal(two.choose('DP-3'),true);
+assert.equal(one.requestedOutput,'HDMI-A-1');
+one.screens=Object.freeze([a,b]);
+assert.equal(resolveDeck('primary',one.requestedOutput,one.screens).status,'missing');
+assert.equal(resolveDeck('primary',two.requestedOutput,two.screens).status,'resolved');
+one.enabled=false;
+assert.equal(one.choose('DP-3'),false);
+one.resetChoice();
+assert.equal(one.requestedOutput,'HDMI-A-1');
+two.resetChoice();
+assert.equal(two.requestedOutput,'DP-1');
+assert.equal(one.requestedOutput,'HDMI-A-1');
+one.screens=sharedScreens;
+one.enabled=true;
+assert.equal(resolveDeck('primary',one.requestedOutput,one.screens).status,'resolved');
+one.resetChoice();
+assert.equal(one.requestedOutput,'DP-3');
+assert.equal(two.requestedOutput,'DP-1');
+assert.equal(JSON.stringify(sharedScreens),screensBefore);
+console.log('PASS lot 14 Devices: deux états locaux isolés, refus inactif et instantané natif intact.');
