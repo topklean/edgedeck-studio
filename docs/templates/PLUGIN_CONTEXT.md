@@ -32,4 +32,4 @@ Vérifier la correspondance avec `dependencies` et `services` du manifeste ; not
 
 - Branche/base, fichiers du périmètre, travaux restants autorisés, interfaces et consommateurs à coordonner si contrat partagé touché.
 - Retour arrière par revert, sauvegarde/compatibilité des données si applicable.
-- Reprise ciblée inactive jusqu’à activation explicite au lot 15 ; suivre les règles racine et docs/EXTENSION_DEVELOPMENT.md.
+- Reprise ciblée active depuis la clôture du lot 15 uniquement sur périmètre local démontré ; indiquer pourquoi, ou appliquer la reprise globale. Suivre AGENTS et docs/EXTENSION_DEVELOPMENT.md.

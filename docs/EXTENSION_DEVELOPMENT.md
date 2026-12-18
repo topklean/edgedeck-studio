@@ -39,7 +39,7 @@ Le Lab utilise les mêmes hôtes avec doubles metrics/stream ; ni compte ni mat�
 
 ## 4. Procédure de reprise
 
-**Régime actif (lot 11 et jusqu’à activation explicite au lot 15).**
+**Régime global (toujours actif pour les changements partagés, mixtes ou incertains).**
 
 1. Vérifier le dépôt exclusif, origin, tête distante, branche, état Git et diffs, protéger les modifications utilisateur. Lire intégralement AGENTS, DEV_STATE et ROADMAP ; vérifier VERSION, lot autorisé et référence acceptée. Une copie API doit vérifier SHA, tree et modes. Voir [Développement](DEVELOPMENT.md).
 2. Utiliser PROJECT_CONTEXT pour sélectionner les contextes locaux, manifestes, contrats publics, IDs de FUNCTIONALITIES et tests. Pour une extension, relever également les dépendances directes/transitives et les usages entrants. Comparer les contrats au code ; noter les limites et toute divergence.
@@ -47,10 +47,15 @@ Le Lab utilise les mêmes hôtes avec doubles metrics/stream ; ni compte ni mat�
 4. Si développement parallèle autorisé, utiliser des branches/worktrees isolés dans le même dépôt. Chaque PR indique base, extension, chemins, contrats et changements partagés éventuels ; coordonner ces derniers, vérifier le diff concurrent et requalifier après intégration. Pas de changement silencieux du socle.
 5. Contrôler la base, puis le candidat. Pour une extension existante, employer les [commandes du lot 10](../plugins/README.md#commandes-de-développement) (`test-plugin ID --static`, `test-plugin ID`, `test-contracts`), le Lab et les suites des modules concernés. Pour un refactoring QML, gate préalable 0 ou dérogation explicite strictement applicable. Avant livraison, suite globale et gate/recette adaptés selon [QA](QA.md) et [RELEASE](RELEASE.md). Consigner les résultats réels, les SKIP, le retour arrière et la provenance dans DEV_STATE et le contexte local. Un test local ou un montage ne remplace jamais le gate ni la recette.
 
-**Régime futur (inactif).** Après qualification réelle des contrats, des pilotes Waveform et Devices et de leur coexistence (lots 12–15), le lot 15 doit consigner les preuves, décider explicitement l’activation et modifier AGENTS, le présent guide et DEV_STATE ensemble. Un lot clôturé sous dérogation, un pilote simplement créé ou un gate 77 ne constitue pas cette activation. Sans cette décision, appliquer le régime actif. Une fois activée uniquement, la reprise d’une extension dont le périmètre local est démontré pourra lire les règles racine, l’état global pertinent, le lot autorisé, VERSION, le manifeste, le contexte local et les contrats publics nécessaires, sans recharger systématiquement tout l’historique. Toute dépendance non documentée, impact partagé, divergence, incompatibilité ou preuve insuffisante impose la reprise élargie. Les contrôles Git, l’autorisation de périmètre et les exigences QA/livraison restent inchangés.
+**Régime ciblé (actif depuis la clôture du lot 15).** Qualification acceptée par le mainteneur sur son poste, gate 0 confirmé globalement ; voir [DEV_STATE](../DEV_STATE.md) pour la provenance et les limites. Aucun gate 77 ne vaut activation.
+
+1. Appliquer tous les contrôles Git du régime global et lire AGENTS intégralement, VERSION, les sections pertinentes de DEV_STATE et ROADMAP, l’index PROJECT_CONTEXT.
+2. Démontrer le périmètre local par le manifeste, MODULE_CONTEXT, les contrats publics disponibles, les dépendances directes/transitives, les usages entrants et les IDs fonctionnels concernés. Une extension sans contexte fiable ou une modification qui dépasse ces frontières impose le régime global. Waveform est un kind natif : pas de manifeste fictif, pas de capacité audio M02 ajoutée, pas de régime ciblé automatique.
+3. Lire et modifier uniquement les fichiers nécessaires. Élargir dès qu’une dépendance non documentée, un impact partagé, une divergence, une incompatibilité ou une preuve insuffisante apparaît. Les changements de socle, hôte, service, contrat ou persistance nécessitent toujours le régime global.
+4. Appliquer les mêmes tests, gate préalable, suite globale, recettes, autorisations, protections Git et livraison que dans le régime global. Consigner le périmètre et le résultat. Cette activation ne qualifie aucun nouveau type d’extension ni les sources futures.
 
 ## 5. Sortie documentaire du lot 11
 
 - Un nouveau développeur peut trouver le contexte local, identifier les propriétaires et dépendances publiques, distinguer disponibilité réelle et cible, décider si sa reprise est locale ou transversale.
-- La procédure maintient le verrou du lot 15 et toutes les exigences de non-régression. Aucun pilote, manifeste, code, test, ressource ou VERSION n’est modifié.
+- À la livraison du lot 11, la procédure maintenait le verrou du lot 15 et toutes les exigences de non-régression ; le régime ciblé est désormais actif selon § 4. Aucun pilote, manifeste, code, test, ressource ou VERSION n’est modifié.
 - Contrôler liens/ancres, cohérence des règles, identité des blobs/modes non documentaires, diff et suite globale. Ne pas relancer Qt ou la recette matérielle pour cette seule livraison ; ne pas annoncer un nouveau PASS runtime ni reconduire une dérogation.

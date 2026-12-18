@@ -24,4 +24,4 @@ Le processus reçoit un HOME et des répertoires XDG temporaires. Il ne reçoit 
 
 Codes du lanceur : 0 pour montage signalé sans erreur détectée, 1 pour refus, échec ou dépassement du délai hors écran de 15 secondes, 2 pour syntaxe invalide, 77 si prérequis indisponible. Voir [recette](../docs/QA.md).
 
-La [procédure de reprise des extensions](../docs/EXTENSION_DEVELOPMENT.md) précise les frontières publiques et le contexte local à maintenir. Un montage isolé ne qualifie ni l’intégration réelle du shell ni les pilotes ; la reprise ciblée reste inactive jusqu’au lot 15.
+La [procédure de reprise des extensions](../docs/EXTENSION_DEVELOPMENT.md) précise les frontières publiques et le contexte local à maintenir. Un montage isolé ne qualifie ni l’intégration réelle du shell ni les pilotes ; la reprise ciblée est active depuis le lot 15 uniquement sur périmètre local démontré.

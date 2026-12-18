@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 15 — clôture et activation explicite de la reprise ciblée (2026-12-18)
+
+- PR #16, candidat distant `3cfa5f8b5cee405fd4d17fbe5462c8910bbed4bb63b8d8883bac92ea42d47bc8` (arbre `ca257fa964576ef47d2d110d47b6da3db8d0bc621f68a7385ef0370af2ca9b79`), base main `99d9679`. Le mainteneur déclare « lot 15 ok. bon pour accord », puis confirme les quatre points demandés (gate final 0, FileView PASS, Lab Quickshell PASS et recette réelle Waveform/Devices/coexistence PASS) par « arrête de demander. c'est bon j'ai déjà confirme. go ». Qualification acceptée globalement ; SHA exact du poste, journaux, versions des outils et détail individuel M01–M06 non transmis. Aucun PASS individuel supplémentaire déduit.
+- Conteneur sur candidat : gates 77, hors interface PASS (185 Python, 60 JS, Bash/AST/JSON/149 SVG), Qt/Quickshell, FileView et Lab SKIP. Ces résultats ne sont pas transformés en PASS. Qualification retenue sur déclaration du mainteneur, aucune dérogation nouvelle. La coexistence et les contrats sont acceptés dans les limites disponibles ; Waveform reste natif et M02 n'expose ni API audio générique ni registre de widgets persistants. Aucun multi-Deck actif.
+- Clôture documentaire : suite globale PASS (0 : 185 Python, 60 JS, Bash/AST/JSON/149 SVG) ; activation explicite et synchronisée dans AGENTS, EXTENSION_DEVELOPMENT et DEV_STATE, index/contextes mis à jour. Régime ciblé actif seulement pour un périmètre local démontré, reprise globale obligatoire pour les changements partagés, incertains ou non documentés. Les contrôles Git, gates et recettes restent intacts. VERSION 0.6.9, aucune publication stable, aucun changement de code, test, ressource ou contrat. Aucun lot 16 engagé. Retour arrière : revert de la fusion PR #16 avec premier parent, sans migration, retour au régime global.
+
 ## Lot 15 — qualification croisée engagée, non clôturable (2026-12-18)
 
 - Base exclusive main `99d967985badb98fba984dd45e2f28ff767800d1c032f9099d7d4082812eb803` (fusion PR #15), arbre vérifié `15c9c730541d64c3b036df9ed6c90bed9c6d5652d94e9fe7c31621547fc81257`. Branche `feature/lot15-qualification`, VERSION 0.6.9. Le mainteneur autorise le lot 15 sans reconduction de la dérogation lot 14. Aucun accès au compte, système ni matériel réel, HOME/XDG/TMPDIR privés, utilisateur non-root.

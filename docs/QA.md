@@ -6,7 +6,7 @@ Pour les lots de modularisation, les [critères M01–M06](contracts/modular-bou
 
 ## Lot 15 — qualification croisée et stabilisation
 
-La clôture des lots précédents sous dérogation ne vaut pas qualification du lot 15. Aucun SKIP accepté par anticipation. Utiliser le même SHA, des copies privées et une session de test compatible ; aucune installation, modification système, accès au compte réel, capture ou manipulation matérielle sans autorisation. Pour chaque ligne, relever SHA, date, environnement, commande, code retour, preuve et PASS/FAIL/SKIP/TIMEOUT. Noter les SKIP individuels même si le lanceur renvoie 0.
+Lot clos : le mainteneur a confirmé globalement le gate 0, FileView, Lab et la recette réelle des pilotes et leur coexistence (sans journal individuel transmis), voir DEV_STATE. Le conteneur reste à 77 ; aucune dérogation. La matrice demeure la référence des régressions. La clôture des lots précédents sous dérogation ne vaut pas qualification du lot 15. Aucun SKIP accepté par anticipation. Utiliser le même SHA, des copies privées et une session de test compatible ; aucune installation, modification système, accès au compte réel, capture ou manipulation matérielle sans autorisation. Pour chaque ligne, relever SHA, date, environnement, commande, code retour, preuve et PASS/FAIL/SKIP/TIMEOUT. Noter les SKIP individuels même si le lanceur renvoie 0.
 
 ### Contrôles automatisés à exécuter sur le candidat
 
@@ -49,7 +49,7 @@ Noter le code immédiatement après chacun des contrôles (0 PASS, 1 FAIL, 77 SK
 
 Les recettes détaillées des lots 4–14 ci-dessous sont référencées, pas remplacées. Reporter les résultats dans DEV_STATE et VALIDATION, séparément par environnement. La fermeture exige le gate strict 0 sur une base compatible, les contrôles complémentaires et les preuves réelles des contrats/pilotes/coexistence ; un simple accord global, les anciens PASS et les doubles ne suffisent pas. Une limite de contrat non levée doit être explicitée et résolue ou faire l'objet d'une décision de périmètre, pas masquée dans le guide. Toute correction doit rester ciblée, avec régression et gate final ; aucun refactoring QML avant gate préalable 0.
 
-La reprise ciblée reste inactive pendant cette qualification. Son activation, uniquement si les critères sont satisfaits, doit être explicite et synchronisée dans AGENTS, le guide et DEV_STATE ; ne pas étendre le contrat M01/M02 implicitement. Aucun lot 16, adaptateur ou publication stable. Retour arrière : maintenir main ou revert du lot de qualification, sans migration ; les copies de recette restent séparées.
+La reprise ciblée est activée à la clôture du lot 15, explicitement et de façon synchronisée dans AGENTS, le guide et DEV_STATE. Ne pas étendre le contrat M01/M02 implicitement ; la qualification acceptée porte sur les capacités réellement disponibles, pas sur une API audio générique. Aucun lot 16, adaptateur ou publication stable. Retour arrière : maintenir main ou revert du lot de qualification, sans migration ; les copies de recette restent séparées.
 
 ## Lot 14 — validation du parallèle
 

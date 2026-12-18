@@ -1,8 +1,8 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 15 — Qualification croisée, en cours (2026-12-18)
+## Lot 15 — Qualification croisée, clôture (2026-12-18)
 
-- Matrice de sortie des contrats et pilotes ; contrôles hors interface et création/rejet des modèles PASS, gate strict 77, Lab et FileView SKIP. Aucun changement applicatif, aucune activation de reprise ciblée ni dérogation. VERSION 0.6.9.
+- Matrice de sortie des contrats et pilotes ; contrôles hors interface et création/rejet des modèles PASS, gate strict 77, Lab et FileView SKIP. Gate 0, FileView, Lab et recette réelle confirmés globalement par le mainteneur ; reprise ciblée activée sur périmètre démontré, aucune dérogation ni changement applicatif. VERSION 0.6.9.
 
 ## Lot 14 — Validation du parallèle, clôture sous dérogation limitée (2026-12-18)
 
