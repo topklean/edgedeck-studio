@@ -24,18 +24,21 @@ Reprise 0.6.9 : 0.6.8 acceptée globalement par l'utilisateur. Groupes, ordre et
 v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : contexte documentaire compact, aucune modification métier. v0.6.7 : validation des échantillons collecteurs et tests de régression. v0.6.8-alpha.1 : état des favoris partagé implémenté, clôture technique sur validations hors interface et Qt utilisateur, smoke SKIP accepté, recette réelle restante ; optimisations et alpha.2 reportées. Voir [état de reprise](DEV_STATE.md). Voir [roadmap](docs/ROADMAP.md).
 
 ## Pilote Waveform
-- [Contexte local Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : intégration native bornée et réglages M04, broker audio partagé, lot 12 clos sous dérogation limitée (gate 77, validation globale utilisateur). Reprise ciblée inactive.
+- [Contexte local Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : intégration native bornée et réglages M04, broker audio partagé, lot 12 clos sous dérogation limitée (gate 77, validation globale utilisateur). Voir régime de reprise du lot 15 ; Waveform reste natif.
 
 ## Pilote Devices
-- [Contexte local Devices](plugins/devices/MODULE_CONTEXT.md) : contribution M03, lecture native bornée, association de test en mémoire et diagnostic multi-Deck ; lot 13 clos sous dérogation limitée (gate 77, recette acceptée globalement). Coexistence à tester au lot 14 ; reprise ciblée inactive.
+- [Contexte local Devices](plugins/devices/MODULE_CONTEXT.md) : contribution M03, lecture native bornée, association de test en mémoire et diagnostic multi-Deck ; lot 13 clos sous dérogation limitée (gate 77, recette acceptée globalement). Coexistence et qualification croisée acceptées globalement au lot 15.
 
 ## Validation du parallèle
 - Lot 14 clos sous dérogation limitée (PR #15, gate 77, recette acceptée globalement) : régressions Waveform et Devices séparées, intégration dans les deux ordres sans conflit central, test de coexistence avec doubles. Voir [DEV_STATE](DEV_STATE.md) et [QA](docs/QA.md#lot-14--validation-du-parallèle). Aucun changement applicatif, qualification complète réservée au lot 15.
 
+## Qualification transversale
+- Lot 15 clos (PR #16) : [matrice de sortie](docs/QA.md#lot-15--qualification-croisée-et-stabilisation), gate 0, FileView, Lab et recette réelle confirmés globalement par le mainteneur. Reprise ciblée active sous conditions, aucune dérogation active.
+
 ## Extensions internes
 - [Registre API 1 et commandes](plugins/README.md), [Lab](lab/README.md), [guide de reprise et frontières publiques](docs/EXTENSION_DEVELOPMENT.md).
 - Pour une extension durable, consulter `plugins/<id>/MODULE_CONTEXT.md` et `plugin.json` ; [modèle de contexte](docs/templates/PLUGIN_CONTEXT.md). Aucun pilote actif ajouté au lot 11. Les dépendances et contrats partagés imposent une lecture élargie.
-- La reprise limitée à une extension reste inactive jusqu’à l’activation explicite au lot 15. Les règles racine et la qualification restent obligatoires.
+- La reprise limitée à une extension est active depuis le lot 15 uniquement si son périmètre local est démontré. Les règles racine, contrôles Git et exigences de qualification restent obligatoires.
 
 ## Références ciblées
 [Référentiel fonctionnel et spécifications](docs/FUNCTIONALITIES.md) : inventaire, exigences, catalogue complet et recette transversale, à maintenir à chaque évolution.
@@ -46,7 +49,7 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 [Présentation EN](README.md) · [Présentation FR](README.fr.md) · [Guide utilisateur](docs/USER_GUIDE.md) · [Galerie de captures](docs/images/screenshots/README.md) · [README historique](docs/history/README_LEGACY.md).
 
 ## Architecture cible (planifiée)
-[Modularisation progressive](docs/ARCHITECTURE_TARGET.md), [contrats M01–M06](docs/contracts/modular-boundaries.md) et [lots](docs/ROADMAP.md) : monolithe modulaire, extensions internes, registre et hôtes génériques, services existants. La cartographie et les contrats de conception du lot 2 distinguent l’actuel et la cible. Aucun changement runtime aux lots 0 et 2 ; le [registre hors ligne du lot 3](plugins/README.md) est accepté avec un gate 77 et une dérogation expirée à la clôture, avec injection en mémoire pour Deck (lot 4) et lecture à la première ouverture pour [Studio M03](studio/MODULE_CONTEXT.md) (lot 5 clos sous dérogation, gate 77 et recette M03 non confirmée). Les obligations de reprise globale restent applicables.
+[Modularisation progressive](docs/ARCHITECTURE_TARGET.md), [contrats M01–M06](docs/contracts/modular-boundaries.md) et [lots](docs/ROADMAP.md) : monolithe modulaire, extensions internes, registre et hôtes génériques, services existants. La cartographie et les contrats de conception du lot 2 distinguent l’actuel et la cible. Aucun changement runtime aux lots 0 et 2 ; le [registre hors ligne du lot 3](plugins/README.md) est accepté avec un gate 77 et une dérogation expirée à la clôture, avec injection en mémoire pour Deck (lot 4) et lecture à la première ouverture pour [Studio M03](studio/MODULE_CONTEXT.md) (lot 5 clos sous dérogation, gate 77 et recette M03 non confirmée). Les obligations de reprise globale restent applicables aux changements partagés ou incertains.
 
 Lot 6 clos sous dérogation limitée, persistance additive par instance dans DashboardStore. Voir [Core](core/MODULE_CONTEXT.md) et le [contrat de persistance](docs/contracts/dashboard-schema.md).
 

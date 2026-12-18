@@ -6,6 +6,6 @@ Les [frontières modulaires M01–M06](modular-boundaries.md) définies au lot 2
 
 Le [contrat du registre API 1](../../plugins/README.md) précise la mise en œuvre hors ligne de M01 au lot 3.
 
-[Guide des extensions](../EXTENSION_DEVELOPMENT.md#3-dépendances-publiques--disponible-ou-non) : accès publics et limites actuelles M01–M06, sans nouvelle API ni activation de la reprise ciblée.
+[Guide des extensions](../EXTENSION_DEVELOPMENT.md#3-dépendances-publiques--disponible-ou-non) : accès publics et limites actuelles M01–M06, sans nouvelle API ; reprise ciblée activée au lot 15 sous conditions.
 
 Lot 8 — [Deck logique, écran et capacités](deck-target.md), projection en mémoire, lot clos sous dérogation limitée.

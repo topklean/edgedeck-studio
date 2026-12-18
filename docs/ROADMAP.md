@@ -101,7 +101,7 @@ Statut : clos sous dérogation limitée du mainteneur (PR #15, gate 77, recette 
 
 ## Lot 15 — Qualifier et stabiliser
 Tests unitaires, contrats, intégration, configurations, ressources et recette Qt/Quickshell. Sortie : qualification réelle, activation explicite de la reprise ciblée.
-Statut : à engager.
+Statut : clos (PR #16) — [matrice et contrôles](QA.md#lot-15--qualification-croisée-et-stabilisation), gate 0, FileView, Lab et recette réelle déclarés confirmés globalement par le mainteneur ; conteneur 77, sans dérogation. Reprise ciblée explicitement activée pour un périmètre local démontré. Les limites natives M01/M02 demeurent : aucune extension audio générique ou nouveau contrat.
 
 ## Lot 16 — Migrer progressivement l'historique
 Uniquement bénéfice concret, coexistence et rollback. Sortie : non-régression par migration.
