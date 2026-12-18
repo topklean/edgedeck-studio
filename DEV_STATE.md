@@ -1,5 +1,17 @@
 # État de développement
 
+## Lot 8 — clôture sous dérogation limitée (2026-12-18)
+
+- PR #8, candidat 6025533 sur main 2be1566. Le mainteneur autorise explicitement la clôture et la fusion avec les SKIP restants. Gate 77, lint, composants/INI, smoke et recette sur poste non exécutés. Aucun résultat Qt ou matériel déduit. [Preuves](docs/VALIDATION.txt).
+- Le [contrat](docs/contracts/deck-target.md) reste hors shell. Seule la documentation change après le candidat. Suite ./scripts/test.sh PASS (175 Python, 56 JS, Bash, AST/JSON et 149 SVG). VERSION 0.6.9 et schéma 1 conservés. Pour lever les réserves, rejouer le gate et la [recette du lot 8](docs/QA.md) sur cible compatible.
+- La dérogation expire à la fusion. Retour arrière par revert du commit de fusion de la PR #8 avec premier parent, sans migration.
+
+## Lot 8 — contrat Deck et cible native en qualification (2026-12-18)
+
+- Branche feature/lot8-multi-device sur main 2be1566204d2c4c51e0653c7d4176751f33c6f939d1561ab21561bae1ec80d32. Reprise via API GitHub, copie de travail identique à l’arbre distant 5f73a7bcdce851b20db598cc43d77d872f3e471a6e2f2431a927a379b19a17fa. Référence 0.6.9 et schéma 1 conservés.
+- [Contrat](docs/contracts/deck-target.md) et projection JS pure, vérification de parité avec les bindings existants. Nom demandé conservé en cas de perte ou d’ambiguïté. Tactile inconnu. Le code de production ne consomme pas encore la projection. Aucun refactoring QML, nouvel écran actif, changement matériel, onglet Devices ou adaptateur.
+- [Preuves](docs/VALIDATION.txt). Gate préalable et final 77, hors interface PASS. Dérogation du lot 7 expirée. Avant fusion, relever le SHA, rejouer le gate et la [recette du lot 8](docs/QA.md), dont le nouveau test Qt. PR en brouillon. Retour arrière par maintien de main ou revert du lot sans migration.
+
 ## Lot 7 — clôture M05 sous dérogation limitée (2026-12-18)
 
 - PR #7 sur main a694bdb, candidat applicatif ea335be, suivi 13a01b6. À la demande explicite de clôture et de fusion sous réserves, le mainteneur répond « clôture le lot 7 ». Accord limité aux SKIP restants et à la recette M05 non confirmée. Seule la documentation change après le candidat. VERSION 0.6.9 et schéma 1 conservés.
@@ -241,6 +253,7 @@
 | 2026-12-17 « J’accepte la dérogation préalable limitée au lot 6. » | Développement QML sur branche M04 uniquement. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Expire avant intégration. Aucune dispense de qualification finale ni de fusion. |
 | 2026-12-17 Accord explicite de clôture et fusion | PR #6, 8f6af16 et suivi documentaire uniquement. | SKIP restants et recette M04 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 | 2026-12-17 « dérogation donnée pour le lot 7 » | Développement QML M05 sur feature/lot7-services à partir de 5161dc7 uniquement. | Gate préalable 77 sans FAIL, lint Qt 6, composants/INI et smoke indisponibles. | Expire avant intégration. Gate final et recette M05 restent exigés, aucune autorisation de fusion. |
+| 2026-12-18 Dérogation explicite pour les SKIP restants, clôture et fusion | PR #8 uniquement, candidat 6025533 et suivi documentaire. | Gate 77, Qt 6 et Quickshell indisponibles, recette F12.09 non confirmée. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 | 2026-12-18 « clôture le lot 7 » en réponse à la demande de clôture et fusion sous dérogation | PR #7 uniquement, ea335be et suivi documentaire. | Gate 77, SKIP résiduels et recette M05 non confirmée acceptés. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 
 Les acceptations globales ne constituent pas des PASS individuels non documentés. Les contrôles et limitations du lot 1 figurent dans son entrée de clôture.

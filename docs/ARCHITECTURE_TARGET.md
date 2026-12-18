@@ -86,7 +86,7 @@ La contribution reçoit seulement le contexte nécessaire (identité, thème, pa
 
 ## Devices
 
-Distinguer Deck logique et cible physique. Écrans locaux et tactile utilisent les interfaces natives Wayland/Qt ; aucun pilote Corsair spécifique. L'onglet Devices concerne exclusivement les cibles Deck, pas l'inventaire audio, USB ou Bluetooth généraliste. Détection des écrans et association à un Deck comme pilote Studio ; capacités minimales à préciser au lot 8. Multi-Deck effectif à qualifier avant engagement. Stream Deck (HID), Android Wi-Fi/USB (transport réseau ou autre solution à étudier), authentification et rendu distant sont des évolutions ultérieures, non des dépendances du socle. Aucun engagement de compatibilité universelle.
+Distinguer Deck logique et cible physique. Écrans locaux et tactile utilisent les interfaces natives Wayland/Qt ; aucun pilote Corsair spécifique. L'onglet Devices concerne exclusivement les cibles Deck, pas l'inventaire audio, USB ou Bluetooth généraliste. Détection des écrans et association à un Deck comme pilote Studio ; capacités minimales définies au lot 8 dans le [contrat des écrans natifs](contracts/deck-target.md), lot clos sous dérogation limitée. Multi-Deck effectif à qualifier avant engagement. Stream Deck (HID), Android Wi-Fi/USB (transport réseau ou autre solution à étudier), authentification et rendu distant sont des évolutions ultérieures, non des dépendances du socle. Aucun engagement de compatibilité universelle.
 
 ## Développement et validation
 

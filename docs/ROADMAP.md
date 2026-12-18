@@ -73,7 +73,7 @@ Statut : clos sous dérogation limitée. Gate 77 et [recette M05](QA.md) non con
 
 ## Lot 8 — Préparer le multi-device
 Contrat minimal Deck/cible/capacités, écrans natifs ; aucun adaptateur futur. Sortie : contrat testé sans changement matériel.
-Statut : à engager.
+Statut : clos sous dérogation limitée pour le [contrat en mémoire](contracts/deck-target.md). Gate 77 et recette sur poste non confirmée. Voir [état](../DEV_STATE.md).
 
 ## Lot 9 — Créer un Lab générique
 Lancement isolé widget/onglet, doubles de services, design existant. Sortie : tests sans compte ni matériel réel.
