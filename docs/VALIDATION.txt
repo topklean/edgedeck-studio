@@ -1,3 +1,7 @@
+Lot 7 — retour du poste mainteneur, PR #7 (2026-12-18)
+Candidat distant ea335be, SHA local et décompte des tests non communiqués. Lint PASS, composants PASS, Studio INI PASS avec écriture disque. Smoke SKIP, sway et swaymsg absents. Hors interface SKIP (77), cause non fournie. Qt/Quickshell SKIP (77), gate 77 sans FAIL rapporté.
+Aucun résultat individuel déduit pour les composants M05 ou le matériel. Recette M05 non confirmée. Les résultats du conteneur ci-dessous restent distincts.
+
 Lot 7 — M05 après 5161dc7 sur feature/lot7-services (2026-12-18)
 Conteneur non root, HOME/XDG et temporaires privés. Gate préalable sur 5161dc7 et gate candidat ./scripts/test-release.sh 77. Hors interface PASS (175 Python, 55 JS, Bash, AST/JSON, 149 SVG). Lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qmltestrunner absente), smoke SKIP (quickshell, sway et swaymsg absents).
 ./scripts/test-module.sh twitch, core, studio, media, audio, monitoring, navigation, drawer et design PASS (0). Test JS de perte du service en échec avant correction (un client restant), puis PASS. Contrôles de sélection et reprise sur fonctions réelles avec doubles. Qt renforcé mais non exécuté. Recette M05, lecture et routage physiques SKIP. Dérogation préalable uniquement.

@@ -1,5 +1,10 @@
 # État de développement
 
+## Lot 7 — retour de qualification sur poste (2026-12-18)
+
+- PR #7, candidat distant ea335be sur main a694bdb. SHA local absent de l’extrait transmis. Le mainteneur rapporte lint, composants et écriture INI PASS. Gate 77, hors interface SKIP sans motif précisé et smoke SKIP sans sway ni swaymsg. Voir [preuves](docs/VALIDATION.txt).
+- Suivi documentaire, ./scripts/test.sh PASS dans le conteneur (175 Python, 55 JS, Bash, AST/JSON, 149 SVG). Qt non relancé. Version 0.6.9 inchangée. Confirmer le SHA essayé et les résultats de la [recette M05](docs/QA.md), puis lever les SKIP ou obtenir une décision finale explicite. La dérogation préalable ne couvre pas la fusion. PR en brouillon. Retour arrière par maintien de main ou revert du suivi sans migration.
+
 ## Lot 7 — M05 en qualification avant fusion (2026-12-18)
 
 - PR #7 sur feature/lot7-services après 5161dc7, main a694bdb, VERSION 0.6.9 et schéma 1 conservés. Gate préalable répété sur 5161dc7, code 77. Dérogation du mainteneur limitée au développement QML sur branche, consignée dans le registre ci-dessous.
