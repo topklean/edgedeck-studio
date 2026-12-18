@@ -1,5 +1,10 @@
 # État de développement
 
+## Lot 10 — clôture sous dérogation limitée (2026-12-18)
+
+- PR #11 sur main b6cc989, candidat corrigé ecb1181. Le mainteneur rapporte les trois montages PASS et le gate 77 après correction des URL, accepte explicitement les SKIP restants et autorise la fusion. Le détail des contrôles du gate sur poste et le SHA local ne sont pas communiqués. [Preuves](docs/VALIDATION.txt). Rendu Wayland non confirmé.
+- Clôture documentaire uniquement, ./scripts/test.sh PASS en environnement isolé. VERSION 0.6.9 et schéma 1 conservés. [Recette](docs/QA.md) à rejouer pour lever les réserves. La dérogation expire à la fusion. Retour arrière par revert de la fusion avec premier parent, sans migration ni suppression des extensions créées par les développeurs.
+
 ## Lot 10 — correction ciblée des URL de contribution (2026-12-18)
 
 - PR #11, candidat 379df5d testé sur le poste du mainteneur. Contrats SKIP (motif non communiqué). Les trois montages réels des modèles échouent : le journal Quickshell montre une URL sans séparateur entre la racine du projet et plugins/. Avertissement de compilation Quickshell sous Qt 6.12.0, runtime 6.12.1. Aucun changement de paquets ni diagnostic de la compatibilité binaire.
@@ -289,6 +294,7 @@
 | 2026-12-17 « dérogation donnée pour le lot 7 » | Développement QML M05 sur feature/lot7-services à partir de 5161dc7 uniquement. | Gate préalable 77 sans FAIL, lint Qt 6, composants/INI et smoke indisponibles. | Expire avant intégration. Gate final et recette M05 restent exigés, aucune autorisation de fusion. |
 | 2026-12-18 « go lot 9. tu as dérogation pour tout faire » | Développement et clôture du lot 9 uniquement. | Gate préalable et final 77, lint, composants/INI, smoke et montage du Lab indisponibles, recette Wayland non confirmée. Aucun PASS déduit. | Expire à la fusion du lot 9, sans reconduction. |
 | 2026-12-18 « Dérogation accordée pour les SKIP restants, fusionne la PR #10 et clôture le lot 9. » | PR #10 uniquement, correctif bc44495 et suivi documentaire. | Gate 77, hors interface sur le poste et smoke Sway. Les contrôles non exécutés restent SKIP. | Expire à la fusion de la PR #10. |
+| 2026-12-18 « Les trois montages sont PASS, le gate reste SKIP (77). Dérogation accordée pour les SKIP restants, fusionne la PR #11 et clôture le lot 10. » | PR #11 uniquement, candidat ecb1181 et suivi documentaire. | Gate 77, SKIP résiduels dont le détail du dernier passage sur poste n’est pas communiqué. Contrôles non exécutés et rendu Wayland non confirmés. | Expire à la fusion de la PR #11. |
 | 2026-12-18 Dérogation explicite pour les SKIP restants, clôture et fusion | PR #8 uniquement, candidat 6025533 et suivi documentaire. | Gate 77, Qt 6 et Quickshell indisponibles, recette F12.09 non confirmée. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 | 2026-12-18 « clôture le lot 7 » en réponse à la demande de clôture et fusion sous dérogation | PR #7 uniquement, ea335be et suivi documentaire. | Gate 77, SKIP résiduels et recette M05 non confirmée acceptés. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 

@@ -81,7 +81,7 @@ Statut : [Lab](../lab/README.md) clos sous dérogation limitée. Trois montages 
 
 ## Lot 10 — Automatiser les extensions
 Modèle et commandes create-plugin, dev-plugin, test-plugin, test-contracts ; intégration aux tests existants. Sortie : création et validation reproductibles.
-Statut : [commandes](../plugins/README.md) en qualification avant fusion. Voir la [recette](QA.md).
+Statut : [commandes](../plugins/README.md) closes sous dérogation limitée. Trois montages PASS après correction des URL, gate 77. Voir [état](../DEV_STATE.md) et [recette](QA.md).
 
 ## Lot 11 — Adapter documentation et règles
 Contextes locaux, dépendances publiques, reprise ciblée conditionnée aux pilotes qualifiés. Sortie : procédure de reprise et périmètres explicites.

@@ -1,3 +1,7 @@
+Lot 10 — clôture PR #11 sous dérogation limitée (2026-12-18)
+Candidat corrigé ecb1181, retour du mainteneur après demande de retest : widget, aperçu et onglet PASS, gate SKIP (77). SHA local et détail des étapes du dernier gate non communiqués. Rendu Wayland et compatibilité binaire de Quickshell non requalifiés. Aucun PASS individuel déduit. Le mainteneur autorise la fusion avec les SKIP restants.
+Suivi documentaire dans le conteneur, ./scripts/test.sh PASS (185 Python, 57 JS, Bash, AST/JSON, 149 SVG). Qt non relancé pour la clôture documentaire.
+
 Lot 10 — correctif de résolution des URL, PR #11 après 379df5d (2026-12-18)
 Poste du mainteneur : SHA 379df5d, tests ciblés SKIP (motif non précisé), widget, aperçu et onglet du Lab FAIL (vue absente, URL projectRoot sans séparateur final avant plugins/). Quickshell signale une différence de version Qt 6.12.0/6.12.1, cause distincte de l’URL erronée.
 Sonde temporaire Qt 6.8.2 hors écran sur la copie des modèles mesure et panneau. Avant correction, forcer une URL sans slash reproduit les trois erreurs et les vues nulles. Après correction des deux hôtes, trois montages réussis avec et sans slash, mêmes libellés, couleurs et activité. Messages QThreadStorage à l’arrêt de la sonde. Quickshell réel et rendu visuel à requalifier.

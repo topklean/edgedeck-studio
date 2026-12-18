@@ -4,7 +4,7 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
-## Lot 10 — Commandes des extensions
+## Lot 10 — Commandes des extensions à rejouer après clôture sous dérogation
 
 1. Relever le SHA, la version de Qt et celle de Quickshell. Utiliser une copie de travail temporaire sans compte ni données réelles. Exécuter les [commandes de développement](../plugins/README.md) une par une. Ne pas publier les deux exemples.
 2. Vérifier les deux dossiers générés, les contrôles statiques et la suite de contrats. Répéter la création de mesure. Attendre 1 et des fichiers inchangés. Vérifier que `./scripts/create-plugin widget cpu` refuse la collision sans créer de dossier.
