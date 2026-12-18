@@ -1,6 +1,6 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 11 — Documentation et règles, candidat avant fusion (2026-12-18)
+## Lot 11 — Documentation et règles, clôture documentaire (2026-12-18)
 
 - [Guide de reprise des extensions](docs/EXTENSION_DEVELOPMENT.md), périmètres local et partagé, dépendances publiques et [modèle de contexte local](docs/templates/PLUGIN_CONTEXT.md).
 - Reprise ciblée inactive jusqu’à qualification des pilotes et activation explicite au lot 15. Aucun changement applicatif, ni nouvelle qualification runtime ou version.

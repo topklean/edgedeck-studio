@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 11 — clôture documentaire (2026-12-18)
+
+- PR #12 sur main e83c9d9, candidat qualifié 52eff1d (arbre 03a6aba2ec7b4aa90af49779342aa8e57840a238b9098990bd2a7f8c8bcb2370). Le mainteneur donne le feu vert pour la validation finale. Critères documentaires de ROADMAP satisfaits : procédure de reprise, modèle de contexte local et frontières publiques explicites.
+- Contrôles finaux : suite globale `./scripts/test.sh` PASS (0) sur l'état documentaire de clôture (185 Python, 57 suites JS, Bash, AST/JSON/149 SVG). Liens locaux, diff et identité des 468 fichiers non Markdown (blobs et modes) vérifiés. VERSION 0.6.9 conservée. Qt, INI, smoke, gate strict et recette matérielle non relancés conformément à RELEASE ; aucune nouvelle qualification runtime ni dérogation. CI non disponible sur le candidat.
+- Clôture du périmètre documentaire uniquement à l'intégration de la PR #12. Reprise ciblée inactive jusqu'à l'activation explicite du lot 15 ; lot 12 et branche Waveform non engagés. Retour arrière par revert de la fusion avec premier parent, sans migration et sans suppression des extensions.
+
 ## Lot 11 — documentation et règles, en qualification (2026-12-18)
 
 - Base distante `main` `e83c9d921ae7c135ae0e8ac5ed36a1b8d9973bf446edaa5ef4f824467075d709`, PR #11 fusionnée ; arbre `7da8c6111cf420cf080a39f0f207d3063de4032b7c4093f3e2f68fa8317916c4`. Clone HTTPS indisponible (certificat) ; copie API GitHub de 554 blobs et modes vérifiée, arbre local identique. VERSION 0.6.9 et schéma 1 conservés. Branche de qualification `docs/lot11-regles-extensions`.
