@@ -1,8 +1,8 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 12 — Pilote Audio Waveform (candidat)
+## Lot 12 — Pilote Audio Waveform, clôture sous dérogation limitée (2026-12-18)
 
-- Reprise des dix formes de la PR #1, regroupement local, paramètres M04 par instance et broker de crêtes partagé. Aperçu passif et source explicite conservée. Qualification réelle ouverte ; VERSION 0.6.9.
+- Reprise des dix formes de la PR #1, regroupement local, paramètres M04 par instance et broker de crêtes partagé. Aperçu passif et source explicite conservée. Validation globale utilisateur et SKIP résiduels acceptés pour la PR #13 (gate 77) ; aucun PASS runtime individuel annoncé. VERSION 0.6.9.
 
 ## Lot 11 — Documentation et règles, clôture documentaire (2026-12-18)
 

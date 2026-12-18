@@ -17,4 +17,4 @@ Un service partagé ; routes par wid, sorties existantes seulement ; FL/FR indé
 
 Lot 2 (conception uniquement) : [frontière des services partagés](../../docs/contracts/modular-boundaries.md#m05--services-partag%C3%A9s-et-ressources). Préserver les deux catalogues distincts, le routage par wid et les propriétaires actuels ; aucune extraction ou modification matérielle.
 
-Lot 12 — [pilote Waveform](waveform/MODULE_CONTEXT.md) candidat : broker unique de moniteurs et adaptateurs de consommateurs, revue de cycle de vie à qualifier sur PipeWire.
+Lot 12 — [pilote Waveform](waveform/MODULE_CONTEXT.md) clos sous dérogation limitée : broker unique de moniteurs et adaptateurs de consommateurs, revue de cycle de vie à qualifier sur PipeWire.

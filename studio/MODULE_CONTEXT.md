@@ -34,4 +34,4 @@ StudioTabHost charge la vue au premier accès visible et la conserve pendant la 
 
 Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_DEVELOPMENT.md). Pour une contribution autonome, documenter son propre contexte local ; le cycle de fenêtre, le zoom, le focus et les capacités injectées restent des contrats partagés. La reprise ciblée est inactive jusqu’au lot 15.
 
-Lot 12 — [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md) : aperçu exemple statique, inspecteur local via M04, qualification ouverte.
+Lot 12 — [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md) : aperçu exemple statique, inspecteur local via M04, lot clos sous dérogation limitée (gate 77).

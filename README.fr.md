@@ -18,7 +18,7 @@
 |---|---|
 | Dashboard tactile | Créer des pages, placer et redimensionner les widgets, naviguer par balayage, utiliser l'Overview et le tiroir global. |
 | Studio | Configurer les pages, les propriétés des widgets, les réglages globaux, le tiroir et le compte Twitch depuis un autre écran. |
-| Audio | Volume et mute PipeWire, vumètres mono/stéréo compatibles, styles de réglettes et routage par widget vers les sorties existantes. [Pilote Waveform](modules/audio/waveform/MODULE_CONTEXT.md) sur cette branche candidate : dix formes de crêtes stationnaires, qualification ouverte. |
+| Audio | Volume et mute PipeWire, vumètres mono/stéréo compatibles, styles de réglettes et routage par widget vers les sorties existantes. [Pilote Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : dix formes de crêtes stationnaires (lot 12 accepté sous dérogation QA limitée ; gate strict 77). |
 | Twitch | Regarder les directs, choisir qualité et latence, zoomer/déplacer la vidéo, consulter les statistiques et le chat ; parcourir les favoris sans démarrage automatique du flux. |
 | Monitoring | Afficher CPU, GPU, mémoire, stockage, réseau et autres métriques système disponibles. |
 | Multimédia | Contrôler les lecteurs externes MPRIS et lire les vidéos locales. |

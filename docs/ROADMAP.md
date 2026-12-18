@@ -37,7 +37,7 @@ Ne pas anticiper les lots suivants. Les décisions antérieures restent consulta
 
 # Chantier transversal — modularisation EdgeDeck
 
-Cadrage du 16 décembre 2026 : [architecture cible](ARCHITECTURE_TARGET.md). Numérotation indépendante des versions Twitch ci-dessus. Aucun remplacement de la qualification 0.6.9/0.7.0 ; aucun numéro de version attribué à ces lots. Waveform reste sur sa branche de travail. Chaque lot nécessite un périmètre autorisé, des preuves et un retour arrière ; les lots indépendants peuvent être parallélisés après stabilisation des contrats. Aucun refactoring QML avant gate compatible ou dérogation explicite limitée.
+Cadrage du 16 décembre 2026 : [architecture cible](ARCHITECTURE_TARGET.md). Numérotation indépendante des versions Twitch ci-dessus. Aucun remplacement de la qualification 0.6.9/0.7.0 ; aucun numéro de version attribué à ces lots. Chaque lot nécessite un périmètre autorisé, des preuves et un retour arrière ; les lots indépendants peuvent être parallélisés après stabilisation des contrats. Aucun refactoring QML avant gate compatible ou dérogation explicite limitée.
 
 ## Lot 0 — Formalisation documentaire
 Architecture, plan, règles de reprise et suivi ; aucun code. Voir DEV_STATE pour la validation réelle.
@@ -89,7 +89,7 @@ Statut : clos (périmètre documentaire uniquement) — [guide](EXTENSION_DEVELO
 
 ## Lot 12 — Pilote Audio Waveform
 Partir de la branche existante après qualification et intégration coordonnée ; regrouper code, paramètres, animations, tests. Sortie : autonomie et non-régression.
-Statut : candidat sur branche, regroupement [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md), intégration native bornée et paramètres M04. Qualification réelle ouverte ; aucune activation de la reprise ciblée.
+Statut : clos sous dérogation limitée du mainteneur (PR #13, gate 77, validation globale sans détail de recette). Regroupement [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md), intégration native bornée et paramètres M04 ; voir [DEV_STATE](../DEV_STATE.md). Qualification croisée et activation de la reprise ciblée réservées au lot 15.
 
 ## Lot 13 — Pilote Devices
 Onglet indépendant, écrans disponibles et association Deck ; aucun inventaire généraliste. Sortie : intégration sans édition manuelle de l'hôte.

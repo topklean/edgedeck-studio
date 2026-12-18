@@ -36,6 +36,6 @@ Tests : résolution pure, indépendance de deux instances du même rôle, requê
 
 Correctif v0.5.17.1 : `RoutedAudioOutput` importe explicitement QtQml pour ses signaux attachés Component de cycle de vie. Aucune modification du contrat de registre ou de route.
 
-## Lot 12 — broker de crêtes (candidat)
+## Lot 12 — broker de crêtes
 
 [Waveform](../../modules/audio/waveform/MODULE_CONTEXT.md) et mixeur partagent le broker de AudioService par objet de nœud, révocation avant transfert et détachement à la destruction. Le propriétaire actif fournit son moniteur aux autres consommateurs ; aucun second tracker, aucun changement de route, de volume ou de mute. Les preuves simulées ne qualifient pas les captures réelles.

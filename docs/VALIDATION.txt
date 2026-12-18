@@ -1,3 +1,6 @@
+Lot 12 — clôture PR #13 sous dérogation limitée (2026-12-18)
+Candidat f0f141c, validation globale communiquée par le mainteneur puis acceptation explicite des SKIP résiduels pour cette fusion uniquement. SHA du poste, détail de la recette et résultats individuels non communiqués. Gate conteneur 77, Qt/INI/smoke et AudioPeakBrokerRuntime SKIP ; aucun PASS runtime ajouté. Suite globale de clôture documentaire PASS (185 Python, 58 JS, Bash/AST/JSON/149 SVG), Qt non relancé. VERSION 0.6.9 inchangée.
+
 Lot 12 — pilote Audio Waveform, qualification ouverte (2026-12-18)
 Base main 27af06c, branche historique cb9f989 PR #1 ; candidat feature/lot12-waveform. Gate préalable 77 : hors interface PASS (185 Python, 57 JS), Qt 6 lint et composants/INI SKIP (qtchooser cible absente), smoke SKIP (quickshell/sway/swaymsg absents).
 Ciblés core, audio, studio, design PASS ; test local des dix formes, ancrages, stéréo, arbitrage partagé, préférences M04 et conservation legacy PASS. Premier contrôle natif de catalogue et façade FAIL avant actualisation des références pour le nouveau kind/alias, deux tests JS hors TMPDIR isolé indisponibles ; relances isolées PASS.
