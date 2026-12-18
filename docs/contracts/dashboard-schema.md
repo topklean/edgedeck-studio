@@ -47,3 +47,7 @@ La lecture indisponible renvoie `undefined`. Le setter renvoie false sur refus, 
 La conservation est sémantique pour les documents JSON à clés uniques et nombres représentables en JavaScript. Espaces et ordre des propriétés ne sont pas contractuels. Les nombres non finis et entiers hors précision sûre dans les données opaques bloquent la lecture. Un kind inconnu reste refusé par la validation historique. Ne pas réinitialiser une configuration incompatible.
 
 Avant tout essai ou retour à une version antérieure, arrêter le shell et sauvegarder le dashboard. Les anciennes versions peuvent supprimer les champs supplémentaires à la sauvegarde. Restaurer la copie compatible avant leur lancement et conserver séparément l’original.
+
+## Lot 12 — compatibilité Waveform (candidat)
+
+Le kind natif audio_waveform conserve le champ historique waveformPrefs original dans les données opaques ; le modèle porte une copie de lecture seulement. Les nouvelles préférences scalaires validées utilisent M04 sous pluginSettings (version 1) par wid/kind et priment sur la valeur historique normalisée. En l’absence de préférence nouvelle, fallback historique, puis défaut local. Aucun nouveau champ historique ajouté à la sauvegarde, aucune migration automatique. Un retour vers un catalogue sans audio_waveform exige une copie compatible sans ce kind. Voir [contexte](../../modules/audio/waveform/MODULE_CONTEXT.md).

@@ -23,6 +23,9 @@ Complément utilisateur 0.6.9 : présentation de la liste réglable dans l’ins
 Reprise 0.6.9 : 0.6.8 acceptée globalement par l'utilisateur. Groupes, ordre et mutations restent globaux sous verrou favoris ; widget dédié enrichi, préférences `favoritePrefs` validées et sauvegardées par DashboardStore (schéma 1), aperçu passif. VERSION 0.6.9 : recette R01–R10 acceptée globalement ; clôture lot 1 sur validations cumulées et dérogation QA limitée (gate 77, smoke non exécuté). Stabilisation ciblée effectuée, aucune livraison 0.7.0. Lot 2 clos sur le périmètre documentaire : architecture, dépendances et contrats minimaux définis ; aucune reconduction de dérogation.
 v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : contexte documentaire compact, aucune modification métier. v0.6.7 : validation des échantillons collecteurs et tests de régression. v0.6.8-alpha.1 : état des favoris partagé implémenté, clôture technique sur validations hors interface et Qt utilisateur, smoke SKIP accepté, recette réelle restante ; optimisations et alpha.2 reportées. Voir [état de reprise](DEV_STATE.md). Voir [roadmap](docs/ROADMAP.md).
 
+## Pilote Waveform
+- [Contexte local Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : intégration native bornée et réglages M04, broker audio partagé, qualification ouverte. Reprise ciblée inactive.
+
 ## Extensions internes
 - [Registre API 1 et commandes](plugins/README.md), [Lab](lab/README.md), [guide de reprise et frontières publiques](docs/EXTENSION_DEVELOPMENT.md).
 - Pour une extension durable, consulter `plugins/<id>/MODULE_CONTEXT.md` et `plugin.json` ; [modèle de contexte](docs/templates/PLUGIN_CONTEXT.md). Aucun pilote actif ajouté au lot 11. Les dépendances et contrats partagés imposent une lecture élargie.

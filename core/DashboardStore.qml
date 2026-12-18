@@ -81,7 +81,7 @@ Item {
     function snapshot() {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
-        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
+        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
         return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
             pages:p, widgets:w}, preservedJson)
@@ -191,7 +191,7 @@ Item {
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
-        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({}),L.twitchToolbarOptions({})))
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({}),L.twitchToolbarOptions({})))
         selectedWidget=id;revision++;save()
     }
     function canMoveWidgetTo(id,pid,x,y) {

@@ -30,9 +30,12 @@ function capture(source, model) {
     })
     model.widgets.forEach((widget, i) => {
         const original = source.widgets[i]
+        const fields = extras(original, widget)
+        // Waveform compatibility role is read-only: keep the exact incoming field opaque.
+        if (owns(original, "waveformPrefs")) fields.waveformPrefs = original.waveformPrefs
         widgets[widget.wid] = {
             kind: widget.kind,
-            fields: extras(original, widget),
+            fields: fields,
             prefs: extras(preferences(original.favoritePrefs), preferences(widget.favoritePrefs))
         }
     })
@@ -60,6 +63,8 @@ function restore(model, preserved) {
         ? Object.assign(data.pages[page.pid], page) : page)
     model.widgets = model.widgets.map(widget => {
         const row = rowFor(data, widget.wid, widget.kind)
+        // Never introduce or rewrite the legacy Waveform field; only M04 settings are edited.
+        delete widget.waveformPrefs
         if (!row) return widget
         if (row.prefs && Object.keys(row.prefs).length)
             widget.favoritePrefs = JSON.stringify(Object.assign(row.prefs, preferences(widget.favoritePrefs)))

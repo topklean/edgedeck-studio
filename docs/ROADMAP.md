@@ -89,7 +89,7 @@ Statut : clos (périmètre documentaire uniquement) — [guide](EXTENSION_DEVELO
 
 ## Lot 12 — Pilote Audio Waveform
 Partir de la branche existante après qualification et intégration coordonnée ; regrouper code, paramètres, animations, tests. Sortie : autonomie et non-régression.
-Statut : à engager.
+Statut : candidat sur branche, regroupement [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md), intégration native bornée et paramètres M04. Qualification réelle ouverte ; aucune activation de la reprise ciblée.
 
 ## Lot 13 — Pilote Devices
 Onglet indépendant, écrans disponibles et association Deck ; aucun inventaire généraliste. Sortie : intégration sans édition manuelle de l'hôte.

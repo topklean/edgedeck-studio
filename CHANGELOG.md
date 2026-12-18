@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 12 — Pilote Audio Waveform (candidat)
+
+- Reprise des dix formes de la PR #1, regroupement local, paramètres M04 par instance et broker de crêtes partagé. Aperçu passif et source explicite conservée. Qualification réelle ouverte ; VERSION 0.6.9.
+
 ## Lot 11 — Documentation et règles, clôture documentaire (2026-12-18)
 
 - [Guide de reprise des extensions](docs/EXTENSION_DEVELOPMENT.md), périmètres local et partagé, dépendances publiques et [modèle de contexte local](docs/templates/PLUGIN_CONTEXT.md).

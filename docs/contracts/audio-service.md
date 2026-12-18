@@ -35,3 +35,7 @@ IPC `audioOutputs():string`, `audioRoute(target,deviceId):string`, `audioReset(t
 Tests : résolution pure, indépendance de deux instances du même rôle, requêtes ambiguës, suppression, reconnexion simulée, QML sans source (trois lecteurs), recette réelle de deux destinations existantes et continuité de lecture. Voir [QA](../QA.md). Ne jamais assimiler une simulation ou une sélection IPC à la preuve du graphe physique.
 
 Correctif v0.5.17.1 : `RoutedAudioOutput` importe explicitement QtQml pour ses signaux attachés Component de cycle de vie. Aucune modification du contrat de registre ou de route.
+
+## Lot 12 — broker de crêtes (candidat)
+
+[Waveform](../../modules/audio/waveform/MODULE_CONTEXT.md) et mixeur partagent le broker de AudioService par objet de nœud, révocation avant transfert et détachement à la destruction. Le propriétaire actif fournit son moniteur aux autres consommateurs ; aucun second tracker, aucun changement de route, de volume ou de mute. Les preuves simulées ne qualifient pas les captures réelles.

@@ -44,7 +44,7 @@ for(let bits=0;bits<256;bits++){
  const b=i=>!!(bits&(1<<i));
  eq(active({showPeakMeter:b(0),peakActive:b(1),visible:b(2),enabled:b(3)},b(4),{usable:b(5),node:{audio:{muted:!b(6)}}},{monitorCompatible:b(7)}),bits===255);
 }
-for(const token of ['import Quickshell.Services.Pipewire','PwNodePeakMonitor {','enabled: faderGroup.monitorActive','node: faderGroup.monitorCompatible ? strip.node : null','AudioLogic.peakValues(peakMonitor.channels, peakMonitor.peaks, mode','Design.EdgeStereoMeter {','width: 48; height: faderGroup.height','height: fader.travel','anchors.fill: parent'])has('widgets/AudioMixer.qml',token);
+for(const token of ['import Quickshell.Services.Pipewire','PwNodePeakMonitor {','enabled: faderGroup.monitorActive && (!mixer.peakBroker || peakTap.grantedNode===strip.node)','node: mixer.peakBroker ? peakTap.grantedNode : (faderGroup.monitorCompatible ? strip.node : null)','AudioLogic.peakValues(faderGroup.sharedMonitor.channels, faderGroup.sharedMonitor.peaks, mode','Design.EdgeStereoMeter {','width: 48; height: faderGroup.height','height: fader.travel','anchors.fill: parent'])has('widgets/AudioMixer.qml',token);
 for(const token of ['Tokens.audioPeakSegments','Tokens.audioPeakInk','Behavior on displayedLevel','receiving ? Tokens.audioPeakSegments'])has('design/EdgeAudioMeter.qml',token);
 assert.ok(!/MouseArea|TapHandler|DragHandler/.test(read('design/EdgeAudioMeter.qml')));n++;
 has('widgets/WidgetHost.qml','peakActive:host.activePage');has('modules/audio/AudioService.qml','objects: audioService.trackedAudioNodes');has('modules/audio/AudioService.qml','onAudioCandidatesChanged: syncAudioNodes()');has('core/DashboardStore.qml','audioPeakMeter:globalSettings.audioPeakMeter');has('studio/AppearanceSettings.qml','setGlobal("audioPeakMeter", checked)');
@@ -54,6 +54,15 @@ const compatibleExpr=read('widgets/AudioMixer.qml').match(/readonly property boo
 const compatible=Function('strip','AudioLogic','PwAudioChannel','return '+compatibleExpr);
 const nodeExpr=read('widgets/AudioMixer.qml').match(/node: (faderGroup.monitorCompatible [^\n]+)/)[1];
 const monitorNode=Function('strip','faderGroup','return '+nodeExpr);
+const grantExpr=read('widgets/AudioMixer.qml').match(/enabled: (faderGroup.monitorActive &&[^\n]+)/)[1];
+const granted=Function('strip','faderGroup','mixer','peakTap','return '+grantExpr);
+const grantNodeExpr=read('widgets/AudioMixer.qml').match(/node: (mixer.peakBroker \?[^\n]+)/)[1];
+const nativeNode=Function('strip','faderGroup','mixer','peakTap','return '+grantNodeExpr);
+for (const active of [true,false]) for (const broker of [null,{}]) for (const owns of [true,false]) {
+ const strip={node:out},group={monitorActive:active,monitorCompatible:true},mixer={peakBroker:broker},tap={grantedNode:owns?out:null};
+ eq(granted(strip,group,mixer,tap),active&&(!broker||owns));
+ eq(nativeNode(strip,group,mixer,tap),broker?tap.grantedNode:out);
+}
 for(const [channels,wanted] of [[undefined,false],[null,false],[[],false],[[2],true],[[3,4],true],[[4,3],true],[[4096,4097,4098,4099],false],[[4096],false],[[4096,4097],false],[[3,4096],false],[[3],false],[[4],false],[[3,3],false],[[0],false],[[1],false],[[3,4,5,6,7,8],false],[["3","4"],false]]) {
  const node={audio:{channels,volume:0.73,muted:false}};
  const strip={usable:true,node};
@@ -66,7 +75,7 @@ eq(compatible({usable:false,node:null},A,enumValues),false);
 eq(A.peakChannelsSupported([3,4],undefined,3,4),false);
 eq(A.peakChannelsSupported([3,4],2,3,3),false);
 has('widgets/AudioMixer.qml','mode: faderGroup.monitorCompatible ? strip.node.audio.channels.length : 0');
-has('widgets/AudioMixer.qml','levels: active ? AudioLogic.peakValues');
+has('widgets/AudioMixer.qml','levels: active && faderGroup.sharedMonitor ? AudioLogic.peakValues');
 for(const token of ['mode === 0 || (active && !validSample)','meter.levels[channel.index]','receiving: meter.active && meter.validSample','mode === 1 ? "M"','Tokens.audioMeterChannelWidth'])has('design/EdgeStereoMeter.qml',token);
 eq(T.audioMeterSegments,14);eq(T.audioMeterWidth,2*T.audioMeterChannelWidth+T.audioMeterChannelGap);
 for(const [channels,peaks,mode,want] of [

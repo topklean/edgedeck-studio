@@ -4,6 +4,14 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 12 — qualification du pilote Waveform avant fusion
+
+- Relever SHA, VERSION, versions de Qt/Quickshell. Utiliser une copie privée du dashboard, sans modifier la configuration réelle ni accéder à un compte. Réserver les manipulations audio réelles au poste autorisé.
+- Lancer `node tests/test_waveform.js`, les modules core/audio/studio/design et `./scripts/test-release.sh`. Relever AudioPeakBrokerRuntime (transfert, réinscription et destruction) et les contrôles INI, lint, smoke séparément ; gate 77 n’est pas PASS.
+- Ajouter deux Waveform (dix formes) sur deux pages. Avec une sortie ou application de test, vérifier source automatique, source explicite non ambiguë, disparition/retour, silence vs indisponible et MONO/FL-FR. Modifier gain, forme, réactivité, densité, maintien/halo/symétrie ; vérifier l’indépendance, le rendu stationnaire, les tailles min/max, les thèmes sombre et clair, et la relance avec préférences persistées. Avec copie legacy de PR #1, vérifier le fallback avant édition et le champ original intact après sauvegarde. Aucun changement de volume/mute/routage par Waveform.
+- Ajouter le mixeur et le tiroir : un seul moniteur activé par nœud en même temps, transfert au retrait du propriétaire, arrêt du dernier consommateur, aucune capture à l’aperçu ou hors page. Observer le compteur/diagnostic sur poste compatible sans enregistrer le son ni journaliser les identités privées. Vérifier gestes, Overview, navigation, continuité Twitch/vidéo, volume/mute du mixeur et absence de régression. L’aperçu est un exemple statique.
+- Retour arrière : sauvegarder la configuration enrichie ; maintenir une copie compatible sans kind audio_waveform pour main. Ne pas réinitialiser le dashboard.
+
 ## Lot 11 — qualification documentaire avant fusion
 
 - Vérifier le SHA de base et le candidat ; confirmer que seuls les documents du périmètre changent, avec identité des blobs et modes de tous les fichiers non documentaires, VERSION incluse. Vérifier les liens et ancres ajoutés/modifiés et le diff.

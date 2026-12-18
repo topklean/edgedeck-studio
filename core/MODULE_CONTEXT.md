@@ -33,3 +33,5 @@ Lot 6 — [LayoutPersistence.js](LayoutPersistence.js) derrière Layout.js. [Con
 Lot 8 — [DeckTarget.js](DeckTarget.js) expose resolveDeck pour une sortie native. [Contrat](../docs/contracts/deck-target.md) testé hors shell, sans accès au store ni activation. Le shell conserve les objets natifs.
 
 Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_DEVELOPMENT.md). Registre, catalogue, store et contrats partagés restent sous responsabilité Core ; aucune vue locale ne doit modifier ces fichiers implicitement. La reprise ciblée est inactive jusqu’au lot 15.
+
+Lot 12 — kind audio_waveform natif ; lecture du champ historique waveformPrefs sans réécriture, mutations locales M04. Voir [contexte Waveform](../modules/audio/waveform/MODULE_CONTEXT.md).
