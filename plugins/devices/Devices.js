@@ -65,7 +65,9 @@ function dimensions(target) {
 
 // Recognise the product from native model metadata, never from connector or geometry.
 function metadata(value) {
-    return typeof value === "string" && value.trim() ? value.trim() : null
+    if (typeof value !== "string") return null
+    const v = value.trim()
+    return v && !["unknown", "none", "n/a", "not available", "(none)"].includes(v.toLowerCase()) ? v : null
 }
 
 function positiveNumber(value) {
@@ -81,6 +83,7 @@ function screenDetails(screen) {
     return {
         model: metadata(screen.model),
         serialNumber: metadata(screen.serialNumber),
+        serialSource: metadata(screen.serialNumber) ? "Qt" : null,
         scale: positiveNumber(screen.scale),
         density: positiveNumber(screen.density),
         isEdge: isEdgeModel(screen.model)
@@ -135,4 +138,64 @@ function rotationGeometry(target, degrees) {
     const shortSide = Math.min(caps.width, caps.height)
     return Math.abs(degrees) === 90 ? {width: shortSide, height: longSide}
                                     : {width: longSide, height: shortSide}
+}
+
+// Probe data enriches only an exact, uniquely resolved native connector.
+function scanKey(screens) {
+    return JSON.stringify((Array.isArray(screens) ? screens : []).map(s => s ? [s.name, metadata(s.model), metadata(s.serialNumber)] : null))
+}
+
+function combinedEdge(screens, resolveDeck, probe) {
+    const qt = identifyEdge(screens, resolveDeck)
+    if (!probe || probe.schema !== 1 || probe.status === "missing") return qt
+    if (probe.status !== "resolved" || !probe.target) return {status: "ambiguous", target: null}
+    const native = probe.target
+    const deck = resolveDeck("primary", native.name, screens)
+    const screen = screens.find(s => s && s.name === native.name)
+    if (!deck || deck.status !== "resolved" || !isEdgeModel(native.model) || qt.status === "ambiguous"
+            || (qt.target && qt.target.name !== native.name)
+            || (metadata(screen.model) && !isEdgeModel(screen.model))
+            || (metadata(screen.serialNumber) && metadata(native.serial) && metadata(screen.serialNumber) !== metadata(native.serial)))
+        return {status: "ambiguous", target: null}
+    const details = screenDetails(screen)
+    details.model = details.model || native.model
+    if (!details.serialNumber && metadata(native.serial)) {
+        details.serialNumber = native.serial
+        details.serialSource = native.niri && native.niri.serial === native.serial ? "Niri"
+            : native.edid && native.edid.serial === native.serial ? "EDID" : native.ddc && native.ddc.serial === native.serial ? "DDC/CI" : "scan"
+    }
+    details.isEdge = true
+    return {status: "resolved", target: {name: native.name, details: details,
+                                          capabilities: deck.target.capabilities}}
+}
+
+function sourceLabel(status) {
+    return ({ok:"Disponible", partial:"Partiel", unavailable:"Indisponible", missing:"Non trouvé",
+             timeout:"Délai dépassé", error:"Erreur", mismatch:"Identité différente"})[status] || "Non interrogé"
+}
+
+function valueLabel(value) {
+    return value === null || value === undefined || value === "" ? "Inconnu" : String(value)
+}
+
+function pairLabel(values, unit) {
+    return Array.isArray(values) && values.length === 2 ? values.join(" × ") + unit : "Inconnu"
+}
+
+function modeLabel(mode) {
+    return mode ? mode.width + " × " + mode.height + " @ " + (mode.refreshMilliHz / 1000).toFixed(3) + " Hz" : "Inconnu"
+}
+
+function modeById(modes, id) {
+    return (modes || []).find(m => m.id === id) || null
+}
+
+function validFeatureValue(feature, value) {
+    if (!feature) return false
+    if (feature.kind === "continuous") return Number.isInteger(value) && Number.isInteger(feature.maximum)
+        && Number.isInteger(feature.current) && feature.maximum > 0 && feature.current >= 0
+        && feature.current <= feature.maximum && value >= 0 && value <= feature.maximum
+    if (feature.kind === "choice") return typeof value === "string" && typeof feature.current === "string"
+        && Array.isArray(feature.choices) && feature.choices.includes(value)
+    return false
 }

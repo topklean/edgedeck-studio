@@ -1,0 +1,82 @@
+import QtQuick
+import Quickshell.Io
+
+// Native boundary: one explicit, bounded, read-only snapshot; never a collector loop.
+QtObject {
+    id: adapter
+    required property bool active
+    required property string sourceKey
+    property var result: null
+    property string state: "idle"
+    property string requestedKey: ""
+    property bool accepting: false
+    property int requestToken: 0
+    function advanceToken() { requestToken = requestToken === 2147483647 ? 0 : requestToken + 1 }
+    readonly property bool busy: (!!worker && worker.running) || state === "loading"
+
+    function invalidate() {
+        accepting = false
+        advanceToken()
+        result = null
+        state = "idle"
+        if (deadline) deadline.stop()
+        if (worker && worker.running) worker.running = false
+    }
+    function start() {
+        if (!active || busy) return false
+        requestedKey = sourceKey
+        advanceToken()
+        accepting = true
+        state = "loading"
+        worker.running = true
+        deadline.restart()
+        return true
+    }
+    onActiveChanged: if (!active) invalidate()
+    onSourceKeyChanged: invalidate()
+
+    readonly property Timer deadline: Timer {
+        interval: 55000
+        repeat: false
+        onTriggered: {
+            adapter.accepting = false
+            adapter.result = null
+            adapter.state = "timeout"
+            adapter.worker.running = false
+        }
+    }
+    readonly property Process worker: Process {
+        command: ["python3", "-B", decodeURIComponent(String(Qt.resolvedUrl("device_probe.py")).replace(/^file:\/\//, "")), "--request", String(adapter.requestToken)]
+        stdout: SplitParser {
+            onRead: line => {
+                if (!adapter.accepting || !adapter.active || adapter.requestedKey !== adapter.sourceKey) return
+                try {
+                    const data = JSON.parse(line)
+                    if (data.request !== adapter.requestToken) return
+                    if (data.schema !== 1 || !["resolved", "missing", "ambiguous"].includes(data.status) || !data.sources
+                            || (data.status === "resolved" && (!data.target || typeof data.target.name !== "string")))
+                        throw new Error("schema")
+                    adapter.result = data
+                    adapter.state = "done"
+                } catch (_) {
+                    adapter.result = null
+                    adapter.state = "error"
+                }
+                adapter.accepting = false
+                adapter.deadline.stop()
+            }
+        }
+        stderr: SplitParser { onRead: line => {} }
+        onExited: (code, status) => {
+            adapter.deadline.stop()
+            const token = adapter.requestToken
+            Qt.callLater(() => {
+                if (token === adapter.requestToken && adapter.accepting && !adapter.worker.running && adapter.active && adapter.requestedKey === adapter.sourceKey) {
+                    adapter.accepting = false
+                    adapter.result = null
+                    adapter.state = "error"
+                }
+            })
+        }
+    }
+}

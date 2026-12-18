@@ -31,6 +31,42 @@ Item {
     TestCase {
         name: "DevicesView"
         when: windowShown
+        function test_enriched_simulation() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            page.screens = [first, scene.second, scene.third]
+            page.probeResult = {schema:1,status:"resolved",sources:{niri:"ok",edid:"ok",ddc:"ok"},target:{
+                name:"DP-3",model:"XENEON EDGE",serial:"fixture",edid:null,
+                niri:{manufacturer:"Fixture",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"native",vrrSupported:false,vrrEnabled:false,
+                    logicalSize:[2560,720],position:[0,0],maxBpc:null,modes:[
+                      {id:"native",width:2560,height:720,refreshMilliHz:60266,preferred:true},
+                      {id:"other",width:1920,height:1080,refreshMilliHz:59939,preferred:false}]},
+                ddc:{bus:8,connector:"card1-DP-3",manufacturer:"Fixture",vcpVersion:"2.2",capabilityStatus:"ok",valueStatus:"ok",features:[
+                    {code:"10",label:"Luminosité",kind:"continuous",current:50,maximum:100,declared:true,choices:[]},
+                    {code:"14",label:"Préréglage",kind:"choice",current:"05",declared:true,choices:["01","05"]}]}}}
+            compare(page.edge.status,"resolved")
+            verify(findChild(page,"nativeCharacteristics").text.includes("60.266 Hz"))
+            tryCompare(page,"simulatedModeId","native")
+            verify(page.setMode("other"))
+            verify(page.setRotation(-90))
+            compare(page.rotationGeometry.width,1080)
+            verify(page.setScale(1.25))
+            verify(page.setFeature("10",80))
+            verify(page.setFeature("14","01"))
+            compare(page.ddc.features[0].current,50)
+            compare(page.simulatedVcp["10"],80)
+            verify(!page.setFeature("10",101))
+            verify(!page.setFeature("14","03"))
+            page.probeBusy = true
+            verify(!page.setFeature("10",0))
+            verify(!page.requestScan())
+            page.probeBusy = false
+            page.probeResult = null
+            compare(page.ddc,null)
+            compare(page.simulatedVcp["10"],undefined)
+            page.resetSimulation()
+            page.setRotation(0)
+        }
         function test_association_and_loss() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             compare(page.currentDeck.status, "resolved")

@@ -173,7 +173,7 @@ assert.equal(rotationGeometry(portrait.target,-90).width,360);
 const rotateAction = view.match(/    function setRotation\(degrees\) \{[\s\S]*?\n    \}/);
 assert.ok(rotateAction);
 const rotationUi = vm.createContext({Devices:{validRotation,rotationGeometry},enabled:true,
-    edge:recognized,edgeIdentity:'fixture',rotationDegrees:0,rotationIdentity:''});
+    edge:recognized,selectedMode:null,probeBusy:false,edgeIdentity:'fixture',rotationDegrees:0,rotationIdentity:''});
 vm.runInContext(rotateAction[0],rotationUi);
 assert.equal(rotationUi.setRotation(-90),true);
 assert.equal(rotationUi.rotationDegrees,-90);
@@ -199,7 +199,7 @@ let reads=0;
 let nativeScreens=[];
 const nativeUi=vm.createContext({studioContext:{active:true,windowVisible:true},
     Quickshell:{get screens(){reads++;return nativeScreens;}},enabled:true,
-    scanRevision:0,requestedOutput:'DP-3',rotationDegrees:-90});
+    scanRevision:0,probeBusy:false,requestedOutput:'DP-3',rotationDegrees:-90});
 vm.runInContext(nativeEntry[0]+'\n'+scanAction[0],nativeUi);
 function refresh() {return nativeUi.readNativeScreens(nativeUi.scanRevision);}
 assert.equal(scanStatus(scanStats(refresh()),identifyEdge(refresh(),resolveDeck)),'Aucun écran détecté par Qt.');
@@ -239,3 +239,62 @@ nativeUi.studioContext.windowVisible=false;
 assert.equal(refresh().length,0);
 assert.equal(reads,beforeReads);
 console.log('PASS Devices: scan natif simulé, rafraîchissement manuel, métadonnées et suspension.');
+
+// Native report enriches only an exact Qt connector, and simulation cannot write it.
+const {combinedEdge, scanKey, validFeatureValue, modeById, modeLabel} = context;
+const report = Object.freeze({schema:1,status:'resolved',target:Object.freeze({
+    name:'DP-7',model:'XENEON EDGE',serial:'fixture',niri:{modes:[{id:'2560x720@60266',width:2560,height:720,refreshMilliHz:60266}]},ddc:null
+})});
+const unknownQt = {...edge,model:'',serialNumber:''};
+assert.equal(combinedEdge([unknownQt,b],resolveDeck,report).target.details.serialNumber,'fixture');
+assert.equal(combinedEdge([unknownQt,b],resolveDeck,report).target.details.model,'XENEON EDGE');
+assert.equal(combinedEdge([edge,b],resolveDeck,report).status,'resolved');
+assert.equal(combinedEdge([b],resolveDeck,report).status,'ambiguous');
+assert.equal(combinedEdge([edge,{...b,name:'DP-7'}],resolveDeck,report).status,'ambiguous');
+assert.equal(combinedEdge([{...edge,serialNumber:'another'}],resolveDeck,report).status,'ambiguous');
+assert.equal(combinedEdge([{...edge,model:'Other monitor'}],resolveDeck,report).status,'ambiguous');
+assert.equal(combinedEdge([edge,b],resolveDeck,{schema:1,status:'ambiguous'}).status,'ambiguous');
+assert.equal(combinedEdge([edge,b],resolveDeck,{schema:1,status:'missing'}).status,'resolved');
+assert.notEqual(scanKey([edge]),scanKey([{...edge,serialNumber:'another'}]));
+assert.equal(scanKey([edge]),scanKey([{...edge,width:3000}]));
+const m = report.target.niri.modes[0];
+assert.equal(modeById([m],m.id),m);
+assert.equal(modeLabel(m),'2560 × 720 @ 60.266 Hz');
+const bright={code:'10',kind:'continuous',current:50,maximum:100};
+const colour={code:'14',kind:'choice',current:'05',choices:['01','05']};
+assert.equal(validFeatureValue(bright,100),true);
+for (const value of [-1,101,1.5,'50',NaN]) assert.equal(validFeatureValue(bright,value),false);
+assert.equal(validFeatureValue(colour,'01'),true);
+assert.equal(validFeatureValue(colour,'03'),false);
+assert.equal(validFeatureValue({code:'10'},10),false);
+const simulation = vm.createContext({Devices:{modeById,validFeatureValue},enabled:true,probeBusy:false,edge:recognized,
+    modes:[m],niri:{scale:1},ddc:{features:[bright,colour]},simulatedModeId:'',simulatedScale:1,simulatedVcp:{}});
+for (const name of ['setMode','setScale','setFeature']) {
+    const fn=view.match(new RegExp('    function '+name+'\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}'));
+    assert.ok(fn,name);
+    vm.runInContext(fn[0],simulation);
+}
+assert.equal(simulation.setMode(m.id),true);
+assert.equal(simulation.setMode('fake'),false);
+assert.equal(simulation.setScale(1.25),true);
+assert.equal(simulation.setScale(0),false);
+assert.equal(simulation.setFeature('10',80),true);
+assert.equal(simulation.setFeature('14','01'),true);
+assert.equal(simulation.simulatedVcp['10'],80);
+assert.equal(bright.current,50);
+assert.equal(colour.current,'05');
+simulation.probeBusy=true;
+assert.equal(simulation.setFeature('10',0),false);
+assert.equal(simulation.setMode(m.id),false);
+simulation.probeBusy=false;simulation.enabled=false;
+assert.equal(simulation.setScale(2),false);
+const adapter=read('plugins/devices/DeviceProbe.qml');
+assert.match(adapter,/if \(!active \|\| busy\) return false/);
+assert.match(adapter,/requestedKey !== adapter.sourceKey/);
+assert.match(adapter,/onSourceKeyChanged: invalidate\(\)/);
+assert.match(adapter,/onActiveChanged: if \(!active\) invalidate\(\)/);
+assert.match(entry,/onScanRevisionChanged: \{[\s\S]*?if \(scanReady\)[\s\S]*?probe.start\(\)/);
+assert.match(adapter,/data.request !== adapter.requestToken/);
+assert.equal((adapter.match(/: Process \{/g)||[]).length,1);
+assert.doesNotMatch(view+entry+adapter,/setvcp|DashboardStore|FileView|Quickshell\.exec|\bSettings\s*\{/);
+console.log('PASS Devices: fusion multi-sources, garde identité, modes et réglages simulés sans mutation.');
