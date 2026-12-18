@@ -6,6 +6,8 @@ Pour les lots de modularisation, les [critères M01–M06](contracts/modular-bou
 
 ## Lot 13 — qualification du pilote Devices
 
+Lot clos sous dérogation limitée du mainteneur (PR #14, gate 77, recette acceptée globalement). Les scénarios demeurent les références de non-régression ; aucun PASS individuel supplémentaire n’est déduit. Voir [DEV_STATE](../DEV_STATE.md).
+
 1. Relever SHA, VERSION, versions de Qt/Quickshell. Utiliser une copie privée compatible schéma 1 et sauvegarder dashboard/INI ; ne modifier ni la session système ni les sorties réelles. Exécuter `./scripts/test-plugin devices --static`, `./scripts/test-plugin devices`, `./scripts/test-contracts`, les ciblés core/studio/design et `./scripts/test-release.sh`. Noter chaque code et DevicesView, DeckTarget, StudioTabs, INI et smoke séparément ; gate 77 n’est pas PASS.
 2. Sur Studio, confirmer quatre onglets historiques dans le même ordre, Devices découvert à la première ouverture sans édition de l'hôte. Contrôler la liste des noms natifs et des dimensions rapportées par Qt (pas résolution physique), tactile inconnu ; si aucun écran ou nom ambigu, indiquer l'absence/refuser le choix. Dans le Lab hors écran, les écrans sont virtuels ou absents, non une qualification matérielle.
 3. Vérifier la configuration de lancement et le repli Studio historique ; choisir une autre sortie disponible en test, constater la projection et la prévision Studio sans déplacer de fenêtre. Masquer/réouvrir et changer d'onglet : choix local conservé ; relancer : retour à la valeur de lancement. Tester la perte, ambiguïté et retour via doubles Qt/JS sans changer les sorties réelles. Deux cibles Deck distinctes et connues plus Studio unique donnent un diagnostic positif, jamais une seconde instance active.

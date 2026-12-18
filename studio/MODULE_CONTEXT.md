@@ -34,6 +34,6 @@ StudioTabHost charge la vue au premier accès visible et la conserve pendant la 
 
 Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_DEVELOPMENT.md). Pour une contribution autonome, documenter son propre contexte local ; le cycle de fenêtre, le zoom, le focus et les capacités injectées restent des contrats partagés. La reprise ciblée est inactive jusqu’au lot 15.
 
-Lot 13 — [Devices](../plugins/devices/MODULE_CONTEXT.md) : onglet M03 découvert par manifeste sans modification de l’hôte ; lecture des écrans natifs, association simulée M06 et diagnostic d’écran multi-Deck. Aucun accès au store, aucune mutation de la sélection historique. Qualification ouverte.
+Lot 13 — [Devices](../plugins/devices/MODULE_CONTEXT.md) : onglet M03 découvert par manifeste sans modification de l’hôte ; lecture des écrans natifs, association simulée M06 et diagnostic d’écran multi-Deck. Aucun accès au store, aucune mutation de la sélection historique. Lot clos sous dérogation limitée (PR #14, gate 77, recette acceptée globalement).
 
 Lot 12 — [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md) : aperçu exemple statique, inspecteur local via M04, lot clos sous dérogation limitée (gate 77).

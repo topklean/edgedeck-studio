@@ -26,4 +26,4 @@ Le [test Node](../../tests/test_deck_target.js) compare les cas simulés aux deu
 
 ## Consommateur du lot 13
 
-Le [pilote Devices](../../plugins/devices/MODULE_CONTEXT.md) consomme cette projection sans modifier la signature ni la politique native. Son association est un choix de test en mémoire, non appliqué au shell. Les dimensions et le tactile conservent leurs limites ; le diagnostic multi-Deck porte uniquement sur les préconditions d’écran. Aucune persistance ni activation d’un second Deck. Qualification ouverte.
+Le [pilote Devices](../../plugins/devices/MODULE_CONTEXT.md) consomme cette projection sans modifier la signature ni la politique native. Son association est un choix de test en mémoire, non appliqué au shell. Les dimensions et le tactile conservent leurs limites ; le diagnostic multi-Deck porte uniquement sur les préconditions d’écran. Aucune persistance ni activation d’un second Deck. Lot 13 clos sous dérogation limitée (gate 77, recette acceptée globalement) ; aucune qualification du multi-Deck effectif.
