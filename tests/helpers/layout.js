@@ -9,7 +9,7 @@ module.exports = function loadLayout(target = vm.createContext({})) {
         if (loaded.has(file)) return loaded.get(file);
         loaded.set(file, context);
         const code = fs.readFileSync(path.join(__dirname, '../../core', file), 'utf8')
-            .replace(/^\.import "(Layout\w+\.js)" as (\w+)$/gm, (_, dependency, alias) => {
+            .replace(/^\.import "(Layout\w+\.js|\.\.\/modules\/twitch\/TwitchPreferences\.js)" as (\w+)$/gm, (_, dependency, alias) => {
                 context[alias] = load(dependency, vm.createContext({}));
                 return '';
             });

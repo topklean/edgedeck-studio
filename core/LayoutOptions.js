@@ -1,13 +1,9 @@
 .import "LayoutGeometry.js" as Geometry
+.import "../modules/twitch/TwitchPreferences.js" as TwitchPreferences
 
-// Per-widget toolbar design; old global outline migrates on schema-1 load.
-function twitchToolbarOptions(w, legacy) {
- const old = legacy && legacy.twitchToolbarShowBorder;
- return {twitchToolbarShowBorder: typeof w.twitchToolbarShowBorder === 'boolean' ? w.twitchToolbarShowBorder : old !== false,
-         twitchToolbarOpacity: twitchToolbarOpacity(w.twitchToolbarOpacity),
-         twitchToolbarEnabled: w.twitchToolbarEnabled !== false};
-}
-function twitchToolbarOpacity(value) { return Number.isFinite(value) ? Geometry.clamp(value,0,100) : 90; }
+// Keep the historical Core entry points; the domain owns its pure preference policy.
+function twitchToolbarOptions(w, legacy) { return TwitchPreferences.twitchToolbarOptions(w, legacy); }
+function twitchToolbarOpacity(value) { return TwitchPreferences.twitchToolbarOpacity(value); }
 // Optional schema-1 route. Keep opaque Qt IDs exact; reject malformed explicit values.
 function audioDeviceId(value) {
  if(value===undefined||value==='')return '';
@@ -16,7 +12,7 @@ function audioDeviceId(value) {
  return undefined;
 }
 function integratedAudio(kind) { return kind==='favorites'||kind==='video'; }
-function latencyProfile(value) { return value === 'stable' || value === 'ultra' ? value : 'low'; }
+function latencyProfile(value) { return TwitchPreferences.latencyProfile(value); }
 var monitorDefaults = {"monitorSource":"","monitorStyle":"auto","monitorInterval":1000,"monitorHistory":60,"monitorMin":0,"monitorMax":0,"monitorWarn":0,"monitorCritical":0,"monitorColor":"","monitorBg":"","monitorBorder":"","monitorRadius":7,"monitorBorderWidth":1,"monitorTransparent":false,"monitorUseGlobalDesign":false,"monitorHideTitle":false,"monitorStats":false,"monitorUnit":"","monitorLegend":true};
 function monitorOption(key,value) {
  if(!Object.prototype.hasOwnProperty.call(monitorDefaults,key))return undefined;
@@ -69,10 +65,4 @@ function globalOption(key,value) {
 function globalOptions(raw) {let out={};if(!raw||typeof raw!=="object"||Array.isArray(raw))raw={};for(let k in globalDefaults)out[k]=globalOption(k,raw[k]);return out;}
 function cleanString(v,limit,fallback) { return typeof v==='string' ? v.slice(0,limit) : fallback; }
 
-// One validated scalar role per widget; no schema migration or shared view state.
-function favoritePreferences(value) {
- let p={}; try { let parsed=JSON.parse(value || '{}'); if(parsed && typeof parsed==='object')p=parsed; } catch(e) {}
- return JSON.stringify({fontSize:Number.isFinite(p.fontSize)?Math.max(12,Math.min(32,Math.round(p.fontSize))):14,mode:p.mode==='grid'?'grid':'list',sort:['manual','name','audience','live'].includes(p.sort)?p.sort:'live',
-   search:cleanString(p.search,120,''),filter:['all','live','offline','unknown'].includes(p.filter)?p.filter:'all',
-   collapsed:Array.isArray(p.collapsed)?Array.from(new Set(p.collapsed.filter(x=>typeof x==='string' && x.length<=100))).slice(0,512):[]});
-}
+function favoritePreferences(value) { return TwitchPreferences.favoritePreferences(value); }

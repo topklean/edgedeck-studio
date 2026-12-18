@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 16 — Migration historique ciblée, clôture (2026-12-18)
+
+- Les normalisations des préférences Twitch appartiennent au module métier, conservant les façades Core et les données schéma 1. Pas de refactoring QML, changement fonctionnel ou migration de données. Validation globale et accord du mainteneur sur le candidat avec gate 77 ; aucun PASS natif individuel déduit. VERSION 0.6.9.
+
 ## Lot 15 — Qualification croisée, clôture (2026-12-18)
 
 - Matrice de sortie des contrats et pilotes ; contrôles hors interface et création/rejet des modèles PASS, gate strict 77, Lab et FileView SKIP. Gate 0, FileView, Lab et recette réelle confirmés globalement par le mainteneur ; reprise ciblée activée sur périmètre démontré, aucune dérogation ni changement applicatif. VERSION 0.6.9.

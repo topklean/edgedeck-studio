@@ -35,6 +35,9 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 ## Qualification transversale
 - Lot 15 clos (PR #16) : [matrice de sortie](docs/QA.md#lot-15--qualification-croisée-et-stabilisation), gate 0, FileView, Lab et recette réelle confirmés globalement par le mainteneur. Reprise ciblée active sous conditions, aucune dérogation active.
 
+## Migration historique ciblée
+- Lot 16 clos (PR #17, accord global sur candidat gate 77) : [politique de préférences Twitch](modules/twitch/MODULE_CONTEXT.md) séparée du Core, façades et schéma conservés. [Recette](docs/QA.md#lot-16--migration-ciblée-des-préférences-twitch). Aucun nouveau widget ou protocole.
+
 ## Extensions internes
 - [Registre API 1 et commandes](plugins/README.md), [Lab](lab/README.md), [guide de reprise et frontières publiques](docs/EXTENSION_DEVELOPMENT.md).
 - Pour une extension durable, consulter `plugins/<id>/MODULE_CONTEXT.md` et `plugin.json` ; [modèle de contexte](docs/templates/PLUGIN_CONTEXT.md). Aucun pilote actif ajouté au lot 11. Les dépendances et contrats partagés imposent une lecture élargie.
