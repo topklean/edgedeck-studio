@@ -32,6 +32,9 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 ## Validation du parallèle
 - Lot 14 clos sous dérogation limitée (PR #15, gate 77, recette acceptée globalement) : régressions Waveform et Devices séparées, intégration dans les deux ordres sans conflit central, test de coexistence avec doubles. Voir [DEV_STATE](DEV_STATE.md) et [QA](docs/QA.md#lot-14--validation-du-parallèle). Aucun changement applicatif, qualification complète réservée au lot 15.
 
+## Qualification transversale
+- Lot 15 engagé sur main après PR #15. [Matrice de sortie](docs/QA.md#lot-15--qualification-croisée-et-stabilisation) : M01–M06, pilotes et coexistence, FileView/Lab/gate et recettes réelles. Reprise ciblée inactive ; aucune dérogation active.
+
 ## Extensions internes
 - [Registre API 1 et commandes](plugins/README.md), [Lab](lab/README.md), [guide de reprise et frontières publiques](docs/EXTENSION_DEVELOPMENT.md).
 - Pour une extension durable, consulter `plugins/<id>/MODULE_CONTEXT.md` et `plugin.json` ; [modèle de contexte](docs/templates/PLUGIN_CONTEXT.md). Aucun pilote actif ajouté au lot 11. Les dépendances et contrats partagés imposent une lecture élargie.

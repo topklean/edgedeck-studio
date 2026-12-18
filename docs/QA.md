@@ -4,6 +4,53 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 15 — qualification croisée et stabilisation
+
+La clôture des lots précédents sous dérogation ne vaut pas qualification du lot 15. Aucun SKIP accepté par anticipation. Utiliser le même SHA, des copies privées et une session de test compatible ; aucune installation, modification système, accès au compte réel, capture ou manipulation matérielle sans autorisation. Pour chaque ligne, relever SHA, date, environnement, commande, code retour, preuve et PASS/FAIL/SKIP/TIMEOUT. Noter les SKIP individuels même si le lanceur renvoie 0.
+
+### Contrôles automatisés à exécuter sur le candidat
+
+Depuis la racine, en utilisateur non-root :
+
+```bash
+git rev-parse HEAD
+git status --short
+cat VERSION
+./scripts/test-contracts
+./scripts/test-module.sh studio
+./scripts/test-module.sh audio
+./scripts/test-module.sh design
+node tests/test_waveform.js
+node tests/test_devices.js
+node tests/test_pilot_coexistence.js
+./scripts/test-plugin devices --static
+./scripts/test-plugin devices
+python3 scripts/lab.py widget demo_meter --fixtures
+python3 scripts/lab.py preview demo_meter --fixtures --theme 7
+python3 scripts/lab.py tab sample --fixtures
+python3 scripts/test-store.py
+./scripts/test-release.sh
+```
+
+Noter le code immédiatement après chacun des contrôles (0 PASS, 1 FAIL, 77 SKIP). Les modules et la suite globale couvrent aussi fixtures de configuration, catalogue, ressources SVG, backend, Bash et JSON. Conserver les cas Qt ContributionHost, StudioTabs, DeckTarget, DevicesView, AudioPeakBrokerRuntime, PilotCoexistence, StudioPreferences et INI en tant que preuves distinctes ; le smoke sur dashboard vide ne couvre pas les pilotes réels. Le contrôle FileView ci-dessus est indépendant du gate. Pour les prérequis, voir [validation Qt](qa/QML_VALIDATION.md).
+
+### Matrice de sortie
+
+| Domaine | Preuve automatisée | Recette / réserve à lever |
+|---|---|---|
+| M01 | Registre, refus, déterminisme, commandes et Labs des fixtures | Création/refus/collision en copie de travail (lot 10), aucun chargement d'une déclaration invalide ; aucun nouveau registre. |
+| M02 | ContributionHost et Lab widget/aperçu | Deux wid et refus d'intention, navigation/gestes/tiroir (lot 4). M02 ne charge pas automatiquement les widgets persistants natifs ; ne pas présenter le montage en mémoire comme cette capacité. |
+| M03 | StudioTabs, DevicesView, Lab tab, INI | Ajout d'onglet sans édition de StudioWindow, quatre natifs, chargement différé, thème/zoom/focus, passivité (lots 5 et 13). |
+| M04 | LayoutPersistence, store settings, test-store FileView, INI | Fixture schéma 1, refus et round-trip sur disque, champs opaques, deux wid, sauvegarde/relance/récupération (lot 6). |
+| M05 | Suites services, composants audio/Twitch, AudioPeakBrokerRuntime | Unicité et cycle de vie, refus, navigation/lecteur historique, aperçu sans activation (lot 7) ; utiliser doubles ou environnement de test autorisé, distinguer compte/matériel non disponible. |
+| M06 | Backend, design, DeckTarget et ressources | Thèmes/contrastes/gestes, capacités et politique écran historique, aucune écriture/commande Device ni activation multi-Deck (lots 8 et 13). |
+| Pilotes | Waveform, Devices et PilotCoexistence | Recettes lots 12–14 : deux Waveform, mixeur, Devices simultanés, indépendance M04, broker unique, perte/retour, thème, persistance et aperçu passif. Waveform reste kind natif ; l'API M02 audio et le registre de widgets persistants ne sont pas disponibles. |
+| Parallèle / reprise | Preuves Git du lot 14, mêmes arbres, tests communs | Rejouer coexistence réelle ; vérifier guide, contextes et frontières, exceptions natives documentées et analyse élargie pour toute dépendance partagée. |
+
+Les recettes détaillées des lots 4–14 ci-dessous sont référencées, pas remplacées. Reporter les résultats dans DEV_STATE et VALIDATION, séparément par environnement. La fermeture exige le gate strict 0 sur une base compatible, les contrôles complémentaires et les preuves réelles des contrats/pilotes/coexistence ; un simple accord global, les anciens PASS et les doubles ne suffisent pas. Une limite de contrat non levée doit être explicitée et résolue ou faire l'objet d'une décision de périmètre, pas masquée dans le guide. Toute correction doit rester ciblée, avec régression et gate final ; aucun refactoring QML avant gate préalable 0.
+
+La reprise ciblée reste inactive pendant cette qualification. Son activation, uniquement si les critères sont satisfaits, doit être explicite et synchronisée dans AGENTS, le guide et DEV_STATE ; ne pas étendre le contrat M01/M02 implicitement. Aucun lot 16, adaptateur ou publication stable. Retour arrière : maintenir main ou revert du lot de qualification, sans migration ; les copies de recette restent séparées.
+
 ## Lot 14 — validation du parallèle
 
 Lot clos sous dérogation limitée (PR #15, gate 77, recette acceptée globalement). Les contrôles natifs restent à qualifier au lot 15 ; aucun PASS individuel supplémentaire déduit.

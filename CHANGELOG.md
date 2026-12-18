@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 15 — Qualification croisée, en cours (2026-12-18)
+
+- Matrice de sortie des contrats et pilotes ; contrôles hors interface et création/rejet des modèles PASS, gate strict 77, Lab et FileView SKIP. Aucun changement applicatif, aucune activation de reprise ciblée ni dérogation. VERSION 0.6.9.
+
 ## Lot 14 — Validation du parallèle, clôture sous dérogation limitée (2026-12-18)
 
 - Régressions locales Waveform et Devices sur deux branches/worktrees isolés ; intégration dans les deux ordres, sans conflit et avec arbres identiques. Test commun de coexistence avec doubles JS/Qt ; aucun changement applicatif, aucun nouveau contrat ni activation de la reprise ciblée. Recette acceptée globalement, gate 77 et SKIP résiduels acceptés pour la PR #15 uniquement. VERSION 0.6.9.
