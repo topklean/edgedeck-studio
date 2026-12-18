@@ -16,6 +16,17 @@ Item {
     property string requestedOutput: configuredOutput
     readonly property var colors: studioContext.colors
     readonly property var studioThemeScope: page
+    readonly property var edge: Devices.identifyEdge(screens, Targets.resolveDeck)
+    property int rotationDegrees: 0
+    property string rotationIdentity: ""
+    readonly property string edgeIdentity: edge.target ? JSON.stringify([edge.target.name, edge.target.details.model, edge.target.details.serialNumber]) : ""
+    readonly property var rotationGeometry: Devices.rotationGeometry(edge.target, rotationDegrees)
+    onEdgeIdentityChanged: {
+        if (edgeIdentity !== rotationIdentity) {
+            rotationDegrees = 0
+            rotationIdentity = edgeIdentity
+        }
+    }
     readonly property var inventory: Devices.describe(screens, Targets.resolveDeck)
     readonly property var currentDeck: Targets.resolveDeck("primary", configuredOutput, screens)
     readonly property var candidate: Targets.resolveDeck("primary", requestedOutput, screens)
@@ -32,6 +43,14 @@ Item {
     }
     function resetChoice() {
         if (enabled) requestedOutput = configuredOutput
+    }
+
+    function setRotation(degrees) {
+        if (!enabled || edge.status !== "resolved" || !Devices.validRotation(degrees)
+                || !Devices.rotationGeometry(edge.target, degrees)) return false
+        rotationDegrees = degrees
+        rotationIdentity = edgeIdentity
+        return true
     }
 
     Flickable {
@@ -147,6 +166,13 @@ Item {
                                 text: Devices.status(screenCard.modelData.deck) + " · " + Devices.dimensions(screenCard.modelData.deck.target) + " · Tactile inconnu"
                                 wrapMode: Text.Wrap
                             }
+                            Text {
+                                Layout.fillWidth: true
+                                visible: !!screenCard.modelData.details && !!screenCard.modelData.details.model
+                                text: screenCard.modelData.details ? (screenCard.modelData.details.model || "") : ""
+                                color: screenCard.modelData.details && screenCard.modelData.details.isEdge ? page.colors.accentText : page.colors.muted
+                                font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                            }
                         }
                         Studio.StudioButton {
                             objectName: "choose_" + screenCard.modelData.name
@@ -164,6 +190,98 @@ Item {
                 visible: page.inventory.unnamed > 0
                 text: page.inventory.unnamed + " écran(s) sans nom exploitable, non associable(s)."
                 color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
+            }
+            Design.EdgeSurface {
+                Layout.fillWidth: true
+                implicitHeight: edgeSummary.implicitHeight + 24
+                radius: Tokens.cardRadius
+                color: page.colors.panel; border.color: page.colors.border
+                ColumnLayout {
+                    id: edgeSummary
+                    anchors.fill: parent; anchors.margins: 12
+                    spacing: 8
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Corsair XENEON EDGE"
+                        color: page.colors.text; font.pixelSize: 17; font.bold: true
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        objectName: "edgeStatus"
+                        Layout.fillWidth: true
+                        text: page.edge.status === "resolved" ? "Edge reconnu : " + page.edge.target.name
+                              : page.edge.status === "ambiguous" ? "Identification ambiguë : plusieurs correspondances ou nom non unique."
+                              : "Edge non reconnu : modèle XENEON EDGE non rapporté par Qt."
+                        color: page.edge.status === "resolved" ? page.colors.accentText : page.colors.muted
+                        font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    }
+                    Text {
+                        objectName: "edgeCharacteristics"
+                        Layout.fillWidth: true
+                        visible: page.edge.status === "resolved"
+                        text: !page.edge.target ? "" : "Modèle : " + page.edge.target.details.model
+                              + "\nN° de série : " + (page.edge.target.details.serialNumber || "Inconnu")
+                              + "\nDimensions Qt : " + Devices.dimensions(page.edge.target)
+                              + "\nFacteur d’échelle : " + Devices.metric(page.edge.target.details.scale, "×")
+                              + "\nDensité physique : " + Devices.metric(page.edge.target.details.density, " px/mm")
+                              + "\nTactile : inconnu"
+                        color: page.colors.text; font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Rotation (aperçu)"
+                        color: page.colors.text; font.pixelSize: 16; font.bold: true
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Orientation simulée à partir du format paysage. Ne modifie pas la sortie réelle."
+                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: [0, 90, -90, 180, -180]
+                            delegate: Studio.StudioButton {
+                                required property int modelData
+                                objectName: "rotate_" + modelData
+                                width: Math.max(70, implicitWidth); height: 44
+                                text: (modelData > 0 ? "+" : "") + modelData + "°"
+                                highlighted: page.rotationDegrees === modelData
+                                enabled: !!page.rotationGeometry
+                                onClicked: page.setRotation(modelData)
+                            }
+                        }
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 128
+                        visible: !!page.rotationGeometry
+                        Rectangle {
+                            readonly property real previewScale: page.rotationGeometry
+                                ? Math.min(Math.max(0, parent.width - 8) / page.rotationGeometry.width,
+                                           120 / page.rotationGeometry.height) : 0
+                            anchors.centerIn: parent
+                            width: page.rotationGeometry ? page.rotationGeometry.width * previewScale : 0
+                            height: page.rotationGeometry ? page.rotationGeometry.height * previewScale : 0
+                            radius: Tokens.compactRadius
+                            color: page.colors.surface; border.color: page.colors.focus
+                            Text {
+                                anchors.centerIn: parent
+                                text: "↑"
+                                rotation: page.rotationDegrees
+                                color: page.colors.accentText; font.pixelSize: 20; font.bold: true
+                            }
+                        }
+                    }
+                    Text {
+                        objectName: "rotationDimensions"
+                        Layout.fillWidth: true
+                        text: page.rotationGeometry ? "Format simulé : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height
+                              : "Aperçu indisponible : Edge unique et dimensions connues requis."
+                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
+                    }
+                }
             }
             Design.EdgeSurface {
                 Layout.fillWidth: true

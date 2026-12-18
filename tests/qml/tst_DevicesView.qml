@@ -13,6 +13,10 @@ Item {
         property string name: "DP-3"
         property int width: 2560
         property int height: 720
+        property string model: "CORSAIR XENEON EDGE"
+        property string serialNumber: "fixture"
+        property real scale: 2
+        property real density: 10
     }
     readonly property var second: ({name:"DP-1", width:1920, height:1080})
     readonly property var third: ({name:"HDMI-A-1", width:1280, height:360})
@@ -30,6 +34,28 @@ Item {
         function test_association_and_loss() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             compare(page.currentDeck.status, "resolved")
+            compare(page.edge.status, "resolved")
+            compare(page.edge.target.name, "DP-3")
+            verify(findChild(page, "edgeCharacteristics").text.includes("2×"))
+            first.model = "Autre écran"
+            compare(page.edge.status, "missing")
+            first.model = "CORSAIR XENEON EDGE"
+            compare(page.edge.status, "resolved")
+            for (const degrees of [90, -90, 180, -180, 0]) {
+                const rotate = findChild(page, "rotate_" + degrees)
+                verify(!!rotate)
+                verify(rotate.height >= 44)
+                verify(page.setRotation(degrees))
+                compare(page.rotationDegrees, degrees)
+                compare(page.rotationGeometry.width, Math.abs(degrees) === 90 ? 720 : 2560)
+                compare(page.rotationGeometry.height, Math.abs(degrees) === 90 ? 2560 : 720)
+            }
+            verify(!page.setRotation(45))
+            verify(page.setRotation(-90))
+            first.model = "Autre écran"
+            compare(page.rotationDegrees, 0)
+            verify(!page.setRotation(90))
+            first.model = "CORSAIR XENEON EDGE"
             verify(page.checks.ready)
             const button = findChild(page, "choose_HDMI-A-1")
             verify(!!button)
@@ -49,6 +75,7 @@ Item {
             page.screens = [first, scene.second, scene.third]
             compare(page.candidate.status, "resolved")
             scene.active = false
+            verify(!page.setRotation(90))
             verify(!page.choose("DP-3"))
             page.resetChoice()
             compare(page.requestedOutput, "HDMI-A-1")

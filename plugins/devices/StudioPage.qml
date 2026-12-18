@@ -9,7 +9,9 @@ DevicesView {
         const snapshots = []
         if (!studioContext.active || !studioContext.windowVisible) return snapshots
         for (const screen of Quickshell.screens)
-            snapshots.push(screen ? {name: screen.name, width: screen.width, height: screen.height} : null)
+            snapshots.push(screen ? {name: screen.name, width: screen.width, height: screen.height,
+                                     model: screen.model, serialNumber: screen.serialNumber,
+                                     scale: screen.devicePixelRatio, density: screen.physicalPixelDensity} : null)
         return snapshots
     }
 }

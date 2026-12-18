@@ -125,3 +125,64 @@ assert.equal(one.requestedOutput,'DP-3');
 assert.equal(two.requestedOutput,'DP-1');
 assert.equal(JSON.stringify(sharedScreens),screensBefore);
 console.log('PASS lot 14 Devices: deux états locaux isolés, refus inactif et instantané natif intact.');
+
+// Product identity uses the native model; connector and geometry are not proof.
+const {identifyEdge, isEdgeModel, metric} = context;
+const edge = Object.freeze({name:'DP-7', model:'CORSAIR XENEON EDGE', serialNumber:'fixture',
+    width:1280, height:360, scale:2, density:10.123});
+assert.equal(isEdgeModel('XENEON EDGE'),true);
+assert.equal(isEdgeModel('Corsair xeneon-edge'),true);
+for (const model of [undefined, '', 'EDGE', 'XENEON 27QHD', 'XENEON EDGEX', 'NotXENEON EDGE'])
+    assert.equal(isEdgeModel(model),false);
+assert.equal(identifyEdge([a,b,c],resolveDeck).status,'missing');
+const recognized = identifyEdge([a,b,edge],resolveDeck);
+assert.equal(recognized.status,'resolved');
+assert.equal(recognized.target.name,'DP-7');
+assert.equal(recognized.target.capabilities.width,1280);
+assert.equal(recognized.target.capabilities.touch,null);
+assert.equal(recognized.target.details.model,'CORSAIR XENEON EDGE');
+assert.equal(recognized.target.details.serialNumber,'fixture');
+assert.equal(metric(recognized.target.details.density,' px/mm'),'10.12 px/mm');
+assert.equal(identifyEdge([edge,{...a,name:'DP-7'}],resolveDeck).status,'ambiguous');
+assert.equal(identifyEdge([edge,{...edge,name:'DP-8'}],resolveDeck).status,'ambiguous');
+assert.equal(identifyEdge([{...edge,name:''}],resolveDeck).status,'ambiguous');
+assert.equal(identifyEdge([{...edge,scale:NaN,density:0,serialNumber:''}],resolveDeck).target.details.scale,null);
+assert.equal(metric(null,'×'),'Inconnu');
+assert.equal(identifyEdge([{...edge,width:0}],resolveDeck).target.capabilities.width,null);
+assert.equal(describe([a,edge],resolveDeck).rows[1].details.isEdge,true);
+assert.equal(describe([edge,edge],resolveDeck).rows[0].details,null);
+assert.equal(identifyEdge([edge,b],resolveDeck).target.name,'DP-7');
+console.log('PASS Devices: identification par modèle et caractéristiques natives, sans substitution.');
+
+const {validRotation, rotationGeometry} = context;
+for (const angle of [0,90,-90,180,-180]) {
+    assert.equal(validRotation(angle),true);
+    const geometry = rotationGeometry(recognized.target,angle);
+    assert.equal(geometry.width,Math.abs(angle) === 90 ? 360 : 1280);
+    assert.equal(geometry.height,Math.abs(angle) === 90 ? 1280 : 360);
+}
+for (const invalid of [45,360,NaN,'90',null]) {
+    assert.equal(validRotation(invalid),false);
+    assert.equal(rotationGeometry(recognized.target,invalid),null);
+}
+assert.equal(rotationGeometry(null,90),null);
+assert.equal(rotationGeometry(identifyEdge([{...edge,width:0}],resolveDeck).target,90),null);
+const portrait = identifyEdge([{...edge,width:360,height:1280}],resolveDeck);
+assert.equal(rotationGeometry(portrait.target,0).width,1280);
+assert.equal(rotationGeometry(portrait.target,-90).width,360);
+const rotateAction = view.match(/    function setRotation\(degrees\) \{[\s\S]*?\n    \}/);
+assert.ok(rotateAction);
+const rotationUi = vm.createContext({Devices:{validRotation,rotationGeometry},enabled:true,
+    edge:recognized,edgeIdentity:'fixture',rotationDegrees:0,rotationIdentity:''});
+vm.runInContext(rotateAction[0],rotationUi);
+assert.equal(rotationUi.setRotation(-90),true);
+assert.equal(rotationUi.rotationDegrees,-90);
+assert.equal(rotationUi.setRotation('90'),false);
+rotationUi.enabled=false;
+assert.equal(rotationUi.setRotation(180),false);
+rotationUi.enabled=true;
+rotationUi.edge=identifyEdge([edge,edge],resolveDeck);
+assert.equal(rotationUi.setRotation(180),false);
+assert.equal(rotationUi.rotationDegrees,-90);
+assert.equal(edge.width,1280);
+console.log('PASS Devices: rotations simulées signées, dimensions, garde active et cible unique.');
