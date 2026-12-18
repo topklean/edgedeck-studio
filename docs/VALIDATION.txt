@@ -1,3 +1,6 @@
+Lot 14 — clôture PR #15 sous dérogation limitée (2026-12-18)
+Candidat aa54ea4, arbre identique au local 8cfcafd ; recette validée globalement par le mainteneur, SKIP résiduels explicitement acceptés pour cette fusion uniquement. Aucun détail de poste ou contrôle individuel communiqué. Gate conteneur 77 (185 Python, 60 JS, Bash/AST/JSON/149 SVG PASS, Qt/Quickshell SKIP). Clôture documentaire : suite globale PASS (0 : 185 Python, 60 JS, Bash/AST/JSON/149 SVG) sans nouveau résultat Qt/INI/smoke ou recette réelle. VERSION 0.6.9. Dérogation expirant à la fusion ; reprise ciblée inactive, lot 15 autorisé sans dérogation.
+
 Lot 14 — validation du parallèle, qualification ouverte (2026-12-18)
 Base main 571fe62 (PR #14), VERSION 0.6.9, environnement isolé. Gate préalable 77 : hors interface PASS (185 Python, 59 JS, Bash/AST/JSON/149 SVG), Qt/Quickshell SKIP. Aucun refactoring QML, aucune dérogation.
 Deux worktrees séparés : Waveform e09af8f, Devices 43fc10b. Tests propres et modules audio/core/studio (Waveform), core/studio/design (Devices) PASS. Fusions locales dans les deux ordres sans résolution de conflit : ca33ca8 et 05340fa, arbre identique 84702073bd215a6da774e722539a5b062416fdd0a9097ca8c3f58e312e45e611.

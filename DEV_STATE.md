@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 14 — clôture sous dérogation limitée (2026-12-18)
+
+- PR #15, base main `571fe62`, candidat distant `aa54ea4f386fcfe896c264546bba3c04e9b08d7a6b6481b4cba45f4f01eb96cd` (arbre `828a0d8c57df8670e8db96e4c9b27fa60332cf1ee9669f33c4eeeaba9f9415bb`). Le mainteneur déclare « lot 14 validé. » puis « Je confirme la fusion de la PR #15 avec les SKIP résiduels (gate 77), pour le lot 14 uniquement. Clôture le lot 14 et engage le lot 15 sans reconduire cette dérogation. »
+- Recette acceptée globalement ; SHA du poste, journaux individuels, détails Qt/INI/Lab/smoke et scénario de coexistence non communiqués. Aucun PASS runtime supplémentaire déduit. Conteneur : gate 77, hors interface PASS (185 Python, 60 JS, Bash/AST/JSON/149 SVG), Qt/Quickshell SKIP.
+- Clôture strictement documentaire, suite globale PASS (0 : 185 Python, 60 JS, Bash/AST/JSON/149 SVG) ; VERSION 0.6.9 conservée. Aucun changement de code, tests, scripts, ressources ou modes ; Qt et recette réelle non relancés. La dérogation expire à la fusion et ne s'applique pas au lot 15. Retour arrière par revert de la fusion avec premier parent, sans migration.
+- Lot 15 autorisé par le mainteneur ; qualification réelle des contrats, pilotes et coexistence encore exigée, reprise ciblée inactive jusqu'à gate compatible et activation explicite. Aucun lot 16 engagé.
+
 ## Lot 14 — validation du parallèle, qualification ouverte (2026-12-18)
 
 - Base exclusive main `571fe6276a3630bfdd6969fe99b935d2ce8e854a9461d74a9cf58c6685425d04` (PR #14), confirmée par comparaison GitHub ; arbre local identique. VERSION 0.6.9. Gate préalable 77 : hors interface PASS (185 Python, 59 JS, Bash/AST/JSON/149 SVG), Qt/Quickshell SKIP. Aucune dérogation active, aucun refactoring QML.
