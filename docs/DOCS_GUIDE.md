@@ -7,6 +7,8 @@
 - [PROJECT_CONTEXT](../PROJECT_CONTEXT.md) et contextes de modules : navigation technique ; [contrats](contracts/INDEX.md) : frontières et invariants ; [DESIGN_SYSTEM](DESIGN_SYSTEM.md) : contrat graphique.
 - [QA](QA.md) : scénarios ; [VALIDATION](VALIDATION.txt) : preuves techniques du lot applicatif ; [CHANGELOG](../CHANGELOG.md) : historique ; [README](../README.md) : entrée utilisateur.
 
+- [Guide des extensions](EXTENSION_DEVELOPMENT.md) : périmètres, dépendances publiques et reprise ; [modèle local](templates/PLUGIN_CONTEXT.md) à copier dans `plugins/<id>/MODULE_CONTEXT.md` pour chaque extension durable. Documenter les preuves et limites, sans annoncer une capacité ou une reprise ciblée avant qualification et activation au lot 15.
+
 Ne pas dupliquer les longues procédures dans chaque document. Utiliser des liens relatifs vérifiés. Les sources actuelles font foi pour l'implémentation ; les documents historiques restent consultables, sans leur donner autorité sur les décisions plus récentes. Corriger les écarts documentaires sans modifier implicitement le code. Préserver les IDs fonctionnels, les résultats passés et les choix validés ; distinguer l'implémenté, le qualifié et le planifié.
 
 ## Illustrations d'architecture

@@ -1,5 +1,18 @@
 # État de développement
 
+## Lot 11 — clôture documentaire (2026-12-18)
+
+- PR #12 sur main e83c9d9, candidat qualifié 52eff1d (arbre 03a6aba2ec7b4aa90af49779342aa8e57840a238b9098990bd2a7f8c8bcb2370). Le mainteneur donne le feu vert pour la validation finale. Critères documentaires de ROADMAP satisfaits : procédure de reprise, modèle de contexte local et frontières publiques explicites.
+- Contrôles finaux : suite globale `./scripts/test.sh` PASS (0) sur l'état documentaire de clôture (185 Python, 57 suites JS, Bash, AST/JSON/149 SVG). Liens locaux, diff et identité des 468 fichiers non Markdown (blobs et modes) vérifiés. VERSION 0.6.9 conservée. Qt, INI, smoke, gate strict et recette matérielle non relancés conformément à RELEASE ; aucune nouvelle qualification runtime ni dérogation. CI non disponible sur le candidat.
+- Clôture du périmètre documentaire uniquement à l'intégration de la PR #12. Reprise ciblée inactive jusqu'à l'activation explicite du lot 15 ; lot 12 et branche Waveform non engagés. Retour arrière par revert de la fusion avec premier parent, sans migration et sans suppression des extensions.
+
+## Lot 11 — documentation et règles, en qualification (2026-12-18)
+
+- Base distante `main` `e83c9d921ae7c135ae0e8ac5ed36a1b8d9973bf446edaa5ef4f824467075d709`, PR #11 fusionnée ; arbre `7da8c6111cf420cf080a39f0f207d3063de4032b7c4093f3e2f68fa8317916c4`. Clone HTTPS indisponible (certificat) ; copie API GitHub de 554 blobs et modes vérifiée, arbre local identique. VERSION 0.6.9 et schéma 1 conservés. Branche de qualification `docs/lot11-regles-extensions`.
+- [Guide des extensions](docs/EXTENSION_DEVELOPMENT.md) : périmètres local et partagé, frontières réellement disponibles, deux régimes de reprise, [modèle local](docs/templates/PLUGIN_CONTEXT.md) à remplir manuellement. AGENTS, index, contextes, roadmap et QA synchronisés. Aucun code, manifeste, test, écran, migration, pilote ou branche Waveform modifié. Reprise ciblée inactive jusqu'à qualification des pilotes et activation explicite au lot 15. Les précédentes dérogations expirées ne sont pas reconduites.
+- Suite globale `./scripts/test.sh` sur base et candidat PASS (0) avec HOME/XDG et TMPDIR isolés : 185 Python, 57 suites JS, Bash, AST/JSON/149 SVG. Revue des périmètres et des contrats publics, 312 liens locaux (chemins et ancres), `git diff --check` et identité des 468 blobs/modes non Markdown PASS ; 16 Markdown seulement. Qt, INI, smoke, gate strict et recette réelle non relancés selon RELEASE (livraison purement documentaire). `docs/VALIDATION.txt` inchangé ; aucun nouveau PASS runtime, matériel ou CI.
+- PR sans fusion ; vérifier la qualification documentaire de [QA](docs/QA.md). Retour arrière par maintien de main ou revert du commit documentaire, sans migration ni restauration de données.
+
 ## Lot 10 — clôture sous dérogation limitée (2026-12-18)
 
 - PR #11 sur main b6cc989, candidat corrigé ecb1181. Le mainteneur rapporte les trois montages PASS et le gate 77 après correction des URL, accepte explicitement les SKIP restants et autorise la fusion. Le détail des contrôles du gate sur poste et le SHA local ne sont pas communiqués. [Preuves](docs/VALIDATION.txt). Rendu Wayland non confirmé.

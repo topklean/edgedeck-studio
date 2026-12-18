@@ -26,6 +26,10 @@ Depuis la racine d’une copie de travail privée, en utilisateur non-root, essa
 
 Codes de validation en fonctionnement normal : 0 succès sur le périmètre demandé, 1 échec prioritaire sur tout SKIP, 77 contrôle indisponible. Les erreurs de syntaxe des commandes renvoient 2. Un succès statique ne vérifie ni le chargement QML ni le rendu. Voir la [recette](../docs/QA.md).
 
+## Contexte local et dépendances publiques
+
+Chaque extension durable documente manuellement son périmètre dans `plugins/<id>/MODULE_CONTEXT.md` en suivant le [modèle](../docs/templates/PLUGIN_CONTEXT.md) et la [procédure de reprise](../docs/EXTENSION_DEVELOPMENT.md). Ne pas confondre dépendance déclarée et capacité injectée ; suivre les contrats disponibles, sans accès privé au socle ou aux autres extensions. Le lot 11 ne change ni les modèles générés ni le manifeste. La reprise ciblée reste inactive jusqu’au lot 15.
+
 ## Déclaration
 
 Chaque sous-dossier direct de `plugins/` correspond à une extension interne et doit contenir `plugin.json` en UTF-8. Les fichiers ordinaires à la racine sont ignorés. Exemple fictif pour `plugins/demo/plugin.json`, avec deux fichiers réguliers voisins `View.qml` et `Panel.qml` à fournir pour valider la déclaration.

@@ -85,7 +85,7 @@ Statut : [commandes](../plugins/README.md) closes sous dérogation limitée. Tro
 
 ## Lot 11 — Adapter documentation et règles
 Contextes locaux, dépendances publiques, reprise ciblée conditionnée aux pilotes qualifiés. Sortie : procédure de reprise et périmètres explicites.
-Statut : à engager.
+Statut : clos (périmètre documentaire uniquement) — [guide](EXTENSION_DEVELOPMENT.md), [modèle](templates/PLUGIN_CONTEXT.md), règles et index synchronisés. Aucun changement applicatif. Reprise ciblée inactive jusqu’à qualification et activation explicite au lot 15.
 
 ## Lot 12 — Pilote Audio Waveform
 Partir de la branche existante après qualification et intégration coordonnée ; regrouper code, paramètres, animations, tests. Sortie : autonomie et non-régression.

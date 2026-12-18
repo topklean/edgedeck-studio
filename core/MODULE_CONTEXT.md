@@ -31,3 +31,5 @@ Lot 3 — [plugin_registry.py](plugin_registry.py) produit le [registre API 1](.
 Lot 6 — [LayoutPersistence.js](LayoutPersistence.js) derrière Layout.js. [Contrat M04](../docs/contracts/dashboard-schema.md) et [régression JS](../tests/test_layout_persistence.js). readDashboard et dashboardSnapshot séparent les rôles connus des données opaques. DashboardStore.pluginSetting et setPluginSetting ciblent un wid et le contrat de son kind. Voir [tests du store](../tests/test_store_settings.js) et [contrôle FileView](../scripts/test-store.py). Ne pas exposer les données opaques aux vues.
 
 Lot 8 — [DeckTarget.js](DeckTarget.js) expose resolveDeck pour une sortie native. [Contrat](../docs/contracts/deck-target.md) testé hors shell, sans accès au store ni activation. Le shell conserve les objets natifs.
+
+Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_DEVELOPMENT.md). Registre, catalogue, store et contrats partagés restent sous responsabilité Core ; aucune vue locale ne doit modifier ces fichiers implicitement. La reprise ciblée est inactive jusqu’au lot 15.
