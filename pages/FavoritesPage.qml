@@ -16,6 +16,8 @@ Item {
     required property var sharedFavorites
     // Module interfaces: one visual instance per existing controller.
     property alias stateWorker: favorites.stateWorker
+    readonly property bool canUpdateFavorites: favorites.canUpdate
+    readonly property bool favoritesAvailable: !!sharedFavorites && sharedFavorites.stateAvailable
     property alias audioController: audio
     readonly property var playbackController: playback
     property alias mediaController: playback.mediaController
@@ -85,6 +87,10 @@ Item {
     function profileOffline(channel) { return favorites.profileOffline(channel) }
     function profileLive(channel) { return favorites.profileLive(channel) }
     function refreshProfiles(periodic) { favorites.refreshProfiles(periodic) }
+    function requestLive(channel) {
+        return canUpdateFavorites && channels.includes(channel) && profileLive(channel)
+            && updateState("select", channel) === true
+    }
     function updateState(action, value) { return favorites.updateState(action, value) }
 
     Twitch.TwitchFavoritesController {

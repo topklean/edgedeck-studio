@@ -31,8 +31,16 @@ QtObject {
         setActive(client, false)
         if (requester === client) requester = null
     }
+    readonly property bool stateAvailable: !!stateWorker
+    function canUpdate() {
+        return !!stateWorker && !stateWorker.running
+    }
+    function profilesReady() {
+        return !!profileWorker && !profileWorker.running && receivedProfiles && profileStatusValid
+            && profileRequestRevision === channelsRevision && lastProfileKey === channels.join(",")
+    }
     function ensureLoaded() {
-        if (!loaded && stateWorker && !stateWorker.running) updateState(null, "load", "")
+        if (!loaded && canUpdate()) updateState(null, "load", "")
     }
     onActivePageChanged: {
         if (activePage) {
@@ -42,7 +50,7 @@ QtObject {
         }
     }
     function updateState(client, action, value) {
-        if (!stateWorker || stateWorker.running) return false
+        if (!canUpdate()) return false
         if (action === "select" && !channels.includes(value)) return false
         receivedState = false
         requester = client

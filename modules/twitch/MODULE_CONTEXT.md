@@ -45,3 +45,5 @@ Lot 2 (conception uniquement) : [frontière des services partagés](../../docs/c
 ## Lot 7 — M05 en qualification
 
 `updateState` renvoie une acceptation booléenne jusqu’au shell. Le succès de la transaction puis la première image restent distincts. Pour select, le service contrôle la présence du login et sa concordance avec la réponse. Une liste désactivée appelle detach sans arrêter le worker commun. Le lecteur historique conserve son cycle hors page. Une réponse profils mal formée conserve la dernière projection avec statut inconnu. Voir [recette](../../docs/QA.md).
+
+M05 sur branche. Le service fournit stateAvailable, canUpdate() et profilesReady() (révision et liste courantes). Le shell appelle requestLive(channel) sur la page du lecteur, qui vérifie disponibilité, appartenance et direct. Les contrôles utilisent canUpdateFavorites. Conserver stateWorker pour compatibilité historique uniquement. Un changement de service détache l’ancien demandeur et annule la reprise en attente sans changer playbackChannel. La liste active s’abonne au nouveau service. Le gestionnaire libère sa demande à la fermeture sans s’inscrire à la collecte.

@@ -11,7 +11,6 @@ Rectangle {
     property alias qualityControl: qualityBox
     property alias volumeControl: volume
     readonly property var toolbar: page.toolbarItem
-    readonly property var stateProc: page.stateWorker
     readonly property var audio: page.audioController
     readonly property var player: page.mediaController
     readonly property var audioPrefs: page.volumePreferences
@@ -39,7 +38,7 @@ Rectangle {
                 visible: toolbar.compact
                 Layout.fillWidth: true
                 text: "Choisir un favori"
-                enabled: !stateProc.running && page.channels.length > 0
+                enabled: page.canUpdateFavorites && page.channels.length > 0
                 onClicked: toolbar.openFavorites()
             }
             RowLayout {
@@ -51,12 +50,12 @@ Rectangle {
                     background: Rectangle { radius: Tokens.compactRadius; color: page.shade("#192437","surface"); border.color: login.activeFocus ? page.shade("#63e6e2","accent") : page.shade("#40516a","border") }
                     onAccepted: { if (text.trim()) { page.updateState("add", text); focus = false } }
                 }
-                DeckButton { page: toolbarDetails.page; text: "+ Ajouter"; enabled: !page.favoritesOpen && login.text.trim().length > 0 && !stateProc.running; onClicked: { page.updateState("add", login.text); login.focus = false } }
+                DeckButton { page: toolbarDetails.page; text: "+ Ajouter"; enabled: !page.favoritesOpen && login.text.trim().length > 0 && page.canUpdateFavorites; onClicked: { page.updateState("add", login.text); login.focus = false } }
             }
             DeckButton {
                 page: toolbarDetails.page; Layout.fillWidth: true
-                text: stateProc.running ? "Favoris : opération en cours" : "Importer les chaînes suivies"
-                enabled: !page.favoritesOpen && !stateProc.running && !!page.twitchAccount &&
+                text: !page.favoritesAvailable ? "Favoris indisponibles" : !page.canUpdateFavorites ? "Favoris : opération en cours" : "Importer les chaînes suivies"
+                enabled: !page.favoritesOpen && page.canUpdateFavorites && !!page.twitchAccount &&
                     !page.twitchAccount.busy && !page.twitchAccount.changing &&
                     page.twitchAccount.info.connected && page.twitchAccount.info.follows === true
                 onClicked: page.updateState("import", page.twitchAccount.info.user_id)
@@ -69,7 +68,7 @@ Rectangle {
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: page.gap
-                DeckButton { page: toolbarDetails.page; text: "Retirer"; enabled: !page.favoritesOpen && page.selected.length > 0 && !stateProc.running; onClicked: page.requestFavoriteRemoval(page.selected)
+                DeckButton { page: toolbarDetails.page; text: "Retirer"; enabled: !page.favoritesOpen && page.selected.length > 0 && page.canUpdateFavorites; onClicked: page.requestFavoriteRemoval(page.selected)
                     Keys.onPressed: event => {
                         if (event.key !== Qt.Key_Delete || event.modifiers !== Qt.NoModifier) return
                         event.accepted = true

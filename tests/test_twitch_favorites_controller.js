@@ -21,12 +21,13 @@ shared.controller=shared;
 load('TwitchFavoritesState',shared);
 function client(id,last) {
     const events=[], writes=[];
-    const c=vm.createContext({sharedState:shared,activePage:true,inOverview:false,wantPlayback:false,initialized:false,
+    const c=vm.createContext({sharedState:shared,boundService:null,activePage:true,inOverview:false,wantPlayback:false,initialized:false,
         widgetId:id,playbackChannel:'',startupPending:false,removalOptOut:'',Qt:{callLater(){}},
         playbackPrefs:{value:()=>last,setValue:(...args)=>writes.push(args),sync(){}},
         playRequested(auto){events.push([auto,c.playbackChannel]); c.wantPlayback=true;},
         stateApplied(){events.push('applied');},removalOptOutConfirmed(){events.push('confirmed');}});
     c.controller=c;
+    Object.defineProperty(c,'canUpdate',{get:()=>shared.canUpdate()});
     for(const key of ['stateWorker','channels','selected','profileStatusValid','profiles','orderedChannels'])
         Object.defineProperty(c,key,{get:()=>shared[key]});
     load('TwitchFavoritesController',c); c.events=events;c.writes=writes;clients.push(c);c.initialize();return c;
@@ -84,6 +85,11 @@ console.log('Shared favorites, per-widget playback, serialization, failure, stal
 shared.refreshProfiles(true);
 profile({ok:true,profiles:{c:{name:'C',live:true},d:{live:false}}});
 const cache=shared.profiles;
+assert.equal(shared.profilesReady(),true);
+shared.profileRequestRevision--;
+assert.equal(shared.profilesReady(),false);
+shared.profileRequestRevision++;
+assert.equal(shared.profilesReady(),true);
 for (const profiles of [[], 'invalid', {c:null}, {c:{live:'false'}}, {other:{live:true}}]) {
     shared.refreshProfiles(true);
     profile({ok:true,profiles});

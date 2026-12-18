@@ -136,8 +136,30 @@ Item {
             manager.activePage = false
             verify(!manager.canEdit)
             compare(state.activeClients.length, 0)
+            compare(state.requester, null)
             manager.destroy()
             tryCompare(state, "requester", null)
+        }
+        function test_service_replacement() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            const a = createTemporaryObject(stateComponent, scene)
+            const b = createTemporaryObject(stateComponent, scene)
+            const list = createTemporaryObject(widgetComponent, scene, {favorites:a, activePage:true})
+            compare(a.activeClients.length, 1)
+            list.favorites = null
+            compare(a.activeClients.length, 0)
+            verify(!list.canEdit)
+            verify(!list.play("alice"))
+            verify(!list.mutate("group_create", {name:"Missing"}))
+            list.favorites = b
+            compare(b.activeClients.length, 1)
+            compare(b.stateWorker.starts, 1)
+            list.favorites = a
+            compare(b.activeClients.length, 0)
+            compare(a.activeClients.length, 1)
+            compare(a.stateWorker.starts, 1)
+            list.destroy()
+            tryVerify(() => a.activeClients.length === 0)
         }
         function test_passive_and_shared() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)

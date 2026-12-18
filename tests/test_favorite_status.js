@@ -72,7 +72,7 @@ for (const fragment of ['interval: 60000; repeat: true; running: controller.acti
     'layer.effect: MultiEffect { saturation: -1.0; autoPaddingEnabled: false }',
     'color: favoriteRow.offline ? page.shade("#9baec8","muted")',
     'color: page.profileOffline(page.selected) ? page.shade("#9baec8","muted")',
-    'enabled: !stateProc.running\n            padding: 6; highlighted: modelData === page.selected',
+    'enabled: page.canUpdateFavorites\n            padding: 6; highlighted: modelData === page.selected',
     'page.updateState("select", modelData)']) has(fragment);
 // Exercise the actual diagnostic function with the same mixed/unknown data.
 const logs = [];

@@ -204,7 +204,7 @@ FloatingWindow {
             preferencesJson: '{"sort":"manual","fontSize":18}'
             onPreferencesRequested: value => preferencesJson = value
         }
-        onOpened: win.service.twitchFavorites.ensureLoaded()
+        onOpened: if (win.service.twitchFavorites) win.service.twitchFavorites.ensureLoaded()
     }
     function restoreSelectionFocus() { selectionFocus.restore() }
     function requestDeletion(kind, id) {

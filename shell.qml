@@ -174,7 +174,7 @@ ShellRoot {
                     }
                     // Explicit request from the separate favorites list; never create a player.
                     function playFavorite(channel) {
-                        if (inOverview || drawer.shown || !root.twitchFavorites || !root.twitchFavorites.profileLive(channel)) return false
+                        if (inOverview || drawer.shown) return false
                         for (let i=0; i<widgetRepeater.count; i++) {
                             const item = widgetRepeater.itemAt(i)
                             if (item && item.requestFavoritePlayback(channel)) {
@@ -483,8 +483,7 @@ ShellRoot {
                             // Bind transforms explicitly: mapToItem alone does not track ancestor geometry.
                             function requestFavoritePlayback(channel) {
                                 const view = widgetHost.twitchView
-                                if (!view || !view.stateWorker || view.stateWorker.running || !view.channels.includes(channel)) return false
-                                return view.updateState("select", channel) === true
+                                return !!view && view.requestLive(channel) === true
                             }
                             function ownsFavoriteEdge(point) {
                                 const view = widgetHost.twitchView

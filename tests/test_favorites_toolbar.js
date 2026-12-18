@@ -151,7 +151,7 @@ geo.page.chatPaneWidth=180; geo.moveTo(100,geo.minY); eq(geo.chatAnchored,false)
 let refreshed=0, closed=0; geo.page.favoritesOpen=false; geo.page.closeToolbarDetails=()=>closed++; geo.page.refreshProfiles=()=>refreshed++;
 geo.openFavorites(); eq(geo.page.favoritesOpen,true); eq(refreshed,1); eq(closed,1);
 geo.openFavorites(); eq(geo.page.favoritesOpen,false); eq(refreshed,2);
-for (const fragment of ['visible: !toolbar.compact','enabled: visible && !stateProc.running','onCompactChanged: if (compact) page.favoritesOpen = false','width: toolbar.metrics.grip; height: toolbar.metrics.button','anchors.centerIn: parent; spacing: toolbar.metrics.spacing']) has(bar,fragment);
+for (const fragment of ['visible: !toolbar.compact','enabled: visible && page.canUpdateFavorites','onCompactChanged: if (compact) page.favoritesOpen = false','width: toolbar.metrics.grip; height: toolbar.metrics.button','anchors.centerIn: parent; spacing: toolbar.metrics.spacing']) has(bar,fragment);
 eq((bar.match(/width: toolbar.metrics.button; height: width/g)||[]).length,6);
 for (const f of ['TwitchFavorites','TwitchSettings']) {const src=read('modules/twitch/'+f+'.qml');has(src,'x: toolbar.menuX(340)');has(src,'width: toolbar.menuWidth(340)');}
 has(read('modules/twitch/TwitchSettings.qml'),'visible: toolbar.compact');has(read('modules/twitch/TwitchSettings.qml'),'onClicked: toolbar.openFavorites()');

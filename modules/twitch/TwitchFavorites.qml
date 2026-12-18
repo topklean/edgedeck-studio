@@ -7,7 +7,6 @@ Rectangle {
     id: favoritesMenu
     required property var page
     readonly property var toolbar: page.toolbarItem
-    readonly property var stateProc: page.stateWorker
     readonly property real desiredHeight: favoritesList.count * Tokens.favoriteRowHeight + 6
     x: toolbar.menuX(340); y: toolbar.menuY(desiredHeight)
     width: toolbar.menuWidth(340)
@@ -58,7 +57,7 @@ Rectangle {
             required property string modelData
             readonly property bool offline: page.profileOffline(modelData)
             width: favoritesList.width; height: Tokens.favoriteRowHeight
-            enabled: !stateProc.running
+            enabled: page.canUpdateFavorites
             padding: Tokens.favoriteSpacing; highlighted: modelData === page.selected
             text: page.profileName(modelData)
             onClicked: {

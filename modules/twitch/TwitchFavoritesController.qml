@@ -14,22 +14,24 @@ QtObject {
     signal playRequested(bool resume)
     signal removalOptOutConfirmed()
 
-    readonly property var stateWorker: sharedState.stateWorker
-    readonly property var channels: sharedState.channels
-    readonly property var orderedChannels: sharedState.orderedChannels
-    readonly property var profiles: sharedState.profiles
-    readonly property bool profileStatusValid: sharedState.profileStatusValid
-    readonly property string notice: sharedState.notice
-    readonly property string selected: sharedState.selected
+    // Compatibility alias for the historical page only.
+    readonly property var stateWorker: sharedState ? sharedState.stateWorker : null
+    readonly property bool canUpdate: !!sharedState && sharedState.canUpdate()
+    readonly property var channels: sharedState ? sharedState.channels : []
+    readonly property var orderedChannels: sharedState ? sharedState.orderedChannels : []
+    readonly property var profiles: sharedState ? sharedState.profiles : ({})
+    readonly property bool profileStatusValid: sharedState ? sharedState.profileStatusValid : false
+    readonly property string notice: sharedState ? sharedState.notice : "Favoris indisponibles"
+    readonly property string selected: sharedState ? sharedState.selected : ""
     property string playbackChannel: ""
     property bool startupPending: false
     property bool initialized: false
     property string removalOptOut: ""
-    function profileName(channel) { return sharedState.profileName(channel) }
-    function profileAvatar(channel) { return sharedState.profileAvatar(channel) }
-    function profileOffline(channel) { return sharedState.profileOffline(channel) }
-    function profileLive(channel) { return sharedState.profileLive(channel) }
-    function refreshProfiles(periodic) { sharedState.refreshProfiles(periodic) }
+    function profileName(channel) { return sharedState ? sharedState.profileName(channel) : channel }
+    function profileAvatar(channel) { return sharedState ? sharedState.profileAvatar(channel) : "" }
+    function profileOffline(channel) { return sharedState ? sharedState.profileOffline(channel) : false }
+    function profileLive(channel) { return sharedState ? sharedState.profileLive(channel) : false }
+    function refreshProfiles(periodic) { if (sharedState) sharedState.refreshProfiles(periodic) }
 
     readonly property Core.Settings playbackPrefs: Core.Settings {
         location: controller.settingsLocation
@@ -42,24 +44,36 @@ QtObject {
         }
     }
     function cancelResume() { startupPending = false }
+    property var boundService: null
+    function bindService() {
+        if (boundService && typeof boundService.detach === "function") boundService.detach(controller)
+        boundService = sharedState
+        if (!boundService) return
+        boundService.setActive(controller, activePage)
+        boundService.ensureLoaded()
+    }
     function initialize() {
         if (initialized) return
         initialized = true
-        startupPending = activePage
-        sharedState.setActive(controller, activePage)
-        sharedState.ensureLoaded()
+        startupPending = activePage && !!sharedState
+        bindService()
         Qt.callLater(resumeFavorite)
     }
-    Component.onDestruction: if (initialized && sharedState && typeof sharedState.detach === "function") sharedState.detach(controller)
+    onSharedStateChanged: {
+        if (!initialized) return
+        cancelResume()
+        removalOptOut = ""
+        bindService()
+    }
+    Component.onDestruction: if (boundService && typeof boundService.detach === "function") boundService.detach(controller)
     onActivePageChanged: {
         if (!activePage) cancelResume()
-        if (initialized) sharedState.setActive(controller, activePage)
+        if (initialized && sharedState) sharedState.setActive(controller, activePage)
     }
     function resumeFavorite() {
-        if (!startupPending || !activePage || !sharedState.loaded || stateWorker.running ||
-                sharedState.profileWorker.running) return
+        if (!startupPending || !activePage || !canUpdate || !sharedState.loaded) return
         if (!channels.length) { cancelResume(); return }
-        if (!profileStatusValid || !sharedState.receivedProfiles || sharedState.lastProfileKey !== channels.join(",")) return
+        if (!sharedState.profilesReady()) return
         cancelResume()
         if (wantPlayback || inOverview) return
         const last = playbackPrefs.value(widgetId, selected)
@@ -70,7 +84,7 @@ QtObject {
         playRequested(true)
     }
     function canRemove(channel) {
-        return !stateWorker.running && channels.includes(channel)
+        return canUpdate && channels.includes(channel)
     }
     function removeFavorite(channel, remember) {
         if (!canRemove(channel)) return
@@ -78,7 +92,7 @@ QtObject {
         updateState("remove", channel)
     }
     function updateState(action, value) {
-        if (!sharedState || !stateWorker || stateWorker.running) return false
+        if (!canUpdate) return false
         // operationStarted cancels pending resumes only for accepted requests.
         return sharedState.updateState(controller, action, value)
     }

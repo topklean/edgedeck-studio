@@ -49,6 +49,7 @@ Item {
             compare(state.activeClients.length, 2)
             verify(a.stateWorker === b.stateWorker)
             verify(state.stateWorker.running)
+            verify(!a.canUpdate && !b.canUpdate)
             compare(state.stateWorker.command[3], "load")
             reply(state, ["alpha", "beta"], "alpha")
             tryVerify(() => state.profileWorker.running)
@@ -58,6 +59,8 @@ Item {
             state.acceptProfiles('{"ok":true,"profiles":{"alpha":{"live":true},"beta":{"live":true}}}')
             state.profileWorker.running = false
             state.profilesExited(0)
+            verify(state.profilesReady())
+            verify(a.canUpdate && b.canUpdate)
             tryCompare(a, "plays", 1)
             tryCompare(b, "plays", 1)
             compare(a.playbackChannel, "alpha")
@@ -99,6 +102,14 @@ Item {
             b.destroy()
             tryCompare(state, "requester", null)
             reply(state, ["gamma"], "gamma")
+            compare(state.activeClients.length, 1)
+            compare(a.plays, 3)
+            a.sharedState = null
+            compare(state.activeClients.length, 0)
+            verify(!a.canUpdate)
+            verify(!a.updateState("select", "gamma"))
+            compare(a.playbackChannel, "gamma")
+            a.sharedState = state
             compare(state.activeClients.length, 1)
             compare(a.plays, 3)
             a.activePage = false

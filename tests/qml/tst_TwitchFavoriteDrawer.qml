@@ -15,7 +15,7 @@ Item {
         property bool toolbarDetailsOpen: false
         property var navigation: null
         property var theme: null
-        property var stateWorker: ({running:false})
+        property bool canUpdateFavorites: true
         property string selected: ""
         property var orderedChannels: ["first","second","third"]
         function profileAvatar(name) { return "" }
