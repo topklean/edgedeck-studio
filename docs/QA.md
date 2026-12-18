@@ -6,6 +6,8 @@ Pour les lots de modularisation, les [critères M01–M06](contracts/modular-bou
 
 ## Lot 16 — migration ciblée des préférences Twitch
 
+Lot clos sur validation globale et accord du mainteneur après communication du gate 77 et de ses SKIP ; aucun détail de recette ni nouveau PASS natif déduit. Les critères ci-dessous restent les références de non-régression, sans reconduction de réserve pour le lot suivant.
+
 Migration de code pur uniquement, sans changement visible ni migration de données. Le Core conserve `Layout.favoritePreferences`, `LayoutOptions.favoritePreferences`, `twitchToolbarOptions`, `twitchToolbarOpacity` et `latencyProfile` ; la politique appartient à [TwitchPreferences.js](../modules/twitch/TwitchPreferences.js). Aucune vue QML, aucun store, catalogue, service, contrat M01/M02 ou lecteur modifié.
 
 1. Relever SHA, VERSION, état Git et versions Qt/Quickshell. En utilisateur non-root sur configuration privée, exécuter `node tests/test_twitch_preferences.js`, modules core/twitch/studio, `./scripts/test-contracts`, `python3 scripts/test-store.py` et `./scripts/test-release.sh`. Le test compare les deux façades et le module pur (valeurs absentes/invalides, bornes, idempotence, repli historique de contour, coexistence lecteur/deux listes/vidéo, champs inconnus et réouverture). Le gate doit réellement réussir (0) pour qualification complète ; un SKIP ne prouve pas l'import QML.

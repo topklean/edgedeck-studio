@@ -105,7 +105,7 @@ Statut : clos (PR #16) — [matrice et contrôles](QA.md#lot-15--qualification-c
 
 ## Lot 16 — Migrer progressivement l'historique
 Uniquement bénéfice concret, coexistence et rollback. Sortie : non-régression par migration.
-Statut : en qualification — migration ciblée des quatre normalisations historiques de préférences Twitch vers le propriétaire métier, façades et schéma 1 conservés ; [recette](QA.md#lot-16--migration-ciblée-des-préférences-twitch). Aucun refactoring QML, aucune migration de données, pas de conversion générale.
+Statut : clos (PR #17, accord global du mainteneur sur le candidat présenté avec gate 77, sans détail de recette ni nouveau PASS natif déduit). Migration ciblée des quatre normalisations historiques de préférences Twitch vers le propriétaire métier, façades et schéma 1 conservés ; [recette](QA.md#lot-16--migration-ciblée-des-préférences-twitch). Aucun refactoring QML, aucune migration de données, pas de conversion générale.
 
 ## Lot 17 — Reporter les évolutions non indispensables
 Stream Deck, Android Wi-Fi/USB, IPC, renderers alternatifs et plugins tiers : études/lots distincts sur autorisation, pas d'implémentation dans ce chantier.

@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 16 — clôture sur accord de validation du mainteneur (2026-12-18)
+
+- PR #17, candidat `92dbc12994bd36fce18e5400eef23329a9bc3143ed742f8b0f3dce8a02e39461` (arbre `8f7423603017af593cac47c5651f338994f97e336a12f7dd64c770626dba57f6`), base main `35a18d6`. Après communication des résultats et réserves (gate 77 : Qt, FileView et Quickshell SKIP), le mainteneur déclare « c'est validé. continue tu as mon accord ». Accord global de validation et poursuite retenu pour la seule fusion de la PR #17, sous réserve des SKIP déjà communiqués ; aucun SHA poste, code de gate, résultat individuel Qt/INI/FileView ni détail de recette transmis. Aucun PASS natif ni gate 0 déduit ; aucune dérogation pour d'autres travaux.
+- Conteneur sur candidat : gate préalable/final 77, hors interface PASS (185 Python, 61 JS au final, Bash/AST/JSON/149 SVG), 151 assertions dédiées et 6 148 comparaisons exactes avec base (87 configurations et lecture croisée), ciblés PASS. Contrôles natifs non relancés pour la clôture documentaire ; [preuves](docs/VALIDATION.txt).
+- Clôture documentaire uniquement, suite globale PASS (0 : 185 Python, 61 JS, Bash/AST/JSON/149 SVG), VERSION 0.6.9 conservée. Sources applicatives, tests, scripts, ressources et modes identiques au candidat. Migration de code pure, sans migration de données. Le retour arrière est un revert de la fusion avec premier parent, données compatibles entre base et candidat. La reprise ciblée reste active dans les limites du lot 15 ; les réserves ne sont pas reconduites à d'autres lots.
+- Lot 17 maintenu reporté conformément à la roadmap : Stream Deck, Android Wi-Fi/USB, IPC supplémentaire, renderers alternatifs et plugins tiers restent des études/lots distincts soumis à autorisation de périmètre. Aucun de ces développements ni publication stable entamé.
+
 ## Lot 16 — migration historique ciblée, en qualification (2026-12-18)
 
 - Base exclusive main `35a18d60a3abbec02517f850f5829a34c2e142e4f84d38ad992456b00f6a84b4`, fusion PR #16, arbre `088f13c4a454ed90618f878fb9cc0d1ad1db4fe4cbeacdb9b1ac38f08511580e`. Branche `feature/lot16-migration`, VERSION 0.6.9. Origin/fetch/état propre vérifiés. Migration partagée Core/Twitch/Studio : reprise élargie pour la frontière ; lectures ciblées des consommateurs et contrats, pas de réanalyse des autres modules sans impact.
