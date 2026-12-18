@@ -9,7 +9,12 @@ Item {
     width: 480; height: 240
     Component {
         id: fixture
-        Lab.LabSurface { width: 400; height: 180 }
+        Lab.LabSurface {
+            width: 400; height: 180
+            // Match lab.qml: passing nested arrays as initial properties can turn them into Qt lists.
+            required property string payload
+            config: JSON.parse(payload)
+        }
     }
     TestCase {
         name: "ContributionLab"
@@ -24,8 +29,9 @@ Item {
                     {kind:"demo_meter", view:"View.qml", preview:"View.qml"}]}
             const config = {fixtures:true, mode:mode, key:tab ? "sample" : "demo_meter",
                             theme:theme, registry:{apiVersion:1, plugins:[plugin]}}
-            const surface = createTemporaryObject(fixture, scene, {config:config})
+            const surface = createTemporaryObject(fixture, scene, {payload:JSON.stringify(config)})
             verify(!!surface)
+            verify(Array.isArray(surface.config.registry.plugins))
             tryVerify(() => !!surface.view)
             return surface
         }

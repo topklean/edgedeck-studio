@@ -1,3 +1,12 @@
+Lot 9 — retour sur le correctif proposé dans la PR #10 (2026-12-18)
+Candidat bc44495, SHA local et décompte Qt non communiqués. Sur le poste, composants et écriture Studio INI PASS deux fois, lint PASS. Gate SKIP (77) sans FAIL signalé. Hors interface SKIP (motif absent de l’extrait), smoke SKIP (sway et swaymsg absents).
+Suivi documentaire dans le conteneur, ./scripts/test.sh PASS. Qt non relancé pour ce suivi.
+
+Lot 9 — correctif de test sur fix/lot9-qt-lab, base ebe34a6 (2026-12-18)
+Poste du mainteneur avant correctif, SHA non communiqué. Qt 6.12.1, lint PASS, 88 PASS, 2 FAIL dans ContributionLab à la ligne 29, 2 SKIP. INI non confirmé. Hors interface SKIP, smoke SKIP (sway et swaymsg absents), gate FAIL. Trois montages Quickshell PASS et refus attendu (1). Recette visuelle non confirmée.
+Sonde QML temporaire hors QtTest sur Qt 6.8.2, hors écran. Avec createObject et l’objet imbriqué, Array.isArray sur registry.plugins renvoie false et les trois vues restent nulles. Avec le texte JSON décodé dans la fixture, le tableau est reconnu et les trois vues sont chargées. Le passage sous qmltestrunner reste à confirmer.
+Conteneur isolé, test-module.sh core PASS. Gates de base et final 77, hors interface PASS, lint et composants/INI SKIP (outils Qt 6 indisponibles), smoke SKIP (quickshell, sway et swaymsg absents).
+
 Lot 9 — Lab sur feature/lot9-lab, base 5e657c4 (2026-12-18)
 Conteneur non root, HOME/XDG et temporaires privés. Gate préalable 77, hors interface PASS (175 Python et 56 JS). Ciblés core, studio, design PASS. Suite hors interface finale PASS (180 Python, 57 JS, Bash, AST/JSON, 149 SVG). Sélection et refus, environnement isolé, délais et codes simulés, projections M02 et résolution M03. Premier essai de socket Unix temporaire interdit par le conteneur. Vérification du chemin et des deux résultats de is_socket sur double, sans connexion réelle.
 Gate final ./scripts/test-release.sh 77. Sur les deux gates, lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qmltestrunner absente), smoke SKIP (quickshell, sway et swaymsg absents). Les trois commandes du Lab avec fixtures renvoient 77, quickshell absent. ContributionLab et recette visuelle Wayland non exécutés. Dérogation limitée à ce lot.
