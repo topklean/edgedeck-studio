@@ -4,6 +4,12 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 8 — Deck et écran natif avant fusion
+
+1. Relever le SHA et exécuter `./scripts/test-module.sh core`. Le [test de contrat](../tests/test_deck_target.js) compare la projection aux bindings simulés du shell, y compris les noms en double, le repli Studio et la disparition puis le retour de la cible. Aucun écran réel nécessaire.
+2. Exécuter `./scripts/test-release.sh`. Distinguer lint, composants (relever DeckTarget::test_native_properties), INI disque et smoke. Le test Qt utilise un objet local et le smoke deux sorties virtuelles. Aucun des deux ne qualifie le tactile physique.
+3. Sur une session de test compatible déjà configurée, vérifier F12.09 sans modifier les sorties. Observer le Deck sur la sortie demandée, Studio sur une sortie distincte si disponible et le canvas centré. Relever les limites ou SKIP. Simuler les déconnexions dans les tests uniquement. Aucun essai de plusieurs Decks ni de périphérique externe requis.
+
 ## Lot 7 — M05 à rejouer après clôture sous dérogation
 
 Consigner le SHA de la branche, les versions Qt et Quickshell, le résultat de chaque étape et les écarts. Utiliser une copie privée compatible schéma 1, sans Waveform, sans modifier le système. Un compte de test ou une manipulation matérielle nécessite une autorisation distincte. Sans autorisation, noter SKIP.

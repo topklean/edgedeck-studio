@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 8 — contrat Deck et cible native en qualification (2026-12-18)
+
+- Branche feature/lot8-multi-device sur main 2be1566204d2c4c51e0653c7d4176751f33c6f939d1561ab21561bae1ec80d32. Reprise via API GitHub, copie de travail identique à l’arbre distant 5f73a7bcdce851b20db598cc43d77d872f3e471a6e2f2431a927a379b19a17fa. Référence 0.6.9 et schéma 1 conservés.
+- [Contrat](docs/contracts/deck-target.md) et projection JS pure, vérification de parité avec les bindings existants. Nom demandé conservé en cas de perte ou d’ambiguïté. Tactile inconnu. Le code de production ne consomme pas encore la projection. Aucun refactoring QML, nouvel écran actif, changement matériel, onglet Devices ou adaptateur.
+- [Preuves](docs/VALIDATION.txt). Gate préalable et final 77, hors interface PASS. Dérogation du lot 7 expirée. Avant fusion, relever le SHA, rejouer le gate et la [recette du lot 8](docs/QA.md), dont le nouveau test Qt. PR en brouillon. Retour arrière par maintien de main ou revert du lot sans migration.
+
 ## Lot 7 — clôture M05 sous dérogation limitée (2026-12-18)
 
 - PR #7 sur main a694bdb, candidat applicatif ea335be, suivi 13a01b6. À la demande explicite de clôture et de fusion sous réserves, le mainteneur répond « clôture le lot 7 ». Accord limité aux SKIP restants et à la recette M05 non confirmée. Seule la documentation change après le candidat. VERSION 0.6.9 et schéma 1 conservés.

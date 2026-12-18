@@ -5,3 +5,5 @@ Les contrats [dashboard](dashboard-schema.md), [widget](widget-interface.md), [b
 Les [frontières modulaires M01–M06](modular-boundaries.md) définies au lot 2 sont des contrats de conception pour les lots autorisés (pas des API disponibles). Ils précisent identité/registre, Deck, Studio, persistance, services et backend/design, avec critères de vérification ; les contrats actuels ci-dessus restent applicables jusqu’à qualification des évolutions.
 
 Le [contrat du registre API 1](../../plugins/README.md) précise la mise en œuvre hors ligne de M01 au lot 3.
+
+Lot 8 — [Deck logique, écran et capacités](deck-target.md), projection en mémoire en qualification.

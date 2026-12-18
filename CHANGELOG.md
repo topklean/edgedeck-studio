@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 8 — préparation multi-device en qualification (2026-12-18)
+
+- [Contrat Deck et écran natif](docs/contracts/deck-target.md), tests de correspondance avec le shell et test Qt sur écran simulé. Aucun changement de sélection, de persistance ou de matériel.
+
 ## Lot 7 — services partagés, clôture sous dérogation limitée (2026-12-18)
 
 - Les vues consultent les capacités du service et libèrent les références lors de son remplacement. Le shell demande la lecture à la page existante.

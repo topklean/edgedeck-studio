@@ -1,3 +1,7 @@
+Lot 8 — contrat Deck et écran natif, base 2be1566 (2026-12-18)
+Conteneur non root, HOME/XDG et temporaires privés. Gate préalable ./scripts/test-release.sh 77, hors interface PASS (175 Python, 55 JS). Ciblés ./scripts/test-module.sh core, studio et navigation PASS (0). Test Node du contrat et 363 comparaisons simulées du binding targets PASS. Repli Studio testé sur cas ciblés.
+Gate candidat ./scripts/test-release.sh 77, hors interface PASS (175 Python, 56 suites JS, Bash, AST/JSON, 149 SVG). Sur les deux gates, lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qmltestrunner absente), smoke SKIP (quickshell, sway et swaymsg absents). DeckTarget::test_native_properties et recette sur poste SKIP. Aucune dérogation active, aucun résultat matériel déduit.
+
 Lot 7 — clôture PR #7 sous dérogation limitée (2026-12-18)
 Candidat distant ea335be, suivi documentaire 13a01b6. Hors interface PASS dans le conteneur. Poste mainteneur, SHA non communiqué, lint, composants et INI disque PASS. Gate 77 sur les deux environnements. Smoke SKIP des deux côtés. SKIP restants et recette M05 non confirmée acceptés pour cette fusion uniquement. Qt et matériel non relancés pour la clôture documentaire.
 

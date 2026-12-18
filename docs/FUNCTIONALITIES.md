@@ -222,7 +222,7 @@ Sources : [ROADMAP](ROADMAP.md), [DEV_STATE](../DEV_STATE.md), [QA](QA.md), [REA
 | F12.06 | Favoris : `schemaVersion:1`, groupes et favoris avec ID/login/groupId, exclusions et ordre des tableaux ; compatibilité projection historique channels/selected, verrou et migration sans perte. | `${XDG_CONFIG_HOME:-$HOME/.config}/edge-deck/favorites.json` | S |
 | F12.07 | Préférences de liste/grille, filtre, recherche, tri, replis et police par wid ; normalisation et sauvegarde sans migration. | `favoritePrefs` dans dashboard.json | S |
 | F12.08 | Compte et secrets Twitch séparés du dashboard. | `twitch.json`, `chat-token.json` dans config edge-deck | S |
-| F12.09 | Démarrage, choix des écrans (`EDGE_OUTPUT`, `EDGE_STUDIO_OUTPUT`), ouverture Studio, tray et IPC ; sauvegarder avant retour arrière, jamais deux versions simultanées. | `launch.sh`, `studio.sh`, `overview.sh` | S |
+| F12.09 | Démarrage, choix des écrans (`EDGE_OUTPUT`, `EDGE_STUDIO_OUTPUT`), ouverture Studio, tray et IPC ; [projection du lot 8](contracts/deck-target.md) en qualification hors shell, sélection inchangée ; sauvegarder avant retour arrière, jamais deux versions simultanées. | `launch.sh`, `studio.sh`, `overview.sh` | S |
 
 Les commandes acceptées ne prouvent pas forcément l'écriture physique ni le son reçu. Vérifier les erreurs de sauvegarde. Ancienne version peut ignorer/effacer des options nouvelles ; sauvegarder les réglages avant rollback. Voir [CONFIGURATION](CONFIGURATION.md), [dashboard-schema](contracts/dashboard-schema.md), [INSTALLATION](INSTALLATION.md), [backend](../backend/MODULE_CONTEXT.md).
 
