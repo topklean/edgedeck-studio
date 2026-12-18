@@ -68,6 +68,19 @@ Item {
             verify(!a.view.widgetContext.requestPage(1))
             compare(JSON.stringify(root.calls), '[["one",1],["one",-1]]')
         }
+        function test_directory_url_data() {
+            return [{tag:"with_slash", suffix:"/"}, {tag:"without_slash", suffix:""}]
+        }
+        function test_directory_url(data) {
+            const h = createTemporaryObject(fixture, root, {
+                widgetId:"directory", projectRoot:Qt.resolvedUrl("../fixtures" + data.suffix)})
+            verify(!!h)
+            tryVerify(() => !!h.view)
+            compare(h.view.instanceId, "directory")
+            h.preview = true
+            tryVerify(() => !!h.view && h.view.widgetContext.preview)
+            verify(!h.view.widgetContext.active)
+        }
         function test_failClosed() {
             const h = make("one")
             const oldRequest = h.view.widgetContext.requestPage

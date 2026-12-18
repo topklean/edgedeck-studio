@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+"""Créer une extension interne API 1 sans remplacer de fichiers."""
+import argparse
+import json
+import os
+from pathlib import Path
+import runpy
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+registry = runpy.run_path(str(ROOT / 'core/plugin_registry.py'))
+
+
+def create(mode, key):
+    registry['identifier'](key)
+    root = ROOT / 'plugins'
+    if root.is_symlink() or not root.is_dir():
+        raise ValueError('plugins-root')
+    data = dict(id=key, name=key, version='1.0.0', apiVersion=1)
+    if mode == 'widget':
+        view = 'Widget.qml'
+        data['widgets'] = [dict(kind=key, name=key, category='Divers', view=view,
+                                preview=view, w=12, h=6, mw=5, mh=3)]
+    else:
+        view = 'StudioPage.qml'
+        data['studioTabs'] = [dict(id=key, title=key, order=10, view=view)]
+    source = (ROOT / 'scripts/templates' / view).read_text(encoding='utf-8')
+    folder = root / key
+    folder.mkdir()
+    written = []
+    try:
+        # Publish the manifest last. M01 checks native names and other owners.
+        for name, content in [(view, source), ('plugin.json', json.dumps(data, indent=2) + '\n')]:
+            path = folder / name
+            with path.open('x', encoding='utf-8') as out:
+                written.append(path)
+                out.write(content)
+        errors = registry['discover'](root)['errors']
+        if key in errors:
+            raise ValueError(errors[key])
+    except BaseException:
+        for path in reversed(written):
+            path.unlink(missing_ok=True)
+        folder.rmdir()
+        raise
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=['widget', 'tab'])
+    parser.add_argument('id')
+    args = parser.parse_args()
+    try:
+        if os.geteuid() == 0:
+            raise ValueError('utilisateur non-root requis')
+        create(args.mode, args.id)
+    except (OSError, ValueError) as exc:
+        sys.exit(f'FAIL create-plugin : {exc}')
+    print(f'Créé : plugins/{args.id}/')

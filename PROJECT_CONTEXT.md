@@ -40,4 +40,6 @@ Lot 7 M05 clos sous dérogation limitée, gate 77 et recette non confirmée. Dem
 
 Lot 8 clos sous dérogation limitée, gate 77 et recette sur poste non confirmée. [Contrat Deck et cible](docs/contracts/deck-target.md) en mémoire, sélection native inchangée. Aucun nouveau Deck actif.
 
+Lot 10 — [Commandes des extensions](plugins/README.md) closes sous dérogation limitée, trois montages PASS et gate 77. [Recette](docs/QA.md).
+
 Lot 9 — [Lab](lab/README.md) pour widget, aperçu ou onglet interne, hors shell de production. Trois montages Quickshell réussis, composants Qt validés après correction du test. Clôture sous dérogation limitée, gate 77.

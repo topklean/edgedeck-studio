@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Valider une extension M01 et monter ses vues dans le Lab hors écran."""
+import argparse
+import sys
+
+sys.dont_write_bytecode = True
+import lab
+
+
+def check(key, static):
+    registry = lab.discover(lab.ROOT / 'plugins')
+    plugin = next((p for p in registry['plugins'] if p['id'] == key), None)
+    if not plugin:
+        raise ValueError(registry['errors'].get(key, 'extension absente'))
+    print(f'PASS M01 : {key}', flush=True)
+    if static:
+        return 0
+    views = []
+    for widget in plugin['widgets']:
+        views.append(('widget', widget['kind']))
+        if 'preview' in widget:
+            views.append(('preview', widget['kind']))
+    views.extend(('tab', tab['id']) for tab in plugin['studioTabs'])
+    results = []
+    for mode, name in views:
+        print(f'Lab : {mode} {name}', flush=True)
+        results.append(lab.main([mode, name]))
+    return lab.qa['aggregate'](results)
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('id', help='ID du dossier sous plugins/')
+    parser.add_argument('--static', action='store_true', help='M01 seul, sans exécuter le QML')
+    args = parser.parse_args()
+    try:
+        sys.exit(check(args.id, args.static))
+    except (OSError, ValueError) as exc:
+        sys.exit(f'FAIL test-plugin : {exc}')

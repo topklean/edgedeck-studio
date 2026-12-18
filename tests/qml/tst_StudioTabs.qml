@@ -29,6 +29,16 @@ Item {
             {id:"sample", title:"Exemple", order:10, view:"Page.qml"}
         ]}
     ]})
+    Component {
+        id: pageFixture
+        Studio.StudioTabHost {
+            width: 120; height: 60
+            definition: scene.tabs[0]
+            colors: header.colors
+            selected: true
+            windowVisible: true
+        }
+    }
     TestCase {
         name: "StudioTabs"
         when: windowShown
@@ -37,6 +47,17 @@ Item {
             verify(!!button)
             mouseClick(button)
             tryCompare(header, "currentId", id)
+        }
+        function test_directory_url_data() {
+            return [{tag:"with_slash", suffix:"/"}, {tag:"without_slash", suffix:""}]
+        }
+        function test_directory_url(data) {
+            const pageHost = createTemporaryObject(pageFixture, scene, {
+                projectRoot:Qt.resolvedUrl("../fixtures" + data.suffix)})
+            verify(!!pageHost)
+            tryVerify(() => !!pageHost.view)
+            compare(pageHost.view.studioContext.tabId, "sample")
+            verify(pageHost.view.studioContext.active)
         }
         function test_lazy_page() {
             compare(header.currentId, "pages")
