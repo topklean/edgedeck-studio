@@ -45,7 +45,8 @@ Item {
                         (delta !== 1 && delta !== -1)) return false
                 return host.navigate(wid, delta) === true
             }
-            setSource(host.projectRoot.toString() + host.definition.path, {
+            // QUrl resolution can omit the trailing slash for a directory.
+            setSource(host.projectRoot.toString().replace(/\/?$/, "/") + host.definition.path, {
                 widgetContext: Qt.binding(function() {
                     return Object.assign({}, host.projection, {requestPage: requestPage})
                 })

@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 10 — correction ciblée des URL de contribution (2026-12-18)
+
+- PR #11, candidat 379df5d testé sur le poste du mainteneur. Contrats SKIP (motif non communiqué). Les trois montages réels des modèles échouent : le journal Quickshell montre une URL sans séparateur entre la racine du projet et plugins/. Avertissement de compilation Quickshell sous Qt 6.12.0, runtime 6.12.1. Aucun changement de paquets ni diagnostic de la compatibilité binaire.
+- Les hôtes M02 et M03 complètent le séparateur au moment de joindre le chemin validé M01. Correction de deux expressions QML, identité, activité, données, permissions et manifeste inchangés. Aucun refactoring.
+- [Preuves](docs/VALIDATION.txt). Régression d’assemblage JS sur les deux racines, cas Qt avec et sans slash dans les deux hôtes. Reprendre la même copie de travail et rejouer les montages et tests composants avant fusion. Les exemples privés restent inchangés. VERSION 0.6.9 conservée.
+
 ## Lot 10 — automatiser les extensions, en qualification (2026-12-18)
 
 - Branche feature/lot10-extensions sur main b6cc989439a7da58d7296e4c9cc9ca46a41e96e48aea386b52b730e7d30f5560. Arbre initial vérifié via GitHub. VERSION 0.6.9 et schéma 1 conservés.

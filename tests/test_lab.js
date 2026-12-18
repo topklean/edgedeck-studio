@@ -33,5 +33,19 @@ for (const config of [active,preview]) {
     assert.deepEqual(Object.keys(stream.services),['stream']);
     assert.equal(stream.services.stream.viewers,17);
 }
+// Evaluate the actual loader URL expressions with directory URLs normalized
+// by Qt either with or without a trailing slash (production root or fixtures).
+for (const [file, path] of [['widgets/ContributionHost.qml','plugins/demo/View.qml'],
+                            ['studio/StudioTabHost.qml','plugins/panel/Page.qml']]) {
+    const [, expression] = read(file).match(/setSource\(([^\n]+), \{/);
+    for (const root of ['file:///tmp/edge%20deck', 'file:///tmp/edge%20deck/tests/fixtures']) {
+        for (const suffix of ['', '/']) {
+            const url = vm.runInNewContext(expression, {
+                host: {projectRoot: root + suffix, definition: {path}}
+            });
+            assert.equal(url, root + '/' + path);
+        }
+    }
+}
 assert.doesNotMatch(surface + read('lab.qml'), /\b(?:Process|DashboardStore|MediaPlayer|TwitchAccount|AudioService|DashboardCollectors)\s*\{/);
 console.log('Lab: M01 selection, M02 projections, M03 tab and passive preview PASS (simulated)');

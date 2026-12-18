@@ -8,7 +8,7 @@ Pour les lots de modularisation, les [critères M01–M06](contracts/modular-bou
 
 1. Relever le SHA, la version de Qt et celle de Quickshell. Utiliser une copie de travail temporaire sans compte ni données réelles. Exécuter les [commandes de développement](../plugins/README.md) une par une. Ne pas publier les deux exemples.
 2. Vérifier les deux dossiers générés, les contrôles statiques et la suite de contrats. Répéter la création de mesure. Attendre 1 et des fichiers inchangés. Vérifier que `./scripts/create-plugin widget cpu` refuse la collision sans créer de dossier.
-3. Relever séparément les montages hors écran du widget, de l’aperçu et de l’onglet. Sur Wayland, fermer chaque fenêtre avant la suivante. Vérifier le texte mesure ou panneau, le contraste des thèmes 0, 7 et 2, le redimensionnement et la passivité de l’aperçu.
+3. Relever séparément les montages hors écran du widget, de l’aperçu et de l’onglet sans `--fixtures`. Les cas Qt `test_directory_url` contrôlent le montage avec et sans séparateur final dans les deux hôtes. Sur Wayland, fermer chaque fenêtre avant la suivante. Vérifier le texte mesure ou panneau, le contraste des thèmes 0, 7 et 2, le redimensionnement et la passivité de l’aperçu.
 4. Exécuter `./scripts/test-release.sh` avec les exemples présents pour inclure leurs vues dans le lint. Consigner les codes et les SKIP. Vérifier que seuls les deux dossiers d’exemple ont été ajoutés dans la copie.
 
 ## Lot 9 — Lab à rejouer après clôture sous dérogation

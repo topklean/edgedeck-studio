@@ -20,7 +20,8 @@ FocusScope {
         focus: true
         function openPage() {
             if (!host.active || status !== Loader.Null || !host.definition.path) return
-            setSource(host.projectRoot.toString() + host.definition.path, {
+            // QUrl resolution can omit the trailing slash for a directory.
+            setSource(host.projectRoot.toString().replace(/\/?$/, "/") + host.definition.path, {
                 studioContext: Qt.binding(function() {
                     return {tabId: host.definition.id, colors: Object.assign({}, host.colors),
                             active: host.active, windowVisible: host.windowVisible}
