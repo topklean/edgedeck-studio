@@ -1,5 +1,12 @@
 # État de développement
 
+## Lot 10 — automatiser les extensions, en qualification (2026-12-18)
+
+- Branche feature/lot10-extensions sur main b6cc989439a7da58d7296e4c9cc9ca46a41e96e48aea386b52b730e7d30f5560. Arbre initial vérifié via GitHub. VERSION 0.6.9 et schéma 1 conservés.
+- [Quatre commandes](plugins/README.md) et deux vues modèles sans service. Création exclusive, sélection M01, montage par le Lab et contrats via la suite core. Aucun changement du shell, des hôtes, du registre ou du store.
+- [Preuves](docs/VALIDATION.txt). Contrats, design, studio et hors interface PASS. Gate initial et final 77. La sonde Qt hors écran ne qualifie ni Quickshell ni le rendu Wayland. Rejouer la [recette](docs/QA.md) avant fusion. Aucune dérogation reconduite.
+- Retour arrière par maintien de main ou revert du lot. Les dossiers créés par les développeurs restent indépendants, sans migration ni suppression automatique.
+
 ## Lot 9 — clôture du correctif ContributionLab (2026-12-18)
 
 - PR #10 sur main ebe34a6, correctif de test bc44495 puis suivi f0905e0. Le mainteneur accepte les SKIP restants pour cette fusion uniquement (registre ci-dessous). [Résultats](docs/VALIDATION.txt). Gate 77, rendu Wayland non confirmé.

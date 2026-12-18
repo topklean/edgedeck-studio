@@ -45,6 +45,10 @@ Les tests hors interface utilisent Python 3 (`unittest`) et Node.js pour les sui
 - Toute modification visuelle suit [DESIGN_SYSTEM](DESIGN_SYSTEM.md) et le [contexte design](../design/MODULE_CONTEXT.md). Réutiliser `DeckButton`, `EdgeSurface`, `EdgeButtonFace` et les tokens ; habillage Studio avec sa palette dédiée. Ne pas introduire de contrôles Qt génériques non habillés ; vérifier lisibilité, focus et interaction tactile avant livraison.
 - Les règles historiques détaillées restent consultables par périmètre dans [AGENTS v0.6.6](history/v0.6.6/AGENTS.md). Les règles de reprise, livraison, périmètre et qualification courantes prévalent sur les anciennes. Ne pas réintroduire des choix remplacés.
 
+## Extensions internes
+
+Suivre les [exemples de création et de test](../plugins/README.md). Lancer `./scripts/test-contracts` pour la suite core, puis le gate global pour la qualification. Les montages ciblés avec `test-plugin` sont distincts du gate.
+
 ## Lab de contributions
 
 [Montage isolé](../lab/README.md) par kind ou ID. Pour un exemple hors écran, utiliser `python3 scripts/lab.py widget demo_meter --fixtures`. Les contrôles hors interface du lanceur font partie de la suite core.

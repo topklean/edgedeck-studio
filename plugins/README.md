@@ -2,6 +2,30 @@
 
 Depuis la racine du dépôt, exécuter `python3 core/plugin_registry.py`. La commande produit sur stdout un registre JSON en mémoire. Elle lit le catalogue et les manifestes, vérifie les fichiers référencés et laisse les sources QML inertes. Aucun catalogue généré à maintenir dans Git. La commande ne charge aucune vue et n’écrit pas le dashboard. Voir [M01](../docs/contracts/modular-boundaries.md) et [le validateur](../core/plugin_registry.py).
 
+## Commandes de développement
+
+Depuis la racine d’une copie de travail privée, en utilisateur non-root, essayer deux IDs libres. La création écrit dans le dépôt. Réserver ces commandes aux extensions internes de confiance.
+
+```bash
+./scripts/create-plugin widget mesure
+./scripts/create-plugin tab panneau
+./scripts/test-plugin mesure --static
+./scripts/test-plugin panneau --static
+./scripts/test-contracts
+./scripts/test-plugin mesure
+./scripts/test-plugin panneau
+./scripts/dev-plugin widget mesure --show
+./scripts/dev-plugin preview mesure --theme 7 --show
+./scripts/dev-plugin tab panneau --theme 2 --show
+```
+
+- `create-plugin widget|tab ID` crée uniquement `plugins/ID/plugin.json` et une [vue modèle](../scripts/templates). L’ID sert aussi de kind ou d’ID d’onglet initial. Le widget réutilise sa vue passive pour l’aperçu. Aucun service demandé. La création refuse un dossier existant et retire ses propres fichiers en cas de rejet M01. Un onglet valide peut apparaître au prochain démarrage de Studio.
+- `dev-plugin MODE CLÉ` reprend les options du [Lab](../lab/README.md). Utiliser le kind pour widget et preview, l’ID de l’onglet pour tab. Sans `--show`, le montage est hors écran.
+- `test-plugin ID` cible le **dossier**. Avec `--static`, seul M01 est contrôlé, y compris les dépendances, collisions et fichiers déclarés. Sans cette option, chaque widget, aperçu déclaré et onglet est aussi monté séparément hors écran. Les réglages éventuels ne sont pas montés. Une autre extension rejetée sans lien avec la cible ne bloque pas ce test.
+- `test-contracts` lance la suite core hors interface, y compris le registre complet, les contrats widget et Studio, le Lab et les commandes. Les tests de création utilisent des dossiers temporaires. Python 3 et Node.js sont nécessaires pour tout exécuter.
+
+Codes de validation en fonctionnement normal : 0 succès sur le périmètre demandé, 1 échec prioritaire sur tout SKIP, 77 contrôle indisponible. Les erreurs de syntaxe des commandes renvoient 2. Un succès statique ne vérifie ni le chargement QML ni le rendu. Voir la [recette](../docs/QA.md).
+
 ## Déclaration
 
 Chaque sous-dossier direct de `plugins/` correspond à une extension interne et doit contenir `plugin.json` en UTF-8. Les fichiers ordinaires à la racine sont ignorés. Exemple fictif pour `plugins/demo/plugin.json`, avec deux fichiers réguliers voisins `View.qml` et `Panel.qml` à fournir pour valider la déclaration.

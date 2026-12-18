@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 10 — Automatisation des extensions en qualification
+
+- [Commandes](plugins/README.md) de création, de développement et de validation, avec modèles de widget et d’onglet. Intégration aux suites core et globale.
+
 ## Lot 9 — Lab générique, clôture sous dérogation limitée (2026-12-18)
 
 - [Lab](lab/README.md) hors écran ou en fenêtre explicite pour une contribution M01, avec hôtes M02/M03, thèmes existants et données locales simulées. Montage réel non qualifié. Aucun changement de production.

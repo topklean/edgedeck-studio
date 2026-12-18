@@ -32,7 +32,7 @@ js_tests() {
 }
 bash_checks() {
     local script rc=0
-    for script in launch.sh studio.sh overview.sh scripts/*.sh; do bash -n "$script" || rc=1; done
+    for script in launch.sh studio.sh overview.sh scripts/*.sh scripts/dev-plugin scripts/test-contracts; do bash -n "$script" || rc=1; done
     return "$rc"
 }
 data_checks() {
@@ -40,7 +40,7 @@ data_checks() {
     python3 - <<'PY'
 import ast, json, pathlib, xml.etree.ElementTree as ET
 root = pathlib.Path('.')
-for p in list(root.glob('backend/*.py')) + list(root.glob('scripts/*.py')):
+for p in list(root.glob('backend/*.py')) + list(root.glob('scripts/*.py')) + [root / "scripts/create-plugin", root / "scripts/test-plugin"]:
     ast.parse(p.read_text(encoding='utf-8'), filename=str(p))
 for p in root.glob('backend/*.json'):
     json.loads(p.read_text(encoding='utf-8'))
