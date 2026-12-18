@@ -5,6 +5,7 @@ import QtQuick
 import QtQuick.Controls
 import "core"
 import "modules/audio" as Audio
+import "modules/audio/waveform/Waveform.js" as Waveform
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -42,6 +43,7 @@ ShellRoot {
     // Compatibility facade: consumers keep the same node objects and key function.
     Audio.AudioService { id: audioService }
     property alias audioNodes: audioService.audioNodes
+    property alias audioPeakBroker: audioService.peakBroker
     Audio.AudioRoutingService {
         id: audioRoutingService
         widgetModel: dashboard.widgets
@@ -447,6 +449,7 @@ ShellRoot {
                             required property int twitchToolbarOpacity
                             required property bool twitchToolbarEnabled
                             required property string favoritePrefs
+                            required property string waveformPrefs
                             required property string monitorSource
                             required property string monitorStyle
                             required property int monitorInterval
@@ -506,6 +509,7 @@ ShellRoot {
                                 anchors.fill:parent; service:root; theme:dashboard.theme
                                 kind:widget.kind; widgetId:widget.wid; label:widget.label; path:widget.path; hiddenJson:widget.hiddenJson
                                 favoritePrefs:widget.favoritePrefs
+                                waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
                                 audioOrderJson:widget.audioOrderJson
                                 onAudioOrderRequested: order => dashboard.setOption(widget.wid,"audioOrderJson",order)

@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell.Services.Pipewire
 import "../core/Audio.js" as AudioLogic
+import "../modules/audio" as Audio
 import "../core/Swipe.js" as SwipeLogic
 import "../core" as CoreUi
 import "../design/Tokens.js" as Tokens
@@ -22,6 +23,7 @@ Design.EdgeSurface {
     property bool coqueStyle: false
     property bool frameless: false
     property bool peakActive: true
+    property var peakBroker: null
     readonly property bool showPeakMeter: theme.audioPeakMeter !== false
     property var keyFor
     readonly property var visibleNodes: AudioLogic.ordered(AudioLogic.visible(nodes,hiddenJson,showInputs,showOutputs,showApps,selectionJson),orderJson)
@@ -141,9 +143,17 @@ Design.EdgeSurface {
                                 readonly property bool monitorActive: faderGroup.monitorCompatible && mixer.showPeakMeter && mixer.peakActive && mixer.visible && mixer.enabled && inViewport && strip.usable && !strip.node.audio.muted
                                 PwNodePeakMonitor {
                                     id: peakMonitor
-                                    enabled: faderGroup.monitorActive
-                                    node: faderGroup.monitorCompatible ? strip.node : null
+                                    enabled: faderGroup.monitorActive && (!mixer.peakBroker || peakTap.grantedNode===strip.node)
+                                    node: mixer.peakBroker ? peakTap.grantedNode : (faderGroup.monitorCompatible ? strip.node : null)
                                 }
+                                Audio.AudioPeakTap {
+                                    id: peakTap
+                                    broker: mixer.peakBroker
+                                    node: faderGroup.monitorCompatible ? strip.node : null
+                                    monitor: peakMonitor
+                                    wanted: faderGroup.monitorActive
+                                }
+                                readonly property var sharedMonitor: mixer.peakBroker ? mixer.peakBroker.monitorFor(strip.node) : peakMonitor
                                 Design.EdgeStereoMeter {
                                     x: fader.width + Tokens.audioMeterGap
                                     y: fader.handleHeight / 2
@@ -151,7 +161,7 @@ Design.EdgeSurface {
                                     visible: mixer.showPeakMeter
                                     mode: faderGroup.monitorCompatible ? strip.node.audio.channels.length : 0
                                     active: faderGroup.monitorActive
-                                    levels: active ? AudioLogic.peakValues(peakMonitor.channels, peakMonitor.peaks, mode, PwAudioChannel.Mono, PwAudioChannel.FrontLeft, PwAudioChannel.FrontRight) : []
+                                    levels: active && faderGroup.sharedMonitor ? AudioLogic.peakValues(faderGroup.sharedMonitor.channels, faderGroup.sharedMonitor.peaks, mode, PwAudioChannel.Mono, PwAudioChannel.FrontLeft, PwAudioChannel.FrontRight) : []
                                     idleColor: mixer.theme.muted; labelColor: mixer.theme.muted
                                 }
                                 Item {

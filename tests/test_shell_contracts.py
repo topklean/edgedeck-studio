@@ -13,11 +13,12 @@ class ShellContracts(unittest.TestCase):
         names = re.findall(r'^    (?:readonly )?property \w+ (\w+):', SHELL, re.M)
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
             studioOpen metrics stream cpuHistory now chatStatus chatChannel chatModel
-            twitchAccount twitchFavorites targets editorScreen audioNodes audioRouting needsSystem
+            twitchAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting needsSystem
             needsMedia mediaService needsTwitch needsChat""".split())
         for name in ('metrics', 'stream', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
         self.assertIn('property alias twitchFavorites: twitchFavoritesService', SHELL)
+        self.assertIn('property alias audioPeakBroker: audioService.peakBroker', SHELL)
         for flag in ('needsSystem', 'needsTwitch', 'needsMedia', 'needsChat'):
             self.assertIn(f'readonly property bool {flag}: requirements.{flag}', SHELL)
         self.assertIn('return requirements.needs(kinds)', SHELL)

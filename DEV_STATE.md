@@ -1,5 +1,18 @@
 # État de développement
 
+## Lot 12 — clôture sous dérogation limitée (2026-12-18)
+
+- PR #13, base main 27af06c, candidat f0f141c (arbre c657102e0f941ddbb11b1918504a154cf1dba32a67c0a8fffc5675f5940d3589). Le mainteneur déclare « lot 12 validé. tu peux cloturer et préparer le prompt pour lot 13 » puis accepte explicitement les SKIP résiduels pour cette fusion uniquement. Acceptation globale : aucun SHA de poste, résultat individuel Qt/INI/smoke ni détail de recette communiqué. Gate conteneur 77 inchangé ; voir [preuves](docs/VALIDATION.txt).
+- Clôture documentaire de la qualification du candidat identique sur le plan applicatif ; suite globale de clôture PASS (185 Python, 58 JS, Bash/AST/JSON/149 SVG). Qt et recette réelle non relancés. VERSION 0.6.9 conservée ; aucune publication stable, activation de reprise ciblée ou engagement du lot 13. La limite M01/M02 native demeure, la qualification croisée reste au lot 15.
+- PR #1 reprise dans l’ascendance de la PR #13, ne pas la fusionner séparément. Retour arrière par revert de la fusion avec premier parent, préserver la configuration enrichie et restaurer une copie compatible sans audio_waveform avant lancement de l’ancien catalogue. Les deux dérogations du lot 12 expirent au plus tard à cette fusion.
+
+## Lot 12 — pilote Audio Waveform en qualification (2026-12-18)
+
+- Base main 27af06c, branche historique feature/audio-waveform cb9f989, PR #1 ; copie locale de main vérifiée sur l’arbre bba2259404e14353ed08d3bfed229db6b970d59a62987aa7c33c7fbcc89dc994. Nouveau candidat feature/lot12-waveform construit à partir des deux références, historique Waveform préservé. Version 0.6.9 inchangée.
+- Gate préalable 77 : hors interface PASS (185 Python, 57 JS), lint Qt 6, composants/INI et smoke SKIP (outils indisponibles). Accord explicite du mainteneur « Oui, dérogation préalable limitée au lot 12 sur branche » : développement QML uniquement ; ne couvre pas fusion, ni qualification finale, expire avant intégration.
+- [Pilote local](modules/audio/waveform/MODULE_CONTEXT.md) : dix formes de PR #1, contexte borné, broker unique et paramètres M04, fallback historique sans réécriture. Intégration native nécessaire : kind natif interdit par M01 et API audio non disponible dans M02. Pas de manifeste fictif ni activation anticipée.
+- [Preuves](docs/VALIDATION.txt) : ciblés Core/Audio/Studio/Design PASS, global PASS (185 Python, 58 JS, Bash/AST/JSON/149 SVG), gate final 77 ; lint, composants/INI et smoke SKIP. Premier passage FAIL des attentes de catalogue/façade, ajustées uniquement pour le nouveau kind et alias ; deux essais JS hors TMPDIR isolé indisponibles, relances isolées PASS. Aucun PASS runtime. Recette [QA](docs/QA.md), aucun accès au compte ou au matériel réel. PR en brouillon, sans autorisation de fusion. Retour arrière : main et copie compatible sans audio_waveform ; préserver l’original.
+
 ## Lot 11 — clôture documentaire (2026-12-18)
 
 - PR #12 sur main e83c9d9, candidat qualifié 52eff1d (arbre 03a6aba2ec7b4aa90af49779342aa8e57840a238b9098990bd2a7f8c8bcb2370). Le mainteneur donne le feu vert pour la validation finale. Critères documentaires de ROADMAP satisfaits : procédure de reprise, modèle de contexte local et frontières publiques explicites.
@@ -295,6 +308,8 @@
 
 | Décision utilisateur | Périmètre et durée | Contrôle couvert et limite | État |
 |---|---|---|---|
+| 2026-12-18 « Oui, j’accepte les SKIP résiduels pour cette fusion uniquement. » | Clôture PR #13, candidat f0f141c et suivi documentaire exclusivement. | Gate 77 : Qt/INI/smoke SKIP ; recette acceptée globalement sans résultats individuels ni SHA du poste. Aucun PASS runtime déduit. | Expire à la fusion du lot 12 ; aucune reconduction. |
+| 2026-12-18 « Oui, dérogation préalable limitée au lot 12 sur branche » | Développement QML du pilote Audio Waveform uniquement, base main 27af06c. | Gate préalable 77, hors interface PASS, lint/composants/INI/smoke SKIP. | Expire avant intégration ; aucune dispense de qualification finale ni autorisation de fusion. |
 | 2026-12-13 : autorisation explicite de poursuivre l’alpha.1 sans Sway ni swaymsg et sans validation du smoke Quickshell, malgré le gate préalable incomplet. | v0.6.8-alpha.1 uniquement, jusqu’à sa clôture ; reprise QML sur sources de ce lot. | Smoke Quickshell : SKIP accepté, jamais PASS. Autres contrôles exigés ; code 77 conservé si gate partiel. Poursuivre les travaux réalisables ; ne pas demander d’installation supplémentaire sur le poste utilisateur. | Historique, expirée pour tout lot ultérieur ; preuves détaillées ci-dessous. |
 | 2026-12-16 : « on continue » en réponse à la demande d'acceptation explicite de la dérogation QA limitée au lot 1. | Clôture 0.6.9 / lot 1 uniquement, sources applicatives de la PR #2 inchangées depuis d3998a8 ; expire à la clôture. | Gate 77 : smoke Quickshell SKIP, JavaScript SKIP sur le poste mais PASS dans le conteneur ; Qt du poste et recette globale requis et rapportés, deux SKIP Qt non assimilés à PASS. | Dérogation appliquée pour cette clôture seulement ; aucune reconduction, voir l'entrée de clôture ci-dessus. |
 | 2026-12-16 : « Dérogation acceptée pour le lot 3 » | Clôture de la PR #3 uniquement, candidat db63604 et suivi documentaire. | Gate 77 accepté sur preuves croisées, smoke non exécuté, hors interface SKIP sur poste et Qt SKIP dans le conteneur. | Expirée à la clôture, sans effet sur le lot 4. |

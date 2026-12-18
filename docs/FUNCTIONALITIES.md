@@ -91,6 +91,7 @@ Sources : [DESIGN_SYSTEM](DESIGN_SYSTEM.md), [design](../design/MODULE_CONTEXT.m
 | F05.06 | Affecter une sortie Qt existante à Twitch Favoris ou à chaque vidéo locale, indépendamment par `wid` ; Défaut système efface la demande ; choix sauvegardé. | Studio → Pages et widgets → inspecteur → Sortie audio | 0.5.14–16 · S |
 | F05.07 | Destination explicite disparue : conserver l'ID et appliquer mute de protection ; reconnexion du même ID rétablit la route sans annuler le mute volontaire. | Automatique ; diagnostic IPC | 0.5.16 · S |
 | F05.08 | IPC `audioOutputs`, `audioRoute`, `audioReset` ; cible `widget:<wid>` ou rôle non ambigu ; erreurs explicites. | Instance active, voir routage | 0.5.16 · S |
+| F05.09 | Waveform audio redimensionnable : dix formes stationnaires animées par enveloppe de crêtes natives MONO/FL-FR, 32/64 points d’ancrage fixes, sensibilité graphique 25–300 %, mesure à 40 ms, interpolation à 20 ms, réactivité, maintien des crêtes, halo et symétrie selon le mode ; automatique = maximum par canal des flux de lecture applicatifs, ou choix explicite d’une entrée, sortie ou application. Source absente/ambiguë : aucune substitution ; silence et mesure indisponible distincts. Pas de PCM/FFT ni d’enregistrement. | Studio → Audio → Waveform audio ; préférences par widget, aperçu statique identifié, aucun contrôle du volume. | Lot 12 accepté sous dérogation · S |
 
 **Limites :** pas de création/administration de bus, de modification de défaut système, de renommage garanti des nœuds natifs ou de carte FL/FR forcée. Le mute de protection n'est pas une garantie de confidentialité sans qualification matérielle. L'ancien popup Lecteurs est retiré depuis 0.5.17.2 ; les commandes logiques internes restent distinctes des pistes PipeWire. La sélection des sorties se fait dans Studio.
 
@@ -275,9 +276,9 @@ Chaque ajout, modification ou retrait fonctionnel doit mettre à jour ce documen
 
 ## Annexe A — Catalogue des widgets
 
-Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimensions sont en cellules de grille (20 px logiques nominalement) ; le style affiché est le style de catalogue, distinct d'un override individuel. Les métriques ne garantissent pas la disponibilité matérielle. Tous les types sont dans le socle S ; le type `twitch_favorites` est livré en 0.6.8 et enrichi en 0.6.9 (S).
+Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimensions sont en cellules de grille (20 px logiques nominalement) ; le style affiché est le style de catalogue, distinct d'un override individuel. Les métriques ne garantissent pas la disponibilité matérielle. Les types historiques restent dans le socle S ; `twitch_favorites` est enrichi en 0.6.9 (S), `audio_waveform` est accepté globalement sous dérogation limitée au lot 12 (S, gate 77).
 
-**118 types au catalogue**, dont 94 métriques de monitoring.
+**119 types au catalogue**, dont 94 métriques de monitoring.
 
 ### CPU
 
@@ -427,6 +428,7 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 | Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
 |---|---|---|---|---|
 | `audio` | Mixeur audio vertical | — | — | 28×18 / 10×8 |
+| `audio_waveform` | Waveform audio | — | Modern Mirror | 18×9 / 6×4 |
 
 ### Twitch
 

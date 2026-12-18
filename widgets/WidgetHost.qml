@@ -1,5 +1,6 @@
 import QtQuick
 import "../pages"
+import "../modules/audio/waveform" as Wave
 import "../core/Layout.js" as Layout
 import "../design/Tokens.js" as Tokens
 Item {
@@ -13,6 +14,7 @@ Item {
     property string hiddenJson: "[]"
     property string audioSelectionJson: ""
     property string favoritePrefs: "{}"
+    property string waveformPrefs: "{}"
     signal favoritePrefsRequested(string value)
     property string audioOrderJson: "[]"
     signal audioOrderRequested(string order)
@@ -84,7 +86,7 @@ Item {
         id: loader;
         active: host.nativeKind; anchors.fill:parent
         anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
-        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
+        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
     }
     Component { id:mediaComp
         MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
@@ -99,7 +101,10 @@ Item {
         MetricWidget { frameless:host.frameless; property var values:host.metricData(); theme:host.theme; label:host.kind==="text"?"":host.label||values[0]; value:values[1]; detail:values[2]; fraction:values[3]; valueSize:host.valueSize; history:host.kind==="cpu"?host.service.cpuHistory:[] }
     }
     Component { id:audioComp
-        AudioMixer { frameless:host.frameless; coqueStyle:host.coqueStyle; navigation:host.navigation; theme:host.theme; nodes:host.service.audioNodes; keyFor:host.service.audioKey; hiddenJson:host.hiddenJson; selectionJson:host.audioSelectionJson; orderJson:host.audioOrderJson; onOrderRequested: order => host.audioOrderRequested(order); showInputs:host.showInputs; showOutputs:host.showOutputs; showApps:host.showApps; peakActive:host.activePage }
+        AudioMixer { frameless:host.frameless; coqueStyle:host.coqueStyle; navigation:host.navigation; theme:host.theme; nodes:host.service.audioNodes; keyFor:host.service.audioKey; hiddenJson:host.hiddenJson; selectionJson:host.audioSelectionJson; orderJson:host.audioOrderJson; onOrderRequested: order => host.audioOrderRequested(order); showInputs:host.showInputs; showOutputs:host.showOutputs; showApps:host.showApps; peakActive:host.activePage; peakBroker:host.service.audioPeakBroker || null }
+    }
+    Component { id:waveformComp
+        Wave.AudioWaveformWidget { audioNodes:host.service.audioNodes; peakBroker:host.service.audioPeakBroker || null; theme:host.theme; label:host.label; preferencesJson:host.waveformPrefs; activePage:host.activePage }
     }
     Component { id:chatComp
         ChatWidget { navigation:host.navigation; theme:host.theme; messages:host.service.chatModel; channel:host.service.chatChannel; status:host.service.chatStatus }

@@ -8,7 +8,7 @@ let tests=0;
 function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
 function ok(x){assert.ok(x);tests++}
 function throws(f){assert.throws(f);tests++}
-eq(L.catalog.length,118);eq(L.themes.length,8);
+eq(L.catalog.length,119);eq(L.themes.length,8);
 eq(L.defaultConfig().widgets,[]);eq(L.validate(L.defaultConfig()),L.defaultConfig());
 for(const c of L.catalog){
  for(const x of [-500,0,20,63,200])for(const y of [-20,0,7,17,50])for(const w of [-5,c.mw,c.w,100])for(const h of [-4,c.mh,c.h,40]){
