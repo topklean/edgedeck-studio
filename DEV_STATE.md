@@ -1,5 +1,11 @@
 # État de développement
 
+## Lot 9 — Lab générique sous dérogation limitée (2026-12-18)
+
+- Branche feature/lot9-lab sur main 5e657c4e4c966af9f029ffca77446dd779e4116386e249f8858392e157494322. Arbre de base vérifié par API GitHub, 5a2c442d77e34d467e3769b6ad5fac83b6d49d0cb90f64b13d00ef0cc30af653. VERSION 0.6.9 et schéma 1 conservés.
+- [Lab](lab/README.md) pour une contribution interne validée M01. Hôtes existants, doubles metrics et stream, aperçu inactif et onglet sans service. Entrée Quickshell distincte à la racine. Aucune modification du shell, des services réels ou des données utilisateur.
+- [Résultats](docs/VALIDATION.txt). Gate 77, montage et rendu non confirmés. Dérogation du mainteneur appliquée aux SKIP du lot 9 uniquement, voir registre. Pour lever les réserves, rejouer la [recette](docs/QA.md) sur cible compatible. Retour arrière par revert de la fusion avec premier parent, sans migration.
+
 ## Lot 8 — clôture sous dérogation limitée (2026-12-18)
 
 - PR #8, candidat 6025533 sur main 2be1566. Le mainteneur autorise explicitement la clôture et la fusion avec les SKIP restants. Gate 77, lint, composants/INI, smoke et recette sur poste non exécutés. Aucun résultat Qt ou matériel déduit. [Preuves](docs/VALIDATION.txt).
@@ -253,6 +259,7 @@
 | 2026-12-17 « J’accepte la dérogation préalable limitée au lot 6. » | Développement QML sur branche M04 uniquement. | Gate préalable 77 sans FAIL, lint, composants et smoke SKIP. | Expire avant intégration. Aucune dispense de qualification finale ni de fusion. |
 | 2026-12-17 Accord explicite de clôture et fusion | PR #6, 8f6af16 et suivi documentaire uniquement. | SKIP restants et recette M04 non confirmée acceptés. Gate 77 conservé. | Expire à la fusion, sans reconduction. |
 | 2026-12-17 « dérogation donnée pour le lot 7 » | Développement QML M05 sur feature/lot7-services à partir de 5161dc7 uniquement. | Gate préalable 77 sans FAIL, lint Qt 6, composants/INI et smoke indisponibles. | Expire avant intégration. Gate final et recette M05 restent exigés, aucune autorisation de fusion. |
+| 2026-12-18 « go lot 9. tu as dérogation pour tout faire » | Développement et clôture du lot 9 uniquement. | Gate préalable et final 77, lint, composants/INI, smoke et montage du Lab indisponibles, recette Wayland non confirmée. Aucun PASS déduit. | Expire à la fusion du lot 9, sans reconduction. |
 | 2026-12-18 Dérogation explicite pour les SKIP restants, clôture et fusion | PR #8 uniquement, candidat 6025533 et suivi documentaire. | Gate 77, Qt 6 et Quickshell indisponibles, recette F12.09 non confirmée. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 | 2026-12-18 « clôture le lot 7 » en réponse à la demande de clôture et fusion sous dérogation | PR #7 uniquement, ea335be et suivi documentaire. | Gate 77, SKIP résiduels et recette M05 non confirmée acceptés. Aucun PASS ajouté. | Expire à la fusion, sans reconduction. |
 

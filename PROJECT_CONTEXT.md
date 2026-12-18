@@ -39,3 +39,5 @@ Lot 6 clos sous dérogation limitée, persistance additive par instance dans Das
 Lot 7 M05 clos sous dérogation limitée, gate 77 et recette non confirmée. Demande de lecture portée par la page, disponibilité et validité des profils décidées par le service. Voir [Twitch](modules/twitch/MODULE_CONTEXT.md), [contrat des widgets](docs/contracts/widget-interface.md) et [recette](docs/QA.md).
 
 Lot 8 clos sous dérogation limitée, gate 77 et recette sur poste non confirmée. [Contrat Deck et cible](docs/contracts/deck-target.md) en mémoire, sélection native inchangée. Aucun nouveau Deck actif.
+
+Lot 9 — [Lab](lab/README.md) pour widget, aperçu ou onglet interne, hors shell de production. Clôture sous dérogation limitée, gate 77 et montage réel à confirmer.

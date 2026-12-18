@@ -4,6 +4,12 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 9 — Lab à rejouer après clôture sous dérogation
+
+1. Relever le SHA, lancer `./scripts/test-module.sh core` puis `./scripts/test-release.sh`. Distinguer les doubles Python et Node du test Qt ContributionLab et du smoke général sur dashboard vide.
+2. Exécuter les [trois exemples du Lab](../lab/README.md) hors écran. Chacun doit charger la vue, renvoyer 0 et se fermer. Un ID absent ou un chemin à la place du kind doit renvoyer 1 avant chargement. Vérifier les diagnostics et l’absence de lancement du shell de production.
+3. Sur Wayland, répéter avec `--show`, observer les valeurs simulées et les thèmes 0, 2 et 7, redimensionner, vérifier contraste, découpage et fermeture. L’aperçu reste passif. Aucun compte, réglage réel, lecteur ou opération audio. Relever chaque résultat séparément.
+
 ## Lot 8 — Deck et écran natif à rejouer après clôture sous dérogation
 
 1. Relever le SHA et exécuter `./scripts/test-module.sh core`. Le [test de contrat](../tests/test_deck_target.js) compare la projection aux bindings simulés du shell, y compris les noms en double, le repli Studio et la disparition puis le retour de la cible. Aucun écran réel nécessaire.

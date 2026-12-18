@@ -238,6 +238,8 @@ Les commandes acceptées ne prouvent pas forcément l'écriture physique ni le s
 | F13.06 | Collecteurs sans données fictives, sondes externes opt-in, SMART lecture seule ; JSON-lines et erreurs métier contrôlés. | S |
 | F13.07 | Pas de cloud, base de données, notifications, multicomptes, framework supplémentaire ou import/export local additionnel dans le lot favoris. | Hors périmètre |
 
+Le [Lab de développement](../lab/README.md) est distinct du dashboard. Ses données simulées ne sont jamais injectées dans les collecteurs de production (F13.06). Le lanceur refuse le mode root (F13.01).
+
 **Évolutions non disponibles :** OBS, YouTube, lecteur musical intégré (panneaux informatifs éventuels, aucune version d'introduction engagée ici) ; stabilisation v0.7.0, tests complets et documentation finale (P). Les anciens popup Lecteurs et intégration QtWebEngine ne sont pas des fonctionnalités à restaurer. Les optimisations CPU/mémoire/cycle de vie restent un chantier reporté selon DEV_STATE. Sources : [SECURITY](SECURITY.md), [ROADMAP](ROADMAP.md), [DEV_STATE](../DEV_STATE.md), [AUDIO_ROUTING](AUDIO_ROUTING.md).
 
 ## 14. Matrice de recette

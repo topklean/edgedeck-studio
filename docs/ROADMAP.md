@@ -77,7 +77,7 @@ Statut : clos sous dérogation limitée pour le [contrat en mémoire](contracts/
 
 ## Lot 9 — Créer un Lab générique
 Lancement isolé widget/onglet, doubles de services, design existant. Sortie : tests sans compte ni matériel réel.
-Statut : à engager.
+Statut : [Lab](../lab/README.md) clos sous dérogation limitée. Gate 77, montage Qt et Quickshell non confirmé. Voir [état](../DEV_STATE.md).
 
 ## Lot 10 — Automatiser les extensions
 Modèle et commandes create-plugin, dev-plugin, test-plugin, test-contracts ; intégration aux tests existants. Sortie : création et validation reproductibles.

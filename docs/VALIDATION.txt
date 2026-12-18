@@ -1,3 +1,7 @@
+Lot 9 — Lab sur feature/lot9-lab, base 5e657c4 (2026-12-18)
+Conteneur non root, HOME/XDG et temporaires privés. Gate préalable 77, hors interface PASS (175 Python et 56 JS). Ciblés core, studio, design PASS. Suite hors interface finale PASS (180 Python, 57 JS, Bash, AST/JSON, 149 SVG). Sélection et refus, environnement isolé, délais et codes simulés, projections M02 et résolution M03. Premier essai de socket Unix temporaire interdit par le conteneur. Vérification du chemin et des deux résultats de is_socket sur double, sans connexion réelle.
+Gate final ./scripts/test-release.sh 77. Sur les deux gates, lint SKIP (Qt 6 non confirmé), composants/INI SKIP (cible qmltestrunner absente), smoke SKIP (quickshell, sway et swaymsg absents). Les trois commandes du Lab avec fixtures renvoient 77, quickshell absent. ContributionLab et recette visuelle Wayland non exécutés. Dérogation limitée à ce lot.
+
 Lot 8 — clôture PR #8 sous dérogation limitée (2026-12-18)
 Candidat 6025533. Gate 77 conservé. Le mainteneur accepte les SKIP pour cette seule fusion. Aucun résultat de poste communiqué. Lint, composants/INI, smoke et recette sur poste restent SKIP. Contrôles Qt non relancés pour la clôture documentaire.
 

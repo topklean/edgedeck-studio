@@ -49,3 +49,7 @@ La lecture statique du catalogue historique dépend de sa présentation actuelle
 Pour ajouter une page interne autonome, suivre [le manifeste de test](../tests/fixtures/plugins/panel/plugin.json) et [sa vue](../tests/fixtures/plugins/panel/Page.qml). Redémarrer le shell après ajout. Studio lit le registre une seule fois à sa première ouverture. Les onglets acceptés suivent les quatre natifs, par ordre croissant puis ID ASCII. Un registre absent laisse les natifs accessibles. Les contributions rejetées par M01 sont exclues.
 
 La racine visuelle déclare `required property var studioContext`. Elle reçoit `tabId`, une copie de la palette `colors`, `windowVisible` et `active` (sélectionnée, visible et activée). Utiliser les dimensions locales, sans multiplier le zoom. Préserver la saisie lors du passage en arrière-plan et suspendre toute activité. Aucune commande métier à l’ouverture. Aucun accès à win, au store ou aux services par ce contrat. Les pages des extensions demandant des services, y compris le manifeste mixte donné plus haut, affichent « Onglet indisponible » sans instanciation. Même repli en cas d’erreur de chargement QML. Il s’agit de code interne de confiance, sans isolation de sécurité.
+
+## Lab
+
+Pour monter un widget, son aperçu ou un onglet en isolation, voir [le Lab](../lab/README.md). Le manifeste et les limites de services M02 et M03 restent identiques.
