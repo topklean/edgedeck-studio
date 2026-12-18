@@ -93,7 +93,7 @@ Statut : clos sous dérogation limitée du mainteneur (PR #13, gate 77, validati
 
 ## Lot 13 — Pilote Devices
 Onglet indépendant, écrans disponibles et association Deck ; aucun inventaire généraliste. Sortie : intégration sans édition manuelle de l'hôte.
-Statut : à engager.
+Statut : [pilote](../plugins/devices/MODULE_CONTEXT.md) en qualification — association en mémoire, préconditions d’écran, aucun multi-Deck actif. Gate et recette à qualifier avant clôture ; aucune modification de l’hôte.
 
 ## Lot 14 — Valider le parallèle
 Branches/worktrees séparés, Waveform et Devices, aucun conflit central pour changements locaux. Sortie : intégration et coexistence testées.

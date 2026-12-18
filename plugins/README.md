@@ -78,6 +78,8 @@ Pour ajouter une page interne autonome, suivre [le manifeste de test](../tests/f
 
 La racine visuelle déclare `required property var studioContext`. Elle reçoit `tabId`, une copie de la palette `colors`, `windowVisible` et `active` (sélectionnée, visible et activée). Utiliser les dimensions locales, sans multiplier le zoom. Préserver la saisie lors du passage en arrière-plan et suspendre toute activité. Aucune commande métier à l’ouverture. Aucun accès à win, au store ou aux services par ce contrat. Les pages des extensions demandant des services, y compris le manifeste mixte donné plus haut, affichent « Onglet indisponible » sans instanciation. Même repli en cas d’erreur de chargement QML. Il s’agit de code interne de confiance, sans isolation de sécurité.
 
+Le [pilote Devices](devices/MODULE_CONTEXT.md) est une contribution M03 déclarée sans service : lecture native passive, projection Deck/cible en mémoire, aucun changement de l’hôte ou de la configuration. Qualification du lot 13 ouverte.
+
 ## Lab
 
 Pour monter un widget, son aperçu ou un onglet en isolation, voir [le Lab](../lab/README.md). Le manifeste et les limites de services M02 et M03 restent identiques.

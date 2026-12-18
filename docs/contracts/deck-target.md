@@ -22,4 +22,8 @@ Chaque appel produit un instantané indépendant. Recalculer sur changement de l
 
 Dans [shell.qml](../../shell.qml), EDGE_OUTPUT vaut DP-3 par défaut. Le modèle de Variants contient zéro ou un objet natif. Au démarrage, une sortie absente ou ambiguë ouvre Studio. Studio exclut le nom demandé pour le Deck, choisit EDGE_STUDIO_OUTPUT (DP-1 par défaut), puis le premier autre écran, ou null. Cette politique de fenêtre reste hors du contrat. Le canvas est mis à l’échelle par le panneau existant.
 
-Le [test Node](../../tests/test_deck_target.js) compare les cas simulés aux deux bindings du shell et à la grille Layout. Le [test Qt](../../tests/qml/tst_DeckTarget.qml) exerce la réactivité sur un QObject de test. Voir la [recette](../QA.md). Aucun changement du nombre de Decks actifs, aucune interface Devices, aucun adaptateur matériel ou réseau.
+Le [test Node](../../tests/test_deck_target.js) compare les cas simulés aux deux bindings du shell et à la grille Layout. Le [test Qt](../../tests/qml/tst_DeckTarget.qml) exerce la réactivité sur un QObject de test. Voir la [recette](../QA.md). Aucun changement du nombre de Decks actifs, aucune interface Devices au lot 8, aucun adaptateur matériel ou réseau.
+
+## Consommateur du lot 13
+
+Le [pilote Devices](../../plugins/devices/MODULE_CONTEXT.md) consomme cette projection sans modifier la signature ni la politique native. Son association est un choix de test en mémoire, non appliqué au shell. Les dimensions et le tactile conservent leurs limites ; le diagnostic multi-Deck porte uniquement sur les préconditions d’écran. Aucune persistance ni activation d’un second Deck. Qualification ouverte.

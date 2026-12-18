@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Lot 13 — Pilote Devices, qualification ouverte (2026-12-18)
+
+- Contribution Studio autonome M01/M03 : sorties natives, capacités M06, association du Deck principal en mémoire et diagnostic des préconditions d’écran multi-Deck. Aucun changement de sélection réelle, de schéma/persistance ou de l’hôte. VERSION 0.6.9 conservée.
+
 ## Lot 12 — Pilote Audio Waveform, clôture sous dérogation limitée (2026-12-18)
 
 - Reprise des dix formes de la PR #1, regroupement local, paramètres M04 par instance et broker de crêtes partagé. Aperçu passif et source explicite conservée. Validation globale utilisateur et SKIP résiduels acceptés pour la PR #13 (gate 77) ; aucun PASS runtime individuel annoncé. VERSION 0.6.9.

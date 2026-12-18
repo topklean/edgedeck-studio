@@ -45,6 +45,7 @@ Sources : [core](../core/MODULE_CONTEXT.md), [contrat dashboard](contracts/dashb
 | F02.07 | Aperçu de la liste de favoris avec cache réel/initiales et préférences du widget ; pas d'avatar distant ni activation du service. | Canvas Studio | 0.6.8 · S ; préférences 0.6.9 · S |
 | F02.08 | Inspecteur de la liste Twitch : taille du texte, mode, classement, statut, recherche et dépliage global de cette instance. | Pages et widgets → sélectionner Favoris Twitch → Favoris Twitch — présentation | 0.6.9 · S |
 | F02.09 | Gestion globale explicite des favoris depuis Studio (F11.23), distincte de l’aperçu passif. | Pages et widgets → Gérer les favoris Twitch | 0.6.9 · S |
+| F02.10 | Devices : liste des sorties natives nommées (ambiguïtés et absences visibles), dimensions rapportées/inconnues, tactile inconnu. Association de test du Deck principal par nom exact, retour au choix de lancement, diagnostic multi-Deck hors Studio. Aucun effet sur fenêtres ni fichiers. | Studio → Devices | lot 13 · Q |
 
 **Interaction :** le zoom des menus overlay et du canvas est appliqué une seule fois ; l'aperçu d'opacité Twitch est temporaire, la sauvegarde se fait à la validation. Le thème Studio est indépendant par défaut (voir F04.02). Accès via `./studio.sh` ou démarrage avec `EDGE_STUDIO_OPEN=1`.
 
@@ -223,7 +224,7 @@ Sources : [ROADMAP](ROADMAP.md), [DEV_STATE](../DEV_STATE.md), [QA](QA.md), [REA
 | F12.06 | Favoris : `schemaVersion:1`, groupes et favoris avec ID/login/groupId, exclusions et ordre des tableaux ; compatibilité projection historique channels/selected, verrou et migration sans perte. | `${XDG_CONFIG_HOME:-$HOME/.config}/edge-deck/favorites.json` | S |
 | F12.07 | Préférences de liste/grille, filtre, recherche, tri, replis et police par wid ; normalisation et sauvegarde sans migration. | `favoritePrefs` dans dashboard.json | S |
 | F12.08 | Compte et secrets Twitch séparés du dashboard. | `twitch.json`, `chat-token.json` dans config edge-deck | S |
-| F12.09 | Démarrage, choix des écrans (`EDGE_OUTPUT`, `EDGE_STUDIO_OUTPUT`), ouverture Studio, tray et IPC ; [projection du lot 8](contracts/deck-target.md) hors shell, lot clos sous dérogation, sélection inchangée ; sauvegarder avant retour arrière, jamais deux versions simultanées. | `launch.sh`, `studio.sh`, `overview.sh` | S |
+| F12.09 | Démarrage, choix des écrans (`EDGE_OUTPUT`, `EDGE_STUDIO_OUTPUT`), ouverture Studio, tray et IPC ; [projection du lot 8](contracts/deck-target.md) hors shell, lot clos sous dérogation, sélection inchangée ; F02.10 projette ce choix en mémoire sans écriture ; sauvegarder avant retour arrière, jamais deux versions simultanées. | `launch.sh`, `studio.sh`, `overview.sh` | S |
 
 Les commandes acceptées ne prouvent pas forcément l'écriture physique ni le son reçu. Vérifier les erreurs de sauvegarde. Ancienne version peut ignorer/effacer des options nouvelles ; sauvegarder les réglages avant rollback. Voir [CONFIGURATION](CONFIGURATION.md), [dashboard-schema](contracts/dashboard-schema.md), [INSTALLATION](INSTALLATION.md), [backend](../backend/MODULE_CONTEXT.md).
 
@@ -250,6 +251,7 @@ Cette matrice définit les vérifications, **pas** des résultats déjà obtenus
 | Domaine / IDs | Scénario de non-régression et résultat attendu |
 |---|---|
 | F01–02, F12 | Démarrer sur copie des réglages, tester ajout/édition/suppression/annulation, zoom 75/125/200 %, Entrée/Tab/Échap, relance : IDs et réglages conservés, aucune mutation depuis aperçu. |
+| F02.10 / F12.09 | Devices : ouverture différée, sorties et capacités, choix exact/refus ambigu, disparition/retour, préconditions multi-Deck sans activation, thème/zoom/focus, INI et JSON inchangés. Voir [recette lot 13](QA.md#lot-13--qualification-du-pilote-devices). |
 | F03 | Swipe seuil, boucle, trois doigts, Overview et retour, gestes en vidéo/chat/mixeur : pas de duplication ni action involontaire. |
 | F04 | Huit thèmes, Studio indépendant/suivi, styles et états focus ; panneau favoris en petit/grand widget, thème clair/sombre et grande liste, scroll/fermeture. |
 | F05–06 | Volume/mute, réordre, sélection vide, Auto/70/150, huit sabots, MONO/FL-FR/AUX ; ouvrir/fermer tiroir sans modifier page/live ; deux sorties existantes indépendantes, perte/reconnexion hors diffusion. |

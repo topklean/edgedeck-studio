@@ -26,6 +26,9 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 ## Pilote Waveform
 - [Contexte local Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : intégration native bornée et réglages M04, broker audio partagé, lot 12 clos sous dérogation limitée (gate 77, validation globale utilisateur). Reprise ciblée inactive.
 
+## Pilote Devices
+- [Contexte local Devices](plugins/devices/MODULE_CONTEXT.md) : contribution M03, lecture native bornée, association de test en mémoire et diagnostic multi-Deck ; qualification lot 13 ouverte.
+
 ## Extensions internes
 - [Registre API 1 et commandes](plugins/README.md), [Lab](lab/README.md), [guide de reprise et frontières publiques](docs/EXTENSION_DEVELOPMENT.md).
 - Pour une extension durable, consulter `plugins/<id>/MODULE_CONTEXT.md` et `plugin.json` ; [modèle de contexte](docs/templates/PLUGIN_CONTEXT.md). Aucun pilote actif ajouté au lot 11. Les dépendances et contrats partagés imposent une lecture élargie.

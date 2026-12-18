@@ -1,0 +1,12 @@
+{
+  "id": "devices",
+  "name": "Devices",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "dependencies": [],
+  "services": [],
+  "widgets": [],
+  "studioTabs": [
+    {"id": "devices", "title": "Devices", "view": "StudioPage.qml", "order": 10}
+  ]
+}
