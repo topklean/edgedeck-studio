@@ -5,7 +5,11 @@ import Quickshell
 DevicesView {
     configuredOutput: Quickshell.env("EDGE_OUTPUT") || "DP-3"
     configuredStudio: Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1"
-    screens: {
+    // The revision is a binding dependency for a manual refresh. Qt also
+    // updates the binding when the connected screens or their properties change.
+    screens: readNativeScreens(scanRevision)
+
+    function readNativeScreens(revision) {
         const snapshots = []
         if (!studioContext.active || !studioContext.windowVisible) return snapshots
         for (const screen of Quickshell.screens)

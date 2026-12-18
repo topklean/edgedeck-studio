@@ -98,6 +98,26 @@ function identifyEdge(screens, resolveDeck) {
                                           capabilities: deck.target.capabilities}}
 }
 
+// Only count snapshots actually supplied by Qt. Missing model metadata is
+// distinct from a confirmed different model, and a null entry is unavailable.
+function scanStats(screens) {
+    const connected = screens.filter(s => !!s)
+    return {
+        connected: connected.length,
+        unknownModels: connected.filter(s => !metadata(s.model)).length,
+        unavailable: screens.length - connected.length
+    }
+}
+
+function scanStatus(stats, edge) {
+    if (edge.status === "resolved") return "Edge reconnu : " + edge.target.name
+    if (edge.status === "ambiguous") return "Identification ambiguë : plusieurs correspondances ou nom non unique."
+    if (!stats.connected && !stats.unavailable) return "Aucun écran détecté par Qt."
+    if (stats.unknownModels || stats.unavailable)
+        return "Edge non confirmé : certaines informations de modèle sont indisponibles."
+    return "Aucun XENEON EDGE détecté parmi les modèles rapportés par Qt."
+}
+
 function metric(value, unit) {
     return value === null ? "Inconnu" : Number(value.toFixed(2)) + unit
 }

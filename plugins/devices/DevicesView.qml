@@ -17,6 +17,8 @@ Item {
     readonly property var colors: studioContext.colors
     readonly property var studioThemeScope: page
     readonly property var edge: Devices.identifyEdge(screens, Targets.resolveDeck)
+    property int scanRevision: 0
+    readonly property var scanStats: Devices.scanStats(screens)
     property int rotationDegrees: 0
     property string rotationIdentity: ""
     readonly property string edgeIdentity: edge.target ? JSON.stringify([edge.target.name, edge.target.details.model, edge.target.details.serialNumber]) : ""
@@ -43,6 +45,12 @@ Item {
     }
     function resetChoice() {
         if (enabled) requestedOutput = configuredOutput
+    }
+
+    function requestScan() {
+        if (!enabled) return false
+        scanRevision = scanRevision === 2147483647 ? 0 : scanRevision + 1
+        return true
     }
 
     function setRotation(degrees) {
@@ -127,10 +135,33 @@ Item {
                 }
             }
 
-            Text {
+            RowLayout {
                 Layout.fillWidth: true
-                text: "Sorties disponibles"
-                color: page.colors.text; font.pixelSize: 17; font.bold: true
+                spacing: 8
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Sorties disponibles"
+                        color: page.colors.text; font.pixelSize: 17; font.bold: true
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        objectName: "scanSummary"
+                        Layout.fillWidth: true
+                        text: page.scanStats.connected + " écran(s) détecté(s) par Qt"
+                              + (page.scanStats.unknownModels ? " · " + page.scanStats.unknownModels + " modèle(s) inconnu(s)" : "")
+                              + (page.scanStats.unavailable ? " · " + page.scanStats.unavailable + " entrée(s) indisponible(s)" : "")
+                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
+                    }
+                }
+                Studio.StudioButton {
+                    objectName: "scanDevices"
+                    text: "Scanner les écrans"
+                    Layout.minimumHeight: 44
+                    Layout.preferredWidth: implicitWidth
+                    onClicked: page.requestScan()
+                }
             }
             Text {
                 Layout.fillWidth: true
@@ -209,9 +240,7 @@ Item {
                     Text {
                         objectName: "edgeStatus"
                         Layout.fillWidth: true
-                        text: page.edge.status === "resolved" ? "Edge reconnu : " + page.edge.target.name
-                              : page.edge.status === "ambiguous" ? "Identification ambiguë : plusieurs correspondances ou nom non unique."
-                              : "Edge non reconnu : modèle XENEON EDGE non rapporté par Qt."
+                        text: Devices.scanStatus(page.scanStats, page.edge)
                         color: page.edge.status === "resolved" ? page.colors.accentText : page.colors.muted
                         font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
                     }

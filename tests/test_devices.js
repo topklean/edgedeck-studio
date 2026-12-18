@@ -186,3 +186,56 @@ assert.equal(rotationUi.setRotation(180),false);
 assert.equal(rotationUi.rotationDegrees,-90);
 assert.equal(edge.width,1280);
 console.log('PASS Devices: rotations simulées signées, dimensions, garde active et cible unique.');
+
+// Manual scan re-evaluates the native snapshot binding without re-association.
+const {scanStats, scanStatus} = context;
+const nativeEntry = entry.match(/    function readNativeScreens\(revision\) \{[\s\S]*?\n    \}/);
+assert.ok(nativeEntry);
+assert.match(entry,/screens: readNativeScreens\(scanRevision\)/);
+const scanAction = view.match(/    function requestScan\(\) \{[\s\S]*?\n    \}/);
+assert.ok(scanAction);
+assert.match(view,/onClicked: page\.requestScan\(\)/);
+let reads=0;
+let nativeScreens=[];
+const nativeUi=vm.createContext({studioContext:{active:true,windowVisible:true},
+    Quickshell:{get screens(){reads++;return nativeScreens;}},enabled:true,
+    scanRevision:0,requestedOutput:'DP-3',rotationDegrees:-90});
+vm.runInContext(nativeEntry[0]+'\n'+scanAction[0],nativeUi);
+function refresh() {return nativeUi.readNativeScreens(nativeUi.scanRevision);}
+assert.equal(scanStatus(scanStats(refresh()),identifyEdge(refresh(),resolveDeck)),'Aucun écran détecté par Qt.');
+nativeScreens=[{name:'DP-1',model:'Other',width:1920,height:1080}];
+let scanned=refresh();
+assert.equal(scanStats(scanned).connected,1);
+assert.match(scanStatus(scanStats(scanned),identifyEdge(scanned,resolveDeck)),/Aucun XENEON EDGE détecté/);
+nativeScreens.push({name:'DP-7',model:'CORSAIR XENEON EDGE',serialNumber:'fixture',
+    width:2560,height:720,devicePixelRatio:1,physicalPixelDensity:10});
+assert.equal(nativeUi.requestScan(),true);
+assert.equal(nativeUi.scanRevision,1);
+scanned=refresh();
+assert.equal(scanStats(scanned).connected,2);
+assert.equal(identifyEdge(scanned,resolveDeck).target.details.scale,1);
+assert.equal(identifyEdge(scanned,resolveDeck).target.details.density,10);
+assert.equal(scanStatus(scanStats(scanned),identifyEdge(scanned,resolveDeck)),'Edge reconnu : DP-7');
+assert.equal(nativeUi.requestedOutput,'DP-3');
+assert.equal(nativeUi.rotationDegrees,-90);
+nativeScreens[1].model='';
+assert.equal(scanned[1].model,'CORSAIR XENEON EDGE'); // no handle escapes
+scanned=refresh();
+assert.equal(scanStats(scanned).unknownModels,1);
+assert.match(scanStatus(scanStats(scanned),identifyEdge(scanned,resolveDeck)),/Edge non confirmé/);
+nativeScreens=[null];
+scanned=refresh();
+assert.equal(scanStats(scanned).unavailable,1);
+assert.equal(scanStats(scanned).connected,0);
+assert.match(scanStatus(scanStats(scanned),identifyEdge(scanned,resolveDeck)),/non confirmé/);
+const beforeReads=reads;
+nativeUi.studioContext.active=false;
+nativeUi.enabled=false;
+assert.equal(nativeUi.requestScan(),false);
+assert.equal(nativeUi.scanRevision,1);
+assert.equal(refresh().length,0);
+nativeUi.studioContext.active=true;
+nativeUi.studioContext.windowVisible=false;
+assert.equal(refresh().length,0);
+assert.equal(reads,beforeReads);
+console.log('PASS Devices: scan natif simulé, rafraîchissement manuel, métadonnées et suspension.');

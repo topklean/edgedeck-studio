@@ -37,6 +37,18 @@ Item {
             compare(page.edge.status, "resolved")
             compare(page.edge.target.name, "DP-3")
             verify(findChild(page, "edgeCharacteristics").text.includes("2×"))
+            const scan = findChild(page, "scanDevices")
+            verify(!!scan)
+            verify(scan.height >= 44)
+            verify(findChild(page, "scanSummary").text.includes("3 écran(s)"))
+            const scanBefore = page.scanRevision
+            mouseClick(scan)
+            compare(page.scanRevision, scanBefore + 1)
+            compare(page.requestedOutput, "DP-3")
+            compare(page.edge.target.name, "DP-3")
+            page.screens = []
+            compare(findChild(page, "edgeStatus").text, "Aucun écran détecté par Qt.")
+            page.screens = [first, scene.second, scene.third]
             first.model = "Autre écran"
             compare(page.edge.status, "missing")
             first.model = "CORSAIR XENEON EDGE"
@@ -75,6 +87,9 @@ Item {
             page.screens = [first, scene.second, scene.third]
             compare(page.candidate.status, "resolved")
             scene.active = false
+            const inactiveRevision = page.scanRevision
+            verify(!page.requestScan())
+            compare(page.scanRevision, inactiveRevision)
             verify(!page.setRotation(90))
             verify(!page.choose("DP-3"))
             page.resetChoice()
