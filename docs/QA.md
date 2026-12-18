@@ -4,6 +4,16 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
+## Lot 14 — validation du parallèle
+
+Lot clos sous dérogation limitée (PR #15, gate 77, recette acceptée globalement). Les contrôles natifs restent à qualifier au lot 15 ; aucun PASS individuel supplémentaire déduit.
+
+1. Relever SHA, VERSION, état Git et versions Qt/Quickshell. Utiliser uniquement des copies privées schéma 1, HOME/XDG isolés ; aucune configuration réelle, compte ou changement des sorties. Les branches Waveform et Devices partent de la même base. Relever leurs diffs, vérifier les périmètres indépendants et comparer l’arbre après intégration dans les deux ordres. Aucun conflit ne doit nécessiter une modification centrale.
+2. Sur les branches isolées, exécuter les tests propres : node tests/test_waveform.js, modules audio/core/studio ; node tests/test_devices.js, modules core/studio/design. Sur le candidat intégré, exécuter les deux tests, node tests/test_pilot_coexistence.js, les quatre modules, test-contracts, test-plugin devices --static, test-plugin devices et le gate complet ./scripts/test-release.sh. Relever séparément le test Qt PilotCoexistence, DevicesView, AudioPeakBrokerRuntime, INI et smoke, ne pas déduire un PASS du seul test simulé.
+3. Sur copie privée, ajouter deux Waveform avec préférences distinctes et un mixeur, ouvrir Devices dans Studio, sélectionner une autre sortie de test puis masquer/rouvrir et réinitialiser. Vérifier que la projection Devices ne déplace aucune fenêtre et n’altère ni les préférences par wid, ni la capture et le cycle de vie Waveform ; le transfert de moniteur reste unique. Inversement, changer une préférence ou retirer une instance Waveform n’altère pas l’association de test Devices. Simuler perte/ambiguïté d’écran dans les tests, pas sur le système réel.
+4. Vérifier thème, zoom, focus, aperçu Waveform passif et onglets natifs, continuité de la page, persistance du dashboard/INI après relance (hors association Devices qui revient au choix de lancement). Contrôler absence de second tracker, lecteur, collecte ou processus métier ajouté. La recette matérielle requiert environnement/autorisation adaptés ; aucun multi-Deck actif.
+5. Conserver les preuves, PASS/FAIL/SKIP et SHA de chaque étape. Retour arrière : maintenir main ou revert du lot 14, sans migration ni modification du catalogue ; aucune clôture sans décision de qualification applicable. La qualification réelle complète et l’activation explicite restent au lot 15.
+
 ## Lot 13 — qualification du pilote Devices
 
 Lot clos sous dérogation limitée du mainteneur (PR #14, gate 77, recette acceptée globalement). Les scénarios demeurent les références de non-régression ; aucun PASS individuel supplémentaire n’est déduit. Voir [DEV_STATE](../DEV_STATE.md).

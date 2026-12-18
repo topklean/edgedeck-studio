@@ -153,3 +153,42 @@ for(const [f,t] of [
  ['widgets/AudioMixer.qml','peakBroker.monitorFor(strip.node)']
 ])assert.ok(read(f).includes(t),f+': '+t);
 console.log('PASS: cycle de vie simulé du broker, persistance schema 1 et raccordements statiques.');
+
+// Lot 14: two local consumers evolve independently, including an opaque legacy field.
+const settingsFixture=plain(cfg);
+const parallelState=L.readDashboard(JSON.stringify(settingsFixture));
+let parallelData=parallelState.preserved;
+const parallelStore={pluginSetting:(wid,contract,key)=>L.pluginSetting(parallelData,wid,'audio_waveform',contract,key)};
+const beforeSecond=W.effective(parallelStore,'wave2',settingsFixture.widgets[1].waveformPrefs);
+const originalData=JSON.stringify(parallelData);
+const firstChange=L.changePluginSetting(parallelData,'wave','audio_waveform',W.contract,'density',32);
+assert.ok(firstChange);
+assert.equal(JSON.stringify(parallelData),originalData);
+parallelData=firstChange;
+assert.equal(JSON.parse(W.effective(parallelStore,'wave',legacy)).density,32);
+assert.equal(W.effective(parallelStore,'wave2',settingsFixture.widgets[1].waveformPrefs),beforeSecond);
+const beforeFirst=W.effective(parallelStore,'wave',legacy);
+parallelData=L.changePluginSetting(parallelData,'wave2','audio_waveform',W.contract,'response','soft');
+assert.ok(parallelData);
+assert.equal(W.effective(parallelStore,'wave',legacy),beforeFirst);
+assert.equal(JSON.parse(W.effective(parallelStore,'wave2',settingsFixture.widgets[1].waveformPrefs)).response,'soft');
+const snapshot=L.dashboardSnapshot(parallelState.model,parallelData);
+assert.equal(snapshot.widgets[0].waveformPrefs,legacy);
+assert.deepEqual(plain(snapshot.widgets[0].pluginSettings.values),{density:32});
+assert.deepEqual(plain(snapshot.widgets[1].pluginSettings.values),{response:'soft'});
+const reloaded=L.readDashboard(JSON.stringify(snapshot));
+parallelData=reloaded.preserved;
+assert.equal(W.effective(parallelStore,'wave',legacy),beforeFirst);
+const options1=JSON.parse(beforeFirst),options2=JSON.parse(W.effective(parallelStore,'wave2',settingsFixture.widgets[1].waveformPrefs));
+let frame1=W.advance(null,{left:.9,right:.1},20,options1);
+let frame2=W.advance(null,{left:.1,right:.8},20,options2);
+const savedFrame2=plain(frame2), savedFrame1=plain(frame1);
+frame1=W.advance(frame1,{left:0,right:0},20,options1);
+assert.notDeepEqual(plain(frame1),savedFrame1);
+assert.deepEqual(plain(frame2),savedFrame2);
+const firstAfter=plain(frame1);
+frame2=W.advance(frame2,null,20,options2);
+assert.equal(frame2,null);
+assert.deepEqual(plain(frame1),firstAfter);
+assert.equal(W.needsAnimation(frame2,null),false);
+console.log('PASS lot 14 Waveform: mutations M04 par wid, instantanés et cycles d’animation indépendants.');
