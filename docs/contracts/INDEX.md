@@ -6,4 +6,4 @@ Les [frontières modulaires M01–M06](modular-boundaries.md) définies au lot 2
 
 Le [contrat du registre API 1](../../plugins/README.md) précise la mise en œuvre hors ligne de M01 au lot 3.
 
-Lot 8 — [Deck logique, écran et capacités](deck-target.md), projection en mémoire en qualification.
+Lot 8 — [Deck logique, écran et capacités](deck-target.md), projection en mémoire, lot clos sous dérogation limitée.

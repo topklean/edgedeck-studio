@@ -4,7 +4,7 @@ Recette fonctionnelle R01–R10 acceptée globalement le 16 décembre 2026 ; lot
 
 Pour les lots de modularisation, les [critères M01–M06](contracts/modular-boundaries.md#validation) complètent ces scénarios sans les remplacer. Le lot 2 est documentaire : aucune nouvelle recette runtime/0.7.0 ni dérogation.
 
-## Lot 8 — Deck et écran natif avant fusion
+## Lot 8 — Deck et écran natif à rejouer après clôture sous dérogation
 
 1. Relever le SHA et exécuter `./scripts/test-module.sh core`. Le [test de contrat](../tests/test_deck_target.js) compare la projection aux bindings simulés du shell, y compris les noms en double, le repli Studio et la disparition puis le retour de la cible. Aucun écran réel nécessaire.
 2. Exécuter `./scripts/test-release.sh`. Distinguer lint, composants (relever DeckTarget::test_native_properties), INI disque et smoke. Le test Qt utilise un objet local et le smoke deux sorties virtuelles. Aucun des deux ne qualifie le tactile physique.

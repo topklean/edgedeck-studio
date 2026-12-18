@@ -1,6 +1,6 @@
 # Changelog — EdgeDeck Studio
 
-## Lot 8 — préparation multi-device en qualification (2026-12-18)
+## Lot 8 — préparation multi-device, clôture sous dérogation limitée (2026-12-18)
 
 - [Contrat Deck et écran natif](docs/contracts/deck-target.md), tests de correspondance avec le shell et test Qt sur écran simulé. Aucun changement de sélection, de persistance ou de matériel.
 
