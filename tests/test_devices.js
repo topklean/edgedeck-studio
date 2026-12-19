@@ -61,7 +61,11 @@ assert.equal(tab.path,'plugins/devices/StudioPage.qml');
 assert.equal(tab.title,'Devices');
 assert.doesNotMatch(read('studio/StudioWindow.qml')+read('studio/StudioTabHost.qml'),/DevicesView|plugins\/devices/);
 const entry = read('plugins/devices/StudioPage.qml'), view = read('plugins/devices/DevicesView.qml');
-assert.match(entry,/Quickshell\.screens/);
+const runtime=read('plugins/devices/DeviceRuntime.qml');
+assert.match(runtime,/Quickshell\.screens/);
+assert.match(shell,/DevicePlugin\.DeviceRuntime\.startup\(\)/);
+assert.match(runtime,/pragma Singleton/);
+assert.match(entry,/screens: DeviceRuntime.screens/);
 assert.match(entry,/Quickshell\.env\("EDGE_OUTPUT"\) \|\| "DP-3"/);
 assert.match(entry,/Quickshell\.env\("EDGE_STUDIO_OUTPUT"\) \|\| "DP-1"/);
 assert.match(view,/Targets\.resolveDeck/);
@@ -170,34 +174,23 @@ assert.equal(rotationGeometry(identifyEdge([{...edge,width:0}],resolveDeck).targ
 const portrait = identifyEdge([{...edge,width:360,height:1280}],resolveDeck);
 assert.equal(rotationGeometry(portrait.target,0).width,1280);
 assert.equal(rotationGeometry(portrait.target,-90).width,360);
-const rotateAction = view.match(/    function setRotation\(degrees\) \{[\s\S]*?\n    \}/);
-assert.ok(rotateAction);
-const rotationUi = vm.createContext({Devices:{validRotation,rotationGeometry},enabled:true,
-    edge:recognized,selectedMode:null,probeBusy:false,edgeIdentity:'fixture',rotationDegrees:0,rotationIdentity:''});
-vm.runInContext(rotateAction[0],rotationUi);
-assert.equal(rotationUi.setRotation(-90),true);
-assert.equal(rotationUi.rotationDegrees,-90);
-assert.equal(rotationUi.setRotation('90'),false);
-rotationUi.enabled=false;
-assert.equal(rotationUi.setRotation(180),false);
-rotationUi.enabled=true;
-rotationUi.edge=identifyEdge([edge,edge],resolveDeck);
-assert.equal(rotationUi.setRotation(180),false);
-assert.equal(rotationUi.rotationDegrees,-90);
-assert.equal(edge.width,1280);
-console.log('PASS Devices: rotations simulées signées, dimensions, garde active et cible unique.');
+assert.equal(context.orientation('Normal'),0);
+assert.equal(context.orientation('Rotate90'),90);
+assert.equal(context.orientation('270'),270);
+assert.equal(context.orientation('flipped'),null);
+console.log('PASS Devices: géométrie des rotations et lecture de l’orientation réelle.');
 
 // Manual scan re-evaluates the native snapshot binding without re-association.
 const {scanStats, scanStatus} = context;
-const nativeEntry = entry.match(/    function readNativeScreens\(revision\) \{[\s\S]*?\n    \}/);
+const nativeEntry = runtime.match(/    function readNativeScreens\(revision\) \{[\s\S]*?\n    \}/);
 assert.ok(nativeEntry);
-assert.match(entry,/screens: readNativeScreens\(scanRevision\)/);
+assert.match(runtime,/screens: readNativeScreens\(revision\)/);
 const scanAction = view.match(/    function requestScan\(\) \{[\s\S]*?\n    \}/);
 assert.ok(scanAction);
 assert.match(view,/onClicked: page\.requestScan\(\)/);
 let reads=0;
 let nativeScreens=[];
-const nativeUi=vm.createContext({studioContext:{active:true,windowVisible:true},
+const nativeUi=vm.createContext({available:true,
     Quickshell:{get screens(){reads++;return nativeScreens;}},enabled:true,
     scanRevision:0,probeBusy:false,requestedOutput:'DP-3',rotationDegrees:-90});
 vm.runInContext(nativeEntry[0]+'\n'+scanAction[0],nativeUi);
@@ -229,16 +222,15 @@ assert.equal(scanStats(scanned).unavailable,1);
 assert.equal(scanStats(scanned).connected,0);
 assert.match(scanStatus(scanStats(scanned),identifyEdge(scanned,resolveDeck)),/non confirmé/);
 const beforeReads=reads;
-nativeUi.studioContext.active=false;
 nativeUi.enabled=false;
 assert.equal(nativeUi.requestScan(),false);
 assert.equal(nativeUi.scanRevision,1);
+// Closing Studio no longer stops the shell-owned snapshot.
+assert.equal(refresh().length,1);
+nativeUi.available=false;
 assert.equal(refresh().length,0);
-nativeUi.studioContext.active=true;
-nativeUi.studioContext.windowVisible=false;
-assert.equal(refresh().length,0);
-assert.equal(reads,beforeReads);
-console.log('PASS Devices: scan natif simulé, rafraîchissement manuel, métadonnées et suspension.');
+assert.equal(reads,beforeReads+1);
+console.log('PASS Devices: instantané natif de durée de vie shell, relance manuelle et métadonnées.');
 
 // Native report enriches only an exact Qt connector, and simulation cannot write it.
 const {combinedEdge, scanKey, validFeatureValue, modeById, modeLabel} = context;
@@ -267,37 +259,51 @@ for (const value of [-1,101,1.5,'50',NaN]) assert.equal(validFeatureValue(bright
 assert.equal(validFeatureValue(colour,'01'),true);
 assert.equal(validFeatureValue(colour,'03'),false);
 assert.equal(validFeatureValue({code:'10'},10),false);
-const simulation = vm.createContext({Devices:{modeById,validFeatureValue},enabled:true,probeBusy:false,edge:recognized,
-    modes:[m],display:{scale:1},ddc:{features:[bright,colour]},simulatedModeId:'',simulatedScale:1,simulatedVcp:{}});
-for (const name of ['setMode','setScale','setFeature']) {
-    const fn=view.match(new RegExp('    function '+name+'\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}'));
-    assert.ok(fn,name);
-    vm.runInContext(fn[0],simulation);
+const realTarget={...report.target,display:{backend:'Niri',scale:1,transform:'Normal',currentMode:m.id,modes:[m]},
+    ddc:{serial:'fixture',features:[{...bright,declared:true},{...colour,declared:true}]}};
+const intents=[];
+const realUi=vm.createContext({Devices:{canApply:context.canApply},enabled:true,realAvailable:true,probeBusy:false,
+    edge:recognized,probeTarget:realTarget,applyReal:(...args)=>{intents.push(args);return true;}});
+const guarded=view.match(/    function canWrite\(kind, value, code\) \{[\s\S]*?\n    \}\n    function write\(kind, value, code\) \{[\s\S]*?\n    \}/);
+assert.ok(guarded); vm.runInContext(guarded[0],realUi);
+for (const name of ['setMode','setScale','setFeature','setRotation']) {
+    const fn=view.split('\n').find(line=>line.startsWith('    function '+name+'('));
+    assert.ok(fn,name); vm.runInContext(fn,realUi);
 }
-assert.equal(simulation.setMode(m.id),true);
-assert.equal(simulation.setMode('fake'),false);
-assert.equal(simulation.setScale(1.25),true);
-assert.equal(simulation.setScale(0),false);
-assert.equal(simulation.setFeature('10',80),true);
-assert.equal(simulation.setFeature('14','01'),true);
-assert.equal(simulation.simulatedVcp['10'],80);
+assert.equal(realUi.setMode(m.id),true);
+assert.equal(realUi.setMode('fake'),false);
+assert.equal(realUi.setScale(1.25),true);
+assert.equal(realUi.setScale(0),false);
+assert.equal(realUi.setFeature('10',80),true);
+assert.equal(realUi.setFeature('14','01'),true);
+assert.equal(realUi.setFeature('14','03'),false);
+for (const deg of [0,90,-90,180,-180]) assert.equal(realUi.setRotation(deg),true);
+assert.equal(realUi.setRotation('90'),false);
+assert.equal(realUi.setFeature('60','01'),false);
+assert.equal(intents.length,9);
+assert.equal(realTarget.display.transform,'Normal');
 assert.equal(bright.current,50);
 assert.equal(colour.current,'05');
-simulation.probeBusy=true;
-assert.equal(simulation.setFeature('10',0),false);
-assert.equal(simulation.setMode(m.id),false);
-simulation.probeBusy=false;simulation.enabled=false;
-assert.equal(simulation.setScale(2),false);
+realUi.probeBusy=true;
+assert.equal(realUi.setFeature('10',0),false);
+assert.equal(realUi.setMode(m.id),false);
+realUi.probeBusy=false;realUi.enabled=false;
+assert.equal(realUi.setScale(2),false);
+realUi.enabled=true;realUi.edge=identifyEdge([edge,edge],resolveDeck);
+assert.equal(realUi.setRotation(90),false);
+assert.equal(intents.length,9);
 const adapter=read('plugins/devices/DeviceProbe.qml');
-assert.match(adapter,/if \(!active \|\| busy\) return false/);
+assert.match(adapter,/if \(!active \|\| busy \|\| suspended\) return false/);
 assert.match(adapter,/requestedKey !== adapter.sourceKey/);
 assert.match(adapter,/onSourceKeyChanged: \{\s*invalidate\(\)\s*scheduleAutomatic\(\)/);
 assert.match(adapter,/onActiveChanged: \{\s*invalidate\(\)\s*if \(active\) scheduleAutomatic\(\)/);
-assert.match(entry,/onScanRevisionChanged: \{[\s\S]*?if \(scanReady\)[\s\S]*?probe.start\(\)/);
+assert.match(entry,/onScanRevisionChanged: if \(enabled\) DeviceRuntime.scan\(\)/);
+assert.match(runtime,/suspended: runtime.writing/);
+assert.match(runtime,/stdinEnabled: true/);
 assert.match(adapter,/data.request !== adapter.requestToken/);
 assert.equal((adapter.match(/: Process \{/g)||[]).length,1);
 assert.doesNotMatch(view+entry+adapter,/setvcp|DashboardStore|FileView|Quickshell\.exec|\bSettings\s*\{/);
-console.log('PASS Devices: fusion multi-sources, garde identité, modes et réglages simulés sans mutation.');
+console.log('PASS Devices: fusion multi-sources, garde identité, intentions réelles gardées sans mutation des instantanés.');
 
 // Presentation: real values have a single location, Qt fallbacks are not
 // promoted to a native mode, and missing metadata is reported separately.
@@ -331,9 +337,10 @@ console.log('PASS Devices: présentation des valeurs réelles, repli Qt et infor
 // The initial/hotplug scan is debounced, stops when hidden, and never polls.
 assert.match(adapter,/Component.onCompleted: \{[\s\S]*?ready = true[\s\S]*?scheduleAutomatic\(\)/);
 assert.match(adapter,/readonly property Timer settle: Timer \{[\s\S]*?repeat: false[\s\S]*?autoPending && !adapter.busy/);
-assert.match(entry,/automatic: !Quickshell.env\("EDGE_LAB"\)/);
+assert.match(runtime,/readonly property bool lab: !!Quickshell.env\("EDGE_LAB"\)/);
+assert.match(runtime,/active: runtime.available/);
 const timer={restarts:0,stops:0,restart(){this.restarts++},stop(){this.stops++}};
-const lifecycle=vm.createContext({active:true,automatic:true,ready:false,autoPending:false,
+const lifecycle=vm.createContext({active:true,automatic:true,suspended:false,ready:false,autoPending:false,
     state:'idle',settle:timer,deadline:null,worker:null,accepting:false,result:null,advanceToken(){}});
 for (const name of ['scheduleAutomatic','invalidate']) {
     const fn=adapter.match(new RegExp('    function '+name+'\\(\\) \\{[\\s\\S]*?\\n    \\}'));

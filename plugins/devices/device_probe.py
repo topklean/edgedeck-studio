@@ -362,9 +362,14 @@ def parse_kscreen(value):
             if not isinstance(mode, dict) or not isinstance(mode.get('size'), dict):
                 continue
             mid = mode.get('id')
-            add_mode(row, mode['size'].get('width'), mode['size'].get('height'), hz_to_millihz(mode.get('refreshRate')),
-                     current=item.get('enabled') is not False and mid is not None and mid == item.get('currentModeId'),
-                     preferred=mid is not None and mid in preferred)
+            current = item.get('enabled') is not False and mid is not None and mid == item.get('currentModeId')
+            width, height = mode['size'].get('width'), mode['size'].get('height')
+            rate = hz_to_millihz(mode.get('refreshRate'))
+            add_mode(row, width, height, rate, current=current, preferred=mid is not None and mid in preferred)
+            timing = next((m for m in row['modes'] if m['id'] == f'{width}x{height}@{rate}'), None)
+            if timing and isinstance(mid, str) and re.fullmatch(r'[A-Za-z0-9_-]{1,64}', mid):
+                if current or 'nativeId' not in timing:
+                    timing['nativeId'] = mid
         rows.append(row)
     return rows
 
@@ -431,7 +436,7 @@ def read_display(run, env):
         return backend, 'error', []
 
 
-def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None):
+def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None, read_features=True):
     backend, display_state, displays = read_display(run, os.environ if env is None else env)
     edids = read_edids(drm)
     edid_state = 'ok' if edids else 'unavailable'
@@ -463,7 +468,7 @@ def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None):
     for key, record in zip(('display', 'edid', 'ddc'), (native, edid, ddc)):
         if not record and sources[key] == 'ok':
             sources[key] = 'missing'
-    if ddc and model_matches(ddc.get('model')):
+    if ddc and model_matches(ddc.get('model')) and read_features:
         # The connector and bus have been cross-checked above. ddcutil documents
         # combining model and serial selectors, not mixing them with --bus.
         # Revalidate that unique identity on each command; no guessed display index.
@@ -481,7 +486,7 @@ def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None):
         ddc = {**ddc, 'capabilityStatus': cap_state, 'valueStatus': value_state, 'features': features}
         if cap_state != 'ok' or value_state != 'ok':
             sources['ddc'] = 'partial'
-    elif ddc:
+    elif ddc and not model_matches(ddc.get('model')):
         ddc = None
         sources['ddc'] = 'mismatch'
     if backend == 'Niri':

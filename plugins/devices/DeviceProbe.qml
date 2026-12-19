@@ -8,6 +8,7 @@ QtObject {
     required property string sourceKey
     required property string qtEdgeName
     property bool automatic: false
+    property bool suspended: false
     property bool ready: false
     property bool autoPending: false
     property var result: null
@@ -29,13 +30,13 @@ QtObject {
         if (worker && worker.running) worker.running = false
     }
     function scheduleAutomatic() {
-        if (!ready || !automatic || !active) return
+        if (!ready || !automatic || !active || suspended) return
         autoPending = true
         state = "scheduled"
         settle.restart()
     }
     function start() {
-        if (!active || busy) return false
+        if (!active || busy || suspended) return false
         autoPending = false
         settle.stop()
         requestedKey = sourceKey
@@ -46,6 +47,7 @@ QtObject {
         deadline.restart()
         return true
     }
+    onSuspendedChanged: if (!suspended) { invalidate(); scheduleAutomatic() }
     onActiveChanged: {
         invalidate()
         if (active) scheduleAutomatic()

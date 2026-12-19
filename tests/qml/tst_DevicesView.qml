@@ -7,6 +7,7 @@ Item {
     id: scene
     width: 900; height: 600
     property bool active: true
+    property var intents: []
     property var colors: Palette.fallback
     QtObject {
         id: first
@@ -27,21 +28,23 @@ Item {
         configuredOutput: "DP-3"
         configuredStudio: "DP-1"
         screens: [first, scene.second, scene.third]
+        realAvailable: true
+        applyReal: (kind, value, code) => { scene.intents = scene.intents.concat([[kind,value,code]]); return true }
     }
     TestCase {
         name: "DevicesView"
         when: windowShown
-        function test_enriched_simulation() {
+        function test_enriched_real_intentions() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             scene.active = true
             page.screens = [first, scene.second, scene.third]
             page.probeResult = {schema:1,status:"resolved",sources:{niri:"ok",edid:"ok",ddc:"ok"},target:{
                 name:"DP-3",model:"XENEON EDGE",serial:"fixture",edid:null,
-                niri:{manufacturer:"Fixture",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"native",vrrSupported:false,vrrEnabled:false,
+                display:{backend:"Niri",manufacturer:"Fixture",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"native",vrrSupported:false,vrrEnabled:false,
                     logicalSize:[2560,720],position:[0,0],maxBpc:null,modes:[
                       {id:"native",width:2560,height:720,refreshMilliHz:60266,preferred:true},
                       {id:"other",width:1920,height:1080,refreshMilliHz:59939,preferred:false}]},
-                ddc:{bus:8,connector:"card1-DP-3",manufacturer:"Fixture",vcpVersion:"2.2",capabilityStatus:"ok",valueStatus:"ok",features:[
+                ddc:{serial:"fixture",bus:8,connector:"card1-DP-3",manufacturer:"Fixture",vcpVersion:"2.2",capabilityStatus:"ok",valueStatus:"ok",features:[
                     {code:"10",label:"Luminosité",kind:"continuous",current:50,maximum:100,declared:true,choices:[]},
                     {code:"14",label:"Préréglage",kind:"choice",current:"05",declared:true,choices:["01","05"]}]}}}
             compare(page.edge.status,"resolved")
@@ -49,15 +52,18 @@ Item {
             verify(findChild(page, "value_Mode actuel et préféré").text.includes("60.266 Hz"))
             compare(findChild(page, "value_Taille physique").text, "360 × 110 mm")
             verify(!findChild(page, "value_Mode préféré"))
-            tryCompare(page,"simulatedModeId","native")
+            compare(page.selectedMode.id,"native")
+            scene.intents = []
             verify(page.setMode("other"))
             verify(page.setRotation(-90))
-            compare(page.rotationGeometry.width,1080)
+            compare(page.rotationGeometry.width,2560) // no fabricated live result
             verify(page.setScale(1.25))
             verify(page.setFeature("10",80))
             verify(page.setFeature("14","01"))
             compare(page.ddc.features[0].current,50)
-            compare(page.simulatedVcp["10"],80)
+            compare(scene.intents.length,5)
+            compare(scene.intents[3][0],"vcp")
+            compare(scene.intents[3][1],80)
             verify(!page.setFeature("10",101))
             verify(!page.setFeature("14","03"))
             page.probeBusy = true
@@ -66,9 +72,7 @@ Item {
             page.probeBusy = false
             page.probeResult = null
             compare(page.ddc,null)
-            compare(page.simulatedVcp["10"],undefined)
-            page.resetSimulation()
-            page.setRotation(0)
+            verify(!page.setRotation(0))
         }
         function test_portable_display() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
@@ -126,15 +130,11 @@ Item {
                 const rotate = findChild(page, "rotate_" + degrees)
                 verify(!!rotate)
                 verify(rotate.height >= 44)
-                verify(page.setRotation(degrees))
-                compare(page.rotationDegrees, degrees)
-                compare(page.rotationGeometry.width, Math.abs(degrees) === 90 ? 720 : 2560)
-                compare(page.rotationGeometry.height, Math.abs(degrees) === 90 ? 2560 : 720)
+                verify(!page.setRotation(degrees)) // no verified backend yet
             }
             verify(!page.setRotation(45))
-            verify(page.setRotation(-90))
             first.model = "Autre écran"
-            compare(page.rotationDegrees, 0)
+            compare(page.rotationDegrees, null)
             verify(!page.setRotation(90))
             first.model = "CORSAIR XENEON EDGE"
             verify(page.checks.ready)

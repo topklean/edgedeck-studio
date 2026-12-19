@@ -27,56 +27,30 @@ Item {
     readonly property var edid: probeTarget ? probeTarget.edid : null
     readonly property var ddc: probeTarget ? probeTarget.ddc : null
     readonly property var modes: display && Array.isArray(display.modes) ? display.modes : []
-    property string simulatedModeId: display && display.currentMode ? display.currentMode : ""
-    property real simulatedScale: display && display.scale != null ? display.scale : 1
-    property bool simulatedVrr: display && display.vrrEnabled === true
-    property var simulatedVcp: ({})
+    property bool realAvailable: false
+    property string writeState: "idle"
+    property var applyReal: null
+    property var decideReal: null
+    property real draftScale: display && display.scale != null ? display.scale : 1
     readonly property var information: Devices.informationRows(edge.target, display, edid, ddc)
-    readonly property var selectedMode: Devices.modeById(modes, simulatedModeId)
-    onProbeTargetChanged: resetSimulation()
-    function resetSimulation() {
-        const native = probeTarget ? (probeTarget.display || probeTarget.niri) : null
-        simulatedModeId = native && native.currentMode ? native.currentMode : ""
-        simulatedScale = native && native.scale !== null ? native.scale : 1
-        simulatedVrr = !!native && native.vrrEnabled === true
-        simulatedVcp = ({})
+    readonly property var selectedMode: Devices.modeById(modes, display && display.currentMode)
+    readonly property var rotationDegrees: Devices.orientation(display && display.transform)
+    readonly property var rotationGeometry: rotationDegrees === null ? null : Devices.rotationGeometry(
+        selectedMode && edge.target ? {capabilities:{width:selectedMode.width,height:selectedMode.height}} : edge.target, rotationDegrees === 270 ? -90 : rotationDegrees)
+    onProbeTargetChanged: draftScale = display && display.scale != null ? display.scale : 1
+    function canWrite(kind, value, code) {
+        return enabled && realAvailable && !probeBusy && !!edge.target && Devices.canApply(probeTarget, kind, value, code)
     }
-    function setMode(id) {
-        if (!enabled || probeBusy || !edge.target || !Devices.modeById(modes, id)) return false
-        simulatedModeId = id
-        return true
+    function write(kind, value, code) {
+        return canWrite(kind, value, code) && !!applyReal && applyReal(kind, value, code)
     }
-    function setScale(value) {
-        if (!enabled || probeBusy || !edge.target || !display || display.scale == null ||
-            !Number.isFinite(value) || value < 0.5 || value > 4) return false
-        simulatedScale = value
-        return true
-    }
-    function setFeature(code, value) {
-        if (!enabled || probeBusy || !edge.target || !ddc) return false
-        const feature = ddc.features.find(f => f.code === code)
-        if (!Devices.validFeatureValue(feature, value)) return false
-        const next = Object.assign({}, simulatedVcp)
-        next[code] = value
-        simulatedVcp = next
-        return true
-    }
-    function featureValue(feature) {
-        return Object.prototype.hasOwnProperty.call(simulatedVcp, feature.code) ? simulatedVcp[feature.code] : feature.current
-    }
+    function setMode(id) { return write("mode", id, "") }
+    function setScale(value) { return write("scale", value, "") }
+    function setFeature(code, value) { return write("vcp", value, code) }
+    function setRotation(degrees) { return write("rotation", degrees, "") }
+    function featureValue(feature) { return feature.current }
     property int scanRevision: 0
     readonly property var scanStats: Devices.scanStats(screens)
-    property int rotationDegrees: 0
-    property string rotationIdentity: ""
-    readonly property string edgeIdentity: edge.target ? JSON.stringify([edge.target.name, edge.target.details.model, edge.target.details.serialNumber]) : ""
-    readonly property var rotationGeometry: Devices.rotationGeometry(
-        selectedMode && edge.target ? {capabilities:{width:selectedMode.width,height:selectedMode.height}} : edge.target, rotationDegrees)
-    onEdgeIdentityChanged: {
-        if (edgeIdentity !== rotationIdentity) {
-            rotationDegrees = 0
-            rotationIdentity = edgeIdentity
-        }
-    }
     readonly property var inventory: Devices.describe(screens, Targets.resolveDeck)
     readonly property var currentDeck: Targets.resolveDeck("primary", configuredOutput, screens)
     readonly property var candidate: Targets.resolveDeck("primary", requestedOutput, screens)
@@ -101,19 +75,11 @@ Item {
         return true
     }
 
-    function setRotation(degrees) {
-        const target = selectedMode && edge.target ? {capabilities:{width:selectedMode.width,height:selectedMode.height}} : edge.target
-        if (!enabled || probeBusy || edge.status !== "resolved" || !Devices.validRotation(degrees)
-                || !Devices.rotationGeometry(target, degrees)) return false
-        rotationDegrees = degrees
-        rotationIdentity = edgeIdentity
-        return true
-    }
-
     Flickable {
         id: viewport
         objectName: "devicesViewport"
         anchors.fill: parent
+        anchors.bottomMargin: confirmation.visible ? confirmation.height : 0
         clip: true
         contentWidth: width
         contentHeight: body.implicitHeight + 24
@@ -155,7 +121,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.minimumHeight: 48
                 font.pixelSize: 17
-                text: page.probeBusy ? "Scan en cours…" : page.probeResult ? "Relancer le scan détaillé" : "Scanner les écrans"
+                text: page.probeBusy ? "Opération en cours…" : page.probeResult ? "Relancer le scan détaillé" : "Scanner les écrans"
                 highlighted: !page.probeBusy && !page.probeResult
                 enabled: !page.probeBusy
                 onClicked: page.requestScan()
@@ -171,7 +137,10 @@ Item {
             Text {
                 objectName: "probeStatus"
                 Layout.fillWidth: true
-                text: page.probeBusy ? "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)"
+                text: page.writeState === "applying" ? "Vérification et application du réglage réel…"
+                      : page.writeState === "restoring" ? "Restauration en cours…"
+                      : page.writeState === "confirming" ? "Confirmation en cours…"
+                      : page.probeBusy ? "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)"
                       : page.probeState === "timeout" ? "Délai dépassé. Relancer le scan."
                       : page.probeState === "error" ? "Lecture matérielle indisponible. Relancer le scan."
                       : page.probeState === "scheduled" ? "Scan automatique imminent…"
@@ -300,7 +269,7 @@ Item {
             }
             Text {
                 Layout.fillWidth: true
-                text: "Simulation uniquement — aucune modification du matériel ou des sorties."
+                text: page.realAvailable ? "Réglages réels — confirmation obligatoire. Les capacités non vérifiées restent en lecture seule." : "Réglages réels indisponibles dans cet environnement."
                 color: page.colors.accentText; font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap
             }
             Design.EdgeSurface {
@@ -314,7 +283,7 @@ Item {
                     spacing: 12
                     Text {
                         Layout.fillWidth: true
-                        text: "Affichage · simulation"
+                        text: "Affichage réel"
                         color: page.colors.text; font.pixelSize: 20; font.bold: true
                     }
                     Text {
@@ -333,33 +302,40 @@ Item {
                                 width: Math.min(implicitWidth, Math.max(0, parent.width)); height: 44
                                 text: Devices.modeLabel(modelData) + (modelData.id === page.display.currentMode ? " · actuel" : modelData.preferred ? " · préféré" : "")
                                 font.pixelSize: 15
-                                highlighted: page.simulatedModeId === modelData.id
-                                enabled: !page.probeBusy && !!page.edge.target
+                                highlighted: page.display.currentMode === modelData.id
+                                enabled: page.canWrite("mode", modelData.id, "")
                                 onClicked: page.setMode(modelData.id)
                             }
                         }
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: "Échelle simulée : " + page.simulatedScale.toFixed(2) + "×"
+                        text: "Échelle actuelle : " + (page.display && page.display.scale != null ? page.display.scale.toFixed(2) : "—") + "× · demandée : " + page.draftScale.toFixed(2) + "×"
                         color: page.colors.text; font.pixelSize: 16
                         visible: !!page.display && page.display.scale != null
                     }
                     Studio.StudioSlider {
                         Layout.fillWidth: true; Layout.minimumHeight: 44
                         visible: !!page.display && page.display.scale != null
-                        enabled: visible && !page.probeBusy && !!page.edge.target
+                        enabled: visible && page.canWrite("scale", page.draftScale, "")
                         from: 0.5; to: 4; stepSize: 0.05
-                        value: page.simulatedScale
-                        onMoved: page.setScale(value)
+                        value: page.draftScale
+                        onMoved: page.draftScale = value
+                    }
+                    Studio.StudioButton {
+                        Layout.minimumHeight: 44; Layout.fillWidth: true
+                        visible: !!page.display && page.display.scale != null
+                        enabled: page.canWrite("scale", page.draftScale, "") && page.draftScale !== page.display.scale
+                        text: "Appliquer l’échelle"
+                        onClicked: page.setScale(page.draftScale)
                     }
                     Studio.StudioButton {
                         Layout.minimumHeight: 44; Layout.fillWidth: true
                         visible: !!page.display && page.display.vrrSupported === true
-                        enabled: !page.probeBusy && !!page.edge.target
-                        text: "VRR simulé : " + (page.simulatedVrr ? "activé" : "désactivé")
-                        highlighted: page.simulatedVrr
-                        onClicked: page.simulatedVrr = !page.simulatedVrr
+                        enabled: page.canWrite("vrr", !page.display.vrrEnabled, "")
+                        text: "VRR réel : " + (page.display && page.display.vrrEnabled ? "activé" : "désactivé")
+                        highlighted: !!page.display && page.display.vrrEnabled === true
+                        onClicked: page.write("vrr", !page.display.vrrEnabled, "")
                     }
                     Text {
                         Layout.fillWidth: true
@@ -377,8 +353,8 @@ Item {
                                 width: Math.max(76, implicitWidth); height: 48
                                 font.pixelSize: 16
                                 text: (modelData > 0 ? "+" : "") + modelData + "°"
-                                highlighted: page.rotationDegrees === modelData
-                                enabled: !page.probeBusy && !!page.rotationGeometry
+                                highlighted: page.rotationDegrees !== null && page.rotationDegrees === ((modelData + 360) % 360)
+                                enabled: page.canWrite("rotation", modelData, "")
                                 onClicked: page.setRotation(modelData)
                             }
                         }
@@ -399,7 +375,7 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 text: "↑"
-                                rotation: page.rotationDegrees
+                                rotation: page.rotationDegrees === null ? 0 : -page.rotationDegrees
                                 color: page.colors.accentText; font.pixelSize: 20; font.bold: true
                             }
                         }
@@ -407,8 +383,8 @@ Item {
                     Text {
                         objectName: "rotationDimensions"
                         Layout.fillWidth: true
-                        text: page.rotationGeometry ? "Format simulé : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height
-                              : "Aperçu indisponible : Edge unique et dimensions connues requis."
+                        text: page.rotationGeometry ? "Format réel : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height
+                              : "Orientation réelle non vérifiée."
                         color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
                     }
                 }
@@ -424,7 +400,7 @@ Item {
                     spacing: 12
                     Text {
                         Layout.fillWidth: true
-                        text: "Réglages matériels · simulation"
+                        text: "Réglages matériels réels"
                         color: page.colors.text; font.pixelSize: 20; font.bold: true; wrapMode: Text.Wrap
                     }
                     Text {
@@ -446,6 +422,7 @@ Item {
                         delegate: ColumnLayout {
                             id: featureRow
                             required property var modelData
+                            property real draft: modelData.kind === "continuous" ? modelData.current : 0
                             Layout.fillWidth: true
                             spacing: 8
                             Rectangle {
@@ -462,18 +439,26 @@ Item {
                                 text: featureRow.modelData.kind
                                       ? "Réel : " + Devices.valueLabel(featureRow.modelData.current)
                                         + (featureRow.modelData.kind === "continuous" ? " / " + featureRow.modelData.maximum : "")
-                                        + (featureRow.modelData.kind === "choice" && !featureRow.modelData.choices.length
-                                           ? " · options non transmises" : "     ·     Simulé : " + Devices.valueLabel(page.featureValue(featureRow.modelData)))
+                                        + (featureRow.modelData.code === "60" ? " · lecture seule (changement d’entrée non réversible)"
+                                           : featureRow.modelData.kind === "choice" && !featureRow.modelData.choices.length ? " · options non transmises" : "")
                                       : "Annoncé · valeur non confirmée" + (featureRow.modelData.choices.length ? " · options : " + featureRow.modelData.choices.join(", ") : "")
                                 color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap; textFormat: Text.PlainText
                             }
                             Studio.StudioSlider {
                                 Layout.fillWidth: true; Layout.minimumHeight: 44
                                 visible: featureRow.modelData.kind === "continuous"
-                                enabled: visible && !page.probeBusy && !!page.edge.target
+                                enabled: visible && page.canWrite("vcp", Math.round(featureRow.draft), featureRow.modelData.code)
                                 from: 0; to: visible ? featureRow.modelData.maximum : 1; stepSize: 1
-                                value: visible ? page.featureValue(featureRow.modelData) : 0
-                                onMoved: page.setFeature(featureRow.modelData.code, Math.round(value))
+                                value: visible ? featureRow.draft : 0
+                                onMoved: featureRow.draft = Math.round(value)
+                            }
+                            Studio.StudioButton {
+                                Layout.fillWidth: true; Layout.minimumHeight: 44
+                                visible: featureRow.modelData.kind === "continuous"
+                                enabled: page.canWrite("vcp", Math.round(featureRow.draft), featureRow.modelData.code)
+                                         && featureRow.draft !== featureRow.modelData.current
+                                text: "Appliquer " + featureRow.draft
+                                onClicked: page.setFeature(featureRow.modelData.code, Math.round(featureRow.draft))
                             }
                             Flow {
                                 Layout.fillWidth: true
@@ -487,7 +472,7 @@ Item {
                                         font.pixelSize: 15
                                         text: "0x" + modelData
                                         highlighted: page.featureValue(featureRow.modelData) === modelData
-                                        enabled: !page.probeBusy && !!page.edge.target
+                                        enabled: page.canWrite("vcp", modelData, featureRow.modelData.code)
                                         onClicked: page.setFeature(featureRow.modelData.code, modelData)
                                     }
                                 }
@@ -499,13 +484,6 @@ Item {
                         visible: !!page.ddc && page.ddc.features.some(f => !f.kind && !f.declared)
                         text: page.ddc ? "Non confirmés : " + page.ddc.features.filter(f => !f.kind && !f.declared).map(f => f.label).join(", ") : ""
                         color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
-                    }
-                    Studio.StudioButton {
-                        Layout.fillWidth: true; Layout.minimumHeight: 48
-                        font.pixelSize: 16
-                        text: "Réinitialiser la simulation"
-                        enabled: !page.probeBusy && !!page.edge.target
-                        onClicked: { page.resetSimulation(); page.setRotation(0) }
                     }
                 }
             }
@@ -654,4 +632,39 @@ Item {
             }
         }
     }
+    Design.EdgeSurface {
+        id: confirmation
+        anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom
+        visible: page.writeState === "confirm" || ["restoring","confirming","applied","rolled_back","rollback_failed","refused","error","unchanged"].includes(page.writeState)
+        height: footer.implicitHeight + 24
+        color: page.colors.panel; border.color: page.colors.focus
+        radius: Tokens.cardRadius
+        ColumnLayout {
+            id: footer
+            anchors.fill: parent; anchors.margins: 12
+            Text {
+                Layout.fillWidth: true
+                color: page.colors.text; font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap
+                text: ({confirm:"Réglage réel vérifié. Confirmer sous 20 s ou retour automatique.",restoring:"Restauration en cours…",confirming:"Confirmation en cours…",applied:"Réglage confirmé.",
+                        rolled_back:"Réglage précédent restauré.",rollback_failed:"Retour non vérifié : contrôler l’écran et les réglages système.",
+                        refused:"Commande refusée : identité ou capacité non confirmée.",error:"Opération interrompue : vérifier l’état réel.",unchanged:"Valeur déjà appliquée."})[page.writeState] || ""
+            }
+            RowLayout {
+                Layout.fillWidth: true
+                visible: page.writeState === "confirm"
+                Studio.StudioButton {
+                    Layout.fillWidth: true; Layout.minimumHeight: 48
+                    text: "Conserver"
+                    highlighted: true
+                    onClicked: if (page.decideReal) page.decideReal(true)
+                }
+                Studio.StudioButton {
+                    Layout.fillWidth: true; Layout.minimumHeight: 48
+                    text: "Annuler"
+                    onClicked: if (page.decideReal) page.decideReal(false)
+                }
+            }
+        }
+    }
+
 }

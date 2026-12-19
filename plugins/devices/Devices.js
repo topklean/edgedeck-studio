@@ -257,3 +257,32 @@ function informationRows(target, display, edid, ddc) {
     add(characteristics, "Profondeur maximale", display && display.maxBpc ? display.maxBpc + " bits/canal" : null)
     return result
 }
+
+// Live controls are explicitly allowlisted; the Python transaction validates
+// the same capability/identity against a fresh snapshot before any mutation.
+function orientation(value) {
+    const key = typeof value === "string" ? value.toLowerCase() : ""
+    const map = {normal:0,"0":0,"90":90,"_90":90,rotate90:90,left:90,"180":180,"_180":180,rotate180:180,inverted:180,
+                 "270":270,"_270":270,rotate270:270,right:270}
+    return Object.prototype.hasOwnProperty.call(map,key) ? map[key] : null
+}
+function canApply(target, kind, value, code) {
+    if (!target || !metadata(target.serial) || !isEdgeModel(target.model)) return false
+    if (kind === "vcp") {
+        const ddc = target.ddc
+        const f = ddc && ddc.serial === target.serial && ddc.features.find(f => f.code === code)
+        return !!f && code !== "60" && ["10","12","13","16","18","1A","6B","87","14"].includes(code)
+            && f.declared === true && validFeatureValue(f,value)
+            && (f.kind !== "choice" || f.choices.includes(f.current))
+    }
+    const display = target.display
+    if (!display || !["Niri","wlr-randr","XRandR","KScreen"].includes(display.backend)) return false
+    if (kind === "rotation") return orientation(display.transform) !== null && validRotation(value)
+    if (kind === "mode") {
+        const old = modeById(display.modes,display.currentMode), next = modeById(display.modes,value)
+        return !!old && !!next && (display.backend !== "KScreen" || [old,next].every(m => /^[A-Za-z0-9_-]{1,64}$/.test(m.nativeId || "")))
+    }
+    if (kind === "scale") return display.backend !== "XRandR" && Number.isFinite(display.scale) && Number.isFinite(value) && value >= 0.5 && value <= 4
+    if (kind === "vrr") return display.backend === "Niri" && display.vrrSupported === true && typeof display.vrrEnabled === "boolean" && typeof value === "boolean"
+    return false
+}
