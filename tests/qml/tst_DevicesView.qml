@@ -138,6 +138,14 @@ Item {
             verify(!page.setRotation(90))
             first.model = "CORSAIR XENEON EDGE"
             verify(page.checks.ready)
+            // The Repeater has just replaced delegates after screen changes.
+            // Wait for the real layout, without reducing the 44 px requirement.
+            for (const name of ["DP-3", "DP-1", "HDMI-A-1"]) {
+                tryVerify(() => {
+                    const action = findChild(page, "choose_" + name)
+                    return !!action && action.height >= 44
+                }, 5000, "Association: hauteur tactile minimale de 44 px pour " + name)
+            }
             const button = findChild(page, "choose_HDMI-A-1")
             verify(!!button)
             verify(button.height >= 44)

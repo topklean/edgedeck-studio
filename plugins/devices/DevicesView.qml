@@ -555,7 +555,9 @@ Item {
                     id: screenCard
                     required property var modelData
                     Layout.fillWidth: true
-                    implicitHeight: entry.implicitHeight + 20
+                    // Preserve the 44 px action plus the two 10 px row margins.
+                    Layout.minimumHeight: 64
+                    implicitHeight: Math.max(64, entry.implicitHeight + 20)
                     color: page.colors.panel
                     border.color: page.requestedOutput === screenCard.modelData.name ? page.colors.focus : page.colors.border
                     radius: Tokens.cardRadius

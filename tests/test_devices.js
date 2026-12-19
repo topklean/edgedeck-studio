@@ -89,6 +89,9 @@ assert.match(entry,/Quickshell\.env\("EDGE_OUTPUT"\) \|\| "DP-3"/);
 assert.match(entry,/Quickshell\.env\("EDGE_STUDIO_OUTPUT"\) \|\| "DP-1"/);
 assert.match(view,/Targets\.resolveDeck/);
 assert.match(view,/Studio\.StudioButton/);
+// The native layout has to reserve the action plus both row margins.
+assert.match(view,/id: screenCard[\s\S]*?Layout.minimumHeight: 64[\s\S]*?implicitHeight: Math.max\(64, entry.implicitHeight \+ 20\)/);
+assert.match(view,/objectName: "choose_" [\s\S]*?Layout.minimumHeight: 44/);
 assert.match(view,/if \(!enabled\) return false/);
 // Execute the actual page intentions against isolated state, including stale targets.
 const actions = view.match(/    function choose\(name\) \{[\s\S]*?\n    \}\n    function resetChoice\(\) \{[\s\S]*?\n    \}/);
