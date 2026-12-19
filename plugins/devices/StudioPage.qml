@@ -1,11 +1,11 @@
 import QtQuick
 import Quickshell
-import "." as Local
+import qs.plugins.devices as DevicePlugin
 
-// Both the shell and the dynamically loaded page use the explicitly registered singleton.
-DevicesView {
+// Use the same named module as the shell, regardless of the Loader URL.
+DevicePlugin.DevicesView {
     id: nativePage
-    readonly property var deviceRuntime: Local.DeviceRuntime
+    readonly property var deviceRuntime: DevicePlugin.DeviceRuntime.instance
     readonly property bool runtimeReady: !!deviceRuntime
         && typeof deviceRuntime.scan === "function" && typeof deviceRuntime.apply === "function"
         && typeof deviceRuntime.decide === "function" && typeof deviceRuntime.cancel === "function"

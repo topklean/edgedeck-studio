@@ -8,6 +8,8 @@ import "../../core/DeckTarget.js" as Targets
 // Shell lifetime, independent of Studio and its deferred tab Loader.
 Singleton {
     id: runtime
+    // Expose the QObject, not the QML singleton type wrapper.
+    readonly property QtObject instance: runtime
     property bool started: false
     property int revision: 0
     readonly property bool lab: !!Quickshell.env("EDGE_LAB")
@@ -72,7 +74,7 @@ Singleton {
     function cancel() { return decide(false) }
     Process {
         id: writer
-        command: ["python3", "-B", decodeURIComponent(String(Qt.resolvedUrl("device_apply.py")).replace(/^file:\/\//, "")), "--request", runtime.requestJson]
+        command: ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_apply.py", "--request", runtime.requestJson]
         stdinEnabled: true
         stdout: SplitParser {
             onRead: line => {

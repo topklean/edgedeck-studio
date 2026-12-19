@@ -1,4 +1,5 @@
 import QtQuick
+import Quickshell
 import Quickshell.Io
 
 // Native boundary: one bounded, read-only snapshot per activation or identity change.
@@ -79,7 +80,7 @@ QtObject {
         }
     }
     readonly property Process worker: Process {
-        command: ["python3", "-B", decodeURIComponent(String(Qt.resolvedUrl("device_probe.py")).replace(/^file:\/\//, "")), "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName]
+        command: ["python3", "-B", Quickshell.shellDir + "/plugins/devices/device_probe.py", "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName]
         stdout: SplitParser {
             onRead: line => {
                 if (!adapter.accepting || !adapter.active || adapter.requestedKey !== adapter.sourceKey) return

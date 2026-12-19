@@ -1,3 +1,4 @@
+module qs.plugins.devices
 singleton DeviceRuntime DeviceRuntime.qml
 DeviceProbe DeviceProbe.qml
 DevicesView DevicesView.qml

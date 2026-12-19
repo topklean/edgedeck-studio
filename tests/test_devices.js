@@ -63,14 +63,17 @@ assert.doesNotMatch(read('studio/StudioWindow.qml')+read('studio/StudioTabHost.q
 const entry = read('plugins/devices/StudioPage.qml'), view = read('plugins/devices/DevicesView.qml');
 const runtime=read('plugins/devices/DeviceRuntime.qml');
 assert.match(runtime,/Quickshell\.screens/);
-assert.match(shell,/DevicePlugin\.DeviceRuntime\.startup\(\)/);
+assert.match(shell,/DevicePlugin\.DeviceRuntime\.instance\.startup\(\)/);
 assert.match(runtime,/pragma Singleton/);
 const qmldir = read('plugins/devices/qmldir');
 assert.match(qmldir,/^singleton DeviceRuntime DeviceRuntime\.qml$/m);
 for (const name of ['StudioPage','DevicesView','DeviceProbe'])
     assert.match(qmldir,new RegExp('^'+name+' '+name+'\\.qml$','m'));
-assert.match(entry,/import "\." as Local/);
-assert.match(entry,/deviceRuntime: Local\.DeviceRuntime/);
+assert.match(qmldir,/^module qs\.plugins\.devices$/m);
+for (const source of [shell, entry, read("devices-runtime-check.qml")])
+    assert.match(source,/^import qs\.plugins\.devices as DevicePlugin$/m);
+assert.match(runtime,/readonly property QtObject instance: runtime/);
+assert.match(entry,/readonly property var deviceRuntime: DevicePlugin\.DeviceRuntime\.instance/);
 assert.match(entry,/screens: runtimeReady \? deviceRuntime\.screens : \[\]/);
 assert.match(entry,/typeof deviceRuntime\.scan === "function"/);
 assert.match(entry,/Quickshell\.env\("EDGE_OUTPUT"\) \|\| "DP-3"/);
