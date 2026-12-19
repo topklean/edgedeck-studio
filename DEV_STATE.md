@@ -1,5 +1,11 @@
 # État de développement
 
+## Devices — correctif de liaison QML (2026-12-19)
+
+- Correctif PR #19, base distante `6a6311bee1ca2d1acd3496665ccd14976765b24d74ffb55a90b081fe0da1368d` (arbre `88ed03d76b38de1854494dc0741e9f39c4055b2501d65d583fb3bfa448fc14cc`), main `672ea6c`, VERSION 0.6.9. Le journal utilisateur révèle que la page M03 chargée dynamiquement voit DeviceRuntime comme type et non comme singleton (scan/cancel absents, bindings undefined). Déclaration explicite locale qmldir et import qualifié ; la vue protège les instantanés/commandes si API indisponible et le VRR si display nul. Aucune modification du shell, des contrats, du probe, de la transaction ou de la persistance.
+- Régression dédiée `python3 scripts/test-devices-runtime.py` : import shell et Loader M03 réel, identité de singleton et API, Lab passif ; non exécutée ici (77, Quickshell absent). Devices Node/15 Python Devices, Core/Studio/Design, test-contracts et test-plugin devices --static PASS (0). Premier gate 1 et deux ciblés 1 : Node ne pouvait créer dans /tmp ; relance avec TMPDIR isolé, ciblés 0 et gate 77 (200 Python, 61 JS, Bash/AST/JSON/149 SVG PASS, Qt6/Quickshell/INI/smoke SKIP). Plugin natif/Lab SKIP 77. Aucun test matériel, aucune dérogation active.
+- Recette : redémarrer entièrement, observer scan initial sans onglet puis ouverture et clic manuel avec état de lecture, sans warnings DeviceRuntime/undefined ; exécuter le test natif sur poste compatible. PR brouillon, pas de fusion ; rollback par revert du correctif ou retour au candidat antérieur, aucune migration. Seules preuves documentaires ajoutées après gate.
+
 ## Devices — démarrage du shell et réglages physiques (2026-12-19)
 
 - Suite ciblée PR #19, base distante `31f645004f7ace21d84d2620e83577c549e35df84c2c16022622139beae0c583` (arbre `73d49e22aa666e781b5b9226b4274d34203b3c41995d76cbc7902456ba28195e`), main `672ea6c`, VERSION 0.6.9. Le mainteneur autorise expressément le scan au démarrage même onglet fermé et les réglages réels. Élargissement minimal au point d'assemblage `shell.qml` : activation du singleton Devices unique dès démarrage, indépendamment de Studio, sans modification du Loader M03 ni du manifeste/store. Scan on-shot et changement d'identité, relance manuelle, Lab passif ; suspendu pendant transaction, relancé après. Aucun polling ni écriture au lancement.

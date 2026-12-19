@@ -1,0 +1,4 @@
+singleton DeviceRuntime DeviceRuntime.qml
+DeviceProbe DeviceProbe.qml
+DevicesView DevicesView.qml
+StudioPage StudioPage.qml

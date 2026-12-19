@@ -19,6 +19,7 @@ Item {
     property var probeResult: null
     property string probeState: "idle"
     property bool probeBusy: false
+    property bool scanAvailable: true
     readonly property var edge: Devices.combinedEdge(screens, Targets.resolveDeck, probeResult)
     readonly property var probeTarget: edge.target && probeResult && probeResult.status === "resolved"
         && probeResult.target && probeResult.target.name === (edge.target.probeName || edge.target.name) ? probeResult.target : null
@@ -70,7 +71,7 @@ Item {
     }
 
     function requestScan() {
-        if (!enabled || probeBusy) return false
+        if (!enabled || !scanAvailable || probeBusy) return false
         scanRevision = scanRevision === 2147483647 ? 0 : scanRevision + 1
         return true
     }
@@ -122,8 +123,8 @@ Item {
                 Layout.minimumHeight: 48
                 font.pixelSize: 17
                 text: page.probeBusy ? "Opération en cours…" : page.probeResult ? "Relancer le scan détaillé" : "Scanner les écrans"
-                highlighted: !page.probeBusy && !page.probeResult
-                enabled: !page.probeBusy
+                highlighted: page.scanAvailable && !page.probeBusy && !page.probeResult
+                enabled: page.scanAvailable && !page.probeBusy
                 onClicked: page.requestScan()
             }
             Text {
@@ -141,6 +142,7 @@ Item {
                       : page.writeState === "restoring" ? "Restauration en cours…"
                       : page.writeState === "confirming" ? "Confirmation en cours…"
                       : page.probeBusy ? "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)"
+                      : page.probeState === "unavailable" ? "Service Devices indisponible. Redémarrer EdgeDeck."
                       : page.probeState === "timeout" ? "Délai dépassé. Relancer le scan."
                       : page.probeState === "error" ? "Lecture matérielle indisponible. Relancer le scan."
                       : page.probeState === "scheduled" ? "Scan automatique imminent…"
@@ -332,7 +334,7 @@ Item {
                     Studio.StudioButton {
                         Layout.minimumHeight: 44; Layout.fillWidth: true
                         visible: !!page.display && page.display.vrrSupported === true
-                        enabled: page.canWrite("vrr", !page.display.vrrEnabled, "")
+                        enabled: !!page.display && page.canWrite("vrr", !page.display.vrrEnabled, "")
                         text: "VRR réel : " + (page.display && page.display.vrrEnabled ? "activé" : "désactivé")
                         highlighted: !!page.display && page.display.vrrEnabled === true
                         onClicked: page.write("vrr", !page.display.vrrEnabled, "")

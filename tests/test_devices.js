@@ -65,7 +65,14 @@ const runtime=read('plugins/devices/DeviceRuntime.qml');
 assert.match(runtime,/Quickshell\.screens/);
 assert.match(shell,/DevicePlugin\.DeviceRuntime\.startup\(\)/);
 assert.match(runtime,/pragma Singleton/);
-assert.match(entry,/screens: DeviceRuntime.screens/);
+const qmldir = read('plugins/devices/qmldir');
+assert.match(qmldir,/^singleton DeviceRuntime DeviceRuntime\.qml$/m);
+for (const name of ['StudioPage','DevicesView','DeviceProbe'])
+    assert.match(qmldir,new RegExp('^'+name+' '+name+'\\.qml$','m'));
+assert.match(entry,/import "\." as Local/);
+assert.match(entry,/deviceRuntime: Local\.DeviceRuntime/);
+assert.match(entry,/screens: runtimeReady \? deviceRuntime\.screens : \[\]/);
+assert.match(entry,/typeof deviceRuntime\.scan === "function"/);
 assert.match(entry,/Quickshell\.env\("EDGE_OUTPUT"\) \|\| "DP-3"/);
 assert.match(entry,/Quickshell\.env\("EDGE_STUDIO_OUTPUT"\) \|\| "DP-1"/);
 assert.match(view,/Targets\.resolveDeck/);
@@ -192,7 +199,7 @@ let reads=0;
 let nativeScreens=[];
 const nativeUi=vm.createContext({available:true,
     Quickshell:{get screens(){reads++;return nativeScreens;}},enabled:true,
-    scanRevision:0,probeBusy:false,requestedOutput:'DP-3',rotationDegrees:-90});
+    scanRevision:0,scanAvailable:true,probeBusy:false,requestedOutput:'DP-3',rotationDegrees:-90});
 vm.runInContext(nativeEntry[0]+'\n'+scanAction[0],nativeUi);
 function refresh() {return nativeUi.readNativeScreens(nativeUi.scanRevision);}
 assert.equal(scanStatus(scanStats(refresh()),identifyEdge(refresh(),resolveDeck)),'Aucun écran détecté par Qt.');
@@ -222,6 +229,10 @@ assert.equal(scanStats(scanned).unavailable,1);
 assert.equal(scanStats(scanned).connected,0);
 assert.match(scanStatus(scanStats(scanned),identifyEdge(scanned,resolveDeck)),/non confirmé/);
 const beforeReads=reads;
+nativeUi.scanAvailable=false;
+assert.equal(nativeUi.requestScan(),false);
+assert.equal(nativeUi.scanRevision,1);
+nativeUi.scanAvailable=true;
 nativeUi.enabled=false;
 assert.equal(nativeUi.requestScan(),false);
 assert.equal(nativeUi.scanRevision,1);
@@ -297,7 +308,7 @@ assert.match(adapter,/if \(!active \|\| busy \|\| suspended\) return false/);
 assert.match(adapter,/requestedKey !== adapter.sourceKey/);
 assert.match(adapter,/onSourceKeyChanged: \{\s*invalidate\(\)\s*scheduleAutomatic\(\)/);
 assert.match(adapter,/onActiveChanged: \{\s*invalidate\(\)\s*if \(active\) scheduleAutomatic\(\)/);
-assert.match(entry,/onScanRevisionChanged: if \(enabled\) DeviceRuntime.scan\(\)/);
+assert.match(entry,/onScanRevisionChanged: if \(enabled && scanAvailable\) deviceRuntime\.scan\(\)/);
 assert.match(runtime,/suspended: runtime.writing/);
 assert.match(runtime,/stdinEnabled: true/);
 assert.match(adapter,/data.request !== adapter.requestToken/);
