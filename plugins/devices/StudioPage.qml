@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import "Devices.js" as Devices
+import "../../core/DeckTarget.js" as Targets
 
 // Native read-only inputs. Neither the host nor the shell is a dependency.
 DevicesView {
@@ -20,6 +21,12 @@ DevicesView {
         id: probe
         active: nativePage.enabled
         sourceKey: Devices.scanKey(nativePage.screens)
+        // The Lab mounts a contribution against fixtures, not the real display.
+        automatic: !Quickshell.env("EDGE_LAB")
+        qtEdgeName: {
+            const qt = Devices.identifyEdge(nativePage.screens, Targets.resolveDeck)
+            return qt.target && /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/.test(qt.target.name) ? qt.target.name : ""
+        }
     }
     configuredOutput: Quickshell.env("EDGE_OUTPUT") || "DP-3"
     configuredStudio: Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1"
@@ -33,7 +40,8 @@ DevicesView {
         for (const screen of Quickshell.screens)
             snapshots.push(screen ? {name: screen.name, width: screen.width, height: screen.height,
                                      model: screen.model, serialNumber: screen.serialNumber,
-                                     scale: screen.devicePixelRatio, density: screen.physicalPixelDensity} : null)
+                                     scale: screen.devicePixelRatio, density: screen.physicalPixelDensity,
+                                     x: screen.x, y: screen.y} : null)
         return snapshots
     }
 }

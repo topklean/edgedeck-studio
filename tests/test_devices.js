@@ -268,7 +268,7 @@ assert.equal(validFeatureValue(colour,'01'),true);
 assert.equal(validFeatureValue(colour,'03'),false);
 assert.equal(validFeatureValue({code:'10'},10),false);
 const simulation = vm.createContext({Devices:{modeById,validFeatureValue},enabled:true,probeBusy:false,edge:recognized,
-    modes:[m],niri:{scale:1},ddc:{features:[bright,colour]},simulatedModeId:'',simulatedScale:1,simulatedVcp:{}});
+    modes:[m],display:{scale:1},ddc:{features:[bright,colour]},simulatedModeId:'',simulatedScale:1,simulatedVcp:{}});
 for (const name of ['setMode','setScale','setFeature']) {
     const fn=view.match(new RegExp('    function '+name+'\\([^)]*\\) \\{[\\s\\S]*?\\n    \\}'));
     assert.ok(fn,name);
@@ -291,8 +291,8 @@ assert.equal(simulation.setScale(2),false);
 const adapter=read('plugins/devices/DeviceProbe.qml');
 assert.match(adapter,/if \(!active \|\| busy\) return false/);
 assert.match(adapter,/requestedKey !== adapter.sourceKey/);
-assert.match(adapter,/onSourceKeyChanged: invalidate\(\)/);
-assert.match(adapter,/onActiveChanged: if \(!active\) invalidate\(\)/);
+assert.match(adapter,/onSourceKeyChanged: \{\s*invalidate\(\)\s*scheduleAutomatic\(\)/);
+assert.match(adapter,/onActiveChanged: \{\s*invalidate\(\)\s*if \(active\) scheduleAutomatic\(\)/);
 assert.match(entry,/onScanRevisionChanged: \{[\s\S]*?if \(scanReady\)[\s\S]*?probe.start\(\)/);
 assert.match(adapter,/data.request !== adapter.requestToken/);
 assert.equal((adapter.match(/: Process \{/g)||[]).length,1);
@@ -304,7 +304,7 @@ console.log('PASS Devices: fusion multi-sources, garde identité, modes et régl
 const {informationRows} = context;
 const qtRows = informationRows(recognized.target, null, null, null);
 assert.equal(qtRows.characteristics.find(r => r.label === 'Dimensions logiques (Qt)').value, '1280 × 360 px');
-assert.ok(qtRows.missing.includes('Mode actuel (Niri)'));
+assert.ok(qtRows.missing.includes('Mode actuel (compositeur)'));
 assert.ok(!qtRows.characteristics.some(r => r.value === 'Inconnu'));
 const nativeMode = {...m,preferred:true};
 const fullRows = informationRows(recognized.target, {
@@ -317,7 +317,7 @@ const fullRows = informationRows(recognized.target, {
 assert.equal(fullRows.identity.find(r => r.label === 'Code produit').value,'12345 (0x3039)');
 assert.equal(fullRows.identity.find(r => r.label === 'N° de série').value,'fixture · Qt');
 assert.equal(fullRows.characteristics.find(r => r.label === 'Mode actuel et préféré').value,'2560 × 720 @ 60.266 Hz');
-assert.equal(fullRows.characteristics.find(r => r.label === 'Position logique').value,'0, 1800');
+assert.equal(fullRows.characteristics.find(r => r.label === 'Position logique').value,'0, 1800 · Niri');
 assert.equal(fullRows.characteristics.find(r => r.label === 'VRR').value,'Non supporté');
 assert.equal(fullRows.characteristics.filter(r => r.label.includes('Échelle')).length,1);
 assert.ok(!fullRows.characteristics.some(r => r.label === 'Mode préféré'));
@@ -327,3 +327,42 @@ assert.equal(ddcRows.identity.find(r => r.label === 'Code produit').value,'123 (
 assert.ok(ddcRows.missing.includes('Taille physique'));
 assert.equal(informationRows(null,null,null,null).identity.length,0);
 console.log('PASS Devices: présentation des valeurs réelles, repli Qt et informations manquantes.');
+
+// The initial/hotplug scan is debounced, stops when hidden, and never polls.
+assert.match(adapter,/Component.onCompleted: \{[\s\S]*?ready = true[\s\S]*?scheduleAutomatic\(\)/);
+assert.match(adapter,/readonly property Timer settle: Timer \{[\s\S]*?repeat: false[\s\S]*?autoPending && !adapter.busy/);
+assert.match(entry,/automatic: !Quickshell.env\("EDGE_LAB"\)/);
+const timer={restarts:0,stops:0,restart(){this.restarts++},stop(){this.stops++}};
+const lifecycle=vm.createContext({active:true,automatic:true,ready:false,autoPending:false,
+    state:'idle',settle:timer,deadline:null,worker:null,accepting:false,result:null,advanceToken(){}});
+for (const name of ['scheduleAutomatic','invalidate']) {
+    const fn=adapter.match(new RegExp('    function '+name+'\\(\\) \\{[\\s\\S]*?\\n    \\}'));
+    assert.ok(fn,name);
+    vm.runInContext(fn[0],lifecycle);
+}
+lifecycle.scheduleAutomatic();
+assert.equal(timer.restarts,0);
+lifecycle.ready=true;
+lifecycle.scheduleAutomatic();
+assert.equal(timer.restarts,1);
+assert.equal(lifecycle.state,'scheduled');
+lifecycle.invalidate();
+assert.equal(lifecycle.autoPending,false);
+assert.equal(timer.stops,1);
+lifecycle.active=false;
+lifecycle.scheduleAutomatic();
+assert.equal(timer.restarts,1);
+lifecycle.active=true;lifecycle.automatic=false;
+lifecycle.scheduleAutomatic();
+assert.equal(timer.restarts,1);
+const portable={...report,target:{...report.target,name:'DP-99',display:{backend:'KScreen',serial:'fixture',modes:[m]},niri:null}};
+const alias=combinedEdge([edge,b],resolveDeck,portable);
+assert.equal(alias.target.name,edge.name);
+assert.equal(alias.target.probeName,'DP-99');
+assert.equal(combinedEdge([{...edge,serialNumber:''},b],resolveDeck,portable).status,'ambiguous');
+assert.equal(combinedEdge([edge,{...b,serialNumber:'fixture'}],resolveDeck,portable).status,'ambiguous');
+const portableRows=informationRows(recognized.target,{backend:'KScreen',modes:[nativeMode],currentMode:nativeMode.id,scale:1},null,null);
+assert.equal(portableRows.characteristics.find(r=>r.label==='Échelle réelle (KScreen)').value,'1×');
+const drmRows=informationRows(recognized.target,null,{drmModes:['2560x720'],year:2011,week:23,version:'1.4',digital:true,validExtensions:0,extensionCount:0},null);
+assert.equal(drmRows.characteristics.find(r=>r.label==='Résolutions DRM (sans fréquence)').value,'2560x720');
+console.log('PASS Devices: scan automatique borné, source portable et correspondance série unique.');

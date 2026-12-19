@@ -156,7 +156,15 @@ def read_edids(root):
         except OSError:
             continue
         if record:
-            rows.append({**record, 'name': match[1], 'connector': path.name})
+            # DRM exposes resolution names even when no compositor query exists.
+            # They carry no verified frequencies, so they are not selectable modes.
+            try:
+                with (path/'modes').open() as f:
+                    resolutions = list(dict.fromkeys(v for v in f.read(16384).splitlines()
+                                                     if re.fullmatch(r'\d{1,5}x\d{1,5}', v)))[:128]
+            except OSError:
+                resolutions = []
+            rows.append({**record, 'name': match[1], 'connector': path.name, 'drmModes': resolutions})
     return rows
 
 
@@ -237,17 +245,194 @@ def parse_vcp(text):
     return values
 
 
-def probe(run=read_command, drm=Path('/sys/class/drm')):
-    niri_state, raw = run(['niri', 'msg', '--json', 'outputs'], 6)
-    niri = []
-    if niri_state == 'ok':
-        try:
-            parsed = json.loads(raw)
-            if not isinstance(parsed, dict):
-                raise ValueError('schema')
-            niri = parse_niri(parsed)
-        except (ValueError, TypeError):
-            niri_state = 'error'
+
+# Compositor adapters are optional snapshots. Only the session's read-only
+# query is attempted; a missing tool never prevents DRM or DDC discovery.
+def hz_to_millihz(value):
+    rate = number(value, 0.001, 10000)
+    return round(rate * 1000) if rate is not None else None
+
+
+def add_mode(row, width, height, rate, current=False, preferred=False):
+    if not all(integer(v, 1, 10000000) is not None for v in (width, height, rate)):
+        return
+    mid = f'{width}x{height}@{rate}'
+    existing = next((m for m in row['modes'] if m['id'] == mid), None)
+    if existing is None and len(row['modes']) < 256:
+        row['modes'].append({'id': mid, 'width': width, 'height': height,
+                             'refreshMilliHz': rate, 'preferred': preferred})
+    elif existing is not None and preferred:
+        existing['preferred'] = True
+    if current and any(m['id'] == mid for m in row['modes']):
+        row['currentMode'] = mid
+
+
+def display_row(name, backend, **fields):
+    return {'name': name, 'backend': backend, 'model': None, 'manufacturer': None,
+            'serial': None, 'physicalMm': None, 'modes': [], 'currentMode': None,
+            'vrrSupported': None, 'vrrEnabled': None, 'maxBpc': None,
+            'logicalSize': None, 'position': None, 'scale': None, 'transform': None, **fields}
+
+
+def coordinates(x, y):
+    return [x, y] if all(integer(v, -2**31, 2**31-1) is not None for v in (x, y)) else None
+
+
+def parse_wlr(text):
+    # Plain output works with versions predating --json.
+    rows, row = [], None
+    for line in text.splitlines():
+        head = re.fullmatch(r'([A-Za-z0-9][A-Za-z0-9_.-]{0,63})(?:\s+"[^"]*")?', line)
+        if head:
+            row = display_row(head[1], 'wlr-randr')
+            rows.append(row)
+        elif row is not None and line[:1].isspace():
+            field = line.strip()
+            for label, key in (('Make:', 'manufacturer'), ('Model:', 'model'), ('Serial:', 'serial'), ('Transform:', 'transform')):
+                if field.startswith(label):
+                    row[key] = clean(field[len(label):])
+            m = re.fullmatch(r'Physical size: (\d+)x(\d+) mm', field)
+            if m:
+                row['physicalMm'] = pair([int(m[1]), int(m[2])])
+            m = re.fullmatch(r'Position: (-?\d+),\s*(-?\d+)', field)
+            if m:
+                row['position'] = coordinates(int(m[1]), int(m[2]))
+            m = re.fullmatch(r'Scale: (\d+(?:\.\d+)?)', field)
+            if m:
+                row['scale'] = number(float(m[1]), 0.1, 16)
+            m = re.fullmatch(r'(\d+)x(\d+) px, (\d+(?:\.\d+)?) Hz(?: \(([^)]*)\))?', field)
+            if m:
+                flags = (m[4] or '').split(', ')
+                add_mode(row, int(m[1]), int(m[2]), hz_to_millihz(float(m[3])), 'current' in flags, 'preferred' in flags)
+            if field in ('Adaptive Sync: enabled', 'Adaptive Sync: disabled'):
+                row['vrrEnabled'] = field.endswith('enabled')
+                # Disabled alone does not prove hardware support.
+                row['vrrSupported'] = True if row['vrrEnabled'] else None
+    return rows
+
+
+def parse_hypr(value):
+    if not isinstance(value, list):
+        raise ValueError('schema')
+    rows = []
+    for item in value[:128]:
+        if not isinstance(item, dict) or not CONNECTOR.fullmatch(clean(item.get('name')) or ''):
+            continue
+        row = display_row(item['name'], 'Hyprland', model=clean(item.get('model')),
+                          manufacturer=clean(item.get('make')), serial=clean(item.get('serial')),
+                          physicalMm=pair([item.get('physicalWidth'), item.get('physicalHeight')]),
+                          position=coordinates(item.get('x'), item.get('y')), scale=number(item.get('scale'), 0.1, 16))
+        transform = integer(item.get('transform'), 0, 7)
+        if transform is not None:
+            row['transform'] = ['normal', '90', '180', '270', 'flipped', 'flipped-90', 'flipped-180', 'flipped-270'][transform]
+        vrr = item.get('vrr')
+        if type(vrr) is bool:
+            row['vrrEnabled'] = vrr
+            row['vrrSupported'] = True if vrr else None
+        available = item.get('availableModes')
+        if isinstance(available, list):
+            for mode in available[:256]:
+                m = re.fullmatch(r'(\d+)x(\d+)@(\d+(?:\.\d+)?)Hz', mode) if isinstance(mode, str) else None
+                if m:
+                    add_mode(row, int(m[1]), int(m[2]), hz_to_millihz(float(m[3])))
+        if item.get('disabled') is not True:
+            # Current refresh often has more decimals than availableModes.
+            # Match only an exact reported timing; retain the current separately otherwise.
+            add_mode(row, item.get('width'), item.get('height'), hz_to_millihz(item.get('refreshRate')), current=True)
+        rows.append(row)
+    return rows
+
+
+def parse_kscreen(value):
+    if not isinstance(value, dict) or not isinstance(value.get('outputs'), list):
+        raise ValueError('schema')
+    rows = []
+    for item in value['outputs'][:128]:
+        if not isinstance(item, dict) or item.get('connected') is not True or not CONNECTOR.fullmatch(clean(item.get('name')) or ''):
+            continue
+        pos = item.get('pos') if isinstance(item.get('pos'), dict) else {}
+        mm = item.get('sizeMM') if isinstance(item.get('sizeMM'), dict) else {}
+        row = display_row(item['name'], 'KScreen', physicalMm=pair([mm.get('width'), mm.get('height')]),
+                          position=coordinates(pos.get('x'), pos.get('y')), scale=number(item.get('scale'), 0.1, 16))
+        rotation = integer(item.get('rotation'), 1, 8)
+        row['transform'] = {1:'normal', 2:'left', 4:'inverted', 8:'right'}.get(rotation)
+        modes = item.get('modes') if isinstance(item.get('modes'), list) else []
+        preferred = item.get('preferredModes') if isinstance(item.get('preferredModes'), list) else []
+        for mode in modes[:256]:
+            if not isinstance(mode, dict) or not isinstance(mode.get('size'), dict):
+                continue
+            mid = mode.get('id')
+            add_mode(row, mode['size'].get('width'), mode['size'].get('height'), hz_to_millihz(mode.get('refreshRate')),
+                     current=item.get('enabled') is not False and mid is not None and mid == item.get('currentModeId'),
+                     preferred=mid is not None and mid in preferred)
+        rows.append(row)
+    return rows
+
+
+def parse_xrandr(text):
+    rows, row = [], None
+    for line in text.splitlines():
+        if line and not line[0].isspace():
+            row = None
+            m = re.match(r'^([A-Za-z0-9][A-Za-z0-9_.-]{0,63}) connected\b(.*)$', line)
+            if not m:
+                continue
+            row = display_row(m[1], 'XRandR')
+            rows.append(row)
+            active = re.search(r'\b(\d+)x(\d+)([+-]\d+)([+-]\d+)(?:\s+(normal|left|right|inverted))?', m[2])
+            if active:
+                row['position'] = coordinates(int(active[3]), int(active[4]))
+                row['logicalSize'] = pair([int(active[1]), int(active[2])])
+                row['transform'] = active[5] or 'normal'
+            mm = re.search(r'\b(\d+)mm x (\d+)mm\b', m[2])
+            if mm:
+                row['physicalMm'] = pair([int(mm[1]), int(mm[2])])
+        elif row is not None:
+            m = re.fullmatch(r'\s+(\d+)x(\d+)\s+(.+)', line)
+            if m:
+                for rate in m[3].split():
+                    token = re.fullmatch(r'(\d+(?:\.\d+)?)([+*]*)', rate)
+                    if token:
+                        add_mode(row, int(m[1]), int(m[2]), hz_to_millihz(float(token[1])), '*' in token[2], '+' in token[2])
+    return rows
+
+
+def read_display(run, env):
+    desktop = (env.get('XDG_CURRENT_DESKTOP', '') + ':' + env.get('XDG_SESSION_DESKTOP', '')).lower()
+    session = env.get('XDG_SESSION_TYPE', '').lower()
+    if session == 'x11':
+        backend, cmd, parser, structured = 'XRandR', ['xrandr', '--query'], parse_xrandr, False
+    elif env.get('NIRI_SOCKET') or 'niri' in desktop:
+        backend, cmd, parser, structured = 'Niri', ['niri', 'msg', '--json', 'outputs'], parse_niri, True
+    elif env.get('HYPRLAND_INSTANCE_SIGNATURE') or 'hyprland' in desktop:
+        backend, cmd, parser, structured = 'Hyprland', ['hyprctl', '-j', 'monitors'], parse_hypr, True
+    elif 'kde' in desktop or 'plasma' in desktop:
+        backend, cmd, parser, structured = 'KScreen', ['kscreen-doctor', '-j'], parse_kscreen, True
+    elif 'gnome' in desktop:
+        return None, 'unsupported', []
+    elif env.get('WAYLAND_DISPLAY') or session == 'wayland':
+        backend, cmd, parser, structured = 'wlr-randr', ['wlr-randr'], parse_wlr, False
+    elif env.get('DISPLAY'):
+        backend, cmd, parser, structured = 'XRandR', ['xrandr', '--query'], parse_xrandr, False
+    else:
+        return None, 'unsupported', []
+    status, raw = run(cmd, 6)
+    if status != 'ok':
+        return backend, status, []
+    try:
+        data = json.loads(raw) if structured else raw
+        if backend == 'Niri' and not isinstance(data, dict):
+            raise ValueError('schema')
+        rows = parser(data)
+        for row in rows:
+            row['backend'] = backend
+        return backend, 'ok' if rows else 'missing', rows
+    except (ValueError, TypeError, OverflowError):
+        return backend, 'error', []
+
+
+def probe(run=read_command, drm=Path('/sys/class/drm'), env=None, qt_edge=None):
+    backend, display_state, displays = read_display(run, os.environ if env is None else env)
     edids = read_edids(drm)
     edid_state = 'ok' if edids else 'unavailable'
     ddc_state, raw = run(['ddcutil', 'detect'], 12)
@@ -255,23 +440,27 @@ def probe(run=read_command, drm=Path('/sys/class/drm')):
     if ddcs and ddc_state == 'error':
         ddc_state = 'partial'
     # More than one product, duplicate connectors or conflicting serials: never guess.
-    sources = {'niri': niri_state, 'edid': edid_state, 'ddc': ddc_state}
-    groups = [niri, edids, ddcs]
+    sources = {'display': display_state, 'niri': display_state if backend == 'Niri' else 'unsupported', 'edid': edid_state, 'ddc': ddc_state}
+    groups = [displays, edids, ddcs]
     names = {r['name'] for group in groups for r in group if model_matches(r.get('model'))}
+    # Qt has already recognized the product uniquely. This can enrich a Qt
+    # connector with KScreen/XRandR modes even without EDID or DDC metadata.
+    if not names and qt_edge and any(r['name'] == qt_edge for r in displays):
+        names = {qt_edge}
     if len(names) != 1:
         if not names:
             sources = {key: 'missing' if status == 'ok' else status for key, status in sources.items()}
-        return {'schema': 1, 'status': 'ambiguous' if names else 'missing', 'target': None, 'sources': sources}
+        return {'schema': 1, 'status': 'ambiguous' if names else 'missing', 'target': None, 'sources': sources, 'displayBackend': backend}
     name = next(iter(names))
     matches = [[r for r in group if r['name'] == name] for group in groups]
     if any(len(group) > 1 for group in matches):
-        return {'schema': 1, 'status': 'ambiguous', 'target': None, 'sources': sources}
+        return {'schema': 1, 'status': 'ambiguous', 'target': None, 'sources': sources, 'displayBackend': backend}
     native, edid, ddc = [group[0] if group else None for group in matches]
     records = [r for r in (native, edid, ddc) if r]
     serials = {r['serial'] for r in records if r.get('serial')}
     if len(serials) > 1 or any(r.get('model') and not model_matches(r['model']) for r in records) or (edid and ddc and edid['connector'] != ddc['connector']):
-        return {'schema': 1, 'status': 'ambiguous', 'target': None, 'sources': sources}
-    for key, record in zip(('niri', 'edid', 'ddc'), (native, edid, ddc)):
+        return {'schema': 1, 'status': 'ambiguous', 'target': None, 'sources': sources, 'displayBackend': backend}
+    for key, record in zip(('display', 'edid', 'ddc'), (native, edid, ddc)):
         if not record and sources[key] == 'ok':
             sources[key] = 'missing'
     if ddc and model_matches(ddc.get('model')):
@@ -295,9 +484,11 @@ def probe(run=read_command, drm=Path('/sys/class/drm')):
     elif ddc:
         ddc = None
         sources['ddc'] = 'mismatch'
-    return {'schema': 1, 'status': 'resolved', 'sources': sources,
-            'target': {'name': name, 'model': next(r['model'] for r in records if model_matches(r.get('model'))),
-                       'serial': next(iter(serials), None), 'niri': native, 'edid': edid, 'ddc': ddc}}
+    if backend == 'Niri':
+        sources['niri'] = sources['display']
+    return {'schema': 1, 'status': 'resolved', 'sources': sources, 'displayBackend': backend,
+            'target': {'name': name, 'model': next((r['model'] for r in records if model_matches(r.get('model'))), 'XENEON EDGE'),
+                       'serial': next(iter(serials), None), 'display': native, 'niri': native if backend == 'Niri' else None, 'edid': edid, 'ddc': ddc}}
 
 
 def terminate(_signum, _frame):
@@ -309,7 +500,10 @@ if __name__ == '__main__':
     signal.signal(signal.SIGTERM, terminate)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--request', type=int, default=0)
+    parser.add_argument('--qt-edge', default='')
     args = parser.parse_args()
     if not 0 <= args.request <= 2**31-1:
         parser.error('invalid request')
-    print(json.dumps({**probe(), 'request': args.request}, ensure_ascii=True, allow_nan=False, separators=(',', ':')))
+    if args.qt_edge and not CONNECTOR.fullmatch(args.qt_edge):
+        parser.error('invalid Qt connector')
+    print(json.dumps({**probe(qt_edge=args.qt_edge), 'request': args.request}, ensure_ascii=True, allow_nan=False, separators=(',', ':')))

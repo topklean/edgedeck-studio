@@ -1,11 +1,15 @@
 import QtQuick
 import Quickshell.Io
 
-// Native boundary: one explicit, bounded, read-only snapshot; never a collector loop.
+// Native boundary: one bounded, read-only snapshot per activation or identity change.
 QtObject {
     id: adapter
     required property bool active
     required property string sourceKey
+    required property string qtEdgeName
+    property bool automatic: false
+    property bool ready: false
+    property bool autoPending: false
     property var result: null
     property string state: "idle"
     property string requestedKey: ""
@@ -15,6 +19,8 @@ QtObject {
     readonly property bool busy: (!!worker && worker.running) || state === "loading"
 
     function invalidate() {
+        autoPending = false
+        if (settle) settle.stop()
         accepting = false
         advanceToken()
         result = null
@@ -22,8 +28,16 @@ QtObject {
         if (deadline) deadline.stop()
         if (worker && worker.running) worker.running = false
     }
+    function scheduleAutomatic() {
+        if (!ready || !automatic || !active) return
+        autoPending = true
+        state = "scheduled"
+        settle.restart()
+    }
     function start() {
         if (!active || busy) return false
+        autoPending = false
+        settle.stop()
         requestedKey = sourceKey
         advanceToken()
         accepting = true
@@ -32,8 +46,25 @@ QtObject {
         deadline.restart()
         return true
     }
-    onActiveChanged: if (!active) invalidate()
-    onSourceKeyChanged: invalidate()
+    onActiveChanged: {
+        invalidate()
+        if (active) scheduleAutomatic()
+    }
+    onSourceKeyChanged: {
+        invalidate()
+        scheduleAutomatic()
+    }
+    Component.onCompleted: {
+        ready = true
+        scheduleAutomatic()
+    }
+
+    // One-shot debounce for initial activation and hotplug; never polling.
+    readonly property Timer settle: Timer {
+        interval: 180
+        repeat: false
+        onTriggered: if (adapter.autoPending && !adapter.busy) adapter.start()
+    }
 
     readonly property Timer deadline: Timer {
         interval: 55000
@@ -46,7 +77,7 @@ QtObject {
         }
     }
     readonly property Process worker: Process {
-        command: ["python3", "-B", decodeURIComponent(String(Qt.resolvedUrl("device_probe.py")).replace(/^file:\/\//, "")), "--request", String(adapter.requestToken)]
+        command: ["python3", "-B", decodeURIComponent(String(Qt.resolvedUrl("device_probe.py")).replace(/^file:\/\//, "")), "--request", String(adapter.requestToken), "--qt-edge", adapter.qtEdgeName]
         stdout: SplitParser {
             onRead: line => {
                 if (!adapter.accepting || !adapter.active || adapter.requestedKey !== adapter.sourceKey) return
@@ -71,6 +102,7 @@ QtObject {
             adapter.deadline.stop()
             const token = adapter.requestToken
             Qt.callLater(() => {
+                if (adapter.autoPending && adapter.active && !adapter.busy) adapter.settle.restart()
                 if (token === adapter.requestToken && adapter.accepting && !adapter.worker.running && adapter.active && adapter.requestedKey === adapter.sourceKey) {
                     adapter.accepting = false
                     adapter.result = null

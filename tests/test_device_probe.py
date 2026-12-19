@@ -85,7 +85,7 @@ class ProbeTests(unittest.TestCase):
 
     def test_exact_three_source_merge_and_settings(self):
         attach(self.root)
-        result = P.probe(self.run_command, self.root)
+        result = P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})
         self.assertEqual(result['status'], 'resolved')
         t = result['target']
         self.assertEqual(t['name'], 'DP-3')
@@ -110,34 +110,34 @@ class ProbeTests(unittest.TestCase):
 
     def test_conflict_blocks_ddc_reads(self):
         attach(self.root, raw=edid(serial='CONFLICT'))
-        result = P.probe(self.run_command, self.root)
+        result = P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})
         self.assertEqual(result['status'], 'ambiguous')
         self.assertIsNone(result['target'])
         self.assertEqual(len(self.calls), 2)
 
     def test_two_distinct_edges_and_duplicate_drm(self):
         self.niri = ('ok', json.dumps({'DP-3': native(), 'DP-7': native('DP-7')}))
-        self.assertEqual(P.probe(self.run_command, self.root)['status'], 'ambiguous')
+        self.assertEqual(P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})['status'], 'ambiguous')
         self.niri = ('ok', json.dumps({'DP-3': native()}))
         attach(self.root)
         attach(self.root, 'card2-DP-3')
-        self.assertEqual(P.probe(self.run_command, self.root)['status'], 'ambiguous')
+        self.assertEqual(P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})['status'], 'ambiguous')
 
     def test_partial_and_fallbacks(self):
         self.detect = ('unavailable', '')
-        result = P.probe(self.run_command, self.root)
+        result = P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})
         self.assertEqual(result['status'], 'resolved')
         self.assertIsNone(result['target']['ddc'])
         self.assertEqual(result['sources']['ddc'], 'unavailable')
         self.niri = ('timeout', '')
         attach(self.root)
-        result = P.probe(self.run_command, self.root)
+        result = P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})
         self.assertEqual(result['target']['serial'], SERIAL)
         self.assertIsNone(result['target']['niri'])
         self.assertEqual(result['sources']['niri'], 'timeout')
         self.detect = ('ok', detected())
         self.caps = ('error', '')
-        result = P.probe(self.run_command, self.root)
+        result = P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})
         self.assertEqual(result['sources']['ddc'], 'partial')
         self.assertEqual(next(f for f in result['target']['ddc']['features'] if f['code']=='10')['current'], 50)
 
@@ -145,7 +145,7 @@ class ProbeTests(unittest.TestCase):
         self.niri = ('ok', 'bad json')
         self.detect = ('ok', detected('DP-1', 5, 'OTHER', 'Other'))
         attach(self.root, raw=b'not an EDID')
-        self.assertEqual(P.probe(self.run_command, self.root)['status'], 'missing')
+        self.assertEqual(P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})['status'], 'missing')
         self.assertIsNone(P.parse_edid(edid()[:-1]+b'\x00'))
         self.assertEqual(P.parse_vcp('VCP 10 C 999 100\nVCP 12 C 0 0\nVCP FF C 4 5'), {})
         self.assertEqual(P.parse_capabilities('vcp(10 14(01 05) 60(0f 11))')['14'], ['01','05'])
@@ -154,9 +154,101 @@ class ProbeTests(unittest.TestCase):
         malformed['current_mode'] = 1
         self.assertEqual(P.parse_niri({'DP-3': malformed})[0]['currentMode'], '2560x720@60266')
 
+    def test_portable_display_adapters(self):
+        attach(self.root)
+        wlr = """DP-3 "Fixture"
+  Make: Fixture manufacturer
+  Model: XENEON EDGE
+  Serial: FIXTURE-EDGE
+  Physical size: 360x110 mm
+  Enabled: yes
+  Modes:
+    2560x720 px, 60.266000 Hz (preferred, current)
+    1920x1080 px, 59.939000 Hz
+  Position: 0,1800
+  Transform: normal
+  Scale: 1.000000
+  Adaptive Sync: disabled
+"""
+        hypr = json.dumps([{"name":"DP-3","model":"XENEON EDGE","serial":SERIAL,
+                            "make":"Fixture","physicalWidth":360,"physicalHeight":110,
+                            "width":2560,"height":720,"refreshRate":60.266,"x":0,"y":1800,
+                            "scale":1,"transform":0,"vrr":False,
+                            "availableModes":["2560x720@60.27Hz","1920x1080@59.94Hz"]}])
+        kde = json.dumps({"outputs":[{"name":"DP-3","connected":True,"enabled":True,
+                             "currentModeId":"1","preferredModes":["1"],"scale":1,
+                             "rotation":1,"pos":{"x":0,"y":1800},"sizeMM":{"width":360,"height":110},
+                             "modes":[{"id":"1","size":{"width":2560,"height":720},"refreshRate":60.266}]}]})
+        xrandr = """Screen 0: minimum 8 x 8, current 2560 x 2520, maximum 32767 x 32767
+DP-3 connected 2560x720+0+1800 (normal left inverted right x axis y axis) 360mm x 110mm
+   2560x720     60.27*+
+   1920x1080    59.94
+DP-1 disconnected (normal left inverted right x axis y axis)
+"""
+        for env, cmd, raw, backend, rate in [
+            ({"WAYLAND_DISPLAY":"fixture","XDG_CURRENT_DESKTOP":"sway"}, ["wlr-randr"], wlr, "wlr-randr", 60266),
+            ({"HYPRLAND_INSTANCE_SIGNATURE":"fixture"}, ["hyprctl","-j","monitors"], hypr, "Hyprland", 60266),
+            ({"XDG_SESSION_TYPE":"wayland","XDG_CURRENT_DESKTOP":"KDE"}, ["kscreen-doctor","-j"], kde, "KScreen", 60266),
+            ({"XDG_SESSION_TYPE":"x11","DISPLAY":":0"}, ["xrandr","--query"], xrandr, "XRandR", 60270),
+        ]:
+            with self.subTest(backend=backend):
+                self.calls.clear()
+                def run(args, timeout):
+                    if args == cmd:
+                        self.calls.append(args)
+                        self.assertEqual(timeout, 6)
+                        return 'ok', raw
+                    return self.run_command(args, timeout)
+                result = P.probe(run, self.root, env=env)
+                self.assertEqual(result['status'], 'resolved')
+                self.assertEqual(result['displayBackend'], backend)
+                self.assertEqual(result['sources']['display'], 'ok')
+                self.assertIsNone(result['target']['niri'])
+                display = result['target']['display']
+                self.assertEqual(display['backend'], backend)
+                self.assertEqual(display['currentMode'], f'2560x720@{rate}')
+                self.assertEqual(display['position'], [0,1800])
+                self.assertEqual(result['target']['serial'], SERIAL)
+                self.assertEqual(len(self.calls), 4)
+                self.assertFalse(any(c[0] == 'niri' for c in self.calls))
+
+    def test_no_compositor_and_qt_hint(self):
+        attach(self.root)
+        (self.root/'card1-DP-3'/'modes').write_text('2560x720\n1920x1080\n2560x720\n')
+        result = P.probe(self.run_command, self.root, env={"XDG_CURRENT_DESKTOP":"GNOME","WAYLAND_DISPLAY":"fixture"})
+        self.assertEqual(result['status'], 'resolved')
+        self.assertEqual(result['sources']['display'], 'unsupported')
+        self.assertIsNone(result['target']['display'])
+        self.assertEqual(result['target']['edid']['drmModes'], ['2560x720','1920x1080'])
+        self.assertFalse(any(c[0] == 'niri' for c in self.calls))
+        self.calls.clear()
+        # Qt can identify an output when neither DRM EDID nor DDC is available.
+        def run(args, timeout):
+            if args == ['xrandr','--query']:
+                return 'ok', 'DP-7 connected 2560x720+0+0\n   2560x720  60.27*+\n'
+            self.assertEqual(args, ['ddcutil','detect'])
+            return 'unavailable',''
+        with tempfile.TemporaryDirectory() as empty:
+            result = P.probe(run, Path(empty), env={"XDG_SESSION_TYPE":"x11"}, qt_edge='DP-7')
+            self.assertEqual(result['target']['display']['currentMode'], '2560x720@60270')
+            self.assertEqual(result['target']['model'], 'XENEON EDGE')
+            self.assertEqual(P.probe(run, Path(empty), env={"XDG_SESSION_TYPE":"x11"})['status'], 'missing')
+
+    def test_optional_tool_failure_still_reads_edid_and_ddc(self):
+        attach(self.root)
+        def run(args, timeout):
+            if args == ['wlr-randr']:
+                return 'unavailable',''
+            return self.run_command(args, timeout)
+        result = P.probe(run, self.root, env={"WAYLAND_DISPLAY":"fixture"})
+        self.assertEqual(result['status'], 'resolved')
+        self.assertEqual(result['sources']['display'], 'unavailable')
+        self.assertEqual(result['target']['ddc']['bus'], 8)
+        self.assertIsNone(result['target']['display'])
+
     def test_ddc_detect_fallback_without_native_or_edid(self):
         self.niri = ('unavailable', '')
-        result = P.probe(self.run_command, self.root)
+        result = P.probe(self.run_command, self.root, env={"NIRI_SOCKET": "fixture"})
         self.assertEqual(result['status'], 'resolved')
         self.assertEqual(result['target']['serial'], SERIAL)
         self.assertIsNone(result['target']['edid'])

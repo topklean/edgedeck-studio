@@ -70,6 +70,26 @@ Item {
             page.resetSimulation()
             page.setRotation(0)
         }
+        function test_portable_display() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            page.screens = [first, scene.second, scene.third]
+            page.probeResult = {schema:1,status:"resolved",displayBackend:"KScreen",
+                sources:{display:"ok",edid:"partial",ddc:"unavailable"},target:{
+                    name:"DP-3",model:"XENEON EDGE",serial:"fixture",niri:null,edid:null,ddc:null,
+                    display:{backend:"KScreen",physicalMm:[360,110],scale:1.25,transform:"normal",currentMode:"mode",
+                        vrrSupported:null,vrrEnabled:null,position:[0,0],maxBpc:null,modes:[
+                            {id:"mode",width:2560,height:720,refreshMilliHz:60266,preferred:true}]}}}
+            tryVerify(() => !!findChild(page, "value_Échelle réelle (KScreen)"))
+            compare(findChild(page, "value_Échelle réelle (KScreen)").text, "1.25×")
+            verify(findChild(page, "probeStatus").text.includes("KScreen"))
+            verify(page.setScale(1.5))
+            compare(page.display.scale,1.25)
+            page.probeResult = null
+            page.probeState = "scheduled"
+            verify(findChild(page, "probeStatus").text.includes("automatique"))
+            page.probeState = "idle"
+        }
         function test_association_and_loss() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             compare(page.currentDeck.status, "resolved")

@@ -86,6 +86,7 @@ function screenDetails(screen) {
         serialSource: metadata(screen.serialNumber) ? "Qt" : null,
         scale: positiveNumber(screen.scale),
         density: positiveNumber(screen.density),
+        position: Number.isInteger(screen.x) && Number.isInteger(screen.y) ? [screen.x, screen.y] : null,
         isEdge: isEdgeModel(screen.model)
     }
 }
@@ -140,7 +141,7 @@ function rotationGeometry(target, degrees) {
                                     : {width: longSide, height: shortSide}
 }
 
-// Probe data enriches only an exact, uniquely resolved native connector.
+// Prefer an exact unique connector; on differing naming schemes only a verified unique model and serial may bridge it.
 function scanKey(screens) {
     return JSON.stringify((Array.isArray(screens) ? screens : []).map(s => s ? [s.name, metadata(s.model), metadata(s.serialNumber)] : null))
 }
@@ -150,10 +151,15 @@ function combinedEdge(screens, resolveDeck, probe) {
     if (!probe || probe.schema !== 1 || probe.status === "missing") return qt
     if (probe.status !== "resolved" || !probe.target) return {status: "ambiguous", target: null}
     const native = probe.target
-    const deck = resolveDeck("primary", native.name, screens)
-    const screen = screens.find(s => s && s.name === native.name)
+    let name = native.name
+    if (!screens.some(s => s && s.name === name) && qt.target && metadata(native.serial)
+            && qt.target.details.serialNumber === metadata(native.serial)
+            && screens.filter(s => s && metadata(s.serialNumber) === metadata(native.serial)).length === 1)
+        name = qt.target.name
+    const deck = resolveDeck("primary", name, screens)
+    const screen = screens.find(s => s && s.name === name)
     if (!deck || deck.status !== "resolved" || !isEdgeModel(native.model) || qt.status === "ambiguous"
-            || (qt.target && qt.target.name !== native.name)
+            || (qt.target && qt.target.name !== name)
             || (metadata(screen.model) && !isEdgeModel(screen.model))
             || (metadata(screen.serialNumber) && metadata(native.serial) && metadata(screen.serialNumber) !== metadata(native.serial)))
         return {status: "ambiguous", target: null}
@@ -161,17 +167,18 @@ function combinedEdge(screens, resolveDeck, probe) {
     details.model = details.model || native.model
     if (!details.serialNumber && metadata(native.serial)) {
         details.serialNumber = native.serial
-        details.serialSource = native.niri && native.niri.serial === native.serial ? "Niri"
+        const display = native.display || native.niri
+        details.serialSource = display && display.serial === native.serial ? (display.backend || "Niri")
             : native.edid && native.edid.serial === native.serial ? "EDID" : native.ddc && native.ddc.serial === native.serial ? "DDC/CI" : "scan"
     }
     details.isEdge = true
-    return {status: "resolved", target: {name: native.name, details: details,
+    return {status: "resolved", target: {name: name, probeName: native.name, details: details,
                                           capabilities: deck.target.capabilities}}
 }
 
 function sourceLabel(status) {
     return ({ok:"Disponible", partial:"Partiel", unavailable:"Indisponible", missing:"Non trouvé",
-             timeout:"Délai dépassé", error:"Erreur", mismatch:"Identité différente"})[status] || "Non interrogé"
+             timeout:"Délai dépassé", error:"Erreur", mismatch:"Identité différente", unsupported:"Non disponible pour cette session"})[status] || "Non interrogé"
 }
 
 function valueLabel(value) {
@@ -202,11 +209,12 @@ function validFeatureValue(feature, value) {
 
 // Present actual values once, with their origin where it affects interpretation.
 // Unknown details are grouped after a scan instead of filling the page with placeholders.
-function informationRows(target, niri, edid, ddc) {
+function informationRows(target, display, edid, ddc) {
     const identity = [], characteristics = [], missing = []
     const result = {identity, characteristics, missing}
     if (!target) return result
     const details = target.details, caps = target.capabilities
+    const backend = display ? (display.backend || "Niri") : "compositeur"
     const add = (rows, label, value, important) => {
         if (value !== null && value !== undefined && value !== "") rows.push({label, value: String(value)})
         else if (important) missing.push(label)
@@ -214,7 +222,7 @@ function informationRows(target, niri, edid, ddc) {
     const pair = (v, suffix) => Array.isArray(v) && v.length === 2 ? v.join(" × ") + suffix : null
     const hex = v => Number.isInteger(v) ? v + " (0x" + v.toString(16).toUpperCase() + ")" : null
     const first = (...values) => values.find(v => v !== null && v !== undefined && v !== "")
-    add(identity, "Fabricant déclaré", first(niri && niri.manufacturer, ddc && ddc.manufacturer), true)
+    add(identity, "Fabricant déclaré", first(display && display.manufacturer, ddc && ddc.manufacturer), true)
     add(identity, "N° de série" , details.serialNumber ? details.serialNumber + (details.serialSource ? " · " + details.serialSource : "") : null, true)
     add(identity, "ID fabricant EDID", edid && edid.manufacturerId)
     add(identity, "Code produit", hex(first(edid && edid.productCode, ddc && ddc.productCode)), true)
@@ -230,20 +238,22 @@ function informationRows(target, niri, edid, ddc) {
         add(identity, "Connecteur DRM", ddc.connector)
         add(identity, "Version MCCS/VCP", ddc.vcpVersion)
     }
-    const current = niri && modeById(niri.modes, niri.currentMode)
-    const preferred = (niri && niri.modes.find(m => m.preferred)) || (edid && edid.preferredTiming)
+    const current = display && modeById(display.modes, display.currentMode)
+    const preferred = (display && display.modes.find(m => m.preferred)) || (edid && edid.preferredTiming)
     const sameMode = current && preferred && modeLabel(current) === modeLabel(preferred)
-    add(characteristics, sameMode ? "Mode actuel et préféré" : "Mode actuel (Niri)", current ? modeLabel(current) : null, true)
+    add(characteristics, sameMode ? "Mode actuel et préféré" : "Mode actuel (" + backend + ")", current ? modeLabel(current) : null, true)
     if (!sameMode) add(characteristics, "Mode préféré", preferred ? modeLabel(preferred) : null, true)
-    add(characteristics, "Taille physique", pair(niri && niri.physicalMm, " mm") || pair(edid && edid.physicalMm, " mm"), true)
-    add(characteristics, niri && niri.logicalSize ? "Taille logique (Niri)" : "Dimensions logiques (Qt)",
-        pair(niri && niri.logicalSize, " px") || (caps.width && caps.height ? caps.width + " × " + caps.height + " px" : null), true)
-    const scale = first(niri && niri.scale, details.scale)
-    add(characteristics, niri && niri.scale != null ? "Échelle réelle (Niri)" : "Échelle (Qt)", scale != null ? metric(scale, "×") : null, true)
-    add(characteristics, "Position logique", niri && Array.isArray(niri.position) ? niri.position.join(", ") : null, true)
-    add(characteristics, "Orientation réelle", niri && niri.transform, true)
+    add(characteristics, "Taille physique", pair(display && display.physicalMm, " mm") || pair(edid && edid.physicalMm, " mm"), true)
+    add(characteristics, display && display.logicalSize ? "Taille logique (" + backend + ")" : "Dimensions logiques (Qt)",
+        pair(display && display.logicalSize, " px") || (caps.width && caps.height ? caps.width + " × " + caps.height + " px" : null), true)
+    const scale = first(display && display.scale, details.scale)
+    add(characteristics, display && display.scale != null ? "Échelle réelle (" + backend + ")" : "Échelle (Qt)", scale != null ? metric(scale, "×") : null, true)
+    add(characteristics, "Position logique", display && Array.isArray(display.position) ? display.position.join(", ") + " · " + backend : Array.isArray(details.position) ? details.position.join(", ") + " · Qt" : null, true)
+    add(characteristics, "Orientation réelle", display && display.transform, true)
     add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
-    add(characteristics, "VRR", niri && niri.vrrSupported != null ? (niri.vrrSupported ? (niri.vrrEnabled === true ? "Activé" : niri.vrrEnabled === false ? "Supporté · désactivé" : "Supporté") : "Non supporté") : null, true)
-    add(characteristics, "Profondeur maximale", niri && niri.maxBpc ? niri.maxBpc + " bits/canal" : null)
+    add(characteristics, "VRR", display && display.vrrSupported != null ? (display.vrrSupported ? (display.vrrEnabled === true ? "Activé" : display.vrrEnabled === false ? "Supporté · désactivé" : "Supporté") : "Non supporté") : null, true)
+    if (edid && Array.isArray(edid.drmModes) && edid.drmModes.length && (!display || !display.modes.length))
+        add(characteristics, "Résolutions DRM (sans fréquence)", edid.drmModes.join(", "))
+    add(characteristics, "Profondeur maximale", display && display.maxBpc ? display.maxBpc + " bits/canal" : null)
     return result
 }

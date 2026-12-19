@@ -21,20 +21,21 @@ Item {
     property bool probeBusy: false
     readonly property var edge: Devices.combinedEdge(screens, Targets.resolveDeck, probeResult)
     readonly property var probeTarget: edge.target && probeResult && probeResult.status === "resolved"
-        && probeResult.target && probeResult.target.name === edge.target.name ? probeResult.target : null
+        && probeResult.target && probeResult.target.name === (edge.target.probeName || edge.target.name) ? probeResult.target : null
     readonly property var niri: probeTarget ? probeTarget.niri : null
+    readonly property var display: probeTarget ? (probeTarget.display || probeTarget.niri) : null
     readonly property var edid: probeTarget ? probeTarget.edid : null
     readonly property var ddc: probeTarget ? probeTarget.ddc : null
-    readonly property var modes: niri && Array.isArray(niri.modes) ? niri.modes : []
-    property string simulatedModeId: niri && niri.currentMode ? niri.currentMode : ""
-    property real simulatedScale: niri && niri.scale !== null ? niri.scale : 1
-    property bool simulatedVrr: niri && niri.vrrEnabled === true
+    readonly property var modes: display && Array.isArray(display.modes) ? display.modes : []
+    property string simulatedModeId: display && display.currentMode ? display.currentMode : ""
+    property real simulatedScale: display && display.scale != null ? display.scale : 1
+    property bool simulatedVrr: display && display.vrrEnabled === true
     property var simulatedVcp: ({})
-    readonly property var information: Devices.informationRows(edge.target, niri, edid, ddc)
+    readonly property var information: Devices.informationRows(edge.target, display, edid, ddc)
     readonly property var selectedMode: Devices.modeById(modes, simulatedModeId)
     onProbeTargetChanged: resetSimulation()
     function resetSimulation() {
-        const native = probeTarget ? probeTarget.niri : null
+        const native = probeTarget ? (probeTarget.display || probeTarget.niri) : null
         simulatedModeId = native && native.currentMode ? native.currentMode : ""
         simulatedScale = native && native.scale !== null ? native.scale : 1
         simulatedVrr = !!native && native.vrrEnabled === true
@@ -46,7 +47,7 @@ Item {
         return true
     }
     function setScale(value) {
-        if (!enabled || probeBusy || !edge.target || !niri || niri.scale === null ||
+        if (!enabled || probeBusy || !edge.target || !display || display.scale == null ||
             !Number.isFinite(value) || value < 0.5 || value > 4) return false
         simulatedScale = value
         return true
@@ -170,10 +171,12 @@ Item {
             Text {
                 objectName: "probeStatus"
                 Layout.fillWidth: true
-                text: page.probeBusy ? "Lecture Niri, EDID et DDC/CI en cours… (jusqu’à 55 s)"
+                text: page.probeBusy ? "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)"
                       : page.probeState === "timeout" ? "Délai dépassé. Relancer le scan."
                       : page.probeState === "error" ? "Lecture matérielle indisponible. Relancer le scan."
-                      : page.probeResult ? "Niri : " + Devices.sourceLabel(page.probeResult.sources.niri)
+                      : page.probeState === "scheduled" ? "Scan automatique imminent…"
+                      : page.probeResult ? (page.probeResult.displayBackend || "Compositeur") + " : "
+                          + Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri)
                           + "  ·  EDID : " + Devices.sourceLabel(page.probeResult.sources.edid)
                           + "  ·  DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc)
                       : "Scan détaillé non lancé. Seules les données Qt sont disponibles."
@@ -316,7 +319,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: page.modes.length ? "Mode vidéo · " + page.modes.length + " modes disponibles" : page.probeResult ? "Aucun mode vidéo Niri disponible." : "Modes vidéo et échelle : lancer le scan détaillé."
+                        text: page.modes.length ? "Mode vidéo · " + page.modes.length + " modes disponibles" : page.probeResult ? "Aucun mode vidéo détaillé disponible pour cette session." : "Modes vidéo et échelle : lancer le scan détaillé."
                         color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
                     }
                     Flow {
@@ -328,7 +331,7 @@ Item {
                             delegate: Studio.StudioButton {
                                 required property var modelData
                                 width: Math.min(implicitWidth, Math.max(0, parent.width)); height: 44
-                                text: Devices.modeLabel(modelData) + (modelData.id === page.niri.currentMode ? " · actuel" : modelData.preferred ? " · préféré" : "")
+                                text: Devices.modeLabel(modelData) + (modelData.id === page.display.currentMode ? " · actuel" : modelData.preferred ? " · préféré" : "")
                                 font.pixelSize: 15
                                 highlighted: page.simulatedModeId === modelData.id
                                 enabled: !page.probeBusy && !!page.edge.target
@@ -340,11 +343,11 @@ Item {
                         Layout.fillWidth: true
                         text: "Échelle simulée : " + page.simulatedScale.toFixed(2) + "×"
                         color: page.colors.text; font.pixelSize: 16
-                        visible: !!page.niri && page.niri.scale !== null
+                        visible: !!page.display && page.display.scale != null
                     }
                     Studio.StudioSlider {
                         Layout.fillWidth: true; Layout.minimumHeight: 44
-                        visible: !!page.niri && page.niri.scale !== null
+                        visible: !!page.display && page.display.scale != null
                         enabled: visible && !page.probeBusy && !!page.edge.target
                         from: 0.5; to: 4; stepSize: 0.05
                         value: page.simulatedScale
@@ -352,7 +355,7 @@ Item {
                     }
                     Studio.StudioButton {
                         Layout.minimumHeight: 44; Layout.fillWidth: true
-                        visible: !!page.niri && page.niri.vrrSupported === true
+                        visible: !!page.display && page.display.vrrSupported === true
                         enabled: !page.probeBusy && !!page.edge.target
                         text: "VRR simulé : " + (page.simulatedVrr ? "activé" : "désactivé")
                         highlighted: page.simulatedVrr
