@@ -1,9 +1,9 @@
 import QtQuick
 import Quickshell
-import qs.plugins.devices as DevicePlugin
+import qs.plugins.devices.runtime as DevicePlugin
 
 // Use the same named module as the shell, regardless of the Loader URL.
-DevicePlugin.DevicesView {
+DevicesView {
     id: nativePage
     readonly property var deviceRuntime: DevicePlugin.DeviceRuntime.instance
     readonly property bool runtimeReady: !!deviceRuntime

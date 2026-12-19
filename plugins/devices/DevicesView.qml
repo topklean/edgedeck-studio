@@ -179,7 +179,7 @@ Item {
                         Repeater {
                             model: page.information.identity
                             delegate: GridLayout {
-                                id: infoRow
+                                id: identityRow
                                 required property var modelData
                                 Layout.fillWidth: true
                                 columns: width >= 300 ? 2 : 1
@@ -188,15 +188,15 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 130
                                     Layout.alignment: Qt.AlignTop
-                                    text: infoRow.modelData.label
+                                    text: identityRow.modelData.label
                                     color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
                                     textFormat: Text.PlainText
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    objectName: "value_" + infoRow.modelData.label
+                                    objectName: "value_" + identityRow.modelData.label
                                     Layout.preferredWidth: 180
-                                    text: infoRow.modelData.value
+                                    text: identityRow.modelData.value
                                     color: page.colors.text; font.pixelSize: 18; font.bold: true
                                     wrapMode: Text.Wrap; textFormat: Text.PlainText
                                 }
@@ -231,7 +231,7 @@ Item {
                         Repeater {
                             model: page.information.characteristics
                             delegate: GridLayout {
-                                id: infoRow
+                                id: characteristicsRow
                                 required property var modelData
                                 Layout.fillWidth: true
                                 columns: width >= 300 ? 2 : 1
@@ -240,15 +240,15 @@ Item {
                                     Layout.fillWidth: true
                                     Layout.preferredWidth: 130
                                     Layout.alignment: Qt.AlignTop
-                                    text: infoRow.modelData.label
+                                    text: characteristicsRow.modelData.label
                                     color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
                                     textFormat: Text.PlainText
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    objectName: "value_" + infoRow.modelData.label
+                                    objectName: "value_" + characteristicsRow.modelData.label
                                     Layout.preferredWidth: 180
-                                    text: infoRow.modelData.value
+                                    text: characteristicsRow.modelData.value
                                     color: page.colors.text; font.pixelSize: 18; font.bold: true
                                     wrapMode: Text.Wrap; textFormat: Text.PlainText
                                 }

@@ -2,8 +2,8 @@ pragma Singleton
 import QtQuick
 import Quickshell
 import Quickshell.Io
-import "Devices.js" as Devices
-import "../../core/DeckTarget.js" as Targets
+import "../Devices.js" as Devices
+import "../../../core/DeckTarget.js" as Targets
 
 // Shell lifetime, independent of Studio and its deferred tab Loader.
 Singleton {

@@ -11,7 +11,7 @@ import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
 import "core/Drawer.js" as DrawerLogic
 import "studio"
-import qs.plugins.devices as DevicePlugin
+import qs.plugins.devices.runtime as DevicePlugin
 import "widgets"
 
 ShellRoot {

@@ -1,6 +1,6 @@
 import QtQuick
 import Quickshell
-import qs.plugins.devices as DevicePlugin
+import qs.plugins.devices.runtime as DevicePlugin
 import "studio" as Studio
 import "studio/StudioPalette.js" as Palette
 

@@ -1,0 +1,3 @@
+module qs.plugins.devices.runtime
+singleton DeviceRuntime DeviceRuntime.qml
+DeviceProbe DeviceProbe.qml
