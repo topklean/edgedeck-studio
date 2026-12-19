@@ -298,3 +298,32 @@ assert.match(adapter,/data.request !== adapter.requestToken/);
 assert.equal((adapter.match(/: Process \{/g)||[]).length,1);
 assert.doesNotMatch(view+entry+adapter,/setvcp|DashboardStore|FileView|Quickshell\.exec|\bSettings\s*\{/);
 console.log('PASS Devices: fusion multi-sources, garde identité, modes et réglages simulés sans mutation.');
+
+// Presentation: real values have a single location, Qt fallbacks are not
+// promoted to a native mode, and missing metadata is reported separately.
+const {informationRows} = context;
+const qtRows = informationRows(recognized.target, null, null, null);
+assert.equal(qtRows.characteristics.find(r => r.label === 'Dimensions logiques (Qt)').value, '1280 × 360 px');
+assert.ok(qtRows.missing.includes('Mode actuel (Niri)'));
+assert.ok(!qtRows.characteristics.some(r => r.value === 'Inconnu'));
+const nativeMode = {...m,preferred:true};
+const fullRows = informationRows(recognized.target, {
+    modes:[nativeMode], currentMode:nativeMode.id, manufacturer:'Fixture fabricant',
+    physicalMm:[360,110], logicalSize:[2560,720], position:[0,1800], scale:1,
+    transform:'Normal', vrrSupported:false, vrrEnabled:false, maxBpc:8
+}, {manufacturerId:'CRX', productCode:12345, binarySerial:42, year:2011, week:23,
+    version:'1.4', digital:true, validExtensions:1, extensionCount:1, gamma:2.2},
+    {bus:8,connector:'card1-DP-7',vcpVersion:'2.2'});
+assert.equal(fullRows.identity.find(r => r.label === 'Code produit').value,'12345 (0x3039)');
+assert.equal(fullRows.identity.find(r => r.label === 'N° de série').value,'fixture · Qt');
+assert.equal(fullRows.characteristics.find(r => r.label === 'Mode actuel et préféré').value,'2560 × 720 @ 60.266 Hz');
+assert.equal(fullRows.characteristics.find(r => r.label === 'Position logique').value,'0, 1800');
+assert.equal(fullRows.characteristics.find(r => r.label === 'VRR').value,'Non supporté');
+assert.equal(fullRows.characteristics.filter(r => r.label.includes('Échelle')).length,1);
+assert.ok(!fullRows.characteristics.some(r => r.label === 'Mode préféré'));
+assert.equal(fullRows.missing.length,0);
+const ddcRows = informationRows(recognized.target,null,null,{productCode:123,binarySerial:42,manufactureDate:'2011, semaine 23',manufacturer:'CRX - Fixture',bus:8});
+assert.equal(ddcRows.identity.find(r => r.label === 'Code produit').value,'123 (0x7B)');
+assert.ok(ddcRows.missing.includes('Taille physique'));
+assert.equal(informationRows(null,null,null,null).identity.length,0);
+console.log('PASS Devices: présentation des valeurs réelles, repli Qt et informations manquantes.');

@@ -199,3 +199,51 @@ function validFeatureValue(feature, value) {
         && Array.isArray(feature.choices) && feature.choices.includes(value)
     return false
 }
+
+// Present actual values once, with their origin where it affects interpretation.
+// Unknown details are grouped after a scan instead of filling the page with placeholders.
+function informationRows(target, niri, edid, ddc) {
+    const identity = [], characteristics = [], missing = []
+    const result = {identity, characteristics, missing}
+    if (!target) return result
+    const details = target.details, caps = target.capabilities
+    const add = (rows, label, value, important) => {
+        if (value !== null && value !== undefined && value !== "") rows.push({label, value: String(value)})
+        else if (important) missing.push(label)
+    }
+    const pair = (v, suffix) => Array.isArray(v) && v.length === 2 ? v.join(" × ") + suffix : null
+    const hex = v => Number.isInteger(v) ? v + " (0x" + v.toString(16).toUpperCase() + ")" : null
+    const first = (...values) => values.find(v => v !== null && v !== undefined && v !== "")
+    add(identity, "Fabricant déclaré", first(niri && niri.manufacturer, ddc && ddc.manufacturer), true)
+    add(identity, "N° de série" , details.serialNumber ? details.serialNumber + (details.serialSource ? " · " + details.serialSource : "") : null, true)
+    add(identity, "ID fabricant EDID", edid && edid.manufacturerId)
+    add(identity, "Code produit", hex(first(edid && edid.productCode, ddc && ddc.productCode)), true)
+    add(identity, "Série binaire", hex(first(edid && edid.binarySerial, ddc && ddc.binarySerial)))
+    add(identity, "Fabrication déclarée", edid ? String(edid.year) + (edid.week ? " · semaine " + edid.week : "") : ddc && ddc.manufactureDate)
+    if (edid) {
+        add(identity, "EDID", edid.version + " · " + (edid.digital ? "numérique" : "analogique"))
+        add(identity, "Extensions EDID valides", edid.validExtensions + " / " + edid.extensionCount)
+        add(identity, "Gamma déclaré", edid.gamma)
+    }
+    if (ddc) {
+        add(identity, "Bus DDC/CI", Number.isInteger(ddc.bus) ? "/dev/i2c-" + ddc.bus : null)
+        add(identity, "Connecteur DRM", ddc.connector)
+        add(identity, "Version MCCS/VCP", ddc.vcpVersion)
+    }
+    const current = niri && modeById(niri.modes, niri.currentMode)
+    const preferred = (niri && niri.modes.find(m => m.preferred)) || (edid && edid.preferredTiming)
+    const sameMode = current && preferred && modeLabel(current) === modeLabel(preferred)
+    add(characteristics, sameMode ? "Mode actuel et préféré" : "Mode actuel (Niri)", current ? modeLabel(current) : null, true)
+    if (!sameMode) add(characteristics, "Mode préféré", preferred ? modeLabel(preferred) : null, true)
+    add(characteristics, "Taille physique", pair(niri && niri.physicalMm, " mm") || pair(edid && edid.physicalMm, " mm"), true)
+    add(characteristics, niri && niri.logicalSize ? "Taille logique (Niri)" : "Dimensions logiques (Qt)",
+        pair(niri && niri.logicalSize, " px") || (caps.width && caps.height ? caps.width + " × " + caps.height + " px" : null), true)
+    const scale = first(niri && niri.scale, details.scale)
+    add(characteristics, niri && niri.scale != null ? "Échelle réelle (Niri)" : "Échelle (Qt)", scale != null ? metric(scale, "×") : null, true)
+    add(characteristics, "Position logique", niri && Array.isArray(niri.position) ? niri.position.join(", ") : null, true)
+    add(characteristics, "Orientation réelle", niri && niri.transform, true)
+    add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
+    add(characteristics, "VRR", niri && niri.vrrSupported != null ? (niri.vrrSupported ? (niri.vrrEnabled === true ? "Activé" : niri.vrrEnabled === false ? "Supporté · désactivé" : "Supporté") : "Non supporté") : null, true)
+    add(characteristics, "Profondeur maximale", niri && niri.maxBpc ? niri.maxBpc + " bits/canal" : null)
+    return result
+}

@@ -45,7 +45,10 @@ Item {
                     {code:"10",label:"Luminosité",kind:"continuous",current:50,maximum:100,declared:true,choices:[]},
                     {code:"14",label:"Préréglage",kind:"choice",current:"05",declared:true,choices:["01","05"]}]}}}
             compare(page.edge.status,"resolved")
-            verify(findChild(page,"nativeCharacteristics").text.includes("60.266 Hz"))
+            tryVerify(() => !!findChild(page, "value_Mode actuel et préféré"))
+            verify(findChild(page, "value_Mode actuel et préféré").text.includes("60.266 Hz"))
+            compare(findChild(page, "value_Taille physique").text, "360 × 110 mm")
+            verify(!findChild(page, "value_Mode préféré"))
             tryCompare(page,"simulatedModeId","native")
             verify(page.setMode("other"))
             verify(page.setRotation(-90))
@@ -72,7 +75,17 @@ Item {
             compare(page.currentDeck.status, "resolved")
             compare(page.edge.status, "resolved")
             compare(page.edge.target.name, "DP-3")
-            verify(findChild(page, "edgeCharacteristics").text.includes("2×"))
+            tryVerify(() => !!findChild(page, "value_Échelle (Qt)"))
+            compare(findChild(page, "value_Échelle (Qt)").text, "2×")
+            verify(findChild(page, "probeStatus").text.includes("non lancé"))
+            const grid = findChild(page, "informationGrid")
+            tryCompare(grid, "columns", 2)
+            scene.width = 600
+            tryCompare(grid, "columns", 1)
+            scene.width = 900
+            tryCompare(grid, "columns", 2)
+            const viewport = findChild(page, "devicesViewport")
+            viewport.contentY = 0
             const scan = findChild(page, "scanDevices")
             verify(!!scan)
             verify(scan.height >= 44)
@@ -109,6 +122,12 @@ Item {
             verify(!!button)
             verify(button.height >= 44)
             // Ensure the visual delegate performs the same guarded action.
+            viewport.contentY = Math.min(button.mapToItem(viewport.contentItem, 0, 0).y,
+                                         viewport.contentHeight - viewport.height)
+            tryVerify(() => {
+                const y = button.mapToItem(viewport, 0, 0).y
+                return y >= 0 && y + button.height <= viewport.height
+            })
             mouseClick(button)
             compare(page.requestedOutput, "HDMI-A-1")
             compare(page.currentDeck.outputName, "DP-3")

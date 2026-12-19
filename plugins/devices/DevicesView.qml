@@ -30,6 +30,7 @@ Item {
     property real simulatedScale: niri && niri.scale !== null ? niri.scale : 1
     property bool simulatedVrr: niri && niri.vrrEnabled === true
     property var simulatedVcp: ({})
+    readonly property var information: Devices.informationRows(edge.target, niri, edid, ddc)
     readonly property var selectedMode: Devices.modeById(modes, simulatedModeId)
     onProbeTargetChanged: resetSimulation()
     function resetSimulation() {
@@ -110,6 +111,7 @@ Item {
 
     Flickable {
         id: viewport
+        objectName: "devicesViewport"
         anchors.fill: parent
         clip: true
         contentWidth: width
@@ -135,14 +137,385 @@ Item {
 
             Text {
                 Layout.fillWidth: true
-                text: "Devices — écrans natifs"
-                font.pixelSize: 22; font.bold: true
+                text: page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE"
+                textFormat: Text.PlainText
+                font.pixelSize: 26; font.bold: true
                 color: page.colors.text; wrapMode: Text.Wrap
             }
             Text {
+                objectName: "edgeStatus"
                 Layout.fillWidth: true
-                text: "Deck principal · canvas logique 1280 × 360. Association de test en mémoire uniquement : aucune modification des fenêtres, des réglages ou des sorties. Le choix réel reste défini par EDGE_OUTPUT au lancement."
-                font.pixelSize: 14; color: page.colors.muted; wrapMode: Text.Wrap
+                text: Devices.scanStatus(page.scanStats, page.edge)
+                color: page.edge.status === "resolved" ? page.colors.accentText : page.colors.muted
+                font.pixelSize: 18; wrapMode: Text.Wrap; textFormat: Text.PlainText
+            }
+            Studio.StudioButton {
+                objectName: "scanDevices"
+                Layout.fillWidth: true
+                Layout.minimumHeight: 48
+                font.pixelSize: 17
+                text: page.probeBusy ? "Scan en cours…" : page.probeResult ? "Relancer le scan détaillé" : "Scanner les écrans"
+                highlighted: !page.probeBusy && !page.probeResult
+                enabled: !page.probeBusy
+                onClicked: page.requestScan()
+            }
+            Text {
+                objectName: "scanSummary"
+                Layout.fillWidth: true
+                text: page.scanStats.connected + " écran(s) détecté(s) par Qt"
+                      + (page.scanStats.unknownModels ? " · " + page.scanStats.unknownModels + " modèle(s) inconnu(s)" : "")
+                      + (page.scanStats.unavailable ? " · " + page.scanStats.unavailable + " entrée(s) indisponible(s)" : "")
+                color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
+            }
+            Text {
+                objectName: "probeStatus"
+                Layout.fillWidth: true
+                text: page.probeBusy ? "Lecture Niri, EDID et DDC/CI en cours… (jusqu’à 55 s)"
+                      : page.probeState === "timeout" ? "Délai dépassé. Relancer le scan."
+                      : page.probeState === "error" ? "Lecture matérielle indisponible. Relancer le scan."
+                      : page.probeResult ? "Niri : " + Devices.sourceLabel(page.probeResult.sources.niri)
+                          + "  ·  EDID : " + Devices.sourceLabel(page.probeResult.sources.edid)
+                          + "  ·  DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc)
+                      : "Scan détaillé non lancé. Seules les données Qt sont disponibles."
+                color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
+            }
+            GridLayout {
+                objectName: "informationGrid"
+                Layout.fillWidth: true
+                columns: width >= 740 ? 2 : 1
+                columnSpacing: 12; rowSpacing: 12
+                Design.EdgeSurface {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: identity.implicitHeight + 32
+                    radius: Tokens.cardRadius
+                    color: page.colors.panel; border.color: page.colors.border
+                    ColumnLayout {
+                        id: identity
+                        anchors.fill: parent; anchors.margins: 16
+                        spacing: 12
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Identification"
+                            color: page.colors.text; font.pixelSize: 20; font.bold: true
+                            wrapMode: Text.Wrap
+                        }
+                        Repeater {
+                            model: page.information.identity
+                            delegate: GridLayout {
+                                id: infoRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                columns: width >= 300 ? 2 : 1
+                                columnSpacing: 12; rowSpacing: 3
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 130
+                                    Layout.alignment: Qt.AlignTop
+                                    text: infoRow.modelData.label
+                                    color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    objectName: "value_" + infoRow.modelData.label
+                                    Layout.preferredWidth: 180
+                                    text: infoRow.modelData.value
+                                    color: page.colors.text; font.pixelSize: 18; font.bold: true
+                                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: !page.information.identity.length
+                            text: page.probeResult ? "Aucune information d’identification supplémentaire reçue." : "Fabricant et série : scan détaillé requis."
+                            color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
+                        }
+                    }
+                }
+                Design.EdgeSurface {
+                    Layout.fillWidth: true
+                    Layout.preferredWidth: 1
+                    Layout.minimumWidth: 0
+                    Layout.alignment: Qt.AlignTop
+                    implicitHeight: characteristics.implicitHeight + 32
+                    radius: Tokens.cardRadius
+                    color: page.colors.panel; border.color: page.colors.border
+                    ColumnLayout {
+                        id: characteristics
+                        anchors.fill: parent; anchors.margins: 16
+                        spacing: 12
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Caractéristiques"
+                            color: page.colors.text; font.pixelSize: 20; font.bold: true
+                            wrapMode: Text.Wrap
+                        }
+                        Repeater {
+                            model: page.information.characteristics
+                            delegate: GridLayout {
+                                id: infoRow
+                                required property var modelData
+                                Layout.fillWidth: true
+                                columns: width >= 300 ? 2 : 1
+                                columnSpacing: 12; rowSpacing: 3
+                                Text {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 130
+                                    Layout.alignment: Qt.AlignTop
+                                    text: infoRow.modelData.label
+                                    color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    objectName: "value_" + infoRow.modelData.label
+                                    Layout.preferredWidth: 180
+                                    text: infoRow.modelData.value
+                                    color: page.colors.text; font.pixelSize: 18; font.bold: true
+                                    wrapMode: Text.Wrap; textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: !page.information.characteristics.length
+                            text: "Aucune donnée disponible pour le moment."
+                            color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
+                        }
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                visible: !!page.probeResult && !!page.edge.target && page.information.missing.length > 0
+                text: "Non transmis : " + page.information.missing.join(", ") + "."
+                color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "Simulation uniquement — aucune modification du matériel ou des sorties."
+                color: page.colors.accentText; font.pixelSize: 16; font.bold: true; wrapMode: Text.Wrap
+            }
+            Design.EdgeSurface {
+                Layout.fillWidth: true
+                implicitHeight: displaySettings.implicitHeight + 32
+                radius: Tokens.cardRadius
+                color: page.colors.panel; border.color: page.colors.border
+                ColumnLayout {
+                    id: displaySettings
+                    anchors.fill: parent; anchors.margins: 16
+                    spacing: 12
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Affichage · simulation"
+                        color: page.colors.text; font.pixelSize: 20; font.bold: true
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.modes.length ? "Mode vidéo · " + page.modes.length + " modes disponibles" : page.probeResult ? "Aucun mode vidéo Niri disponible." : "Modes vidéo et échelle : lancer le scan détaillé."
+                        color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        visible: page.modes.length > 0
+                        Repeater {
+                            model: page.modes
+                            delegate: Studio.StudioButton {
+                                required property var modelData
+                                width: Math.min(implicitWidth, Math.max(0, parent.width)); height: 44
+                                text: Devices.modeLabel(modelData) + (modelData.id === page.niri.currentMode ? " · actuel" : modelData.preferred ? " · préféré" : "")
+                                font.pixelSize: 15
+                                highlighted: page.simulatedModeId === modelData.id
+                                enabled: !page.probeBusy && !!page.edge.target
+                                onClicked: page.setMode(modelData.id)
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Échelle simulée : " + page.simulatedScale.toFixed(2) + "×"
+                        color: page.colors.text; font.pixelSize: 16
+                        visible: !!page.niri && page.niri.scale !== null
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true; Layout.minimumHeight: 44
+                        visible: !!page.niri && page.niri.scale !== null
+                        enabled: visible && !page.probeBusy && !!page.edge.target
+                        from: 0.5; to: 4; stepSize: 0.05
+                        value: page.simulatedScale
+                        onMoved: page.setScale(value)
+                    }
+                    Studio.StudioButton {
+                        Layout.minimumHeight: 44; Layout.fillWidth: true
+                        visible: !!page.niri && page.niri.vrrSupported === true
+                        enabled: !page.probeBusy && !!page.edge.target
+                        text: "VRR simulé : " + (page.simulatedVrr ? "activé" : "désactivé")
+                        highlighted: page.simulatedVrr
+                        onClicked: page.simulatedVrr = !page.simulatedVrr
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Orientation"
+                        color: page.colors.text; font.pixelSize: 16; font.bold: true
+                    }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Repeater {
+                            model: [0, 90, -90, 180, -180]
+                            delegate: Studio.StudioButton {
+                                required property int modelData
+                                objectName: "rotate_" + modelData
+                                width: Math.max(76, implicitWidth); height: 48
+                                font.pixelSize: 16
+                                text: (modelData > 0 ? "+" : "") + modelData + "°"
+                                highlighted: page.rotationDegrees === modelData
+                                enabled: !page.probeBusy && !!page.rotationGeometry
+                                onClicked: page.setRotation(modelData)
+                            }
+                        }
+                    }
+                    Item {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 128
+                        visible: !!page.rotationGeometry
+                        Rectangle {
+                            readonly property real previewScale: page.rotationGeometry
+                                ? Math.min(Math.max(0, parent.width - 8) / page.rotationGeometry.width,
+                                           120 / page.rotationGeometry.height) : 0
+                            anchors.centerIn: parent
+                            width: page.rotationGeometry ? page.rotationGeometry.width * previewScale : 0
+                            height: page.rotationGeometry ? page.rotationGeometry.height * previewScale : 0
+                            radius: Tokens.compactRadius
+                            color: page.colors.surface; border.color: page.colors.focus
+                            Text {
+                                anchors.centerIn: parent
+                                text: "↑"
+                                rotation: page.rotationDegrees
+                                color: page.colors.accentText; font.pixelSize: 20; font.bold: true
+                            }
+                        }
+                    }
+                    Text {
+                        objectName: "rotationDimensions"
+                        Layout.fillWidth: true
+                        text: page.rotationGeometry ? "Format simulé : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height
+                              : "Aperçu indisponible : Edge unique et dimensions connues requis."
+                        color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap
+                    }
+                }
+            }
+            Design.EdgeSurface {
+                Layout.fillWidth: true
+                implicitHeight: hardwareSettings.implicitHeight + 32
+                radius: Tokens.cardRadius
+                color: page.colors.panel; border.color: page.colors.border
+                ColumnLayout {
+                    id: hardwareSettings
+                    anchors.fill: parent; anchors.margins: 16
+                    spacing: 12
+                    Text {
+                        Layout.fillWidth: true
+                        text: "Réglages matériels · simulation"
+                        color: page.colors.text; font.pixelSize: 20; font.bold: true; wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: page.ddc ? "Capacités : " + Devices.sourceLabel(page.ddc.capabilityStatus)
+                              + " · valeurs : " + Devices.sourceLabel(page.ddc.valueStatus)
+                              : page.probeResult ? "Aucun réglage DDC/CI confirmé pour cet écran." : "Lancer le scan détaillé pour lire les réglages de l’écran."
+                        color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !!page.ddc
+                        text: page.ddc ? page.ddc.features.filter(f => f.kind).length + " valeur(s) lue(s) · "
+                              + page.ddc.features.filter(f => f.declared).length + " code(s) annoncé(s)" : ""
+                        color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
+                    }
+                    Repeater {
+                        model: page.ddc ? page.ddc.features.filter(f => f.kind || f.declared) : []
+                        delegate: ColumnLayout {
+                            id: featureRow
+                            required property var modelData
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Rectangle {
+                                Layout.fillWidth: true; Layout.preferredHeight: 1
+                                color: page.colors.border
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: featureRow.modelData.label + " (0x" + featureRow.modelData.code + ")"
+                                color: page.colors.text; font.pixelSize: 17; font.bold: true; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: featureRow.modelData.kind
+                                      ? "Réel : " + Devices.valueLabel(featureRow.modelData.current)
+                                        + (featureRow.modelData.kind === "continuous" ? " / " + featureRow.modelData.maximum : "")
+                                        + (featureRow.modelData.kind === "choice" && !featureRow.modelData.choices.length
+                                           ? " · options non transmises" : "     ·     Simulé : " + Devices.valueLabel(page.featureValue(featureRow.modelData)))
+                                      : "Annoncé · valeur non confirmée" + (featureRow.modelData.choices.length ? " · options : " + featureRow.modelData.choices.join(", ") : "")
+                                color: page.colors.muted; font.pixelSize: 16; wrapMode: Text.Wrap; textFormat: Text.PlainText
+                            }
+                            Studio.StudioSlider {
+                                Layout.fillWidth: true; Layout.minimumHeight: 44
+                                visible: featureRow.modelData.kind === "continuous"
+                                enabled: visible && !page.probeBusy && !!page.edge.target
+                                from: 0; to: visible ? featureRow.modelData.maximum : 1; stepSize: 1
+                                value: visible ? page.featureValue(featureRow.modelData) : 0
+                                onMoved: page.setFeature(featureRow.modelData.code, Math.round(value))
+                            }
+                            Flow {
+                                Layout.fillWidth: true
+                                visible: featureRow.modelData.kind === "choice" && featureRow.modelData.choices.length > 0
+                                spacing: 6
+                                Repeater {
+                                    model: featureRow.modelData.kind === "choice" ? featureRow.modelData.choices : []
+                                    delegate: Studio.StudioButton {
+                                        required property string modelData
+                                        width: Math.max(76, implicitWidth); height: 48
+                                        font.pixelSize: 15
+                                        text: "0x" + modelData
+                                        highlighted: page.featureValue(featureRow.modelData) === modelData
+                                        enabled: !page.probeBusy && !!page.edge.target
+                                        onClicked: page.setFeature(featureRow.modelData.code, modelData)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: !!page.ddc && page.ddc.features.some(f => !f.kind && !f.declared)
+                        text: page.ddc ? "Non confirmés : " + page.ddc.features.filter(f => !f.kind && !f.declared).map(f => f.label).join(", ") : ""
+                        color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
+                    }
+                    Studio.StudioButton {
+                        Layout.fillWidth: true; Layout.minimumHeight: 48
+                        font.pixelSize: 16
+                        text: "Réinitialiser la simulation"
+                        enabled: !page.probeBusy && !!page.edge.target
+                        onClicked: { page.resetSimulation(); page.setRotation(0) }
+                    }
+                }
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "Association du Deck · diagnostic"
+                color: page.colors.text; font.pixelSize: 20; font.bold: true
+                wrapMode: Text.Wrap
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "Canvas logique 1280 × 360 · cible réelle définie par EDGE_OUTPUT au lancement. Tactile non vérifié."
+                color: page.colors.muted; font.pixelSize: 15; wrapMode: Text.Wrap
             }
             Design.EdgeSurface {
                 Layout.fillWidth: true
@@ -182,34 +555,10 @@ Item {
                 }
             }
 
-            RowLayout {
+            Text {
                 Layout.fillWidth: true
-                spacing: 8
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Sorties disponibles"
-                        color: page.colors.text; font.pixelSize: 17; font.bold: true
-                        wrapMode: Text.Wrap
-                    }
-                    Text {
-                        objectName: "scanSummary"
-                        Layout.fillWidth: true
-                        text: page.scanStats.connected + " écran(s) détecté(s) par Qt"
-                              + (page.scanStats.unknownModels ? " · " + page.scanStats.unknownModels + " modèle(s) inconnu(s)" : "")
-                              + (page.scanStats.unavailable ? " · " + page.scanStats.unavailable + " entrée(s) indisponible(s)" : "")
-                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
-                    }
-                }
-                Studio.StudioButton {
-                    objectName: "scanDevices"
-                    text: page.probeBusy ? "Scan en cours…" : "Scanner les écrans"
-                    enabled: !page.probeBusy
-                    Layout.minimumHeight: 44
-                    Layout.preferredWidth: implicitWidth
-                    onClicked: page.requestScan()
-                }
+                text: "Sorties disponibles"
+                color: page.colors.text; font.pixelSize: 20; font.bold: true
             }
             Text {
                 Layout.fillWidth: true
@@ -242,12 +591,12 @@ Item {
                             Text {
                                 Layout.fillWidth: true
                                 color: page.colors.muted; font.pixelSize: 14
-                                text: Devices.status(screenCard.modelData.deck) + " · " + Devices.dimensions(screenCard.modelData.deck.target) + " · Tactile inconnu"
+                                text: Devices.status(screenCard.modelData.deck) + (page.edge.target && screenCard.modelData.name === page.edge.target.name ? "" : " · " + Devices.dimensions(screenCard.modelData.deck.target))
                                 wrapMode: Text.Wrap
                             }
                             Text {
                                 Layout.fillWidth: true
-                                visible: !!screenCard.modelData.details && !!screenCard.modelData.details.model
+                                visible: !!screenCard.modelData.details && !!screenCard.modelData.details.model && (!page.edge.target || screenCard.modelData.name !== page.edge.target.name)
                                 text: screenCard.modelData.details ? (screenCard.modelData.details.model || "") : ""
                                 color: screenCard.modelData.details && screenCard.modelData.details.isEdge ? page.colors.accentText : page.colors.muted
                                 font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
@@ -269,248 +618,6 @@ Item {
                 visible: page.inventory.unnamed > 0
                 text: page.inventory.unnamed + " écran(s) sans nom exploitable, non associable(s)."
                 color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
-            }
-            Design.EdgeSurface {
-                Layout.fillWidth: true
-                implicitHeight: edgeSummary.implicitHeight + 24
-                radius: Tokens.cardRadius
-                color: page.colors.panel; border.color: page.colors.border
-                ColumnLayout {
-                    id: edgeSummary
-                    anchors.fill: parent; anchors.margins: 12
-                    spacing: 8
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Corsair XENEON EDGE · Identification"
-                        color: page.colors.text; font.pixelSize: 17; font.bold: true
-                        wrapMode: Text.Wrap
-                    }
-                    Text {
-                        objectName: "edgeStatus"
-                        Layout.fillWidth: true
-                        text: Devices.scanStatus(page.scanStats, page.edge)
-                        color: page.edge.status === "resolved" ? page.colors.accentText : page.colors.muted
-                        font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: page.probeState === "loading" ? "Lecture Niri, EDID et DDC/CI en cours…"
-                              : page.probeState === "timeout" ? "Délai du scan dépassé. Relancer le scan."
-                              : page.probeState === "error" ? "Lecture matérielle indisponible. Relancer le scan."
-                              : page.probeResult ? "Niri : " + Devices.sourceLabel(page.probeResult.sources.niri)
-                                  + " · EDID : " + Devices.sourceLabel(page.probeResult.sources.edid)
-                                  + " · DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc)
-                              : "Scanner les écrans pour lire Niri, EDID et DDC/CI."
-                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
-                    }
-                    Text {
-                        objectName: "edgeCharacteristics"
-                        Layout.fillWidth: true
-                        visible: page.edge.status === "resolved"
-                        text: !page.edge.target ? "" : "Connecteur : " + page.edge.target.name
-                              + "\nFabricant (Niri/DDC) : " + Devices.valueLabel(page.niri && page.niri.manufacturer || page.ddc && page.ddc.manufacturer)
-                              + "\nModèle : " + page.edge.target.details.model
-                              + "\nN° de série : " + (page.edge.target.details.serialNumber || "Inconnu")
-                              + (page.edge.target.details.serialSource ? " (" + page.edge.target.details.serialSource + ")" : "")
-                              + (page.edid ? "\nID fabricant EDID : " + Devices.valueLabel(page.edid.manufacturerId)
-                                  + " · Produit : " + Devices.valueLabel(page.edid.productCode)
-                                  + "\nSérie binaire EDID : " + Devices.valueLabel(page.edid.binarySerial)
-                                  + "\nFabrication déclarée par EDID : " + page.edid.year + " · semaine " + Devices.valueLabel(page.edid.week)
-                                  + "\nEDID " + page.edid.version + " · extensions valides " + page.edid.validExtensions + "/" + page.edid.extensionCount
-                                  + " · " + (page.edid.digital ? "numérique" : "analogique") + " · gamma " + Devices.valueLabel(page.edid.gamma)
-                                  : page.ddc ? "\nProduit (DDC) : " + Devices.valueLabel(page.ddc.productCode)
-                                      + " · série binaire : " + Devices.valueLabel(page.ddc.binarySerial)
-                                      + "\nFabrication déclarée (DDC) : " + Devices.valueLabel(page.ddc.manufactureDate) : "")
-                              + (page.ddc ? "\nBus : /dev/i2c-" + page.ddc.bus + " · " + page.ddc.connector + " · MCCS/VCP " + Devices.valueLabel(page.ddc.vcpVersion) : "")
-                              + "\nDimensions Qt : " + Devices.dimensions(page.edge.target)
-                              + "\nFacteur d’échelle : " + Devices.metric(page.edge.target.details.scale, "×")
-                              + "\nDensité physique : " + Devices.metric(page.edge.target.details.density, " px/mm")
-                              + "\nTactile : inconnu"
-                        color: page.colors.text; font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Caractéristiques"
-                        color: page.colors.text; font.pixelSize: 17; font.bold: true
-                    }
-                    Text {
-                        objectName: "nativeCharacteristics"
-                        Layout.fillWidth: true
-                        text: "Taille physique : " + Devices.pairLabel(page.niri && page.niri.physicalMm || page.edid && page.edid.physicalMm, " mm")
-                              + "\nMode actuel (Niri) : " + Devices.modeLabel(Devices.modeById(page.modes, page.niri && page.niri.currentMode))
-                              + "\nMode préféré : " + Devices.modeLabel(page.modes.find(m => m.preferred) || (page.edid && page.edid.preferredTiming))
-                              + "\nModes vidéo Niri : " + (page.niri ? page.modes.length : "Inconnus")
-                              + "\nVRR : " + (!page.niri || page.niri.vrrSupported === null ? "Inconnu" : page.niri.vrrSupported ? "Supporté" : "Non supporté")
-                              + "\nProfondeur maximale (Niri) : " + Devices.valueLabel(page.niri && page.niri.maxBpc)
-                              + "\nPosition logique : " + Devices.pairLabel(page.niri && page.niri.position, "")
-                              + "\nTaille logique : " + Devices.pairLabel(page.niri && page.niri.logicalSize, "")
-                              + "\nÉchelle réelle : " + Devices.valueLabel(page.niri && page.niri.scale)
-                              + " · Transformation réelle : " + Devices.valueLabel(page.niri && page.niri.transform)
-                        color: page.colors.text; font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Affichage · simulation"
-                        color: page.colors.text; font.pixelSize: 17; font.bold: true
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Mode simulé : " + Devices.modeLabel(page.selectedMode)
-                              + (page.niri ? "" : " · Scanner pour lire les modes Niri.")
-                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        visible: page.modes.length > 0
-                        Repeater {
-                            model: page.modes
-                            delegate: Studio.StudioButton {
-                                required property var modelData
-                                width: Math.min(implicitWidth, Math.max(0, parent.width)); height: 44
-                                text: Devices.modeLabel(modelData) + (modelData.preferred ? " · préféré" : "")
-                                highlighted: page.simulatedModeId === modelData.id
-                                enabled: !page.probeBusy && !!page.edge.target
-                                onClicked: page.setMode(modelData.id)
-                            }
-                        }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Échelle simulée : " + page.simulatedScale.toFixed(2) + "×"
-                        color: page.colors.text; font.pixelSize: 14
-                        visible: !!page.niri && page.niri.scale !== null
-                    }
-                    Studio.StudioSlider {
-                        Layout.fillWidth: true; Layout.minimumHeight: 44
-                        visible: !!page.niri && page.niri.scale !== null
-                        enabled: visible && !page.probeBusy && !!page.edge.target
-                        from: 0.5; to: 4; stepSize: 0.05
-                        value: page.simulatedScale
-                        onMoved: page.setScale(value)
-                    }
-                    Studio.StudioButton {
-                        Layout.minimumHeight: 44; Layout.fillWidth: true
-                        visible: !!page.niri && page.niri.vrrSupported === true
-                        enabled: !page.probeBusy && !!page.edge.target
-                        text: "VRR simulé : " + (page.simulatedVrr ? "activé" : "désactivé")
-                        highlighted: page.simulatedVrr
-                        onClicked: page.simulatedVrr = !page.simulatedVrr
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Rotation (aperçu)"
-                        color: page.colors.text; font.pixelSize: 16; font.bold: true
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Orientation simulée à partir du format paysage. Ne modifie pas la sortie réelle."
-                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
-                    }
-                    Flow {
-                        Layout.fillWidth: true
-                        spacing: 6
-                        Repeater {
-                            model: [0, 90, -90, 180, -180]
-                            delegate: Studio.StudioButton {
-                                required property int modelData
-                                objectName: "rotate_" + modelData
-                                width: Math.max(70, implicitWidth); height: 44
-                                text: (modelData > 0 ? "+" : "") + modelData + "°"
-                                highlighted: page.rotationDegrees === modelData
-                                enabled: !page.probeBusy && !!page.rotationGeometry
-                                onClicked: page.setRotation(modelData)
-                            }
-                        }
-                    }
-                    Item {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 128
-                        visible: !!page.rotationGeometry
-                        Rectangle {
-                            readonly property real previewScale: page.rotationGeometry
-                                ? Math.min(Math.max(0, parent.width - 8) / page.rotationGeometry.width,
-                                           120 / page.rotationGeometry.height) : 0
-                            anchors.centerIn: parent
-                            width: page.rotationGeometry ? page.rotationGeometry.width * previewScale : 0
-                            height: page.rotationGeometry ? page.rotationGeometry.height * previewScale : 0
-                            radius: Tokens.compactRadius
-                            color: page.colors.surface; border.color: page.colors.focus
-                            Text {
-                                anchors.centerIn: parent
-                                text: "↑"
-                                rotation: page.rotationDegrees
-                                color: page.colors.accentText; font.pixelSize: 20; font.bold: true
-                            }
-                        }
-                    }
-                    Text {
-                        objectName: "rotationDimensions"
-                        Layout.fillWidth: true
-                        text: page.rotationGeometry ? "Format simulé : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height
-                              : "Aperçu indisponible : Edge unique et dimensions connues requis."
-                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "Réglages matériels · simulation"
-                        color: page.colors.text; font.pixelSize: 17; font.bold: true; wrapMode: Text.Wrap
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: page.ddc ? "VCP déclarés : " + (page.ddc.features.filter(f => f.declared).map(f => f.code + (f.choices.length ? " (" + f.choices.join("/") + ")" : "")).join(", ") || "Inconnus")
-                              + "\nCapacités : " + Devices.sourceLabel(page.ddc.capabilityStatus) + " · valeurs : " + Devices.sourceLabel(page.ddc.valueStatus)
-                              : "DDC/CI non disponible pour ce connecteur. Aucun réglage matériel confirmé."
-                        color: page.colors.muted; font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                    }
-                    Repeater {
-                        model: page.ddc ? page.ddc.features.filter(f => f.kind || ["10","12","13","16","18","1A","6B","87","14","60"].includes(f.code)) : []
-                        delegate: ColumnLayout {
-                            id: featureRow
-                            required property var modelData
-                            Layout.fillWidth: true
-                            spacing: 4
-                            Text {
-                                Layout.fillWidth: true
-                                text: featureRow.modelData.label + " (" + featureRow.modelData.code + ") — réel : " + Devices.valueLabel(featureRow.modelData.current)
-                                      + (featureRow.modelData.kind === "continuous" ? " / " + featureRow.modelData.maximum : "")
-                                      + (featureRow.modelData.kind ? " · simulation : " + Devices.valueLabel(page.featureValue(featureRow.modelData)) : " · non confirmé")
-                                color: featureRow.modelData.kind ? page.colors.text : page.colors.muted
-                                font.pixelSize: 14; wrapMode: Text.Wrap; textFormat: Text.PlainText
-                            }
-                            Studio.StudioSlider {
-                                Layout.fillWidth: true; Layout.minimumHeight: 44
-                                visible: featureRow.modelData.kind === "continuous"
-                                enabled: visible && !page.probeBusy && !!page.edge.target
-                                from: 0; to: visible ? featureRow.modelData.maximum : 1; stepSize: 1
-                                value: visible ? page.featureValue(featureRow.modelData) : 0
-                                onMoved: page.setFeature(featureRow.modelData.code, Math.round(value))
-                            }
-                            Flow {
-                                Layout.fillWidth: true
-                                visible: featureRow.modelData.kind === "choice" && featureRow.modelData.choices.length > 0
-                                spacing: 6
-                                Repeater {
-                                    model: featureRow.modelData.kind === "choice" ? featureRow.modelData.choices : []
-                                    delegate: Studio.StudioButton {
-                                        required property string modelData
-                                        width: Math.max(60, implicitWidth); height: 44
-                                        text: "0x" + modelData
-                                        highlighted: page.featureValue(featureRow.modelData) === modelData
-                                        enabled: !page.probeBusy && !!page.edge.target
-                                        onClicked: page.setFeature(featureRow.modelData.code, modelData)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    Studio.StudioButton {
-                        Layout.fillWidth: true; Layout.minimumHeight: 44
-                        text: "Réinitialiser la simulation"
-                        enabled: !page.probeBusy && !!page.edge.target
-                        onClicked: { page.resetSimulation(); page.setRotation(0) }
-                    }
-                }
             }
             Design.EdgeSurface {
                 Layout.fillWidth: true
