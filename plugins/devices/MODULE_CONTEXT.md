@@ -43,6 +43,6 @@ Le complément Niri/EDID/DDC/CI est un adaptateur local explicitement autorisé,
 
 ## Reprise et rollback
 
-Branche `feature/lot13-devices`, base main `ebfd444`, VERSION 0.6.9. Retour arrière par revert de la fusion PR #14 avec premier parent, sans migration ni modification du dashboard ou des INI. Coexistence et qualification croisée acceptées globalement au lot 15, sans nouvelle dérogation. Reprise ciblée active uniquement pour les changements locaux démontrés ; suivre AGENTS et le guide des extensions. Revalider les sources futures.
+Branche historique `feature/lot13-devices` (PR #14, base main `ebfd444`) puis complément `feature/devices-edge-recognition-rotation` (PR #19 close le 2026-12-20 sur accord du mainteneur, candidat applicatif `4e436fedc8c5`, VERSION 0.6.9, gate 77 et recette matérielle XENEON EDGE acceptée globalement). Retour arrière par `git revert -m 1` du commit de fusion PR #19, sans migration ni modification du dashboard ou des INI. Coexistence et qualification croisée acceptées globalement au lot 15, sans nouvelle dérogation reconduite. Reprise ciblée active uniquement pour les changements locaux démontrés ; suivre AGENTS et le guide des extensions. Revalider les sources futures.
 
 Lot 14 — régression propre au pilote dans tests/test_devices.js : deux états locaux simulés sur un instantané natif partagé, choix et perte/rétablissement indépendants, refus inactif et absence de mutation de l’instantané. Aucun nouveau Deck actif ni modification du code applicatif.

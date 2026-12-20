@@ -1,5 +1,12 @@
 # État de développement
 
+## Devices — clôture PR #19 sur accord du mainteneur (2026-12-20)
+
+- PR #19 (`feature/devices-edge-recognition-rotation`), candidat applicatif `4e436fedc8c5e446776aad271fa6b01fb965f09ca6f9896ec429209b927c781a` (suivi documentaire `9623502`), base `main` `672ea6c`, VERSION `0.6.9`. Après communication des résultats automatisés de la machine cible (`test-devices-runtime.py` PASS Lab + startup/scan manuel, `test-plugin devices` PASS M01 + Lab tab, `test-store.py` PASS M04 FileView, `lint=PASS`, `components=PASS`, `Studio INI: PASS`, `smoke=SKIP` sans `sway`/`swaymsg`, `hors interface=SKIP 77`, gate `77`), le mainteneur déclare « recette ok, go cloturer la pr ».
+- Recette matérielle XENEON EDGE acceptée globalement et fusion autorisée avec les `SKIP` résiduels (`gate 77`) pour la seule clôture de la PR #19 ; aucun journal détaillé de recette matérielle, version d'outils, décompte QtTest ni motif détaillé du `hors interface=SKIP` communiqué sur le poste. Aucun PASS individuel supplémentaire ni gate `0` déduit ; cette tolérance expire à la fusion et ne s'applique pas aux lots suivants.
+- Environnement isolé sur clôture documentaire : suite hors interface `./scripts/test.sh` `SKIP (77)` (200 Python, Bash, AST/JSON/149 SVG PASS ; JS SKIP `node` absent) ; 5 `SyntaxWarning` Python 3.14 (PEP 765) connus dans `plugins/devices/device_apply.py` (lignes 193–202, non bloquants, conservés sans modification de code à la clôture). Qt, INI, Quickshell et recette matérielle non relancés pour ce seul commit de clôture. Liens relatifs vérifiés, fichiers applicatifs, tests, scripts, ressources, manifestes et `VERSION` (`0.6.9`) strictement identiques à `4e436fedc8c5`.
+- Fiche de reprise actualisée : [docs/REPRISE.md](docs/REPRISE.md) ; preuves dans [docs/VALIDATION.txt](docs/VALIDATION.txt). Retour arrière : `git revert -m 1` du commit de fusion de la PR #19, sans migration ni altération de `dashboard.json` ou `studio.ini`. Aucune publication stable 0.7.0 ; le futur widget quota GCP (Option A) reste à ouvrir sur branche dédiée depuis `main` en régime global.
+
 ## Devices — retours automatisés de la machine cible sur `3153806` (2026-12-20)
 
 - Suite PR #19 sur `feature/devices-edge-recognition-rotation`, candidat documentaire `3153806064a06cd0d63be35ecf4d67b656bc2c9614044f8162115eb1cc4af141` (sources applicatives, tests, scripts, ressources et manifestes identiques à `4e436fedc8c5`), base `main` `672ea6c`, VERSION `0.6.9`. Fiche de reprise actualisée : [docs/REPRISE.md](docs/REPRISE.md).

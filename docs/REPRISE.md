@@ -5,12 +5,11 @@
 ## 1. Référence courante
 
 - **Dépôt exclusif** : `https://github.com/topklean/edgedeck-studio` (`git@github.com:topklean/edgedeck-studio.git`)
-- **Branche / PR** : `feature/devices-edge-recognition-rotation` · PR #19 (brouillon — **ne pas fusionner sans accord explicite**)
-- **Dernier commit de code analysé** : `4e436fedc8c5e446776aad271fa6b01fb965f09ca6f9896ec429209b927c781a`
-- **Dernier commit documentaire poussé** : `3153806064a06cd0d63be35ecf4d67b656bc2c9614044f8162115eb1cc4af141` (code identique à `4e436fedc8c5`)
-- **Base `origin/main`** : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0`
-- **VERSION** : `0.6.9` (à conserver)
-- **Régime de reprise** : reprise ciblée lot 15 active sur le périmètre local [Devices](../plugins/devices/MODULE_CONTEXT.md) (index : [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)).
+- **Branche / PR clôturée** : `feature/devices-edge-recognition-rotation` · **PR #19 close et fusionnée dans `main`** le 2026-12-20 sur accord du mainteneur (`recette ok, go cloturer la pr`)
+- **Dernier commit applicatif qualifié (PR #19)** : `4e436fedc8c5e446776aad271fa6b01fb965f09ca6f9896ec429209b927c781a`
+- **Base `origin/main` avant fusion PR #19** : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0`
+- **VERSION** : `0.6.9` (conservée)
+- **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A).
 
 ## 2. Analyse de l'existant (`4e436fedc8c5`)
 
@@ -64,31 +63,29 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 
 ## 4. Reste à finaliser (prochaines actions)
 
-1. **Recette matérielle XENEON EDGE** ([QA.md](QA.md#devices--reconnaissance-et-aperçu-de-rotation), écran Studio distinct et sauvegardes préalables, sans publier de numéro de série réel) :
-   - [ ] Démarrage shell Studio fermé → un seul scan initial ; ouverture Devices → sources Niri/EDID/DDC/CI cohérentes + clic « Scanner les écrans » sans warning QML.
-   - [ ] Rotation réelle (`0°`, `+90°`, `-90°`, `±180°`) : changement physique + relecture, confirmation « Conserver » (< 20 s), puis **Annuler** et **expiration 20 s** avec restauration vérifiée.
-   - [ ] Mode vidéo, échelle (slider passif jusqu'à « Appliquer »), VRR (si supporté), et au moins un VCP vérifié (ex. luminosité `0x10`) avec confirmation puis retour ; entrée `0x60` en lecture seule.
-   - [ ] Vérification qu'aucune autre sortie, config Niri, `dashboard.json` ou `studio.ini` n'a été altérée.
-2. **Décision de qualification sur les `SKIP` résiduels (`gate 77`) et le `SyntaxWarning` Python 3.14** :
-   - Confirmer si une **dérogation limitée à la PR #19** est accordée pour `smoke=SKIP` (`sway`/`swaymsg` absents) et `hors interface=SKIP (77)` (ou préciser si les tests JS `node` sont disponibles/rejoués sur le poste).
-   - Confirmer si le `SyntaxWarning` Python 3.14 de [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) est laissé tel quel pour la PR #19 (préservation des preuves acquises sur `4e436fedc8c5`/`3153806`) ou traité dans un commit dédié (imposant requalification).
-3. **Clôture et fusion PR #19** : reporter le résultat de la recette matérielle dans [DEV_STATE.md](../DEV_STATE.md), [VALIDATION.txt](VALIDATION.txt) et cette fiche ; attendre l'accord explicite du mainteneur avant toute fusion (`VERSION` conservée à `0.6.9`).
+1. **PR #18 ouverte (`docs/post-refactor-cleanup`, `964fa90`)** : consolidation/archivage documentaire post-modularisation 0.6.9. Touche les mêmes fichiers documentaires que la PR #19 (`DEV_STATE.md`, `docs/VALIDATION.txt`, `docs/QA.md`, `PROJECT_CONTEXT.md`) → à rebaser/arbitrer ou fermer selon décision mainteneur.
+2. **Nettoyage des branches distantes** (sur accord explicite uniquement, conformément à [AGENTS.md](../AGENTS.md)) : 20 branches historiques/fusionnées (dont `feature/devices-edge-recognition-rotation` après fusion PR #19, les lots 1 à 16 et `feature/audio-waveform`) ; conserver `main` et `release/v0.6.9-modularisation.1`.
+3. **Suite fonctionnelle** : ouverture d'une branche dédiée depuis `main` pour le widget quota Google Cloud / Gemini API (Option A, § 5 ci-dessous), en régime global.
+4. **Point technique mineur conservé** : 5 `SyntaxWarning` Python 3.14 (PEP 765) dans [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) (lignes 193–202), non bloquants, à nettoyer dans un futur lot de maintenance si souhaité.
 
 ## 5. Sujets en cadrage (hors PR #19)
 
-### Widget quota abonnement Google AI Pro / Gemini Pro (hors PR #19 — **en pause / bloqué**)
+### Widget quota Google Cloud / Gemini API (hors PR #19 — **cadrage verrouillé, en attente de clôture PR #19**)
 
-- **Statut** : **en pause / bloqué faute d'API REST publique officielle** (décision mainteneur du 2026-12-20 ; aucun code ni branche créée).
-- **Décisions mainteneur recueillies** :
-  - **`agy usage --json` écarté** explicitement par le mainteneur.
-  - **Affichage souhaité** : vue détaillée complète (tous les groupes de modèles, fenêtres 5 h et hebdomadaire, solde AI Credits et statut du plan).
-  - **Rafraîchissement souhaité** : automatique modéré (5 à 10 min uniquement si au moins un widget actif) + bouton manuel (avec cooldown anti-spam), zéro appel en aperçu Studio.
-  - **Séquencement validé** : priorité à la finalisation de la PR #19 (Devices) ; tout futur développement se fera sur branche dédiée depuis `main` en **régime global**.
-- **Raison du blocage technique** :
-  - Google n'expose **aucune API REST publique officielle** pour les quotas grand public Google AI Pro (fenêtres 5 h / hebdo, AI Credits Google One).
-  - Les seules API REST publiques existantes (`cloudquotas.googleapis.com`, `cloudbilling.googleapis.com`) couvrent uniquement un projet Google Cloud / Gemini API (RPM/TPM/RPD, facturation GCP), pas les compteurs grand public 5 h / hebdo.
-  - **Exclusions fermes** : aucun endpoint interne non documenté, aucun scraping web (`gemini.google.com` / `one.google.com`), aucune extraction de cookies ou jetons privés.
-- **Conditions de réouverture** : apparition d'une API publique officielle Google AI Pro, ou choix explicite du mainteneur de basculer sur un périmètre réduit **Google Cloud / Gemini API** (quotas/billing GCP).
+- **Statut** : **cadrage complet verrouillé le 2026-12-20** (aucun code ni branche créée ; **séquencement reconfirmé** : attendre la clôture finale de la PR #19 Devices avant d'ouvrir une branche dédiée depuis `main`).
+- **Source officielle retenue (Option A)** :
+  - **API REST officielles Google Cloud** sur un projet GCP dédié : `cloudquotas.googleapis.com` (quotas/limites du projet) et `cloudbilling.googleapis.com` (facturation/budget/crédits GCP si accessibles selon IAM).
+  - **Services GCP suivis au choix** : `generativelanguage.googleapis.com` (Gemini API / AI Studio) et `aiplatform.googleapis.com` (Vertex AI).
+  - **Authentification** : **Application Default Credentials (`gcloud auth application-default`)** sur le poste — **aucun nouveau flux OAuth** dans EdgeDeck, aucun secret ni jeton persisté dans `dashboard.json`, `studio.ini`, les logs ou les commits.
+  - **`agy usage --json` écarté** ; exclusions fermes conservées (aucun endpoint interne non documenté, aucun scraping web, aucune extraction de cookies/jetons privés).
+- **Périmètre de données exact (sans promesse fictive)** :
+  - Quotas et limites du projet GCP / Gemini API & Vertex AI (RPM/TPM/RPD, limites actives, état de facturation/crédits du projet si exposé).
+  - **Limite assumée** : ces API GCP ne remontent pas les compteurs grand public Google AI Pro (fenêtres 5 h / hebdo ni AI Credits Google One).
+- **Architecture et règles EdgeDeck prévues (régime global obligatoire)** :
+  - Nouveau `kind` natif dans [core/LayoutCatalog.js](../core/LayoutCatalog.js) (M02 ne persiste pas de widgets d'extension dans `dashboard.json`), service/collecteur unique M05 + worker Python borné dans `backend/`, préférences individuelles additives par `wid` dans `DashboardStore` (schéma 1 : choix service Gemini API / Vertex AI / les deux, affichage compact/détaillé), aperçu Studio 100 % passif.
+  - Rafraîchissement : automatique modéré (5 à 10 min uniquement si au moins un widget actif) + bouton manuel anti-spam.
+  - UI : vue détaillée complète adaptée au canvas `1280 × 360`, 8 thèmes Design System, cibles tactiles ≥ 44 px, états explicites (OK + horodatage, proche limite/épuisé, ADC/projet non configuré, erreur/timeout).
+  - Sécurité & QA : confirmation explicite avant toute lecture du compte GCP réel sur poste ; tests Python/JS/Qt sur fixtures JSON synthétiques uniquement.
 
 ## 6. Journal des mises à jour
 
@@ -101,3 +98,5 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 | 2026-12-20 | `4e436fedc8c5` | Génération de l'archive locale de transfert `edgedeck-studio-0.6.9-pr19-4e436fe.zip` (587 fichiers, 3,23 Mio, droits exécutables préservés, `.git/` et `__pycache__/` exclus, ignorée par Git via `*.zip`). |
 | 2026-12-20 | `4e436fedc8c5` | Accès Git SSH (`git@github.com:topklean/edgedeck-studio.git`) confirmé après ajustement du profil `nono` ; publication documentaire (sans modification de code ni de `VERSION 0.6.9`) sur `feature/devices-edge-recognition-rotation` (`3153806`). |
 | 2026-12-20 | `3153806064a0` | Consignation des retours automatisés de la machine cible : `test-devices-runtime.py` PASS (Lab + startup/scan manuel), `test-plugin devices` PASS (M01 + Lab tab), `test-store.py` PASS (M04 FileView), `test-release.sh` SKIP (77 : `lint=PASS`, `components=PASS`, `Studio INI=PASS`, `smoke=SKIP` sans `sway`/`swaymsg`, `hors interface=SKIP 77`). Recette matérielle XENEON EDGE restante. |
+| 2026-12-20 | `9623502a9857` | Push des retours automatisés (`9623502`). Cadrage complet verrouillé pour le futur widget quota GCP (Option A : `cloudquotas`/`cloudbilling`, ADC `gcloud auth application-default` sans nouvel OAuth, Gemini API + Vertex AI au choix) ; démarrage confirmé **après clôture finale de la PR #19 Devices** sur branche dédiée depuis `main`. |
+| 2026-12-20 | `4e436fedc8c5` | Mainteneur : « recette ok, go cloturer la pr ». Clôture documentaire et fusion de la PR #19 dans `main` (`VERSION 0.6.9` inchangée, code identique à `4e436fedc8c5`). Audit des 23 branches distantes : PR #18 (`docs/post-refactor-cleanup`) encore ouverte à arbitrer, 20 branches historiques/fusionnées candidates au nettoyage sur accord explicite. |
