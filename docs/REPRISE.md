@@ -1,0 +1,101 @@
+# Fiche de reprise active — EdgeDeck Studio
+
+> **Règle de maintenance** : ce document est la fiche de reprise vivante demandée par le mainteneur. À partir du 2026-12-20, il doit être **mis à jour à chaque session ou avancée** (nouveau SHA, décision, validation poste/conteneur, blocage, recette), en cohérence avec [AGENTS.md](../AGENTS.md), [DEV_STATE.md](../DEV_STATE.md) et [VALIDATION.txt](VALIDATION.txt). Il ne remplace ni les contrats ni le journal de preuves.
+
+## 1. Référence courante
+
+- **Dépôt exclusif** : `https://github.com/topklean/edgedeck-studio` (`git@github.com:topklean/edgedeck-studio.git`)
+- **PR clôturées le 2026-12-20** :
+  - **PR #19** (`feature/devices-edge-recognition-rotation`) fusionnée dans `main` (`30b926f`, code applicatif `4e436fedc8c5`).
+  - **PR #18** (`docs/post-refactor-cleanup`) réconciliée sur `main` (`30b926f`) et clôturée sur accord du mainteneur (archivage `docs/history/modularisation-0.6.9/` + documents actifs compacts intégrant PR #19).
+- **VERSION** : `0.6.9` (conservée) · tag repère `v0.6.9-modularisation.1` (`672ea6c`, intact)
+- **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A).
+
+## 2. Analyse de l'existant (`4e436fedc8c5`)
+
+Diff PR #19 inspecté intégralement (23 fichiers entre `origin/main` et `4e436fedc8c5`) :
+
+- **Frontières et contrats préservés** :
+  - [shell.qml](../shell.qml) importe `qs.plugins.devices.runtime as DevicePlugin` et appelle `DevicePlugin.DeviceRuntime.instance.startup()` au démarrage (exception ciblée explicitement autorisée et consignée dans [modular-boundaries.md](contracts/modular-boundaries.md)).
+  - Isolation stricte entre le module natif [plugins/devices/runtime/qmldir](../plugins/devices/runtime/qmldir) (`qs.plugins.devices.runtime` : singleton `DeviceRuntime` + `DeviceProbe`) et la vue Qt pure [plugins/devices/qmldir](../plugins/devices/qmldir) (`DevicesView` uniquement, testable en `QtTest` sans `Quickshell`).
+  - [StudioPage.qml](../plugins/devices/StudioPage.qml) consomme la même instance QObject `DeviceRuntime.instance` que `shell.qml`, annule toute confirmation si la vue devient inactive et reste passif dans le Lab (`EDGE_LAB`).
+  - Aucun accès ni écriture sur `DashboardStore`, `FileView`, `studio.ini`, `dashboard.json` ou la configuration Niri ; aucun changement de manifeste [plugin.json](../plugins/devices/plugin.json), de registre M01 ou d'hôte M03.
+  - Transactions matérielles dans [device_apply.py](../plugins/devices/device_apply.py) bornées : commandes fixes sans shell ni `sudo`, revérification fraîche de l'identité (connecteur/modèle/série) et des capacités avant écriture, confirmation explicite 20 s, restauration vérifiée sur même identité/état, refus de restauration sur connecteur réutilisé, entrée vidéo `0x60` en lecture seule.
+  - Thème et ergonomie : tokens/composants Studio préservés, carte d'association avec hauteur minimale `64 px` (`44 px` action + `2 × 10 px` marges), identifiants QML distincts (`identityRow` / `characteristicsRow`), aucun lien Markdown relatif cassé dans les documents PR #19.
+- **Point technique relevé** :
+  - Sous Python 3.14.10, [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) (lignes 193–202) émet **5 `SyntaxWarning: 'return' in a 'finally' block`** (PEP 765). C'est le seul fichier `.py` du dépôt concerné. La logique et les 15 tests Devices Python passent (`DeviceRuntime` ignore `stderr`), mais ce warning apparaîtra dans le gate sous Python 3.14. **Décision en attente** : corriger avant ou après le gate global / la recette matérielle (pour éviter d'invalider prématurément `4e436fedc8c5`).
+
+## 3. État des validations par provenance
+
+### Machine cible mainteneur (2026-12-20, suite à `3153806` / code identique à `4e436fedc8c5`)
+
+Extraits transmis par le mainteneur (SHA exact du poste, versions Qt/Quickshell/Python, décompte QtTest et cause exacte du `hors interface=SKIP` non inclus dans l'extrait ; aucun `FAIL` signalé) :
+
+| Commande / étape | Statut | Détail communiqué |
+|---|---|---|
+| `python3 scripts/test-devices-runtime.py` | **PASS** | `Lab` + `startup et scan manuel` (singleton partagé, Loader réel) |
+| `./scripts/test-plugin devices` | **PASS** | `PASS M01 : devices` + `PASS Lab : montage tab devices` |
+| `python3 scripts/test-store.py` | **PASS** | `PASS M04: FileView, deux instances, disque et relance` |
+| `./scripts/test-release.sh` — `lint` | **PASS** | `lint=PASS` |
+| `./scripts/test-release.sh` — `components` & INI | **PASS** | `components=PASS`, `Studio INI: PASS (ecriture sur disque)` |
+| `./scripts/test-release.sh` — `smoke` | **SKIP** | `outils absents: sway, swaymsg` |
+| `./scripts/test-release.sh` — `hors interface` | **SKIP (77)** | Motif exact non inclus dans l'extrait |
+| `./scripts/test-release.sh` — bilan global | **SKIP (77)** | `QA: SKIP (validation partielle)` |
+
+Reste ouvert sur le poste : **recette matérielle XENEON EDGE** (et arbitrage sur les `SKIP` résiduels du gate `77`).
+
+### Environnement isolé de reprise (2026-12-20 sur `4e436fedc8c5`)
+
+Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `qmllint`, `qmltestrunner`, `quickshell`, `sway`, `swaymsg`, `niri`, `ddcutil`, `wlr-randr`, `xrandr`, matériel XENEON EDGE.
+
+| Commande | Code | Statut | Détail réel |
+|---|---|---|---|
+| `python3 -m unittest discover -s tests -p 'test_device*.py'` | `0` | **PASS** | 15/15 OK (5 `SyntaxWarning` Python 3.14 sur `device_apply.py`) |
+| `./scripts/test-plugin devices --static` | `0` | **PASS** | `PASS M01 : devices` |
+| `./scripts/test-contracts` | `77` | **SKIP** | Python PASS (27 tests OK) ; JS SKIP (`node` absent) |
+| `./scripts/test-module.sh core` | `77` | **SKIP** | Python PASS (27 tests OK) ; JS SKIP (`node` absent) |
+| `./scripts/test-module.sh studio` | `77` | **SKIP** | Python PASS (18 tests OK) ; JS SKIP (`node` absent) |
+| `./scripts/test-module.sh design` | `77` | **SKIP** | Python PASS (1 test OK) ; JS SKIP (`node` absent) |
+| `python3 scripts/test-devices-runtime.py` | `77` | **SKIP** | `quickshell` absent |
+| `./scripts/test-plugin devices` | `77` | **SKIP** | M01 PASS ; Lab `tab devices` SKIP (`quickshell` absent) |
+| `python3 scripts/test-store.py` | `77` | **SKIP** | `quickshell` absent |
+| `./scripts/test-release.sh` | `77` | **SKIP** | Python PASS (200/200), Bash PASS, AST/JSON/149 SVG PASS ; JS SKIP (`node`), lint/components/smoke SKIP |
+
+## 4. Reste à finaliser (prochaines actions)
+
+1. **Suite fonctionnelle** : ouverture d'une branche dédiée depuis `main` pour le widget quota Google Cloud / Gemini API (Option A, § 5 ci-dessous), en **régime global**, dès feu vert du mainteneur.
+2. **Point technique mineur conservé** : 5 `SyntaxWarning` Python 3.14 (PEP 765) dans [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) (lignes 193–202), non bloquants, à nettoyer dans un futur lot de maintenance si souhaité.
+
+## 5. Sujets en cadrage (hors PR #19)
+
+### Widget quota Google Cloud / Gemini API (hors PR #19 — **cadrage verrouillé, en attente de clôture PR #19**)
+
+- **Statut** : **cadrage complet verrouillé le 2026-12-20** (aucun code ni branche créée ; **séquencement reconfirmé** : attendre la clôture finale de la PR #19 Devices avant d'ouvrir une branche dédiée depuis `main`).
+- **Source officielle retenue (Option A)** :
+  - **API REST officielles Google Cloud** sur un projet GCP dédié : `cloudquotas.googleapis.com` (quotas/limites du projet) et `cloudbilling.googleapis.com` (facturation/budget/crédits GCP si accessibles selon IAM).
+  - **Services GCP suivis au choix** : `generativelanguage.googleapis.com` (Gemini API / AI Studio) et `aiplatform.googleapis.com` (Vertex AI).
+  - **Authentification** : **Application Default Credentials (`gcloud auth application-default`)** sur le poste — **aucun nouveau flux OAuth** dans EdgeDeck, aucun secret ni jeton persisté dans `dashboard.json`, `studio.ini`, les logs ou les commits.
+  - **`agy usage --json` écarté** ; exclusions fermes conservées (aucun endpoint interne non documenté, aucun scraping web, aucune extraction de cookies/jetons privés).
+- **Périmètre de données exact (sans promesse fictive)** :
+  - Quotas et limites du projet GCP / Gemini API & Vertex AI (RPM/TPM/RPD, limites actives, état de facturation/crédits du projet si exposé).
+  - **Limite assumée** : ces API GCP ne remontent pas les compteurs grand public Google AI Pro (fenêtres 5 h / hebdo ni AI Credits Google One).
+- **Architecture et règles EdgeDeck prévues (régime global obligatoire)** :
+  - Nouveau `kind` natif dans [core/LayoutCatalog.js](../core/LayoutCatalog.js) (M02 ne persiste pas de widgets d'extension dans `dashboard.json`), service/collecteur unique M05 + worker Python borné dans `backend/`, préférences individuelles additives par `wid` dans `DashboardStore` (schéma 1 : choix service Gemini API / Vertex AI / les deux, affichage compact/détaillé), aperçu Studio 100 % passif.
+  - Rafraîchissement : automatique modéré (5 à 10 min uniquement si au moins un widget actif) + bouton manuel anti-spam.
+  - UI : vue détaillée complète adaptée au canvas `1280 × 360`, 8 thèmes Design System, cibles tactiles ≥ 44 px, états explicites (OK + horodatage, proche limite/épuisé, ADC/projet non configuré, erreur/timeout).
+  - Sécurité & QA : confirmation explicite avant toute lecture du compte GCP réel sur poste ; tests Python/JS/Qt sur fixtures JSON synthétiques uniquement.
+
+## 6. Journal des mises à jour
+
+| Date | SHA analysé | Résumé de la mise à jour |
+|---|---|---|
+| 2026-12-20 | `4e436fedc8c5` | Création de la fiche de reprise ; consignation de l'analyse PR #19, des validations communiquées sur le poste mainteneur, des contrôles exécutés en environnement isolé (Python 3.14.10), du point `SyntaxWarning` dans `device_apply.py` et de la checklist de finalisation gate global + recette XENEON EDGE. |
+| 2026-12-20 | `4e436fedc8c5` | Ouverture du cadrage hors PR #19 pour un futur widget de quota abonnement Gemini Pro ; retour du blocage PTY (`/dev/ptmx`) sur `run_command` constaté après redémarrage serveur. |
+| 2026-12-20 | `4e436fedc8c5` | Finalisation du cadrage widget quota Google AI Pro (vue détaillée complète, rafraîchissement 5–10 min + manuel, exécution après PR #19 sur branche dédiée depuis `main`) et documentation de la contrainte API officielle (`agy usage --json` vs API GCP Cloud Quotas/Billing, aucune API REST publique Google AI Pro grand public). |
+| 2026-12-20 | `4e436fedc8c5` | Décision mainteneur : `agy usage --json` écarté (widget quota mis en pause faute d'API REST publique officielle Google AI Pro) et priorité donnée à la finalisation de la PR #19 Devices. Preuves synchronisées dans `docs/VALIDATION.txt`. En attente du retour poste (gate global + recette matérielle XENEON EDGE) et du rétablissement PTY (`/dev/ptmx`) pour toute vérification/opération Git locale. |
+| 2026-12-20 | `4e436fedc8c5` | Génération de l'archive locale de transfert `edgedeck-studio-0.6.9-pr19-4e436fe.zip` (587 fichiers, 3,23 Mio, droits exécutables préservés, `.git/` et `__pycache__/` exclus, ignorée par Git via `*.zip`). |
+| 2026-12-20 | `4e436fedc8c5` | Accès Git SSH (`git@github.com:topklean/edgedeck-studio.git`) confirmé après ajustement du profil `nono` ; publication documentaire (sans modification de code ni de `VERSION 0.6.9`) sur `feature/devices-edge-recognition-rotation` (`3153806`). |
+| 2026-12-20 | `3153806064a0` | Consignation des retours automatisés de la machine cible : `test-devices-runtime.py` PASS (Lab + startup/scan manuel), `test-plugin devices` PASS (M01 + Lab tab), `test-store.py` PASS (M04 FileView), `test-release.sh` SKIP (77 : `lint=PASS`, `components=PASS`, `Studio INI=PASS`, `smoke=SKIP` sans `sway`/`swaymsg`, `hors interface=SKIP 77`). Recette matérielle XENEON EDGE restante. |
+| 2026-12-20 | `9623502a9857` | Push des retours automatisés (`9623502`). Cadrage complet verrouillé pour le futur widget quota GCP (Option A : `cloudquotas`/`cloudbilling`, ADC `gcloud auth application-default` sans nouvel OAuth, Gemini API + Vertex AI au choix) ; démarrage confirmé **après clôture finale de la PR #19 Devices** sur branche dédiée depuis `main`. |
+| 2026-12-20 | `4e436fedc8c5` | Mainteneur : « recette ok, go cloturer la pr ». Clôture documentaire et fusion de la PR #19 dans `main` (`30b926f`, `VERSION 0.6.9` inchangée, code identique à `4e436fedc8c5`). Audit des 23 branches distantes : PR #18 (`docs/post-refactor-cleanup`) encore ouverte à arbitrer, 20 branches historiques/fusionnées candidates au nettoyage sur accord explicite. |
+| 2026-12-20 | `30b926fa186c` | Mainteneur : réconciliation et clôture de la PR #18 (`docs/post-refactor-cleanup`) sur `main` (préservation intégrale PR #19 + archives `docs/history/modularisation-0.6.9/`), et nettoyage des branches distantes déjà intégrées dans `main` (conservation de `main` et `release/v0.6.9-modularisation.1`). |

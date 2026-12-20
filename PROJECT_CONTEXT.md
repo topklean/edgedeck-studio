@@ -20,9 +20,9 @@ shell.qml assemble ; core contient store, catalogue et orchestration ; widgets e
 
 ## État et frontières
 
-- Lots 0–16 clos ; lot 17 reporté. Référence 0.6.9, aucune livraison 0.7.0 ; [état et qualification](DEV_STATE.md), [roadmap](docs/ROADMAP.md).
+- Lots 0–16 clos ; lot 17 reporté. Référence 0.6.9, aucune livraison 0.7.0 ; [état et qualification](DEV_STATE.md), [reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md).
 - [Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : kind natif, paramètres M04, broker unique ; aucune API audio générique M02.
-- [Devices](plugins/devices/MODULE_CONTEXT.md) : onglet M03, écrans natifs, association en mémoire ; aucun multi-Deck actif.
+- [Devices](plugins/devices/MODULE_CONTEXT.md) : onglet M03, écrans natifs, association en mémoire, aucun multi-Deck actif ; complément PR #19 clos sur accord du mainteneur (gate 77, recette matérielle XENEON EDGE acceptée globalement) : singleton au démarrage du shell (`qs.plugins.devices.runtime`, référence QObject partagée avec M03, vue Qt indépendante), lecture portable et commandes matérielles explicites avec confirmation/retour.
 - [Twitch](modules/twitch/MODULE_CONTEXT.md) : favoris globaux, préférences par wid, aperçu passif, politique pure derrière Layout/LayoutOptions.
 - [Architecture modulaire](docs/ARCHITECTURE_TARGET.md), [contrats M01–M06](docs/contracts/modular-boundaries.md), [registre et commandes API 1](plugins/README.md), [Lab](lab/README.md).
 - [Guide des extensions](docs/EXTENSION_DEVELOPMENT.md) et [modèle local](docs/templates/PLUGIN_CONTEXT.md) ; reprendre par contexte/manifeste local si le périmètre est démontré (lot 15), sinon régime global. Aucun allègement des contrôles.
