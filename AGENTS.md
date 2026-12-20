@@ -14,7 +14,7 @@
 - UI : `docs/DESIGN_SYSTEM.md`, `design/MODULE_CONTEXT.md`, `design/Tokens.js` et, pour Studio, `studio/StudioPalette.js`.
 - Développement : `docs/DEVELOPMENT.md` ; tests : `docs/QA.md` et `docs/qa/QML_VALIDATION.md` ; preuves du dernier lot : `docs/VALIDATION.txt` et `DEV_STATE.md`.
 - Livraison : lire `docs/RELEASE.md` ; illustrations : lire `docs/DOCS_GUIDE.md` et la galerie `docs/images/architecture/README.md`.
-- Ne pas charger README, changelog, historique ou tous les modules systématiquement. Les règles détaillées antérieures restent applicables dans leur périmètre : `docs/history/v0.6.6/AGENTS.md` (sections utiles, sans réintroduire les choix remplacés ni imposer ses anciennes procédures de reprise).
+- Ne pas charger README, changelog, historique ou tous les modules systématiquement. Les lectures intégrales en régime global portent sur les documents actifs ; consulter les [archives de modularisation](docs/history/modularisation-0.6.9/README.md) seulement pour une décision, recette ou preuve pertinente, sans en déduire une dérogation active. Les règles détaillées antérieures restent applicables dans leur périmètre : `docs/history/v0.6.6/AGENTS.md` (sections utiles, sans réintroduire les choix remplacés ni imposer ses anciennes procédures de reprise).
 
 ## 2 bis. Modularisation et reprise ciblée
 
@@ -41,24 +41,7 @@
 
 ## 5. Commandes usuelles (depuis la racine)
 
-```bash
-cat VERSION
-git remote get-url origin
-git status --short
-git branch --show-current
-git diff
-git diff --cached
-# Après vérification du dépôt :
-git fetch origin
-./scripts/test-module.sh twitch
-./scripts/test-module.sh studio
-./scripts/test-module.sh design
-./scripts/test.sh
-python3 scripts/test-qml.py lint
-python3 scripts/test-qml.py components
-python3 scripts/test-qml.py smoke
-./scripts/test-release.sh
-```
+Vérifier `VERSION`, `git remote get-url origin`, `git status --short`, branche, diffs et tête distante. Commandes de test : `./scripts/test-module.sh <module>`, `./scripts/test.sh`, `python3 scripts/test-qml.py lint|components|smoke` (une sous-commande à la fois), `./scripts/test-release.sh`.
 
 Choisir les modules pertinents (liste complète dans `docs/DEVELOPMENT.md`). Pour la publication Git et les releases, suivre `docs/RELEASE.md`.
 

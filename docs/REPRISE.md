@@ -5,10 +5,10 @@
 ## 1. Référence courante
 
 - **Dépôt exclusif** : `https://github.com/topklean/edgedeck-studio` (`git@github.com:topklean/edgedeck-studio.git`)
-- **Branche / PR clôturée** : `feature/devices-edge-recognition-rotation` · **PR #19 close et fusionnée dans `main`** le 2026-12-20 sur accord du mainteneur (`recette ok, go cloturer la pr`)
-- **Dernier commit applicatif qualifié (PR #19)** : `4e436fedc8c5e446776aad271fa6b01fb965f09ca6f9896ec429209b927c781a`
-- **Base `origin/main` avant fusion PR #19** : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0`
-- **VERSION** : `0.6.9` (conservée)
+- **PR clôturées le 2026-12-20** :
+  - **PR #19** (`feature/devices-edge-recognition-rotation`) fusionnée dans `main` (`30b926f`, code applicatif `4e436fedc8c5`).
+  - **PR #18** (`docs/post-refactor-cleanup`) réconciliée sur `main` (`30b926f`) et clôturée sur accord du mainteneur (archivage `docs/history/modularisation-0.6.9/` + documents actifs compacts intégrant PR #19).
+- **VERSION** : `0.6.9` (conservée) · tag repère `v0.6.9-modularisation.1` (`672ea6c`, intact)
 - **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A).
 
 ## 2. Analyse de l'existant (`4e436fedc8c5`)
@@ -63,10 +63,8 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 
 ## 4. Reste à finaliser (prochaines actions)
 
-1. **PR #18 ouverte (`docs/post-refactor-cleanup`, `964fa90`)** : consolidation/archivage documentaire post-modularisation 0.6.9. Touche les mêmes fichiers documentaires que la PR #19 (`DEV_STATE.md`, `docs/VALIDATION.txt`, `docs/QA.md`, `PROJECT_CONTEXT.md`) → à rebaser/arbitrer ou fermer selon décision mainteneur.
-2. **Nettoyage des branches distantes** (sur accord explicite uniquement, conformément à [AGENTS.md](../AGENTS.md)) : 20 branches historiques/fusionnées (dont `feature/devices-edge-recognition-rotation` après fusion PR #19, les lots 1 à 16 et `feature/audio-waveform`) ; conserver `main` et `release/v0.6.9-modularisation.1`.
-3. **Suite fonctionnelle** : ouverture d'une branche dédiée depuis `main` pour le widget quota Google Cloud / Gemini API (Option A, § 5 ci-dessous), en régime global.
-4. **Point technique mineur conservé** : 5 `SyntaxWarning` Python 3.14 (PEP 765) dans [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) (lignes 193–202), non bloquants, à nettoyer dans un futur lot de maintenance si souhaité.
+1. **Suite fonctionnelle** : ouverture d'une branche dédiée depuis `main` pour le widget quota Google Cloud / Gemini API (Option A, § 5 ci-dessous), en **régime global**, dès feu vert du mainteneur.
+2. **Point technique mineur conservé** : 5 `SyntaxWarning` Python 3.14 (PEP 765) dans [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) (lignes 193–202), non bloquants, à nettoyer dans un futur lot de maintenance si souhaité.
 
 ## 5. Sujets en cadrage (hors PR #19)
 
@@ -99,4 +97,5 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 | 2026-12-20 | `4e436fedc8c5` | Accès Git SSH (`git@github.com:topklean/edgedeck-studio.git`) confirmé après ajustement du profil `nono` ; publication documentaire (sans modification de code ni de `VERSION 0.6.9`) sur `feature/devices-edge-recognition-rotation` (`3153806`). |
 | 2026-12-20 | `3153806064a0` | Consignation des retours automatisés de la machine cible : `test-devices-runtime.py` PASS (Lab + startup/scan manuel), `test-plugin devices` PASS (M01 + Lab tab), `test-store.py` PASS (M04 FileView), `test-release.sh` SKIP (77 : `lint=PASS`, `components=PASS`, `Studio INI=PASS`, `smoke=SKIP` sans `sway`/`swaymsg`, `hors interface=SKIP 77`). Recette matérielle XENEON EDGE restante. |
 | 2026-12-20 | `9623502a9857` | Push des retours automatisés (`9623502`). Cadrage complet verrouillé pour le futur widget quota GCP (Option A : `cloudquotas`/`cloudbilling`, ADC `gcloud auth application-default` sans nouvel OAuth, Gemini API + Vertex AI au choix) ; démarrage confirmé **après clôture finale de la PR #19 Devices** sur branche dédiée depuis `main`. |
-| 2026-12-20 | `4e436fedc8c5` | Mainteneur : « recette ok, go cloturer la pr ». Clôture documentaire et fusion de la PR #19 dans `main` (`VERSION 0.6.9` inchangée, code identique à `4e436fedc8c5`). Audit des 23 branches distantes : PR #18 (`docs/post-refactor-cleanup`) encore ouverte à arbitrer, 20 branches historiques/fusionnées candidates au nettoyage sur accord explicite. |
+| 2026-12-20 | `4e436fedc8c5` | Mainteneur : « recette ok, go cloturer la pr ». Clôture documentaire et fusion de la PR #19 dans `main` (`30b926f`, `VERSION 0.6.9` inchangée, code identique à `4e436fedc8c5`). Audit des 23 branches distantes : PR #18 (`docs/post-refactor-cleanup`) encore ouverte à arbitrer, 20 branches historiques/fusionnées candidates au nettoyage sur accord explicite. |
+| 2026-12-20 | `30b926fa186c` | Mainteneur : réconciliation et clôture de la PR #18 (`docs/post-refactor-cleanup`) sur `main` (préservation intégrale PR #19 + archives `docs/history/modularisation-0.6.9/`), et nettoyage des branches distantes déjà intégrées dans `main` (conservation de `main` et `release/v0.6.9-modularisation.1`). |

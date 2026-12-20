@@ -11,6 +11,13 @@
 
 Ne pas dupliquer les longues procédures dans chaque document. Utiliser des liens relatifs vérifiés. Les sources actuelles font foi pour l'implémentation ; les documents historiques restent consultables, sans leur donner autorité sur les décisions plus récentes. Corriger les écarts documentaires sans modifier implicitement le code. Préserver les IDs fonctionnels, les résultats passés et les choix validés ; distinguer l'implémenté, le qualifié et le planifié.
 
+## Maintenir le contexte actif compact
+
+- Mettre à jour DEV_STATE avec l'état courant et les preuves pertinentes : remplacer les états intermédiaires devenus caducs après archivage, sans effacer décisions, SHA, codes, limites ou dérogations. Garder VALIDATION centré sur le dernier lot applicatif ; les résultats documentaires restent dans DEV_STATE.
+- PROJECT_CONTEXT est un index, ROADMAP un périmètre et statut, QA une recette active et un index vers les scénarios détaillés, CHANGELOG un historique récent. Éviter les répétitions entre eux.
+- Archiver les états clos avec provenance Git, conserver intégralement les preuves et scénarios, adapter les chemins et vérifier liens/ancres. Ne pas relire les archives sauf besoin ciblé ; elles ne remplacent ni les règles actuelles, ni les contrats. Une consolidation documentaire ne modifie ni la qualification, ni VERSION, ni tags/releases existants.
+- [Archives 0.6.9](history/modularisation-0.6.9/README.md).
+
 ## Illustrations d'architecture
 
 La [galerie et sa procédure de maintenance](images/architecture/README.md) détaillent le stockage et les conventions historiques. Toute illustration d'architecture présentée doit être référencée en Markdown à l'emplacement utile et intégrée à la galerie sous `docs/images/architecture/` dans la livraison concernée (au plus tard au prochain lot), avec son statut réel : proposition, implémentation, observation ou historique/abandonné.
