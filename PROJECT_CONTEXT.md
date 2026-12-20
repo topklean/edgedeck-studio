@@ -27,7 +27,7 @@ v0.6.6 : lectures locales mutualisées et émission JSON commune. v0.6.6.1 : con
 - [Contexte local Waveform](modules/audio/waveform/MODULE_CONTEXT.md) : intégration native bornée et réglages M04, broker audio partagé, lot 12 clos sous dérogation limitée (gate 77, validation globale utilisateur). Voir régime de reprise du lot 15 ; Waveform reste natif.
 
 ## Pilote Devices
-- [Contexte local Devices](plugins/devices/MODULE_CONTEXT.md) : contribution M03, lecture native bornée, association de test en mémoire et diagnostic multi-Deck ; lot 13 clos sous dérogation limitée (gate 77, recette acceptée globalement). Coexistence et qualification croisée acceptées globalement au lot 15.
+- [Contexte local Devices](plugins/devices/MODULE_CONTEXT.md) : contribution M03, lecture native bornée, association de test en mémoire et diagnostic multi-Deck ; lot 13 clos sous dérogation limitée (gate 77, recette acceptée globalement). Coexistence et qualification croisée acceptées globalement au lot 15. Complément PR #19 clos sur accord du mainteneur (gate 77, recette matérielle XENEON EDGE acceptée globalement) : singleton Devices au démarrage du shell (URI canonique `qs.plugins.devices.runtime`, référence QObject partagée avec M03, module de vue Qt indépendant), lecture portable et commandes matérielles explicites avec confirmation/retour ; voir contexte local et DEV_STATE.
 
 ## Validation du parallèle
 - Lot 14 clos sous dérogation limitée (PR #15, gate 77, recette acceptée globalement) : régressions Waveform et Devices séparées, intégration dans les deux ordres sans conflit central, test de coexistence avec doubles. Voir [DEV_STATE](DEV_STATE.md) et [QA](docs/QA.md#lot-14--validation-du-parallèle). Aucun changement applicatif, qualification complète réservée au lot 15.

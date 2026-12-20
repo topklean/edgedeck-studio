@@ -11,6 +11,7 @@ import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
 import "core/Drawer.js" as DrawerLogic
 import "studio"
+import qs.plugins.devices.runtime as DevicePlugin
 import "widgets"
 
 ShellRoot {
@@ -110,6 +111,7 @@ ShellRoot {
         function audioReset(playerTarget:string):string { return audioRoutingService.setRoute(playerTarget, "") }
     }
     Component.onCompleted:{
+        DevicePlugin.DeviceRuntime.instance.startup()
         for(let s of Quickshell.screens)console.log("EdgeDeck écran:",s.name,s.model,s.width,s.height)
         if(targets.length!==1){console.warn("EdgeDeck: écran cible absent; vérifier EDGE_OUTPUT");studioOpen=true}
         collectors.checkCollectors()

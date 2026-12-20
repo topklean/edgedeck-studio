@@ -12,7 +12,9 @@ function describe(screens, resolveDeck) {
     const rows = names.map(name => ({
         name: name,
         count: screens.filter(s => s && s.name === name).length,
-        deck: resolveDeck("primary", name, screens)
+        deck: resolveDeck("primary", name, screens),
+        details: screens.filter(s => s && s.name === name).length === 1
+                 ? screenDetails(screens.find(s => s && s.name === name)) : null
     }))
     return {rows: rows, unnamed: unnamed}
 }
@@ -59,4 +61,228 @@ function dimensions(target) {
     const caps = target.capabilities
     return (caps.width === null ? "?" : caps.width) + " × "
          + (caps.height === null ? "?" : caps.height) + " (rapportées par Qt)"
+}
+
+// Recognise the product from native model metadata, never from connector or geometry.
+function metadata(value) {
+    if (typeof value !== "string") return null
+    const v = value.trim()
+    return v && !["unknown", "none", "n/a", "not available", "(none)"].includes(v.toLowerCase()) ? v : null
+}
+
+function positiveNumber(value) {
+    return Number.isFinite(value) && value > 0 ? value : null
+}
+
+function isEdgeModel(model) {
+    const name = metadata(model)
+    return !!name && /(?:^|[^a-z0-9])xeneon[ _-]*edge(?:$|[^a-z0-9])/i.test(name)
+}
+
+function screenDetails(screen) {
+    return {
+        model: metadata(screen.model),
+        serialNumber: metadata(screen.serialNumber),
+        serialSource: metadata(screen.serialNumber) ? "Qt" : null,
+        scale: positiveNumber(screen.scale),
+        density: positiveNumber(screen.density),
+        position: Number.isInteger(screen.x) && Number.isInteger(screen.y) ? [screen.x, screen.y] : null,
+        isEdge: isEdgeModel(screen.model)
+    }
+}
+
+function identifyEdge(screens, resolveDeck) {
+    const matches = screens.filter(s => s && isEdgeModel(s.model))
+    if (!matches.length) return {status: "missing", target: null}
+    if (matches.length !== 1) return {status: "ambiguous", target: null}
+    const screen = matches[0]
+    const deck = resolveDeck("primary", screen.name, screens)
+    if (!deck || deck.status !== "resolved") return {status: "ambiguous", target: null}
+    return {status: "resolved", target: {name: screen.name, details: screenDetails(screen),
+                                          capabilities: deck.target.capabilities}}
+}
+
+// Only count snapshots actually supplied by Qt. Missing model metadata is
+// distinct from a confirmed different model, and a null entry is unavailable.
+function scanStats(screens) {
+    const connected = screens.filter(s => !!s)
+    return {
+        connected: connected.length,
+        unknownModels: connected.filter(s => !metadata(s.model)).length,
+        unavailable: screens.length - connected.length
+    }
+}
+
+function scanStatus(stats, edge) {
+    if (edge.status === "resolved") return "Edge reconnu : " + edge.target.name
+    if (edge.status === "ambiguous") return "Identification ambiguë : plusieurs correspondances ou nom non unique."
+    if (!stats.connected && !stats.unavailable) return "Aucun écran détecté par Qt."
+    if (stats.unknownModels || stats.unavailable)
+        return "Edge non confirmé : certaines informations de modèle sont indisponibles."
+    return "Aucun XENEON EDGE détecté parmi les modèles rapportés par Qt."
+}
+
+function metric(value, unit) {
+    return value === null ? "Inconnu" : Number(value.toFixed(2)) + unit
+}
+
+function validRotation(degrees) {
+    return [0, 90, -90, 180, -180].includes(degrees)
+}
+
+// Model an absolute orientation of the nominal landscape Edge, not a compositor command.
+function rotationGeometry(target, degrees) {
+    if (!target || !validRotation(degrees)) return null
+    const caps = target.capabilities
+    if (!positiveNumber(caps.width) || !positiveNumber(caps.height)) return null
+    const longSide = Math.max(caps.width, caps.height)
+    const shortSide = Math.min(caps.width, caps.height)
+    return Math.abs(degrees) === 90 ? {width: shortSide, height: longSide}
+                                    : {width: longSide, height: shortSide}
+}
+
+// Prefer an exact unique connector; on differing naming schemes only a verified unique model and serial may bridge it.
+function scanKey(screens) {
+    return JSON.stringify((Array.isArray(screens) ? screens : []).map(s => s ? [s.name, metadata(s.model), metadata(s.serialNumber)] : null))
+}
+
+function combinedEdge(screens, resolveDeck, probe) {
+    const qt = identifyEdge(screens, resolveDeck)
+    if (!probe || probe.schema !== 1 || probe.status === "missing") return qt
+    if (probe.status !== "resolved" || !probe.target) return {status: "ambiguous", target: null}
+    const native = probe.target
+    let name = native.name
+    if (!screens.some(s => s && s.name === name) && qt.target && metadata(native.serial)
+            && qt.target.details.serialNumber === metadata(native.serial)
+            && screens.filter(s => s && metadata(s.serialNumber) === metadata(native.serial)).length === 1)
+        name = qt.target.name
+    const deck = resolveDeck("primary", name, screens)
+    const screen = screens.find(s => s && s.name === name)
+    if (!deck || deck.status !== "resolved" || !isEdgeModel(native.model) || qt.status === "ambiguous"
+            || (qt.target && qt.target.name !== name)
+            || (metadata(screen.model) && !isEdgeModel(screen.model))
+            || (metadata(screen.serialNumber) && metadata(native.serial) && metadata(screen.serialNumber) !== metadata(native.serial)))
+        return {status: "ambiguous", target: null}
+    const details = screenDetails(screen)
+    details.model = details.model || native.model
+    if (!details.serialNumber && metadata(native.serial)) {
+        details.serialNumber = native.serial
+        const display = native.display || native.niri
+        details.serialSource = display && display.serial === native.serial ? (display.backend || "Niri")
+            : native.edid && native.edid.serial === native.serial ? "EDID" : native.ddc && native.ddc.serial === native.serial ? "DDC/CI" : "scan"
+    }
+    details.isEdge = true
+    return {status: "resolved", target: {name: name, probeName: native.name, details: details,
+                                          capabilities: deck.target.capabilities}}
+}
+
+function sourceLabel(status) {
+    return ({ok:"Disponible", partial:"Partiel", unavailable:"Indisponible", missing:"Non trouvé",
+             timeout:"Délai dépassé", error:"Erreur", mismatch:"Identité différente", unsupported:"Non disponible pour cette session"})[status] || "Non interrogé"
+}
+
+function valueLabel(value) {
+    return value === null || value === undefined || value === "" ? "Inconnu" : String(value)
+}
+
+function pairLabel(values, unit) {
+    return Array.isArray(values) && values.length === 2 ? values.join(" × ") + unit : "Inconnu"
+}
+
+function modeLabel(mode) {
+    return mode ? mode.width + " × " + mode.height + " @ " + (mode.refreshMilliHz / 1000).toFixed(3) + " Hz" : "Inconnu"
+}
+
+function modeById(modes, id) {
+    return (modes || []).find(m => m.id === id) || null
+}
+
+function validFeatureValue(feature, value) {
+    if (!feature) return false
+    if (feature.kind === "continuous") return Number.isInteger(value) && Number.isInteger(feature.maximum)
+        && Number.isInteger(feature.current) && feature.maximum > 0 && feature.current >= 0
+        && feature.current <= feature.maximum && value >= 0 && value <= feature.maximum
+    if (feature.kind === "choice") return typeof value === "string" && typeof feature.current === "string"
+        && Array.isArray(feature.choices) && feature.choices.includes(value)
+    return false
+}
+
+// Present actual values once, with their origin where it affects interpretation.
+// Unknown details are grouped after a scan instead of filling the page with placeholders.
+function informationRows(target, display, edid, ddc) {
+    const identity = [], characteristics = [], missing = []
+    const result = {identity, characteristics, missing}
+    if (!target) return result
+    const details = target.details, caps = target.capabilities
+    const backend = display ? (display.backend || "Niri") : "compositeur"
+    const add = (rows, label, value, important) => {
+        if (value !== null && value !== undefined && value !== "") rows.push({label, value: String(value)})
+        else if (important) missing.push(label)
+    }
+    const pair = (v, suffix) => Array.isArray(v) && v.length === 2 ? v.join(" × ") + suffix : null
+    const hex = v => Number.isInteger(v) ? v + " (0x" + v.toString(16).toUpperCase() + ")" : null
+    const first = (...values) => values.find(v => v !== null && v !== undefined && v !== "")
+    add(identity, "Fabricant déclaré", first(display && display.manufacturer, ddc && ddc.manufacturer), true)
+    add(identity, "N° de série" , details.serialNumber ? details.serialNumber + (details.serialSource ? " · " + details.serialSource : "") : null, true)
+    add(identity, "ID fabricant EDID", edid && edid.manufacturerId)
+    add(identity, "Code produit", hex(first(edid && edid.productCode, ddc && ddc.productCode)), true)
+    add(identity, "Série binaire", hex(first(edid && edid.binarySerial, ddc && ddc.binarySerial)))
+    add(identity, "Fabrication déclarée", edid ? String(edid.year) + (edid.week ? " · semaine " + edid.week : "") : ddc && ddc.manufactureDate)
+    if (edid) {
+        add(identity, "EDID", edid.version + " · " + (edid.digital ? "numérique" : "analogique"))
+        add(identity, "Extensions EDID valides", edid.validExtensions + " / " + edid.extensionCount)
+        add(identity, "Gamma déclaré", edid.gamma)
+    }
+    if (ddc) {
+        add(identity, "Bus DDC/CI", Number.isInteger(ddc.bus) ? "/dev/i2c-" + ddc.bus : null)
+        add(identity, "Connecteur DRM", ddc.connector)
+        add(identity, "Version MCCS/VCP", ddc.vcpVersion)
+    }
+    const current = display && modeById(display.modes, display.currentMode)
+    const preferred = (display && display.modes.find(m => m.preferred)) || (edid && edid.preferredTiming)
+    const sameMode = current && preferred && modeLabel(current) === modeLabel(preferred)
+    add(characteristics, sameMode ? "Mode actuel et préféré" : "Mode actuel (" + backend + ")", current ? modeLabel(current) : null, true)
+    if (!sameMode) add(characteristics, "Mode préféré", preferred ? modeLabel(preferred) : null, true)
+    add(characteristics, "Taille physique", pair(display && display.physicalMm, " mm") || pair(edid && edid.physicalMm, " mm"), true)
+    add(characteristics, display && display.logicalSize ? "Taille logique (" + backend + ")" : "Dimensions logiques (Qt)",
+        pair(display && display.logicalSize, " px") || (caps.width && caps.height ? caps.width + " × " + caps.height + " px" : null), true)
+    const scale = first(display && display.scale, details.scale)
+    add(characteristics, display && display.scale != null ? "Échelle réelle (" + backend + ")" : "Échelle (Qt)", scale != null ? metric(scale, "×") : null, true)
+    add(characteristics, "Position logique", display && Array.isArray(display.position) ? display.position.join(", ") + " · " + backend : Array.isArray(details.position) ? details.position.join(", ") + " · Qt" : null, true)
+    add(characteristics, "Orientation réelle", display && display.transform, true)
+    add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
+    add(characteristics, "VRR", display && display.vrrSupported != null ? (display.vrrSupported ? (display.vrrEnabled === true ? "Activé" : display.vrrEnabled === false ? "Supporté · désactivé" : "Supporté") : "Non supporté") : null, true)
+    if (edid && Array.isArray(edid.drmModes) && edid.drmModes.length && (!display || !display.modes.length))
+        add(characteristics, "Résolutions DRM (sans fréquence)", edid.drmModes.join(", "))
+    add(characteristics, "Profondeur maximale", display && display.maxBpc ? display.maxBpc + " bits/canal" : null)
+    return result
+}
+
+// Live controls are explicitly allowlisted; the Python transaction validates
+// the same capability/identity against a fresh snapshot before any mutation.
+function orientation(value) {
+    const key = typeof value === "string" ? value.toLowerCase() : ""
+    const map = {normal:0,"0":0,"90":90,"_90":90,rotate90:90,left:90,"180":180,"_180":180,rotate180:180,inverted:180,
+                 "270":270,"_270":270,rotate270:270,right:270}
+    return Object.prototype.hasOwnProperty.call(map,key) ? map[key] : null
+}
+function canApply(target, kind, value, code) {
+    if (!target || !metadata(target.serial) || !isEdgeModel(target.model)) return false
+    if (kind === "vcp") {
+        const ddc = target.ddc
+        const f = ddc && ddc.serial === target.serial && ddc.features.find(f => f.code === code)
+        return !!f && code !== "60" && ["10","12","13","16","18","1A","6B","87","14"].includes(code)
+            && f.declared === true && validFeatureValue(f,value)
+            && (f.kind !== "choice" || f.choices.includes(f.current))
+    }
+    const display = target.display
+    if (!display || !["Niri","wlr-randr","XRandR","KScreen"].includes(display.backend)) return false
+    if (kind === "rotation") return orientation(display.transform) !== null && validRotation(value)
+    if (kind === "mode") {
+        const old = modeById(display.modes,display.currentMode), next = modeById(display.modes,value)
+        return !!old && !!next && (display.backend !== "KScreen" || [old,next].every(m => /^[A-Za-z0-9_-]{1,64}$/.test(m.nativeId || "")))
+    }
+    if (kind === "scale") return display.backend !== "XRandR" && Number.isFinite(display.scale) && Number.isFinite(value) && value >= 0.5 && value <= 4
+    if (kind === "vrr") return display.backend === "Niri" && display.vrrSupported === true && typeof display.vrrEnabled === "boolean" && typeof value === "boolean"
+    return false
 }
