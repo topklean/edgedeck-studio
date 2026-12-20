@@ -1,5 +1,15 @@
 # État de développement
 
+## Devices — retours automatisés de la machine cible sur `3153806` (2026-12-20)
+
+- Suite PR #19 sur `feature/devices-edge-recognition-rotation`, candidat documentaire `3153806064a06cd0d63be35ecf4d67b656bc2c9614044f8162115eb1cc4af141` (sources applicatives, tests, scripts, ressources et manifestes identiques à `4e436fedc8c5`), base `main` `672ea6c`, VERSION `0.6.9`. Fiche de reprise actualisée : [docs/REPRISE.md](docs/REPRISE.md).
+- Extraits transmis depuis la machine cible (SHA exact du poste, versions Qt/Quickshell/Python, décompte QtTest et motif exact du `hors interface=SKIP` non inclus dans l'extrait) :
+  - `python3 scripts/test-devices-runtime.py` : **PASS** (`Lab` puis `startup et scan manuel`, singleton partagé, Loader réel).
+  - `./scripts/test-plugin devices` : **PASS** (`PASS M01 : devices` + `PASS Lab : montage tab devices`).
+  - `python3 scripts/test-store.py` : **PASS** (`PASS M04: FileView, deux instances, disque et relance`).
+  - `./scripts/test-release.sh` : **SKIP (77)** — `lint=PASS`, `components=PASS`, `Studio INI: PASS (ecriture sur disque)`, `smoke=SKIP (outils absents: sway, swaymsg)`, `hors interface=SKIP (77)` (motif non inclus dans l'extrait).
+- Aucun `FAIL` signalé. Restent requis avant clôture/fusion PR #19 : **recette matérielle XENEON EDGE** ([docs/QA.md](docs/QA.md#devices--reconnaissance-et-aperçu-de-rotation)), arbitrage sur les `SKIP` résiduels du gate (`77`, aucune dérogation active à ce stade) et accord explicite du mainteneur. Aucun changement de code ni de `VERSION`.
+
 ## Devices — reprise ciblée `4e436fedc8c5` et fiche de reprise active (2026-12-20)
 
 - Reprise PR #19 sur `feature/devices-edge-recognition-rotation` au commit `4e436fedc8c5e446776aad271fa6b01fb965f09ca6f9896ec429209b927c781a`, base `main` `672ea6c`, VERSION `0.6.9` ; régime de reprise ciblée lot 15. Fiche de reprise vivante créée et à maintenir à jour à partir de cette session : [docs/REPRISE.md](docs/REPRISE.md).

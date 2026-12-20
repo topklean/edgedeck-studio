@@ -4,9 +4,10 @@
 
 ## 1. Référence courante
 
-- **Dépôt exclusif** : `https://github.com/topklean/edgedeck-studio`
+- **Dépôt exclusif** : `https://github.com/topklean/edgedeck-studio` (`git@github.com:topklean/edgedeck-studio.git`)
 - **Branche / PR** : `feature/devices-edge-recognition-rotation` · PR #19 (brouillon — **ne pas fusionner sans accord explicite**)
 - **Dernier commit de code analysé** : `4e436fedc8c5e446776aad271fa6b01fb965f09ca6f9896ec429209b927c781a`
+- **Dernier commit documentaire poussé** : `3153806064a06cd0d63be35ecf4d67b656bc2c9614044f8162115eb1cc4af141` (code identique à `4e436fedc8c5`)
 - **Base `origin/main`** : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0`
 - **VERSION** : `0.6.9` (à conserver)
 - **Régime de reprise** : reprise ciblée lot 15 active sur le périmètre local [Devices](../plugins/devices/MODULE_CONTEXT.md) (index : [PROJECT_CONTEXT.md](../PROJECT_CONTEXT.md)).
@@ -27,16 +28,22 @@ Diff PR #19 inspecté intégralement (23 fichiers entre `origin/main` et `4e436f
 
 ## 3. État des validations par provenance
 
-### Poste mainteneur (communiqué le 2026-12-20 pour `4e436fedc8c5`)
+### Machine cible mainteneur (2026-12-20, suite à `3153806` / code identique à `4e436fedc8c5`)
 
-- Validations rapportées globalement par le mainteneur (journaux bruts, versions d'outils et décomptes individuels non joints ; aucun PASS individuel chiffré ni gate global `0` déduit) :
-  - Singleton `DeviceRuntime`
-  - Scan automatique et manuel
-  - Lab
-  - Composants Qt
-  - Persistance INI
-  - Lint QML
-- Restent ouverts sur le poste : **gate global** et **recette matérielle XENEON EDGE**.
+Extraits transmis par le mainteneur (SHA exact du poste, versions Qt/Quickshell/Python, décompte QtTest et cause exacte du `hors interface=SKIP` non inclus dans l'extrait ; aucun `FAIL` signalé) :
+
+| Commande / étape | Statut | Détail communiqué |
+|---|---|---|
+| `python3 scripts/test-devices-runtime.py` | **PASS** | `Lab` + `startup et scan manuel` (singleton partagé, Loader réel) |
+| `./scripts/test-plugin devices` | **PASS** | `PASS M01 : devices` + `PASS Lab : montage tab devices` |
+| `python3 scripts/test-store.py` | **PASS** | `PASS M04: FileView, deux instances, disque et relance` |
+| `./scripts/test-release.sh` — `lint` | **PASS** | `lint=PASS` |
+| `./scripts/test-release.sh` — `components` & INI | **PASS** | `components=PASS`, `Studio INI: PASS (ecriture sur disque)` |
+| `./scripts/test-release.sh` — `smoke` | **SKIP** | `outils absents: sway, swaymsg` |
+| `./scripts/test-release.sh` — `hors interface` | **SKIP (77)** | Motif exact non inclus dans l'extrait |
+| `./scripts/test-release.sh` — bilan global | **SKIP (77)** | `QA: SKIP (validation partielle)` |
+
+Reste ouvert sur le poste : **recette matérielle XENEON EDGE** (et arbitrage sur les `SKIP` résiduels du gate `77`).
 
 ### Environnement isolé de reprise (2026-12-20 sur `4e436fedc8c5`)
 
@@ -57,17 +64,15 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 
 ## 4. Reste à finaliser (prochaines actions)
 
-1. **Arbitrage `SyntaxWarning` Python 3.14** : décider si l'on applique un patch minimal sur [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) (retour hors `finally`, logique inchangée) avant ou après le gate global et la recette matérielle.
-2. **Gate global sur poste compatible** (sur le SHA exact retenu, utilisateur non-root) :
-   - Relever `git rev-parse HEAD`, `git status --short`, `cat VERSION`, versions Python/Node/Qt/Quickshell.
-   - Exécuter `./scripts/test-release.sh` (plus `python3 scripts/test-devices-runtime.py`, `./scripts/test-plugin devices`, `python3 scripts/test-store.py` si nouveau SHA ou non encore journalisés).
-   - Consigner les codes retour exacts (`0` / `77` / `1`), décomptes et motifs de tout `SKIP` résiduel (ex. `sway`/`swaymsg`).
-3. **Recette matérielle XENEON EDGE** ([QA.md](QA.md#devices--reconnaissance-et-aperçu-de-rotation), écran Studio distinct et sauvegardes préalables, sans publier de numéro de série réel) :
+1. **Recette matérielle XENEON EDGE** ([QA.md](QA.md#devices--reconnaissance-et-aperçu-de-rotation), écran Studio distinct et sauvegardes préalables, sans publier de numéro de série réel) :
    - [ ] Démarrage shell Studio fermé → un seul scan initial ; ouverture Devices → sources Niri/EDID/DDC/CI cohérentes + clic « Scanner les écrans » sans warning QML.
    - [ ] Rotation réelle (`0°`, `+90°`, `-90°`, `±180°`) : changement physique + relecture, confirmation « Conserver » (< 20 s), puis **Annuler** et **expiration 20 s** avec restauration vérifiée.
    - [ ] Mode vidéo, échelle (slider passif jusqu'à « Appliquer »), VRR (si supporté), et au moins un VCP vérifié (ex. luminosité `0x10`) avec confirmation puis retour ; entrée `0x60` en lecture seule.
    - [ ] Vérification qu'aucune autre sortie, config Niri, `dashboard.json` ou `studio.ini` n'a été altérée.
-4. **Clôture documentaire** : reporter les preuves finales dans [DEV_STATE.md](../DEV_STATE.md), [VALIDATION.txt](VALIDATION.txt) et cette fiche ; attendre l'accord explicite du mainteneur avant toute fusion de la PR #19 (`VERSION` conservée à `0.6.9`).
+2. **Décision de qualification sur les `SKIP` résiduels (`gate 77`) et le `SyntaxWarning` Python 3.14** :
+   - Confirmer si une **dérogation limitée à la PR #19** est accordée pour `smoke=SKIP` (`sway`/`swaymsg` absents) et `hors interface=SKIP (77)` (ou préciser si les tests JS `node` sont disponibles/rejoués sur le poste).
+   - Confirmer si le `SyntaxWarning` Python 3.14 de [plugins/devices/device_apply.py](../plugins/devices/device_apply.py) est laissé tel quel pour la PR #19 (préservation des preuves acquises sur `4e436fedc8c5`/`3153806`) ou traité dans un commit dédié (imposant requalification).
+3. **Clôture et fusion PR #19** : reporter le résultat de la recette matérielle dans [DEV_STATE.md](../DEV_STATE.md), [VALIDATION.txt](VALIDATION.txt) et cette fiche ; attendre l'accord explicite du mainteneur avant toute fusion (`VERSION` conservée à `0.6.9`).
 
 ## 5. Sujets en cadrage (hors PR #19)
 
@@ -94,4 +99,5 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 | 2026-12-20 | `4e436fedc8c5` | Finalisation du cadrage widget quota Google AI Pro (vue détaillée complète, rafraîchissement 5–10 min + manuel, exécution après PR #19 sur branche dédiée depuis `main`) et documentation de la contrainte API officielle (`agy usage --json` vs API GCP Cloud Quotas/Billing, aucune API REST publique Google AI Pro grand public). |
 | 2026-12-20 | `4e436fedc8c5` | Décision mainteneur : `agy usage --json` écarté (widget quota mis en pause faute d'API REST publique officielle Google AI Pro) et priorité donnée à la finalisation de la PR #19 Devices. Preuves synchronisées dans `docs/VALIDATION.txt`. En attente du retour poste (gate global + recette matérielle XENEON EDGE) et du rétablissement PTY (`/dev/ptmx`) pour toute vérification/opération Git locale. |
 | 2026-12-20 | `4e436fedc8c5` | Génération de l'archive locale de transfert `edgedeck-studio-0.6.9-pr19-4e436fe.zip` (587 fichiers, 3,23 Mio, droits exécutables préservés, `.git/` et `__pycache__/` exclus, ignorée par Git via `*.zip`). |
-| 2026-12-20 | `4e436fedc8c5` | Accès Git SSH (`git@github.com:topklean/edgedeck-studio.git`) confirmé après ajustement du profil `nono` ; publication documentaire (sans modification de code ni de `VERSION 0.6.9`) sur `feature/devices-edge-recognition-rotation`. |
+| 2026-12-20 | `4e436fedc8c5` | Accès Git SSH (`git@github.com:topklean/edgedeck-studio.git`) confirmé après ajustement du profil `nono` ; publication documentaire (sans modification de code ni de `VERSION 0.6.9`) sur `feature/devices-edge-recognition-rotation` (`3153806`). |
+| 2026-12-20 | `3153806064a0` | Consignation des retours automatisés de la machine cible : `test-devices-runtime.py` PASS (Lab + startup/scan manuel), `test-plugin devices` PASS (M01 + Lab tab), `test-store.py` PASS (M04 FileView), `test-release.sh` SKIP (77 : `lint=PASS`, `components=PASS`, `Studio INI=PASS`, `smoke=SKIP` sans `sway`/`swaymsg`, `hors interface=SKIP 77`). Recette matérielle XENEON EDGE restante. |
