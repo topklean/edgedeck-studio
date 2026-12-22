@@ -87,7 +87,7 @@ class ChatUiTest(unittest.TestCase):
         self.assertIn("{kind:'twitch_favorites',name:'Favoris Twitch · liste',group:'Twitch',w:18,h:16,mw:10,mh:6}", catalog)
         for kind in ('twitch', 'stream_status', 'chat', 'viewers', 'peak', 'average', 'duration', 'streamtitle'):
             self.assertRegex(catalog, rf"\{{kind:'{kind}',[^}}]*group:'Streaming'")
-        self.assertIn("{kind:'obs_scenes',name:'Sélection de scènes',group:'OBS',w:24,h:10,mw:10,mh:5}", catalog)
+        self.assertIn("{kind:'obs_scene',name:'Scène OBS',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
         self.assertNotIn("Twitch favoris · stream + chat", catalog)
 
         page = source('pages/FavoritesPage.qml')

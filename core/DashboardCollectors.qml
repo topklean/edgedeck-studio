@@ -85,6 +85,8 @@ QtObject {
     function switchObsScene(sceneName) {
         if (obsBusy || typeof sceneName !== "string" || sceneName.length === 0 || sceneName.length > 256)
             return false
+        if (obs && obs.current_scene === sceneName)
+            return false
         obsBusy = true
         obsCommandError = ""
         obsCmdGotResult = false

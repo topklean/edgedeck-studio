@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../widgets"
+import "../widgets/ObsScene.js" as ObsScene
 import "../modules/audio/waveform" as Wave
 import "../modules/audio/waveform/Waveform.js" as Waveform
 import "StudioPalette.js" as StudioPalette
@@ -38,7 +39,7 @@ ColumnLayout {
                     border.color:win.store.selectedWidget===wid?win.store.theme.accent:win.store.theme.border
                     clip:true; z:win.store.selectedWidget===wid?2:1
                     readonly property var widgetSpec: win.store.spec(kind)
-                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scenes")
+                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scene")
                     Loader {
                         id: livePreview
                         active: win.pagesTab && block.visible && block.graphical && win.visible
@@ -46,7 +47,7 @@ ColumnLayout {
                         scale:block.width/(block.gw*20); transformOrigin:Item.TopLeft
                         x:2*scale; y:2*scale
                         enabled:false
-                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "obs_scenes" ? obsScenesPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "obs_scene" ? obsScenePreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
                     }
                     Component {
                         id:streamStatusPreview
@@ -56,9 +57,10 @@ ColumnLayout {
                         }
                     }
                     Component {
-                        id:obsScenesPreview
-                        ObsScenesWidget {
+                        id:obsScenePreview
+                        ObsSceneWidget {
                             theme:win.store.theme; label:block.label; preview:true
+                            preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
                     }

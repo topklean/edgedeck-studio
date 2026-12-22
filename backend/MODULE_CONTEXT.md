@@ -27,5 +27,5 @@ Lot 2 (conception uniquement) : [frontière des services et du backend](../docs/
 ## Extension OBS WebSocket v5 (0.6.9)
 
 - `obs_config.py` : gestion de la configuration privée `~/.config/edge-deck/obs.json` (`chmod 600`, écriture atomique, mot de passe optionnel jamais réexposé en clair) et CLI Studio (`status`, `save`, `clear`, `test`).
-- `obs_stream.py` : collecteur JSON-lines OBS WebSocket v5 (handshake op 0/1/2 + SHA-256, `GetStreamStatus`, `GetStats` et `GetSceneList` toutes les 2 s, débit kbps par delta `outputBytes`, FPS, liste de scènes dans l'ordre UI OBS et scène active/prévisualisée). Démarré uniquement lorsque `needsObs` est vrai (`stream_status` ou `obs_scenes` présent sur le dashboard).
+- `obs_stream.py` : collecteur JSON-lines OBS WebSocket v5 (handshake op 0/1/2 + SHA-256, `GetStreamStatus`, `GetStats` et `GetSceneList` toutes les 2 s, débit kbps par delta `outputBytes`, FPS, liste de scènes dans l'ordre UI OBS et scène active/prévisualisée). Démarré uniquement lorsque `needsObs` est vrai (`stream_status` ou `obs_scene` présent sur le dashboard).
 - `obs_command.py` : commande ponctuelle JSON stdin → stdout pour `SetCurrentProgramScene`, appelée par `DashboardCollectors` (jamais directement par la vue). Tests unitaires offline dans `tests/test_obs_stream.py`.

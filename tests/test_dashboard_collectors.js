@@ -54,6 +54,10 @@ assert.equal(ctx.cpuHistory,lastHistory);
 assert.equal(warnings.length,27);
 ctx.obsCmdProc = {running:false};
 assert.equal(ctx.switchObsScene(''),false);
+// Already-active scene must not trigger a command.
+assert.equal(ctx.switchObsScene('Jeu'),false);
+assert.equal(ctx.obsBusy,false);
+assert.equal(ctx.obsCmdProc.running,false);
 assert.equal(ctx.switchObsScene('Intro'),true);
 assert.equal(ctx.obsBusy,true);
 assert.equal(ctx.obsCmdProc.running,true);

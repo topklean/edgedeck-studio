@@ -6,6 +6,7 @@ import QtQuick.Controls
 import "core"
 import "modules/audio" as Audio
 import "modules/audio/waveform/Waveform.js" as Waveform
+import "widgets/ObsScene.js" as ObsScene
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -520,6 +521,7 @@ ShellRoot {
                                 kind:widget.kind; widgetId:widget.wid; label:widget.label; path:widget.path; hiddenJson:widget.hiddenJson
                                 favoritePrefs:widget.favoritePrefs
                                 waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
+                                obsScenePrefs:{ dashboard.revision; return widget.kind==="obs_scene" ? ObsScene.effective(dashboard,widget.wid) : "{}" }
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
                                 audioOrderJson:widget.audioOrderJson
                                 onAudioOrderRequested: order => dashboard.setOption(widget.wid,"audioOrderJson",order)

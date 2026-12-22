@@ -38,7 +38,7 @@ TestCase {
         compare(flags.needsObs, true)
         compare(changed.count, 2)
         fixture.kinds.length = 0
-        fixture.kinds.push("obs_scenes")
+        fixture.kinds.push("obs_scene")
         fixture.revision++
         compare(flags.needsObs, true)
         compare(flags.needsTwitch, false)
