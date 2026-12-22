@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Catalogue Studio — séparation Twitch / Streaming (2026-12-22)
+
+- Séparation des catégories du catalogue Studio : les 7 widgets liés au streaming de sa chaîne (`twitch`, `chat`, `viewers`, `peak`, `average`, `duration`, `streamtitle`) sont déplacés dans `Streaming` ; `favorites` (`Twitch`) et `twitch_favorites` (`Favoris Twitch · liste`) restent dans `Twitch`. Aucun changement de `kind`, schéma 1 ou QML. Clôture sur accord du mainteneur ; VERSION 0.6.9 conservée.
+
 ## Widget Twitch (`favorites`) — renommage et chat agrandi permanent (2026-12-22)
 
 - Libellé catalogue de `kind: 'favorites'` renommé en `Twitch` (`kind` et schéma 1 conservés).
