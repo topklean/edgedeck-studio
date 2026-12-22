@@ -18,6 +18,7 @@ function rect(kind,x,y,w,h) { return Geometry.rect(kind,x,y,w,h) }
 function overlaps(a,b) { return Geometry.overlaps(a,b) }
 function fits(w,items,ignore) { return Geometry.fits(w,items,ignore) }
 function findFree(kind,items) { return Geometry.findFree(kind,items) }
+function findFreeSize(kind,items,prefW,prefH,nearX,nearY) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY) }
 function twitchToolbarOptions(w, legacy) { return Options.twitchToolbarOptions(w, legacy) }
 function twitchToolbarOpacity(value) { return Options.twitchToolbarOpacity(value) }
 function audioDeviceId(value) { return Options.audioDeviceId(value) }
@@ -60,4 +61,10 @@ function pluginSetting(preserved, wid, kind, contract, key) {
 }
 function changePluginSetting(preserved, wid, kind, contract, key, value) {
     return Persistence.setting(preserved, wid, kind, contract, key, true, value)
+}
+function extractWidgetData(preserved, wid, kind) {
+    return Persistence.extractWidgetData(preserved, wid, kind)
+}
+function cloneWidgetData(preserved, sourceData, newWid, kind) {
+    return Persistence.cloneWidgetData(preserved, sourceData, newWid, kind)
 }

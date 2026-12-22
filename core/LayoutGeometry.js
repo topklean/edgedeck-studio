@@ -17,3 +17,19 @@ function findFree(kind,items) {
   }
  return null;
 }
+function findFreeSize(kind,items,prefW,prefH,nearX,nearY) {
+ let s=Catalog.spec(kind); if(!s) return null;
+ let w=Number.isFinite(prefW)?clamp(prefW,s.mw,COLS):s.w;
+ let h=Number.isFinite(prefH)?clamp(prefH,s.mh,ROWS):s.h;
+ if(Number.isFinite(nearX)&&Number.isFinite(nearY)) {
+  for(let pos of [[nearX+w,nearY],[nearX,nearY+h],[nearX-w,nearY],[nearX,nearY-h]]) {
+   if(pos[0]<0||pos[1]<0||pos[0]+w>COLS||pos[1]+h>ROWS) continue;
+   let r=rect(kind,pos[0],pos[1],w,h);
+   if(r && fits(r,items,'')) return r;
+  }
+ }
+ for(let y=0;y<=ROWS-h;y++) for(let x=0;x<=COLS-w;x++) {
+  let r=rect(kind,x,y,w,h); if(fits(r,items,'')) return r;
+ }
+ return findFree(kind,items);
+}

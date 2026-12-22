@@ -11,7 +11,7 @@
 - **Dernière fusion clôturée le 2026-12-23** :
   - **`feature/widget-obs-scenes`** fusionnée dans `main` (`2fe6b25`, candidat applicatif `b9d6b9c`, base `f78a26a`) sur accord explicite du mainteneur.
 - **Branche active (2026-12-23)** :
-  - **`feature/widget-obs-source`** (depuis `main` `2fe6b25`) : widgets OBS `obs_source` (« Afficher / masquer source ») et `obs_macro` (« Macro OBS », enchaînement d'actions OBS + timer/temporisation avec compte à rebours et annulation) via la connexion WebSocket v5 persistante unique (`GetSceneItemList`, `SetSceneItemEnabled`, `toggle_scene_item`). En attente de validation cible et d'accord de fusion.
+  - **`feature/widget-obs-source`** (depuis `main` `2fe6b25`) : widgets OBS `obs_source` (« Afficher / masquer source ») et `obs_macro` (« Macro OBS » + timer/temporisation), image personnalisée `.jpg`/`.jpeg` + bascule titre sur les widgets OBS, et copier/coller de widgets dans Studio (clonage M04 inclus). En attente de validation cible et d'accord de fusion.
 - **VERSION** : `0.6.9` (conservée) · tag repère `v0.6.9-modularisation.1` (`672ea6c`, intact)
 - **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A). Aucune dérogation active.
 

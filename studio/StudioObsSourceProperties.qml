@@ -136,6 +136,15 @@ StudioFold {
                 : "OBS connecté · " + panel.availableItems.length + " objet(s) détecté(s) dans « " + panel.prefs.scene + " »."
     }
 
+    StudioObsAppearance {
+        win: panel.win
+        editable: panel.editable
+        showTitle: panel.prefs.showTitle !== false
+        imagePath: panel.prefs.imagePath || ""
+        onShowTitleToggled: value => panel.setPreference("showTitle", value)
+        onImagePathCommitted: path => panel.setPreference("imagePath", path)
+    }
+
     StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
     GridLayout {
         Layout.fillWidth: true

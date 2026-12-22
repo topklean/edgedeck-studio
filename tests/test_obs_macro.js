@@ -52,6 +52,15 @@ assert.equal(M.contract.rules.stepsJson('{}'), undefined);
 assert.equal(M.contract.rules.icon('macro'), 'macro');
 assert.equal(M.contract.rules.icon('timer'), 'timer');
 assert.equal(M.contract.rules.icon('invalid'), undefined);
+assert.equal(M.contract.rules.imagePath(''), '');
+assert.equal(M.contract.rules.imagePath('/home/u/pic.jpg'), '/home/u/pic.jpg');
+assert.equal(M.contract.rules.imagePath('file:///home/u/PIC.JPEG'), '/home/u/PIC.JPEG');
+assert.equal(M.contract.rules.imagePath('/home/u/pic.png'), undefined);
+assert.equal(M.contract.rules.imagePath('relative.jpg'), undefined);
+assert.equal(M.imageUrl('/home/u/pic.jpg'), 'file:///home/u/pic.jpg');
+assert.equal(M.contract.rules.showTitle(false), false);
+assert.equal(M.contract.rules.showTitle(true), true);
+assert.equal(M.contract.rules.showTitle('yes'), undefined);
 
 // Seconds parsing & formatting
 assert.equal(M.parseSecondsInput('1.5'), 1500);

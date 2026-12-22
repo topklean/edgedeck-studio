@@ -18,6 +18,7 @@ sys.path.insert(0, str(BACKEND))
 
 import obs_config
 import obs_stream
+import pick_image
 
 
 class FakeWebSocket:
@@ -613,6 +614,50 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('onObsCommandFinished', macro_runner)
         self.assertIn('step.type === "delay"', macro_runner)
         self.assertIn('obsCollectors.toggleObsSceneItem(', macro_runner)
+
+        appearance = (ROOT / 'studio/StudioObsAppearance.qml').read_text(encoding='utf-8')
+        self.assertIn('obsShowTitleSwitch', appearance)
+        self.assertIn('obsImagePathInput', appearance)
+        self.assertIn('obsImageBrowseButton', appearance)
+        self.assertIn('obsImageClearButton', appearance)
+        self.assertIn('/\\.jpe?g$/i', appearance)
+
+        for js_path in ('widgets/ObsScene.js', 'widgets/ObsSource.js', 'widgets/ObsMacro.js'):
+            js_src = (ROOT / js_path).read_text(encoding='utf-8')
+            self.assertIn('imagePath: v => normalizeImagePath(v)', js_src, js_path)
+            self.assertIn('showTitle: v => typeof v === "boolean" ? v : undefined', js_src, js_path)
+        for qml_path in ('widgets/ObsSceneWidget.qml', 'widgets/ObsSourceWidget.qml', 'widgets/ObsMacroWidget.qml'):
+            qml_src = (ROOT / qml_path).read_text(encoding='utf-8')
+            self.assertIn('hasCustomImage', qml_src, qml_path)
+            self.assertIn('visible: tile.showTitle', qml_src, qml_path)
+        for insp_path in ('studio/StudioObsSceneProperties.qml', 'studio/StudioObsSourceProperties.qml', 'studio/StudioObsMacroProperties.qml'):
+            insp_src = (ROOT / insp_path).read_text(encoding='utf-8')
+            self.assertIn('StudioObsAppearance {', insp_src, insp_path)
+
+        store_src = (ROOT / 'core/DashboardStore.qml').read_text(encoding='utf-8')
+        self.assertIn('function copyWidget(id)', store_src)
+        self.assertIn('function pasteWidget()', store_src)
+        self.assertIn('L.extractWidgetData(preservedJson', store_src)
+        self.assertIn('L.cloneWidgetData(preservedJson', store_src)
+
+        props_src = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
+        self.assertIn('objectName: "copyWidgetButton"', props_src)
+        self.assertIn('objectName: "pasteWidgetButton"', props_src)
+
+        win_src = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
+        self.assertIn('function copySelectedWidget()', win_src)
+        self.assertIn('function pasteWidget()', win_src)
+        self.assertIn('function clipboardKey(event)', win_src)
+
+    def test_jpg_picker_validation(self):
+        self.assertTrue(pick_image.valid_jpg_path('/home/user/icon.jpg'))
+        self.assertTrue(pick_image.valid_jpg_path('/home/user/ICON.JPEG'))
+        self.assertEqual(pick_image.normalize_jpg_path('file:///home/user/photo.jpg'), '/home/user/photo.jpg')
+        for bad in ('', 'relative/a.jpg', '/home/user/a.png', '/home/user/a.svg', '/home/user/a.webp', '/home/user/bad\n.jpg', 123):
+            self.assertFalse(pick_image.valid_jpg_path(bad), bad)
+        self.assertTrue(pick_image._finish('/tmp/test.jpg')['ok'])
+        self.assertFalse(pick_image._finish('/tmp/test.png')['ok'])
+        self.assertTrue(pick_image._finish('')['cancelled'])
 
         collectors = (ROOT / 'core/DashboardCollectors.qml').read_text(encoding='utf-8')
         self.assertFalse((BACKEND / 'obs_command.py').exists())

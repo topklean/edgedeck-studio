@@ -316,6 +316,21 @@ StudioFold {
             : "OBS hors ligne — tu peux composer la séquence manuellement ou connecter OBS dans Comptes → OBS Studio."
     }
 
+    StudioObsAppearance {
+        win: panel.win
+        editable: panel.editable
+        showTitle: panel.prefs.showTitle !== false
+        imagePath: panel.prefs.imagePath || ""
+        onShowTitleToggled: value => {
+            if (panel.editable && panel.prefs.showTitle !== value)
+                panel.win.store.setPluginSetting(panel.win.selected.wid, ObsMacro.contract, "showTitle", value)
+        }
+        onImagePathCommitted: path => {
+            if (panel.editable && (panel.prefs.imagePath || "") !== path)
+                panel.win.store.setPluginSetting(panel.win.selected.wid, ObsMacro.contract, "imagePath", path)
+        }
+    }
+
     StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
     GridLayout {
         Layout.fillWidth: true

@@ -37,4 +37,17 @@ throws(()=>L.validate({...cfg,widgets:[{...cfg.widgets[0],gw:NaN}]}));
 const out={name:'speakers',id:10,isSink:true,isStream:false}, mic={name:'mic',id:20,isSink:false,isStream:false}, app={name:'browser',id:30,isSink:false,isStream:true}, cap={name:'obs',id:31,isSink:true,isStream:true};
 eq(A.key(mic),A.key({...mic,id:999}));eq(A.key(out),'out:speakers');eq(A.key(app),'app:browser');eq(A.key(cap),'capture:obs');
 const ns=[out,mic,app,cap];eq(A.visible(ns,'[]',true,true,true),ns);eq(A.visible(ns,'["in:mic"]',true,true,true),[out,app,cap]);eq(A.visible(ns,'[]',false,true,false),[out]);eq(A.visible(ns,'bad',true,false,false),[mic]);eq(A.visible(ns,'[]',false,false,false),[]);
-console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio).`);
+// Copy/paste geometry placement & M04 preserved settings cloning
+const placedNext = L.findFreeSize('obs_scene', [{wid:'w1',gx:0,gy:0,gw:8,gh:6}], 8, 6, 0, 0);
+eq(placedNext, {gx:8,gy:0,gw:8,gh:6});
+const doc = L.defaultConfig();
+doc.widgets.push({...L.findFree('obs_scene',[]),wid:'w-src',pid:'page-1',kind:'obs_scene',pluginSettings:{version:1,values:{scene:'Jeu',icon:'game',imagePath:'/tmp/a.jpg',showTitle:false}}});
+const readState = L.readDashboard(JSON.stringify(doc));
+const extracted = L.extractWidgetData(readState.preserved, 'w-src', 'obs_scene');
+ok(typeof extracted === 'string' && extracted.includes('/tmp/a.jpg'));
+const clonedPreserved = L.cloneWidgetData(readState.preserved, extracted, 'w-copy', 'obs_scene');
+const sceneContract = {kind:'obs_scene',version:1,rules:{scene:v=>v,imagePath:v=>v,showTitle:v=>v}};
+eq(L.pluginSetting(clonedPreserved, 'w-copy', 'obs_scene', sceneContract, 'scene'), 'Jeu');
+eq(L.pluginSetting(clonedPreserved, 'w-copy', 'obs_scene', sceneContract, 'imagePath'), '/tmp/a.jpg');
+eq(L.pluginSetting(clonedPreserved, 'w-copy', 'obs_scene', sceneContract, 'showTitle'), false);
+console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio, copier-coller).`);

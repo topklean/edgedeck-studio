@@ -15,6 +15,32 @@ StudioSection {
     ColumnLayout {
         anchors.fill:parent; anchors.margins:10; spacing:7
         StudioHeading { theme: propertiesPanel.editorColors; text:"INSPECTEUR" }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            StudioButton {
+                objectName: "copyWidgetButton"
+                Layout.fillWidth: true
+                text: "Copier"
+                enabled: !!win.selected && win.store.ready
+                Accessible.name: "Copier le widget sélectionné (Ctrl+C)"
+                onClicked: win.copySelectedWidget()
+            }
+            StudioButton {
+                objectName: "pasteWidgetButton"
+                Layout.fillWidth: true
+                text: "Coller"
+                highlighted: win.store.hasClipboardWidget
+                enabled: win.store.hasClipboardWidget && win.store.ready
+                Accessible.name: "Coller le widget copié sur la page courante (Ctrl+V)"
+                onClicked: win.pasteWidget()
+            }
+        }
+        StudioSmallText {
+            visible: win.store.hasClipboardWidget
+            theme: propertiesPanel.editorColors
+            text: "Presse-papiers : " + win.store.clipboardLabel + " · Ctrl+V pour coller"
+        }
         StudioSmallText { theme: propertiesPanel.editorColors; visible:!win.selected; text:"Sélectionne un widget dans l'aperçu pour modifier ses propriétés." }
         Item { Layout.fillHeight: true; visible: !win.selected }
         ScrollView {

@@ -78,7 +78,7 @@ ColumnLayout {
             id:preview; anchors.centerIn:parent; width:Math.max(1,Math.min(parent.width-16,(parent.height-16)*64/18)); height:width*18/64; color:win.store.theme.bg; clip:true
             property real cell: width/64
             property real cellY:height/18
-            MouseArea { anchors.fill:parent; onClicked:win.store.selectedWidget="" }
+            MouseArea { anchors.fill:parent; onClicked:{ win.store.selectedWidget=""; win.restoreSelectionFocus() } }
             Repeater { model:65; Rectangle { required property int index; x:index*preview.cell; width:1; height:preview.height; color:win.store.theme.border; opacity:.2 } }
             Repeater { model:19; Rectangle { required property int index; y:index*preview.cellY; height:1; width:preview.width; color:win.store.theme.border; opacity:.2 } }
             Repeater {
@@ -188,8 +188,11 @@ ColumnLayout {
                         id:drag; anchors.fill:parent; cursorShape:Qt.SizeAllCursor; preventStealing:true
                         property point origin; property int ox; property int oy; property int ow; property int oh
                         Keys.onPressed: event => {
-                            if (drag.activeFocus && !drag.pressed && win.store.selectedWidget === block.wid)
-                                win.deleteKey(event, "widget", block.wid)
+                            if (drag.activeFocus && !drag.pressed) {
+                                if (win.clipboardKey(event)) return
+                                if (win.store.selectedWidget === block.wid)
+                                    win.deleteKey(event, "widget", block.wid)
+                            }
                         }
                         onPressed: mouse=>{drag.forceActiveFocus();win.store.selectedWidget=block.wid;origin=mapToItem(preview,mouse.x,mouse.y);ox=block.gx;oy=block.gy;ow=block.gw;oh=block.gh}
                         onPositionChanged: mouse=>{if(pressed){let p=mapToItem(preview,mouse.x,mouse.y);win.store.setGeometry(block.wid,ox+(p.x-origin.x)/preview.cell,oy+(p.y-origin.y)/preview.cellY,ow,oh,false)}}

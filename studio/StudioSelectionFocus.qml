@@ -14,6 +14,7 @@ Item {
 
     Keys.onPressed: event => {
         if (!activeFocus || !inEditor || !win.store.ready) return
+        if (win.clipboardKey(event)) return
         const widgetId = win.store.selectedWidget
         if (widgetId) win.deleteKey(event, "widget", widgetId)
         else win.deleteKey(event, "page", win.store.currentPage)

@@ -38,6 +38,14 @@ Item {
     // Opaque JSON is never appended to a ListModel or passed to a view.
     property string preservedJson: "{}"
     property int serial: 0
+    // Ephemeral Studio clipboard for copy/paste across pages (including M04 settings).
+    property var clipboardWidget: null
+    readonly property bool hasClipboardWidget: clipboardWidget !== null
+    readonly property string clipboardLabel: {
+        if (!clipboardWidget) return ""
+        const s = spec(clipboardWidget.kind)
+        return clipboardWidget.label || (s ? s.name : clipboardWidget.kind)
+    }
     ListModel { id: pageModel }
     ListModel { id: widgetModel }
     FileView {
@@ -193,6 +201,72 @@ Item {
         let id=uid("widget")
         widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectedWidget=id;revision++;save()
+    }
+    function copyWidget(id) {
+        const i = widgetIndex(id)
+        if (!ready || i < 0) return false
+        const w = widgets.get(i)
+        const s = spec(w.kind)
+        if (!s) return false
+        clipboardWidget = Object.assign({
+            kind: w.kind,
+            pid: w.pid,
+            gx: w.gx,
+            gy: w.gy,
+            gw: w.gw,
+            gh: w.gh,
+            label: w.label,
+            path: w.path,
+            hiddenJson: w.hiddenJson,
+            audioOrderJson: w.audioOrderJson,
+            showInputs: w.showInputs,
+            showOutputs: w.showOutputs,
+            showApps: w.showApps,
+            fontSize: w.fontSize,
+            latencyProfile: w.latencyProfile,
+            audioDeviceId: w.audioDeviceId,
+            waveformPrefs: w.waveformPrefs,
+            favoritePrefs: L.favoritePreferences(w.favoritePrefs),
+            preservedData: L.extractWidgetData(preservedJson, w.wid, w.kind)
+        }, L.monitorOptions(w), L.twitchToolbarOptions(w))
+        status = "Widget copié : " + (w.label || s.name)
+        return true
+    }
+    function pasteWidget() {
+        if (!ready || !clipboardWidget) return ""
+        const clip = clipboardWidget
+        const s = spec(clip.kind)
+        if (!s) return ""
+        if (widgets.count >= 128) { status = "Limite : 128 widgets"; return "" }
+        if (s.single && has(clip.kind)) { status = "Une seule instance de ce module Twitch est autorisée"; return "" }
+        const samePage = clip.pid === currentPage
+        const r = L.findFreeSize(clip.kind, items(currentPage), clip.gw, clip.gh, samePage ? clip.gx : undefined, samePage ? clip.gy : undefined)
+        if (!r) { status = "Pas assez de place sur cette page pour coller le widget."; return "" }
+        const id = uid("widget")
+        if (clip.preservedData)
+            preservedJson = L.cloneWidgetData(preservedJson, clip.preservedData, id, clip.kind)
+        widgets.append(Object.assign({
+            wid: id,
+            pid: currentPage,
+            kind: clip.kind,
+            label: clip.label,
+            path: clip.path,
+            hiddenJson: clip.hiddenJson,
+            audioOrderJson: clip.audioOrderJson,
+            showInputs: clip.showInputs,
+            showOutputs: clip.showOutputs,
+            showApps: clip.showApps,
+            fontSize: clip.fontSize,
+            latencyProfile: clip.latencyProfile,
+            audioDeviceId: clip.audioDeviceId,
+            waveformPrefs: clip.waveformPrefs,
+            favoritePrefs: clip.favoritePrefs
+        }, r, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
+        selectedWidget = id
+        revision++
+        save()
+        status = "Widget collé : " + (clip.label || s.name)
+        return id
     }
     function canMoveWidgetTo(id,pid,x,y) {
         let i=widgetIndex(id)

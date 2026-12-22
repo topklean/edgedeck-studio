@@ -27,6 +27,9 @@ Item {
     readonly property bool configured: readySteps.length > 0
     readonly property bool needsObsConnection: readySteps.some(s => s.type !== "delay")
     readonly property string iconId: prefs.icon
+    readonly property string customImageUrl: ObsMacro.imageUrl(prefs.imagePath)
+    readonly property bool hasCustomImage: customImageUrl.length > 0
+    readonly property bool showTitle: prefs.showTitle !== false
 
     readonly property var sourceData: preview ? ({obs_connected:true}) : (obs || ({}))
     readonly property bool obsConnected: sourceData.obs_connected === true
@@ -45,9 +48,9 @@ Item {
     readonly property string iconRelPath: isTimerStep ? "icons/obs/timer.svg" : ObsMacro.iconFile(iconId)
     readonly property color accentColor: theme.accent
     readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
-    readonly property color contentInk: isThisRunning ? onAccentColor : ((obsReady && configured) || preview ? theme.text : theme.muted)
+    readonly property color contentInk: hasCustomImage ? "#ffffff" : (isThisRunning ? onAccentColor : ((obsReady && configured) || preview ? theme.text : theme.muted))
     readonly property color glyphInk: isThisRunning ? onAccentColor : ((configured && obsReady) || preview ? theme.accent : theme.muted)
-    readonly property color subInk: isThisRunning ? onAccentColor : theme.muted
+    readonly property color subInk: hasCustomImage ? "#e2edf9" : (isThisRunning ? onAccentColor : theme.muted)
     readonly property string displayTitle: label || (preview ? "Macro OBS" : (configured ? "Macro OBS" : "Configurer macro"))
     readonly property string statusText: {
         if (preview) {
@@ -66,7 +69,7 @@ Item {
         const n = readySteps.length
         return n + (n > 1 ? " actions" : " action")
     }
-    readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(44, Math.min(width, height) * (compact ? 0.34 : 0.36))), Math.max(16, Math.min(width, height) * 0.48)))
+    readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
     readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.60 : 0.70))))
     readonly property int stateFont: Math.max(9, Math.min(13, Math.round(titleFont * 0.74)))
 
@@ -74,7 +77,7 @@ Item {
         id: keyButton
         objectName: "obsMacroKey"
         anchors.fill: parent
-        padding: tile.compact ? 6 : 10
+        padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
         focusPolicy: Qt.NoFocus
         enabled: tile.canClick
         Accessible.name: tile.isThisRunning
@@ -103,28 +106,54 @@ Item {
 
         contentItem: Item {
             anchors.fill: parent
-            anchors.margins: tile.compact ? 6 : 10
+            anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
+            clip: true
             opacity: !tile.preview && ((!tile.obsReady && tile.configured) || tile.otherRunning) ? 0.62 : 1.0
+
+            Image {
+                id: customPhoto
+                objectName: "obsMacroCustomImage"
+                visible: tile.hasCustomImage
+                anchors.fill: parent
+                source: tile.customImageUrl
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+            }
+
+            Rectangle {
+                visible: tile.hasCustomImage && customPhoto.status === Image.Ready && (tile.showTitle || tile.isThisRunning)
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Math.min(parent.height, macroCol.implicitHeight + (tile.compact ? 8 : 12))
+                color: "#a6000000"
+            }
 
             // Top-right running / offline indicator dot.
             Rectangle {
                 id: statusDot
                 objectName: "obsMacroStatusDot"
-                anchors { right: parent.right; top: parent.top }
+                anchors { right: parent.right; top: parent.top; margins: tile.hasCustomImage ? 6 : 0 }
                 width: tile.compact ? 7 : 9
                 height: width
                 radius: width / 2
                 visible: tile.isThisRunning || (!tile.preview && !tile.obsReady && tile.configured)
-                color: tile.isThisRunning ? tile.onAccentColor : tile.theme.muted
+                color: tile.isThisRunning ? (tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor) : tile.theme.muted
             }
 
             ColumnLayout {
-                anchors.centerIn: parent
-                width: parent.width
+                id: macroCol
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
+                    bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                    margins: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                    bottomMargin: tile.isTimerStep ? 8 : (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0)
+                }
                 spacing: tile.compact ? 2 : 4
 
                 Item {
-                    visible: tile.iconRelPath.length > 0
+                    visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
                     Layout.alignment: Qt.AlignHCenter
                     Layout.preferredWidth: tile.iconPixelSize
                     Layout.preferredHeight: tile.iconPixelSize
@@ -148,6 +177,7 @@ Item {
                 Text {
                     id: macroTitle
                     objectName: "obsMacroTitle"
+                    visible: tile.showTitle
                     Layout.fillWidth: true
                     text: tile.displayTitle
                     color: tile.contentInk
@@ -155,7 +185,7 @@ Item {
                     font.bold: true
                     horizontalAlignment: Text.AlignHCenter
                     wrapMode: Text.Wrap
-                    maximumLineCount: tile.iconRelPath.length > 0 ? 2 : 3
+                    maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                 }
@@ -163,7 +193,7 @@ Item {
                 Text {
                     id: macroStatus
                     objectName: "obsMacroStatusText"
-                    visible: (!tile.compact || tile.isThisRunning) && tile.statusText.length > 0
+                    visible: (tile.isThisRunning || (tile.showTitle && !tile.compact)) && tile.statusText.length > 0
                     Layout.fillWidth: true
                     text: tile.statusText
                     color: tile.subInk
@@ -181,11 +211,11 @@ Item {
                 id: progressTrack
                 objectName: "obsMacroProgressTrack"
                 visible: tile.isTimerStep
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: tile.hasCustomImage ? 4 : 0 }
                 height: 3
                 radius: 1.5
-                color: tile.onAccentColor
-                opacity: 0.25
+                color: tile.hasCustomImage ? "#ffffff" : tile.onAccentColor
+                opacity: 0.28
             }
             Rectangle {
                 id: progressFill
@@ -194,8 +224,8 @@ Item {
                 anchors { left: progressTrack.left; top: progressTrack.top; bottom: progressTrack.bottom }
                 width: Math.max(0, Math.round(progressTrack.width * tile.timerProgress))
                 radius: 1.5
-                color: tile.onAccentColor
-                opacity: 0.92
+                color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
+                opacity: 0.95
             }
         }
     }

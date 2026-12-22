@@ -46,6 +46,21 @@ function validIcon(value) {
     return typeof value === "string" && icons.some(i => i.id === value);
 }
 
+function normalizeImagePath(value) {
+    if (typeof value !== "string") return undefined;
+    let p = value.trim();
+    if (p.length === 0) return "";
+    if (p.startsWith("file://")) p = p.slice(7);
+    if (!p.startsWith("/") || p.length > 1024 || /[\x00-\x1f\x7f]/.test(p)) return undefined;
+    if (!/\.jpe?g$/i.test(p)) return undefined;
+    return p;
+}
+
+function imageUrl(path) {
+    const p = normalizeImagePath(path);
+    return p ? "file://" + p : "";
+}
+
 function clampDelayMs(value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return 1000;
@@ -133,9 +148,12 @@ function preferences(value) {
     } catch (e) {}
     const steps = Array.isArray(p.steps) ? normalizeSteps(p.steps)
         : (typeof p.stepsJson === "string" ? parseSteps(p.stepsJson) : []);
+    const img = normalizeImagePath(p.imagePath);
     return JSON.stringify({
         steps: steps,
-        icon: validIcon(p.icon) ? p.icon : "macro"
+        icon: validIcon(p.icon) ? p.icon : "macro",
+        imagePath: img !== undefined ? img : "",
+        showTitle: typeof p.showTitle === "boolean" ? p.showTitle : true
     });
 }
 
@@ -144,7 +162,9 @@ var contract = {
     version: 1,
     rules: {
         stepsJson: v => normalizeStepsJson(v),
-        icon: v => validIcon(v) ? v : undefined
+        icon: v => validIcon(v) ? v : undefined,
+        imagePath: v => normalizeImagePath(v),
+        showTitle: v => typeof v === "boolean" ? v : undefined
     }
 };
 
@@ -155,6 +175,10 @@ function effective(store, wid) {
         if (rawSteps !== undefined) p.steps = parseSteps(rawSteps);
         const iconVal = store.pluginSetting(wid, contract, "icon");
         if (iconVal !== undefined) p.icon = iconVal;
+        const imgVal = store.pluginSetting(wid, contract, "imagePath");
+        if (imgVal !== undefined) p.imagePath = imgVal;
+        const titleVal = store.pluginSetting(wid, contract, "showTitle");
+        if (titleVal !== undefined) p.showTitle = titleVal;
     }
     return JSON.stringify(p);
 }

@@ -212,6 +212,32 @@ FloatingWindow {
         if (visible && pagesTab && !resetDialog.visible && !deletion.visible)
             deletion.request(kind, id, false)
     }
+    function copySelectedWidget() {
+        if (visible && pagesTab && store.ready && store.selectedWidget)
+            return store.copyWidget(store.selectedWidget)
+        return false
+    }
+    function pasteWidget() {
+        if (visible && pagesTab && store.ready && store.hasClipboardWidget)
+            return store.pasteWidget()
+        return ""
+    }
+    function clipboardKey(event) {
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
+        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.AltModifier) && !(event.modifiers & Qt.ShiftModifier)) {
+            if (event.key === Qt.Key_C && store.selectedWidget) {
+                event.accepted = true
+                if (!event.isAutoRepeat) copySelectedWidget()
+                return true
+            }
+            if (event.key === Qt.Key_V && store.hasClipboardWidget) {
+                event.accepted = true
+                if (!event.isAutoRepeat) pasteWidget()
+                return true
+            }
+        }
+        return false
+    }
     function deleteKey(event, kind, id) {
         if (event.key !== Qt.Key_Delete || event.modifiers !== Qt.NoModifier) return
         event.accepted = true
