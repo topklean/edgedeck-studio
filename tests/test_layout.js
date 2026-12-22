@@ -8,11 +8,12 @@ let tests=0;
 function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
 function ok(x){assert.ok(x);tests++}
 function throws(f){assert.throws(f);tests++}
-eq(L.catalog.length,121);eq(L.themes.length,8);
+eq(L.catalog.length,122);eq(L.themes.length,8);
 eq(L.catalog.filter(c=>c.group==='Twitch').map(c=>c.kind),['favorites','twitch_favorites']);
 eq(L.catalog.filter(c=>c.group==='Streaming').map(c=>c.kind),['twitch','stream_status','chat','viewers','peak','average','duration','streamtitle']);
-eq(L.catalog.filter(c=>c.group==='OBS').map(c=>c.kind),['obs_scene']);
+eq(L.catalog.filter(c=>c.group==='OBS').map(c=>c.kind),['obs_scene','obs_source']);
 eq(L.overlayEligible('obs_scene'),false);
+eq(L.overlayEligible('obs_source'),false);
 eq(L.defaultConfig().widgets,[]);eq(L.validate(L.defaultConfig()),L.defaultConfig());
 for(const c of L.catalog){
  for(const x of [-500,0,20,63,200])for(const y of [-20,0,7,17,50])for(const w of [-5,c.mw,c.w,100])for(const h of [-4,c.mh,c.h,40]){

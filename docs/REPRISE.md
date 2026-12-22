@@ -9,7 +9,9 @@
   - **PR #19** (`feature/devices-edge-recognition-rotation`) fusionnée dans `main` (`30b926f`, code applicatif `4e436fedc8c5`).
   - **PR #18** (`docs/post-refactor-cleanup`) réconciliée sur `main` (`30b926f`) et clôturée sur accord du mainteneur (archivage `docs/history/modularisation-0.6.9/` + documents actifs compacts intégrant PR #19).
 - **Dernière fusion clôturée le 2026-12-23** :
-  - **`feature/widget-obs-scenes`** fusionnée dans `main` (candidat applicatif `b9d6b9c`, base `f78a26a`) sur accord explicite du mainteneur (dérogation locale expirée à la fusion).
+  - **`feature/widget-obs-scenes`** fusionnée dans `main` (`2fe6b25`, candidat applicatif `b9d6b9c`, base `f78a26a`) sur accord explicite du mainteneur.
+- **Branche active (2026-12-23)** :
+  - **`feature/widget-obs-source`** (depuis `main` `2fe6b25`) : widget `obs_source` (« Afficher / masquer source », catégorie `OBS`) basculant la visibilité d'un objet d'une scène OBS via la connexion WebSocket v5 persistante unique (`GetSceneItemList` / `SetSceneItemEnabled`). En attente de validation cible et d'accord de fusion.
 - **VERSION** : `0.6.9` (conservée) · tag repère `v0.6.9-modularisation.1` (`672ea6c`, intact)
 - **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A). Aucune dérogation active.
 

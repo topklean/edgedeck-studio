@@ -43,6 +43,11 @@ TestCase {
         compare(flags.needsObs, true)
         compare(flags.needsTwitch, false)
         fixture.kinds.length = 0
+        fixture.kinds.push("obs_source")
+        fixture.revision++
+        compare(flags.needsObs, true)
+        compare(flags.needsTwitch, false)
+        fixture.kinds.length = 0
         fixture.revision++
         compare(flags.needsChat, false)
         compare(flags.needsTwitch, false)

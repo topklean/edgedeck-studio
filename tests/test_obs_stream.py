@@ -275,6 +275,12 @@ class ObsStreamTests(unittest.TestCase):
                 'currentPreviewSceneName': 'Pause',
                 'scenes': [{'sceneName': 'Pause'}, {'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
             }}},
+            {'op': 7, 'd': {'requestId': 'i-1-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'i-1-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 1, 'sourceName': 'Fond', 'sceneItemEnabled': True},
+                {'sceneItemId': 2, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'i-1-2', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
         ])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -286,6 +292,10 @@ class ObsStreamTests(unittest.TestCase):
         self.assertEqual(emitted['scenes'], ['Intro', 'Jeu', 'Pause'])
         self.assertEqual(emitted['current_scene'], 'Jeu')
         self.assertEqual(emitted['preview_scene'], 'Pause')
+        self.assertEqual(emitted['scene_items']['Jeu'], [
+            {'id': 2, 'name': 'Webcam', 'enabled': False},
+            {'id': 1, 'name': 'Fond', 'enabled': True},
+        ])
         self.assertTrue(sess_sock.closed)
 
     def test_persistent_socket_commands_and_no_reactivation(self):
@@ -317,6 +327,8 @@ class ObsStreamTests(unittest.TestCase):
                 'currentProgramSceneName': 'Jeu',
                 'scenes': [{'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
             }}},
+            {'op': 7, 'd': {'requestId': 'i-1-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'i-1-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
             # Scene switch to Intro (seq 3 -> cmd-3; immediate refresh seq 4)
             {'op': 7, 'd': {'requestId': 'cmd-3', 'requestStatus': {'result': True}, 'responseData': {}}},
             {'op': 7, 'd': {'requestId': 's-4', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
@@ -325,6 +337,8 @@ class ObsStreamTests(unittest.TestCase):
                 'currentProgramSceneName': 'Intro',
                 'scenes': [{'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
             }}},
+            {'op': 7, 'd': {'requestId': 'i-4-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'i-4-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
             # Poll 2
             {'op': 7, 'd': {'requestId': 's-5', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
             {'op': 7, 'd': {'requestId': 't-5', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
@@ -332,6 +346,8 @@ class ObsStreamTests(unittest.TestCase):
                 'currentProgramSceneName': 'Intro',
                 'scenes': [{'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
             }}},
+            {'op': 7, 'd': {'requestId': 'i-5-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'i-5-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
         ])
 
         def fake_connect(*a, **k):
@@ -367,6 +383,99 @@ class ObsStreamTests(unittest.TestCase):
         self.assertEqual(len(cmd_replies), 2)
         self.assertTrue(all(r['ok'] for r in cmd_replies))
         self.assertEqual(cmd_replies[1]['current_scene'], 'Intro')
+
+    def test_scene_items_and_toggle_on_persistent_socket(self):
+        extracted = obs_stream.extract_scene_items({
+            'sceneItems': [
+                {'sceneItemId': 1, 'sourceName': 'Fond', 'sceneItemEnabled': True},
+                {'sceneItemId': True, 'sourceName': 'BoolId', 'sceneItemEnabled': True},
+                {'sceneItemId': -1, 'sourceName': 'NegId', 'sceneItemEnabled': True},
+                {'sceneItemId': 2, 'sourceName': 'Bad\nName', 'sceneItemEnabled': True},
+                {'sceneItemId': 3, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
+            ],
+        })
+        self.assertEqual(extracted, [
+            {'id': 3, 'name': 'Webcam', 'enabled': False},
+            {'id': 1, 'name': 'Fond', 'enabled': True},
+        ])
+
+        # Persistent socket handles SetSceneItemEnabled without opening a second connection.
+        connect_calls = []
+        sock = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+            # Poll 1 (seq 1)
+            {'op': 7, 'd': {'requestId': 's-1', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-1', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-1', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-1-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
+            ]}}},
+            # Command 1: hide Webcam (seq 2 -> cmd-2; immediate refresh seq 3)
+            {'op': 7, 'd': {'requestId': 'cmd-2', 'requestStatus': {'result': True}, 'responseData': {}}},
+            {'op': 7, 'd': {'requestId': 's-3', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-3', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-3', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-3-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
+            ]}}},
+            # Command 2: missing item triggers lookup (seq 4 -> cmd-lookup-4) and fails cleanly
+            {'op': 7, 'd': {'requestId': 'cmd-lookup-4', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
+            ]}}},
+            # Poll 2 (seq 5)
+            {'op': 7, 'd': {'requestId': 's-5', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-5', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-5', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-5-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
+            ]}}},
+        ])
+
+        def fake_connect(*a, **k):
+            connect_calls.append(a[0])
+            return sock
+
+        q = queue.Queue()
+        q.put({'action': 'set_scene_item', 'scene': 'Jeu', 'source': 'Webcam', 'enabled': False})
+        q.put({'action': 'set_scene_item', 'scene': 'Jeu', 'source': 'Inexistant', 'enabled': True})
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            obs_stream.session(
+                {'host': '127.0.0.1', 'port': 4455, 'password': ''},
+                connect=fake_connect,
+                sleep=lambda _: None,
+                max_polls=2,
+                cmd_queue=q,
+                poll_interval=0.08,
+            )
+        self.assertEqual(len(connect_calls), 1)
+        toggle_reqs = [m['d'] for m in sock.sent if m.get('op') == 6 and m['d']['requestType'] == 'SetSceneItemEnabled']
+        self.assertEqual(len(toggle_reqs), 1)
+        self.assertEqual(toggle_reqs[0]['requestData'], {
+            'sceneName': 'Jeu',
+            'sceneItemId': 12,
+            'sceneItemEnabled': False,
+        })
+        lines = [json.loads(line) for line in out.getvalue().splitlines()]
+        replies = [x for x in lines if x.get('type') == 'obs_command']
+        self.assertEqual(len(replies), 2)
+        self.assertTrue(replies[0]['ok'])
+        self.assertEqual(replies[0]['scene'], 'Jeu')
+        self.assertEqual(replies[0]['source'], 'Webcam')
+        self.assertIs(replies[0]['enabled'], False)
+        self.assertFalse(replies[1]['ok'])
+        self.assertIn('introuvable', replies[1]['message'].lower())
 
     def test_auto_reconnect_and_attempt_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -436,24 +545,52 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('store.setPluginSetting(win.selected.wid, ObsScene.contract', inspector)
         self.assertNotIn('ComboBox {', inspector)
 
+        source_widget = (ROOT / 'widgets/ObsSourceWidget.qml').read_text(encoding='utf-8')
+        self.assertNotIn('Process {', source_widget)
+        self.assertNotIn('DashboardStore', source_widget)
+        self.assertIn('Design.EdgeButtonFace', source_widget)
+        self.assertIn('signal visibilityRequested(string sceneName, string sourceName, bool visible)', source_widget)
+        self.assertIn('property bool preview: false', source_widget)
+        self.assertIn('if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, !tile.itemVisible)', source_widget)
+
+        obs_source_js = (ROOT / 'widgets/ObsSource.js').read_text(encoding='utf-8')
+        self.assertIn('kind: "obs_source"', obs_source_js)
+        for icon_id in ('eye', 'eye-off'):
+            svg_path = ROOT / 'widgets/icons/obs' / f'{icon_id}.svg'
+            self.assertTrue(svg_path.is_file(), svg_path)
+            self.assertIn('<svg', svg_path.read_text(encoding='utf-8'))
+
+        source_inspector = (ROOT / 'studio/StudioObsSourceProperties.qml').read_text(encoding='utf-8')
+        self.assertIn('store.setPluginSetting(win.selected.wid, ObsSource.contract', source_inspector)
+        self.assertIn('StudioComboBox {', source_inspector)
+        self.assertNotRegex(source_inspector, r'\bComboBox\s*\{')
+
         collectors = (ROOT / 'core/DashboardCollectors.qml').read_text(encoding='utf-8')
         self.assertFalse((BACKEND / 'obs_command.py').exists())
         self.assertIn('stdinEnabled: true', collectors)
         self.assertIn('obsProc.write(', collectors)
         self.assertIn('obs.current_scene === sceneName', collectors)
+        self.assertIn('function setObsSceneItem(sceneName, sourceName, enabled)', collectors)
+        self.assertIn('action: "set_scene_item"', collectors)
 
         host = (ROOT / 'widgets/WidgetHost.qml').read_text(encoding='utf-8')
         self.assertIn('host.kind==="stream_status"?streamStatusComp:', host)
         self.assertIn('host.kind==="obs_scene"?obsSceneComp:', host)
+        self.assertIn('host.kind==="obs_source"?obsSourceComp:', host)
         self.assertIn('obs:host.service.obs', host)
         self.assertIn('preferencesJson:host.obsScenePrefs', host)
+        self.assertIn('preferencesJson:host.obsSourcePrefs', host)
         self.assertIn('host.service.switchObsScene(name)', host)
+        self.assertIn('host.service.setObsSceneItem(scene, source, visible)', host)
 
         studio_catalog = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertIn('widgetSpec.kind === "stream_status"', studio_catalog)
         self.assertIn('widgetSpec.kind === "obs_scene"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_source"', studio_catalog)
         self.assertIn('StreamStatusWidget {', studio_catalog)
         self.assertIn('ObsSceneWidget {', studio_catalog)
+        self.assertIn('ObsSourceWidget {', studio_catalog)
+        self.assertIn('"obs_source"', studio_catalog)
         self.assertIn('preview:true', studio_catalog)
         self.assertIn('objectName:"catalogCategoryFilter"', studio_catalog)
         self.assertIn('popupType: Popup.Item', studio_catalog)
