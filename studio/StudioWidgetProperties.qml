@@ -42,7 +42,7 @@ StudioSection {
                 Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioObsSceneProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene" }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
-                MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null }
+                MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
                 StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:"Chemin absolu du fichier / dossier" }
                 StudioPropertyInput { win: propertiesPanel.win; visible:!!win.selected && ["image","video"].includes(win.selected.kind); Layout.fillWidth:true; roleName:"path"; maximumLength:2000; placeholderText:"/home/…" }
                 StudioAudioRoute {
@@ -56,9 +56,10 @@ StudioSection {
                     visible: !!win.selected && !!win.store.spec(win.selected.kind) && !!win.store.spec(win.selected.kind).media
                     Layout.fillWidth: true
                     title:"Lecteur MPRIS"
-                    ComboBox {
+                    StudioComboBox {
                         id: mediaChoice
                         Layout.fillWidth: true
+                        popupZoom: propertiesPanel.win.uiScale
                         readonly property var candidates: win.service.mediaService.candidates
                         readonly property var keys: [""].concat(candidates.map(p=>p.key))
                         model: ["Automatique"].concat(candidates.map(p=>p.name + (p.playing ? " · lecture" : "")))
@@ -75,9 +76,10 @@ StudioSection {
                     visible: !!win.selected && win.selected.kind === "favorites"
                     Layout.fillWidth: true
                     title:"Latence Twitch"
-                    ComboBox {
+                    StudioComboBox {
                         id: latencyChooser
                         Layout.fillWidth: true
+                        popupZoom: propertiesPanel.win.uiScale
                         model: ["Stable", "Low Latency", "Ultra Low Latency"]
                         readonly property var profiles: ["stable", "low", "ultra"]
                         Binding {

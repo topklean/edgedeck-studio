@@ -473,6 +473,15 @@ class ObsStreamTests(unittest.TestCase):
             self.assertTrue(svg.is_file(), svg)
             self.assertIn(f'icons/categories/{cat}.svg', studio_catalog)
 
+        combo = (ROOT / 'studio/StudioComboBox.qml').read_text(encoding='utf-8')
+        self.assertIn('popupType: Popup.Item', combo)
+        self.assertIn('StudioControlBackground', combo)
+        self.assertIn('control.editorColors.selected', combo)
+        for path in ('studio/MonitorProperties.qml', 'studio/StudioWidgetProperties.qml', 'studio/StudioFavoriteProperties.qml'):
+            src = (ROOT / path).read_text(encoding='utf-8')
+            self.assertIn('StudioComboBox', src, path)
+            self.assertNotRegex(src, r'\bComboBox\s*\{', path)
+
         accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')
         self.assertIn('property var obsAccount: null', accounts)
         self.assertIn('echoMode: TextInput.Password', accounts)
