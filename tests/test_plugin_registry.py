@@ -66,14 +66,14 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual([t["id"] for t in result["plugins"][0]["studioTabs"]], list("abc"))
 
     def test_native_collisions(self):
-        self.assertEqual(len(native_kinds()), 122)
+        self.assertEqual(len(native_kinds()), 123)
         for kind in native_kinds():
             self.add(kind)
         for name in ("pages", "global", "drawer", "accounts"):
             self.add("tab_" + name, studioTabs=[dict(id=name, title="T", order=1, view="View.qml")])
         result = self.scan()
         self.assertFalse(result["plugins"])
-        self.assertEqual(len(result["errors"]), 126)
+        self.assertEqual(len(result["errors"]), 127)
         self.assertTrue(all(v.startswith("collision-") for v in result["errors"].values()))
 
     def test_all_conflicting_owners_rejected(self):

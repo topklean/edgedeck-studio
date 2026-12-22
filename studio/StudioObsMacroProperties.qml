@@ -1,0 +1,375 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../widgets/ObsMacro.js" as ObsMacro
+
+StudioFold {
+    id: panel
+    required property var win
+    readonly property bool editable: !!win.selected && win.selected.kind === "obs_macro" && win.store.ready
+    readonly property var prefs: {
+        win.store.revision
+        return JSON.parse(editable ? ObsMacro.effective(win.store, win.selected.wid) : ObsMacro.preferences("{}"))
+    }
+    readonly property var steps: Array.isArray(prefs.steps) ? prefs.steps : []
+    readonly property var obsData: win.service && win.service.obs ? win.service.obs : ({})
+    readonly property bool obsConnected: obsData.obs_connected === true
+    readonly property var availableScenes: Array.isArray(obsData.scenes) ? obsData.scenes : []
+    readonly property var sceneItemsMap: obsData.scene_items && typeof obsData.scene_items === "object" && !Array.isArray(obsData.scene_items) ? obsData.scene_items : ({})
+    readonly property int readyCount: ObsMacro.runnableSteps(steps).length
+    readonly property int totalPauseMs: ObsMacro.totalDelayMs(steps)
+    title: "Macro OBS — séquence"
+    enabled: editable
+
+    function saveSteps(nextSteps) {
+        if (!editable) return
+        const normalized = ObsMacro.normalizeStepsJson(JSON.stringify(nextSteps))
+        if (normalized === undefined) return
+        win.store.setPluginSetting(win.selected.wid, ObsMacro.contract, "stepsJson", normalized)
+    }
+
+    function setIcon(iconId) {
+        if (!editable || prefs.icon === iconId) return
+        win.store.setPluginSetting(win.selected.wid, ObsMacro.contract, "icon", iconId)
+    }
+
+    function addActionStep() {
+        if (!editable || steps.length >= ObsMacro.MAX_STEPS) return
+        const defaultScene = availableScenes.length > 0 ? availableScenes[0] : ""
+        saveSteps(steps.concat([{type: "scene", scene: defaultScene}]))
+    }
+
+    function addDelayStep() {
+        if (!editable || steps.length >= ObsMacro.MAX_STEPS) return
+        saveSteps(steps.concat([{type: "delay", ms: 1000}]))
+    }
+
+    function updateStep(index, patch) {
+        if (!editable || index < 0 || index >= steps.length) return
+        const copy = steps.map((s, i) => i === index ? Object.assign({}, s, patch) : s)
+        saveSteps(copy)
+    }
+
+    function changeStepType(index, nextType) {
+        if (!editable || index < 0 || index >= steps.length) return
+        const cur = steps[index]
+        if (cur.type === nextType) return
+        let nextStep
+        if (nextType === "delay") {
+            nextStep = {type: "delay", ms: 1000}
+        } else if (nextType === "scene") {
+            nextStep = {type: "scene", scene: cur.scene || (availableScenes.length > 0 ? availableScenes[0] : "")}
+        } else {
+            nextStep = {type: nextType, scene: cur.scene || (availableScenes.length > 0 ? availableScenes[0] : ""), source: cur.source || ""}
+        }
+        const copy = steps.map((s, i) => i === index ? nextStep : s)
+        saveSteps(copy)
+    }
+
+    function moveStep(index, delta) {
+        if (!editable) return
+        const target = index + delta
+        if (index < 0 || target < 0 || index >= steps.length || target >= steps.length) return
+        const copy = steps.slice()
+        const moved = copy.splice(index, 1)[0]
+        copy.splice(target, 0, moved)
+        saveSteps(copy)
+    }
+
+    function removeStep(index) {
+        if (!editable || index < 0 || index >= steps.length) return
+        saveSteps(steps.filter((_, i) => i !== index))
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 6
+        StudioButton {
+            objectName: "obsMacroAddAction"
+            Layout.fillWidth: true
+            text: "+ Action OBS"
+            highlighted: true
+            enabled: panel.editable && panel.steps.length < ObsMacro.MAX_STEPS
+            onClicked: panel.addActionStep()
+        }
+        StudioButton {
+            objectName: "obsMacroAddDelay"
+            Layout.fillWidth: true
+            text: "+ Timer / pause"
+            enabled: panel.editable && panel.steps.length < ObsMacro.MAX_STEPS
+            onClicked: panel.addDelayStep()
+        }
+    }
+
+    StudioSmallText {
+        theme: panel.editorColors
+        text: panel.steps.length === 0
+            ? "Ajoute une ou plusieurs actions OBS et insère un timer pour temporiser entre deux étapes."
+            : panel.steps.length + " étape(s) (" + panel.readyCount + " prête(s))" +
+              (panel.totalPauseMs > 0 ? " · temporisation totale : " + ObsMacro.formatDuration(panel.totalPauseMs) : "")
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        Repeater {
+            model: panel.steps
+            Rectangle {
+                id: stepCard
+                required property int index
+                required property var modelData
+                readonly property string stepType: modelData.type || "scene"
+                readonly property bool isDelay: stepType === "delay"
+                readonly property bool needsSource: stepType === "source_show" || stepType === "source_hide" || stepType === "source_toggle"
+                readonly property var stepItems: modelData.scene && Array.isArray(panel.sceneItemsMap[modelData.scene]) ? panel.sceneItemsMap[modelData.scene] : []
+                objectName: "obsMacroStepCard-" + index
+                Layout.fillWidth: true
+                implicitHeight: cardCol.implicitHeight + 16
+                radius: 6
+                color: panel.editorColors.surface
+                border.color: panel.editorColors.border
+
+                ColumnLayout {
+                    id: cardCol
+                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Text {
+                            Layout.fillWidth: true
+                            text: "#" + (stepCard.index + 1) + " · " + ObsMacro.stepSummary(stepCard.modelData)
+                            color: panel.editorColors.text
+                            font.pixelSize: 12
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        StudioButton {
+                            text: "↑"
+                            Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                            leftPadding: 0; rightPadding: 0
+                            enabled: stepCard.index > 0
+                            Accessible.name: "Monter l’étape " + (stepCard.index + 1)
+                            onClicked: panel.moveStep(stepCard.index, -1)
+                        }
+                        StudioButton {
+                            text: "↓"
+                            Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                            leftPadding: 0; rightPadding: 0
+                            enabled: stepCard.index < panel.steps.length - 1
+                            Accessible.name: "Descendre l’étape " + (stepCard.index + 1)
+                            onClicked: panel.moveStep(stepCard.index, 1)
+                        }
+                        StudioButton {
+                            text: "✕"
+                            Layout.preferredWidth: 30; Layout.preferredHeight: 30
+                            leftPadding: 0; rightPadding: 0
+                            Accessible.name: "Supprimer l’étape " + (stepCard.index + 1)
+                            onClicked: panel.removeStep(stepCard.index)
+                        }
+                    }
+
+                    StudioComboBox {
+                        id: typeCombo
+                        objectName: "obsMacroStepType-" + stepCard.index
+                        Layout.fillWidth: true
+                        popupZoom: panel.win ? panel.win.uiScale : 1
+                        readonly property var typeIds: ObsMacro.stepTypes.map(t => t.id)
+                        model: ObsMacro.stepTypes.map(t => t.label)
+                        currentIndex: Math.max(0, typeIds.indexOf(stepCard.stepType))
+                        onActivated: panel.changeStepType(stepCard.index, typeIds[currentIndex])
+                    }
+
+                    // Scene selector (for scene & source_* steps)
+                    StudioComboBox {
+                        id: stepSceneCombo
+                        visible: !stepCard.isDelay && panel.availableScenes.length > 0
+                        Layout.fillWidth: true
+                        popupZoom: panel.win ? panel.win.uiScale : 1
+                        readonly property var sceneKeys: [""].concat(panel.availableScenes)
+                        model: ["Sélectionner une scène…"].concat(panel.availableScenes)
+                        currentIndex: {
+                            const idx = sceneKeys.indexOf(stepCard.modelData.scene || "")
+                            return idx >= 0 ? idx : 0
+                        }
+                        onActivated: {
+                            const chosen = sceneKeys[currentIndex] || ""
+                            if (chosen.length > 0) panel.updateStep(stepCard.index, {scene: chosen})
+                        }
+                    }
+
+                    TextField {
+                        id: stepSceneInput
+                        visible: !stepCard.isDelay
+                        Layout.fillWidth: true
+                        placeholderText: "Nom exact de la scène OBS…"
+                        maximumLength: 256
+                        font.pixelSize: 13
+                        text: stepCard.modelData.scene || ""
+                        onEditingFinished: {
+                            const clean = text.trim()
+                            if (clean !== (stepCard.modelData.scene || ""))
+                                panel.updateStep(stepCard.index, {scene: clean})
+                        }
+                        background: StudioControlBackground { owner: stepSceneInput; ink: panel.editorColors; down: false; focused: stepSceneInput.activeFocus; radius: 4 }
+                        color: panel.editorColors.text
+                        placeholderTextColor: panel.editorColors.muted
+                        selectionColor: panel.editorColors.accent
+                        selectedTextColor: panel.editorColors.onAccent
+                    }
+
+                    // Source selector (for source_show / source_hide / source_toggle steps)
+                    StudioComboBox {
+                        id: stepSourceCombo
+                        visible: stepCard.needsSource && stepCard.stepItems.length > 0
+                        Layout.fillWidth: true
+                        popupZoom: panel.win ? panel.win.uiScale : 1
+                        readonly property var itemNames: [""].concat(stepCard.stepItems.map(it => it.name))
+                        model: ["Sélectionner un objet…"].concat(stepCard.stepItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
+                        currentIndex: {
+                            const idx = itemNames.indexOf(stepCard.modelData.source || "")
+                            return idx >= 0 ? idx : 0
+                        }
+                        onActivated: {
+                            const chosen = itemNames[currentIndex] || ""
+                            if (chosen.length > 0) panel.updateStep(stepCard.index, {source: chosen})
+                        }
+                    }
+
+                    TextField {
+                        id: stepSourceInput
+                        visible: stepCard.needsSource
+                        Layout.fillWidth: true
+                        placeholderText: "Nom exact de l’objet dans la scène…"
+                        maximumLength: 256
+                        font.pixelSize: 13
+                        text: stepCard.modelData.source || ""
+                        onEditingFinished: {
+                            const clean = text.trim()
+                            if (clean !== (stepCard.modelData.source || ""))
+                                panel.updateStep(stepCard.index, {source: clean})
+                        }
+                        background: StudioControlBackground { owner: stepSourceInput; ink: panel.editorColors; down: false; focused: stepSourceInput.activeFocus; radius: 4 }
+                        color: panel.editorColors.text
+                        placeholderTextColor: panel.editorColors.muted
+                        selectionColor: panel.editorColors.accent
+                        selectedTextColor: panel.editorColors.onAccent
+                    }
+
+                    // Delay / timer editor
+                    ColumnLayout {
+                        visible: stepCard.isDelay
+                        Layout.fillWidth: true
+                        spacing: 6
+                        Flow {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Repeater {
+                                model: ObsMacro.delayPresets
+                                StudioButton {
+                                    required property var modelData
+                                    text: modelData.label
+                                    highlighted: stepCard.modelData.ms === modelData.ms
+                                    onClicked: panel.updateStep(stepCard.index, {ms: modelData.ms})
+                                }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+                            StudioFieldLabel { theme: panel.editorColors; text: "Durée (s)" }
+                            TextField {
+                                id: delaySecInput
+                                objectName: "obsMacroDelayInput-" + stepCard.index
+                                Layout.fillWidth: true
+                                placeholderText: "Ex. 1.5 (0.1 à 600 s)"
+                                font.pixelSize: 13
+                                text: String((Number(stepCard.modelData.ms) || 1000) / 1000)
+                                onEditingFinished: {
+                                    const ms = ObsMacro.parseSecondsInput(text)
+                                    if (ms !== null && ms !== stepCard.modelData.ms) {
+                                        panel.updateStep(stepCard.index, {ms: ms})
+                                    } else {
+                                        text = String((Number(stepCard.modelData.ms) || 1000) / 1000)
+                                    }
+                                }
+                                background: StudioControlBackground { owner: delaySecInput; ink: panel.editorColors; down: false; focused: delaySecInput.activeFocus; radius: 4 }
+                                color: panel.editorColors.text
+                                placeholderTextColor: panel.editorColors.muted
+                                selectionColor: panel.editorColors.accent
+                                selectedTextColor: panel.editorColors.onAccent
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    StudioSmallText {
+        theme: panel.editorColors
+        text: panel.obsConnected
+            ? "OBS connecté · " + panel.availableScenes.length + " scène(s) détectée(s). Un second appui sur la tuile annule une macro en cours."
+            : "OBS hors ligne — tu peux composer la séquence manuellement ou connecter OBS dans Comptes → OBS Studio."
+    }
+
+    StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
+    GridLayout {
+        Layout.fillWidth: true
+        columns: 3
+        columnSpacing: 6
+        rowSpacing: 6
+        Repeater {
+            model: ObsMacro.icons
+            StudioButton {
+                id: iconChoice
+                required property var modelData
+                readonly property bool chosen: panel.prefs.icon === modelData.id
+                readonly property string relPath: ObsMacro.iconFile(modelData.id)
+                objectName: "obsMacroIconChoice-" + modelData.id
+                Layout.fillWidth: true
+                Layout.minimumWidth: 0
+                Layout.preferredHeight: 54
+                highlighted: chosen
+                text: modelData.label
+                Accessible.name: "Icône " + modelData.label + (chosen ? " — sélectionnée" : "")
+                onClicked: panel.setIcon(modelData.id)
+                contentItem: ColumnLayout {
+                    spacing: 3
+                    Item {
+                        visible: iconChoice.relPath.length > 0
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: 20
+                        Layout.preferredHeight: 20
+                        Image {
+                            anchors.fill: parent
+                            source: iconChoice.relPath ? Qt.resolvedUrl("../widgets/" + iconChoice.relPath) : ""
+                            sourceSize: Qt.size(32, 32)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: iconChoice.chosen ? panel.editorColors.accentText : panel.editorColors.text
+                                autoPaddingEnabled: false
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: iconChoice.modelData.label
+                        color: iconChoice.chosen ? panel.editorColors.accentText : panel.editorColors.text
+                        font.pixelSize: 11
+                        font.bold: iconChoice.chosen
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+    }
+}

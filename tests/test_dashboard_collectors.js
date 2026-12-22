@@ -4,7 +4,8 @@ const vm = require('node:vm');
 const {read} = require('./helpers/module_sources');
 const src = read('core/DashboardCollectors.qml');
 const warnings = [];
-const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", console:{warn: s => warnings.push(s)}});
+const commandEvents = [];
+const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", obsCommandFinished:(ok, message) => commandEvents.push({ok, message}), console:{warn: s => warnings.push(s)}});
 for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
     ctx[name] = vm.runInContext(value, ctx);
 for (const [fn] of src.matchAll(/function \w+\(.*?\) \{[\s\S]*?\n    \}/g))
@@ -80,6 +81,14 @@ assert.deepEqual(sentObs.at(-1),{action:'set_scene_item',scene:'Jeu',source:'Web
 ctx.acceptObsLine('{"type":"obs_command","ok":true,"scene":"Jeu","source":"Webcam","item_id":12,"enabled":false}');
 assert.equal(ctx.obs.scene_items.Jeu[0].enabled,false);
 assert.equal(ctx.obsBusy,false);
+assert.equal(ctx.toggleObsSceneItem('Jeu','Webcam'),true);
+assert.equal(ctx.obsBusy,true);
+assert.deepEqual(sentObs.at(-1),{action:'toggle_scene_item',scene:'Jeu',source:'Webcam'});
+ctx.acceptObsLine('{"type":"obs_command","ok":true,"scene":"Jeu","source":"Webcam","item_id":12,"enabled":true}');
+assert.equal(ctx.obs.scene_items.Jeu[0].enabled,true);
+assert.equal(ctx.obsBusy,false);
+assert.equal(commandEvents.length,4);
+assert.equal(commandEvents.at(-1).ok,true);
 ctx.needsObs = true;
 assert.equal(ctx.reconnectObs(),true);
 assert.deepEqual(sentObs.at(-1),{action:'reconnect'});

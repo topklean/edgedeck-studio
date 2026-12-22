@@ -13,6 +13,7 @@ QtObject {
     property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
     property bool obsBusy: false
     property string obsCommandError: ""
+    signal obsCommandFinished(bool ok, string message)
 
     function acceptSystemLine(line) {
         try {
@@ -68,8 +69,10 @@ QtObject {
                             obs = Object.assign({}, obs, {scene_items: updatedMap})
                         }
                     }
+                    obsCommandFinished(true, "")
                 } else {
                     obsCommandError = typeof sample.message === "string" && sample.message.length > 0 ? sample.message : "Commande OBS refusée."
+                    obsCommandFinished(false, obsCommandError)
                 }
                 return
             }
@@ -94,7 +97,9 @@ QtObject {
             if (sample.obs_connected === true) {
                 obsCommandError = ""
             } else {
+                const wasBusy = obsBusy
                 obsBusy = false
+                if (wasBusy) obsCommandFinished(false, "OBS Studio déconnecté.")
             }
         } catch (e) {
             console.warn("EdgeDeck: invalid OBS sample")
@@ -131,6 +136,21 @@ QtObject {
         return true
     }
 
+    function toggleObsSceneItem(sceneName, sourceName) {
+        if (obsBusy || typeof sceneName !== "string" || sceneName.length === 0 || sceneName.length > 256)
+            return false
+        if (typeof sourceName !== "string" || sourceName.length === 0 || sourceName.length > 256)
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        obsProc.write(JSON.stringify({action: "toggle_scene_item", scene: sceneName, source: sourceName}) + "\n")
+        return true
+    }
+
     function reconnectObs() {
         if (!needsObs || !obsProc)
             return false
@@ -157,7 +177,11 @@ QtObject {
         command: ["python3", "-u", Quickshell.shellDir + "/backend/obs_stream.py"]
         stdinEnabled: true
         stdout: SplitParser { onRead: line => collectors.acceptObsLine(line) }
-        onExited: (code, status) => { collectors.obsBusy = false }
+        onExited: (code, status) => {
+            const wasBusy = collectors.obsBusy
+            collectors.obsBusy = false
+            if (wasBusy) collectors.obsCommandFinished(false, "Connexion OBS interrompue.")
+        }
     }
 
     onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem

@@ -1,0 +1,210 @@
+// M04 contract, step validation and Stream Deck icons for OBS macro widgets.
+var MIN_DELAY_MS = 100;
+var MAX_DELAY_MS = 600000;
+var MAX_STEPS = 30;
+
+var stepTypes = [
+    {id:"scene", label:"Changer de scène"},
+    {id:"source_show", label:"Afficher un objet"},
+    {id:"source_hide", label:"Masquer un objet"},
+    {id:"source_toggle", label:"Basculer un objet"},
+    {id:"delay", label:"Timer / temporisation"}
+];
+
+var delayPresets = [
+    {ms:500, label:"0.5 s"},
+    {ms:1000, label:"1 s"},
+    {ms:2000, label:"2 s"},
+    {ms:5000, label:"5 s"},
+    {ms:10000, label:"10 s"}
+];
+
+var icons = [
+    {id:"macro", label:"Macro"},
+    {id:"timer", label:"Chrono"},
+    {id:"live", label:"Live"},
+    {id:"eye", label:"Visibilité"},
+    {id:"camera", label:"Caméra"},
+    {id:"mic", label:"Micro"},
+    {id:"screen", label:"Écran"},
+    {id:"game", label:"Jeu"},
+    {id:"chat", label:"Discussion"},
+    {id:"music", label:"Musique"},
+    {id:"alert", label:"Alerte"},
+    {id:"intro", label:"Intro"},
+    {id:"pause", label:"Pause"},
+    {id:"outro", label:"Fin"},
+    {id:"intermission", label:"Multi"},
+    {id:"none", label:"Aucune"}
+];
+
+function validName(value) {
+    return typeof value === "string" && value.length <= 256 && !/[\x00-\x1f\x7f]/.test(value);
+}
+
+function validIcon(value) {
+    return typeof value === "string" && icons.some(i => i.id === value);
+}
+
+function clampDelayMs(value) {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return 1000;
+    return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, Math.round(n)));
+}
+
+function normalizeStep(raw) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+    const type = raw.type;
+    if (type === "scene") {
+        return {
+            type: "scene",
+            scene: validName(raw.scene) ? raw.scene : ""
+        };
+    }
+    if (type === "source_show" || type === "source_hide" || type === "source_toggle") {
+        return {
+            type: type,
+            scene: validName(raw.scene) ? raw.scene : "",
+            source: validName(raw.source) ? raw.source : ""
+        };
+    }
+    if (type === "delay") {
+        return {
+            type: "delay",
+            ms: clampDelayMs(raw.ms)
+        };
+    }
+    return null;
+}
+
+function normalizeSteps(list) {
+    if (!Array.isArray(list)) return [];
+    const out = [];
+    for (let i = 0; i < list.length && out.length < MAX_STEPS; ++i) {
+        const clean = normalizeStep(list[i]);
+        if (clean) out.push(clean);
+    }
+    return out;
+}
+
+function parseSteps(text) {
+    if (typeof text !== "string" || text.length === 0 || text.length > 16384) return [];
+    try {
+        return normalizeSteps(JSON.parse(text));
+    } catch (e) {
+        return [];
+    }
+}
+
+function normalizeStepsJson(value) {
+    if (typeof value !== "string" || value.length > 16384) return undefined;
+    try {
+        const parsed = JSON.parse(value);
+        if (!Array.isArray(parsed)) return undefined;
+        const encoded = JSON.stringify(normalizeSteps(parsed));
+        return encoded.length <= 16384 ? encoded : undefined;
+    } catch (e) {
+        return undefined;
+    }
+}
+
+function stepRunnable(step) {
+    if (!step || typeof step !== "object") return false;
+    if (step.type === "scene") return typeof step.scene === "string" && step.scene.length > 0;
+    if (step.type === "source_show" || step.type === "source_hide" || step.type === "source_toggle") {
+        return typeof step.scene === "string" && step.scene.length > 0 &&
+            typeof step.source === "string" && step.source.length > 0;
+    }
+    if (step.type === "delay") {
+        return typeof step.ms === "number" && Number.isFinite(step.ms) &&
+            step.ms >= MIN_DELAY_MS && step.ms <= MAX_DELAY_MS;
+    }
+    return false;
+}
+
+function runnableSteps(list) {
+    return normalizeSteps(list).filter(stepRunnable);
+}
+
+function preferences(value) {
+    let p = {};
+    try {
+        if (typeof value === "string" && value.length <= 20480) p = JSON.parse(value) || {};
+    } catch (e) {}
+    const steps = Array.isArray(p.steps) ? normalizeSteps(p.steps)
+        : (typeof p.stepsJson === "string" ? parseSteps(p.stepsJson) : []);
+    return JSON.stringify({
+        steps: steps,
+        icon: validIcon(p.icon) ? p.icon : "macro"
+    });
+}
+
+var contract = {
+    kind: "obs_macro",
+    version: 1,
+    rules: {
+        stepsJson: v => normalizeStepsJson(v),
+        icon: v => validIcon(v) ? v : undefined
+    }
+};
+
+function effective(store, wid) {
+    const p = JSON.parse(preferences("{}"));
+    if (store && wid) {
+        const rawSteps = store.pluginSetting(wid, contract, "stepsJson");
+        if (rawSteps !== undefined) p.steps = parseSteps(rawSteps);
+        const iconVal = store.pluginSetting(wid, contract, "icon");
+        if (iconVal !== undefined) p.icon = iconVal;
+    }
+    return JSON.stringify(p);
+}
+
+function iconFile(iconId) {
+    if (!validIcon(iconId) || iconId === "none") return "";
+    return "icons/obs/" + iconId + ".svg";
+}
+
+function formatDuration(ms) {
+    const n = Math.max(0, Math.round(Number(ms) || 0));
+    if (n < 1000) return n + " ms";
+    if (n < 60000) {
+        const sec = n / 1000;
+        return (n % 1000 === 0 ? String(sec) : sec.toFixed(1)) + " s";
+    }
+    const totalSec = Math.round(n / 1000);
+    const min = Math.floor(totalSec / 60);
+    const rem = totalSec % 60;
+    return min + "m " + String(rem).padStart(2, "0") + "s";
+}
+
+function formatCountdown(ms) {
+    const n = Math.max(0, Math.round(Number(ms) || 0));
+    if (n < 60000) return (n / 1000).toFixed(1) + " s";
+    const totalSec = Math.ceil(n / 1000);
+    const min = Math.floor(totalSec / 60);
+    const rem = totalSec % 60;
+    return min + "m " + String(rem).padStart(2, "0") + "s";
+}
+
+function parseSecondsInput(text) {
+    if (typeof text !== "string") return null;
+    const cleaned = text.trim().replace(",", ".");
+    if (cleaned.length === 0) return null;
+    const sec = Number(cleaned);
+    if (!Number.isFinite(sec) || sec <= 0) return null;
+    return clampDelayMs(sec * 1000);
+}
+
+function totalDelayMs(steps) {
+    return normalizeSteps(steps).reduce((acc, s) => acc + (s.type === "delay" ? s.ms : 0), 0);
+}
+
+function stepSummary(step) {
+    if (!step) return "";
+    if (step.type === "scene") return step.scene ? "Scène : " + step.scene : "Changer de scène";
+    if (step.type === "source_show") return step.source ? "Afficher : " + step.source : "Afficher un objet";
+    if (step.type === "source_hide") return step.source ? "Masquer : " + step.source : "Masquer un objet";
+    if (step.type === "source_toggle") return step.source ? "Basculer : " + step.source : "Basculer un objet";
+    if (step.type === "delay") return "Pause " + formatDuration(step.ms);
+    return "";
+}

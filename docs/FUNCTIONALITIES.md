@@ -152,6 +152,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F09.11 | Widget « État du stream » (`stream_status`) inspiré du Stream Manager : état Connecté / Reconnexion / Déconnecté, débit réel (kbps) et FPS via OBS WebSocket v5 local ; aperçu Studio passif, collecteur actif uniquement si le widget est placé. | Catalogue Streaming → État du stream ; Studio → Comptes → OBS Studio | 0.6.9 · E |
 | F09.12 | Widget « Scène OBS » (`obs_scene`) dans la catégorie `OBS` (instances multiples, un widget par scène) : choix de la scène OBS (liste détectée ou saisie manuelle) et choix d'une icône Stream Deck (12 icônes SVG + aucune) dans l'inspecteur Studio via M04 (`ObsScene.js`) ; touche pleine surface habillée, scène active mise en évidence et non réactivée si déjà active, aperçu Studio passif. | Catalogue OBS → Scène OBS ; Inspecteur → Scène OBS | 0.6.9 · E |
 | F09.13 | Widget « Afficher / masquer source » (`obs_source`) dans la catégorie `OBS` (instances multiples, un widget par objet d'une scène) : sélection de la scène OBS puis de l'objet/source (menus déroulants thématisés `StudioComboBox` peuplés via `GetSceneItemList` ou saisie manuelle) et d'une icône Stream Deck via M04 (`ObsSource.js`) ; bascule `SetSceneItemEnabled` sur la connexion OBS persistante unique, distinction visuelle Visible / Masqué (accent + badge œil ouvert/barré), aperçu Studio passif. | Catalogue OBS → Afficher / masquer source ; Inspecteur → Objet d'une scène OBS | 0.6.9 · E |
+| F09.14 | Widget « Macro OBS » (`obs_macro`) dans la catégorie `OBS` (instances multiples) : enchaîne une séquence ordonnée d'actions OBS (changer de scène, afficher/masquer/basculer un objet d'une scène) et d'actions **timer / temporisation** (`100 ms` à `10 min`, presets rapides + saisie en secondes) via `ObsMacroRunner` et la connexion OBS persistante unique (`SetCurrentProgramScene`, `SetSceneItemEnabled` / `toggle_scene_item`) ; compte à rebours + barre de progression en direct sur la tuile, annulation par second appui, persistance par `wid` via M04 (`ObsMacro.js`), aperçu Studio passif. | Catalogue OBS → Macro OBS ; Inspecteur → Macro OBS — séquence | 0.6.9 · E |
 
 **Limites :** pas de garantie de latence ou d'absence de coupures ; les statistiques du relais mesurent le transfert local, pas la capacité réseau. Pic et moyenne sont des observations de la collecte, pas les statistiques historiques officielles du Creator Dashboard. Le lecteur historique reste unique, pas de nouveau lecteur pour chaque liste de favoris. Voir [twitch](../modules/twitch/MODULE_CONTEXT.md), [CONFIGURATION](CONFIGURATION.md), [QA](QA.md), `modules/twitch/TwitchPlaybackController.qml`, `PlaybackStats.js`.
 
@@ -462,6 +463,7 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 |---|---|---|---|---|
 | `obs_scene` | Scène OBS | — | — | 8×6 / 4×4 |
 | `obs_source` | Afficher / masquer source | — | — | 8×6 / 4×4 |
+| `obs_macro` | Macro OBS | — | — | 8×6 / 4×4 |
 
 ### Multimédia
 

@@ -12,11 +12,12 @@ class ShellContracts(unittest.TestCase):
     def test_facade(self):
         names = re.findall(r'^    (?:readonly )?property \w+ (\w+):', SHELL, re.M)
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
-            studioOpen metrics stream obs obsBusy obsCommandError cpuHistory now chatStatus chatChannel chatModel
+            studioOpen metrics stream obs obsBusy obsCommandError obsMacro cpuHistory now chatStatus chatChannel chatModel
             twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting needsSystem
             needsMedia mediaService needsTwitch needsObs obsActive needsChat""".split())
         for name in ('metrics', 'stream', 'obs', 'obsBusy', 'obsCommandError', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
+        self.assertIn('property alias obsMacro: obsMacroRunner.state', SHELL)
         self.assertIn('property alias twitchFavorites: twitchFavoritesService', SHELL)
         self.assertIn('property alias obsAccount: obsAccountService', SHELL)
         self.assertIn('property alias audioPeakBroker: audioService.peakBroker', SHELL)
@@ -27,7 +28,7 @@ class ShellContracts(unittest.TestCase):
     def test_ownership(self):
         for kind in ('DashboardStore', 'TwitchAccount', 'ObsAccount', 'Audio.AudioService',
                      'Audio.AudioRoutingService', 'MediaService', 'DashboardRequirements',
-                     'DashboardCollectors', 'Twitch.TwitchFavoritesService'):
+                     'DashboardCollectors', 'ObsMacroRunner', 'Twitch.TwitchFavoritesService'):
             self.assertEqual(SHELL.count(kind + ' {'), 1)
             self.assertLess(SHELL.index(kind + ' {'), SHELL.index('Variants {'))
         self.assertEqual(COL.count('Process {'), 3)

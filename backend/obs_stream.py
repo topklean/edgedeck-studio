@@ -361,23 +361,23 @@ def _start_stdin_reader(cmd_queue, stream=None):
     return thread
 
 
-def _resolve_scene_item_id(sock, scene, source, seq, scene_items, requested_id=None):
+def _resolve_scene_item(sock, scene, source, seq, scene_items, requested_id=None):
     items = scene_items.get(scene) if isinstance(scene_items, dict) else None
     if isinstance(items, list):
         if isinstance(requested_id, int) and not isinstance(requested_id, bool):
             for entry in items:
                 if entry.get('id') == requested_id and entry.get('name') == source:
-                    return requested_id
+                    return entry
         for entry in items:
             if entry.get('name') == source:
-                return entry.get('id')
+                return entry
     try:
         resp = rpc_request(sock, 'GetSceneItemList', f'cmd-lookup-{seq}', {'sceneName': scene})
     except ObsProtocolError:
         return None
     for entry in extract_scene_items(resp):
         if entry.get('name') == source:
-            return entry.get('id')
+            return entry
     return None
 
 
@@ -401,28 +401,31 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None):
         except ObsProtocolError:
             emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de scène refusé par OBS.'})
             return False
-    if action == 'set_scene_item':
+    if action in ('set_scene_item', 'toggle_scene_item'):
         scene = req.get('scene')
         source = req.get('source')
-        enabled = req.get('enabled')
         if not valid_scene_name(scene):
             emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
             return False
         if not valid_scene_name(source):
             emit({'type': 'obs_command', 'ok': False, 'message': 'Nom d’objet OBS invalide.'})
             return False
-        if not isinstance(enabled, bool):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'État de visibilité OBS invalide.'})
-            return False
-        item_id = _resolve_scene_item_id(sock, scene, source, seq, scene_items, req.get('item_id'))
-        if item_id is None:
+        if action == 'set_scene_item':
+            enabled = req.get('enabled')
+            if not isinstance(enabled, bool):
+                emit({'type': 'obs_command', 'ok': False, 'message': 'État de visibilité OBS invalide.'})
+                return False
+        entry = _resolve_scene_item(sock, scene, source, seq, scene_items, req.get('item_id'))
+        if entry is None:
             emit({'type': 'obs_command', 'ok': False, 'message': 'Objet introuvable dans cette scène OBS.'})
             return False
+        item_id = entry['id']
+        target_enabled = (not bool(entry.get('enabled'))) if action == 'toggle_scene_item' else enabled
         try:
             rpc_request(sock, 'SetSceneItemEnabled', f'cmd-{seq}', {
                 'sceneName': scene,
                 'sceneItemId': item_id,
-                'sceneItemEnabled': enabled,
+                'sceneItemEnabled': target_enabled,
             })
             emit({
                 'type': 'obs_command',
@@ -430,7 +433,7 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None):
                 'scene': scene,
                 'source': source,
                 'item_id': item_id,
-                'enabled': enabled,
+                'enabled': target_enabled,
                 'message': '',
             })
             return True
@@ -451,7 +454,7 @@ def _drain_disconnected_commands(cmd_queue):
         action = req.get('action')
         if action == 'reconnect':
             reconnect_requested = True
-        elif action in ('set_scene', 'set_scene_item'):
+        elif action in ('set_scene', 'set_scene_item', 'toggle_scene_item'):
             emit({'type': 'obs_command', 'ok': False, 'message': 'OBS Studio déconnecté.'})
 
 

@@ -8,6 +8,7 @@ import "modules/audio" as Audio
 import "modules/audio/waveform/Waveform.js" as Waveform
 import "widgets/ObsScene.js" as ObsScene
 import "widgets/ObsSource.js" as ObsSource
+import "widgets/ObsMacro.js" as ObsMacro
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -29,8 +30,11 @@ ShellRoot {
     property alias obs: collectors.obs
     property alias obsBusy: collectors.obsBusy
     property alias obsCommandError: collectors.obsCommandError
+    property alias obsMacro: obsMacroRunner.state
     function switchObsScene(sceneName) { return collectors.switchObsScene(sceneName) }
     function setObsSceneItem(sceneName, sourceName, enabled) { return collectors.setObsSceneItem(sceneName, sourceName, enabled) }
+    function runObsMacro(wid, steps) { return obsMacroRunner.run(wid, steps) }
+    function cancelObsMacro() { return obsMacroRunner.cancel("") }
     function reconnectObs() { return collectors.reconnectObs() }
     property alias cpuHistory: collectors.cpuHistory
     property date now: new Date()
@@ -80,6 +84,10 @@ ShellRoot {
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
         needsObs: root.obsActive
+    }
+    ObsMacroRunner {
+        id: obsMacroRunner
+        obsCollectors: collectors
     }
     Process {
         id:chatProc; command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]
@@ -527,6 +535,7 @@ ShellRoot {
                                 waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
                                 obsScenePrefs:{ dashboard.revision; return widget.kind==="obs_scene" ? ObsScene.effective(dashboard,widget.wid) : "{}" }
                                 obsSourcePrefs:{ dashboard.revision; return widget.kind==="obs_source" ? ObsSource.effective(dashboard,widget.wid) : "{}" }
+                                obsMacroPrefs:{ dashboard.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(dashboard,widget.wid) : "{}" }
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
                                 audioOrderJson:widget.audioOrderJson
                                 onAudioOrderRequested: order => dashboard.setOption(widget.wid,"audioOrderJson",order)
