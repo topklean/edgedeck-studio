@@ -6,13 +6,13 @@
 - VERSION 0.6.9. Lots 0–16 et complément Devices PR #19 clos ; lot 17 reporté, aucune livraison 0.7.0. Voir [fiche de reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md), [index](PROJECT_CONTEXT.md), [historique intégral](docs/history/modularisation-0.6.9/README.md).
 - Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Aucune dérogation active ; gate préalable compatible 0 avant refactoring QML sauf accord explicite applicable.
 
-## Catalogue Studio — séparation catégories Twitch et Streaming (2026-12-22)
+## Catalogue Studio — séparation catégories Twitch et Streaming, clôture (2026-12-22)
 
-- Branche dédiée `feature/catalog-streaming-category` depuis `main` (`cec862b`, VERSION `0.6.9` conservée).
+- Branche dédiée `feature/catalog-streaming-category` (base `main` `cec862b`, candidat `9243919`, VERSION `0.6.9` conservée), clôturée et fusionnée dans `main` sur accord explicite du mainteneur.
 - Modifications ciblées (aucun changement QML, `kind`, schéma 1, store ni service) :
   - `core/LayoutCatalog.js` et `docs/FUNCTIONALITIES.md` : les 7 widgets liés au streaming de sa chaîne (`twitch`, `chat`, `viewers`, `peak`, `average`, `duration`, `streamtitle`) passent de `group: 'Twitch'` à `group: 'Streaming'` ; `favorites` (`Twitch`) et `twitch_favorites` (`Favoris Twitch · liste`) restent dans `group: 'Twitch'`.
   - Régressions ajoutées dans `tests/test_layout.js` et `tests/test_chat_ui.py`.
-- Validation isolée : `test_chat_ui.py` PASS (6/6), `./scripts/test.sh` SKIP (77 : 201/201 Python, Bash, AST/JSON/149 SVG PASS ; JS SKIP `node` absent). Retour arrière par revert/abandon de la branche sans migration.
+- Validation isolée : `test_chat_ui.py` PASS (6/6), `./scripts/test.sh` SKIP (77 : 201/201 Python, Bash, AST/JSON/149 SVG PASS ; JS SKIP `node` absent) ; aucun journal JS/Qt individuel communiqué. Retour arrière : `git revert -m 1` du commit de fusion dans `main`, sans migration.
 
 ## Widget Twitch (`favorites`) — clôture sur accord du mainteneur (2026-12-22)
 
