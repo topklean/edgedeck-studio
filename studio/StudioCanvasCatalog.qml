@@ -14,6 +14,17 @@ ColumnLayout {
     readonly property var editorColors: StudioPalette.forItem(canvasPanel)
     required property var win
     required property real viewportHeight
+    function brandIcon(kind) {
+        if (["favorites", "twitch_favorites", "twitch", "chat", "viewers", "peak", "average", "duration", "streamtitle"].includes(kind))
+            return "icons/brands/twitch.svg"
+        if (["obs_scene", "stream_status"].includes(kind))
+            return "icons/brands/obs.svg"
+        if (kind === "packages_updates")
+            return "icons/brands/archlinux.svg"
+        if (["service_state", "services_failed", "journal_errors"].includes(kind))
+            return "icons/brands/systemd.svg"
+        return ""
+    }
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
     RowLayout {
         Layout.fillWidth:true
@@ -246,15 +257,27 @@ ColumnLayout {
                 Button {
                     id:catalogCard
                     required property var modelData
+                    readonly property string iconRelPath: canvasPanel.brandIcon(catalogCard.modelData.kind)
                     Layout.fillWidth:true; Layout.preferredHeight:68; Layout.minimumWidth:0
                     text:modelData.name+"\n"+modelData.group; font.pixelSize:12
                     hoverEnabled:true
                     Accessible.name:"Ajouter " + modelData.name
                     onClicked:win.store.addWidget(modelData.kind)
-                    contentItem:ColumnLayout {
-                        spacing:3
-                        Text { Layout.fillWidth:true; text:catalogCard.modelData.name; font.pixelSize:13; font.bold:true; color:canvasPanel.editorColors.text; elide:Text.ElideRight; textFormat:Text.PlainText }
-                        Text { Layout.fillWidth:true; text:catalogCard.modelData.group; font.pixelSize:11; color:canvasPanel.editorColors.muted; elide:Text.ElideRight; textFormat:Text.PlainText }
+                    contentItem:RowLayout {
+                        spacing:8
+                        Image {
+                            visible:catalogCard.iconRelPath.length > 0
+                            source:catalogCard.iconRelPath ? Qt.resolvedUrl(catalogCard.iconRelPath) : ""
+                            sourceSize:Qt.size(32,32)
+                            Layout.preferredWidth:22; Layout.preferredHeight:22
+                            Layout.alignment:Qt.AlignVCenter
+                            fillMode:Image.PreserveAspectFit; smooth:true
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth:true; Layout.minimumWidth:0; spacing:3
+                            Text { Layout.fillWidth:true; text:catalogCard.modelData.name; font.pixelSize:13; font.bold:true; color:canvasPanel.editorColors.text; elide:Text.ElideRight; textFormat:Text.PlainText }
+                            Text { Layout.fillWidth:true; text:catalogCard.modelData.group; font.pixelSize:11; color:canvasPanel.editorColors.muted; elide:Text.ElideRight; textFormat:Text.PlainText }
+                        }
                     }
                     background:Rectangle { radius:7; color:catalogCard.hovered?canvasPanel.editorColors.surface:canvasPanel.editorColors.panel; border.color:catalogCard.visualFocus || catalogCard.hovered?canvasPanel.editorColors.accent:canvasPanel.editorColors.border }
                 }

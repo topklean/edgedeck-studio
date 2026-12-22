@@ -460,6 +460,11 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('font.pixelSize:15', studio_catalog)
         self.assertNotIn('font: catOption.font; font.', studio_catalog)
         self.assertIn('canvasPanel.editorColors.selected', studio_catalog)
+        self.assertIn('function brandIcon(kind)', studio_catalog)
+        for brand in ('twitch', 'obs', 'archlinux', 'systemd'):
+            svg = ROOT / 'studio/icons/brands' / f'{brand}.svg'
+            self.assertTrue(svg.is_file(), svg)
+            self.assertIn(f'icons/brands/{brand}.svg', studio_catalog)
 
         accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')
         self.assertIn('property var obsAccount: null', accounts)
