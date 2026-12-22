@@ -191,7 +191,7 @@ ColumnLayout {
                 contentItem: Item {
                     Text {
                         anchors { left: parent.left; right: catCheck.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
-                        text: catOption.text; font: catOption.font; font.bold: catOption.chosen; textFormat: Text.PlainText
+                        text: catOption.text; font.pixelSize: catOption.font.pixelSize; font.bold: catOption.chosen; textFormat: Text.PlainText
                         color: catOption.chosen || catOption.highlighted ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.text
                         elide: Text.ElideRight
                     }

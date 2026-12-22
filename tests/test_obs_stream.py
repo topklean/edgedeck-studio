@@ -458,6 +458,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('objectName:"catalogCategoryFilter"', studio_catalog)
         self.assertIn('popupType: Popup.Item', studio_catalog)
         self.assertIn('font.pixelSize:15', studio_catalog)
+        self.assertNotIn('font: catOption.font; font.', studio_catalog)
         self.assertIn('canvasPanel.editorColors.selected', studio_catalog)
 
         accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')
