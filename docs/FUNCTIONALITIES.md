@@ -552,7 +552,7 @@ Les valeurs ci-dessous proviennent des normaliseurs actuels ; elles décrivent l
 | `monitorRadius` | `7` |
 | `monitorBorderWidth` | `1` |
 | `monitorTransparent` | `false` |
-| `monitorUseGlobalDesign` | `false` |
+| `monitorUseGlobalDesign` | `true` sur tout nouveau widget ajouté (`false` en repli pour les anciens `dashboard.json` sans cette clé) |
 | `monitorHideTitle` | `false` |
 | `monitorStats` | `false` |
 | `monitorUnit` | `""` |

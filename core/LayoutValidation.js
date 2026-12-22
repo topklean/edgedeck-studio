@@ -42,6 +42,6 @@ function withMonitoringPreset(config, pid) {
  if(base.pages.length>=32 || base.widgets.length+plan.length>128) throw Error("Limite : 32 pages / 128 widgets. Libère de la place.");
  let name="Monitoring", suffix=2;
  while(base.pages.some(p=>p.name===name)) name="Monitoring "+suffix++;
- const added=plan.map((a,i)=>({wid:pid+"-w"+(i+1),pid:pid,kind:a[0],label:a[1],gx:a[2],gy:a[3],gw:a[4],gh:a[5],monitorStyle:a[6],monitorColor:a[7],fontSize:a[8],monitorHistory:60,monitorLegend:false}));
+ const added=plan.map((a,i)=>({wid:pid+"-w"+(i+1),pid:pid,kind:a[0],label:a[1],gx:a[2],gy:a[3],gw:a[4],gh:a[5],monitorStyle:a[6],monitorColor:a[7],fontSize:a[8],monitorHistory:60,monitorLegend:false,monitorUseGlobalDesign:true}));
  return validate({schemaVersion:1,themeIndex:base.themeIndex,globalSettings:base.globalSettings,currentPage:pid,pages:base.pages.concat([{pid:pid,name:name}]),widgets:base.widgets.concat(added)});
 }
