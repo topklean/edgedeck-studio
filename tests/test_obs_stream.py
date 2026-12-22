@@ -1,0 +1,285 @@
+"""Offline unit tests for OBS WebSocket v5 config, collector and widget wiring."""
+import base64
+import contextlib
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+BACKEND = ROOT / 'backend'
+sys.path.insert(0, str(BACKEND))
+
+import obs_config
+import obs_stream
+
+
+class FakeWebSocket:
+    def __init__(self, responses):
+        self.responses = list(responses)
+        self.sent = []
+        self.closed = False
+
+    def recv(self, timeout=None):
+        if not self.responses:
+            raise EOFError('No more responses')
+        item = self.responses.pop(0)
+        if isinstance(item, Exception):
+            raise item
+        return json.dumps(item)
+
+    def send(self, data):
+        self.sent.append(json.loads(data))
+
+    def close(self):
+        self.closed = True
+
+
+class Close4009(Exception):
+    code = 4009
+
+
+class ObsConfigTests(unittest.TestCase):
+    def test_normalization_and_validation(self):
+        self.assertEqual(obs_config.normalize_host(''), '127.0.0.1')
+        self.assertEqual(obs_config.normalize_host(' localhost '), 'localhost')
+        self.assertEqual(obs_config.normalize_host('192.168.1.42'), '192.168.1.42')
+        self.assertEqual(obs_config.normalize_host('::1'), '::1')
+        for bad_host in ('http://127.0.0.1', '127.0.0.1:4455', 'bad host', 'a..b', 'x/y', 123):
+            with self.assertRaises(ValueError):
+                obs_config.normalize_host(bad_host)
+
+        self.assertEqual(obs_config.normalize_port(''), 4455)
+        self.assertEqual(obs_config.normalize_port('4455'), 4455)
+        self.assertEqual(obs_config.normalize_port(4456), 4456)
+        for bad_port in (0, 65536, -1, 'abc', True, None):
+            with self.assertRaises(ValueError):
+                obs_config.normalize_port(bad_port)
+
+        self.assertEqual(obs_config.normalize_password(None), '')
+        self.assertEqual(obs_config.normalize_password('s3cr3t'), 's3cr3t')
+        for bad_pw in ('line1\nline2', 'null\x00byte', 'a' * 513, 123):
+            with self.assertRaises(ValueError):
+                obs_config.normalize_password(bad_pw)
+
+    def test_private_save_keep_password_and_clear(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'edge-deck' / 'obs.json'
+            self.assertIsNone(obs_config.load_config(path))
+            status0 = obs_config.public_status(path)
+            self.assertFalse(status0['configured'])
+            self.assertNotIn('password', status0)
+
+            obs_config.save_config('127.0.0.1', 4455, 'my-secret', path=path)
+            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+            loaded = obs_config.load_config(path)
+            self.assertEqual(loaded, {'host': '127.0.0.1', 'port': 4455, 'password': 'my-secret'})
+
+            status1 = obs_config.public_status(path)
+            self.assertTrue(status1['configured'])
+            self.assertTrue(status1['has_password'])
+            self.assertNotIn('my-secret', json.dumps(status1))
+
+            # Updating host/port with keep_password=True preserves stored password.
+            obs_config.save_config('192.168.1.20', 4460, '', keep_password=True, path=path)
+            loaded2 = obs_config.load_config(path)
+            self.assertEqual(loaded2, {'host': '192.168.1.20', 'port': 4460, 'password': 'my-secret'})
+
+            # Loose permissions must be rejected.
+            path.chmod(0o644)
+            with self.assertRaises(PermissionError):
+                obs_config.load_config(path)
+            status_err = obs_config.public_status(path)
+            self.assertFalse(status_err['configured'])
+            self.assertIn('600', status_err['message'])
+
+            path.chmod(0o600)
+            self.assertTrue(obs_config.clear_config(path))
+            self.assertFalse(path.exists())
+            self.assertFalse(obs_config.clear_config(path))
+
+    def test_cli_save_status_clear_isolated(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, XDG_CONFIG_HOME=tmp, PYTHONDONTWRITEBYTECODE='1')
+            save = subprocess.run(
+                [sys.executable, '-B', str(BACKEND / 'obs_config.py'), 'save'],
+                input=json.dumps({'host': '127.0.0.1', 'port': '4455', 'password': 'pw', 'keep_password': False}) + '\n',
+                cwd=tmp, env=env, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(save.returncode, 0, save.stderr)
+            out = json.loads(save.stdout)
+            self.assertTrue(out['configured'])
+            self.assertTrue(out['has_password'])
+            self.assertNotIn('pw', save.stdout)
+            cfg_file = Path(tmp) / 'edge-deck' / 'obs.json'
+            self.assertEqual(cfg_file.stat().st_mode & 0o777, 0o600)
+
+            clear = subprocess.run(
+                [sys.executable, '-B', str(BACKEND / 'obs_config.py'), 'clear'],
+                cwd=tmp, env=env, capture_output=True, text=True, timeout=10,
+            )
+            self.assertEqual(clear.returncode, 0, clear.stderr)
+            self.assertFalse(json.loads(clear.stdout)['configured'])
+            self.assertFalse(cfg_file.exists())
+
+
+class ObsStreamTests(unittest.TestCase):
+    def test_ws_url_and_v5_auth_hash(self):
+        self.assertEqual(obs_stream.obs_ws_url('127.0.0.1', 4455), 'ws://127.0.0.1:4455')
+        self.assertEqual(obs_stream.obs_ws_url('::1', 4455), 'ws://[::1]:4455')
+        pw, salt, challenge = 'supersecretpassword', 'lM1G23456', 'cH4ll3ng3'
+        secret = base64.b64encode(hashlib.sha256((pw + salt).encode()).digest()).decode('ascii')
+        expected = base64.b64encode(hashlib.sha256((secret + challenge).encode()).digest()).decode('ascii')
+        self.assertEqual(obs_stream.compute_auth(pw, salt, challenge), expected)
+
+    def test_handshake_auth_and_errors(self):
+        sock = FakeWebSocket([
+            {'op': 0, 'd': {'obsWebSocketVersion': '5.5.0', 'rpcVersion': 1}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+        ])
+        obs_stream.handshake(sock)
+        self.assertEqual(sock.sent[0], {'op': 1, 'd': {'rpcVersion': 1, 'eventSubscriptions': 0}})
+
+        sock_auth = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'ch', 'salt': 'sa'}}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+        ])
+        obs_stream.handshake(sock_auth, 'pw')
+        self.assertEqual(sock_auth.sent[0]['d']['authentication'], obs_stream.compute_auth('pw', 'sa', 'ch'))
+
+        sock_missing = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'ch', 'salt': 'sa'}}},
+        ])
+        with self.assertRaises(obs_stream.ObsAuthError):
+            obs_stream.handshake(sock_missing, '')
+
+    def test_bitrate_tracker_and_snapshots(self):
+        tracker = obs_stream.BitrateTracker()
+        # First sample of an already-running stream uses average (6000 kbps = 750000 B/s).
+        s1 = obs_stream.build_snapshot(
+            {'outputActive': True, 'outputReconnecting': False, 'outputBytes': 7_500_000, 'outputDuration': 10_000, 'outputSkippedFrames': 0, 'outputTotalFrames': 600},
+            {'activeFps': 59.98},
+            tracker,
+            now=100.0,
+        )
+        self.assertEqual(s1['status'], 'live')
+        self.assertTrue(s1['obs_connected'])
+        self.assertTrue(s1['streaming'])
+        self.assertEqual(s1['bitrate_kbps'], 6000)
+        self.assertEqual(s1['fps'], 60.0)
+        self.assertEqual(s1['dropped_frames'], 0)
+
+        # Next sample 2 s later with 1_500_000 additional bytes -> exact 6000 kbps delta.
+        s2 = obs_stream.build_snapshot(
+            {'outputActive': True, 'outputReconnecting': False, 'outputBytes': 9_000_000, 'outputDuration': 12_000, 'outputSkippedFrames': 2, 'outputTotalFrames': 720},
+            {'activeFps': 60.0},
+            tracker,
+            now=102.0,
+        )
+        self.assertEqual(s2['bitrate_kbps'], 6000)
+        self.assertEqual(s2['dropped_frames'], 2)
+
+        # Reconnecting state preserves active flag and marks reconnecting.
+        s3 = obs_stream.build_snapshot(
+            {'outputActive': True, 'outputReconnecting': True, 'outputBytes': 9_000_000, 'outputDuration': 14_000},
+            {'activeFps': 59.5},
+            tracker,
+            now=104.0,
+        )
+        self.assertEqual(s3['status'], 'reconnecting')
+        self.assertEqual(s3['bitrate_kbps'], 0)
+
+        # Stream stopped: idle with OBS connected, bitrate None, FPS preserved, non-finite guarded.
+        s4 = obs_stream.build_snapshot(
+            {'outputActive': False, 'outputReconnecting': False, 'outputBytes': 0, 'outputDuration': 0},
+            {'activeFps': 60.0},
+            tracker,
+            now=106.0,
+        )
+        self.assertEqual(s4['status'], 'idle')
+        self.assertTrue(s4['obs_connected'])
+        self.assertFalse(s4['streaming'])
+        self.assertIsNone(s4['bitrate_kbps'])
+        self.assertEqual(s4['fps'], 60.0)
+
+        s_nan = obs_stream.build_snapshot(
+            {'outputActive': True, 'outputReconnecting': False, 'outputBytes': float('nan'), 'outputDuration': float('inf')},
+            {'activeFps': float('nan')},
+            tracker,
+            now=108.0,
+        )
+        self.assertIsNone(s_nan['bitrate_kbps'])
+        self.assertIsNone(s_nan['fps'])
+
+    def test_probe_once_and_session(self):
+        cfg = {'host': '127.0.0.1', 'port': 4455, 'password': 'pw'}
+        fake = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+            {'op': 7, 'd': {'requestId': 'test-ver', 'requestStatus': {'result': True}, 'responseData': {'obsVersion': '30.2.3'}}},
+            {'op': 7, 'd': {'requestId': 'test-stream', 'requestStatus': {'result': True}, 'responseData': {'outputActive': True}}},
+        ])
+        res = obs_stream.probe_once(cfg, connect=lambda *a, **k: fake)
+        self.assertTrue(res['ok'])
+        self.assertIn('30.2.3', res['message'])
+        self.assertIn('en direct', res['message'])
+        self.assertTrue(fake.closed)
+
+        bad_auth = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+            Close4009('Auth failed'),
+        ])
+        res_bad = obs_stream.probe_once(cfg, connect=lambda *a, **k: bad_auth)
+        self.assertFalse(res_bad['ok'])
+        self.assertIn('refusé', res_bad['message'])
+
+        sess_sock = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+            {'op': 7, 'd': {'requestId': 's-1', 'requestStatus': {'result': True}, 'responseData': {'outputActive': True, 'outputReconnecting': False, 'outputBytes': 1_500_000, 'outputDuration': 2_000}}},
+            {'op': 7, 'd': {'requestId': 't-1', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+        ])
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            obs_stream.session({'host': '127.0.0.1', 'port': 4455, 'password': ''}, connect=lambda *a, **k: sess_sock, sleep=lambda _: None, max_polls=1)
+        emitted = json.loads(out.getvalue())
+        self.assertEqual(emitted['status'], 'live')
+        self.assertEqual(emitted['bitrate_kbps'], 6000)
+        self.assertEqual(emitted['fps'], 60.0)
+        self.assertTrue(sess_sock.closed)
+
+    def test_widget_and_studio_wiring_static_guards(self):
+        widget = (ROOT / 'widgets/StreamStatusWidget.qml').read_text(encoding='utf-8')
+        self.assertNotIn('Process {', widget)
+        self.assertNotIn('DashboardStore', widget)
+        self.assertIn('Tokens.liveColor', widget)
+        self.assertIn('Tokens.widgetFill', widget)
+        self.assertIn('property bool preview: false', widget)
+        self.assertIn('"Connecté"', widget)
+        self.assertIn('"Déconnecté"', widget)
+        self.assertIn('"DÉBIT"', widget)
+        self.assertIn('"FPS"', widget)
+
+        host = (ROOT / 'widgets/WidgetHost.qml').read_text(encoding='utf-8')
+        self.assertIn('host.kind==="stream_status"?streamStatusComp:', host)
+        self.assertIn('obs:host.service.obs', host)
+
+        studio_catalog = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertIn('widgetSpec.kind === "stream_status"', studio_catalog)
+        self.assertIn('StreamStatusWidget {', studio_catalog)
+        self.assertIn('preview:true', studio_catalog)
+
+        accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')
+        self.assertIn('property var obsAccount: null', accounts)
+        self.assertIn('echoMode: TextInput.Password', accounts)
+        self.assertIn('panel.obsAccount.save(', accounts)
+        self.assertIn('panel.obsAccount.testConnection()', accounts)
+
+
+if __name__ == '__main__':
+    unittest.main()

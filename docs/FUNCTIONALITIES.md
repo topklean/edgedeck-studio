@@ -149,6 +149,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F09.08 | Le lecteur reste actif hors page et indépendant de l'état sélectionné des favoris ; retrait même du dernier favori ne coupe pas le stream. Qualité, chat et retries suivent `playbackChannel`. | Automatique | 0.6.8-alpha.1 · S |
 | F09.09 | Widget Twitch « statistiques + chat » et cinq widgets de métriques : spectateurs instantanés, pic/moyenne observés, durée et titre du live. | Catalogue Streaming | socle · S |
 | F09.10 | Route audio persistante du lecteur existant, distincte du volume/mute local. | Inspecteur Sortie audio | 0.5.16 · S |
+| F09.11 | Widget « État du stream » (`stream_status`) inspiré du Stream Manager : état Connecté / Reconnexion / Déconnecté, débit réel (kbps) et FPS via OBS WebSocket v5 local ; aperçu Studio passif, collecteur actif uniquement si le widget est placé. | Catalogue Streaming → État du stream ; Studio → Comptes → OBS Studio | 0.6.9 · E |
 
 **Limites :** pas de garantie de latence ou d'absence de coupures ; les statistiques du relais mesurent le transfert local, pas la capacité réseau. Pic et moyenne sont des observations de la collecte, pas les statistiques historiques officielles du Creator Dashboard. Le lecteur historique reste unique, pas de nouveau lecteur pour chaque liste de favoris. Voir [twitch](../modules/twitch/MODULE_CONTEXT.md), [CONFIGURATION](CONFIGURATION.md), [QA](QA.md), `modules/twitch/TwitchPlaybackController.qml`, `PlaybackStats.js`.
 
@@ -165,8 +166,9 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F10.07 | Compte Twitch unique : connexion/changement par code d'appareil, annulation, actualisation, déconnexion locale confirmée ; compléter les autorisations. | Studio → Comptes → Twitch | 0.5.9, 0.6.8-alpha.2 · S |
 | F10.08 | Lecture/écriture chat et lecture des suivis selon autorisations ; compte vérifié avant envoi ; suspension des workers chat lors des mutations de compte, sans arrêt vidéo. | Comptes ; `user:read:chat`, `user:write:chat`, `user:read:follows` | 0.5.9, alpha.2 · S |
 | F10.09 | Chat de ma chaîne et chat du widget statistiques : lecture seule ; le lecteur Favoris réutilise le chat connecté sur sa propre chaîne. | Catalogue Streaming | 0.5.8, 0.6.3.6 · S |
+| F10.10 | Configuration OBS WebSocket v5 local (hôte, port, mot de passe optionnel masqué) stockée en mode `600` dans `obs.json`, avec test de connexion explicite et effacement local. | Studio → Comptes → OBS Studio | 0.6.9 · E |
 
-Les panneaux YouTube/OBS/autres outils de Comptes sont informatifs. Pas de modération, multicomptes, révocation distante ni catalogue personnel d'emotes. Sources : [twitch](../modules/twitch/MODULE_CONTEXT.md), [SECURITY](SECURITY.md), `core/TwitchAccount.qml`, `modules/twitch/ChatComposer.qml`, [CHANGELOG](../CHANGELOG.md).
+Les panneaux YouTube et Autres outils de Comptes sont informatifs. Pas de modération, multicomptes, révocation distante ni catalogue personnel d'emotes. Sources : [twitch](../modules/twitch/MODULE_CONTEXT.md), [SECURITY](SECURITY.md), `core/TwitchAccount.qml`, `core/ObsAccount.qml`, `backend/obs_config.py`, `backend/obs_stream.py`, `modules/twitch/ChatComposer.qml`, [CHANGELOG](../CHANGELOG.md).
 
 ## 11. Twitch — favoris et organisation
 
@@ -444,6 +446,7 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 | Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
 |---|---|---|---|---|
 | `twitch` | Twitch · statistiques + chat | — | — | 64×18 / 42×12 (unique) |
+| `stream_status` | État du stream | — | — | 20×7 / 10×4 |
 | `chat` | Chat de ma chaîne | — | — | 20×18 / 10×7 |
 | `viewers` | Spectateurs live | — | — | 14×6 / 7×4 |
 | `peak` | Pic observé | — | — | 14×6 / 7×4 |

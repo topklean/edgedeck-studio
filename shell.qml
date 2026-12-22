@@ -24,6 +24,7 @@ ShellRoot {
     property bool studioOpen: Quickshell.env("EDGE_STUDIO_OPEN") === "1"
     property alias metrics: collectors.metrics
     property alias stream: collectors.stream
+    property alias obs: collectors.obs
     property alias cpuHistory: collectors.cpuHistory
     property date now: new Date()
     property string chatStatus: "Connexion au chat…"
@@ -31,6 +32,8 @@ ShellRoot {
     property alias chatModel: messages
     property alias twitchAccount: twitchAccountService
     TwitchAccount { id: twitchAccountService }
+    property alias obsAccount: obsAccountService
+    ObsAccount { id: obsAccountService }
     property alias twitchFavorites: twitchFavoritesService
     Twitch.TwitchFavoritesService { id: twitchFavoritesService }
     ListModel { id: messages }
@@ -61,12 +64,14 @@ ShellRoot {
     property alias mediaService: media
     MediaService { id: media; enabledMedia: root.needsMedia }
     readonly property bool needsTwitch: requirements.needsTwitch
+    readonly property bool needsObs: requirements.needsObs
     readonly property bool needsChat: requirements.needsChat
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
     DashboardCollectors {
         id: collectors
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
+        needsObs: root.needsObs
     }
     Process {
         id:chatProc; command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]

@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const {read} = require('./helpers/module_sources');
 const src = read('core/DashboardCollectors.qml');
 const warnings = [];
-const ctx = vm.createContext({needsSystem:false, needsTwitch:false, console:{warn: s => warnings.push(s)}});
+const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, console:{warn: s => warnings.push(s)}});
 for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
     ctx[name] = vm.runInContext(value, ctx);
 for (const [fn] of src.matchAll(/function \w+\(.*?\) \{[\s\S]*?\n    \}/g))
@@ -26,21 +26,31 @@ assert.equal(ctx.metrics.temp,23);
 ctx.acceptTwitchLine('{"viewers":42}');
 ctx.acceptTwitchLine('invalid');
 assert.equal(ctx.stream.viewers,42);
-assert.equal(warnings.length,2);
-const lastMetrics = ctx.metrics, lastStream = ctx.stream;
+ctx.acceptObsLine('{"status":"live","obs_connected":true,"streaming":true,"bitrate_kbps":6000,"fps":60}');
+ctx.acceptObsLine('invalid');
+assert.equal(ctx.obs.bitrate_kbps,6000);
+assert.equal(ctx.obs.fps,60);
+assert.equal(warnings.length,3);
+const lastMetrics = ctx.metrics, lastStream = ctx.stream, lastObs = ctx.obs;
 const lastHistory = ctx.cpuHistory;
 for (const invalid of ['null', '[]', '42', 'true', '"text"']) {
     ctx.acceptSystemLine(invalid);
     ctx.acceptTwitchLine(invalid);
+    ctx.acceptObsLine(invalid);
     assert.equal(ctx.metrics,lastMetrics);
     assert.equal(ctx.stream,lastStream);
+    assert.equal(ctx.obs,lastObs);
 }
 for (const invalid of ['{"cpu":"42"}', '{"cpu":{}}', '{"cpu":1e999}']) {
     ctx.acceptSystemLine(invalid);
     assert.equal(ctx.metrics,lastMetrics);
 }
+for (const invalid of ['{"bitrate_kbps":"6000"}', '{"bitrate_kbps":1e999}', '{"fps":"60"}', '{"fps":1e999}']) {
+    ctx.acceptObsLine(invalid);
+    assert.equal(ctx.obs,lastObs);
+}
 assert.equal(ctx.cpuHistory,lastHistory);
-assert.equal(warnings.length,15);
+assert.equal(warnings.length,25);
 ctx.acceptSystemLine('{"error":"Collecte système indisponible","monitor":{}}');
 assert.ok(ctx.metrics.error);
 ctx.acceptTwitchLine('{"status":"error","message":"Indisponible"}');
@@ -51,27 +61,30 @@ function worker() {
     return {writes:0, state:false, get running(){return this.state},
         set running(v){this.writes++; this.state=v}};
 }
-const sys = ctx.sysProc = worker(), twitch = ctx.twitchProc = worker();
+const sys = ctx.sysProc = worker(), twitch = ctx.twitchProc = worker(), obs = ctx.obsProc = worker();
 function change(name, value) {
     ctx['needs'+name] = value;
     vm.runInContext(src.match(new RegExp('onNeeds'+name+'Changed: (.+)'))[1],ctx);
 }
 ctx.checkCollectors();
-assert.equal(sys.writes+twitch.writes,0);
+assert.equal(sys.writes+twitch.writes+obs.writes,0);
 change('System',true);
 ctx.checkCollectors();
 assert.equal(sys.writes,1);
 assert.equal(twitch.running,false);
+assert.equal(obs.running,false);
 change('Twitch',true);
-sys.state = twitch.state = false;
+change('Obs',true);
+sys.state = twitch.state = obs.state = false;
 ctx.checkCollectors();
-assert.ok(sys.running && twitch.running);
+assert.ok(sys.running && twitch.running && obs.running);
 change('System',false);
 ctx.checkCollectors();
-assert.ok(!sys.running && twitch.running);
+assert.ok(!sys.running && twitch.running && obs.running);
 change('Twitch',false);
+change('Obs',false);
 ctx.checkCollectors();
-assert.ok(!sys.running && !twitch.running);
+assert.ok(!sys.running && !twitch.running && !obs.running);
 change('System',true);
 assert.equal(ctx.metrics.temp,23);
 console.log('Collector parsers and simulated process transitions PASS');

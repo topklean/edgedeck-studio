@@ -150,7 +150,7 @@ FloatingWindow {
                 }
                 AccountSettings {
                     anchors.fill:parent; anchors.margins:12
-                    visible:win.accountsTab; account:win.service.twitchAccount
+                    visible:win.accountsTab; account:win.service.twitchAccount; obsAccount:win.service.obsAccount
                     active:win.accountsTab && win.visible
                 }
                 StudioPages {

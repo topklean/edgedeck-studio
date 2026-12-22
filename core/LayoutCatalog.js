@@ -102,6 +102,7 @@ var catalog = [
  {kind:'favorites',name:'Twitch',group:'Twitch',w:64,h:18,mw:44,mh:12,single:true},
  {kind:'twitch_favorites',name:'Favoris Twitch · liste',group:'Twitch',w:18,h:16,mw:10,mh:6},
  {kind:'twitch',name:'Twitch · statistiques + chat',group:'Streaming',w:64,h:18,mw:42,mh:12,single:true},
+ {kind:'stream_status',name:'État du stream',group:'Streaming',w:20,h:7,mw:10,mh:4},
  {kind:'chat',name:'Chat de ma chaîne',group:'Streaming',w:20,h:18,mw:10,mh:7},
  {kind:'viewers',name:'Spectateurs live',group:'Streaming',w:14,h:6,mw:7,mh:4},
  {kind:'peak',name:'Pic observé',group:'Streaming',w:14,h:6,mw:7,mh:4},

@@ -6,9 +6,11 @@ QtObject {
     id: collectors
     required property bool needsSystem
     required property bool needsTwitch
+    required property bool needsObs
     property var metrics: ({})
     property var cpuHistory: []
     property var stream: ({status:"loading",message:"Connexion au collecteur…"})
+    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,message:"Connexion à OBS…"})
 
     function acceptSystemLine(line) {
         try {
@@ -37,6 +39,23 @@ QtObject {
         }
     }
 
+    function acceptObsLine(line) {
+        try {
+            const sample = JSON.parse(line)
+            if (!sample || typeof sample !== "object" || Array.isArray(sample))
+                throw new Error("Invalid sample")
+            if (sample.bitrate_kbps !== null && sample.bitrate_kbps !== undefined &&
+                    (typeof sample.bitrate_kbps !== "number" || !isFinite(sample.bitrate_kbps)))
+                throw new Error("Invalid OBS bitrate")
+            if (sample.fps !== null && sample.fps !== undefined &&
+                    (typeof sample.fps !== "number" || !isFinite(sample.fps)))
+                throw new Error("Invalid OBS fps")
+            obs = sample
+        } catch (e) {
+            console.warn("EdgeDeck: invalid OBS sample")
+        }
+    }
+
     readonly property Process systemWorker: Process {
         id: sysProc
         command: ["python3", "-u", Quickshell.shellDir + "/backend/monitoring.py"]
@@ -47,14 +66,21 @@ QtObject {
         command: ["python3", "-u", Quickshell.shellDir + "/backend/collector.py", "twitch"]
         stdout: SplitParser { onRead: line => collectors.acceptTwitchLine(line) }
     }
+    readonly property Process obsWorker: Process {
+        id: obsProc
+        command: ["python3", "-u", Quickshell.shellDir + "/backend/obs_stream.py"]
+        stdout: SplitParser { onRead: line => collectors.acceptObsLine(line) }
+    }
 
     onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem
     onNeedsTwitchChanged: if (twitchProc) twitchProc.running = needsTwitch
+    onNeedsObsChanged: if (obsProc) obsProc.running = needsObs
 
     // Called at shell startup and periodically. Chat has a separate retry policy.
     function checkCollectors() {
         if (needsSystem && !sysProc.running) sysProc.running = true
         if (needsTwitch && !twitchProc.running) twitchProc.running = true
+        if (needsObs && !obsProc.running) obsProc.running = true
     }
     readonly property Timer watchdog: Timer {
         interval: 5000

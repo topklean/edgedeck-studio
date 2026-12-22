@@ -85,7 +85,7 @@ class ChatUiTest(unittest.TestCase):
         catalog = source('core/LayoutCatalog.js')
         self.assertIn("{kind:'favorites',name:'Twitch',group:'Twitch',w:64,h:18,mw:44,mh:12,single:true}", catalog)
         self.assertIn("{kind:'twitch_favorites',name:'Favoris Twitch · liste',group:'Twitch',w:18,h:16,mw:10,mh:6}", catalog)
-        for kind in ('twitch', 'chat', 'viewers', 'peak', 'average', 'duration', 'streamtitle'):
+        for kind in ('twitch', 'stream_status', 'chat', 'viewers', 'peak', 'average', 'duration', 'streamtitle'):
             self.assertRegex(catalog, rf"\{{kind:'{kind}',[^}}]*group:'Streaming'")
         self.assertNotIn("Twitch favoris · stream + chat", catalog)
 
