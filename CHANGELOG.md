@@ -1,5 +1,12 @@
 # Changelog — EdgeDeck Studio
 
+## Catégorie OBS, widget « Scène OBS » par scène, connexion persistante et harmonisation Studio (2026-12-23)
+
+- Nouvelle catégorie **`OBS`** et widget unitaire par scène **`Scène OBS`** (`obs_scene`, `8×6`, min `4×4`, instances multiples style Stream Deck) avec 12 icônes SVG Stream Deck (`widgets/icons/obs/`), inspecteur Studio M04 (`studio/StudioObsSceneProperties.qml`, `widgets/ObsScene.js`), aperçu Studio passif et garde-fou empêchant de réactiver une scène déjà active.
+- Passage du client OBS WebSocket v5 (`backend/obs_stream.py`) sur **connexion persistante unique** maintenue dès qu'un compte OBS est configuré (commandes `set_scene`/`reconnect` sur la même socket via `stdin`, retrait de `obs_command.py`), avec switch **Reconnexion automatique**, **Tentatives de reconnexion** (`0–99`, `0` = illimité) et bouton **Reconnecter** dans `Studio → Comptes → OBS Studio` (`obs.json` en `chmod 600`).
+- Harmonisation Studio : nouveau `studio/StudioComboBox.qml` appliqué aux menus déroulants de configuration des widgets (`MonitorProperties`, `StudioWidgetProperties`, `StudioFavoriteProperties`), menu déroulant des catégories du catalogue thématisé (`15 px`, icônes en préfixe, compteurs `(N)`), icônes officielles (Twitch, OBS, Arch Linux, systemd) et filigranes monochromes sur les cartes du catalogue (`studio/icons/brands/`, `studio/icons/categories/`).
+- Tout nouveau widget ajouté sur une page (`addWidget` et `withMonitoringPreset`) hérite désormais par défaut de l'apparence globale (`monitorUseGlobalDesign: true`), sans migration implicite des `dashboard.json` existants. Clôture sur accord du mainteneur ; VERSION 0.6.9 conservée.
+
 ## Widget « État du stream » OBS WebSocket v5 (2026-12-22)
 
 - Ajout du widget natif `stream_status` (« État du stream », catégorie `Streaming`) alimenté par OBS WebSocket v5 local (`backend/obs_config.py`, `backend/obs_stream.py`, `core/ObsAccount.qml`, `widgets/StreamStatusWidget.qml`) : état Connecté/Reconnexion/Déconnecté, débit réel (kbps) et FPS, aperçu Studio passif, collecteur activé uniquement si le widget est placé.
