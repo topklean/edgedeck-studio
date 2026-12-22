@@ -4,7 +4,17 @@
 
 - Dépôt exclusif `topklean/edgedeck-studio`. Référence `main` après fusion PR #19 : `30b926fa186cdac8ce6c86c6b5d334e1280fc5ea2e5d6dfe3dd99c06795fc22b` (candidat applicatif Devices `4e436fedc8c5`). Référence antérieure figée après PR #17 : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0` (`v0.6.9-modularisation.1`, tag conservé intact).
 - VERSION 0.6.9. Lots 0–16 et complément Devices PR #19 clos ; lot 17 reporté, aucune livraison 0.7.0. Voir [fiche de reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md), [index](PROJECT_CONTEXT.md), [historique intégral](docs/history/modularisation-0.6.9/README.md).
-- Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Aucune dérogation active ; gate préalable compatible 0 avant refactoring QML sauf accord explicite applicable.
+- Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Dérogation active limitée à la branche `feature/widget-obs-scenes` : accord explicite du mainteneur (2026-12-22) pour créations/modifications QML sur le widget OBS `obs_scenes` sans gate préalable `0` local (Qt6/Node absents dans cet environnement).
+
+## Catégorie OBS et widget « Sélection de scènes » (`obs_scenes`, 2026-12-22)
+
+- Branche dédiée `feature/widget-obs-scenes` depuis `main` (`f78a26a`, VERSION `0.6.9` conservée), régime global.
+- Périmètre implémenté :
+  - `backend/obs_stream.py` et `backend/obs_command.py` : lecture `GetSceneList` dans le collecteur OBS unique (ordre inversé pour correspondre à l'UI OBS, `current_scene`, `preview_scene`) et commande ponctuelle sécurisée `SetCurrentProgramScene` via JSON stdin (aucun second collecteur ni mot de passe exposé).
+  - `core/DashboardRequirements.qml`, `core/DashboardCollectors.qml`, `shell.qml` : `needsObs` couvre `stream_status` et `obs_scenes`, exposition `obsBusy`, `obsCommandError` et `switchObsScene(sceneName)` avec mise à jour optimiste confirmée.
+  - `core/LayoutCatalog.js`, `widgets/ObsScenesWidget.qml`, `widgets/WidgetHost.qml`, `studio/StudioCanvasCatalog.qml`, `studio/AccountSettings.qml` : nouvelle catégorie **`OBS`**, widget **`Sélection de scènes`** (`obs_scenes`, `24×10`, min `10×5`), grille adaptative tactile ≥ 44 px avec `Design.EdgeButtonFace`, 8 thèmes, aperçu Studio 100 % passif.
+  - Tests ajoutés/actualisés : `tests/test_obs_stream.py`, `tests/test_shell_contracts.py`, `tests/test_backend_boundaries.py`, `tests/test_layout.js`, `tests/test_monitor_options.js`, `tests/test_plugin_registry.py`, `tests/test_dashboard_requirements.js`, `tests/test_dashboard_collectors.js`, `tests/qml/tst_DashboardRequirements.qml`, `tests/test_chat_ui.py`.
+- Validation isolée : Python, Bash, AST/JSON/149 SVG PASS ; `./scripts/test.sh` SKIP (77, `node` absent). Qualification Node/Qt6 et recette réelle OBS à exécuter sur poste cible avant fusion. Retour arrière : abandon/revert de la branche sans migration.
 
 ## Widget « État du stream » OBS WebSocket v5 — clôture (2026-12-22)
 

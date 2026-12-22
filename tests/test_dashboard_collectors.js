@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const {read} = require('./helpers/module_sources');
 const src = read('core/DashboardCollectors.qml');
 const warnings = [];
-const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, console:{warn: s => warnings.push(s)}});
+const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", obsCmdGotResult:false, console:{warn: s => warnings.push(s)}});
 for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
     ctx[name] = vm.runInContext(value, ctx);
 for (const [fn] of src.matchAll(/function \w+\(.*?\) \{[\s\S]*?\n    \}/g))
@@ -26,10 +26,11 @@ assert.equal(ctx.metrics.temp,23);
 ctx.acceptTwitchLine('{"viewers":42}');
 ctx.acceptTwitchLine('invalid');
 assert.equal(ctx.stream.viewers,42);
-ctx.acceptObsLine('{"status":"live","obs_connected":true,"streaming":true,"bitrate_kbps":6000,"fps":60}');
+ctx.acceptObsLine('{"status":"live","obs_connected":true,"streaming":true,"bitrate_kbps":6000,"fps":60,"scenes":["Intro","Jeu"],"current_scene":"Jeu"}');
 ctx.acceptObsLine('invalid');
 assert.equal(ctx.obs.bitrate_kbps,6000);
 assert.equal(ctx.obs.fps,60);
+assert.deepEqual([...ctx.obs.scenes],['Intro','Jeu']);
 assert.equal(warnings.length,3);
 const lastMetrics = ctx.metrics, lastStream = ctx.stream, lastObs = ctx.obs;
 const lastHistory = ctx.cpuHistory;
@@ -45,12 +46,28 @@ for (const invalid of ['{"cpu":"42"}', '{"cpu":{}}', '{"cpu":1e999}']) {
     ctx.acceptSystemLine(invalid);
     assert.equal(ctx.metrics,lastMetrics);
 }
-for (const invalid of ['{"bitrate_kbps":"6000"}', '{"bitrate_kbps":1e999}', '{"fps":"60"}', '{"fps":1e999}']) {
+for (const invalid of ['{"bitrate_kbps":"6000"}', '{"bitrate_kbps":1e999}', '{"fps":"60"}', '{"fps":1e999}', '{"scenes":"bad"}', '{"scenes":[1]}']) {
     ctx.acceptObsLine(invalid);
     assert.equal(ctx.obs,lastObs);
 }
 assert.equal(ctx.cpuHistory,lastHistory);
-assert.equal(warnings.length,25);
+assert.equal(warnings.length,27);
+ctx.obsCmdProc = {running:false};
+assert.equal(ctx.switchObsScene(''),false);
+assert.equal(ctx.switchObsScene('Intro'),true);
+assert.equal(ctx.obsBusy,true);
+assert.equal(ctx.obsCmdProc.running,true);
+assert.equal(ctx.switchObsScene('Jeu'),false);
+ctx.acceptObsCommandLine('{"ok":true,"current_scene":"Intro"}');
+assert.equal(ctx.obs.current_scene,'Intro');
+assert.equal(ctx.obsCommandError,'');
+ctx.finishObsCommand();
+assert.equal(ctx.obsBusy,false);
+assert.equal(ctx.switchObsScene('Missing'),true);
+ctx.acceptObsCommandLine('{"ok":false,"message":"Refusé"}');
+assert.equal(ctx.obsCommandError,'Refusé');
+ctx.finishObsCommand();
+assert.equal(ctx.obsBusy,false);
 ctx.acceptSystemLine('{"error":"Collecte système indisponible","monitor":{}}');
 assert.ok(ctx.metrics.error);
 ctx.acceptTwitchLine('{"status":"error","message":"Indisponible"}');

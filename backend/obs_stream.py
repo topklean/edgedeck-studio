@@ -75,11 +75,11 @@ def handshake(sock, password=''):
     return hello_data
 
 
-def rpc_request(sock, request_type, request_id):
-    _send_json(sock, {
-        'op': 6,
-        'd': {'requestType': request_type, 'requestId': request_id},
-    })
+def rpc_request(sock, request_type, request_id, request_data=None):
+    payload = {'requestType': request_type, 'requestId': request_id}
+    if request_data is not None:
+        payload['requestData'] = request_data
+    _send_json(sock, {'op': 6, 'd': payload})
     deadline = time.monotonic() + 5.0
     while True:
         remaining = max(0.1, deadline - time.monotonic())
@@ -93,6 +93,32 @@ def rpc_request(sock, request_type, request_id):
                 return d.get('responseData') or {}
         if time.monotonic() >= deadline:
             raise ObsProtocolError(f'Délai dépassé sur {request_type}.')
+
+
+def valid_scene_name(name):
+    return (isinstance(name, str) and 0 < len(name) <= 256
+            and not any(ord(c) < 32 or ord(c) == 127 for c in name))
+
+
+def extract_scenes(scene_data):
+    if not isinstance(scene_data, dict):
+        return [], '', ''
+    raw_scenes = scene_data.get('scenes')
+    names = []
+    if isinstance(raw_scenes, list):
+        # OBS WebSocket v5 returns scenes bottom-to-top; reverse to match OBS UI order.
+        for item in reversed(raw_scenes):
+            if isinstance(item, dict) and valid_scene_name(item.get('sceneName')):
+                name = item['sceneName']
+                if name not in names:
+                    names.append(name)
+                    if len(names) >= 100:
+                        break
+    cur = scene_data.get('currentProgramSceneName')
+    prev = scene_data.get('currentPreviewSceneName')
+    current_scene = cur if valid_scene_name(cur) else ''
+    preview_scene = prev if valid_scene_name(prev) else ''
+    return names, current_scene, preview_scene
 
 
 def _finite_number(value, low=0.0):
@@ -146,7 +172,7 @@ class BitrateTracker:
         return bitrate
 
 
-def build_snapshot(stream_data, stats_data, tracker, now=None):
+def build_snapshot(stream_data, stats_data, tracker, scene_data=None, now=None):
     active = bool(stream_data.get('outputActive'))
     reconnecting = bool(stream_data.get('outputReconnecting'))
     duration_ms = _nonneg_int(stream_data.get('outputDuration')) if active else None
@@ -160,6 +186,7 @@ def build_snapshot(stream_data, stats_data, tracker, now=None):
     fps = round(fps_raw, 1) if fps_raw is not None else None
     dropped = _nonneg_int(stream_data.get('outputSkippedFrames'))
     total = _nonneg_int(stream_data.get('outputTotalFrames'))
+    scenes, current_scene, preview_scene = extract_scenes(scene_data)
     if active and reconnecting:
         state = 'reconnecting'
         message = 'Reconnexion du stream…'
@@ -179,6 +206,9 @@ def build_snapshot(stream_data, stats_data, tracker, now=None):
         'dropped_frames': dropped if active else None,
         'total_frames': total if active else None,
         'duration_ms': duration_ms,
+        'scenes': scenes,
+        'current_scene': current_scene,
+        'preview_scene': preview_scene,
         'message': message,
     }
 
@@ -194,6 +224,9 @@ def disconnected_snapshot(status, message):
         'dropped_frames': None,
         'total_frames': None,
         'duration_ms': None,
+        'scenes': [],
+        'current_scene': '',
+        'preview_scene': '',
         'message': message,
     }
 
@@ -238,6 +271,38 @@ def probe_once(cfg, connect=None):
                 pass
 
 
+def set_program_scene(cfg, scene_name, connect=None):
+    if not valid_scene_name(scene_name):
+        return {'ok': False, 'message': 'Nom de scène OBS invalide.'}
+    if connect is None:
+        try:
+            from websockets.sync.client import connect as ws_connect
+        except ImportError:
+            return {'ok': False, 'message': 'Dépendance manquante : python-websockets.'}
+        connect = ws_connect
+    url = obs_ws_url(cfg['host'], cfg['port'])
+    sock = None
+    try:
+        sock = connect(url, open_timeout=4, close_timeout=2, max_size=2**20)
+        handshake(sock, cfg.get('password', ''))
+        rpc_request(sock, 'SetCurrentProgramScene', 'cmd-scene', {'sceneName': scene_name})
+        return {'ok': True, 'current_scene': scene_name, 'message': ''}
+    except ObsAuthError as exc:
+        return {'ok': False, 'message': str(exc)}
+    except ObsProtocolError:
+        return {'ok': False, 'message': 'Changement de scène refusé par OBS.'}
+    except Exception as exc:
+        if _is_auth_close(exc):
+            return {'ok': False, 'message': 'Mot de passe OBS WebSocket refusé.'}
+        return {'ok': False, 'message': 'OBS Studio indisponible.'}
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+
+
 def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None):
     url = obs_ws_url(cfg['host'], cfg['port'])
     sock = connect(url, open_timeout=4, close_timeout=2, max_size=2**20)
@@ -253,7 +318,8 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None):
             seq += 1
             stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
             stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
-            emit(build_snapshot(stream_data, stats_data, tracker))
+            scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
+            emit(build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data))
             polls += 1
             if max_polls is None or polls < max_polls:
                 sleep(POLL_INTERVAL)

@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / 'backend'
 sys.path.insert(0, str(BACKEND))
 
+import obs_command
 import obs_config
 import obs_stream
 
@@ -243,6 +244,11 @@ class ObsStreamTests(unittest.TestCase):
             {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
             {'op': 7, 'd': {'requestId': 's-1', 'requestStatus': {'result': True}, 'responseData': {'outputActive': True, 'outputReconnecting': False, 'outputBytes': 1_500_000, 'outputDuration': 2_000}}},
             {'op': 7, 'd': {'requestId': 't-1', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-1', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'currentPreviewSceneName': 'Pause',
+                'scenes': [{'sceneName': 'Pause'}, {'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
+            }}},
         ])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -251,7 +257,53 @@ class ObsStreamTests(unittest.TestCase):
         self.assertEqual(emitted['status'], 'live')
         self.assertEqual(emitted['bitrate_kbps'], 6000)
         self.assertEqual(emitted['fps'], 60.0)
+        self.assertEqual(emitted['scenes'], ['Intro', 'Jeu', 'Pause'])
+        self.assertEqual(emitted['current_scene'], 'Jeu')
+        self.assertEqual(emitted['preview_scene'], 'Pause')
         self.assertTrue(sess_sock.closed)
+
+    def test_scenes_extraction_and_set_scene_command(self):
+        names, cur, prev = obs_stream.extract_scenes({
+            'currentProgramSceneName': 'Main',
+            'currentPreviewSceneName': 'BRB',
+            'scenes': [
+                {'sceneName': 'BRB'},
+                {'sceneName': 'bad\nname'},
+                {'sceneName': ''},
+                {'sceneName': 'Main'},
+                {'sceneName': 'Main'},
+                {'sceneName': 'Intro'},
+            ],
+        })
+        self.assertEqual(names, ['Intro', 'Main', 'BRB'])
+        self.assertEqual(cur, 'Main')
+        self.assertEqual(prev, 'BRB')
+
+        cfg = {'host': '127.0.0.1', 'port': 4455, 'password': 'pw'}
+        ok_sock = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+            {'op': 7, 'd': {'requestId': 'cmd-scene', 'requestStatus': {'result': True}, 'responseData': {}}},
+        ])
+        res = obs_command.handle_request({'action': 'set_scene', 'scene': 'Intro'}, config_loader=lambda: cfg, connect=lambda *a, **k: ok_sock)
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['current_scene'], 'Intro')
+        self.assertEqual(ok_sock.sent[1]['d']['requestType'], 'SetCurrentProgramScene')
+        self.assertEqual(ok_sock.sent[1]['d']['requestData'], {'sceneName': 'Intro'})
+        self.assertTrue(ok_sock.closed)
+
+        refused_sock = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+            {'op': 7, 'd': {'requestId': 'cmd-scene', 'requestStatus': {'result': False, 'code': 600}}},
+        ])
+        res_refused = obs_command.handle_request({'action': 'set_scene', 'scene': 'Missing'}, config_loader=lambda: {'host': '127.0.0.1', 'port': 4455, 'password': ''}, connect=lambda *a, **k: refused_sock)
+        self.assertFalse(res_refused['ok'])
+        self.assertIn('refusé', res_refused['message'])
+
+        self.assertFalse(obs_command.handle_request({'action': 'unknown', 'scene': 'Intro'}, config_loader=lambda: cfg)['ok'])
+        self.assertFalse(obs_command.handle_request({'action': 'set_scene', 'scene': 'bad\nscene'}, config_loader=lambda: cfg)['ok'])
+        self.assertFalse(obs_command.handle_request({'action': 'set_scene', 'scene': 'Intro'}, config_loader=lambda: None)['ok'])
 
     def test_widget_and_studio_wiring_static_guards(self):
         widget = (ROOT / 'widgets/StreamStatusWidget.qml').read_text(encoding='utf-8')
@@ -265,13 +317,25 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('"DÉBIT"', widget)
         self.assertIn('"FPS"', widget)
 
+        scenes_widget = (ROOT / 'widgets/ObsScenesWidget.qml').read_text(encoding='utf-8')
+        self.assertNotIn('Process {', scenes_widget)
+        self.assertNotIn('DashboardStore', scenes_widget)
+        self.assertIn('Design.EdgeButtonFace', scenes_widget)
+        self.assertIn('Layout.preferredHeight: 44', scenes_widget)
+        self.assertIn('property bool preview: false', scenes_widget)
+        self.assertIn('signal sceneRequested(string sceneName)', scenes_widget)
+
         host = (ROOT / 'widgets/WidgetHost.qml').read_text(encoding='utf-8')
         self.assertIn('host.kind==="stream_status"?streamStatusComp:', host)
+        self.assertIn('host.kind==="obs_scenes"?obsScenesComp:', host)
         self.assertIn('obs:host.service.obs', host)
+        self.assertIn('host.service.switchObsScene(name)', host)
 
         studio_catalog = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertIn('widgetSpec.kind === "stream_status"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_scenes"', studio_catalog)
         self.assertIn('StreamStatusWidget {', studio_catalog)
+        self.assertIn('ObsScenesWidget {', studio_catalog)
         self.assertIn('preview:true', studio_catalog)
 
         accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')

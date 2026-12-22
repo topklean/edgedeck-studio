@@ -150,6 +150,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F09.09 | Widget Twitch « statistiques + chat » et cinq widgets de métriques : spectateurs instantanés, pic/moyenne observés, durée et titre du live. | Catalogue Streaming | socle · S |
 | F09.10 | Route audio persistante du lecteur existant, distincte du volume/mute local. | Inspecteur Sortie audio | 0.5.16 · S |
 | F09.11 | Widget « État du stream » (`stream_status`) inspiré du Stream Manager : état Connecté / Reconnexion / Déconnecté, débit réel (kbps) et FPS via OBS WebSocket v5 local ; aperçu Studio passif, collecteur actif uniquement si le widget est placé. | Catalogue Streaming → État du stream ; Studio → Comptes → OBS Studio | 0.6.9 · E |
+| F09.12 | Widget « Sélection de scènes » (`obs_scenes`) dans la catégorie `OBS` : liste des scènes OBS WebSocket v5 dans l'ordre d'affichage OBS, mise en évidence de la scène active (et repère prévisualisation Studio Mode), bascule tactile ≥ 44 px via commande ponctuelle `SetCurrentProgramScene`, aperçu Studio passif. | Catalogue OBS → Sélection de scènes ; Studio → Comptes → OBS Studio | 0.6.9 · E |
 
 **Limites :** pas de garantie de latence ou d'absence de coupures ; les statistiques du relais mesurent le transfert local, pas la capacité réseau. Pic et moyenne sont des observations de la collecte, pas les statistiques historiques officielles du Creator Dashboard. Le lecteur historique reste unique, pas de nouveau lecteur pour chaque liste de favoris. Voir [twitch](../modules/twitch/MODULE_CONTEXT.md), [CONFIGURATION](CONFIGURATION.md), [QA](QA.md), `modules/twitch/TwitchPlaybackController.qml`, `PlaybackStats.js`.
 
@@ -453,6 +454,12 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 | `average` | Moyenne observée | — | — | 14×6 / 7×4 |
 | `duration` | Durée live | — | — | 14×6 / 7×4 |
 | `streamtitle` | Titre du live | — | — | 24×6 / 10×4 |
+
+### OBS
+
+| Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
+|---|---|---|---|---|
+| `obs_scenes` | Sélection de scènes | — | — | 24×10 / 10×5 |
 
 ### Multimédia
 

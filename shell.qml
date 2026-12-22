@@ -25,6 +25,9 @@ ShellRoot {
     property alias metrics: collectors.metrics
     property alias stream: collectors.stream
     property alias obs: collectors.obs
+    property alias obsBusy: collectors.obsBusy
+    property alias obsCommandError: collectors.obsCommandError
+    function switchObsScene(sceneName) { return collectors.switchObsScene(sceneName) }
     property alias cpuHistory: collectors.cpuHistory
     property date now: new Date()
     property string chatStatus: "Connexion au chat…"

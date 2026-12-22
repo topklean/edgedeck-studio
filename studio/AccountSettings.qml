@@ -66,7 +66,7 @@ Item {
             ColumnLayout {
                 width: accountScroll.availableWidth; spacing: 12
                 Heading { text: panel.category; font.pixelSize: 24 }
-                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : panel.category === "OBS Studio" ? "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour le widget État du stream (débit, connexion, FPS)." : "Cette intégration sera disponible dans une prochaine version." }
+                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : panel.category === "OBS Studio" ? "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour les widgets OBS et Streaming (état du stream, sélection de scènes)." : "Cette intégration sera disponible dans une prochaine version." }
                 Rectangle {
                     visible: panel.category === "Twitch"; Layout.fillWidth: true; implicitHeight: accountContent.implicitHeight + 32
                     radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border

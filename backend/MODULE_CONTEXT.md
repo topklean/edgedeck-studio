@@ -24,7 +24,8 @@ CLI et JSON-lines stables ; workers non importés comme services ; verrous et se
 
 Lot 2 (conception uniquement) : [frontière des services et du backend](../docs/contracts/modular-boundaries.md). CLI, propriétés des workers, verrous, transport et secrets restent inchangés ; aucune nouvelle couche RPC ou collecte.
 
-## Extension OBS WebSocket v5 (0.6.9, `feature/widget-obs-stream-status`)
+## Extension OBS WebSocket v5 (0.6.9)
 
 - `obs_config.py` : gestion de la configuration privée `~/.config/edge-deck/obs.json` (`chmod 600`, écriture atomique, mot de passe optionnel jamais réexposé en clair) et CLI Studio (`status`, `save`, `clear`, `test`).
-- `obs_stream.py` : collecteur JSON-lines OBS WebSocket v5 (handshake op 0/1/2 + SHA-256, `GetStreamStatus` et `GetStats` toutes les 2 s, calcul du débit kbps par delta `outputBytes`, FPS et état `live`/`reconnecting`/`idle`/`disconnected`/`auth_error`/`unconfigured`). Démarré uniquement lorsque `needsObs` est vrai (`stream_status` présent sur le dashboard). Tests unitaires offline dans `tests/test_obs_stream.py`.
+- `obs_stream.py` : collecteur JSON-lines OBS WebSocket v5 (handshake op 0/1/2 + SHA-256, `GetStreamStatus`, `GetStats` et `GetSceneList` toutes les 2 s, débit kbps par delta `outputBytes`, FPS, liste de scènes dans l'ordre UI OBS et scène active/prévisualisée). Démarré uniquement lorsque `needsObs` est vrai (`stream_status` ou `obs_scenes` présent sur le dashboard).
+- `obs_command.py` : commande ponctuelle JSON stdin → stdout pour `SetCurrentProgramScene`, appelée par `DashboardCollectors` (jamais directement par la vue). Tests unitaires offline dans `tests/test_obs_stream.py`.

@@ -24,7 +24,7 @@ check([], '00000');
 for (const k of ['system','monitor','summary']) check([k], '10000');
 for (const k of ['previous','play','next','controls','info']) check(['media_'+k], '01000');
 for (const k of ['viewers','peak','average','duration','streamtitle']) check([k], '00100');
-check(['stream_status'], '00010');
+for (const k of ['stream_status','obs_scenes']) check([k], '00010');
 check(['twitch'], '00101');
 check(['favorites'], '00001');
 check(['chat'], '00001');

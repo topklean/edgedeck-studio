@@ -10,7 +10,11 @@ QtObject {
     property var metrics: ({})
     property var cpuHistory: []
     property var stream: ({status:"loading",message:"Connexion au collecteur…"})
-    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,message:"Connexion à OBS…"})
+    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",message:"Connexion à OBS…"})
+    property bool obsBusy: false
+    property string obsCommandError: ""
+    property var obsPendingCommand: null
+    property bool obsCmdGotResult: false
 
     function acceptSystemLine(line) {
         try {
@@ -50,10 +54,50 @@ QtObject {
             if (sample.fps !== null && sample.fps !== undefined &&
                     (typeof sample.fps !== "number" || !isFinite(sample.fps)))
                 throw new Error("Invalid OBS fps")
+            if (sample.scenes !== undefined && (!Array.isArray(sample.scenes) || !sample.scenes.every(s => typeof s === "string")))
+                throw new Error("Invalid OBS scenes")
             obs = sample
+            if (sample.obs_connected === true)
+                obsCommandError = ""
         } catch (e) {
             console.warn("EdgeDeck: invalid OBS sample")
         }
+    }
+
+    function acceptObsCommandLine(line) {
+        try {
+            const res = JSON.parse(line)
+            if (!res || typeof res !== "object" || Array.isArray(res) || typeof res.ok !== "boolean")
+                throw new Error("Invalid OBS command response")
+            obsCmdGotResult = true
+            if (res.ok === true) {
+                obsCommandError = ""
+                if (typeof res.current_scene === "string" && res.current_scene.length > 0)
+                    obs = Object.assign({}, obs, {current_scene: res.current_scene})
+            } else {
+                obsCommandError = typeof res.message === "string" && res.message.length > 0 ? res.message : "Commande OBS refusée."
+            }
+        } catch (e) {
+            console.warn("EdgeDeck: invalid OBS command response")
+        }
+    }
+
+    function switchObsScene(sceneName) {
+        if (obsBusy || typeof sceneName !== "string" || sceneName.length === 0 || sceneName.length > 256)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        obsCmdGotResult = false
+        obsPendingCommand = {action: "set_scene", scene: sceneName}
+        obsCmdProc.running = true
+        return true
+    }
+
+    function finishObsCommand() {
+        obsBusy = false
+        obsPendingCommand = null
+        if (!obsCmdGotResult && !obsCommandError)
+            obsCommandError = "Changement de scène non confirmé."
     }
 
     readonly property Process systemWorker: Process {
@@ -70,6 +114,19 @@ QtObject {
         id: obsProc
         command: ["python3", "-u", Quickshell.shellDir + "/backend/obs_stream.py"]
         stdout: SplitParser { onRead: line => collectors.acceptObsLine(line) }
+    }
+    readonly property Process obsCommandWorker: Process {
+        id: obsCmdProc
+        command: ["python3", "-u", Quickshell.shellDir + "/backend/obs_command.py"]
+        stdinEnabled: true
+        onStarted: {
+            if (collectors.obsPendingCommand) {
+                write(JSON.stringify(collectors.obsPendingCommand) + "\n")
+                collectors.obsPendingCommand = null
+            }
+        }
+        stdout: SplitParser { onRead: line => collectors.acceptObsCommandLine(line) }
+        onExited: (code, status) => Qt.callLater(collectors.finishObsCommand)
     }
 
     onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem
