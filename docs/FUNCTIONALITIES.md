@@ -147,7 +147,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F09.06 | Statistiques vidéo déplaçables dans la zone vidéo et tableau défilant ; durées de démarrage, profil, tampon, transport, informations vidéo et mesures disponibles ; attendre première image pour FPS reçues et taille rendue. | Commande statistiques de la barre ; fermer bouton/Échap | 0.6.2.4–0.6.3.3 · S |
 | F09.07 | Reprise au lancement sur page active : dernier live confirmé (première image valide mémorisée par wid), sinon premier favori confirmé en direct dans l'ordre enregistré, sinon attendre. Action manuelle/changement de page annule la reprise en attente. | Automatique | 0.6.3.1 · S |
 | F09.08 | Le lecteur reste actif hors page et indépendant de l'état sélectionné des favoris ; retrait même du dernier favori ne coupe pas le stream. Qualité, chat et retries suivent `playbackChannel`. | Automatique | 0.6.8-alpha.1 · S |
-| F09.09 | Widget Twitch « statistiques + chat » et cinq widgets de métriques : spectateurs instantanés, pic/moyenne observés, durée et titre du live. | Catalogue Twitch | socle · S |
+| F09.09 | Widget Twitch « statistiques + chat » et cinq widgets de métriques : spectateurs instantanés, pic/moyenne observés, durée et titre du live. | Catalogue Streaming | socle · S |
 | F09.10 | Route audio persistante du lecteur existant, distincte du volume/mute local. | Inspecteur Sortie audio | 0.5.16 · S |
 
 **Limites :** pas de garantie de latence ou d'absence de coupures ; les statistiques du relais mesurent le transfert local, pas la capacité réseau. Pic et moyenne sont des observations de la collecte, pas les statistiques historiques officielles du Creator Dashboard. Le lecteur historique reste unique, pas de nouveau lecteur pour chaque liste de favoris. Voir [twitch](../modules/twitch/MODULE_CONTEXT.md), [CONFIGURATION](CONFIGURATION.md), [QA](QA.md), `modules/twitch/TwitchPlaybackController.qml`, `PlaybackStats.js`.
@@ -164,7 +164,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F10.06 | Brouillon conservé en cas de refus, effacé au changement de chaîne/compte ; réponse obsolète ignorée ; aucune action implicite. | Automatique | 0.5.8–9 · S |
 | F10.07 | Compte Twitch unique : connexion/changement par code d'appareil, annulation, actualisation, déconnexion locale confirmée ; compléter les autorisations. | Studio → Comptes → Twitch | 0.5.9, 0.6.8-alpha.2 · S |
 | F10.08 | Lecture/écriture chat et lecture des suivis selon autorisations ; compte vérifié avant envoi ; suspension des workers chat lors des mutations de compte, sans arrêt vidéo. | Comptes ; `user:read:chat`, `user:write:chat`, `user:read:follows` | 0.5.9, alpha.2 · S |
-| F10.09 | Chat de ma chaîne et chat du widget statistiques : lecture seule ; le lecteur Favoris réutilise le chat connecté sur sa propre chaîne. | Catalogue Twitch | 0.5.8, 0.6.3.6 · S |
+| F10.09 | Chat de ma chaîne et chat du widget statistiques : lecture seule ; le lecteur Favoris réutilise le chat connecté sur sa propre chaîne. | Catalogue Streaming | 0.5.8, 0.6.3.6 · S |
 
 Les panneaux YouTube/OBS/autres outils de Comptes sont informatifs. Pas de modération, multicomptes, révocation distante ni catalogue personnel d'emotes. Sources : [twitch](../modules/twitch/MODULE_CONTEXT.md), [SECURITY](SECURITY.md), `core/TwitchAccount.qml`, `modules/twitch/ChatComposer.qml`, [CHANGELOG](../CHANGELOG.md).
 
@@ -438,6 +438,11 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 |---|---|---|---|---|
 | `favorites` | Twitch | — | — | 64×18 / 44×12 (unique) |
 | `twitch_favorites` | Favoris Twitch · liste | — | — | 18×16 / 10×6 |
+
+### Streaming
+
+| Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
+|---|---|---|---|---|
 | `twitch` | Twitch · statistiques + chat | — | — | 64×18 / 42×12 (unique) |
 | `chat` | Chat de ma chaîne | — | — | 20×18 / 10×7 |
 | `viewers` | Spectateurs live | — | — | 14×6 / 7×4 |
