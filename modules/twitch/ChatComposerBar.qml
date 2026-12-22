@@ -13,7 +13,7 @@ Item {
     height: content.implicitHeight + 10
     Design.EdgeSurface {
         anchors.fill: parent
-        radius: Tokens.sectionRadius
+        radius: 0
         color: footer.page.shade("#121c2c", "panel")
         border.color: footer.page.shade("#40516a", "border")
         border.width: 1

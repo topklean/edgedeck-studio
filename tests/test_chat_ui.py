@@ -81,5 +81,36 @@ class ChatUiTest(unittest.TestCase):
         self.assertIn('popupZoom: propertiesPanel.win.uiScale', source('studio/StudioWidgetProperties.qml'))
         self.assertIn('test_popup_geometry_and_click', source('tests/qml/tst_StudioAudioRoute.qml'))
 
+    def test_twitch_widget_renamed_permanent_expanded_chat_and_full_width_composer(self):
+        catalog = source('core/LayoutCatalog.js')
+        self.assertIn("{kind:'favorites',name:'Twitch',group:'Twitch',w:64,h:18,mw:44,mh:12,single:true}", catalog)
+        self.assertNotIn("Twitch favoris · stream + chat", catalog)
+
+        page = source('pages/FavoritesPage.qml')
+        chat = source('modules/twitch/TwitchChat.qml')
+        toolbar = source('modules/twitch/TwitchToolbar.qml')
+        player = source('modules/twitch/TwitchPlayerView.qml')
+        footer = source('modules/twitch/ChatComposerBar.qml')
+        tokens = source('design/Tokens.js')
+
+        for text in (page, chat, toolbar, player):
+            for token in ('immersive', 'setImmersion', 'immersionButton', 'immersionControl'):
+                self.assertNotIn(token, text)
+
+        self.assertIn('readonly property real minChatWidth: Math.min(180, splitSpace * 0.45)', page)
+        self.assertIn('radius: 0', player)
+        self.assertIn('radius: 0; color: page.shade("#121c2c","panel")', chat)
+        self.assertIn('border.width: 0', chat)
+        self.assertNotIn('id: chatHeader', chat)
+        self.assertIn('id: messagesArea', chat)
+        self.assertIn('anchors { top: parent.top; left: parent.left; right: parent.right; bottom: composer.top; margins: 5 }', chat)
+        # Composer is a direct full-width child of chatPane, outside messagesArea margins.
+        self.assertGreater(chat.index('ChatComposer {'), chat.index('    }\n    ChatComposer {'))
+        self.assertIn('anchors { left: parent.left; right: parent.right; bottom: parent.bottom }', chat)
+        self.assertIn('radius: 0', footer)
+        self.assertIn('Layout.fillWidth: true', footer)
+        self.assertEqual(toolbar.count('width: toolbar.metrics.button; height: width'), 5)
+        self.assertIn('const grip = 28, commands = 5, selectorMin = 110', tokens)
+
 if __name__ == '__main__':
     unittest.main()

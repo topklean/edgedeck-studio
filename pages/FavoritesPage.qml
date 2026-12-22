@@ -34,7 +34,6 @@ Item {
     property alias playButton: toolbar.playControl
     property alias muteButton: toolbar.muteControl
     property alias zoomButton: toolbar.zoomControl
-    property alias immersionButton: toolbar.immersionControl
     property alias chatButton: toolbar.chatControl
     property alias detailsButton: toolbar.detailsControl
     property alias toolbarBackground: toolbar.backgroundArea
@@ -141,7 +140,6 @@ Item {
         playback.startPlayback(keepMute)
     }
     function stopPlayback() { playback.stopPlayback() }
-    property bool immersive: false
     property bool light: false
     property bool zoomed: false
     // Zero selects the original fit/cover preset. Positive factors are relative
@@ -179,7 +177,7 @@ Item {
     readonly property bool toolbarShown: twitchToolbarEnabled && activePage && !(navigation && navigation.inOverview) && (toolbarRevealed || toolbarPinned)
     readonly property bool toolbarBusy: twitchToolbarPreview !== null || favoritesOpen || toolbarDetailsOpen || qualityBox.popup.visible
         || volume.pressed || chooser.down || playButton.down || muteButton.down
-        || zoomButton.down || immersionButton.down || chatButton.down || detailsButton.down
+        || zoomButton.down || chatButton.down || detailsButton.down
         || videoPan.tracking || videoPinch.active || splitDrag.pressed || hiddenChatNavigation.dragging || toolbarBackground.pressed || toolbar.movePressed
     function closeToolbarDetails() {
         login.focus = false
@@ -233,7 +231,7 @@ Item {
     readonly property real dividerWidth: Math.min(width, 24)
     readonly property real splitSpace: Math.max(0, width - dividerWidth)
     readonly property real minVideoWidth: Math.min(240, splitSpace * 0.40)
-    readonly property real minChatWidth: Math.min(immersive ? 180 : 290, splitSpace * 0.45)
+    readonly property real minChatWidth: Math.min(180, splitSpace * 0.45)
     readonly property real maxVideoWidth: Math.max(minVideoWidth, splitSpace - minChatWidth)
     readonly property real splitVideoWidth: Math.max(minVideoWidth,
         Math.min(maxVideoWidth, Math.round(splitRatio * splitSpace)))
@@ -257,15 +255,8 @@ Item {
     }
     readonly property int controlHeight: light ? 26 : 30
     readonly property int gap: light ? 3 : 5
-    function setImmersion(enabled) {
-        login.focus = false
-        favoritesOpen = false
-        qualityBox.popup.close()
-        toolbarDetailsOpen = false
-        immersive = enabled
-    }
     // Keep splitter and other controls outside the dedicated swipe surface.
-    // Include the divider even in immersion, and keep it locked until release.
+    // Include the divider and keep it locked until release.
     property bool adjusting: splitDrag.pressed || toolbarBusy
     property string script: Quickshell.shellDir + "/backend/native_favorites.py"
 
@@ -368,7 +359,7 @@ Item {
             width: splitDrag.pressed ? 3 : 1
             height: parent.height
             color: splitDrag.pressed ? page.shade("#63e6e2","accent") : page.shade("#304158","border")
-            opacity: page.immersive && !splitDrag.pressed ? 0.6 : 1
+            opacity: splitDrag.pressed ? 1 : 0.6
         }
         Rectangle {
             anchors.centerIn: parent
