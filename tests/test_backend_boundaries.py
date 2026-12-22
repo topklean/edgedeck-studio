@@ -168,7 +168,7 @@ class BackendBoundaryTests(unittest.TestCase):
             ('chat_send.py', [], '{}\n', 0, {'ok': False, 'message': 'Requête invalide.'}),
             ('favorite_profiles.py', [], '', 0, {'ok': True, 'profiles': {}}),
             ('obs_config.py', ['invalid'], '', 2, {'type': 'error', 'message': 'Commande OBS invalide.'}),
-            ('obs_config.py', ['status'], '', 0, {'type': 'obs_config', 'configured': False, 'host': '127.0.0.1', 'port': 4455, 'has_password': False, 'message': 'OBS WebSocket non configuré (par défaut 127.0.0.1:4455).'}),
+            ('obs_config.py', ['status'], '', 0, {'type': 'obs_config', 'configured': False, 'host': '127.0.0.1', 'port': 4455, 'has_password': False, 'auto_reconnect': True, 'reconnect_attempts': 5, 'message': 'OBS WebSocket non configuré (par défaut 127.0.0.1:4455).'}),
             ('obs_stream.py', ['invalid'], '', 1, None),
         ]
         for script, args, stdin, rc, expected in cases:

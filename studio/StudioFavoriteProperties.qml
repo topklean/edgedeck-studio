@@ -22,11 +22,12 @@ StudioFold {
         next[key] = value
         win.store.setOption(wid, "favoritePrefs", Options.favoritePreferences(JSON.stringify(next)))
     }
-    component PreferenceChoice: ComboBox {
+    component PreferenceChoice: StudioComboBox {
         id: choice
         objectName: "favoritePreference-" + preference
         required property string preference
         required property var values
+        popupZoom: panel.win && Number.isFinite(panel.win.uiScale) ? panel.win.uiScale : 1
         Layout.fillWidth: true
         Binding { target: choice; property: "currentIndex"; value: Math.max(0, choice.values.indexOf(panel.prefs[choice.preference])) }
         onActivated: index => {

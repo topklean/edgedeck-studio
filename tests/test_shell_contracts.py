@@ -12,10 +12,10 @@ class ShellContracts(unittest.TestCase):
     def test_facade(self):
         names = re.findall(r'^    (?:readonly )?property \w+ (\w+):', SHELL, re.M)
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
-            studioOpen metrics stream obs cpuHistory now chatStatus chatChannel chatModel
+            studioOpen metrics stream obs obsBusy obsCommandError cpuHistory now chatStatus chatChannel chatModel
             twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting needsSystem
-            needsMedia mediaService needsTwitch needsObs needsChat""".split())
-        for name in ('metrics', 'stream', 'obs', 'cpuHistory'):
+            needsMedia mediaService needsTwitch needsObs obsActive needsChat""".split())
+        for name in ('metrics', 'stream', 'obs', 'obsBusy', 'obsCommandError', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
         self.assertIn('property alias twitchFavorites: twitchFavoritesService', SHELL)
         self.assertIn('property alias obsAccount: obsAccountService', SHELL)
@@ -40,9 +40,11 @@ class ShellContracts(unittest.TestCase):
         for command in ('"/backend/monitoring.py"', '"/backend/collector.py", "twitch"', '"/backend/obs_stream.py"'):
             self.assertIn('["python3", "-u", Quickshell.shellDir + ' + command + ']', COL)
             self.assertNotIn(command, SHELL)
-        for name in ('System', 'Twitch', 'Obs'):
+        for name in ('System', 'Twitch'):
             self.assertIn(f'needs{name}: root.needs{name}', SHELL)
             self.assertIn(f'onRead: line => collectors.accept{name}Line(line)', COL)
+        self.assertIn('needsObs: root.obsActive', SHELL)
+        self.assertIn('onRead: line => collectors.acceptObsLine(line)', COL)
 
     def test_service_resources(self):
         def instances(path, kind):

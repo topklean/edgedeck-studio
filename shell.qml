@@ -6,6 +6,7 @@ import QtQuick.Controls
 import "core"
 import "modules/audio" as Audio
 import "modules/audio/waveform/Waveform.js" as Waveform
+import "widgets/ObsScene.js" as ObsScene
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -25,6 +26,10 @@ ShellRoot {
     property alias metrics: collectors.metrics
     property alias stream: collectors.stream
     property alias obs: collectors.obs
+    property alias obsBusy: collectors.obsBusy
+    property alias obsCommandError: collectors.obsCommandError
+    function switchObsScene(sceneName) { return collectors.switchObsScene(sceneName) }
+    function reconnectObs() { return collectors.reconnectObs() }
     property alias cpuHistory: collectors.cpuHistory
     property date now: new Date()
     property string chatStatus: "Connexion au chat…"
@@ -65,13 +70,14 @@ ShellRoot {
     MediaService { id: media; enabledMedia: root.needsMedia }
     readonly property bool needsTwitch: requirements.needsTwitch
     readonly property bool needsObs: requirements.needsObs
+    readonly property bool obsActive: needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
     readonly property bool needsChat: requirements.needsChat
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
     DashboardCollectors {
         id: collectors
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
-        needsObs: root.needsObs
+        needsObs: root.obsActive
     }
     Process {
         id:chatProc; command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]
@@ -517,6 +523,7 @@ ShellRoot {
                                 kind:widget.kind; widgetId:widget.wid; label:widget.label; path:widget.path; hiddenJson:widget.hiddenJson
                                 favoritePrefs:widget.favoritePrefs
                                 waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
+                                obsScenePrefs:{ dashboard.revision; return widget.kind==="obs_scene" ? ObsScene.effective(dashboard,widget.wid) : "{}" }
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
                                 audioOrderJson:widget.audioOrderJson
                                 onAudioOrderRequested: order => dashboard.setOption(widget.wid,"audioOrderJson",order)

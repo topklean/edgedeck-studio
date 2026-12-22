@@ -191,7 +191,7 @@ Item {
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
-        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({}),L.twitchToolbarOptions({})))
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectedWidget=id;revision++;save()
     }
     function canMoveWidgetTo(id,pid,x,y) {

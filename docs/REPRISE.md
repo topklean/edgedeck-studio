@@ -8,8 +8,8 @@
 - **PR clôturées le 2026-12-20** :
   - **PR #19** (`feature/devices-edge-recognition-rotation`) fusionnée dans `main` (`30b926f`, code applicatif `4e436fedc8c5`).
   - **PR #18** (`docs/post-refactor-cleanup`) réconciliée sur `main` (`30b926f`) et clôturée sur accord du mainteneur (archivage `docs/history/modularisation-0.6.9/` + documents actifs compacts intégrant PR #19).
-- **Dernière fusion clôturée le 2026-12-22** :
-  - **`feature/widget-twitch`** fusionnée dans `main` (candidat applicatif `71602e9`, base `2639893`) sur accord explicite du mainteneur (dérogation locale expirée à la fusion).
+- **Dernière fusion clôturée le 2026-12-23** :
+  - **`feature/widget-obs-scenes`** fusionnée dans `main` (candidat applicatif `b9d6b9c`, base `f78a26a`) sur accord explicite du mainteneur (dérogation locale expirée à la fusion).
 - **VERSION** : `0.6.9` (conservée) · tag repère `v0.6.9-modularisation.1` (`672ea6c`, intact)
 - **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A). Aucune dérogation active.
 
@@ -105,3 +105,4 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 | 2026-12-22 | `71602e9` → `main` | Mainteneur : « très [bien] clotûre la PR ». Clôture documentaire et fusion `--no-ff` de `feature/widget-twitch` dans `main` (`VERSION 0.6.9` conservée, code identique à `71602e9`, dérogation locale expirée, aucun PASS JS/Qt individuel non communiqué déduit). |
 | 2026-12-22 | `cec862b` → `9243919` → `main` | Séparation des catégories du catalogue Studio (`twitch`, `chat`, `viewers`, `peak`, `average`, `duration`, `streamtitle` dans `Streaming` ; `favorites` et `twitch_favorites` dans `Twitch`) clôturée et fusionnée dans `main` sur accord du mainteneur (`VERSION 0.6.9`). Validation isolée : `test_chat_ui.py` PASS (6/6), `./scripts/test.sh` SKIP (77 : 201 Python, Bash, AST/JSON/149 SVG PASS ; JS SKIP `node` absent). |
 | 2026-12-22 | `ac55edd` → `9a0a107` → `main` | Nouveau widget « État du stream » (`stream_status`, catégorie `Streaming`) via OBS WebSocket v5 local (`backend/obs_config.py`, `backend/obs_stream.py`, `core/ObsAccount.qml`, `widgets/StreamStatusWidget.qml`, `Studio → Comptes → OBS Studio`) clôturé et fusionné dans `main` sur accord du mainteneur (`VERSION 0.6.9`, dérogation locale expirée, 209 Python/Bash/AST/SVG PASS, JS/Qt SKIP). |
+| 2026-12-23 | `f78a26a` → `b9d6b9c` → `main` | Clôture et fusion dans `main` de `feature/widget-obs-scenes` sur accord du mainteneur (`VERSION 0.6.9`, dérogation locale expirée) : catégorie `OBS`, widget unitaire `Scène OBS` (`obs_scene`) + 12 icônes Stream Deck + inspecteur M04, connexion OBS persistante unique + switch reconnexion auto & tentatives `0–99`, icônes officielles + filigranes + compteurs catalogue Studio, `StudioComboBox` thématisé sur l'inspecteur widgets, et héritage par défaut de l'apparence globale sur tout nouveau widget. Validation isolée : 211/211 Python, Bash, AST/JSON/179 SVG PASS ; JS/Qt SKIP. |

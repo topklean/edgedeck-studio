@@ -8,12 +8,17 @@ Item {
     readonly property var editorColors: StudioPalette.forItem(panel)
     required property var account
     property var obsAccount: null
+    property var obsState: null
     property bool active: false
     property string category: "Twitch"
+    signal obsReconnectRequested()
     function syncObsFields() {
         if (!obsAccount || !obsAccount.info) return
         if (!obsHostField.activeFocus) obsHostField.text = obsAccount.info.host || "127.0.0.1"
         if (!obsPortField.activeFocus) obsPortField.text = String(obsAccount.info.port || 4455)
+        obsAutoReconnectSwitch.checked = obsAccount.info.auto_reconnect !== false
+        if (!obsReconnectAttemptsField.activeFocus)
+            obsReconnectAttemptsField.text = String(obsAccount.info.reconnect_attempts !== undefined ? obsAccount.info.reconnect_attempts : 5)
     }
     onActiveChanged: {
         if (active && account) account.refresh()
@@ -66,7 +71,7 @@ Item {
             ColumnLayout {
                 width: accountScroll.availableWidth; spacing: 12
                 Heading { text: panel.category; font.pixelSize: 24 }
-                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : panel.category === "OBS Studio" ? "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour le widget État du stream (débit, connexion, FPS)." : "Cette intégration sera disponible dans une prochaine version." }
+                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : panel.category === "OBS Studio" ? "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour les widgets OBS et Streaming (état du stream, sélection de scènes)." : "Cette intégration sera disponible dans une prochaine version." }
                 Rectangle {
                     visible: panel.category === "Twitch"; Layout.fillWidth: true; implicitHeight: accountContent.implicitHeight + 32
                     radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
@@ -138,8 +143,16 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 3
-                                Heading { text: panel.obsAccount && panel.obsAccount.info.configured ? "OBS WebSocket configuré" : "OBS WebSocket non configuré" }
-                                Note { text: panel.obsAccount ? panel.obsAccount.info.message : "Service OBS indisponible." }
+                                Heading { text: panel.obsAccount && panel.obsAccount.info.configured ? (panel.obsState && panel.obsState.obs_connected ? "OBS WebSocket connecté" : "OBS WebSocket configuré") : "OBS WebSocket non configuré" }
+                                Note { text: panel.obsAccount && panel.obsAccount.info.configured && panel.obsState && panel.obsState.message ? panel.obsState.message : (panel.obsAccount ? panel.obsAccount.info.message : "Service OBS indisponible.") }
+                            }
+                            StudioButton {
+                                objectName: "obsReconnectButton"
+                                visible: !!panel.obsAccount && panel.obsAccount.info.configured && !(panel.obsState && panel.obsState.obs_connected)
+                                text: "Reconnecter"
+                                highlighted: true
+                                enabled: !panel.obsAccount.busy
+                                onClicked: panel.obsReconnectRequested()
                             }
                             StudioButton { text: "Actualiser"; enabled: !!panel.obsAccount && !panel.obsAccount.busy; onClicked: panel.obsAccount.refresh() }
                         }
@@ -197,6 +210,52 @@ Item {
                                 background: StudioControlBackground { owner: obsPasswordField; ink: panel.editorColors; down: false; focused: obsPasswordField.activeFocus; radius: 4 }
                             }
                         }
+                        Rule {}
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            StudioSwitch {
+                                id: obsAutoReconnectSwitch
+                                objectName: "obsAutoReconnectSwitch"
+                                text: "Reconnexion automatique en cas de perte de connexion"
+                                checked: panel.obsAccount && panel.obsAccount.info.auto_reconnect !== undefined ? panel.obsAccount.info.auto_reconnect : true
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 8
+                            enabled: obsAutoReconnectSwitch.checked
+                            opacity: enabled ? 1.0 : 0.55
+                            StudioFieldLabel { Layout.fillWidth: true; theme: panel.editorColors; text: "Tentatives de reconnexion (0 = illimité, max 99)" }
+                            StudioButton {
+                                text: "−"
+                                enabled: obsAutoReconnectSwitch.checked && (parseInt(obsReconnectAttemptsField.text, 10) || 0) > 0
+                                onClicked: {
+                                    const cur = Math.max(0, Math.min(99, parseInt(obsReconnectAttemptsField.text, 10) || 0))
+                                    obsReconnectAttemptsField.text = String(Math.max(0, cur - 1))
+                                }
+                            }
+                            TextField {
+                                id: obsReconnectAttemptsField
+                                objectName: "obsReconnectAttemptsField"
+                                Layout.preferredWidth: 64; Layout.preferredHeight: 34
+                                horizontalAlignment: TextInput.AlignHCenter
+                                inputMethodHints: Qt.ImhDigitsOnly
+                                text: panel.obsAccount && panel.obsAccount.info.reconnect_attempts !== undefined ? String(panel.obsAccount.info.reconnect_attempts) : "5"
+                                selectByMouse: true
+                                color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                                selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
+                                font.pixelSize: 14
+                                background: StudioControlBackground { owner: obsReconnectAttemptsField; ink: panel.editorColors; down: false; focused: obsReconnectAttemptsField.activeFocus; radius: 4 }
+                            }
+                            StudioButton {
+                                text: "+"
+                                enabled: obsAutoReconnectSwitch.checked && (parseInt(obsReconnectAttemptsField.text, 10) || 0) < 99
+                                onClicked: {
+                                    const cur = Math.max(0, Math.min(99, parseInt(obsReconnectAttemptsField.text, 10) || 0))
+                                    obsReconnectAttemptsField.text = String(Math.min(99, cur + 1))
+                                }
+                            }
+                        }
+                        Note { text: "Une connexion unique reste ouverte tant qu’un compte OBS est configuré et est réutilisée par tous les widgets OBS." }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 8
                             StudioButton {
@@ -206,7 +265,7 @@ Item {
                                 enabled: !!panel.obsAccount && !panel.obsAccount.busy
                                 onClicked: {
                                     const keep = panel.obsAccount.info.has_password === true && obsPasswordField.text.length === 0
-                                    panel.obsAccount.save(obsHostField.text, obsPortField.text, obsPasswordField.text, keep)
+                                    panel.obsAccount.save(obsHostField.text, obsPortField.text, obsPasswordField.text, keep, obsAutoReconnectSwitch.checked, obsReconnectAttemptsField.text)
                                     obsPasswordField.text = ""
                                 }
                             }

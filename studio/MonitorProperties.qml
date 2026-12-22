@@ -11,6 +11,7 @@ ColumnLayout {
     required property var store
     required property var service
     property var selected: null
+    property real popupZoom: 1
     spacing: 6
     readonly property var choices: selected ? (service.metrics.monitor || {})[selected.kind] || [] : []
     readonly property bool summary: !!(selected && store.spec(selected.kind).summary)
@@ -34,10 +35,11 @@ ColumnLayout {
     function value(key) { store.revision; return selected ? selected[key] : undefined }
     function set(key,v) { if(selected)store.setOption(selected.wid,key,v) }
     component LabelText: Text { Layout.fillWidth:true; color:panel.editorColors.muted; font.pixelSize:12; wrapMode:Text.Wrap; textFormat:Text.PlainText }
-    component ChoiceField: ComboBox {
+    component ChoiceField: StudioComboBox {
         id: chooser
         property string keyName
         property var keys: []
+        popupZoom: panel.popupZoom
         Layout.fillWidth:true
         Binding { target:chooser; property:"currentIndex"; value:Math.max(0,chooser.keys.indexOf(panel.value(chooser.keyName))) }
         onActivated: if(panel.selected && currentIndex>=0 && currentIndex<keys.length)panel.set(keyName,keys[currentIndex])

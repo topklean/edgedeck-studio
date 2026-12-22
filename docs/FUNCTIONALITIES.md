@@ -150,6 +150,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F09.09 | Widget Twitch « statistiques + chat » et cinq widgets de métriques : spectateurs instantanés, pic/moyenne observés, durée et titre du live. | Catalogue Streaming | socle · S |
 | F09.10 | Route audio persistante du lecteur existant, distincte du volume/mute local. | Inspecteur Sortie audio | 0.5.16 · S |
 | F09.11 | Widget « État du stream » (`stream_status`) inspiré du Stream Manager : état Connecté / Reconnexion / Déconnecté, débit réel (kbps) et FPS via OBS WebSocket v5 local ; aperçu Studio passif, collecteur actif uniquement si le widget est placé. | Catalogue Streaming → État du stream ; Studio → Comptes → OBS Studio | 0.6.9 · E |
+| F09.12 | Widget « Scène OBS » (`obs_scene`) dans la catégorie `OBS` (instances multiples, un widget par scène) : choix de la scène OBS (liste détectée ou saisie manuelle) et choix d'une icône Stream Deck (12 icônes SVG + aucune) dans l'inspecteur Studio via M04 (`ObsScene.js`) ; touche pleine surface habillée, scène active mise en évidence et non réactivée si déjà active, aperçu Studio passif. | Catalogue OBS → Scène OBS ; Inspecteur → Scène OBS | 0.6.9 · E |
 
 **Limites :** pas de garantie de latence ou d'absence de coupures ; les statistiques du relais mesurent le transfert local, pas la capacité réseau. Pic et moyenne sont des observations de la collecte, pas les statistiques historiques officielles du Creator Dashboard. Le lecteur historique reste unique, pas de nouveau lecteur pour chaque liste de favoris. Voir [twitch](../modules/twitch/MODULE_CONTEXT.md), [CONFIGURATION](CONFIGURATION.md), [QA](QA.md), `modules/twitch/TwitchPlaybackController.qml`, `PlaybackStats.js`.
 
@@ -166,7 +167,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 | F10.07 | Compte Twitch unique : connexion/changement par code d'appareil, annulation, actualisation, déconnexion locale confirmée ; compléter les autorisations. | Studio → Comptes → Twitch | 0.5.9, 0.6.8-alpha.2 · S |
 | F10.08 | Lecture/écriture chat et lecture des suivis selon autorisations ; compte vérifié avant envoi ; suspension des workers chat lors des mutations de compte, sans arrêt vidéo. | Comptes ; `user:read:chat`, `user:write:chat`, `user:read:follows` | 0.5.9, alpha.2 · S |
 | F10.09 | Chat de ma chaîne et chat du widget statistiques : lecture seule ; le lecteur Favoris réutilise le chat connecté sur sa propre chaîne. | Catalogue Streaming | 0.5.8, 0.6.3.6 · S |
-| F10.10 | Configuration OBS WebSocket v5 local (hôte, port, mot de passe optionnel masqué) stockée en mode `600` dans `obs.json`, avec test de connexion explicite et effacement local. | Studio → Comptes → OBS Studio | 0.6.9 · E |
+| F10.10 | Configuration OBS WebSocket v5 local (hôte, port, mot de passe optionnel masqué, switch reconnexion automatique, nombre de tentatives `0–99` avec `0` = illimité) stockée en mode `600` dans `obs.json`, avec connexion persistante unique réutilisée par tous les widgets OBS, bouton Reconnecter, test de connexion explicite et effacement local. | Studio → Comptes → OBS Studio | 0.6.9 · E |
 
 Les panneaux YouTube et Autres outils de Comptes sont informatifs. Pas de modération, multicomptes, révocation distante ni catalogue personnel d'emotes. Sources : [twitch](../modules/twitch/MODULE_CONTEXT.md), [SECURITY](SECURITY.md), `core/TwitchAccount.qml`, `core/ObsAccount.qml`, `backend/obs_config.py`, `backend/obs_stream.py`, `modules/twitch/ChatComposer.qml`, [CHANGELOG](../CHANGELOG.md).
 
@@ -454,6 +455,12 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 | `duration` | Durée live | — | — | 14×6 / 7×4 |
 | `streamtitle` | Titre du live | — | — | 24×6 / 10×4 |
 
+### OBS
+
+| Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
+|---|---|---|---|---|
+| `obs_scene` | Scène OBS | — | — | 8×6 / 4×4 |
+
 ### Multimédia
 
 | Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
@@ -545,7 +552,7 @@ Les valeurs ci-dessous proviennent des normaliseurs actuels ; elles décrivent l
 | `monitorRadius` | `7` |
 | `monitorBorderWidth` | `1` |
 | `monitorTransparent` | `false` |
-| `monitorUseGlobalDesign` | `false` |
+| `monitorUseGlobalDesign` | `true` sur tout nouveau widget ajouté (`false` en repli pour les anciens `dashboard.json` sans cette clé) |
 | `monitorHideTitle` | `false` |
 | `monitorStats` | `false` |
 | `monitorUnit` | `""` |

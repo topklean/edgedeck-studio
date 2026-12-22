@@ -15,6 +15,7 @@ Item {
     property string audioSelectionJson: ""
     property string favoritePrefs: "{}"
     property string waveformPrefs: "{}"
+    property string obsScenePrefs: "{}"
     signal favoritePrefsRequested(string value)
     property string audioOrderJson: "[]"
     signal audioOrderRequested(string order)
@@ -86,7 +87,7 @@ Item {
         id: loader;
         active: host.nativeKind; anchors.fill:parent
         anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
-        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
+        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
     }
     Component { id:mediaComp
         MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
@@ -111,6 +112,9 @@ Item {
     }
     Component { id:streamStatusComp
         StreamStatusWidget { frameless:host.frameless; theme:host.theme; label:host.label; obs:host.service.obs; valueSize:host.valueSize; preview:false }
+    }
+    Component { id:obsSceneComp
+        ObsSceneWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsScenePrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onSceneRequested: name => host.service.switchObsScene(name) }
     }
     Component { id:imageComp
         Rectangle { color:host.frameless ? host.theme.panel : Tokens.widgetFill(host.theme, host.theme.panel, false); border.color:host.theme.border; border.width:Tokens.widgetBorder(host.theme, 1, host.frameless); radius:host.frameless ? Tokens.widgetRadius : Tokens.familyRadius(host.theme, "widgetShape", Tokens.widgetRadius, width, height); clip:true

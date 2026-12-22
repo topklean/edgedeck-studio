@@ -1,0 +1,140 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../design/Tokens.js" as Tokens
+import "../design" as Design
+import "ObsScene.js" as ObsScene
+
+Item {
+    id: tile
+    required property var theme
+    property var obs: ({})
+    property bool obsBusy: false
+    property string obsError: ""
+    property string label: ""
+    property string preferencesJson: "{}"
+    property int valueSize: 16
+    property bool frameless: false
+    property bool preview: false
+    signal sceneRequested(string sceneName)
+
+    readonly property var prefs: JSON.parse(ObsScene.preferences(preferencesJson))
+    readonly property string targetScene: prefs.scene
+    readonly property string iconId: prefs.icon
+    readonly property string iconRelPath: ObsScene.iconFile(iconId)
+    readonly property bool configured: targetScene.length > 0
+
+    readonly property var sourceData: preview
+        ? ({obs_connected:true, current_scene:"", preview_scene:""})
+        : (obs || ({}))
+    readonly property bool obsConnected: sourceData.obs_connected === true
+    readonly property string currentScene: typeof sourceData.current_scene === "string" ? sourceData.current_scene : ""
+    readonly property string previewScene: typeof sourceData.preview_scene === "string" ? sourceData.preview_scene : ""
+
+    readonly property bool isCurrent: !preview && obsConnected && configured && currentScene === targetScene
+    readonly property bool isPreview: !preview && obsConnected && configured && !isCurrent && previewScene === targetScene
+    // Never trigger activation when the target scene is already active in OBS.
+    readonly property bool canActivate: !preview && obsConnected && configured && !isCurrent && !obsBusy
+    readonly property bool compact: width < 110 || height < 92
+
+    readonly property color accentColor: theme.accent
+    readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
+    readonly property color contentInk: isCurrent ? onAccentColor : (obsConnected || preview ? theme.text : theme.muted)
+    readonly property color glyphInk: isCurrent ? onAccentColor : (configured || preview ? theme.accent : theme.muted)
+    readonly property string displayTitle: label || targetScene || (preview ? "Scène OBS" : "Choisir une scène")
+    readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(20, Math.min(48, Math.min(width, height) * (compact ? 0.36 : 0.40))), Math.max(16, Math.min(width, height) * 0.52)))
+    readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.62 : 0.72))))
+
+    Button {
+        id: keyButton
+        objectName: "obsSceneKey"
+        anchors.fill: parent
+        padding: tile.compact ? 6 : 10
+        focusPolicy: Qt.NoFocus
+        enabled: tile.canActivate
+        Accessible.name: tile.configured
+            ? (tile.isCurrent ? "Scène OBS active : " + tile.targetScene : "Activer la scène OBS " + tile.targetScene)
+            : "Scène OBS non configurée"
+        onClicked: {
+            if (tile.canActivate && !tile.isCurrent) tile.sceneRequested(tile.targetScene)
+        }
+
+        background: Design.EdgeButtonFace {
+            appearance: tile.theme
+            selectedFirst: true
+            selected: tile.isCurrent
+            pressed: keyButton.down
+            normalColor: Tokens.widgetFill(tile.theme, tile.theme.panel, tile.frameless)
+            filledColor: Tokens.widgetFill(tile.theme, tile.theme.surface, tile.frameless)
+            selectedColor: tile.theme.accent
+            pressedColor: tile.theme.border
+            strokeWidth: Tokens.widgetBorder(tile.theme, tile.isCurrent || tile.isPreview ? 2 : 1, tile.frameless)
+            focused: keyButton.activeFocus || tile.isPreview
+            strokeColor: tile.isCurrent || tile.isPreview ? tile.theme.accent : tile.theme.border
+            outlineColor: tile.theme.border
+            baseRadius: tile.frameless ? Tokens.widgetRadius : Tokens.familyRadius(tile.theme, "widgetShape", Tokens.widgetRadius, width, height)
+        }
+
+        contentItem: Item {
+            anchors.fill: parent
+            anchors.margins: tile.compact ? 6 : 10
+            opacity: !tile.preview && !tile.obsConnected ? 0.62 : 1.0
+
+            // Top-right live/preview/offline status indicator dot.
+            Rectangle {
+                id: statusDot
+                objectName: "obsSceneStatusDot"
+                anchors { right: parent.right; top: parent.top }
+                width: tile.compact ? 7 : 9
+                height: width
+                radius: width / 2
+                visible: tile.isCurrent || tile.isPreview || (!tile.preview && !tile.obsConnected)
+                color: tile.isCurrent ? tile.onAccentColor : tile.isPreview ? tile.theme.accent : tile.theme.muted
+            }
+
+            ColumnLayout {
+                anchors.centerIn: parent
+                width: parent.width
+                spacing: tile.compact ? 3 : 6
+
+                Item {
+                    visible: tile.iconRelPath.length > 0
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: tile.iconPixelSize
+                    Layout.preferredHeight: tile.iconPixelSize
+                    Image {
+                        id: sceneIcon
+                        objectName: "obsSceneIcon"
+                        anchors.fill: parent
+                        source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
+                        sourceSize: Qt.size(64, 64)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: tile.glyphInk
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+
+                Text {
+                    id: sceneTitle
+                    objectName: "obsSceneTitle"
+                    Layout.fillWidth: true
+                    text: tile.displayTitle
+                    color: tile.contentInk
+                    font.pixelSize: tile.titleFont
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    maximumLineCount: tile.iconRelPath.length > 0 ? 2 : 3
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+}

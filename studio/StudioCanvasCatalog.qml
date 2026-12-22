@@ -1,7 +1,11 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Layouts
+import QtQuick.Window
+import "../design/Tokens.js" as Tokens
 import "../widgets"
+import "../widgets/ObsScene.js" as ObsScene
 import "../modules/audio/waveform" as Wave
 import "../modules/audio/waveform/Waveform.js" as Waveform
 import "StudioPalette.js" as StudioPalette
@@ -11,6 +15,55 @@ ColumnLayout {
     readonly property var editorColors: StudioPalette.forItem(canvasPanel)
     required property var win
     required property real viewportHeight
+    function brandIcon(kind) {
+        if (["favorites", "twitch_favorites", "twitch", "chat", "viewers", "peak", "average", "duration", "streamtitle"].includes(kind))
+            return "icons/brands/twitch.svg"
+        if (["obs_scene", "stream_status"].includes(kind))
+            return "icons/brands/obs.svg"
+        if (kind === "packages_updates")
+            return "icons/brands/archlinux.svg"
+        if (["service_state", "services_failed", "journal_errors"].includes(kind))
+            return "icons/brands/systemd.svg"
+        return ""
+    }
+    function categoryIconInfo(group) {
+        switch (group) {
+        case "Tout": return {path: "icons/categories/all.svg", brand: false}
+        case "CPU": return {path: "icons/categories/cpu.svg", brand: false}
+        case "RAM": return {path: "icons/categories/ram.svg", brand: false}
+        case "GPU": return {path: "icons/categories/gpu.svg", brand: false}
+        case "Stockage": return {path: "icons/categories/storage.svg", brand: false}
+        case "Réseau": return {path: "icons/categories/network.svg", brand: false}
+        case "Matériel": return {path: "icons/categories/hardware.svg", brand: false}
+        case "Linux": return {path: "icons/categories/linux.svg", brand: false}
+        case "Monitoring": return {path: "icons/categories/monitoring.svg", brand: false}
+        case "Système": return {path: "icons/categories/system.svg", brand: false}
+        case "Audio": return {path: "icons/categories/audio.svg", brand: false}
+        case "Twitch": return {path: "icons/brands/twitch.svg", brand: true}
+        case "Streaming": return {path: "icons/categories/streaming.svg", brand: false}
+        case "OBS": return {path: "icons/brands/obs.svg", brand: true}
+        case "Multimédia": return {path: "icons/categories/media.svg", brand: false}
+        case "Utilitaires": return {path: "icons/categories/utilities.svg", brand: false}
+        default: return {path: "", brand: false}
+        }
+    }
+    readonly property var categoryEntries: {
+        const list = win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : []
+        const order = []
+        const counts = Object.create(null)
+        for (const item of list) {
+            const g = item.group
+            if (!(g in counts)) { order.push(g); counts[g] = 0 }
+            counts[g]++
+        }
+        const allInfo = categoryIconInfo("Tout")
+        const entries = [{name: "", label: "Tout (" + list.length + ")", count: list.length, icon: allInfo.path, brand: allInfo.brand}]
+        for (const g of order) {
+            const info = categoryIconInfo(g)
+            entries.push({name: g, label: g + " (" + counts[g] + ")", count: counts[g], icon: info.path, brand: info.brand})
+        }
+        return entries
+    }
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
     RowLayout {
         Layout.fillWidth:true
@@ -38,7 +91,7 @@ ColumnLayout {
                     border.color:win.store.selectedWidget===wid?win.store.theme.accent:win.store.theme.border
                     clip:true; z:win.store.selectedWidget===wid?2:1
                     readonly property var widgetSpec: win.store.spec(kind)
-                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status")
+                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scene")
                     Loader {
                         id: livePreview
                         active: win.pagesTab && block.visible && block.graphical && win.visible
@@ -46,13 +99,21 @@ ColumnLayout {
                         scale:block.width/(block.gw*20); transformOrigin:Item.TopLeft
                         x:2*scale; y:2*scale
                         enabled:false
-                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "obs_scene" ? obsScenePreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
                     }
                     Component {
                         id:streamStatusPreview
                         StreamStatusWidget {
                             theme:win.store.theme; label:block.label; preview:true
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
+                        }
+                    }
+                    Component {
+                        id:obsScenePreview
+                        ObsSceneWidget {
+                            theme:win.store.theme; label:block.label; preview:true
+                            preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
+                            valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
                     }
                     Component {
@@ -137,10 +198,147 @@ ColumnLayout {
     StudioHeading { theme: canvasPanel.editorColors; text:"CATALOGUE DE WIDGETS" }
     RowLayout {
         Layout.fillWidth:true
-        TextField { id:filter; Layout.fillWidth:true; placeholderText:"Filtrer le catalogue…" }
+        TextField { id:filter; Layout.fillWidth:true; implicitHeight:36; font.pixelSize:14; placeholderText:"Filtrer le catalogue…" }
         ComboBox {
-            id:categoryFilter; Layout.preferredWidth:165
-            model:["Tout"].concat(Array.from(new Set(win.store.catalog.map(c=>c.group))))
+            id:categoryFilter
+            objectName:"catalogCategoryFilter"
+            Layout.preferredWidth:225
+            implicitHeight:36
+            readonly property real menuZoom: Math.max(.75, Math.min(2, win && Number.isFinite(win.uiScale) ? win.uiScale : 1))
+            model: canvasPanel.categoryEntries
+            textRole: "label"
+            readonly property var currentEntry: currentIndex >= 0 && currentIndex < canvasPanel.categoryEntries.length ? canvasPanel.categoryEntries[currentIndex] : canvasPanel.categoryEntries[0]
+            readonly property string selectedGroup: currentEntry ? currentEntry.name : ""
+            font.pixelSize:15
+            leftPadding:10; rightPadding:30
+            contentItem: RowLayout {
+                spacing: 8
+                Item {
+                    visible: !!categoryFilter.currentEntry && categoryFilter.currentEntry.icon.length > 0
+                    Layout.preferredWidth: 18; Layout.preferredHeight: 18
+                    Layout.alignment: Qt.AlignVCenter
+                    Image {
+                        anchors.fill: parent
+                        source: categoryFilter.currentEntry && categoryFilter.currentEntry.icon ? Qt.resolvedUrl(categoryFilter.currentEntry.icon) : ""
+                        sourceSize: Qt.size(28, 28)
+                        fillMode: Image.PreserveAspectFit; smooth: true
+                        opacity: categoryFilter.currentEntry && categoryFilter.currentEntry.brand ? 1.0 : 0.85
+                        layer.enabled: !(categoryFilter.currentEntry && categoryFilter.currentEntry.brand)
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: categoryFilter.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                Text {
+                    Layout.fillWidth: true; Layout.minimumWidth: 0
+                    text: categoryFilter.currentEntry ? categoryFilter.currentEntry.label : ""
+                    font.pixelSize: categoryFilter.font.pixelSize
+                    color: categoryFilter.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                    textFormat: Text.PlainText; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
+                }
+            }
+            indicator: Item {
+                width: 14; height: 14
+                x: categoryFilter.width - width - 10; y: (categoryFilter.height - height) / 2
+                rotation: categoryFilter.popup.visible ? 180 : 0
+                Rectangle { x: 2; y: 6; width: 7; height: 1.5; radius: 1; rotation: 45; color: canvasPanel.editorColors.muted }
+                Rectangle { x: 6; y: 6; width: 7; height: 1.5; radius: 1; rotation: -45; color: canvasPanel.editorColors.muted }
+            }
+            background: StudioControlBackground {
+                owner: categoryFilter
+                ink: canvasPanel.editorColors
+                focused: categoryFilter.activeFocus || categoryFilter.popup.visible
+            }
+            delegate: ItemDelegate {
+                id: catOption
+                required property int index
+                required property var modelData
+                objectName: "catalogCategoryOption-" + index
+                width: Math.max(0, catMenu.availableWidth - catMenu.scrollWidth)
+                implicitHeight: catMenu.rowHeight
+                height: implicitHeight
+                padding: Math.round(10 * categoryFilter.menuZoom)
+                font.pixelSize: Math.round(categoryFilter.font.pixelSize * categoryFilter.menuZoom)
+                text: modelData.label
+                highlighted: categoryFilter.highlightedIndex === index
+                readonly property bool chosen: categoryFilter.currentIndex === index
+                readonly property real glyphSize: Math.round(18 * categoryFilter.menuZoom)
+                readonly property color itemInk: chosen || highlighted ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.text
+                contentItem: RowLayout {
+                    spacing: Math.round(8 * categoryFilter.menuZoom)
+                    Item {
+                        visible: !!catOption.modelData && catOption.modelData.icon.length > 0
+                        Layout.preferredWidth: catOption.glyphSize
+                        Layout.preferredHeight: catOption.glyphSize
+                        Layout.alignment: Qt.AlignVCenter
+                        Image {
+                            anchors.fill: parent
+                            source: catOption.modelData && catOption.modelData.icon ? Qt.resolvedUrl(catOption.modelData.icon) : ""
+                            sourceSize: Qt.size(32, 32)
+                            fillMode: Image.PreserveAspectFit; smooth: true
+                            opacity: catOption.modelData && catOption.modelData.brand ? 1.0 : 0.85
+                            layer.enabled: !(catOption.modelData && catOption.modelData.brand)
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: catOption.itemInk
+                                autoPaddingEnabled: false
+                            }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true; Layout.minimumWidth: 0
+                        text: catOption.text
+                        font.pixelSize: catOption.font.pixelSize
+                        font.bold: catOption.chosen
+                        textFormat: Text.PlainText
+                        color: catOption.itemInk
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Text {
+                        id: catCheck
+                        visible: catOption.chosen
+                        text: "✓"
+                        font.pixelSize: catOption.font.pixelSize
+                        color: canvasPanel.editorColors.accentText
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: catOption.chosen || catOption.highlighted ? canvasPanel.editorColors.selected : catOption.down ? canvasPanel.editorColors.bg : canvasPanel.editorColors.panel
+                }
+            }
+            popup: Popup {
+                id: catMenu
+                objectName: "catalogCategoryMenu"
+                popupType: Popup.Item
+                readonly property real rowHeight: Math.round(Tokens.studioAudioOptionHeight * categoryFilter.menuZoom)
+                readonly property real scrollWidth: Math.round(10 * categoryFilter.menuZoom)
+                readonly property var hostWindow: categoryFilter.Window.window
+                margins: 6
+                padding: 2
+                y: categoryFilter.height - 1
+                width: Math.max(0, Math.min(categoryFilter.width * categoryFilter.menuZoom, hostWindow ? hostWindow.width - 2 * margins : categoryFilter.width * categoryFilter.menuZoom))
+                height: Math.max(0, Math.min(rowHeight * Math.min(categoryFilter.count, 9) + 2 * padding,
+                                          hostWindow ? hostWindow.height - 2 * margins : rowHeight * 9 + 2 * padding))
+                contentItem: ListView {
+                    clip: true
+                    model: categoryFilter.delegateModel
+                    currentIndex: categoryFilter.highlightedIndex
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {
+                        width: catMenu.scrollWidth
+                        policy: ScrollBar.AsNeeded
+                        minimumSize: .12
+                        contentItem: Rectangle { implicitWidth: catMenu.scrollWidth; radius: 3; color: canvasPanel.editorColors.muted }
+                        background: Rectangle { radius: 3; color: canvasPanel.editorColors.surface }
+                    }
+                }
+                background: Rectangle { radius: 6; color: canvasPanel.editorColors.panel; border.color: canvasPanel.editorColors.border }
+            }
         }
     }
     ScrollView {
@@ -148,21 +346,53 @@ ColumnLayout {
         GridLayout {
             width:catalogScroll.availableWidth; columns:Math.max(1,Math.floor(width/185)); columnSpacing:6; rowSpacing:6
             Repeater {
-                model:win.store.catalog.filter(c=>(categoryFilter.currentIndex===0||c.group===categoryFilter.currentText)&&(c.name+" "+c.group).toLowerCase().indexOf(filter.text.toLowerCase())>=0)
+                model:win.store.catalog.filter(c=>(!categoryFilter.selectedGroup||c.group===categoryFilter.selectedGroup)&&(c.name+" "+c.group).toLowerCase().indexOf(filter.text.toLowerCase())>=0)
                 Button {
                     id:catalogCard
                     required property var modelData
+                    readonly property string iconRelPath: canvasPanel.brandIcon(catalogCard.modelData.kind)
+                    readonly property string watermarkRelPath: iconRelPath.length === 0 ? canvasPanel.categoryIconInfo(catalogCard.modelData.group).path : ""
                     Layout.fillWidth:true; Layout.preferredHeight:68; Layout.minimumWidth:0
                     text:modelData.name+"\n"+modelData.group; font.pixelSize:12
                     hoverEnabled:true
                     Accessible.name:"Ajouter " + modelData.name
                     onClicked:win.store.addWidget(modelData.kind)
-                    contentItem:ColumnLayout {
-                        spacing:3
-                        Text { Layout.fillWidth:true; text:catalogCard.modelData.name; font.pixelSize:13; font.bold:true; color:canvasPanel.editorColors.text; elide:Text.ElideRight; textFormat:Text.PlainText }
-                        Text { Layout.fillWidth:true; text:catalogCard.modelData.group; font.pixelSize:11; color:canvasPanel.editorColors.muted; elide:Text.ElideRight; textFormat:Text.PlainText }
+                    contentItem:RowLayout {
+                        spacing:8
+                        Image {
+                            visible:catalogCard.iconRelPath.length > 0
+                            source:catalogCard.iconRelPath ? Qt.resolvedUrl(catalogCard.iconRelPath) : ""
+                            sourceSize:Qt.size(32,32)
+                            Layout.preferredWidth:22; Layout.preferredHeight:22
+                            Layout.alignment:Qt.AlignVCenter
+                            fillMode:Image.PreserveAspectFit; smooth:true
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth:true; Layout.minimumWidth:0; spacing:3
+                            Text { Layout.fillWidth:true; text:catalogCard.modelData.name; font.pixelSize:13; font.bold:true; color:canvasPanel.editorColors.text; elide:Text.ElideRight; textFormat:Text.PlainText }
+                            Text { Layout.fillWidth:true; text:catalogCard.modelData.group; font.pixelSize:11; color:canvasPanel.editorColors.muted; elide:Text.ElideRight; textFormat:Text.PlainText }
+                        }
                     }
-                    background:Rectangle { radius:7; color:catalogCard.hovered?canvasPanel.editorColors.surface:canvasPanel.editorColors.panel; border.color:catalogCard.visualFocus || catalogCard.hovered?canvasPanel.editorColors.accent:canvasPanel.editorColors.border }
+                    background:Rectangle {
+                        radius:7; clip:true
+                        color:catalogCard.hovered?canvasPanel.editorColors.surface:canvasPanel.editorColors.panel
+                        border.color:catalogCard.visualFocus || catalogCard.hovered?canvasPanel.editorColors.accent:canvasPanel.editorColors.border
+                        Image {
+                            visible:catalogCard.watermarkRelPath.length > 0
+                            anchors { right:parent.right; verticalCenter:parent.verticalCenter; rightMargin:6 }
+                            width:38; height:38
+                            source:catalogCard.watermarkRelPath ? Qt.resolvedUrl(catalogCard.watermarkRelPath) : ""
+                            sourceSize:Qt.size(48,48)
+                            fillMode:Image.PreserveAspectFit; smooth:true
+                            opacity:catalogCard.hovered ? 0.24 : 0.14
+                            layer.enabled:true
+                            layer.effect:MultiEffect {
+                                colorization:1
+                                colorizationColor:canvasPanel.editorColors.text
+                                autoPaddingEnabled:false
+                            }
+                        }
+                    }
                 }
             }
         }

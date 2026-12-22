@@ -87,6 +87,9 @@ class ChatUiTest(unittest.TestCase):
         self.assertIn("{kind:'twitch_favorites',name:'Favoris Twitch · liste',group:'Twitch',w:18,h:16,mw:10,mh:6}", catalog)
         for kind in ('twitch', 'stream_status', 'chat', 'viewers', 'peak', 'average', 'duration', 'streamtitle'):
             self.assertRegex(catalog, rf"\{{kind:'{kind}',[^}}]*group:'Streaming'")
+        self.assertIn("{kind:'obs_scene',name:'Scène OBS',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn('L.monitorOptions({monitorUseGlobalDesign:true})', source('core/DashboardStore.qml'))
+        self.assertIn('monitorUseGlobalDesign:true', source('core/LayoutValidation.js'))
         self.assertNotIn("Twitch favoris · stream + chat", catalog)
 
         page = source('pages/FavoritesPage.qml')
