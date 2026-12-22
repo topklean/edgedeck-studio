@@ -13,6 +13,9 @@ from backend_protocol import emit
 
 DEFAULT_HOST = '127.0.0.1'
 DEFAULT_PORT = 4455
+DEFAULT_AUTO_RECONNECT = True
+DEFAULT_RECONNECT_ATTEMPTS = 5
+MAX_RECONNECT_ATTEMPTS = 99
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'edge-deck' / 'obs.json'
 
 _HOST_RE = re.compile(r'^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$')
@@ -70,6 +73,35 @@ def normalize_password(raw):
     return raw
 
 
+def normalize_auto_reconnect(raw):
+    if raw is None:
+        return DEFAULT_AUTO_RECONNECT
+    if isinstance(raw, bool):
+        return raw
+    raise ValueError('Option reconnexion automatique invalide.')
+
+
+def normalize_reconnect_attempts(raw):
+    if raw is None or raw == '':
+        return DEFAULT_RECONNECT_ATTEMPTS
+    if isinstance(raw, bool):
+        raise ValueError('Nombre de tentatives invalide.')
+    if isinstance(raw, str):
+        raw = raw.strip()
+        if not raw:
+            return DEFAULT_RECONNECT_ATTEMPTS
+        if not raw.isdigit():
+            raise ValueError('Nombre de tentatives invalide.')
+        val = int(raw)
+    elif isinstance(raw, int):
+        val = raw
+    else:
+        raise ValueError('Nombre de tentatives invalide.')
+    if val < 0 or val > MAX_RECONNECT_ATTEMPTS:
+        raise ValueError(f'Tentatives hors plage (0-{MAX_RECONNECT_ATTEMPTS}).')
+    return val
+
+
 def load_config(path=None):
     path = CONFIG if path is None else Path(path)
     if not path.exists():
@@ -82,14 +114,25 @@ def load_config(path=None):
     host = normalize_host(data.get('host', DEFAULT_HOST))
     port = normalize_port(data.get('port', DEFAULT_PORT))
     password = normalize_password(data.get('password', ''))
-    return {'host': host, 'port': port, 'password': password}
+    auto_reconnect = normalize_auto_reconnect(data.get('auto_reconnect', DEFAULT_AUTO_RECONNECT))
+    reconnect_attempts = normalize_reconnect_attempts(data.get('reconnect_attempts', DEFAULT_RECONNECT_ATTEMPTS))
+    return {
+        'host': host,
+        'port': port,
+        'password': password,
+        'auto_reconnect': auto_reconnect,
+        'reconnect_attempts': reconnect_attempts,
+    }
 
 
-def save_config(host, port, password='', keep_password=False, path=None):
+def save_config(host, port, password='', keep_password=False, auto_reconnect=DEFAULT_AUTO_RECONNECT,
+                reconnect_attempts=DEFAULT_RECONNECT_ATTEMPTS, path=None):
     path = CONFIG if path is None else Path(path)
     norm_host = normalize_host(host)
     norm_port = normalize_port(port)
     norm_password = normalize_password(password)
+    norm_auto = normalize_auto_reconnect(auto_reconnect)
+    norm_attempts = normalize_reconnect_attempts(reconnect_attempts)
     if keep_password and norm_password == '':
         existing = None
         try:
@@ -98,7 +141,13 @@ def save_config(host, port, password='', keep_password=False, path=None):
             existing = None
         if existing:
             norm_password = existing['password']
-    payload = {'host': norm_host, 'port': norm_port, 'password': norm_password}
+    payload = {
+        'host': norm_host,
+        'port': norm_port,
+        'password': norm_password,
+        'auto_reconnect': norm_auto,
+        'reconnect_attempts': norm_attempts,
+    }
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(prefix='.obs-', dir=path.parent)
     try:
@@ -123,41 +172,31 @@ def clear_config(path=None):
 
 def public_status(path=None):
     path = CONFIG if path is None else Path(path)
+    base_defaults = {
+        'type': 'obs_config',
+        'configured': False,
+        'host': DEFAULT_HOST,
+        'port': DEFAULT_PORT,
+        'has_password': False,
+        'auto_reconnect': DEFAULT_AUTO_RECONNECT,
+        'reconnect_attempts': DEFAULT_RECONNECT_ATTEMPTS,
+    }
     try:
         cfg = load_config(path)
     except PermissionError:
-        return {
-            'type': 'obs_config',
-            'configured': False,
-            'host': DEFAULT_HOST,
-            'port': DEFAULT_PORT,
-            'has_password': False,
-            'message': 'obs.json doit être privé (chmod 600).',
-        }
+        return dict(base_defaults, message='obs.json doit être privé (chmod 600).')
     except (ValueError, OSError):
-        return {
-            'type': 'obs_config',
-            'configured': False,
-            'host': DEFAULT_HOST,
-            'port': DEFAULT_PORT,
-            'has_password': False,
-            'message': 'Configuration OBS invalide.',
-        }
+        return dict(base_defaults, message='Configuration OBS invalide.')
     if cfg is None:
-        return {
-            'type': 'obs_config',
-            'configured': False,
-            'host': DEFAULT_HOST,
-            'port': DEFAULT_PORT,
-            'has_password': False,
-            'message': 'OBS WebSocket non configuré (par défaut 127.0.0.1:4455).',
-        }
+        return dict(base_defaults, message='OBS WebSocket non configuré (par défaut 127.0.0.1:4455).')
     return {
         'type': 'obs_config',
         'configured': True,
         'host': cfg['host'],
         'port': cfg['port'],
         'has_password': bool(cfg['password']),
+        'auto_reconnect': cfg['auto_reconnect'],
+        'reconnect_attempts': cfg['reconnect_attempts'],
         'message': f"Configuré sur {cfg['host']}:{cfg['port']}" + (' (mot de passe enregistré)' if cfg['password'] else ' (sans mot de passe)'),
     }
 
@@ -195,6 +234,8 @@ def main(argv=None):
                 req.get('port', DEFAULT_PORT),
                 req.get('password', ''),
                 keep_password=bool(req.get('keep_password', False)),
+                auto_reconnect=req.get('auto_reconnect', DEFAULT_AUTO_RECONNECT),
+                reconnect_attempts=req.get('reconnect_attempts', DEFAULT_RECONNECT_ATTEMPTS),
             )
             emit(public_status())
             return 0

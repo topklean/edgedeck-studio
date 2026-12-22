@@ -5,7 +5,7 @@ import QtQuick
 Item {
     id: obsAccount
     visible: false
-    property var info: ({configured:false, host:"127.0.0.1", port:4455, has_password:false, message:"Vérification OBS WebSocket…"})
+    property var info: ({configured:false, host:"127.0.0.1", port:4455, has_password:false, auto_reconnect:true, reconnect_attempts:5, message:"Vérification OBS WebSocket…"})
     property string operation: ""
     property bool gotResult: false
     property string feedback: ""
@@ -29,12 +29,14 @@ Item {
 
     function refresh() { if (!busy) start("status") }
 
-    function save(host, port, password, keepPassword) {
+    function save(host, port, password, keepPassword, autoReconnect, reconnectAttempts) {
         start("save", {
             host: String(host || ""),
             port: String(port || ""),
             password: String(password || ""),
-            keep_password: keepPassword === true
+            keep_password: keepPassword === true,
+            auto_reconnect: autoReconnect !== false,
+            reconnect_attempts: reconnectAttempts === undefined || reconnectAttempts === null ? 5 : reconnectAttempts
         })
     }
 

@@ -31,7 +31,6 @@ class BackendBoundaryTests(unittest.TestCase):
             'configure_twitch': ('collector', 'chat', 'chat_auth'),
             'obs_config': ('collector', 'chat', 'chat_auth', 'twitch_account'),
             'obs_stream': ('collector', 'chat', 'chat_auth', 'twitch_account'),
-            'obs_command': ('collector', 'chat', 'chat_auth', 'twitch_account'),
         }.items():
             with self.subTest(module=module), tempfile.TemporaryDirectory() as tmp:
                 code = ('import sys, importlib; sys.path.insert(0, sys.argv[1]); '
@@ -169,10 +168,8 @@ class BackendBoundaryTests(unittest.TestCase):
             ('chat_send.py', [], '{}\n', 0, {'ok': False, 'message': 'Requête invalide.'}),
             ('favorite_profiles.py', [], '', 0, {'ok': True, 'profiles': {}}),
             ('obs_config.py', ['invalid'], '', 2, {'type': 'error', 'message': 'Commande OBS invalide.'}),
-            ('obs_config.py', ['status'], '', 0, {'type': 'obs_config', 'configured': False, 'host': '127.0.0.1', 'port': 4455, 'has_password': False, 'message': 'OBS WebSocket non configuré (par défaut 127.0.0.1:4455).'}),
+            ('obs_config.py', ['status'], '', 0, {'type': 'obs_config', 'configured': False, 'host': '127.0.0.1', 'port': 4455, 'has_password': False, 'auto_reconnect': True, 'reconnect_attempts': 5, 'message': 'OBS WebSocket non configuré (par défaut 127.0.0.1:4455).'}),
             ('obs_stream.py', ['invalid'], '', 1, None),
-            ('obs_command.py', ['invalid'], '', 1, None),
-            ('obs_command.py', [], '{}\n', 0, {'ok': False, 'message': 'Action OBS inconnue.'}),
         ]
         for script, args, stdin, rc, expected in cases:
             with self.subTest(script=script, args=args), tempfile.TemporaryDirectory() as tmp:

@@ -4,7 +4,7 @@ const vm = require('node:vm');
 const {read} = require('./helpers/module_sources');
 const src = read('core/DashboardCollectors.qml');
 const warnings = [];
-const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", obsCmdGotResult:false, console:{warn: s => warnings.push(s)}});
+const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", console:{warn: s => warnings.push(s)}});
 for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
     ctx[name] = vm.runInContext(value, ctx);
 for (const [fn] of src.matchAll(/function \w+\(.*?\) \{[\s\S]*?\n    \}/g))
@@ -52,26 +52,28 @@ for (const invalid of ['{"bitrate_kbps":"6000"}', '{"bitrate_kbps":1e999}', '{"f
 }
 assert.equal(ctx.cpuHistory,lastHistory);
 assert.equal(warnings.length,27);
-ctx.obsCmdProc = {running:false};
+const sentObs = [];
+ctx.obsProc = {running:true, write(s){sentObs.push(JSON.parse(s));}};
 assert.equal(ctx.switchObsScene(''),false);
-// Already-active scene must not trigger a command.
+// Already-active scene must not send a command.
 assert.equal(ctx.switchObsScene('Jeu'),false);
 assert.equal(ctx.obsBusy,false);
-assert.equal(ctx.obsCmdProc.running,false);
+assert.equal(sentObs.length,0);
 assert.equal(ctx.switchObsScene('Intro'),true);
 assert.equal(ctx.obsBusy,true);
-assert.equal(ctx.obsCmdProc.running,true);
-assert.equal(ctx.switchObsScene('Jeu'),false);
-ctx.acceptObsCommandLine('{"ok":true,"current_scene":"Intro"}');
+assert.deepEqual(sentObs[0],{action:'set_scene',scene:'Intro'});
+assert.equal(ctx.switchObsScene('Pause'),false);
+ctx.acceptObsLine('{"type":"obs_command","ok":true,"current_scene":"Intro"}');
 assert.equal(ctx.obs.current_scene,'Intro');
 assert.equal(ctx.obsCommandError,'');
-ctx.finishObsCommand();
 assert.equal(ctx.obsBusy,false);
 assert.equal(ctx.switchObsScene('Missing'),true);
-ctx.acceptObsCommandLine('{"ok":false,"message":"Refusé"}');
+ctx.acceptObsLine('{"type":"obs_command","ok":false,"message":"Refusé"}');
 assert.equal(ctx.obsCommandError,'Refusé');
-ctx.finishObsCommand();
 assert.equal(ctx.obsBusy,false);
+ctx.needsObs = true;
+assert.equal(ctx.reconnectObs(),true);
+assert.deepEqual(sentObs.at(-1),{action:'reconnect'});
 ctx.acceptSystemLine('{"error":"Collecte système indisponible","monitor":{}}');
 assert.ok(ctx.metrics.error);
 ctx.acceptTwitchLine('{"status":"error","message":"Indisponible"}');

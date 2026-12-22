@@ -1,17 +1,25 @@
 #!/usr/bin/env python3
-"""OBS WebSocket v5 stream status collector (bitrate, connection state, FPS). JSON lines."""
+"""Persistent single-connection OBS WebSocket v5 collector & command runner. JSON lines."""
 import base64
 import hashlib
 import ipaddress
 import json
 import math
+import queue
 import sys
+import threading
 import time
 
 from backend_protocol import emit
-from obs_config import CONFIG, load_config
+from obs_config import (
+    CONFIG,
+    DEFAULT_AUTO_RECONNECT,
+    DEFAULT_RECONNECT_ATTEMPTS,
+    load_config,
+)
 
 POLL_INTERVAL = 2.0
+COMMAND_SLICE = 0.05
 RPC_VERSION = 1
 
 
@@ -164,7 +172,6 @@ class BitrateTracker:
             if dt is not None and dt > 0:
                 bitrate = round(((cur_bytes - self.prev_bytes) * 8.0) / dt / 1000.0)
         elif cur_dur is not None and cur_dur > 0 and cur_bytes > 0:
-            # First sample of an already-running stream: average bitrate until next tick.
             bitrate = round((cur_bytes * 8.0) / (cur_dur / 1000.0) / 1000.0)
         self.prev_bytes = cur_bytes
         self.prev_duration_ms = cur_dur
@@ -209,11 +216,14 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, now=None):
         'scenes': scenes,
         'current_scene': current_scene,
         'preview_scene': preview_scene,
+        'reconnect_attempt': 0,
+        'reconnect_max': 0,
+        'reconnect_exhausted': False,
         'message': message,
     }
 
 
-def disconnected_snapshot(status, message):
+def disconnected_snapshot(status, message, reconnect_attempt=0, reconnect_max=0, reconnect_exhausted=False):
     return {
         'status': status,
         'obs_connected': False,
@@ -227,6 +237,9 @@ def disconnected_snapshot(status, message):
         'scenes': [],
         'current_scene': '',
         'preview_scene': '',
+        'reconnect_attempt': int(reconnect_attempt),
+        'reconnect_max': int(reconnect_max),
+        'reconnect_exhausted': bool(reconnect_exhausted),
         'message': message,
     }
 
@@ -237,6 +250,12 @@ def _is_auth_close(exc):
         return True
     rcvd = getattr(exc, 'rcvd', None)
     return getattr(rcvd, 'code', None) == 4009
+
+
+def _connection_key(cfg):
+    if not isinstance(cfg, dict):
+        return None
+    return (cfg.get('host'), cfg.get('port'), cfg.get('password'))
 
 
 def probe_once(cfg, connect=None):
@@ -271,58 +290,140 @@ def probe_once(cfg, connect=None):
                 pass
 
 
-def set_program_scene(cfg, scene_name, connect=None):
-    if not valid_scene_name(scene_name):
-        return {'ok': False, 'message': 'Nom de scène OBS invalide.'}
-    if connect is None:
+def _start_stdin_reader(cmd_queue, stream=None):
+    src = sys.stdin if stream is None else stream
+
+    def reader():
         try:
-            from websockets.sync.client import connect as ws_connect
-        except ImportError:
-            return {'ok': False, 'message': 'Dépendance manquante : python-websockets.'}
-        connect = ws_connect
-    url = obs_ws_url(cfg['host'], cfg['port'])
-    sock = None
+            for line in src:
+                text = line.strip()
+                if not text:
+                    continue
+                try:
+                    req = json.loads(text)
+                except ValueError:
+                    continue
+                if isinstance(req, dict):
+                    try:
+                        cmd_queue.put_nowait(req)
+                    except queue.Full:
+                        pass
+        except OSError:
+            pass
+
+    thread = threading.Thread(target=reader, name='obs-stdin', daemon=True)
+    thread.start()
+    return thread
+
+
+def _execute_command_on_socket(sock, req, seq, current_scene):
+    action = req.get('action')
+    if action == 'reconnect':
+        # Already connected on the persistent socket: keep it open.
+        return None
+    if action != 'set_scene':
+        emit({'type': 'obs_command', 'ok': False, 'message': 'Action OBS inconnue.'})
+        return None
+    scene = req.get('scene')
+    if not valid_scene_name(scene):
+        emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
+        return None
+    if current_scene and scene == current_scene:
+        emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
+        return None
     try:
-        sock = connect(url, open_timeout=4, close_timeout=2, max_size=2**20)
-        handshake(sock, cfg.get('password', ''))
-        rpc_request(sock, 'SetCurrentProgramScene', 'cmd-scene', {'sceneName': scene_name})
-        return {'ok': True, 'current_scene': scene_name, 'message': ''}
-    except ObsAuthError as exc:
-        return {'ok': False, 'message': str(exc)}
+        rpc_request(sock, 'SetCurrentProgramScene', f'cmd-{seq}', {'sceneName': scene})
+        emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
+        return scene
     except ObsProtocolError:
-        return {'ok': False, 'message': 'Changement de scène refusé par OBS.'}
-    except Exception as exc:
-        if _is_auth_close(exc):
-            return {'ok': False, 'message': 'Mot de passe OBS WebSocket refusé.'}
-        return {'ok': False, 'message': 'OBS Studio indisponible.'}
-    finally:
-        if sock is not None:
+        emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de scène refusé par OBS.'})
+        return None
+
+
+def _drain_disconnected_commands(cmd_queue):
+    reconnect_requested = False
+    while True:
+        try:
+            req = cmd_queue.get_nowait()
+        except queue.Empty:
+            return reconnect_requested
+        action = req.get('action')
+        if action == 'reconnect':
+            reconnect_requested = True
+        elif action == 'set_scene':
+            emit({'type': 'obs_command', 'ok': False, 'message': 'OBS Studio déconnecté.'})
+
+
+def _wait_interruptible(duration, cmd_queue, config_loader, expected_cfg, sleep=time.sleep):
+    remaining = max(0.0, float(duration))
+    while True:
+        if _drain_disconnected_commands(cmd_queue):
+            return 'reconnect'
+        if config_loader is not None:
             try:
-                sock.close()
-            except Exception:
-                pass
+                latest = config_loader()
+            except (PermissionError, ValueError, OSError):
+                latest = None
+            if latest != expected_cfg:
+                return 'config_changed'
+        if remaining <= 0:
+            return 'timeout'
+        step = min(COMMAND_SLICE, remaining)
+        sleep(step)
+        remaining -= step
 
 
-def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None):
+def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, cmd_queue=None,
+            poll_interval=POLL_INTERVAL, on_connected=None):
     url = obs_ws_url(cfg['host'], cfg['port'])
-    sock = connect(url, open_timeout=4, close_timeout=2, max_size=2**20)
+    sock = connect(url, open_timeout=4, close_timeout=2, ping_interval=20, ping_timeout=10, max_size=2**20)
     tracker = BitrateTracker()
+    q = queue.Queue() if cmd_queue is None else cmd_queue
+    conn_key = _connection_key(cfg)
     seq = 0
+    current_scene = ''
     try:
         handshake(sock, cfg.get('password', ''))
+        if on_connected is not None:
+            on_connected()
         polls = 0
         while max_polls is None or polls < max_polls:
             if config_loader is not None and polls > 0:
-                if config_loader() != cfg:
+                latest = config_loader()
+                # Keep the active socket open if only reconnect preferences changed.
+                if _connection_key(latest) != conn_key:
                     break
             seq += 1
             stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
             stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
             scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
-            emit(build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data))
+            snap = build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data)
+            current_scene = snap['current_scene']
+            emit(snap)
             polls += 1
-            if max_polls is None or polls < max_polls:
-                sleep(POLL_INTERVAL)
+            if max_polls is not None and polls >= max_polls:
+                break
+            next_poll = time.monotonic() + poll_interval
+            while True:
+                remaining = next_poll - time.monotonic()
+                if remaining <= 0:
+                    break
+                try:
+                    req = q.get(timeout=min(COMMAND_SLICE, remaining))
+                except queue.Empty:
+                    continue
+                seq += 1
+                switched = _execute_command_on_socket(sock, req, seq, current_scene)
+                if switched is not None:
+                    # Immediately refresh scenes on the same persistent socket.
+                    seq += 1
+                    stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
+                    stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
+                    scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
+                    snap = build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data)
+                    current_scene = snap['current_scene']
+                    emit(snap)
+                    next_poll = time.monotonic() + poll_interval
     finally:
         try:
             sock.close()
@@ -330,7 +431,7 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None):
             pass
 
 
-def run(connect=None, sleep=time.sleep, config_path=None):
+def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cycles=None, start_reader=True):
     if connect is None:
         try:
             from websockets.sync.client import connect as ws_connect
@@ -339,41 +440,118 @@ def run(connect=None, sleep=time.sleep, config_path=None):
             return
         connect = ws_connect
 
+    q = queue.Queue(maxsize=32) if cmd_queue is None else cmd_queue
+    if start_reader and cmd_queue is None:
+        _start_stdin_reader(q)
+
     def _load():
         return load_config(config_path)
 
-    delay = 2
-    while True:
+    delay = 2.0
+    attempts = 0
+    was_connected = False
+    cycles = 0
+
+    def _mark_connected():
+        nonlocal delay, attempts, was_connected
+        delay = 2.0
+        attempts = 0
+        was_connected = True
+
+    while max_cycles is None or cycles < max_cycles:
+        cycles += 1
+        cfg = None
         try:
             cfg = _load()
             if cfg is None:
+                attempts = 0
+                was_connected = False
                 emit(disconnected_snapshot('unconfigured', 'Configurer dans Studio → Comptes → OBS Studio.'))
-                sleep(5)
-                delay = 2
+                _wait_interruptible(5.0, q, _load, None, sleep=sleep)
+                delay = 2.0
                 continue
-            session(cfg, connect, sleep=sleep, config_loader=_load)
-            delay = 2
+            session(cfg, connect, sleep=sleep, config_loader=_load, cmd_queue=q, on_connected=_mark_connected)
+            # Clean break (e.g. host/port/password changed in obs.json): reconnect immediately.
+            attempts = 0
+            delay = 2.0
+            continue
         except PermissionError:
+            attempts = 0
             emit(disconnected_snapshot('error', 'obs.json doit être privé (chmod 600).'))
-            sleep(10)
-            delay = 2
+            _wait_interruptible(10.0, q, _load, None, sleep=sleep)
+            delay = 2.0
+            continue
         except ObsAuthError as exc:
+            attempts = 0
             emit(disconnected_snapshot('auth_error', str(exc)))
-            sleep(10)
-            delay = 2
+            _wait_interruptible(10.0, q, _load, cfg, sleep=sleep)
+            delay = 2.0
+            continue
         except ValueError:
+            attempts = 0
             emit(disconnected_snapshot('error', 'Configuration OBS invalide.'))
-            sleep(10)
-            delay = 2
+            _wait_interruptible(10.0, q, _load, None, sleep=sleep)
+            delay = 2.0
+            continue
         except Exception as exc:
             if _is_auth_close(exc):
+                attempts = 0
                 emit(disconnected_snapshot('auth_error', 'Mot de passe OBS WebSocket refusé.'))
-                sleep(10)
-                delay = 2
-            else:
-                emit(disconnected_snapshot('disconnected', 'OBS Studio hors ligne ou WebSocket désactivé.'))
-                sleep(delay)
-                delay = min(10, delay * 2)
+                _wait_interruptible(10.0, q, _load, cfg, sleep=sleep)
+                delay = 2.0
+                continue
+
+        # Connection lost or OBS unreachable: apply configured reconnect policy.
+        auto_reconnect = cfg.get('auto_reconnect', DEFAULT_AUTO_RECONNECT) if isinstance(cfg, dict) else DEFAULT_AUTO_RECONNECT
+        max_attempts = cfg.get('reconnect_attempts', DEFAULT_RECONNECT_ATTEMPTS) if isinstance(cfg, dict) else DEFAULT_RECONNECT_ATTEMPTS
+
+        if not auto_reconnect:
+            msg = 'Connexion OBS perdue (reconnexion automatique désactivée).' if was_connected else 'OBS Studio hors ligne (reconnexion automatique désactivée).'
+            emit(disconnected_snapshot('disconnected', msg, reconnect_attempt=0, reconnect_max=0, reconnect_exhausted=True))
+            # Idle until user clicks Reconnect or edits obs.json.
+            while max_cycles is None or cycles < max_cycles:
+                reason = _wait_interruptible(1.0, q, _load, cfg, sleep=sleep)
+                if reason in ('reconnect', 'config_changed'):
+                    attempts = 0
+                    delay = 2.0
+                    break
+                if max_cycles is not None:
+                    cycles += 1
+            continue
+
+        if max_attempts > 0 and attempts >= max_attempts:
+            emit(disconnected_snapshot(
+                'disconnected',
+                f'OBS injoignable après {attempts}/{max_attempts} tentative(s).',
+                reconnect_attempt=attempts,
+                reconnect_max=max_attempts,
+                reconnect_exhausted=True,
+            ))
+            while max_cycles is None or cycles < max_cycles:
+                reason = _wait_interruptible(1.0, q, _load, cfg, sleep=sleep)
+                if reason in ('reconnect', 'config_changed'):
+                    attempts = 0
+                    delay = 2.0
+                    break
+                if max_cycles is not None:
+                    cycles += 1
+            continue
+
+        attempts += 1
+        retry_label = f'Reconnexion à OBS… ({attempts}/{max_attempts})' if max_attempts > 0 else f'Reconnexion à OBS… (tentative {attempts})'
+        emit(disconnected_snapshot(
+            'reconnecting',
+            retry_label,
+            reconnect_attempt=attempts,
+            reconnect_max=max_attempts,
+            reconnect_exhausted=False,
+        ))
+        reason = _wait_interruptible(delay, q, _load, cfg, sleep=sleep)
+        if reason in ('reconnect', 'config_changed'):
+            attempts = 0
+            delay = 2.0
+        else:
+            delay = min(10.0, delay * 2.0)
 
 
 if __name__ == '__main__':

@@ -14,7 +14,7 @@ class ShellContracts(unittest.TestCase):
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
             studioOpen metrics stream obs obsBusy obsCommandError cpuHistory now chatStatus chatChannel chatModel
             twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting needsSystem
-            needsMedia mediaService needsTwitch needsObs needsChat""".split())
+            needsMedia mediaService needsTwitch needsObs obsActive needsChat""".split())
         for name in ('metrics', 'stream', 'obs', 'obsBusy', 'obsCommandError', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
         self.assertIn('property alias twitchFavorites: twitchFavoritesService', SHELL)
@@ -30,19 +30,21 @@ class ShellContracts(unittest.TestCase):
                      'DashboardCollectors', 'Twitch.TwitchFavoritesService'):
             self.assertEqual(SHELL.count(kind + ' {'), 1)
             self.assertLess(SHELL.index(kind + ' {'), SHELL.index('Variants {'))
-        self.assertEqual(COL.count('Process {'), 4)
+        self.assertEqual(COL.count('Process {'), 3)
         self.assertEqual(COL.count('Timer {'), 1)
         self.assertIn('interval: 5000', COL)
         self.assertIn('onTriggered: collectors.checkCollectors()', COL)
         self.assertIn('collectors.checkCollectors()', SHELL)
         for text in ('chatProc', 'chat.py', 'dashboard.', 'root.', 'FileView'):
             self.assertNotIn(text, COL)
-        for command in ('"/backend/monitoring.py"', '"/backend/collector.py", "twitch"', '"/backend/obs_stream.py"', '"/backend/obs_command.py"'):
+        for command in ('"/backend/monitoring.py"', '"/backend/collector.py", "twitch"', '"/backend/obs_stream.py"'):
             self.assertIn('["python3", "-u", Quickshell.shellDir + ' + command + ']', COL)
             self.assertNotIn(command, SHELL)
-        for name in ('System', 'Twitch', 'Obs'):
+        for name in ('System', 'Twitch'):
             self.assertIn(f'needs{name}: root.needs{name}', SHELL)
             self.assertIn(f'onRead: line => collectors.accept{name}Line(line)', COL)
+        self.assertIn('needsObs: root.obsActive', SHELL)
+        self.assertIn('onRead: line => collectors.acceptObsLine(line)', COL)
 
     def test_service_resources(self):
         def instances(path, kind):

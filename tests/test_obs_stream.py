@@ -6,6 +6,7 @@ import io
 import json
 import os
 from pathlib import Path
+import queue
 import subprocess
 import sys
 import tempfile
@@ -15,7 +16,6 @@ ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / 'backend'
 sys.path.insert(0, str(BACKEND))
 
-import obs_command
 import obs_config
 import obs_stream
 
@@ -68,6 +68,18 @@ class ObsConfigTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 obs_config.normalize_password(bad_pw)
 
+        self.assertIs(obs_config.normalize_auto_reconnect(None), True)
+        self.assertIs(obs_config.normalize_auto_reconnect(False), False)
+        with self.assertRaises(ValueError):
+            obs_config.normalize_auto_reconnect('yes')
+
+        self.assertEqual(obs_config.normalize_reconnect_attempts(None), 5)
+        self.assertEqual(obs_config.normalize_reconnect_attempts('0'), 0)
+        self.assertEqual(obs_config.normalize_reconnect_attempts(99), 99)
+        for bad_att in (-1, 100, 'abc', True):
+            with self.assertRaises(ValueError):
+                obs_config.normalize_reconnect_attempts(bad_att)
+
     def test_private_save_keep_password_and_clear(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / 'edge-deck' / 'obs.json'
@@ -76,20 +88,34 @@ class ObsConfigTests(unittest.TestCase):
             self.assertFalse(status0['configured'])
             self.assertNotIn('password', status0)
 
-            obs_config.save_config('127.0.0.1', 4455, 'my-secret', path=path)
+            obs_config.save_config('127.0.0.1', 4455, 'my-secret', auto_reconnect=False, reconnect_attempts=3, path=path)
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
             loaded = obs_config.load_config(path)
-            self.assertEqual(loaded, {'host': '127.0.0.1', 'port': 4455, 'password': 'my-secret'})
+            self.assertEqual(loaded, {
+                'host': '127.0.0.1',
+                'port': 4455,
+                'password': 'my-secret',
+                'auto_reconnect': False,
+                'reconnect_attempts': 3,
+            })
 
             status1 = obs_config.public_status(path)
             self.assertTrue(status1['configured'])
             self.assertTrue(status1['has_password'])
+            self.assertIs(status1['auto_reconnect'], False)
+            self.assertEqual(status1['reconnect_attempts'], 3)
             self.assertNotIn('my-secret', json.dumps(status1))
 
             # Updating host/port with keep_password=True preserves stored password.
-            obs_config.save_config('192.168.1.20', 4460, '', keep_password=True, path=path)
+            obs_config.save_config('192.168.1.20', 4460, '', keep_password=True, auto_reconnect=True, reconnect_attempts=0, path=path)
             loaded2 = obs_config.load_config(path)
-            self.assertEqual(loaded2, {'host': '192.168.1.20', 'port': 4460, 'password': 'my-secret'})
+            self.assertEqual(loaded2, {
+                'host': '192.168.1.20',
+                'port': 4460,
+                'password': 'my-secret',
+                'auto_reconnect': True,
+                'reconnect_attempts': 0,
+            })
 
             # Loose permissions must be rejected.
             path.chmod(0o644)
@@ -262,7 +288,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertEqual(emitted['preview_scene'], 'Pause')
         self.assertTrue(sess_sock.closed)
 
-    def test_scenes_extraction_and_set_scene_command(self):
+    def test_persistent_socket_commands_and_no_reactivation(self):
         names, cur, prev = obs_stream.extract_scenes({
             'currentProgramSceneName': 'Main',
             'currentPreviewSceneName': 'BRB',
@@ -279,31 +305,101 @@ class ObsStreamTests(unittest.TestCase):
         self.assertEqual(cur, 'Main')
         self.assertEqual(prev, 'BRB')
 
-        cfg = {'host': '127.0.0.1', 'port': 4455, 'password': 'pw'}
-        ok_sock = FakeWebSocket([
-            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
-            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
-            {'op': 7, 'd': {'requestId': 'cmd-scene', 'requestStatus': {'result': True}, 'responseData': {}}},
-        ])
-        res = obs_command.handle_request({'action': 'set_scene', 'scene': 'Intro'}, config_loader=lambda: cfg, connect=lambda *a, **k: ok_sock)
-        self.assertTrue(res['ok'])
-        self.assertEqual(res['current_scene'], 'Intro')
-        self.assertEqual(ok_sock.sent[1]['d']['requestType'], 'SetCurrentProgramScene')
-        self.assertEqual(ok_sock.sent[1]['d']['requestData'], {'sceneName': 'Intro'})
-        self.assertTrue(ok_sock.closed)
-
-        refused_sock = FakeWebSocket([
+        # Single persistent socket serves both polling and scene switching without reconnecting.
+        connect_calls = []
+        persistent_sock = FakeWebSocket([
             {'op': 0, 'd': {'rpcVersion': 1}},
             {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
-            {'op': 7, 'd': {'requestId': 'cmd-scene', 'requestStatus': {'result': False, 'code': 600}}},
+            # Poll 1
+            {'op': 7, 'd': {'requestId': 's-1', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-1', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-1', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
+            }}},
+            # Scene switch to Intro (seq 3 -> cmd-3; immediate refresh seq 4)
+            {'op': 7, 'd': {'requestId': 'cmd-3', 'requestStatus': {'result': True}, 'responseData': {}}},
+            {'op': 7, 'd': {'requestId': 's-4', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-4', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-4', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Intro',
+                'scenes': [{'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
+            }}},
+            # Poll 2
+            {'op': 7, 'd': {'requestId': 's-5', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-5', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-5', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Intro',
+                'scenes': [{'sceneName': 'Jeu'}, {'sceneName': 'Intro'}],
+            }}},
         ])
-        res_refused = obs_command.handle_request({'action': 'set_scene', 'scene': 'Missing'}, config_loader=lambda: {'host': '127.0.0.1', 'port': 4455, 'password': ''}, connect=lambda *a, **k: refused_sock)
-        self.assertFalse(res_refused['ok'])
-        self.assertIn('refusé', res_refused['message'])
 
-        self.assertFalse(obs_command.handle_request({'action': 'unknown', 'scene': 'Intro'}, config_loader=lambda: cfg)['ok'])
-        self.assertFalse(obs_command.handle_request({'action': 'set_scene', 'scene': 'bad\nscene'}, config_loader=lambda: cfg)['ok'])
-        self.assertFalse(obs_command.handle_request({'action': 'set_scene', 'scene': 'Intro'}, config_loader=lambda: None)['ok'])
+        def fake_connect(*a, **k):
+            connect_calls.append(a[0])
+            return persistent_sock
+
+        q = queue.Queue()
+        # First command requests the already-active scene (must NOT send SetCurrentProgramScene).
+        q.put({'action': 'set_scene', 'scene': 'Jeu'})
+        # Second command switches to Intro on the same persistent socket.
+        q.put({'action': 'set_scene', 'scene': 'Intro'})
+
+        cfg = {'host': '127.0.0.1', 'port': 4455, 'password': '', 'auto_reconnect': True, 'reconnect_attempts': 5}
+        # Changing only reconnect options must NOT break the active socket.
+        cfg_updated = dict(cfg, auto_reconnect=False, reconnect_attempts=2)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            obs_stream.session(
+                cfg,
+                connect=fake_connect,
+                sleep=lambda _: None,
+                max_polls=2,
+                config_loader=lambda: cfg_updated,
+                cmd_queue=q,
+                poll_interval=0.08,
+            )
+        self.assertEqual(len(connect_calls), 1)
+        set_reqs = [m['d'] for m in persistent_sock.sent if m.get('op') == 6 and m['d']['requestType'] == 'SetCurrentProgramScene']
+        self.assertEqual(len(set_reqs), 1)
+        self.assertEqual(set_reqs[0]['requestData'], {'sceneName': 'Intro'})
+        lines = [json.loads(line) for line in out.getvalue().splitlines()]
+        cmd_replies = [x for x in lines if x.get('type') == 'obs_command']
+        self.assertEqual(len(cmd_replies), 2)
+        self.assertTrue(all(r['ok'] for r in cmd_replies))
+        self.assertEqual(cmd_replies[1]['current_scene'], 'Intro')
+
+    def test_auto_reconnect_and_attempt_limit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'obs.json'
+            # 1) auto_reconnect = False -> stops immediately after first failure.
+            obs_config.save_config('127.0.0.1', 4455, '', auto_reconnect=False, reconnect_attempts=5, path=path)
+            attempts = []
+
+            def fail_connect(*a, **k):
+                attempts.append(1)
+                raise OSError('Connection refused')
+
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                obs_stream.run(connect=fail_connect, sleep=lambda _: None, config_path=path, cmd_queue=queue.Queue(), max_cycles=3, start_reader=False)
+            self.assertEqual(len(attempts), 1)
+            snaps = [json.loads(line) for line in out.getvalue().splitlines()]
+            self.assertEqual(snaps[0]['status'], 'disconnected')
+            self.assertTrue(snaps[0]['reconnect_exhausted'])
+
+            # 2) auto_reconnect = True, reconnect_attempts = 2 -> initial + 2 retries, then exhausted.
+            obs_config.save_config('127.0.0.1', 4455, '', auto_reconnect=True, reconnect_attempts=2, path=path)
+            attempts.clear()
+            out2 = io.StringIO()
+            with contextlib.redirect_stdout(out2):
+                obs_stream.run(connect=fail_connect, sleep=lambda _: None, config_path=path, cmd_queue=queue.Queue(), max_cycles=5, start_reader=False)
+            self.assertEqual(len(attempts), 3)
+            snaps2 = [json.loads(line) for line in out2.getvalue().splitlines()]
+            self.assertEqual([s['status'] for s in snaps2], ['reconnecting', 'reconnecting', 'disconnected'])
+            self.assertEqual(snaps2[0]['reconnect_attempt'], 1)
+            self.assertEqual(snaps2[1]['reconnect_attempt'], 2)
+            self.assertTrue(snaps2[2]['reconnect_exhausted'])
+            self.assertIn('2/2', snaps2[2]['message'])
 
     def test_widget_and_studio_wiring_static_guards(self):
         widget = (ROOT / 'widgets/StreamStatusWidget.qml').read_text(encoding='utf-8')
@@ -341,7 +437,10 @@ class ObsStreamTests(unittest.TestCase):
         self.assertNotIn('ComboBox {', inspector)
 
         collectors = (ROOT / 'core/DashboardCollectors.qml').read_text(encoding='utf-8')
-        self.assertIn('if (obs && obs.current_scene === sceneName)', collectors)
+        self.assertFalse((BACKEND / 'obs_command.py').exists())
+        self.assertIn('stdinEnabled: true', collectors)
+        self.assertIn('obsProc.write(', collectors)
+        self.assertIn('obs.current_scene === sceneName', collectors)
 
         host = (ROOT / 'widgets/WidgetHost.qml').read_text(encoding='utf-8')
         self.assertIn('host.kind==="stream_status"?streamStatusComp:', host)
@@ -360,6 +459,9 @@ class ObsStreamTests(unittest.TestCase):
         accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')
         self.assertIn('property var obsAccount: null', accounts)
         self.assertIn('echoMode: TextInput.Password', accounts)
+        self.assertIn('obsAutoReconnectSwitch', accounts)
+        self.assertIn('obsReconnectAttemptsField', accounts)
+        self.assertIn('obsReconnectButton', accounts)
         self.assertIn('panel.obsAccount.save(', accounts)
         self.assertIn('panel.obsAccount.testConnection()', accounts)
 

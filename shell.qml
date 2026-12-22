@@ -29,6 +29,7 @@ ShellRoot {
     property alias obsBusy: collectors.obsBusy
     property alias obsCommandError: collectors.obsCommandError
     function switchObsScene(sceneName) { return collectors.switchObsScene(sceneName) }
+    function reconnectObs() { return collectors.reconnectObs() }
     property alias cpuHistory: collectors.cpuHistory
     property date now: new Date()
     property string chatStatus: "Connexion au chat…"
@@ -69,13 +70,14 @@ ShellRoot {
     MediaService { id: media; enabledMedia: root.needsMedia }
     readonly property bool needsTwitch: requirements.needsTwitch
     readonly property bool needsObs: requirements.needsObs
+    readonly property bool obsActive: needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
     readonly property bool needsChat: requirements.needsChat
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
     DashboardCollectors {
         id: collectors
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
-        needsObs: root.needsObs
+        needsObs: root.obsActive
     }
     Process {
         id:chatProc; command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]
