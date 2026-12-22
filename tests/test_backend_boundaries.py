@@ -29,6 +29,8 @@ class BackendBoundaryTests(unittest.TestCase):
             'followed_channels': ('chat', 'collector', 'chat_icons', 'twitch_account'),
             'favorite_profiles': ('collector', 'chat', 'chat_auth'),
             'configure_twitch': ('collector', 'chat', 'chat_auth'),
+            'obs_config': ('collector', 'chat', 'chat_auth', 'twitch_account'),
+            'obs_stream': ('collector', 'chat', 'chat_auth', 'twitch_account'),
         }.items():
             with self.subTest(module=module), tempfile.TemporaryDirectory() as tmp:
                 code = ('import sys, importlib; sys.path.insert(0, sys.argv[1]); '
@@ -165,6 +167,9 @@ class BackendBoundaryTests(unittest.TestCase):
             ('twitch_account.py', ['status'], '', 0, {'type': 'account', 'configured': False, 'connected': False, 'has_token': False, 'login': '', 'user_id': '', 'read': False, 'write': False, 'follows': False, 'message': 'Application Twitch à configurer : python3 backend/configure_twitch.py'}),
             ('chat_send.py', [], '{}\n', 0, {'ok': False, 'message': 'Requête invalide.'}),
             ('favorite_profiles.py', [], '', 0, {'ok': True, 'profiles': {}}),
+            ('obs_config.py', ['invalid'], '', 2, {'type': 'error', 'message': 'Commande OBS invalide.'}),
+            ('obs_config.py', ['status'], '', 0, {'type': 'obs_config', 'configured': False, 'host': '127.0.0.1', 'port': 4455, 'has_password': False, 'message': 'OBS WebSocket non configuré (par défaut 127.0.0.1:4455).'}),
+            ('obs_stream.py', ['invalid'], '', 1, None),
         ]
         for script, args, stdin, rc, expected in cases:
             with self.subTest(script=script, args=args), tempfile.TemporaryDirectory() as tmp:

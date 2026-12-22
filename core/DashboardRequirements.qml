@@ -23,5 +23,6 @@ QtObject {
     }
     readonly property bool needsMedia: needs(["media_previous", "media_play", "media_next", "media_controls", "media_info"])
     readonly property bool needsTwitch: needs(["twitch", "viewers", "peak", "average", "duration", "streamtitle"])
+    readonly property bool needsObs: needs(["stream_status"])
     readonly property bool needsChat: needs(["twitch", "chat", "favorites"])
 }

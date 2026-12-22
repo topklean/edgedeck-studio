@@ -23,3 +23,8 @@ CLI et JSON-lines stables ; workers non importés comme services ; verrous et se
 0.6.9 : organize() sous le verrou transact existant, création/renommage/suppression/réorganisation, déplacements et suppressions multiples, ajout local sans changement du canal de lecture. La projection détaillée est opt-in côté Python et utilisée par native_favorites, y compris import. Schéma 1 et API legacy conservés.
 
 Lot 2 (conception uniquement) : [frontière des services et du backend](../docs/contracts/modular-boundaries.md). CLI, propriétés des workers, verrous, transport et secrets restent inchangés ; aucune nouvelle couche RPC ou collecte.
+
+## Extension OBS WebSocket v5 (0.6.9, `feature/widget-obs-stream-status`)
+
+- `obs_config.py` : gestion de la configuration privée `~/.config/edge-deck/obs.json` (`chmod 600`, écriture atomique, mot de passe optionnel jamais réexposé en clair) et CLI Studio (`status`, `save`, `clear`, `test`).
+- `obs_stream.py` : collecteur JSON-lines OBS WebSocket v5 (handshake op 0/1/2 + SHA-256, `GetStreamStatus` et `GetStats` toutes les 2 s, calcul du débit kbps par delta `outputBytes`, FPS et état `live`/`reconnecting`/`idle`/`disconnected`/`auth_error`/`unconfigured`). Démarré uniquement lorsque `needsObs` est vrai (`stream_status` présent sur le dashboard). Tests unitaires offline dans `tests/test_obs_stream.py`.

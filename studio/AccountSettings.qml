@@ -7,9 +7,22 @@ Item {
     id: panel
     readonly property var editorColors: StudioPalette.forItem(panel)
     required property var account
+    property var obsAccount: null
     property bool active: false
     property string category: "Twitch"
-    onActiveChanged: if (active && account) account.refresh()
+    function syncObsFields() {
+        if (!obsAccount || !obsAccount.info) return
+        if (!obsHostField.activeFocus) obsHostField.text = obsAccount.info.host || "127.0.0.1"
+        if (!obsPortField.activeFocus) obsPortField.text = String(obsAccount.info.port || 4455)
+    }
+    onActiveChanged: {
+        if (active && account) account.refresh()
+        if (active && obsAccount) obsAccount.refresh()
+    }
+    Connections {
+        target: panel.obsAccount
+        function onInfoChanged() { panel.syncObsFields() }
+    }
     component Note: Text {
         Layout.fillWidth: true; color: panel.editorColors.muted; font.pixelSize: 13
         wrapMode: Text.WordWrap; textFormat: Text.PlainText
@@ -53,7 +66,7 @@ Item {
             ColumnLayout {
                 width: accountScroll.availableWidth; spacing: 12
                 Heading { text: panel.category; font.pixelSize: 24 }
-                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : "Cette intégration sera disponible dans une prochaine version." }
+                Note { text: panel.category === "Twitch" ? "Identité utilisée pour le chat et l’import manuel des chaînes suivies." : panel.category === "OBS Studio" ? "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour le widget État du stream (débit, connexion, FPS)." : "Cette intégration sera disponible dans une prochaine version." }
                 Rectangle {
                     visible: panel.category === "Twitch"; Layout.fillWidth: true; implicitHeight: accountContent.implicitHeight + 32
                     radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
@@ -111,11 +124,124 @@ Item {
                     }
                 }
                 Rectangle {
-                    visible: panel.category !== "Twitch"; Layout.fillWidth: true; implicitHeight: 116; radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                    visible: panel.category === "OBS Studio"; Layout.fillWidth: true; implicitHeight: obsContent.implicitHeight + 32
+                    radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
+                    ColumnLayout {
+                        id: obsContent
+                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
+                        spacing: 12
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 12
+                            Rectangle {
+                                width: 48; height: 48; radius: 24; color: panel.editorColors.surface; border.color: panel.editorColors.border; border.width: 1
+                                Text { anchors.centerIn: parent; text: "OBS"; font.pixelSize: 14; font.bold: true; color: panel.editorColors.accent }
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 3
+                                Heading { text: panel.obsAccount && panel.obsAccount.info.configured ? "OBS WebSocket configuré" : "OBS WebSocket non configuré" }
+                                Note { text: panel.obsAccount ? panel.obsAccount.info.message : "Service OBS indisponible." }
+                            }
+                            StudioButton { text: "Actualiser"; enabled: !!panel.obsAccount && !panel.obsAccount.busy; onClicked: panel.obsAccount.refresh() }
+                        }
+                        Rule {}
+                        Note { text: "Dans OBS Studio : Outils → Paramètres du serveur WebSocket → Activer le serveur WebSocket. Le mot de passe est enregistré localement en mode 600 (obs.json), jamais dans dashboard.json." }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 10
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                StudioFieldLabel { theme: panel.editorColors; text: "Adresse hôte" }
+                                TextField {
+                                    id: obsHostField
+                                    objectName: "obsHostField"
+                                    Layout.fillWidth: true; Layout.preferredHeight: 38
+                                    text: panel.obsAccount && panel.obsAccount.info.host ? panel.obsAccount.info.host : "127.0.0.1"
+                                    placeholderText: "127.0.0.1"
+                                    selectByMouse: true
+                                    color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                                    selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
+                                    font.pixelSize: 14
+                                    background: StudioControlBackground { owner: obsHostField; ink: panel.editorColors; down: false; focused: obsHostField.activeFocus; radius: 4 }
+                                }
+                            }
+                            ColumnLayout {
+                                Layout.preferredWidth: 120; spacing: 4
+                                StudioFieldLabel { theme: panel.editorColors; text: "Port" }
+                                TextField {
+                                    id: obsPortField
+                                    objectName: "obsPortField"
+                                    Layout.fillWidth: true; Layout.preferredHeight: 38
+                                    text: panel.obsAccount && panel.obsAccount.info.port ? String(panel.obsAccount.info.port) : "4455"
+                                    placeholderText: "4455"
+                                    inputMethodHints: Qt.ImhDigitsOnly
+                                    selectByMouse: true
+                                    color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                                    selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
+                                    font.pixelSize: 14
+                                    background: StudioControlBackground { owner: obsPortField; ink: panel.editorColors; down: false; focused: obsPortField.activeFocus; radius: 4 }
+                                }
+                            }
+                        }
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 4
+                            StudioFieldLabel { theme: panel.editorColors; text: "Mot de passe WebSocket (optionnel)" }
+                            TextField {
+                                id: obsPasswordField
+                                objectName: "obsPasswordField"
+                                Layout.fillWidth: true; Layout.preferredHeight: 38
+                                echoMode: TextInput.Password
+                                placeholderText: panel.obsAccount && panel.obsAccount.info.has_password ? "Mot de passe enregistré — laisser vide pour conserver" : "Laisser vide si authentification désactivée"
+                                selectByMouse: true
+                                color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                                selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
+                                font.pixelSize: 14
+                                background: StudioControlBackground { owner: obsPasswordField; ink: panel.editorColors; down: false; focused: obsPasswordField.activeFocus; radius: 4 }
+                            }
+                        }
+                        RowLayout {
+                            Layout.fillWidth: true; spacing: 8
+                            StudioButton {
+                                objectName: "obsSaveButton"
+                                text: "Enregistrer"
+                                highlighted: true
+                                enabled: !!panel.obsAccount && !panel.obsAccount.busy
+                                onClicked: {
+                                    const keep = panel.obsAccount.info.has_password === true && obsPasswordField.text.length === 0
+                                    panel.obsAccount.save(obsHostField.text, obsPortField.text, obsPasswordField.text, keep)
+                                    obsPasswordField.text = ""
+                                }
+                            }
+                            StudioButton {
+                                objectName: "obsTestButton"
+                                text: "Tester la connexion"
+                                enabled: !!panel.obsAccount && panel.obsAccount.info.configured && !panel.obsAccount.busy
+                                onClicked: panel.obsAccount.testConnection()
+                            }
+                            StudioButton {
+                                objectName: "obsClearButton"
+                                text: "Effacer"
+                                enabled: !!panel.obsAccount && panel.obsAccount.info.configured && !panel.obsAccount.busy
+                                onClicked: {
+                                    obsPasswordField.text = ""
+                                    panel.obsAccount.clear()
+                                }
+                            }
+                        }
+                        Note { visible: !!panel.obsAccount && panel.obsAccount.feedback !== ""; text: panel.obsAccount ? panel.obsAccount.feedback : "" }
+                        Text {
+                            visible: !!panel.obsAccount && panel.obsAccount.testMessage !== ""
+                            Layout.fillWidth: true
+                            text: panel.obsAccount ? panel.obsAccount.testMessage : ""
+                            color: panel.obsAccount && panel.obsAccount.testOk ? panel.editorColors.accentText : panel.editorColors.muted
+                            font.pixelSize: 13; wrapMode: Text.WordWrap; textFormat: Text.PlainText
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: panel.category !== "Twitch" && panel.category !== "OBS Studio"; Layout.fillWidth: true; implicitHeight: 116; radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
                     ColumnLayout {
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
                         Heading { text: "À venir"; font.pixelSize: 17 }
-                        Note { text: panel.category === "OBS Studio" ? "Connexion OBS WebSocket : scènes, sources et contrôle du streaming." : panel.category === "YouTube" ? "Connexion de compte et chat YouTube." : "Cet espace accueillera de nouvelles intégrations." }
+                        Note { text: panel.category === "YouTube" ? "Connexion de compte et chat YouTube." : "Cet espace accueillera de nouvelles intégrations." }
                     }
                 }
                 Item { Layout.fillHeight: true }

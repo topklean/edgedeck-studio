@@ -6,6 +6,16 @@
 - VERSION 0.6.9. Lots 0–16 et complément Devices PR #19 clos ; lot 17 reporté, aucune livraison 0.7.0. Voir [fiche de reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md), [index](PROJECT_CONTEXT.md), [historique intégral](docs/history/modularisation-0.6.9/README.md).
 - Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Aucune dérogation active ; gate préalable compatible 0 avant refactoring QML sauf accord explicite applicable.
 
+## Widget « État du stream » OBS WebSocket v5 — clôture (2026-12-22)
+
+- Branche dédiée `feature/widget-obs-stream-status` (base `main` `ac55edd`, candidat applicatif `9a0a107`, VERSION `0.6.9` conservée), clôturée et fusionnée dans `main` sur accord du mainteneur (« ok next »). Dérogation locale au gate préalable `0` expirée à la fusion.
+- Périmètre livré :
+  - `backend/obs_config.py` et `backend/obs_stream.py` : configuration privée `obs.json` (`chmod 600`, mot de passe optionnel jamais exposé en clair ni persisté dans `dashboard.json`) et collecteur OBS WebSocket v5 (`GetStreamStatus` + `GetStats`, débit réel en `kbps` par delta `outputBytes`, `activeFps`, état `live`/`reconnecting`/`idle`/`disconnected`/`auth_error`/`unconfigured`, test ponctuel `probe_once`).
+  - `core/ObsAccount.qml`, `core/DashboardRequirements.qml`, `core/DashboardCollectors.qml`, `shell.qml` : activation paresseuse du collecteur OBS (`needsObs` uniquement si `stream_status` présent) et gestionnaire de configuration Studio.
+  - `core/LayoutCatalog.js`, `widgets/StreamStatusWidget.qml`, `widgets/WidgetHost.qml`, `studio/StudioCanvasCatalog.qml`, `studio/AccountSettings.qml`, `studio/StudioWindow.qml` : widget `stream_status` (« État du stream », catégorie `Streaming`, `20×7`, min `10×4`, aperçu Studio 100 % passif) affichant état `Connecté`/`Reconnexion`/`Déconnecté`, `Débit (kbps)` et `FPS`, et panneau de connexion dans `Studio → Comptes → OBS Studio`.
+  - Tests ajoutés/actualisés : `tests/test_obs_stream.py`, `tests/test_shell_contracts.py`, `tests/test_backend_boundaries.py`, `tests/test_layout.js`, `tests/test_dashboard_requirements.js`, `tests/test_dashboard_collectors.js`, `tests/qml/tst_DashboardRequirements.qml`, `tests/test_chat_ui.py`, `tests/test_plugin_registry.py`, `tests/test_monitor_options.js`.
+- Validation isolée : 209/209 Python PASS, Bash PASS, AST/JSON/149 SVG PASS ; `./scripts/test.sh` SKIP (77, `node` absent) ; aucun journal JS/Qt individuel communiqué. Retour arrière : `git revert -m 1` du commit de fusion dans `main`, sans migration.
+
 ## Catalogue Studio — séparation catégories Twitch et Streaming, clôture (2026-12-22)
 
 - Branche dédiée `feature/catalog-streaming-category` (base `main` `cec862b`, candidat `9243919`, VERSION `0.6.9` conservée), clôturée et fusionnée dans `main` sur accord explicite du mainteneur.

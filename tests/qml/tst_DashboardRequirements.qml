@@ -27,17 +27,21 @@ TestCase {
         compare(flags.needsSystem, true)
         compare(flags.needsChat, true)
         compare(flags.needsTwitch, false)
+        compare(flags.needsObs, false)
         fixture.kinds[0] = "media_info"
         fixture.kinds[1] = "twitch"
+        fixture.kinds.push("stream_status")
         fixture.revision++
         compare(flags.needsMedia, true)
         compare(flags.needsSystem, false)
         compare(flags.needsTwitch, true)
+        compare(flags.needsObs, true)
         compare(changed.count, 2)
         fixture.kinds.length = 0
         fixture.revision++
         compare(flags.needsChat, false)
         compare(flags.needsTwitch, false)
+        compare(flags.needsObs, false)
         compare(flags.needsMedia, false)
     }
 }

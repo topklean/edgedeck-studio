@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""OBS WebSocket v5 stream status collector (bitrate, connection state, FPS). JSON lines."""
+import base64
+import hashlib
+import ipaddress
+import json
+import math
+import sys
+import time
+
+from backend_protocol import emit
+from obs_config import CONFIG, load_config
+
+POLL_INTERVAL = 2.0
+RPC_VERSION = 1
+
+
+class ObsAuthError(Exception):
+    pass
+
+
+class ObsProtocolError(Exception):
+    pass
+
+
+def obs_ws_url(host, port):
+    try:
+        ipaddress.IPv6Address(host)
+        return f'ws://[{host}]:{int(port)}'
+    except ValueError:
+        return f'ws://{host}:{int(port)}'
+
+
+def compute_auth(password, salt, challenge):
+    secret_hash = hashlib.sha256((password + salt).encode('utf-8')).digest()
+    secret = base64.b64encode(secret_hash).decode('ascii')
+    auth_hash = hashlib.sha256((secret + challenge).encode('utf-8')).digest()
+    return base64.b64encode(auth_hash).decode('ascii')
+
+
+def _recv_json(sock, timeout=5):
+    raw = sock.recv(timeout=timeout)
+    data = json.loads(raw)
+    if not isinstance(data, dict) or 'op' not in data:
+        raise ObsProtocolError('Trame OBS WebSocket invalide.')
+    return data
+
+
+def _send_json(sock, payload):
+    sock.send(json.dumps(payload))
+
+
+def handshake(sock, password=''):
+    hello = _recv_json(sock, timeout=5)
+    if hello.get('op') != 0 or not isinstance(hello.get('d'), dict):
+        raise ObsProtocolError('Hello OBS WebSocket manquant.')
+    hello_data = hello['d']
+    auth_info = hello_data.get('authentication')
+    identify_data = {
+        'rpcVersion': RPC_VERSION,
+        'eventSubscriptions': 0,
+    }
+    if isinstance(auth_info, dict):
+        challenge = auth_info.get('challenge')
+        salt = auth_info.get('salt')
+        if not isinstance(challenge, str) or not isinstance(salt, str):
+            raise ObsProtocolError('Défi d’authentification OBS invalide.')
+        if not password:
+            raise ObsAuthError('Mot de passe OBS WebSocket requis.')
+        identify_data['authentication'] = compute_auth(password, salt, challenge)
+    _send_json(sock, {'op': 1, 'd': identify_data})
+    reply = _recv_json(sock, timeout=5)
+    if reply.get('op') != 2:
+        raise ObsAuthError('Authentification OBS WebSocket refusée.')
+    return hello_data
+
+
+def rpc_request(sock, request_type, request_id):
+    _send_json(sock, {
+        'op': 6,
+        'd': {'requestType': request_type, 'requestId': request_id},
+    })
+    deadline = time.monotonic() + 5.0
+    while True:
+        remaining = max(0.1, deadline - time.monotonic())
+        msg = _recv_json(sock, timeout=remaining)
+        if msg.get('op') == 7 and isinstance(msg.get('d'), dict):
+            d = msg['d']
+            if d.get('requestId') == request_id:
+                status = d.get('requestStatus') or {}
+                if status.get('result') is not True:
+                    raise ObsProtocolError(f'Requête OBS {request_type} refusée.')
+                return d.get('responseData') or {}
+        if time.monotonic() >= deadline:
+            raise ObsProtocolError(f'Délai dépassé sur {request_type}.')
+
+
+def _finite_number(value, low=0.0):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    if not math.isfinite(value) or value < low:
+        return None
+    return value
+
+
+def _nonneg_int(value):
+    num = _finite_number(value, 0.0)
+    return int(num) if num is not None else None
+
+
+class BitrateTracker:
+    """Computes live stream bitrate (kbps) from consecutive OBS outputBytes readings."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.prev_bytes = None
+        self.prev_duration_ms = None
+        self.prev_monotonic = None
+
+    def update(self, active, output_bytes, duration_ms, now=None):
+        if not active:
+            self.reset()
+            return None
+        cur_bytes = _nonneg_int(output_bytes)
+        cur_dur = _nonneg_int(duration_ms)
+        cur_t = time.monotonic() if now is None else float(now)
+        if cur_bytes is None:
+            return None
+        bitrate = None
+        if self.prev_bytes is not None and cur_bytes >= self.prev_bytes:
+            dt = None
+            if cur_dur is not None and self.prev_duration_ms is not None and cur_dur > self.prev_duration_ms:
+                dt = (cur_dur - self.prev_duration_ms) / 1000.0
+            elif self.prev_monotonic is not None and cur_t > self.prev_monotonic:
+                dt = cur_t - self.prev_monotonic
+            if dt is not None and dt > 0:
+                bitrate = round(((cur_bytes - self.prev_bytes) * 8.0) / dt / 1000.0)
+        elif cur_dur is not None and cur_dur > 0 and cur_bytes > 0:
+            # First sample of an already-running stream: average bitrate until next tick.
+            bitrate = round((cur_bytes * 8.0) / (cur_dur / 1000.0) / 1000.0)
+        self.prev_bytes = cur_bytes
+        self.prev_duration_ms = cur_dur
+        self.prev_monotonic = cur_t
+        return bitrate
+
+
+def build_snapshot(stream_data, stats_data, tracker, now=None):
+    active = bool(stream_data.get('outputActive'))
+    reconnecting = bool(stream_data.get('outputReconnecting'))
+    duration_ms = _nonneg_int(stream_data.get('outputDuration')) if active else None
+    bitrate_kbps = tracker.update(
+        active,
+        stream_data.get('outputBytes'),
+        stream_data.get('outputDuration'),
+        now=now,
+    )
+    fps_raw = _finite_number(stats_data.get('activeFps'), 0.0)
+    fps = round(fps_raw, 1) if fps_raw is not None else None
+    dropped = _nonneg_int(stream_data.get('outputSkippedFrames'))
+    total = _nonneg_int(stream_data.get('outputTotalFrames'))
+    if active and reconnecting:
+        state = 'reconnecting'
+        message = 'Reconnexion du stream…'
+    elif active:
+        state = 'live'
+        message = 'OBS Studio · En direct'
+    else:
+        state = 'idle'
+        message = 'OBS connecté · Stream hors ligne'
+    return {
+        'status': state,
+        'obs_connected': True,
+        'streaming': active,
+        'reconnecting': reconnecting,
+        'bitrate_kbps': bitrate_kbps,
+        'fps': fps,
+        'dropped_frames': dropped if active else None,
+        'total_frames': total if active else None,
+        'duration_ms': duration_ms,
+        'message': message,
+    }
+
+
+def disconnected_snapshot(status, message):
+    return {
+        'status': status,
+        'obs_connected': False,
+        'streaming': False,
+        'reconnecting': False,
+        'bitrate_kbps': None,
+        'fps': None,
+        'dropped_frames': None,
+        'total_frames': None,
+        'duration_ms': None,
+        'message': message,
+    }
+
+
+def _is_auth_close(exc):
+    code = getattr(exc, 'code', None)
+    if code == 4009:
+        return True
+    rcvd = getattr(exc, 'rcvd', None)
+    return getattr(rcvd, 'code', None) == 4009
+
+
+def probe_once(cfg, connect=None):
+    if connect is None:
+        try:
+            from websockets.sync.client import connect as ws_connect
+        except ImportError:
+            return {'type': 'obs_test', 'ok': False, 'message': 'Dépendance manquante : python-websockets.'}
+        connect = ws_connect
+    url = obs_ws_url(cfg['host'], cfg['port'])
+    sock = None
+    try:
+        sock = connect(url, open_timeout=4, close_timeout=2, max_size=2**20)
+        handshake(sock, cfg.get('password', ''))
+        version = rpc_request(sock, 'GetVersion', 'test-ver')
+        stream = rpc_request(sock, 'GetStreamStatus', 'test-stream')
+        obs_ver = version.get('obsVersion') or ''
+        live_txt = 'stream en direct' if stream.get('outputActive') else 'stream hors ligne'
+        detail = f'OBS {obs_ver} · {live_txt}' if obs_ver else f'OBS connecté · {live_txt}'
+        return {'type': 'obs_test', 'ok': True, 'message': detail}
+    except ObsAuthError as exc:
+        return {'type': 'obs_test', 'ok': False, 'message': str(exc)}
+    except Exception as exc:
+        if _is_auth_close(exc):
+            return {'type': 'obs_test', 'ok': False, 'message': 'Mot de passe OBS WebSocket refusé.'}
+        return {'type': 'obs_test', 'ok': False, 'message': f"Impossible de joindre OBS sur {cfg['host']}:{cfg['port']}."}
+    finally:
+        if sock is not None:
+            try:
+                sock.close()
+            except Exception:
+                pass
+
+
+def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None):
+    url = obs_ws_url(cfg['host'], cfg['port'])
+    sock = connect(url, open_timeout=4, close_timeout=2, max_size=2**20)
+    tracker = BitrateTracker()
+    seq = 0
+    try:
+        handshake(sock, cfg.get('password', ''))
+        polls = 0
+        while max_polls is None or polls < max_polls:
+            if config_loader is not None and polls > 0:
+                if config_loader() != cfg:
+                    break
+            seq += 1
+            stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
+            stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
+            emit(build_snapshot(stream_data, stats_data, tracker))
+            polls += 1
+            if max_polls is None or polls < max_polls:
+                sleep(POLL_INTERVAL)
+    finally:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
+
+def run(connect=None, sleep=time.sleep, config_path=None):
+    if connect is None:
+        try:
+            from websockets.sync.client import connect as ws_connect
+        except ImportError:
+            emit(disconnected_snapshot('missing_dependency', 'Dépendance manquante : python-websockets.'))
+            return
+        connect = ws_connect
+
+    def _load():
+        return load_config(config_path)
+
+    delay = 2
+    while True:
+        try:
+            cfg = _load()
+            if cfg is None:
+                emit(disconnected_snapshot('unconfigured', 'Configurer dans Studio → Comptes → OBS Studio.'))
+                sleep(5)
+                delay = 2
+                continue
+            session(cfg, connect, sleep=sleep, config_loader=_load)
+            delay = 2
+        except PermissionError:
+            emit(disconnected_snapshot('error', 'obs.json doit être privé (chmod 600).'))
+            sleep(10)
+            delay = 2
+        except ObsAuthError as exc:
+            emit(disconnected_snapshot('auth_error', str(exc)))
+            sleep(10)
+            delay = 2
+        except ValueError:
+            emit(disconnected_snapshot('error', 'Configuration OBS invalide.'))
+            sleep(10)
+            delay = 2
+        except Exception as exc:
+            if _is_auth_close(exc):
+                emit(disconnected_snapshot('auth_error', 'Mot de passe OBS WebSocket refusé.'))
+                sleep(10)
+                delay = 2
+            else:
+                emit(disconnected_snapshot('disconnected', 'OBS Studio hors ligne ou WebSocket désactivé.'))
+                sleep(delay)
+                delay = min(10, delay * 2)
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 1:
+        sys.exit('Usage: obs_stream.py')
+    try:
+        run()
+    except (BrokenPipeError, KeyboardInterrupt):
+        pass

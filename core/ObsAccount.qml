@@ -1,0 +1,84 @@
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+Item {
+    id: obsAccount
+    visible: false
+    property var info: ({configured:false, host:"127.0.0.1", port:4455, has_password:false, message:"Vérification OBS WebSocket…"})
+    property string operation: ""
+    property bool gotResult: false
+    property string feedback: ""
+    property bool testOk: false
+    property string testMessage: ""
+    property var pendingPayload: null
+    readonly property bool busy: operation !== ""
+
+    function start(mode, payload) {
+        if (busy) return
+        if (mode !== "status" && mode !== "save" && mode !== "clear" && mode !== "test") return
+        operation = mode
+        gotResult = false
+        pendingPayload = mode === "save" ? (payload || {}) : null
+        if (mode !== "status") feedback = ""
+        if (mode === "test") { testOk = false; testMessage = "Test de connexion OBS WebSocket…" }
+        worker.stdinEnabled = (mode === "save")
+        worker.command = ["python3", "-u", Quickshell.shellDir + "/backend/obs_config.py", mode]
+        worker.running = true
+    }
+
+    function refresh() { if (!busy) start("status") }
+
+    function save(host, port, password, keepPassword) {
+        start("save", {
+            host: String(host || ""),
+            port: String(port || ""),
+            password: String(password || ""),
+            keep_password: keepPassword === true
+        })
+    }
+
+    function clear() { start("clear") }
+    function testConnection() { start("test") }
+
+    function receive(data) {
+        if (!data || typeof data !== "object") return
+        if (data.type === "obs_config" && typeof data.configured === "boolean") {
+            info = data
+            gotResult = true
+            if (operation === "save") feedback = "Configuration OBS enregistrée (chmod 600)."
+            else if (operation === "clear") feedback = data.message || "Configuration OBS effacée."
+        } else if (data.type === "obs_test" && typeof data.ok === "boolean" && typeof data.message === "string") {
+            testOk = data.ok
+            testMessage = data.message
+            gotResult = true
+        } else if (data.type === "error" && typeof data.message === "string") {
+            feedback = data.message
+            gotResult = true
+        }
+    }
+
+    function finish() {
+        const was = operation
+        operation = ""
+        pendingPayload = null
+        if (!gotResult) {
+            if (was === "test") { testOk = false; testMessage = "Test OBS non confirmé." }
+            else if (was !== "status") feedback = "Opération OBS non confirmée."
+        }
+    }
+
+    Process {
+        id: worker
+        onStarted: {
+            if (obsAccount.operation === "save" && obsAccount.pendingPayload) {
+                write(JSON.stringify(obsAccount.pendingPayload) + "\n")
+                obsAccount.pendingPayload = null
+            }
+        }
+        stdout: SplitParser { onRead: line => { try { obsAccount.receive(JSON.parse(line)) } catch (e) {} } }
+        onExited: (code, status) => Qt.callLater(obsAccount.finish)
+    }
+
+    Component.onCompleted: refresh()
+}

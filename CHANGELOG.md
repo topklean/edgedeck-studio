@@ -1,5 +1,10 @@
 # Changelog — EdgeDeck Studio
 
+## Widget « État du stream » OBS WebSocket v5 (2026-12-22)
+
+- Ajout du widget natif `stream_status` (« État du stream », catégorie `Streaming`) alimenté par OBS WebSocket v5 local (`backend/obs_config.py`, `backend/obs_stream.py`, `core/ObsAccount.qml`, `widgets/StreamStatusWidget.qml`) : état Connecté/Reconnexion/Déconnecté, débit réel (kbps) et FPS, aperçu Studio passif, collecteur activé uniquement si le widget est placé.
+- Activation de l'onglet `Studio → Comptes → OBS Studio` pour la configuration locale (`obs.json` en mode `600`, mot de passe masqué optionnel, test de connexion explicite). Clôture sur accord du mainteneur ; VERSION 0.6.9 conservée.
+
 ## Catalogue Studio — séparation Twitch / Streaming (2026-12-22)
 
 - Séparation des catégories du catalogue Studio : les 7 widgets liés au streaming de sa chaîne (`twitch`, `chat`, `viewers`, `peak`, `average`, `duration`, `streamtitle`) sont déplacés dans `Streaming` ; `favorites` (`Twitch`) et `twitch_favorites` (`Favoris Twitch · liste`) restent dans `Twitch`. Aucun changement de `kind`, schéma 1 ou QML. Clôture sur accord du mainteneur ; VERSION 0.6.9 conservée.
