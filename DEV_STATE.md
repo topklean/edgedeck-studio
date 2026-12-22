@@ -4,22 +4,20 @@
 
 - Dépôt exclusif `topklean/edgedeck-studio`. Référence `main` après fusion PR #19 : `30b926fa186cdac8ce6c86c6b5d334e1280fc5ea2e5d6dfe3dd99c06795fc22b` (candidat applicatif Devices `4e436fedc8c5`). Référence antérieure figée après PR #17 : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0` (`v0.6.9-modularisation.1`, tag conservé intact).
 - VERSION 0.6.9. Lots 0–16 et complément Devices PR #19 clos ; lot 17 reporté, aucune livraison 0.7.0. Voir [fiche de reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md), [index](PROJECT_CONTEXT.md), [historique intégral](docs/history/modularisation-0.6.9/README.md).
-- Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Dérogation active limitée à la branche `feature/widget-twitch` : accord explicite du mainteneur (2026-12-22) pour modifications QML sur le widget natif Twitch (`favorites`) sans gate préalable `0` local (Qt6/Node absents dans cet environnement).
+- Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Aucune dérogation active ; gate préalable compatible 0 avant refactoring QML sauf accord explicite applicable.
 
-## Widget Twitch (`favorites`) — renommage, chat agrandi permanent et saisie pleine largeur (2026-12-22)
+## Widget Twitch (`favorites`) — clôture sur accord du mainteneur (2026-12-22)
 
-- Branche dédiée `feature/widget-twitch` ouverte depuis `main` (`2639893`, VERSION `0.6.9` conservée), bascule explicite en **régime global** accordée par le mainteneur.
+- Branche dédiée `feature/widget-twitch` (base `main` `2639893`, candidat applicatif `71602e9` complétant `d7d9b09`, VERSION `0.6.9` conservée), bascule explicite en **régime global** et clôture/fusion dans `main` autorisées par le mainteneur (« très [bien] clotûre la PR »).
 - Modifications ciblées et réversibles (aucun changement de `kind`, schéma 1, store, services ou workers) :
   - `core/LayoutCatalog.js` et `docs/FUNCTIONALITIES.md` : libellé affiché de `kind: 'favorites'` renommé en `Twitch` (`kind: 'favorites'` conservé intact).
   - `pages/FavoritesPage.qml`, `modules/twitch/TwitchToolbar.qml`, `modules/twitch/TwitchPlayerView.qml`, `modules/twitch/TwitchChat.qml`, `design/Tokens.js` : suppression de la bascule d'immersion (`immersive`, `setImmersion`, `immersionButton`/`immersionControl`, `chatHeader`) ; état agrandi permanent (`radius: 0`, `border.width: 0`, `minChatWidth` borné à `180`, 5 commandes dans `Tokens.twitchToolbarLayout`).
   - `modules/twitch/TwitchChat.qml`, `modules/twitch/ChatComposerBar.qml` : `ChatComposer` déplacé en enfant direct de `chatPane` (`radius: 0`, trait de séparation supérieur 1 px seul et ligne basse « Réactions… » + compteur `/500` retirée dans `ChatComposerBar`), occupant toute la largeur du panneau chat bord à bord avec boutons clavier et envoyer conservés.
-  - Tests adaptés et régression ajoutée : `tests/test_chat_ui.py` (nouvelle régression Python), `tests/test_favorites_view.js`, `tests/test_favorites_toolbar.js`, `tests/test_module_architecture.js` ; `modules/twitch/MODULE_CONTEXT.md` et `docs/REPRISE.md` actualisés.
-- Contrôles exécutés en environnement isolé (Python 3.14.10, Bash, Git ; `node`, `qmllint`, `qmltestrunner`, `quickshell`, `sway` absents) :
-  - `python3 -m unittest discover -s tests -p 'test_chat_ui.py' -v` : **PASS** (6/6 OK).
-  - `./scripts/test-module.sh twitch`, `./scripts/test-module.sh core`, `./scripts/test-contracts` : **SKIP (77)** (Python PASS, JS SKIP `node` absent).
-  - `./scripts/test.sh` : **SKIP (77)** (201/201 Python PASS, Bash PASS, AST/JSON/149 SVG PASS ; JS SKIP `node` absent ; 5 `SyntaxWarning` Python 3.14 préexistants sur `plugins/devices/device_apply.py`).
-  - `./scripts/test-release.sh` : **SKIP (77)** (hors interface SKIP 77, lint/components/smoke SKIP).
-- Qualification restante sur poste cible : suites JS (`node`), `qmllint`, `qmltestrunner`, `./scripts/test-release.sh` et recette visuelle Twitch (`1280 × 360`, Studio, barre 5 commandes, chat agrandi sans cadre/en-tête, champ de saisie pleine largeur). Aucune fusion dans `main` sans accord ; retour arrière par suppression/revert de la branche sans migration.
+  - Tests adaptés et régression ajoutée : `tests/test_chat_ui.py` (régression Python), `tests/test_favorites_view.js`, `tests/test_favorites_toolbar.js`, `tests/test_module_architecture.js` ; `modules/twitch/MODULE_CONTEXT.md`, `CHANGELOG.md`, `docs/VALIDATION.txt` et `docs/REPRISE.md` actualisés.
+- Provenance et limites de validation :
+  - Mainteneur : validation visuelle sur machine cible (demande d'ajustement du pied de saisie intégrée dans `71602e9`) puis accord explicite de clôture ; aucun journal automatisé de la machine cible (`node`, `qmllint`, `qmltestrunner`, gate `0`) communiqué — aucun PASS JS/Qt/Quickshell individuel ni gate `0` déduit. La dérogation locale au gate préalable `0` expire à la fusion et ne s'applique pas aux lots suivants.
+  - Environnement isolé sur clôture documentaire (Python 3.14.10, Bash, Git ; `node`, Qt6, Quickshell, Sway absents) : `test_chat_ui.py` PASS (6/6), `./scripts/test.sh` SKIP (77 : 201/201 Python, Bash, AST/JSON/149 SVG PASS ; JS SKIP `node` absent ; 5 `SyntaxWarning` Python 3.14 préexistants sur `plugins/devices/device_apply.py`), `./scripts/test-release.sh` SKIP (77) ; fichiers non documentaires et `VERSION` (`0.6.9`) strictement identiques à `71602e9`.
+- Retour arrière : `git revert -m 1` du commit de fusion dans `main`, sans migration ni altération de `dashboard.json`. Aucune publication stable 0.7.0 ; branche distante `feature/widget-twitch` conservée intacte (aucune suppression distante sans accord).
 
 ## Acquis et limites
 
