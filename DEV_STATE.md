@@ -4,17 +4,17 @@
 
 - Dépôt exclusif `topklean/edgedeck-studio`. Référence `main` après fusion PR #19 : `30b926fa186cdac8ce6c86c6b5d334e1280fc5ea2e5d6dfe3dd99c06795fc22b` (candidat applicatif Devices `4e436fedc8c5`). Référence antérieure figée après PR #17 : `672ea6c0c3ae33408f71886330083bcad9bdf7e4aeb13c3e947c2a1923e670d0` (`v0.6.9-modularisation.1`, tag conservé intact).
 - VERSION 0.6.9. Lots 0–16 et complément Devices PR #19 clos ; lot 17 reporté, aucune livraison 0.7.0. Voir [fiche de reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md), [index](PROJECT_CONTEXT.md), [historique intégral](docs/history/modularisation-0.6.9/README.md).
-- Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Dérogation active limitée à la branche `feature/widget-obs-stream-status` : accord explicite du mainteneur (2026-12-22) pour créations/modifications QML (widget `stream_status` et panneau `Studio → Comptes → OBS Studio`) sans gate préalable `0` local (Qt6/Node absents dans cet environnement).
+- Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Aucune dérogation active ; gate préalable compatible 0 avant refactoring QML sauf accord explicite applicable.
 
-## Widget « État du stream » OBS WebSocket v5 (2026-12-22)
+## Widget « État du stream » OBS WebSocket v5 — clôture (2026-12-22)
 
-- Branche dédiée `feature/widget-obs-stream-status` depuis `main` (`ac55edd`, VERSION `0.6.9` conservée), régime global autorisé par le mainteneur.
-- Périmètre implémenté :
+- Branche dédiée `feature/widget-obs-stream-status` (base `main` `ac55edd`, candidat applicatif `9a0a107`, VERSION `0.6.9` conservée), clôturée et fusionnée dans `main` sur accord du mainteneur (« ok next »). Dérogation locale au gate préalable `0` expirée à la fusion.
+- Périmètre livré :
   - `backend/obs_config.py` et `backend/obs_stream.py` : configuration privée `obs.json` (`chmod 600`, mot de passe optionnel jamais exposé en clair ni persisté dans `dashboard.json`) et collecteur OBS WebSocket v5 (`GetStreamStatus` + `GetStats`, débit réel en `kbps` par delta `outputBytes`, `activeFps`, état `live`/`reconnecting`/`idle`/`disconnected`/`auth_error`/`unconfigured`, test ponctuel `probe_once`).
   - `core/ObsAccount.qml`, `core/DashboardRequirements.qml`, `core/DashboardCollectors.qml`, `shell.qml` : activation paresseuse du collecteur OBS (`needsObs` uniquement si `stream_status` présent) et gestionnaire de configuration Studio.
   - `core/LayoutCatalog.js`, `widgets/StreamStatusWidget.qml`, `widgets/WidgetHost.qml`, `studio/StudioCanvasCatalog.qml`, `studio/AccountSettings.qml`, `studio/StudioWindow.qml` : widget `stream_status` (« État du stream », catégorie `Streaming`, `20×7`, min `10×4`, aperçu Studio 100 % passif) affichant état `Connecté`/`Reconnexion`/`Déconnecté`, `Débit (kbps)` et `FPS`, et panneau de connexion dans `Studio → Comptes → OBS Studio`.
-  - Tests ajoutés/actualisés : `tests/test_obs_stream.py`, `tests/test_shell_contracts.py`, `tests/test_backend_boundaries.py`, `tests/test_layout.js`, `tests/test_dashboard_requirements.js`, `tests/test_dashboard_collectors.js`, `tests/qml/tst_DashboardRequirements.qml`, `tests/test_chat_ui.py`.
-- Validation isolée : `test_obs_stream.py`, `test_shell_contracts.py`, `test_backend_boundaries.py` PASS ; `./scripts/test.sh` et `./scripts/test-release.sh` SKIP (77 : Python, Bash, AST/JSON/149 SVG PASS ; JS/Qt6/Quickshell/Sway SKIP). Qualification Node/Qt6 et recette réelle OBS WebSocket v5 à exécuter sur poste cible avant toute fusion. Retour arrière : abandon/revert de la branche sans migration.
+  - Tests ajoutés/actualisés : `tests/test_obs_stream.py`, `tests/test_shell_contracts.py`, `tests/test_backend_boundaries.py`, `tests/test_layout.js`, `tests/test_dashboard_requirements.js`, `tests/test_dashboard_collectors.js`, `tests/qml/tst_DashboardRequirements.qml`, `tests/test_chat_ui.py`, `tests/test_plugin_registry.py`, `tests/test_monitor_options.js`.
+- Validation isolée : 209/209 Python PASS, Bash PASS, AST/JSON/149 SVG PASS ; `./scripts/test.sh` SKIP (77, `node` absent) ; aucun journal JS/Qt individuel communiqué. Retour arrière : `git revert -m 1` du commit de fusion dans `main`, sans migration.
 
 ## Catalogue Studio — séparation catégories Twitch et Streaming, clôture (2026-12-22)
 
