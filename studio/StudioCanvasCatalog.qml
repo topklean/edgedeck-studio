@@ -1,6 +1,8 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import QtQuick.Window
+import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
 import "../modules/audio/waveform" as Wave
@@ -146,10 +148,93 @@ ColumnLayout {
     StudioHeading { theme: canvasPanel.editorColors; text:"CATALOGUE DE WIDGETS" }
     RowLayout {
         Layout.fillWidth:true
-        TextField { id:filter; Layout.fillWidth:true; placeholderText:"Filtrer le catalogue…" }
+        TextField { id:filter; Layout.fillWidth:true; implicitHeight:36; font.pixelSize:14; placeholderText:"Filtrer le catalogue…" }
         ComboBox {
-            id:categoryFilter; Layout.preferredWidth:165
+            id:categoryFilter
+            objectName:"catalogCategoryFilter"
+            Layout.preferredWidth:195
+            implicitHeight:36
+            readonly property real menuZoom: Math.max(.75, Math.min(2, win && Number.isFinite(win.uiScale) ? win.uiScale : 1))
             model:["Tout"].concat(Array.from(new Set(win.store.catalog.map(c=>c.group))))
+            font.pixelSize:15
+            leftPadding:10; rightPadding:30
+            contentItem: Text {
+                text: categoryFilter.displayText; font: categoryFilter.font
+                color: categoryFilter.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                textFormat: Text.PlainText; elide: Text.ElideRight; verticalAlignment: Text.AlignVCenter
+            }
+            indicator: Item {
+                width: 14; height: 14
+                x: categoryFilter.width - width - 10; y: (categoryFilter.height - height) / 2
+                rotation: categoryFilter.popup.visible ? 180 : 0
+                Rectangle { x: 2; y: 6; width: 7; height: 1.5; radius: 1; rotation: 45; color: canvasPanel.editorColors.muted }
+                Rectangle { x: 6; y: 6; width: 7; height: 1.5; radius: 1; rotation: -45; color: canvasPanel.editorColors.muted }
+            }
+            background: StudioControlBackground {
+                owner: categoryFilter
+                ink: canvasPanel.editorColors
+                focused: categoryFilter.activeFocus || categoryFilter.popup.visible
+            }
+            delegate: ItemDelegate {
+                id: catOption
+                required property int index
+                required property string modelData
+                objectName: "catalogCategoryOption-" + index
+                width: Math.max(0, catMenu.availableWidth - catMenu.scrollWidth)
+                implicitHeight: catMenu.rowHeight
+                height: implicitHeight
+                padding: Math.round(10 * categoryFilter.menuZoom)
+                font.pixelSize: Math.round(categoryFilter.font.pixelSize * categoryFilter.menuZoom)
+                text: modelData
+                highlighted: categoryFilter.highlightedIndex === index
+                readonly property bool chosen: categoryFilter.currentIndex === index
+                contentItem: Item {
+                    Text {
+                        anchors { left: parent.left; right: catCheck.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                        text: catOption.text; font: catOption.font; font.bold: catOption.chosen; textFormat: Text.PlainText
+                        color: catOption.chosen || catOption.highlighted ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.text
+                        elide: Text.ElideRight
+                    }
+                    Text {
+                        id: catCheck
+                        anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                        text: catOption.chosen ? "✓" : ""
+                        font: catOption.font; color: canvasPanel.editorColors.accentText
+                    }
+                }
+                background: Rectangle {
+                    radius: 4
+                    color: catOption.chosen || catOption.highlighted ? canvasPanel.editorColors.selected : catOption.down ? canvasPanel.editorColors.bg : canvasPanel.editorColors.panel
+                }
+            }
+            popup: Popup {
+                id: catMenu
+                objectName: "catalogCategoryMenu"
+                popupType: Popup.Item
+                readonly property real rowHeight: Math.round(Tokens.studioAudioOptionHeight * categoryFilter.menuZoom)
+                readonly property real scrollWidth: Math.round(10 * categoryFilter.menuZoom)
+                readonly property var hostWindow: categoryFilter.Window.window
+                margins: 6
+                padding: 2
+                y: categoryFilter.height - 1
+                width: Math.max(0, Math.min(categoryFilter.width * categoryFilter.menuZoom, hostWindow ? hostWindow.width - 2 * margins : categoryFilter.width * categoryFilter.menuZoom))
+                height: Math.max(0, Math.min(rowHeight * Math.min(categoryFilter.count, 9) + 2 * padding,
+                                          hostWindow ? hostWindow.height - 2 * margins : rowHeight * 9 + 2 * padding))
+                contentItem: ListView {
+                    clip: true
+                    model: categoryFilter.delegateModel
+                    currentIndex: categoryFilter.highlightedIndex
+                    boundsBehavior: Flickable.StopAtBounds
+                    ScrollBar.vertical: ScrollBar {
+                        width: catMenu.scrollWidth
+                        policy: ScrollBar.AsNeeded
+                        minimumSize: .12
+                        contentItem: Rectangle { implicitWidth: catMenu.scrollWidth; radius: 3; color: canvasPanel.editorColors.muted }
+                        background: Rectangle { radius: 3; color: canvasPanel.editorColors.surface }
+                    }
+                }
+                background: Rectangle { radius: 6; color: canvasPanel.editorColors.panel; border.color: canvasPanel.editorColors.border }
+            }
         }
     }
     ScrollView {

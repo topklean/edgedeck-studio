@@ -455,6 +455,10 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('StreamStatusWidget {', studio_catalog)
         self.assertIn('ObsSceneWidget {', studio_catalog)
         self.assertIn('preview:true', studio_catalog)
+        self.assertIn('objectName:"catalogCategoryFilter"', studio_catalog)
+        self.assertIn('popupType: Popup.Item', studio_catalog)
+        self.assertIn('font.pixelSize:15', studio_catalog)
+        self.assertIn('canvasPanel.editorColors.selected', studio_catalog)
 
         accounts = (ROOT / 'studio/AccountSettings.qml').read_text(encoding='utf-8')
         self.assertIn('property var obsAccount: null', accounts)
