@@ -99,7 +99,7 @@ var catalog = [
  {kind:'system',name:'Monitoring complet',group:'Système',w:64,h:18,mw:40,mh:12},
  {kind:'audio',name:'Mixeur audio vertical',group:'Audio',w:28,h:18,mw:10,mh:8},
  {kind:'audio_waveform',name:'Waveform audio',group:'Audio',w:18,h:9,mw:6,mh:4},
- {kind:'favorites',name:'Twitch favoris · stream + chat',group:'Twitch',w:64,h:18,mw:44,mh:12,single:true},
+ {kind:'favorites',name:'Twitch',group:'Twitch',w:64,h:18,mw:44,mh:12,single:true},
  {kind:'twitch_favorites',name:'Favoris Twitch · liste',group:'Twitch',w:18,h:16,mw:10,mh:6},
  {kind:'twitch',name:'Twitch · statistiques + chat',group:'Twitch',w:64,h:18,mw:42,mh:12,single:true},
  {kind:'chat',name:'Chat de ma chaîne',group:'Twitch',w:20,h:18,mw:10,mh:7},

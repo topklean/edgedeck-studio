@@ -139,9 +139,9 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 
 | ID | Fonction | Accès / comportement | Repère / état |
 |---|---|---|---|
-| F09.01 | Lecteur HLS Qt Multimedia/Streamlink, sélection de chaîne favorite, stop, choix de qualité, volume/mute. | Widget historique « Twitch favoris · stream + chat » (`favorites`) | socle · S |
+| F09.01 | Lecteur HLS Qt Multimedia/Streamlink, sélection de chaîne favorite, stop, choix de qualité, volume/mute. | Widget historique « Twitch » (`favorites`) | socle · S |
 | F09.02 | Profils Stable / Low Latency / Ultra ; Low par défaut. Stable HLS direct, Low/Ultra relais Streamlink avec repli direct ; profil appliqué au prochain lancement. | Inspecteur Twitch | 0.2.2, 0.6.3.0 · S |
-| F09.03 | Zoom, pinch 2 doigts, pan borné au débordement sans zone vide, recentrage au changement de chaîne/zoom ; split vidéo/chat ajustable et chat masquable. | Zone vidéo et séparateur | 0.3.4–6 · S |
+| F09.03 | Zoom, pinch 2 doigts, pan borné au débordement sans zone vide, recentrage au changement de chaîne/zoom ; split vidéo/chat ajustable, chat toujours en mode agrandi sans en-tête/cadre et masquable. | Zone vidéo et séparateur | 0.3.4–6, 0.6.9 · S |
 | F09.04 | Barre unifiée mobile bornée, ancrable au-dessus du chat, responsive ; automasquage 1500 ms hors ancrage, suspendu pendant interactions ; premier tap ferme les menus. | Tap vidéo, poignée six points | 0.5.2–4 · S |
 | F09.05 | Visibilité, contour et opacité fond 0–100 % (90 défaut) par widget ; barre désactivée ne revient pas spontanément. | Inspecteur → Twitch View — Barre flottante | 0.5.6–7 · S |
 | F09.06 | Statistiques vidéo déplaçables dans la zone vidéo et tableau défilant ; durées de démarrage, profil, tampon, transport, informations vidéo et mesures disponibles ; attendre première image pour FPS reçues et taille rendue. | Commande statistiques de la barre ; fermer bouton/Échap | 0.6.2.4–0.6.3.3 · S |
@@ -158,7 +158,7 @@ Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS
 |---|---|---|---|
 | F10.01 | Chat EventSub avec emotes et badges officiels, réponses, liens HTTP/HTTPS/www, copie partielle ou entière ; 100 messages maximum. | Chat Twitch | 0.2.8, 0.2.17–19 · S |
 | F10.02 | Défilement vertical, suspension du suivi du bas et compteur de nouveaux messages, retour au direct explicite. | Chat | 0.2.19 · S |
-| F10.03 | Envoi interactif uniquement dans Twitch Favoris, limite 500 caractères ; pseudo vérifié, aucune relance automatique ni écho local. | Champ en pied de chat | 0.5.8 · S |
+| F10.03 | Envoi interactif uniquement dans le widget Twitch (`favorites`), limite 500 caractères ; bloc de saisie sur toute la largeur du panneau chat ; pseudo vérifié, aucune relance automatique ni écho local. | Champ en pied de chat | 0.5.8, 0.6.9 · S |
 | F10.04 | Appui long/clic droit pour répondre, réagir, copier ; réaction = réponse emoji/emote à confirmer, pas API de réaction native. | Menu de message | 0.5.8 · S |
 | F10.05 | Clavier AZERTY tactile non modal semi-transparent ancré au bas de la vidéo ; majuscules, chiffres, symboles, emoji/emotes et effacement Unicode sûr ; empreinte isolée des gestes vidéo. | Champ chat ; clavier physique également prévu | 0.5.17.2–4 · S |
 | F10.06 | Brouillon conservé en cas de refus, effacé au changement de chaîne/compte ; réponse obsolète ignorée ; aucune action implicite. | Automatique | 0.5.8–9 · S |
@@ -436,7 +436,7 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 
 | Type (kind) | Libellé | Unité | Style défaut | Taille / minimum |
 |---|---|---|---|---|
-| `favorites` | Twitch favoris · stream + chat | — | — | 64×18 / 44×12 (unique) |
+| `favorites` | Twitch | — | — | 64×18 / 44×12 (unique) |
 | `twitch_favorites` | Favoris Twitch · liste | — | — | 18×16 / 10×6 |
 | `twitch` | Twitch · statistiques + chat | — | — | 64×18 / 42×12 (unique) |
 | `chat` | Chat de ma chaîne | — | — | 20×18 / 10×7 |

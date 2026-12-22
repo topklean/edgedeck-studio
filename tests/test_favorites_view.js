@@ -34,15 +34,15 @@ c.profileStatusValid = true; c.channels = ['eve','alice']; c.updateFavoriteOrder
 c.channels = []; c.updateFavoriteOrder(); eq(Array.from(c.orderedChannels), []);
 c.channels = ['eve','bob']; c.profiles.bob = {live:false}; c.updateFavoriteOrder(); eq(Array.from(c.orderedChannels), ['eve','bob']);
 // Evaluate the actual split bindings for both visibility states and many sizes.
-const layout = vm.createContext({width:1280, splitRatio:0.68, immersive:false, chatVisible:true});
+const layout = vm.createContext({width:1280, splitRatio:0.68, chatVisible:true});
 for (const name of ['dividerWidth','splitSpace','minVideoWidth','minChatWidth','maxVideoWidth','splitVideoWidth','videoPaneWidth','chatPaneWidth']) {
     const match = source.match(new RegExp('readonly property real '+name+': ([\\s\\S]*?)(?=\\n    (?:readonly property|function|property))'));
     ok(match, name);
     Object.defineProperty(layout, name, {get:()=>vm.runInContext(match[1],layout)});
 }
 vm.runInContext(extract('resizeSplit'),layout);
-for (const width of [0,20,100,240,600,1280,2560]) for (const immersive of [false,true]) for (const ratio of [0,0.2,0.68,0.95,1]) {
-    Object.assign(layout,{width,immersive,splitRatio:ratio,chatVisible:true});
+for (const width of [0,20,100,240,600,1280,2560]) for (const ratio of [0,0.2,0.68,0.95,1]) {
+    Object.assign(layout,{width,splitRatio:ratio,chatVisible:true});
     const w=layout.videoPaneWidth, chat=layout.chatPaneWidth;
     ok(w>=0 && chat>=0); ok(Math.abs(w+chat+layout.dividerWidth-width)<1e-8);
     layout.chatVisible=false; eq(layout.videoPaneWidth,width); eq(layout.chatPaneWidth,chat);
@@ -50,7 +50,8 @@ for (const width of [0,20,100,240,600,1280,2560]) for (const immersive of [false
     layout.chatVisible=true; eq(layout.videoPaneWidth,w); eq(layout.chatPaneWidth,chat);
 }
 // A custom split survives repeated toggles, including zoomed geometry changes.
-Object.assign(layout,{width:1280,immersive:false,splitRatio:0.68,chatVisible:true});
+Object.assign(layout,{width:1280,splitRatio:0.68,chatVisible:true});
+eq(layout.minChatWidth, 180);
 layout.resizeSplit(620); eq(layout.videoPaneWidth,620);
 const ratio = layout.splitRatio;
 const pan = vm.createContext({});
@@ -75,13 +76,13 @@ const actions = [];
 const ui = vm.createContext({chatVisible:true, toolbarDetailsOpen:true, favoritesOpen:true, login:{focus:true},
     qualityBox:{popup:{close:()=>actions.push('popup')}}, playerPane:{pinchSession:true},
     videoPan:{finishGesture:canceled=>actions.push(canceled)}, splitRatio:0.68, pinchFactor:2,
-    selected:'bob', immersive:true, wantPlayback:true});
+    selected:'bob', wantPlayback:true});
 vm.runInContext(extract('closeToolbarDetails') + '\n' + extract('setChatVisible'),ui);
 ui.setChatVisible(false); eq(ui.chatVisible,false); eq(ui.favoritesOpen,false); eq(ui.login.focus,false); eq(ui.toolbarDetailsOpen,false);
 eq(ui.playerPane.pinchSession,false); eq(actions,['popup',true]);
 ui.setChatVisible(false); eq(actions,['popup',true]);
 ui.setChatVisible(true); eq(ui.chatVisible,true); eq(actions,['popup',true,'popup',true]);
-eq(ui.splitRatio,0.68); eq(ui.pinchFactor,2); eq(ui.selected,'bob'); eq(ui.immersive,true); eq(ui.wantPlayback,true);
+eq(ui.splitRatio,0.68); eq(ui.pinchFactor,2); eq(ui.selected,'bob'); eq(ui.wantPlayback,true);
 for(const fragment of ['model: page.orderedChannels','const index = page.orderedChannels.indexOf(page.selected)',
     'function onProfilesChanged() { Qt.callLater(controller.updateFavoriteOrder) }',
     'function onProfileStatusValidChanged() { Qt.callLater(controller.updateFavoriteOrder) }',
@@ -96,7 +97,8 @@ for(const fragment of ['model: page.orderedChannels','const index = page.ordered
     'readonly property string desiredChat: (visited || activePage || wantPlayback) && !ownChannel && !accountChanging ? selected : ""',
     'model: page.ownChannel ? page.ownChatModel : messages',
     'onVisibleChanged: if (visible && chatGestures) chatGestures.scheduleTail()',
-    'onClicked: page.setImmersion(!page.immersive)', 'page.videoPaneWidth']) has(fragment);
+    'page.videoPaneWidth']) has(fragment);
+for(const removed of ['immersive','setImmersion','immersionButton','immersionControl','chatHeader']) ok(!assembled.includes(removed), 'removed: ' + removed);
 console.log(`${checks} checks favorite ordering, chat visibility, split geometry and static QML wiring (no runtime)`);
 
 // Selection at startup is based on live status, not display order or an unverified login.

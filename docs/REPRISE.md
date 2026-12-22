@@ -8,8 +8,10 @@
 - **PR clôturées le 2026-12-20** :
   - **PR #19** (`feature/devices-edge-recognition-rotation`) fusionnée dans `main` (`30b926f`, code applicatif `4e436fedc8c5`).
   - **PR #18** (`docs/post-refactor-cleanup`) réconciliée sur `main` (`30b926f`) et clôturée sur accord du mainteneur (archivage `docs/history/modularisation-0.6.9/` + documents actifs compacts intégrant PR #19).
+- **Dernière fusion clôturée le 2026-12-22** :
+  - **`feature/widget-twitch`** fusionnée dans `main` (candidat applicatif `71602e9`, base `2639893`) sur accord explicite du mainteneur (dérogation locale expirée à la fusion).
 - **VERSION** : `0.6.9` (conservée) · tag repère `v0.6.9-modularisation.1` (`672ea6c`, intact)
-- **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A).
+- **Régime de reprise** : reprise ciblée lot 15 active uniquement sur périmètre local démontré ; **régime global obligatoire** pour le prochain chantier (widget quota GCP Option A). Aucune dérogation active.
 
 ## 2. Analyse de l'existant (`4e436fedc8c5`)
 
@@ -99,3 +101,5 @@ Outils présents : `python3` 3.14.10, `bash`, `git`. Outils absents : `node`, `q
 | 2026-12-20 | `9623502a9857` | Push des retours automatisés (`9623502`). Cadrage complet verrouillé pour le futur widget quota GCP (Option A : `cloudquotas`/`cloudbilling`, ADC `gcloud auth application-default` sans nouvel OAuth, Gemini API + Vertex AI au choix) ; démarrage confirmé **après clôture finale de la PR #19 Devices** sur branche dédiée depuis `main`. |
 | 2026-12-20 | `4e436fedc8c5` | Mainteneur : « recette ok, go cloturer la pr ». Clôture documentaire et fusion de la PR #19 dans `main` (`30b926f`, `VERSION 0.6.9` inchangée, code identique à `4e436fedc8c5`). Audit des 23 branches distantes : PR #18 (`docs/post-refactor-cleanup`) encore ouverte à arbitrer, 20 branches historiques/fusionnées candidates au nettoyage sur accord explicite. |
 | 2026-12-20 | `30b926fa186c` | Mainteneur : réconciliation et clôture de la PR #18 (`docs/post-refactor-cleanup`) sur `main` (préservation intégrale PR #19 + archives `docs/history/modularisation-0.6.9/`), et nettoyage des branches distantes déjà intégrées dans `main` (conservation de `main` et `release/v0.6.9-modularisation.1`). |
+| 2026-12-22 | `2639893` → `71602e9` | Bascule en régime global autorisée (avec dérogation locale au gate préalable `0` sans Qt6/Node) : libellé `favorites` renommé en `Twitch` (`kind` conservé), suppression du mode/bouton d'immersion (chat et vidéo toujours en état agrandi sans `chatHeader`/cadre, 5 commandes dans `Tokens.twitchToolbarLayout`), `ChatComposer` pleine largeur bord à bord dans `chatPane` (`ChatComposerBar` : `radius: 0`, seul trait de séparation haut 1 px, ligne basse « Réactions… » + compteur `/500` retirée). Validation isolée : `test_chat_ui.py` PASS (6/6), `./scripts/test.sh` et `./scripts/test-release.sh` SKIP (77 : 201 Python, Bash, AST/JSON/149 SVG PASS ; JS/Qt6/Quickshell/Sway SKIP). |
+| 2026-12-22 | `71602e9` → `main` | Mainteneur : « très [bien] clotûre la PR ». Clôture documentaire et fusion `--no-ff` de `feature/widget-twitch` dans `main` (`VERSION 0.6.9` conservée, code identique à `71602e9`, dérogation locale expirée, aucun PASS JS/Qt individuel non communiqué déduit). |

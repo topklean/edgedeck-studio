@@ -11,7 +11,6 @@ Design.EdgeSurface {
     property alias playControl: playButton
     property alias muteControl: muteButton
     property alias zoomControl: zoomButton
-    property alias immersionControl: immersionButton
     property alias chatControl: chatButton
     property alias detailsControl: detailsButton
     property alias backgroundArea: toolbarBackground
@@ -167,13 +166,6 @@ Design.EdgeSurface {
         DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: playButton; text: page.wantPlayback ? "Arrêter" : "Lecture"; glyph: page.wantPlayback ? "stop" : "play"; selectedMode: page.wantPlayback; enabled: page.wantPlayback || page.selected.length > 0; onClicked: { if (page.wantPlayback) { page.stopPlayback(); page.videoStatus = "Lecture arrêtée." } else page.startPlayback() } }
         DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: muteButton; text: audio.userMuted ? "Activer le son" : "Couper le son"; glyph: audio.userMuted ? "volume-off" : "volume-on"; selectedMode: !audio.userMuted; onClicked: audio.userMuted = !audio.userMuted }
         DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: zoomButton; text: page.zoomed ? "Image entière" : "Zoom vidéo"; glyph: page.zoomed ? "zoom-out" : "zoom-in"; selectedMode: page.zoomed; onClicked: page.zoomed = !page.zoomed }
-        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width;
-            id: immersionButton
-            text: page.immersive ? "Quitter l’immersion" : "Immersion"
-            glyph: page.immersive ? "minimize" : "maximize"
-            selectedMode: page.immersive
-            onClicked: page.setImmersion(!page.immersive)
-        }
         DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width;
             id: chatButton
             text: page.chatVisible ? "Masquer le chat" : "Afficher le chat"

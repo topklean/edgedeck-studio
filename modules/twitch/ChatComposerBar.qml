@@ -13,10 +13,14 @@ Item {
     height: content.implicitHeight + 10
     Design.EdgeSurface {
         anchors.fill: parent
-        radius: Tokens.sectionRadius
+        radius: 0
         color: footer.page.shade("#121c2c", "panel")
-        border.color: footer.page.shade("#40516a", "border")
-        border.width: 1
+        border.width: 0
+    }
+    Rectangle {
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        height: 1
+        color: footer.page.shade("#40516a", "border")
     }
     ColumnLayout {
         id: content
@@ -80,16 +84,6 @@ Item {
                 enabled: footer.controller.available && !footer.controller.sending && footer.controller.validDraft
                 onClicked: footer.controller.submit()
             }
-        }
-        RowLayout {
-            Layout.fillWidth: true; visible: footer.controller.available || footer.controller.feedback.length > 0
-            Text {
-                Layout.fillWidth: true; Layout.minimumWidth: 0
-                text: footer.controller.feedback || "Réactions = réponses à confirmer"
-                textFormat: Text.PlainText; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight
-                color: footer.page.shade("#8193ad","muted"); font.pixelSize: 11
-            }
-            Text { visible: footer.controller.available; text: footer.controller.count + "/500"; color: footer.controller.count > 500 ? footer.page.shade("#ff7979","secondary") : footer.page.shade("#e2edf9","text"); font.pixelSize: 11 }
         }
     }
 }

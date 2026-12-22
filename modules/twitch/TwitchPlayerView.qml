@@ -15,7 +15,7 @@ Rectangle {
     anchors { left: parent.left; top: parent.top; bottom: parent.bottom }
     // Resize the existing VideoOutput, without replacing the player or source.
     width: page.videoPaneWidth
-    radius: page.immersive ? 0 : Tokens.menuRadius
+    radius: 0
     color: page.shade("#070a10","black"); clip: true
     // Expand the output to the full cover rectangle, then clip at the pane.
     // sourceRect uses display aspect (including pixel aspect correction).

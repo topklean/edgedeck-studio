@@ -27,7 +27,7 @@ const button=()=>({down:false});
 let closes=0, timerRunning=false, restarts=0;
 const ui=vm.createContext({twitchToolbarEnabled:true,twitchToolbarPreview:null,toolbarConfigReady:true,activePage:true,chatVisible:true,toolbarRevealed:true,toolbarDetailsOpen:false,favoritesOpen:false,
     navigation:{inOverview:false}, qualityBox:{popup:{visible:false,close(){this.visible=false;closes++}}},login:{activeFocus:false,focus:false},volume:{pressed:false},
-    chooser:button(),playButton:button(),muteButton:button(),zoomButton:button(),immersionButton:button(),chatButton:button(),detailsButton:button(),
+    chooser:button(),playButton:button(),muteButton:button(),zoomButton:button(),chatButton:button(),detailsButton:button(),
     videoPan:{tracking:false},videoPinch:{active:false},splitDrag:{pressed:false},hiddenChatNavigation:{dragging:false},toolbarBackground:{pressed:false},toolbar:{movePressed:false,chatAnchored:false},
     toolbarTimeout:{restart(){timerRunning=true;restarts++},stop(){timerRunning=false}}});
 for (const name of ['toolbarPinned','toolbarShown','toolbarBusy','toolbarAutoHide']) binding(qml,name,ui);
@@ -45,7 +45,7 @@ for (const chatVisible of [true,false]) {
     ui.syncToolbarTimeout(); eq(timerRunning,false);
     ui.videoTapped(); eq(ui.toolbarShown,true);
     // Every real interaction guard pauses expiry and re-arms a full delay.
-    for (const [object,prop] of [['chooser','down'],['playButton','down'],['muteButton','down'],['zoomButton','down'],['immersionButton','down'],['chatButton','down'],['detailsButton','down'],['volume','pressed'],['videoPan','tracking'],['videoPinch','active'],['splitDrag','pressed'],['hiddenChatNavigation','dragging'],['toolbarBackground','pressed'],['toolbar','movePressed']]) {
+    for (const [object,prop] of [['chooser','down'],['playButton','down'],['muteButton','down'],['zoomButton','down'],['chatButton','down'],['detailsButton','down'],['volume','pressed'],['videoPan','tracking'],['videoPinch','active'],['splitDrag','pressed'],['hiddenChatNavigation','dragging'],['toolbarBackground','pressed'],['toolbar','movePressed']]) {
         ui[object][prop]=true; eq(ui.toolbarBusy,true); eq(ui.toolbarAutoHide,false); ui.syncToolbarTimeout(); eq(timerRunning,false); ui.expireToolbar(); eq(ui.toolbarShown,true);
         const previous=restarts;
         ui[object][prop]=false; eq(ui.toolbarAutoHide,true); ui.syncToolbarTimeout(); eq(timerRunning,true); eq(restarts,previous+1);
@@ -131,8 +131,8 @@ for (const widgetWidth of [60,100,180,290,480,600,850,1280,2560]) {
         ok(m.width<=472 && m.width<=available+1e-8);
         ok(geo.x>=widgetWidth-chatWidth-1e-8 && geo.x+m.width<=widgetWidth+1e-8);
         ok(m.button>0 && m.button<=40); ok(m.height>0 && m.height<=48);
-        ok(Math.abs(2*m.padding+m.grip+6*m.button+(m.compact?6:7)*m.spacing+m.selector-m.width)<1e-8);
-        eq(m.compact,available<414);
+        ok(Math.abs(2*m.padding+m.grip+5*m.button+(m.compact?5:6)*m.spacing+m.selector-m.width)<1e-8);
+        eq(m.compact,available<370);
         if(m.compact) eq(m.selector,0); else ok(m.selector>=110);
         const menuW=geo.menuWidth(340), menuX=geo.menuX(340);
         ok(menuW>=0&&menuW<=340&&menuX>=0&&menuX+menuW<=widgetWidth);
@@ -144,15 +144,15 @@ for (const widgetWidth of [60,100,180,290,480,600,850,1280,2560]) {
 }
 Object.assign(geo.page,{width:1280,chatPaneWidth:180,chatVisible:true}); geo.chatAnchored=true;
 eq(geo.metrics.compact,true); ok(geo.metrics.button<40);
-geo.page.chatPaneWidth=316; eq(geo.metrics.width,300); eq(geo.metrics.button,40); eq(geo.metrics.compact,true);
-geo.page.chatPaneWidth=430; eq(geo.metrics.width,414); eq(geo.metrics.compact,false); eq(geo.metrics.selector,110);
-geo.page.chatPaneWidth=800; eq(geo.metrics.width,472); eq(geo.metrics.selector,168);
+geo.page.chatPaneWidth=272; eq(geo.metrics.width,256); eq(geo.metrics.button,40); eq(geo.metrics.compact,true);
+geo.page.chatPaneWidth=386; eq(geo.metrics.width,370); eq(geo.metrics.compact,false); eq(geo.metrics.selector,110);
+geo.page.chatPaneWidth=800; eq(geo.metrics.width,472); eq(geo.metrics.selector,212);
 geo.page.chatPaneWidth=180; geo.moveTo(100,geo.minY); eq(geo.chatAnchored,false); eq(geo.metrics.width,472); eq(geo.metrics.compact,false);
 let refreshed=0, closed=0; geo.page.favoritesOpen=false; geo.page.closeToolbarDetails=()=>closed++; geo.page.refreshProfiles=()=>refreshed++;
 geo.openFavorites(); eq(geo.page.favoritesOpen,true); eq(refreshed,1); eq(closed,1);
 geo.openFavorites(); eq(geo.page.favoritesOpen,false); eq(refreshed,2);
 for (const fragment of ['visible: !toolbar.compact','enabled: visible && page.canUpdateFavorites','onCompactChanged: if (compact) page.favoritesOpen = false','width: toolbar.metrics.grip; height: toolbar.metrics.button','anchors.centerIn: parent; spacing: toolbar.metrics.spacing']) has(bar,fragment);
-eq((bar.match(/width: toolbar.metrics.button; height: width/g)||[]).length,6);
+eq((bar.match(/width: toolbar.metrics.button; height: width/g)||[]).length,5);
 for (const f of ['TwitchFavorites','TwitchSettings']) {const src=read('modules/twitch/'+f+'.qml');has(src,'x: toolbar.menuX(340)');has(src,'width: toolbar.menuWidth(340)');}
 has(read('modules/twitch/TwitchSettings.qml'),'visible: toolbar.compact');has(read('modules/twitch/TwitchSettings.qml'),'onClicked: toolbar.openFavorites()');
 has(bar,'if (moved) toolbar.finishMove()'); has(bar,'onCanceled: moved = false');
@@ -257,17 +257,18 @@ start(); g.pinching=true; g.finishGesture(true); g.releaseGesture({x:0,y:0}); eq
 start(); g.tapCandidate=false; g.releaseGesture({x:0,y:0}); eq(taps,2);
 start(); g.xLimit=40; g.offsetX=40; g.releaseGesture({x:100,y:0}); eq(taps,2); eq(g.offsetX,40);
 start(); g.xLimit=0; g.yLimit=0; g.navigation.beginSwipe=()=>false; g.releaseGesture({x:100,y:0}); eq(taps,2);
-// Wiring and geometry: six 40-px buttons plus selector fit the 472 x 48 overlay.
+// Wiring and geometry: five 40-px buttons plus selector fit the 472 x 48 overlay.
 for (const fragment of ['interval: 1500; repeat: false','onToolbarAutoHideChanged: syncToolbarTimeout()','if (toolbarAutoHide) toolbarTimeout.restart()','else toolbarTimeout.stop()','onTriggered: page.expireToolbar()',
     'onChatVisibleChanged: toolbarRevealed = true','onTapped: page.videoTapped()', 'width: metrics.width; height: metrics.height',
     'implicitWidth: 40','implicitHeight: 40','width: Tokens.iconSizeFor(page.theme, 20, Math.min(parent.width,parent.height)); height: width','duration: 180','enabled: page.toolbarShown','visible: opacity > 0',
     'width: page.videoPaneWidth','anchors { left: parent.left; top: parent.top; bottom: parent.bottom }','onClicked: page.setChatVisible(!page.chatVisible)',
     'page.updateState("add", login.text)','page.requestFavoriteRemoval(page.selected)','page.updateState("select", modelData)',
-    'page.startPlayback(true)','page.saveVolume(value)','audioPrefs.sync()','page.light = !page.light','page.setImmersion(!page.immersive)',
+    'page.startPlayback(true)','page.saveVolume(value)','audioPrefs.sync()','page.light = !page.light',
     'model: page.orderedChannels','id: hiddenChatNavigation','SwipeSurface { id: navigationSurface; navigation: page.navigation }',
     'page.navigation.topGestureStripHeight','onInOverviewChanged()','enabled: page.activePage && playerPane.videoReady']) has(qml,fragment);
+ok(!qml.includes('immersionButton') && !qml.includes('setImmersion'));
 for(const fragment of ['onPinchingChanged: if (pinching) finishGesture(true)','onCanceled: finishGesture(true)','onPressAndHold: tapCandidate = false','onReleased: mouse => releaseGesture(mouse)']) has(gesture,fragment);
-const rowWidth=472-8-7*4-6*40-28; ok(rowWidth>=110); eq(48-8,40);
+const rowWidth=472-8-6*4-5*40-28; ok(rowWidth>=110); eq(48-8,40);
 for(const glyph of ['panel-close','panel-open','more','chevron-up','chevron-down']) for(const folder of ['pages/icons','pages/icons/dark']) has(read(folder+'/'+glyph+'.svg'),'<svg');
 has(read('shell.qml'),'height: canvas.topGestureStripHeight');
 console.log(`${checks} checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)`);

@@ -28,7 +28,7 @@ for (const [component, id] of Object.entries(assembly)) {
 // Aliases preserve the original controller object references, not copies.
 const aliases = {
     TwitchPlayerView: {video:'output: video',videoPan:'panGesture: videoPan',videoPinch:'pinchHandler: videoPinch'},
-    TwitchToolbar: {chooser:'chooserControl: chooser',playButton:'playControl: playButton',muteButton:'muteControl: muteButton',zoomButton:'zoomControl: zoomButton',immersionButton:'immersionControl: immersionButton',chatButton:'chatControl: chatButton',detailsButton:'detailsControl: detailsButton',toolbarBackground:'backgroundArea: toolbarBackground'},
+    TwitchToolbar: {chooser:'chooserControl: chooser',playButton:'playControl: playButton',muteButton:'muteControl: muteButton',zoomButton:'zoomControl: zoomButton',chatButton:'chatControl: chatButton',detailsButton:'detailsControl: detailsButton',toolbarBackground:'backgroundArea: toolbarBackground'},
     TwitchSettings: {login:'loginField: login',qualityBox:'qualityControl: qualityBox',volume:'volumeControl: volume'},
     TwitchChat: {chatGestures:'gestures: chatGestures'}
 };

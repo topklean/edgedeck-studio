@@ -1,5 +1,11 @@
 # Changelog — EdgeDeck Studio
 
+## Widget Twitch (`favorites`) — renommage et chat agrandi permanent (2026-12-22)
+
+- Libellé catalogue de `kind: 'favorites'` renommé en `Twitch` (`kind` et schéma 1 conservés).
+- Suppression de la bascule d'immersion (`immersive`, `setImmersion`, bouton d'immersion et `chatHeader`) : chat et vidéo restent en mode agrandi permanent, barre Twitch ajustée à 5 commandes (`Tokens.twitchToolbarLayout`).
+- Bloc de saisie `ChatComposer` étendu bord à bord sur toute la largeur du panneau chat avec seul trait de séparation supérieur de 1 px et sans ligne d'aide/compteur en bas (`ChatComposerBar`). Clôture sur accord explicite du mainteneur ; VERSION 0.6.9 conservée.
+
 ## Consolidation documentaire post-refactorisation (2026-12-18)
 
 - État actif compact, historique intégral et recettes détaillées archivés, sans changement applicatif ni de VERSION. Voir [état](DEV_STATE.md).

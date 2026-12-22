@@ -31,13 +31,13 @@ function twitchToolbarBackgroundOpacity(appearance) {
 function twitchToolbarDockY(stripBottom, padding, maxY) {
     return 0
 }
-// Toolbar geometry: six commands and a grip, with an optional full selector.
+// Toolbar geometry: five commands and a grip, with an optional full selector.
 function twitchToolbarLayout(widgetWidth, chatWidth, pinned) {
     const w = Math.max(0, Number.isFinite(widgetWidth) ? widgetWidth : 0)
     const pane = pinned ? Math.min(w, Math.max(0, Number.isFinite(chatWidth) ? chatWidth : 0)) : w
     const margin = Math.min(8, pane / 10)
     const available = Math.min(toolbarWidth, Math.max(0, pane - 2 * margin))
-    const grip = 28, commands = 6, selectorMin = 110
+    const grip = 28, commands = 5, selectorMin = 110
     const compactNatural = 2 * toolbarPadding + grip + commands * iconButtonSize + commands * toolbarSpacing
     const fullMin = compactNatural + toolbarSpacing + selectorMin
     const compact = available < fullMin
