@@ -80,11 +80,14 @@ StudioFold {
     StudioComboBox {
         id: sourceCombo
         objectName: "obsSourceItemCombo"
-        visible: panel.availableItems.length > 0
         Layout.fillWidth: true
         popupZoom: panel.win ? panel.win.uiScale : 1
-        readonly property var itemNames: [""].concat(panel.availableItems.map(it => it.name))
-        model: ["Sélectionner un objet…"].concat(panel.availableItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
+        readonly property bool hasExtraSaved: panel.prefs.source.length > 0 && !panel.availableItems.some(it => it.name === panel.prefs.source)
+        readonly property var itemNames: [""].concat(panel.availableItems.map(it => it.name)).concat(hasExtraSaved ? [panel.prefs.source] : [])
+        enabled: panel.editable && itemNames.length > 1
+        model: [itemNames.length > 1 ? "Sélectionner un objet…" : (panel.obsConnected ? "Aucun objet dans cette scène" : "Connecter OBS pour choisir un objet")]
+            .concat(panel.availableItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
+            .concat(hasExtraSaved ? [panel.prefs.source + (panel.obsConnected ? " · Introuvable" : " · Hors ligne")] : [])
         Binding {
             target: sourceCombo
             property: "currentIndex"
@@ -99,38 +102,10 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Nom exact de l’objet" }
-    TextField {
-        id: sourceInput
-        objectName: "obsSourceItemInput"
-        Layout.fillWidth: true
-        placeholderText: "Ex. Webcam, Overlay, Micro…"
-        maximumLength: 256
-        font.pixelSize: 14
-        property string editingWid: ""
-        property bool dirty: false
-        function restore() { text = panel.prefs.source; dirty = false }
-        Component.onCompleted: restore()
-        Connections { target: panel; function onPrefsChanged() { if (!sourceInput.dirty) sourceInput.restore() } }
-        Connections { target: panel.win.store; function onSelectedWidgetChanged() { sourceInput.restore() } }
-        onTextEdited: { editingWid = panel.win.selected ? panel.win.selected.wid : ""; dirty = true }
-        onEditingFinished: {
-            if (dirty && panel.editable && panel.win.selected.wid === editingWid)
-                panel.setPreference("source", text.trim())
-            restore()
-        }
-        Keys.onEscapePressed: restore()
-        background: StudioControlBackground { owner: sourceInput; ink: panel.editorColors; down: false; focused: sourceInput.activeFocus; radius: 4 }
-        color: panel.editorColors.text
-        placeholderTextColor: panel.editorColors.muted
-        selectionColor: panel.editorColors.accent
-        selectedTextColor: panel.editorColors.onAccent
-    }
-
     StudioSmallText {
         theme: panel.editorColors
         text: !panel.obsConnected
-            ? "OBS hors ligne — tu peux saisir le nom exact de la scène et de l’objet, ou connecter OBS dans Comptes → OBS Studio."
+            ? "OBS hors ligne — connecte OBS dans Comptes → OBS Studio pour lister les objets de la scène."
             : panel.prefs.scene.length === 0
                 ? "OBS connecté · choisis d’abord une scène (" + panel.availableScenes.length + " disponible(s))."
                 : "OBS connecté · " + panel.availableItems.length + " objet(s) détecté(s) dans « " + panel.prefs.scene + " »."

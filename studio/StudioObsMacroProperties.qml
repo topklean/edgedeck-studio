@@ -57,9 +57,11 @@ StudioFold {
         if (cur.type === nextType) return
         let nextStep
         if (nextType === "delay") {
-            nextStep = {type: "delay", ms: 1000}
+            nextStep = {type: "delay", ms: cur.ms || 1000}
         } else if (nextType === "scene") {
             nextStep = {type: "scene", scene: cur.scene || (availableScenes.length > 0 ? availableScenes[0] : "")}
+        } else if (nextType === "source_pulse") {
+            nextStep = {type: "source_pulse", scene: cur.scene || (availableScenes.length > 0 ? availableScenes[0] : ""), source: cur.source || "", ms: cur.ms || 2000}
         } else {
             nextStep = {type: nextType, scene: cur.scene || (availableScenes.length > 0 ? availableScenes[0] : ""), source: cur.source || ""}
         }
@@ -121,7 +123,8 @@ StudioFold {
                 required property var modelData
                 readonly property string stepType: modelData.type || "scene"
                 readonly property bool isDelay: stepType === "delay"
-                readonly property bool needsSource: stepType === "source_show" || stepType === "source_hide" || stepType === "source_toggle"
+                readonly property bool needsSource: stepType === "source_show" || stepType === "source_hide" || stepType === "source_toggle" || stepType === "source_pulse"
+                readonly property bool needsDelay: stepType === "delay" || stepType === "source_pulse"
                 readonly property var stepItems: modelData.scene && Array.isArray(panel.sceneItemsMap[modelData.scene]) ? panel.sceneItemsMap[modelData.scene] : []
                 objectName: "obsMacroStepCard-" + index
                 Layout.fillWidth: true
@@ -221,16 +224,21 @@ StudioFold {
                         selectedTextColor: panel.editorColors.onAccent
                     }
 
-                    // Source selector (for source_show / source_hide / source_toggle steps)
+                    // Source selector (for source_show / source_hide / source_toggle / source_pulse steps)
                     StudioComboBox {
                         id: stepSourceCombo
-                        visible: stepCard.needsSource && stepCard.stepItems.length > 0
+                        visible: stepCard.needsSource
                         Layout.fillWidth: true
                         popupZoom: panel.win ? panel.win.uiScale : 1
-                        readonly property var itemNames: [""].concat(stepCard.stepItems.map(it => it.name))
-                        model: ["Sélectionner un objet…"].concat(stepCard.stepItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
+                        readonly property string savedSource: stepCard.modelData.source || ""
+                        readonly property bool hasExtraSaved: savedSource.length > 0 && !stepCard.stepItems.some(it => it.name === savedSource)
+                        readonly property var itemNames: [""].concat(stepCard.stepItems.map(it => it.name)).concat(hasExtraSaved ? [savedSource] : [])
+                        enabled: panel.editable && itemNames.length > 1
+                        model: [itemNames.length > 1 ? "Sélectionner un objet…" : (panel.obsConnected ? "Aucun objet dans cette scène" : "Connecter OBS pour choisir un objet")]
+                            .concat(stepCard.stepItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
+                            .concat(hasExtraSaved ? [savedSource + (panel.obsConnected ? " · Introuvable" : " · Hors ligne")] : [])
                         currentIndex: {
-                            const idx = itemNames.indexOf(stepCard.modelData.source || "")
+                            const idx = itemNames.indexOf(savedSource)
                             return idx >= 0 ? idx : 0
                         }
                         onActivated: {
@@ -239,31 +247,16 @@ StudioFold {
                         }
                     }
 
-                    TextField {
-                        id: stepSourceInput
-                        visible: stepCard.needsSource
-                        Layout.fillWidth: true
-                        placeholderText: "Nom exact de l’objet dans la scène…"
-                        maximumLength: 256
-                        font.pixelSize: 13
-                        text: stepCard.modelData.source || ""
-                        onEditingFinished: {
-                            const clean = text.trim()
-                            if (clean !== (stepCard.modelData.source || ""))
-                                panel.updateStep(stepCard.index, {source: clean})
-                        }
-                        background: StudioControlBackground { owner: stepSourceInput; ink: panel.editorColors; down: false; focused: stepSourceInput.activeFocus; radius: 4 }
-                        color: panel.editorColors.text
-                        placeholderTextColor: panel.editorColors.muted
-                        selectionColor: panel.editorColors.accent
-                        selectedTextColor: panel.editorColors.onAccent
-                    }
-
-                    // Delay / timer editor
+                    // Delay / timer editor (used by delay and source_pulse)
                     ColumnLayout {
-                        visible: stepCard.isDelay
+                        visible: stepCard.needsDelay
                         Layout.fillWidth: true
                         spacing: 6
+                        StudioSmallText {
+                            visible: stepCard.stepType === "source_pulse"
+                            theme: panel.editorColors
+                            text: "Bascule l’objet, attend le temps choisi, puis bascule à nouveau le même objet."
+                        }
                         Flow {
                             Layout.fillWidth: true
                             spacing: 4
@@ -280,7 +273,7 @@ StudioFold {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
-                            StudioFieldLabel { theme: panel.editorColors; text: "Durée (s)" }
+                            StudioFieldLabel { theme: panel.editorColors; text: stepCard.stepType === "source_pulse" ? "Timer entre bascules (s)" : "Durée (s)" }
                             TextField {
                                 id: delaySecInput
                                 objectName: "obsMacroDelayInput-" + stepCard.index

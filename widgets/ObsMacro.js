@@ -8,6 +8,7 @@ var stepTypes = [
     {id:"source_show", label:"Afficher un objet"},
     {id:"source_hide", label:"Masquer un objet"},
     {id:"source_toggle", label:"Basculer un objet"},
+    {id:"source_pulse", label:"Basculer objet · timer · basculer"},
     {id:"delay", label:"Timer / temporisation"}
 ];
 
@@ -83,6 +84,14 @@ function normalizeStep(raw) {
             source: validName(raw.source) ? raw.source : ""
         };
     }
+    if (type === "source_pulse") {
+        return {
+            type: "source_pulse",
+            scene: validName(raw.scene) ? raw.scene : "",
+            source: validName(raw.source) ? raw.source : "",
+            ms: clampDelayMs(raw.ms)
+        };
+    }
     if (type === "delay") {
         return {
             type: "delay",
@@ -130,6 +139,12 @@ function stepRunnable(step) {
         return typeof step.scene === "string" && step.scene.length > 0 &&
             typeof step.source === "string" && step.source.length > 0;
     }
+    if (step.type === "source_pulse") {
+        return typeof step.scene === "string" && step.scene.length > 0 &&
+            typeof step.source === "string" && step.source.length > 0 &&
+            typeof step.ms === "number" && Number.isFinite(step.ms) &&
+            step.ms >= MIN_DELAY_MS && step.ms <= MAX_DELAY_MS;
+    }
     if (step.type === "delay") {
         return typeof step.ms === "number" && Number.isFinite(step.ms) &&
             step.ms >= MIN_DELAY_MS && step.ms <= MAX_DELAY_MS;
@@ -139,6 +154,22 @@ function stepRunnable(step) {
 
 function runnableSteps(list) {
     return normalizeSteps(list).filter(stepRunnable);
+}
+
+function expandSteps(list) {
+    const out = [];
+    const ready = runnableSteps(list);
+    for (let i = 0; i < ready.length; ++i) {
+        const s = ready[i];
+        if (s.type === "source_pulse") {
+            out.push({type: "source_toggle", scene: s.scene, source: s.source});
+            out.push({type: "delay", ms: s.ms});
+            out.push({type: "source_toggle", scene: s.scene, source: s.source});
+        } else {
+            out.push(s);
+        }
+    }
+    return out;
 }
 
 function preferences(value) {
@@ -220,7 +251,7 @@ function parseSecondsInput(text) {
 }
 
 function totalDelayMs(steps) {
-    return normalizeSteps(steps).reduce((acc, s) => acc + (s.type === "delay" ? s.ms : 0), 0);
+    return normalizeSteps(steps).reduce((acc, s) => acc + (s.type === "delay" || s.type === "source_pulse" ? s.ms : 0), 0);
 }
 
 function stepSummary(step) {
@@ -229,6 +260,7 @@ function stepSummary(step) {
     if (step.type === "source_show") return step.source ? "Afficher : " + step.source : "Afficher un objet";
     if (step.type === "source_hide") return step.source ? "Masquer : " + step.source : "Masquer un objet";
     if (step.type === "source_toggle") return step.source ? "Basculer : " + step.source : "Basculer un objet";
+    if (step.type === "source_pulse") return (step.source ? "Aller-retour : " + step.source : "Basculer · timer · basculer") + " (" + formatDuration(step.ms) + ")";
     if (step.type === "delay") return "Pause " + formatDuration(step.ms);
     return "";
 }

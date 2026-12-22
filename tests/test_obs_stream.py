@@ -584,6 +584,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('store.setPluginSetting(win.selected.wid, ObsSource.contract', source_inspector)
         self.assertIn('StudioComboBox {', source_inspector)
         self.assertNotRegex(source_inspector, r'\bComboBox\s*\{')
+        self.assertNotIn('obsSourceItemInput', source_inspector)
 
         macro_widget = (ROOT / 'widgets/ObsMacroWidget.qml').read_text(encoding='utf-8')
         self.assertNotIn('Process {', macro_widget)
@@ -596,8 +597,9 @@ class ObsStreamTests(unittest.TestCase):
 
         obs_macro_js = (ROOT / 'widgets/ObsMacro.js').read_text(encoding='utf-8')
         self.assertIn('kind: "obs_macro"', obs_macro_js)
-        for stype in ('scene', 'source_show', 'source_hide', 'source_toggle', 'delay'):
+        for stype in ('scene', 'source_show', 'source_hide', 'source_toggle', 'source_pulse', 'delay'):
             self.assertIn(f'id:"{stype}"', obs_macro_js)
+        self.assertIn('function expandSteps(list)', obs_macro_js)
         for icon_id in ('macro', 'timer'):
             svg_path = ROOT / 'widgets/icons/obs' / f'{icon_id}.svg'
             self.assertTrue(svg_path.is_file(), svg_path)
@@ -607,10 +609,12 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('store.setPluginSetting(win.selected.wid, ObsMacro.contract', macro_inspector)
         self.assertIn('StudioComboBox {', macro_inspector)
         self.assertNotRegex(macro_inspector, r'\bComboBox\s*\{')
+        self.assertNotIn('stepSourceInput', macro_inspector)
         self.assertIn('obsMacroAddAction', macro_inspector)
         self.assertIn('obsMacroAddDelay', macro_inspector)
 
         macro_runner = (ROOT / 'core/ObsMacroRunner.qml').read_text(encoding='utf-8')
+        self.assertIn('ObsMacro.expandSteps(steps)', macro_runner)
         self.assertIn('onObsCommandFinished', macro_runner)
         self.assertIn('step.type === "delay"', macro_runner)
         self.assertIn('obsCollectors.toggleObsSceneItem(', macro_runner)

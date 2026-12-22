@@ -72,7 +72,7 @@ QtObject {
         if (typeof wid !== "string" || wid.length === 0) return false
         if (state.running) return false
         if (!obsCollectors) return false
-        const validSteps = ObsMacro.runnableSteps(steps)
+        const validSteps = ObsMacro.expandSteps(steps)
         if (validSteps.length === 0) return false
         const needsObsNow = validSteps.some(s => s.type !== "delay")
         if (needsObsNow && (!obsCollectors.obs || obsCollectors.obs.obs_connected !== true)) {

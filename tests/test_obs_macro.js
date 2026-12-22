@@ -37,12 +37,22 @@ assert.deepEqual(plain(steps), [
 const runnable = M.runnableSteps([
     {type: 'scene', scene: ''},
     {type: 'source_show', scene: 'Jeu', source: ''},
+    {type: 'source_pulse', scene: 'Jeu', source: '', ms: 2000},
     {type: 'scene', scene: 'Jeu'},
     {type: 'delay', ms: 1500},
     {type: 'source_toggle', scene: 'Jeu', source: 'Webcam'},
+    {type: 'source_pulse', scene: 'Jeu', source: 'Alerte', ms: 3000},
 ]);
-assert.equal(runnable.length, 3);
-assert.equal(M.totalDelayMs(runnable), 1500);
+assert.equal(runnable.length, 4);
+assert.equal(M.totalDelayMs(runnable), 4500);
+
+// source_pulse expands into toggle -> delay -> toggle
+const expanded = M.expandSteps([{type: 'source_pulse', scene: 'Jeu', source: 'Alerte', ms: 2500}]);
+assert.deepEqual(plain(expanded), [
+    {type: 'source_toggle', scene: 'Jeu', source: 'Alerte'},
+    {type: 'delay', ms: 2500},
+    {type: 'source_toggle', scene: 'Jeu', source: 'Alerte'},
+]);
 
 // M04 scalar contract validation
 const encoded = M.contract.rules.stepsJson(JSON.stringify([{type: 'delay', ms: 1500}]));
