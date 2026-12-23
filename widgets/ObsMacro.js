@@ -13,13 +13,10 @@ var stepTypes = [
 ];
 
 var delayPresets = [
-    {ms:100, label:"0,1 s"},
-    {ms:200, label:"0,2 s"},
-    {ms:300, label:"0,3 s"},
     {ms:500, label:"0,5 s"},
-    {ms:1000, label:"1 s"},
     {ms:2000, label:"2 s"},
     {ms:5000, label:"5 s"},
+    {ms:7000, label:"7 s"},
     {ms:10000, label:"10 s"}
 ];
 

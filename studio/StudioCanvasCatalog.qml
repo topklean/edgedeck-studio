@@ -118,7 +118,7 @@ ColumnLayout {
                 }
                 onPressed: mouse => {
                     origin = Qt.point(Math.max(0, Math.min(preview.width, mouse.x)), Math.max(0, Math.min(preview.height, mouse.y)))
-                    additive = !!(mouse.modifiers & Qt.ShiftModifier)
+                    additive = !!(mouse.modifiers & Qt.ControlModifier)
                     baseSelection = additive ? win.store.selectedWidgets.slice() : []
                     preview.marqueeActive = false
                     preview.marqueeX = origin.x
@@ -253,7 +253,7 @@ ColumnLayout {
                     MouseArea {
                         id:drag; anchors.fill:parent; cursorShape:Qt.SizeAllCursor; preventStealing:true
                         property point origin; property int ox; property int oy; property int ow; property int oh
-                        property bool shiftToggle: false
+                        property bool modifierSelect: false
                         property bool multiDrag: false
                         property bool didMove: false
                         property var groupOrigins: []
@@ -269,13 +269,23 @@ ColumnLayout {
                         onPressed: mouse=>{
                             drag.forceActiveFocus()
                             didMove = false
-                            shiftToggle = !!(mouse.modifiers & Qt.ShiftModifier)
-                            if (shiftToggle) {
+                            const ctrlHeld = !!(mouse.modifiers & Qt.ControlModifier)
+                            const shiftHeld = !!(mouse.modifiers & Qt.ShiftModifier)
+                            if (shiftHeld) {
+                                modifierSelect = true
+                                win.store.selectWidgetRange(block.wid)
+                                multiDrag = false
+                                groupOrigins = []
+                                return
+                            }
+                            if (ctrlHeld) {
+                                modifierSelect = true
                                 win.store.toggleWidgetSelection(block.wid)
                                 multiDrag = false
                                 groupOrigins = []
                                 return
                             }
+                            modifierSelect = false
                             if (win.store.isWidgetSelected(block.wid) && win.store.selectedWidgets.length > 1) {
                                 multiDrag = true
                                 groupOrigins = win.store.selectedWidgets.map(id => {
@@ -290,7 +300,7 @@ ColumnLayout {
                             origin=mapToItem(preview,mouse.x,mouse.y);ox=block.gx;oy=block.gy;ow=block.gw;oh=block.gh
                         }
                         onPositionChanged: mouse=>{
-                            if(!pressed || shiftToggle) return
+                            if(!pressed || modifierSelect) return
                             let p=mapToItem(preview,mouse.x,mouse.y)
                             let dx=(p.x-origin.x)/preview.cell
                             let dy=(p.y-origin.y)/preview.cellY
@@ -303,7 +313,7 @@ ColumnLayout {
                             }
                         }
                         onReleased: {
-                            if (shiftToggle) { shiftToggle = false; return }
+                            if (modifierSelect) { modifierSelect = false; return }
                             if (multiDrag && !didMove) {
                                 win.store.selectWidget(block.wid)
                             } else if (didMove) {
@@ -314,7 +324,7 @@ ColumnLayout {
                         }
                         onCanceled: {
                             if (didMove) win.store.save()
-                            shiftToggle = false; multiDrag = false; groupOrigins = []
+                            modifierSelect = false; multiDrag = false; groupOrigins = []
                         }
                     }
                     Rectangle {

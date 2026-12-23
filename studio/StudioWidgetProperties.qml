@@ -75,7 +75,7 @@ StudioSection {
             theme: propertiesPanel.editorColors
             text: "Presse-papiers : " + win.store.clipboardLabel + " · Ctrl+V pour coller"
         }
-        StudioSmallText { theme: propertiesPanel.editorColors; visible:win.selectedCount === 0; text:"Sélectionne un widget (ou Shift+clic / glisser un rectangle pour en sélectionner plusieurs)." }
+        StudioSmallText { theme: propertiesPanel.editorColors; visible:win.selectedCount === 0; text:"Sélectionne un widget (Ctrl+clic pour ajouter/retirer, Shift+clic pour une plage, ou glisse un rectangle)." }
         Item { Layout.fillHeight: true; visible: win.selectedCount === 0 }
         ScrollView {
             id: multiProps

@@ -33,14 +33,17 @@ Item {
     property string currentPage: "page-1"
     property string selectedWidget: ""
     property var selectedWidgets: []
+    property string selectionAnchor: ""
     property bool _syncingSelection: false
     onSelectedWidgetChanged: {
         if (_syncingSelection) return
         _syncingSelection = true
         if (!selectedWidget) {
             if (selectedWidgets.length > 0) selectedWidgets = []
+            selectionAnchor = ""
         } else if (selectedWidgets.indexOf(selectedWidget) < 0) {
             selectedWidgets = [selectedWidget]
+            selectionAnchor = selectedWidget
         }
         _syncingSelection = false
     }
@@ -50,9 +53,11 @@ Item {
         if (id && widgetIndex(id) >= 0 && widget(id).pid === currentPage) {
             selectedWidgets = [id]
             selectedWidget = id
+            selectionAnchor = id
         } else {
             selectedWidgets = []
             selectedWidget = ""
+            selectionAnchor = ""
         }
         _syncingSelection = false
     }
@@ -65,11 +70,35 @@ Item {
             next = selectedWidgets.filter(w => w !== id)
             selectedWidgets = next
             selectedWidget = next.length > 0 ? next[next.length - 1] : ""
+            if (selectionAnchor === id) selectionAnchor = next.length > 0 ? next[0] : ""
         } else {
             next = selectedWidgets.concat([id])
             selectedWidgets = next
             selectedWidget = id
+            if (!selectionAnchor) selectionAnchor = id
         }
+        _syncingSelection = false
+    }
+    function selectWidgetRange(targetId) {
+        if (!targetId || widgetIndex(targetId) < 0 || widget(targetId).pid !== currentPage) return
+        const ordered = items(currentPage).slice().sort((a, b) => (a.gy - b.gy) || (a.gx - b.gx) || a.wid.localeCompare(b.wid))
+        const targetIdx = ordered.findIndex(it => it.wid === targetId)
+        if (targetIdx < 0) return
+        let anchorId = selectionAnchor
+        if (!anchorId || ordered.findIndex(it => it.wid === anchorId) < 0)
+            anchorId = selectedWidgets.length > 0 ? selectedWidgets[0] : targetId
+        const anchorIdx = ordered.findIndex(it => it.wid === anchorId)
+        if (anchorIdx < 0) {
+            selectWidget(targetId)
+            return
+        }
+        const lo = Math.min(anchorIdx, targetIdx)
+        const hi = Math.max(anchorIdx, targetIdx)
+        const rangeIds = ordered.slice(lo, hi + 1).map(it => it.wid)
+        _syncingSelection = true
+        selectionAnchor = anchorId
+        selectedWidgets = rangeIds
+        selectedWidget = targetId
         _syncingSelection = false
     }
     function setWidgetSelection(ids) {
@@ -83,6 +112,7 @@ Item {
         }
         selectedWidgets = clean
         selectedWidget = clean.length > 0 ? clean[clean.length - 1] : ""
+        selectionAnchor = clean.length > 0 ? clean[0] : ""
         _syncingSelection = false
     }
     function clearSelection() { selectWidget("") }
