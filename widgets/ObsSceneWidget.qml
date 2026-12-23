@@ -32,6 +32,7 @@ Item {
         ? ({obs_connected:true, current_scene:"", preview_scene:""})
         : (obs || ({}))
     readonly property bool obsConnected: sourceData.obs_connected === true
+    readonly property bool obsDisconnected: !preview && !obsConnected
     readonly property string currentScene: typeof sourceData.current_scene === "string" ? sourceData.current_scene : ""
     readonly property string previewScene: typeof sourceData.preview_scene === "string" ? sourceData.preview_scene : ""
 
@@ -44,7 +45,7 @@ Item {
     readonly property color accentColor: theme.accent
     readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
     readonly property color contentInk: hasCustomImage ? "#ffffff" : (isCurrent ? onAccentColor : (obsConnected || preview ? theme.text : theme.muted))
-    readonly property color glyphInk: isCurrent ? onAccentColor : (configured || preview ? theme.accent : theme.muted)
+    readonly property color glyphInk: isCurrent ? onAccentColor : (obsDisconnected ? theme.muted : (configured || preview ? theme.accent : theme.muted))
     readonly property string displayTitle: label || targetScene || (preview ? "Scène OBS" : "Choisir une scène")
     readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(20, Math.min(56, Math.min(width, height) * (!showTitle ? 0.52 : (compact ? 0.36 : 0.40)))), Math.max(16, Math.min(width, height) * 0.60)))
     readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.62 : 0.72))))
@@ -56,9 +57,19 @@ Item {
         padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
         focusPolicy: Qt.NoFocus
         enabled: tile.canActivate
-        Accessible.name: tile.configured
-            ? (tile.isCurrent ? "Scène OBS active : " + tile.targetScene : "Activer la scène OBS " + tile.targetScene)
-            : "Scène OBS non configurée"
+        opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
+        layer.enabled: tile.obsDisconnected
+        layer.smooth: true
+        layer.effect: MultiEffect {
+            saturation: -1.0
+            contrast: -0.15
+            autoPaddingEnabled: false
+        }
+        Accessible.name: tile.obsDisconnected
+            ? (tile.configured ? "Scène OBS " + tile.targetScene + " (OBS déconnecté)" : "Scène OBS (OBS déconnecté)")
+            : (tile.configured
+                ? (tile.isCurrent ? "Scène OBS active : " + tile.targetScene : "Activer la scène OBS " + tile.targetScene)
+                : "Scène OBS non configurée")
         onClicked: {
             if (tile.canActivate && !tile.isCurrent) tile.sceneRequested(tile.targetScene)
         }
@@ -83,7 +94,6 @@ Item {
             anchors.fill: parent
             anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
             clip: true
-            opacity: !tile.preview && !tile.obsConnected ? 0.62 : 1.0
 
             Image {
                 id: customPhoto
@@ -103,7 +113,7 @@ Item {
                 color: "#a6000000"
             }
 
-            // Top-right live/preview/offline status indicator dot.
+            // Top-right live/preview status indicator dot.
             Rectangle {
                 id: statusDot
                 objectName: "obsSceneStatusDot"
@@ -111,8 +121,8 @@ Item {
                 width: tile.compact ? 7 : 9
                 height: width
                 radius: width / 2
-                visible: tile.isCurrent || tile.isPreview || (!tile.preview && !tile.obsConnected)
-                color: tile.isCurrent ? (tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor) : tile.isPreview ? tile.theme.accent : tile.theme.muted
+                visible: tile.isCurrent || tile.isPreview
+                color: tile.isCurrent ? (tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor) : tile.theme.accent
             }
 
             ColumnLayout {
@@ -164,5 +174,14 @@ Item {
                 }
             }
         }
+    }
+
+    ObsDisconnectedBadge {
+        visible: tile.obsDisconnected
+        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        theme: tile.theme
+        compact: tile.compact
+        showLabel: !tile.compact && tile.width >= 120
+        onImage: tile.hasCustomImage
     }
 }

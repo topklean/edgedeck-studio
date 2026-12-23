@@ -32,9 +32,10 @@ Item {
         ? ({obs_connected:true, scene_items:({})})
         : (obs || ({}))
     readonly property bool obsConnected: sourceData.obs_connected === true
+    readonly property bool obsDisconnected: !preview && !obsConnected
     readonly property var matchedItem: preview ? null : ObsSource.findItem(sourceData.scene_items, targetScene, targetSource)
     readonly property bool itemFound: preview || !!matchedItem
-    readonly property bool itemVisible: preview ? true : (!!matchedItem && matchedItem.enabled === true)
+    readonly property bool itemVisible: preview ? true : (obsConnected && !!matchedItem && matchedItem.enabled === true)
     readonly property bool itemHidden: !preview && obsConnected && configured && !!matchedItem && matchedItem.enabled === false
     readonly property bool itemMissing: !preview && obsConnected && configured && !matchedItem
     readonly property bool canToggle: !preview && obsConnected && configured && !!matchedItem && !obsBusy
@@ -48,14 +49,14 @@ Item {
         : (itemVisible && !preview && configured ? onAccentColor
         : (preview ? onAccentColor : (obsConnected && configured && !itemMissing ? theme.text : theme.muted)))
     readonly property color glyphInk: (itemVisible && configured) || preview ? onAccentColor
-        : (itemHidden ? theme.muted : (configured ? theme.accent : theme.muted))
+        : (obsDisconnected || itemHidden ? theme.muted : (configured ? theme.accent : theme.muted))
     readonly property color subInk: hasCustomImage ? "#e2edf9"
         : ((itemVisible && configured) || preview ? onAccentColor : theme.muted)
     readonly property string displayTitle: label || targetSource || (preview ? "Source OBS" : "Choisir un objet")
     readonly property string statusText: {
         if (preview) return "Visible"
+        if (obsDisconnected) return ""
         if (!configured) return ""
-        if (!obsConnected) return "Hors ligne"
         if (itemMissing) return "Introuvable"
         return itemVisible ? "Visible" : "Masqué"
     }
@@ -70,10 +71,20 @@ Item {
         padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
         focusPolicy: Qt.NoFocus
         enabled: tile.canToggle
-        Accessible.name: tile.configured
-            ? (tile.itemVisible ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
-                : "Afficher " + tile.targetSource + " dans " + tile.targetScene)
-            : "Objet OBS non configuré"
+        opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
+        layer.enabled: tile.obsDisconnected
+        layer.smooth: true
+        layer.effect: MultiEffect {
+            saturation: -1.0
+            contrast: -0.15
+            autoPaddingEnabled: false
+        }
+        Accessible.name: tile.obsDisconnected
+            ? (tile.configured ? tile.targetSource + " dans " + tile.targetScene + " (OBS déconnecté)" : "Objet OBS (OBS déconnecté)")
+            : (tile.configured
+                ? (tile.itemVisible ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
+                    : "Afficher " + tile.targetSource + " dans " + tile.targetScene)
+                : "Objet OBS non configuré")
         onClicked: {
             if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, !tile.itemVisible)
         }
@@ -98,7 +109,7 @@ Item {
             anchors.fill: parent
             anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
             clip: true
-            opacity: (!tile.preview && (!tile.obsConnected || tile.itemMissing)) ? 0.60 : 1.0
+            opacity: (!tile.preview && tile.obsConnected && tile.itemMissing) ? 0.60 : 1.0
 
             Image {
                 id: customPhoto
@@ -157,7 +168,7 @@ Item {
                 width: tile.compact ? 7 : 9
                 height: width
                 radius: width / 2
-                visible: !tile.preview && (!tile.obsConnected || tile.itemMissing)
+                visible: !tile.preview && tile.obsConnected && tile.itemMissing
                 color: tile.theme.muted
             }
 
@@ -226,5 +237,14 @@ Item {
                 }
             }
         }
+    }
+
+    ObsDisconnectedBadge {
+        visible: tile.obsDisconnected
+        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        theme: tile.theme
+        compact: tile.compact
+        showLabel: !tile.compact && tile.width >= 120
+        onImage: tile.hasCustomImage
     }
 }

@@ -636,6 +636,32 @@ class ObsStreamTests(unittest.TestCase):
             qml_src = (ROOT / qml_path).read_text(encoding='utf-8')
             self.assertIn('hasCustomImage', qml_src, qml_path)
             self.assertIn('visible: tile.showTitle', qml_src, qml_path)
+            self.assertIn('readonly property bool obsDisconnected:', qml_src, qml_path)
+            self.assertIn('Tokens.obsDisconnectedOpacity', qml_src, qml_path)
+            self.assertIn('layer.enabled: tile.obsDisconnected', qml_src, qml_path)
+            self.assertIn('saturation: -1.0', qml_src, qml_path)
+            self.assertIn('ObsDisconnectedBadge {', qml_src, qml_path)
+
+        self.assertIn('readonly property bool obsDisconnected: !preview && !obsConnected', widget)
+        self.assertIn('Tokens.obsDisconnectedStatusOpacity', widget)
+        self.assertIn('layer.enabled: obsDisconnected', widget)
+        self.assertIn('saturation: -1.0', widget)
+        self.assertIn('icons/obs/disconnected.svg', widget)
+
+        disconnected_svg = ROOT / 'widgets/icons/obs/disconnected.svg'
+        self.assertTrue(disconnected_svg.is_file())
+        self.assertIn('<svg', disconnected_svg.read_text(encoding='utf-8'))
+
+        disconnected_badge = (ROOT / 'widgets/ObsDisconnectedBadge.qml').read_text(encoding='utf-8')
+        self.assertIn('objectName: "obsDisconnectedBadge"', disconnected_badge)
+        self.assertIn('icons/obs/disconnected.svg', disconnected_badge)
+        self.assertIn('saturation: -1.0', disconnected_badge)
+        self.assertIn('enabled: false', disconnected_badge)
+        self.assertNotIn('MouseArea', disconnected_badge)
+
+        tokens_js = (ROOT / 'design/Tokens.js').read_text(encoding='utf-8')
+        self.assertIn('var obsDisconnectedOpacity =', tokens_js)
+        self.assertIn('var obsDisconnectedStatusOpacity =', tokens_js)
         for insp_path in ('studio/StudioObsSceneProperties.qml', 'studio/StudioObsSourceProperties.qml', 'studio/StudioObsMacroProperties.qml'):
             insp_src = (ROOT / insp_path).read_text(encoding='utf-8')
             self.assertIn('StudioObsAppearance {', insp_src, insp_path)

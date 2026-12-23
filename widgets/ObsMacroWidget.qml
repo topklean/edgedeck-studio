@@ -35,6 +35,7 @@ Item {
     readonly property bool obsConnected: sourceData.obs_connected === true
     readonly property var macroState: preview ? ({running:false, wid:"", stepIndex:-1, totalSteps:0, stepType:"", remainingMs:0, delayTotalMs:0, errorWid:"", error:""}) : (obsMacro || ({}))
     readonly property bool isThisRunning: !preview && macroState.running === true && macroState.wid === widgetId
+    readonly property bool obsDisconnected: !preview && !obsConnected && !isThisRunning
     readonly property bool otherRunning: !preview && macroState.running === true && macroState.wid !== widgetId
     readonly property bool isTimerStep: isThisRunning && macroState.stepType === "delay"
     readonly property real timerProgress: isTimerStep && macroState.delayTotalMs > 0
@@ -48,8 +49,8 @@ Item {
     readonly property string iconRelPath: isTimerStep ? "icons/obs/timer.svg" : ObsMacro.iconFile(iconId)
     readonly property color accentColor: theme.accent
     readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
-    readonly property color contentInk: hasCustomImage ? "#ffffff" : (isThisRunning ? onAccentColor : ((obsReady && configured) || preview ? theme.text : theme.muted))
-    readonly property color glyphInk: isThisRunning ? onAccentColor : ((configured && obsReady) || preview ? theme.accent : theme.muted)
+    readonly property color contentInk: hasCustomImage ? "#ffffff" : (isThisRunning ? onAccentColor : (obsDisconnected ? theme.muted : ((obsReady && configured) || preview ? theme.text : theme.muted)))
+    readonly property color glyphInk: isThisRunning ? onAccentColor : (obsDisconnected ? theme.muted : ((configured && obsReady) || preview ? theme.accent : theme.muted))
     readonly property color subInk: hasCustomImage ? "#e2edf9" : (isThisRunning ? onAccentColor : theme.muted)
     readonly property string displayTitle: label || (preview ? "Macro OBS" : (configured ? "Macro OBS" : "Configurer macro"))
     readonly property string statusText: {
@@ -62,9 +63,9 @@ Item {
             if (isTimerStep) return ObsMacro.formatCountdown(macroState.remainingMs) + " · " + idx
             return "Étape " + idx
         }
+        if (obsDisconnected) return ""
         if (otherRunning) return "Occupé"
         if (!configured) return ""
-        if (!obsReady) return "Hors ligne"
         if (hasError) return "Erreur OBS"
         const n = readySteps.length
         return n + (n > 1 ? " actions" : " action")
@@ -80,9 +81,19 @@ Item {
         padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
         focusPolicy: Qt.NoFocus
         enabled: tile.canClick
-        Accessible.name: tile.isThisRunning
-            ? "Arrêter la macro OBS " + tile.displayTitle
-            : (tile.configured ? "Exécuter la macro OBS " + tile.displayTitle : "Macro OBS non configurée")
+        opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
+        layer.enabled: tile.obsDisconnected
+        layer.smooth: true
+        layer.effect: MultiEffect {
+            saturation: -1.0
+            contrast: -0.15
+            autoPaddingEnabled: false
+        }
+        Accessible.name: tile.obsDisconnected
+            ? ("Macro OBS " + tile.displayTitle + " (OBS déconnecté)")
+            : (tile.isThisRunning
+                ? "Arrêter la macro OBS " + tile.displayTitle
+                : (tile.configured ? "Exécuter la macro OBS " + tile.displayTitle : "Macro OBS non configurée"))
         onClicked: {
             if (tile.isThisRunning) tile.cancelRequested()
             else if (tile.canClick) tile.runRequested(tile.widgetId, tile.readySteps)
@@ -108,7 +119,7 @@ Item {
             anchors.fill: parent
             anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
             clip: true
-            opacity: !tile.preview && ((!tile.obsReady && tile.configured) || tile.otherRunning) ? 0.62 : 1.0
+            opacity: (!tile.preview && !tile.obsDisconnected && tile.otherRunning) ? 0.62 : 1.0
 
             Image {
                 id: customPhoto
@@ -128,7 +139,7 @@ Item {
                 color: "#a6000000"
             }
 
-            // Top-right running / offline indicator dot.
+            // Top-right running indicator dot.
             Rectangle {
                 id: statusDot
                 objectName: "obsMacroStatusDot"
@@ -136,8 +147,8 @@ Item {
                 width: tile.compact ? 7 : 9
                 height: width
                 radius: width / 2
-                visible: tile.isThisRunning || (!tile.preview && !tile.obsReady && tile.configured)
-                color: tile.isThisRunning ? (tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor) : tile.theme.muted
+                visible: tile.isThisRunning
+                color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
             }
 
             ColumnLayout {
@@ -228,5 +239,14 @@ Item {
                 opacity: 0.95
             }
         }
+    }
+
+    ObsDisconnectedBadge {
+        visible: tile.obsDisconnected
+        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        theme: tile.theme
+        compact: tile.compact
+        showLabel: !tile.compact && tile.width >= 120
+        onImage: tile.hasCustomImage
     }
 }
