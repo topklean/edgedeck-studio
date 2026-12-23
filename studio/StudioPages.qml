@@ -174,11 +174,10 @@ ColumnLayout {
             orientation:Qt.Horizontal
             handle: Rectangle {
                 readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
-                readonly property bool hideHandle: (editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle
-                implicitWidth: hideHandle ? 0 : 6
-                visible: !hideHandle
-                enabled: !hideHandle
-                color: !hideHandle && (SplitHandle.pressed || SplitHandle.hovered)
+                readonly property bool lockHandle: (editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle
+                implicitWidth: 6
+                enabled: !lockHandle
+                color: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
                     ? editorPage.editorColors.accent
                     : editorPage.editorColors.bg
             }
