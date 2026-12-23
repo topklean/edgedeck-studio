@@ -659,9 +659,50 @@ class ObsStreamTests(unittest.TestCase):
         self.assertEqual(pick_image.normalize_jpg_path('file:///home/user/photo.jpg'), '/home/user/photo.jpg')
         for bad in ('', 'relative/a.jpg', '/home/user/a.png', '/home/user/a.svg', '/home/user/a.webp', '/home/user/bad\n.jpg', 123):
             self.assertFalse(pick_image.valid_jpg_path(bad), bad)
-        self.assertTrue(pick_image._finish('/tmp/test.jpg')['ok'])
-        self.assertFalse(pick_image._finish('/tmp/test.png')['ok'])
-        self.assertTrue(pick_image._finish('')['cancelled'])
+        with tempfile.TemporaryDirectory() as tmp:
+            state_path = Path(tmp) / 'image-picker.json'
+            dir_a = Path(tmp) / 'icons-a'
+            dir_b = Path(tmp) / 'icons-b'
+            dir_a.mkdir()
+            dir_b.mkdir()
+            img_a = dir_a / 'cam.jpg'
+            img_a.write_bytes(b'\xff\xd8\xff')
+            bad_png = dir_b / 'other.png'
+            bad_png.write_bytes(b'\x89PNG')
+
+            self.assertEqual(pick_image.resolve_start_dir(str(dir_b), state_path=state_path), str(dir_b))
+            seen_cmds = []
+
+            def fake_runner(cmd):
+                seen_cmds.append(cmd)
+                return str(img_a)
+
+            res = pick_image.pick_jpg(
+                start_dir=str(dir_b),
+                state_path=state_path,
+                runner=fake_runner,
+                which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+            )
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['path'], str(img_a))
+            self.assertIn(f'--filename={dir_b}/', seen_cmds[0])
+            # Last directory is remembered and prioritized on the next picker call.
+            self.assertEqual(pick_image.load_last_dir(state_path=state_path), str(dir_a))
+            self.assertEqual(pick_image.resolve_start_dir(str(dir_b), state_path=state_path), str(dir_a))
+
+            seen_cmds.clear()
+            res2 = pick_image.pick_jpg(
+                start_dir=None,
+                state_path=state_path,
+                runner=lambda cmd: (seen_cmds.append(cmd) or ''),
+                which=lambda b: '/usr/bin/kdialog' if b == 'kdialog' else None,
+            )
+            self.assertTrue(res2['cancelled'])
+            self.assertIn(str(dir_a), seen_cmds[0])
+
+            # Invalid extension still rejects file while keeping state safe.
+            self.assertFalse(pick_image._finish(str(bad_png), state_path=state_path)['ok'])
+            self.assertEqual(pick_image.load_last_dir(state_path=state_path), str(dir_b))
 
         collectors = (ROOT / 'core/DashboardCollectors.qml').read_text(encoding='utf-8')
         self.assertFalse((BACKEND / 'obs_command.py').exists())

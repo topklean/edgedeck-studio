@@ -2,11 +2,52 @@
 """Optional local JPG file picker for Studio OBS widgets. Prints one JSON object."""
 import json
 import os
+from pathlib import Path
 import shutil
 import subprocess
 import sys
 
 VALID_EXTS = ('.jpg', '.jpeg')
+
+
+def state_file_path():
+    base = Path(os.environ.get('XDG_CONFIG_HOME') or (Path.home() / '.config'))
+    return base / 'edge-deck-studio' / 'image-picker.json'
+
+
+def load_last_dir(state_path=None):
+    path = Path(state_path) if state_path is not None else state_file_path()
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        last_dir = data.get('last_dir') if isinstance(data, dict) else None
+        if isinstance(last_dir, str) and last_dir.startswith('/') and os.path.isdir(last_dir):
+            return last_dir
+    except Exception:
+        pass
+    return ''
+
+
+def save_last_dir(directory, state_path=None):
+    if not isinstance(directory, str) or not directory.startswith('/') or not os.path.isdir(directory):
+        return False
+    path = Path(state_path) if state_path is not None else state_file_path()
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps({'last_dir': directory}, ensure_ascii=False) + '\n', encoding='utf-8')
+        os.replace(tmp, path)
+        return True
+    except OSError:
+        return False
+
+
+def resolve_start_dir(start_dir=None, state_path=None):
+    remembered = load_last_dir(state_path=state_path)
+    if remembered:
+        return remembered
+    if isinstance(start_dir, str) and start_dir.startswith('/') and os.path.isdir(start_dir):
+        return start_dir
+    return os.path.expanduser('~')
 
 
 def valid_jpg_path(path):
@@ -38,32 +79,35 @@ def _run_picker(cmd):
     return ''
 
 
-def pick_jpg(start_dir=None):
-    initial = start_dir if isinstance(start_dir, str) and os.path.isdir(start_dir) else os.path.expanduser('~')
+def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
+    initial = resolve_start_dir(start_dir=start_dir, state_path=state_path)
+    run_cmd = _run_picker if runner is None else runner
+    find_bin = shutil.which if which is None else which
+    initial_slash = initial.rstrip('/') + '/'
 
-    if shutil.which('zenity'):
-        chosen = _run_picker([
+    if find_bin('zenity'):
+        chosen = run_cmd([
             'zenity', '--file-selection',
             '--title=Choisir une image JPG',
-            f'--filename={initial}/',
+            f'--filename={initial_slash}',
             '--file-filter=Images JPG (*.jpg *.jpeg) | *.jpg *.jpeg *.JPG *.JPEG',
         ])
-        return _finish(chosen)
+        return _finish(chosen, state_path=state_path)
 
-    if shutil.which('kdialog'):
-        chosen = _run_picker([
+    if find_bin('kdialog'):
+        chosen = run_cmd([
             'kdialog', '--title', 'Choisir une image JPG',
             '--getopenfilename', initial, '*.jpg *.jpeg|Images JPG',
         ])
-        return _finish(chosen)
+        return _finish(chosen, state_path=state_path)
 
-    if shutil.which('yad'):
-        chosen = _run_picker([
+    if find_bin('yad'):
+        chosen = run_cmd([
             'yad', '--file', '--title=Choisir une image JPG',
-            f'--filename={initial}/',
+            f'--filename={initial_slash}',
             '--file-filter=Images JPG | *.jpg *.jpeg *.JPG *.JPEG',
         ])
-        return _finish(chosen)
+        return _finish(chosen, state_path=state_path)
 
     try:
         import tkinter as tk
@@ -78,7 +122,7 @@ def pick_jpg(start_dir=None):
             )
         finally:
             root.destroy()
-        return _finish(chosen or '')
+        return _finish(chosen or '', state_path=state_path)
     except Exception:
         return {
             'ok': False,
@@ -89,9 +133,23 @@ def pick_jpg(start_dir=None):
         }
 
 
-def _finish(chosen):
+def _remember_from_selection(chosen, state_path=None):
+    if not isinstance(chosen, str) or not chosen.strip():
+        return
+    p = chosen.strip()
+    if p.startswith('file://'):
+        p = p[7:]
+    if not p.startswith('/'):
+        return
+    directory = p if os.path.isdir(p) else os.path.dirname(p)
+    if directory and os.path.isdir(directory):
+        save_last_dir(directory, state_path=state_path)
+
+
+def _finish(chosen, state_path=None):
     if not chosen:
         return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+    _remember_from_selection(chosen, state_path=state_path)
     norm = normalize_jpg_path(chosen)
     if not norm:
         return {
