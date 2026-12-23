@@ -10,6 +10,9 @@ StudioSection {
     readonly property var editorColors: StudioPalette.forItem(listPanel)
     required property var win
     property bool collapsed: false
+    property bool overlayMode: false
+    readonly property bool interactionBusy: editingPid.length > 0 || pageListContainer.dragActive || pageListContainer.settling
+    readonly property bool railHovered: railHoverHandler.hovered
     theme: listPanel.editorColors
     clip: true
     signal deletePageRequested()
@@ -232,6 +235,11 @@ StudioSection {
         enabled: listPanel.collapsed
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
 
+        HoverHandler {
+            id: railHoverHandler
+            enabled: listPanel.collapsed
+        }
+
         Button {
             id: expandPagesBtn
             objectName: "expandPagesButton"
@@ -329,7 +337,7 @@ StudioSection {
                 implicitHeight: 24
                 padding: 0
                 hoverEnabled: true
-                Accessible.name: "Rétracter la colonne des pages"
+                Accessible.name: listPanel.overlayMode ? "Épingler la colonne des pages" : "Rétracter la colonne des pages"
                 onClicked: listPanel.collapseToggled()
                 background: Rectangle {
                     radius: 4
@@ -341,7 +349,7 @@ StudioSection {
                         anchors.centerIn: parent
                         width: 15
                         height: 15
-                        source: Qt.resolvedUrl("icons/actions/panel-collapse-left.svg")
+                        source: Qt.resolvedUrl(listPanel.overlayMode ? "icons/actions/panel-expand-right.svg" : "icons/actions/panel-collapse-left.svg")
                         sourceSize: Qt.size(30, 30)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
@@ -357,7 +365,7 @@ StudioSection {
                     id: collapseTip
                     visible: collapsePagesBtn.hovered
                     delay: 300
-                    text: "Rétracter la colonne des pages"
+                    text: listPanel.overlayMode ? "Épingler la colonne des pages" : "Rétracter la colonne des pages"
                     background: Rectangle {
                         color: listPanel.editorColors.panel
                         border.width: 1

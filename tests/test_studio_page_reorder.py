@@ -121,10 +121,21 @@ class StudioPageReorderTest(unittest.TestCase):
             'collapsed: editorPage.pagesCollapsed',
             'inspectorOnLeft: editorPage.inspectorOnLeft',
             'onToggleSideRequested: editorPage.toggleInspectorSide()',
+            'objectName: "pagesHoverFlyout"',
+            'objectName: "pagesFlyoutList"',
+            'flyoutPageList.interactionBusy',
+            'pagesPane.railHovered',
         ):
             self.assertIn(token, pages_qml)
 
-        for token in ('objectName: "collapsePagesButton"', 'objectName: "expandPagesButton"', 'objectName: "collapsedPagesRail"'):
+        for token in (
+            'objectName: "collapsePagesButton"',
+            'objectName: "expandPagesButton"',
+            'objectName: "collapsedPagesRail"',
+            'property bool overlayMode: false',
+            'readonly property bool interactionBusy:',
+            'readonly property bool railHovered: railHoverHandler.hovered',
+        ):
             self.assertIn(token, qml)
 
         for token in ('property bool inspectorOnLeft: false', 'signal toggleSideRequested()', 'objectName: "toggleInspectorSideButton"'):
@@ -132,6 +143,7 @@ class StudioPageReorderTest(unittest.TestCase):
 
         for token in (
             'objectName: "canvasPageTitle"',
+            'Layout.fillWidth: false',
             'objectName: "canvasPageRenameButton"',
             'objectName: "canvasPageTitleField"',
             'objectName: "canvasPageTitleConfirm"',

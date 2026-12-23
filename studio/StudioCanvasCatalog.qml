@@ -94,11 +94,14 @@ ColumnLayout {
 
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
     RowLayout {
+        id: canvasTitleRow
         Layout.fillWidth:true
-        spacing: 6
+        spacing: 4
         StudioHeading {
             objectName: "canvasPageTitle"
             visible: !canvasPanel.editingPageTitle
+            Layout.fillWidth: false
+            Layout.maximumWidth: Math.max(80, canvasTitleRow.width - 190)
             theme: canvasPanel.editorColors
             text: win.pageName()
         }
