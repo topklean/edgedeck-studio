@@ -282,6 +282,13 @@ class ObsStreamTests(unittest.TestCase):
                 {'sceneItemId': 2, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
             ]}}},
             {'op': 7, 'd': {'requestId': 'i-1-2', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'in-1', 'requestStatus': {'result': True}, 'responseData': {'inputs': [{'inputName': 'Micro'}]}}},
+            {'op': 7, 'd': {'requestId': 'f-1-0', 'requestStatus': {'result': True}, 'responseData': {'filters': [{'filterName': 'Flou', 'filterEnabled': True, 'filterKind': 'blur_filter'}]}}},
+            {'op': 7, 'd': {'requestId': 'f-1-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-2', 'requestStatus': {'result': True}, 'responseData': {'filters': [{'filterName': 'Suppression bruit', 'filterEnabled': False, 'filterKind': 'noise_suppress_filter_v2'}]}}},
+            {'op': 7, 'd': {'requestId': 'f-1-3', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-4', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-5', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
         ])
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -297,6 +304,10 @@ class ObsStreamTests(unittest.TestCase):
             {'id': 2, 'name': 'Webcam', 'enabled': False},
             {'id': 1, 'name': 'Fond', 'enabled': True},
         ])
+        self.assertEqual(emitted['source_filters'], {
+            'Webcam': [{'name': 'Flou', 'enabled': True, 'kind': 'blur_filter'}],
+            'Micro': [{'name': 'Suppression bruit', 'enabled': False, 'kind': 'noise_suppress_filter_v2'}],
+        })
         self.assertTrue(sess_sock.closed)
 
     def test_persistent_socket_commands_and_no_reactivation(self):
@@ -330,6 +341,9 @@ class ObsStreamTests(unittest.TestCase):
             }}},
             {'op': 7, 'd': {'requestId': 'i-1-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
             {'op': 7, 'd': {'requestId': 'i-1-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'in-1', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
             # Scene switch to Intro (seq 3 -> cmd-3; immediate refresh seq 4)
             {'op': 7, 'd': {'requestId': 'cmd-3', 'requestStatus': {'result': True}, 'responseData': {}}},
             {'op': 7, 'd': {'requestId': 's-4', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
@@ -340,6 +354,9 @@ class ObsStreamTests(unittest.TestCase):
             }}},
             {'op': 7, 'd': {'requestId': 'i-4-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
             {'op': 7, 'd': {'requestId': 'i-4-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'in-4', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-4-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-4-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
             # Poll 2
             {'op': 7, 'd': {'requestId': 's-5', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
             {'op': 7, 'd': {'requestId': 't-5', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
@@ -349,6 +366,9 @@ class ObsStreamTests(unittest.TestCase):
             }}},
             {'op': 7, 'd': {'requestId': 'i-5-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
             {'op': 7, 'd': {'requestId': 'i-5-1', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': []}}},
+            {'op': 7, 'd': {'requestId': 'in-5', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-5-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-5-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
         ])
 
         def fake_connect(*a, **k):
@@ -415,6 +435,9 @@ class ObsStreamTests(unittest.TestCase):
             {'op': 7, 'd': {'requestId': 'i-1-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
                 {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
             ]}}},
+            {'op': 7, 'd': {'requestId': 'in-1', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
             # Command 1: hide Webcam (seq 2 -> cmd-2; immediate refresh seq 3)
             {'op': 7, 'd': {'requestId': 'cmd-2', 'requestStatus': {'result': True}, 'responseData': {}}},
             {'op': 7, 'd': {'requestId': 's-3', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
@@ -426,6 +449,9 @@ class ObsStreamTests(unittest.TestCase):
             {'op': 7, 'd': {'requestId': 'i-3-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
                 {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': False},
             ]}}},
+            {'op': 7, 'd': {'requestId': 'in-3', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-3-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-3-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
             # Command 2: toggle Webcam back to True (seq 4 -> cmd-4; immediate refresh seq 5)
             {'op': 7, 'd': {'requestId': 'cmd-4', 'requestStatus': {'result': True}, 'responseData': {}}},
             {'op': 7, 'd': {'requestId': 's-5', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
@@ -437,6 +463,9 @@ class ObsStreamTests(unittest.TestCase):
             {'op': 7, 'd': {'requestId': 'i-5-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
                 {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
             ]}}},
+            {'op': 7, 'd': {'requestId': 'in-5', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-5-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-5-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
             # Command 3: missing item triggers lookup (seq 6 -> cmd-lookup-6) and fails cleanly
             {'op': 7, 'd': {'requestId': 'cmd-lookup-6', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
                 {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
@@ -451,6 +480,9 @@ class ObsStreamTests(unittest.TestCase):
             {'op': 7, 'd': {'requestId': 'i-7-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
                 {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
             ]}}},
+            {'op': 7, 'd': {'requestId': 'in-7', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-7-0', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            {'op': 7, 'd': {'requestId': 'f-7-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
         ])
 
         def fake_connect(*a, **k):
@@ -496,6 +528,157 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIs(replies[1]['enabled'], True)
         self.assertFalse(replies[2]['ok'])
         self.assertIn('introuvable', replies[2]['message'].lower())
+
+    def test_source_filters_and_commands_on_persistent_socket(self):
+        self.assertEqual(obs_stream.extract_inputs({
+            'inputs': [
+                {'inputName': 'Micro'},
+                {'inputName': 'Bad\nInput'},
+                {'inputName': 'Micro'},
+                {'inputName': 'Bureau'},
+            ],
+        }), ['Micro', 'Bureau'])
+        self.assertEqual(obs_stream.extract_source_filters({
+            'filters': [
+                {'filterName': 'Flou', 'filterEnabled': True, 'filterKind': 'blur'},
+                {'filterName': 'Bad\nFilter', 'filterEnabled': True, 'filterKind': 'x'},
+                {'filterName': 'Chroma', 'filterEnabled': False, 'filterKind': 'chroma_key_filter_v2'},
+            ],
+        }), [
+            {'name': 'Flou', 'enabled': True, 'kind': 'blur'},
+            {'name': 'Chroma', 'enabled': False, 'kind': 'chroma_key_filter_v2'},
+        ])
+        self.assertEqual(
+            obs_stream.collect_filterable_sources(['Jeu'], {'Jeu': [{'name': 'Webcam'}]}, ['Micro', 'Webcam']),
+            ['Webcam', 'Micro', 'Jeu'],
+        )
+
+        connect_calls = []
+        sock = FakeWebSocket([
+            {'op': 0, 'd': {'rpcVersion': 1}},
+            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+            # Poll 1 (seq 1)
+            {'op': 7, 'd': {'requestId': 's-1', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-1', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-1', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-1-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'in-1', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-1-0', 'requestStatus': {'result': True}, 'responseData': {'filters': [
+                {'filterName': 'Flou', 'filterEnabled': True, 'filterKind': 'blur'},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'f-1-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            # Command 1: hide Flou (seq 2 -> cmd-2; immediate refresh seq 3)
+            {'op': 7, 'd': {'requestId': 'cmd-2', 'requestStatus': {'result': True}, 'responseData': {}}},
+            {'op': 7, 'd': {'requestId': 's-3', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-3', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-3', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-3-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'in-3', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-3-0', 'requestStatus': {'result': True}, 'responseData': {'filters': [
+                {'filterName': 'Flou', 'filterEnabled': False, 'filterKind': 'blur'},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'f-3-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            # Command 2: toggle Flou back to True (seq 4 -> cmd-4; immediate refresh seq 5)
+            {'op': 7, 'd': {'requestId': 'cmd-4', 'requestStatus': {'result': True}, 'responseData': {}}},
+            {'op': 7, 'd': {'requestId': 's-5', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-5', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-5', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-5-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'in-5', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-5-0', 'requestStatus': {'result': True}, 'responseData': {'filters': [
+                {'filterName': 'Flou', 'filterEnabled': True, 'filterKind': 'blur'},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'f-5-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+            # Command 3: missing filter triggers lookup (seq 6 -> cmd-flookup-6) and fails cleanly
+            {'op': 7, 'd': {'requestId': 'cmd-flookup-6', 'requestStatus': {'result': True}, 'responseData': {'filters': [
+                {'filterName': 'Flou', 'filterEnabled': True, 'filterKind': 'blur'},
+            ]}}},
+            # Poll 2 (seq 7)
+            {'op': 7, 'd': {'requestId': 's-7', 'requestStatus': {'result': True}, 'responseData': {'outputActive': False}}},
+            {'op': 7, 'd': {'requestId': 't-7', 'requestStatus': {'result': True}, 'responseData': {'activeFps': 60.0}}},
+            {'op': 7, 'd': {'requestId': 'c-7', 'requestStatus': {'result': True}, 'responseData': {
+                'currentProgramSceneName': 'Jeu',
+                'scenes': [{'sceneName': 'Jeu'}],
+            }}},
+            {'op': 7, 'd': {'requestId': 'i-7-0', 'requestStatus': {'result': True}, 'responseData': {'sceneItems': [
+                {'sceneItemId': 12, 'sourceName': 'Webcam', 'sceneItemEnabled': True},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'in-7', 'requestStatus': {'result': True}, 'responseData': {'inputs': []}}},
+            {'op': 7, 'd': {'requestId': 'f-7-0', 'requestStatus': {'result': True}, 'responseData': {'filters': [
+                {'filterName': 'Flou', 'filterEnabled': True, 'filterKind': 'blur'},
+            ]}}},
+            {'op': 7, 'd': {'requestId': 'f-7-1', 'requestStatus': {'result': True}, 'responseData': {'filters': []}}},
+        ])
+
+        def fake_connect(*a, **k):
+            connect_calls.append(a[0])
+            return sock
+
+        q = queue.Queue()
+        q.put({'action': 'set_source_filter', 'source': 'Webcam', 'filter': 'Flou', 'enabled': False})
+        q.put({'action': 'toggle_source_filter', 'source': 'Webcam', 'filter': 'Flou'})
+        q.put({'action': 'set_source_filter', 'source': 'Webcam', 'filter': 'Inexistant', 'enabled': True})
+
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            obs_stream.session(
+                {'host': '127.0.0.1', 'port': 4455, 'password': ''},
+                connect=fake_connect,
+                sleep=lambda _: None,
+                max_polls=2,
+                cmd_queue=q,
+                poll_interval=0.08,
+            )
+        self.assertEqual(len(connect_calls), 1)
+        filter_reqs = [m['d'] for m in sock.sent if m.get('op') == 6 and m['d']['requestType'] == 'SetSourceFilterEnabled']
+        self.assertEqual(len(filter_reqs), 2)
+        self.assertEqual(filter_reqs[0]['requestData'], {
+            'sourceName': 'Webcam',
+            'filterName': 'Flou',
+            'filterEnabled': False,
+        })
+        self.assertEqual(filter_reqs[1]['requestData'], {
+            'sourceName': 'Webcam',
+            'filterName': 'Flou',
+            'filterEnabled': True,
+        })
+        lines = [json.loads(line) for line in out.getvalue().splitlines()]
+        replies = [x for x in lines if x.get('type') == 'obs_command']
+        self.assertEqual(len(replies), 3)
+        self.assertTrue(replies[0]['ok'])
+        self.assertEqual(replies[0]['source'], 'Webcam')
+        self.assertEqual(replies[0]['filter'], 'Flou')
+        self.assertIs(replies[0]['enabled'], False)
+        self.assertTrue(replies[1]['ok'])
+        self.assertIs(replies[1]['enabled'], True)
+        self.assertFalse(replies[2]['ok'])
+        self.assertIn('introuvable', replies[2]['message'].lower())
+
+        # Disconnected queue rejects filter commands cleanly.
+        dq = queue.Queue()
+        dq.put({'action': 'set_source_filter', 'source': 'Webcam', 'filter': 'Flou', 'enabled': True})
+        dq.put({'action': 'toggle_source_filter', 'source': 'Webcam', 'filter': 'Flou'})
+        out_disc = io.StringIO()
+        with contextlib.redirect_stdout(out_disc):
+            obs_stream._drain_disconnected_commands(dq)
+        disc_replies = [json.loads(line) for line in out_disc.getvalue().splitlines()]
+        self.assertEqual(len(disc_replies), 2)
+        self.assertTrue(all(r['ok'] is False and 'déconnecté' in r['message'].lower() for r in disc_replies))
 
     def test_auto_reconnect_and_attempt_limit(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -575,16 +758,49 @@ class ObsStreamTests(unittest.TestCase):
 
         obs_source_js = (ROOT / 'widgets/ObsSource.js').read_text(encoding='utf-8')
         self.assertIn('kind: "obs_source"', obs_source_js)
+        self.assertIn('kind: "obs_source_show"', obs_source_js)
+        self.assertIn('kind: "obs_source_hide"', obs_source_js)
+        self.assertIn('function contractFor(kind)', obs_source_js)
+        self.assertIn('function actionModeFor(kind)', obs_source_js)
         for icon_id in ('eye', 'eye-off'):
             svg_path = ROOT / 'widgets/icons/obs' / f'{icon_id}.svg'
             self.assertTrue(svg_path.is_file(), svg_path)
             self.assertIn('<svg', svg_path.read_text(encoding='utf-8'))
 
         source_inspector = (ROOT / 'studio/StudioObsSourceProperties.qml').read_text(encoding='utf-8')
-        self.assertIn('store.setPluginSetting(win.selected.wid, ObsSource.contract', source_inspector)
+        self.assertIn('ObsSource.isSourceKind(win.selected.kind)', source_inspector)
+        self.assertIn('ObsSource.contractFor(win.selected.kind)', source_inspector)
+        self.assertIn('store.setPluginSetting(win.selected.wid, activeContract', source_inspector)
         self.assertIn('StudioComboBox {', source_inspector)
         self.assertNotRegex(source_inspector, r'\bComboBox\s*\{')
         self.assertNotIn('obsSourceItemInput', source_inspector)
+
+        filter_widget = (ROOT / 'widgets/ObsFilterWidget.qml').read_text(encoding='utf-8')
+        self.assertNotIn('Process {', filter_widget)
+        self.assertNotIn('DashboardStore', filter_widget)
+        self.assertIn('Design.EdgeButtonFace', filter_widget)
+        self.assertIn('signal filterVisibilityRequested(string sourceName, string filterName, bool visible)', filter_widget)
+        self.assertIn('signal filterToggleRequested(string sourceName, string filterName)', filter_widget)
+        self.assertIn('property bool preview: false', filter_widget)
+        self.assertIn('property string actionMode: "toggle"', filter_widget)
+
+        obs_filter_js = (ROOT / 'widgets/ObsFilter.js').read_text(encoding='utf-8')
+        for fkind in ('obs_filter_show', 'obs_filter_hide', 'obs_filter_toggle'):
+            self.assertIn(f'kind: "{fkind}"', obs_filter_js)
+        self.assertIn('function findFilter(sourceFilters, source, filterName)', obs_filter_js)
+        self.assertIn('function listSources(obsData)', obs_filter_js)
+        for icon_id in ('filter', 'filter-off'):
+            svg_path = ROOT / 'widgets/icons/obs' / f'{icon_id}.svg'
+            self.assertTrue(svg_path.is_file(), svg_path)
+            self.assertIn('<svg', svg_path.read_text(encoding='utf-8'))
+
+        filter_inspector = (ROOT / 'studio/StudioObsFilterProperties.qml').read_text(encoding='utf-8')
+        self.assertIn('ObsFilter.isFilterKind(win.selected.kind)', filter_inspector)
+        self.assertIn('ObsFilter.contractFor(win.selected.kind)', filter_inspector)
+        self.assertIn('store.setPluginSetting(win.selected.wid, activeContract', filter_inspector)
+        self.assertIn('StudioComboBox {', filter_inspector)
+        self.assertNotRegex(filter_inspector, r'\bComboBox\s*\{')
+        self.assertIn('StudioObsAppearance {', filter_inspector)
 
         macro_widget = (ROOT / 'widgets/ObsMacroWidget.qml').read_text(encoding='utf-8')
         self.assertNotIn('Process {', macro_widget)
@@ -628,11 +844,11 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('obsImageClearButton', appearance)
         self.assertIn('/\\.(?:jpe?g|png)$/i', appearance)
 
-        for js_path in ('widgets/ObsScene.js', 'widgets/ObsSource.js', 'widgets/ObsMacro.js'):
+        for js_path in ('widgets/ObsScene.js', 'widgets/ObsSource.js', 'widgets/ObsFilter.js', 'widgets/ObsMacro.js'):
             js_src = (ROOT / js_path).read_text(encoding='utf-8')
             self.assertIn('imagePath: v => normalizeImagePath(v)', js_src, js_path)
             self.assertIn('showTitle: v => typeof v === "boolean" ? v : undefined', js_src, js_path)
-        for qml_path in ('widgets/ObsSceneWidget.qml', 'widgets/ObsSourceWidget.qml', 'widgets/ObsMacroWidget.qml'):
+        for qml_path in ('widgets/ObsSceneWidget.qml', 'widgets/ObsSourceWidget.qml', 'widgets/ObsFilterWidget.qml', 'widgets/ObsMacroWidget.qml'):
             qml_src = (ROOT / qml_path).read_text(encoding='utf-8')
             self.assertIn('hasCustomImage', qml_src, qml_path)
             self.assertIn('visible: tile.showTitle', qml_src, qml_path)
@@ -763,30 +979,46 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('obs.current_scene === sceneName', collectors)
         self.assertIn('function setObsSceneItem(sceneName, sourceName, enabled)', collectors)
         self.assertIn('function toggleObsSceneItem(sceneName, sourceName)', collectors)
+        self.assertIn('function setObsSourceFilter(sourceName, filterName, enabled)', collectors)
+        self.assertIn('function toggleObsSourceFilter(sourceName, filterName)', collectors)
         self.assertIn('action: "set_scene_item"', collectors)
         self.assertIn('action: "toggle_scene_item"', collectors)
+        self.assertIn('action: "set_source_filter"', collectors)
+        self.assertIn('action: "toggle_source_filter"', collectors)
 
         host = (ROOT / 'widgets/WidgetHost.qml').read_text(encoding='utf-8')
         self.assertIn('host.kind==="stream_status"?streamStatusComp:', host)
         self.assertIn('host.kind==="obs_scene"?obsSceneComp:', host)
         self.assertIn('host.kind==="obs_source"?obsSourceComp:', host)
+        self.assertIn('host.kind==="obs_source_show"', host)
+        self.assertIn('host.kind==="obs_source_hide"', host)
+        self.assertIn('host.kind==="obs_filter_toggle"?obsFilterComp:', host)
         self.assertIn('host.kind==="obs_macro"?obsMacroComp:', host)
         self.assertIn('obs:host.service.obs', host)
         self.assertIn('preferencesJson:host.obsScenePrefs', host)
         self.assertIn('preferencesJson:host.obsSourcePrefs', host)
+        self.assertIn('preferencesJson:host.obsFilterPrefs', host)
         self.assertIn('preferencesJson:host.obsMacroPrefs', host)
         self.assertIn('host.service.switchObsScene(name)', host)
         self.assertIn('host.service.setObsSceneItem(scene, source, visible)', host)
+        self.assertIn('host.service.setObsSourceFilter(source, filter, visible)', host)
+        self.assertIn('host.service.toggleObsSourceFilter(source, filter)', host)
         self.assertIn('host.service.runObsMacro(wid, steps)', host)
 
         studio_catalog = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertIn('widgetSpec.kind === "stream_status"', studio_catalog)
         self.assertIn('widgetSpec.kind === "obs_scene"', studio_catalog)
         self.assertIn('widgetSpec.kind === "obs_source"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_source_show"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_source_hide"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_filter_show"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_filter_hide"', studio_catalog)
+        self.assertIn('widgetSpec.kind === "obs_filter_toggle"', studio_catalog)
         self.assertIn('widgetSpec.kind === "obs_macro"', studio_catalog)
         self.assertIn('StreamStatusWidget {', studio_catalog)
         self.assertIn('ObsSceneWidget {', studio_catalog)
         self.assertIn('ObsSourceWidget {', studio_catalog)
+        self.assertIn('ObsFilterWidget {', studio_catalog)
         self.assertIn('ObsMacroWidget {', studio_catalog)
         self.assertIn('"obs_source"', studio_catalog)
         self.assertIn('"obs_macro"', studio_catalog)

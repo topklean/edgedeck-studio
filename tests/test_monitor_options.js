@@ -3,7 +3,7 @@ const base=path.join(__dirname,'..'), ctx=vm.createContext({});
 require('./helpers/layout')(ctx);
 let count=0;function eq(a,b){assert.deepEqual(JSON.parse(JSON.stringify(a)),JSON.parse(JSON.stringify(b)));count++}
 const manifest=JSON.parse(fs.readFileSync(path.join(base,'backend/monitor_catalog.json'),'utf8'));
-eq(ctx.catalog.filter(x=>x.monitor).length,94);eq(ctx.catalog.length,123);
+eq(ctx.catalog.filter(x=>x.monitor).length,94);eq(ctx.catalog.length,128);
 for(const spec of manifest){let x=ctx.spec(spec.kind);eq(x.name,spec.name);eq(x.unit,spec.unit);eq(x.defaultStyle,spec.defaultStyle);}
 for(const style of ['auto','number','ring','bar','line','area','bars','gauge','table','status'])eq(ctx.monitorOption('monitorStyle',style),style);
 eq(ctx.monitorOption('monitorStyle','invalid'),'auto');eq(ctx.monitorOption('monitorInterval',250),1000);eq(ctx.monitorOption('monitorHistory',3600),3600);eq(ctx.monitorOption('monitorColor','#abcdef'),'#abcdef');eq(ctx.monitorOption('monitorColor','red'),'');eq(ctx.monitorOption('monitorBorderWidth',999),8);eq(ctx.monitorOption('monitorRadius',-2),0);eq(ctx.monitorOption('monitorMin',-80),-80);eq(ctx.monitorOption('monitorTransparent',true),true);

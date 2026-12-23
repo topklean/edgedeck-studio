@@ -7,22 +7,26 @@ import "../widgets/ObsSource.js" as ObsSource
 StudioFold {
     id: panel
     required property var win
-    readonly property bool editable: !!win.selected && win.selected.kind === "obs_source" && win.store.ready
+    readonly property bool editable: !!win.selected && ObsSource.isSourceKind(win.selected.kind) && win.store.ready
+    readonly property string actionMode: editable ? ObsSource.actionModeFor(win.selected.kind) : "toggle"
+    readonly property var activeContract: editable ? ObsSource.contractFor(win.selected.kind) : null
     readonly property var prefs: {
         win.store.revision
-        return JSON.parse(editable ? ObsSource.effective(win.store, win.selected.wid) : ObsSource.preferences("{}"))
+        return JSON.parse(editable ? ObsSource.effective(win.store, win.selected.wid, win.selected.kind) : ObsSource.preferences("{}"))
     }
     readonly property var obsData: win.service && win.service.obs ? win.service.obs : ({})
     readonly property bool obsConnected: obsData.obs_connected === true
     readonly property var availableScenes: Array.isArray(obsData.scenes) ? obsData.scenes : []
     readonly property var sceneItemsMap: obsData.scene_items && typeof obsData.scene_items === "object" && !Array.isArray(obsData.scene_items) ? obsData.scene_items : ({})
     readonly property var availableItems: panel.prefs.scene && Array.isArray(panel.sceneItemsMap[panel.prefs.scene]) ? panel.sceneItemsMap[panel.prefs.scene] : []
-    title: "Objet d’une scène OBS"
+    title: actionMode === "show" ? "Afficher un objet OBS"
+        : actionMode === "hide" ? "Masquer un objet OBS"
+        : "Basculer un objet OBS"
     enabled: editable
 
     function setPreference(key, value) {
-        if (!editable || prefs[key] === value) return
-        win.store.setPluginSetting(win.selected.wid, ObsSource.contract, key, value)
+        if (!editable || !activeContract || prefs[key] === value) return
+        win.store.setPluginSetting(win.selected.wid, activeContract, key, value)
     }
 
     StudioFieldLabel { theme: panel.editorColors; text: "Scène OBS" }
@@ -178,6 +182,10 @@ StudioFold {
     }
     StudioSmallText {
         theme: panel.editorColors
-        text: "Un appui bascule la visibilité (afficher / masquer) de cet objet dans la scène OBS sélectionnée, via la connexion persistante."
+        text: panel.actionMode === "show"
+            ? "Un appui affiche cet objet dans la scène OBS sélectionnée, via la connexion persistante."
+            : panel.actionMode === "hide"
+                ? "Un appui masque cet objet dans la scène OBS sélectionnée, via la connexion persistante."
+                : "Un appui bascule la visibilité (afficher / masquer) de cet objet dans la scène OBS sélectionnée, via la connexion persistante."
     }
 }

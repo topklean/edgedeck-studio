@@ -8,13 +8,11 @@ let tests=0;
 function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
 function ok(x){assert.ok(x);tests++}
 function throws(f){assert.throws(f);tests++}
-eq(L.catalog.length,123);eq(L.themes.length,8);
+eq(L.catalog.length,128);eq(L.themes.length,8);
 eq(L.catalog.filter(c=>c.group==='Twitch').map(c=>c.kind),['favorites','twitch_favorites']);
 eq(L.catalog.filter(c=>c.group==='Streaming').map(c=>c.kind),['twitch','stream_status','chat','viewers','peak','average','duration','streamtitle']);
-eq(L.catalog.filter(c=>c.group==='OBS').map(c=>c.kind),['obs_scene','obs_source','obs_macro']);
-eq(L.overlayEligible('obs_scene'),false);
-eq(L.overlayEligible('obs_source'),false);
-eq(L.overlayEligible('obs_macro'),false);
+eq(L.catalog.filter(c=>c.group==='OBS').map(c=>c.kind),['obs_scene','obs_source_show','obs_source_hide','obs_source','obs_filter_show','obs_filter_hide','obs_filter_toggle','obs_macro']);
+for(const k of ['obs_scene','obs_source_show','obs_source_hide','obs_source','obs_filter_show','obs_filter_hide','obs_filter_toggle','obs_macro'])eq(L.overlayEligible(k),false);
 eq(L.defaultConfig().widgets,[]);eq(L.validate(L.defaultConfig()),L.defaultConfig());
 for(const c of L.catalog){
  for(const x of [-500,0,20,63,200])for(const y of [-20,0,7,17,50])for(const w of [-5,c.mw,c.w,100])for(const h of [-4,c.mh,c.h,40]){

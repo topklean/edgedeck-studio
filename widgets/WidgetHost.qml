@@ -4,6 +4,8 @@ import "../modules/audio/waveform" as Wave
 import "../core/Layout.js" as Layout
 import "../design/Tokens.js" as Tokens
 import "../design" as Design
+import "ObsSource.js" as ObsSource
+import "ObsFilter.js" as ObsFilter
 Item {
     id: host
     required property var service
@@ -18,6 +20,7 @@ Item {
     property string waveformPrefs: "{}"
     property string obsScenePrefs: "{}"
     property string obsSourcePrefs: "{}"
+    property string obsFilterPrefs: "{}"
     property string obsMacroPrefs: "{}"
     signal favoritePrefsRequested(string value)
     property string audioOrderJson: "[]"
@@ -90,7 +93,7 @@ Item {
         id: loader;
         active: host.nativeKind; anchors.fill:parent
         anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
-        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="obs_source"?obsSourceComp:host.kind==="obs_macro"?obsMacroComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
+        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="obs_source_show"||host.kind==="obs_source_hide"||host.kind==="obs_source"?obsSourceComp:host.kind==="obs_filter_show"||host.kind==="obs_filter_hide"||host.kind==="obs_filter_toggle"?obsFilterComp:host.kind==="obs_macro"?obsMacroComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
     }
     Component { id:mediaComp
         MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
@@ -120,7 +123,10 @@ Item {
         ObsSceneWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsScenePrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onSceneRequested: name => host.service.switchObsScene(name) }
     }
     Component { id:obsSourceComp
-        ObsSourceWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsSourcePrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onVisibilityRequested: (scene, source, visible) => host.service.setObsSceneItem(scene, source, visible) }
+        ObsSourceWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsSourcePrefs; actionMode:ObsSource.actionModeFor(host.kind); obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onVisibilityRequested: (scene, source, visible) => host.service.setObsSceneItem(scene, source, visible) }
+    }
+    Component { id:obsFilterComp
+        ObsFilterWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsFilterPrefs; actionMode:ObsFilter.actionModeFor(host.kind); obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onFilterVisibilityRequested: (source, filter, visible) => host.service.setObsSourceFilter(source, filter, visible); onFilterToggleRequested: (source, filter) => host.service.toggleObsSourceFilter(source, filter) }
     }
     Component { id:obsMacroComp
         ObsMacroWidget { frameless:host.frameless; theme:host.theme; widgetId:host.widgetId; label:host.label; preferencesJson:host.obsMacroPrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsMacro:host.service.obsMacro; valueSize:host.valueSize; preview:false; onRunRequested: (wid, steps) => host.service.runObsMacro(wid, steps); onCancelRequested: host.service.cancelObsMacro() }

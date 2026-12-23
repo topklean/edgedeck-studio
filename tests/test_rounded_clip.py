@@ -40,6 +40,7 @@ class RoundedClipTest(unittest.TestCase):
         clipped_files = (
             ("widgets/ObsSceneWidget.qml", "../design"),
             ("widgets/ObsSourceWidget.qml", "../design"),
+            ("widgets/ObsFilterWidget.qml", "../design"),
             ("widgets/ObsMacroWidget.qml", "../design"),
             ("widgets/WidgetHost.qml", "../design"),
             ("widgets/MediaButton.qml", "../design"),
@@ -70,6 +71,7 @@ class RoundedClipTest(unittest.TestCase):
         for obs_rel in (
             "widgets/ObsSceneWidget.qml",
             "widgets/ObsSourceWidget.qml",
+            "widgets/ObsFilterWidget.qml",
             "widgets/ObsMacroWidget.qml",
         ):
             src = (ROOT / obs_rel).read_text(encoding="utf-8")

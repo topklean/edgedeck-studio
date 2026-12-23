@@ -10,7 +10,7 @@ QtObject {
     property var metrics: ({})
     property var cpuHistory: []
     property var stream: ({status:"loading",message:"Connexion au collecteur…"})
-    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
+    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
     property bool obsBusy: false
     property string obsCommandError: ""
     signal obsCommandFinished(bool ok, string message)
@@ -68,6 +68,19 @@ QtObject {
                             updatedMap[sample.scene] = updatedList
                             obs = Object.assign({}, obs, {scene_items: updatedMap})
                         }
+                    } else if (typeof sample.source === "string" && typeof sample.filter === "string" && typeof sample.enabled === "boolean") {
+                        const existingFilters = obs && obs.source_filters && typeof obs.source_filters === "object" && !Array.isArray(obs.source_filters) ? obs.source_filters : ({})
+                        const prevFilters = Array.isArray(existingFilters[sample.source]) ? existingFilters[sample.source] : null
+                        if (prevFilters) {
+                            const updatedFilters = prevFilters.map(entry => {
+                                if (entry && entry.name === sample.filter)
+                                    return Object.assign({}, entry, {enabled: sample.enabled})
+                                return entry
+                            })
+                            const updatedFilterMap = Object.assign({}, existingFilters)
+                            updatedFilterMap[sample.source] = updatedFilters
+                            obs = Object.assign({}, obs, {source_filters: updatedFilterMap})
+                        }
                     }
                     obsCommandFinished(true, "")
                 } else {
@@ -91,6 +104,15 @@ QtObject {
                     const list = sample.scene_items[key]
                     if (!Array.isArray(list) || !list.every(it => it && typeof it === "object" && typeof it.name === "string" && typeof it.enabled === "boolean" && typeof it.id === "number" && isFinite(it.id)))
                         throw new Error("Invalid OBS scene_items entry")
+                }
+            }
+            if (sample.source_filters !== undefined) {
+                if (!sample.source_filters || typeof sample.source_filters !== "object" || Array.isArray(sample.source_filters))
+                    throw new Error("Invalid OBS source_filters")
+                for (const key of Object.keys(sample.source_filters)) {
+                    const list = sample.source_filters[key]
+                    if (!Array.isArray(list) || !list.every(it => it && typeof it === "object" && typeof it.name === "string" && typeof it.enabled === "boolean" && (it.kind === undefined || typeof it.kind === "string")))
+                        throw new Error("Invalid OBS source_filters entry")
                 }
             }
             obs = sample
@@ -148,6 +170,38 @@ QtObject {
         obsBusy = true
         obsCommandError = ""
         obsProc.write(JSON.stringify({action: "toggle_scene_item", scene: sceneName, source: sourceName}) + "\n")
+        return true
+    }
+
+    function setObsSourceFilter(sourceName, filterName, enabled) {
+        if (obsBusy || typeof sourceName !== "string" || sourceName.length === 0 || sourceName.length > 256)
+            return false
+        if (typeof filterName !== "string" || filterName.length === 0 || filterName.length > 256)
+            return false
+        if (typeof enabled !== "boolean")
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        obsProc.write(JSON.stringify({action: "set_source_filter", source: sourceName, filter: filterName, enabled: enabled}) + "\n")
+        return true
+    }
+
+    function toggleObsSourceFilter(sourceName, filterName) {
+        if (obsBusy || typeof sourceName !== "string" || sourceName.length === 0 || sourceName.length > 256)
+            return false
+        if (typeof filterName !== "string" || filterName.length === 0 || filterName.length > 256)
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        obsProc.write(JSON.stringify({action: "toggle_source_filter", source: sourceName, filter: filterName}) + "\n")
         return true
     }
 
