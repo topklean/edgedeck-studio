@@ -96,10 +96,10 @@ class StudioPageReorderTest(unittest.TestCase):
         # Verify action toolbar sits above the page list container.
         self.assertLess(qml.index('id: pageActionBar'), qml.index('id: pageListContainer'))
 
-        # Verify all 11 action SVG icons exist and are valid SVG markup.
+        # Verify all 13 action SVG icons exist and are valid SVG markup.
         for icon in (
             'page-add', 'page-duplicate', 'arrow-up', 'arrow-down', 'trash', 'edit', 'check',
-            'panel-collapse-left', 'panel-expand-right', 'dock-left', 'dock-right',
+            'panel-collapse-left', 'panel-expand-right', 'dock-left', 'dock-right', 'magnet', 'grid',
         ):
             svg = ROOT / 'studio/icons/actions' / f'{icon}.svg'
             self.assertTrue(svg.is_file(), svg)
@@ -153,6 +153,16 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "canvasPageRenameButton"',
             'objectName: "canvasPageTitleField"',
             'objectName: "canvasPageTitleConfirm"',
+            'objectName: "canvasShortcutBar"',
+            'objectName: "canvasDeleteWidgetButton"',
+            'objectName: "canvasSnapToggleButton"',
+            'objectName: "canvasGridSizeSelector"',
+            'sizeKey: "half"',
+            'sizeKey: "normal"',
+            'sizeKey: "double"',
+            'icons/actions/magnet.svg',
+            'icons/actions/grid.svg',
+            'required property real gx; required property real gy; required property real gw; required property real gh',
             'win.store.renamePage(value, win.store.currentPage)',
         ):
             self.assertIn(token, canvas_qml)
@@ -161,6 +171,21 @@ class StudioPageReorderTest(unittest.TestCase):
 
         self.assertIn('property alias inspectorOnLeft: settings.inspectorOnLeft', prefs)
         self.assertIn('property alias pageListCollapsed: settings.pageListCollapsed', prefs)
+        self.assertIn('property alias canvasGridSize: settings.canvasGridSize', prefs)
+        self.assertIn('property alias canvasSnapToGrid: settings.canvasSnapToGrid', prefs)
+        self.assertIn('property string canvasGridSize: "half"', prefs)
+        self.assertIn('property bool canvasSnapToGrid: true', prefs)
+
+        global_qml = (ROOT / 'studio/GlobalSettings.qml').read_text(encoding='utf-8')
+        self.assertIn('objectName: "globalCanvasGridSizeCombo"', global_qml)
+        self.assertIn('signal canvasGridSizeRequested(string size)', global_qml)
+
+        geom_js = (ROOT / 'core/LayoutGeometry.js').read_text(encoding='utf-8')
+        self.assertIn('function roundGrid(v,step)', geom_js)
+        self.assertIn('function clampStep(v,min,max,step)', geom_js)
+
+        shell_qml = (ROOT / 'shell.qml').read_text(encoding='utf-8')
+        self.assertEqual(shell_qml.count('required property real gx; required property real gy; required property real gw; required property real gh'), 2)
 
         # Verify DashboardStore supports targeted rename and M04-aware page duplication.
         self.assertIn('function renamePage(value, id)', store)

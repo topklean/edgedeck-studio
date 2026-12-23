@@ -465,7 +465,7 @@ ShellRoot {
                             required property bool showInputs
                             required property bool showOutputs
                             required property bool showApps
-                            required property int gx; required property int gy; required property int gw; required property int gh
+                            required property real gx; required property real gy; required property real gw; required property real gh
                             required property int fontSize
                             required property string latencyProfile
                             required property bool twitchToolbarShowBorder
@@ -674,7 +674,7 @@ ShellRoot {
                                 id: widgetHit
                                 required property string wid
                                 required property string pid
-                                required property int gx; required property int gy; required property int gw; required property int gh
+                                required property real gx; required property real gy; required property real gw; required property real gh
                                 readonly property var r: { dashboard.revision; return canvas.cardRect(dashboard.pageIndex(pid)) }
                                 readonly property real unit: r.w/64
                                 x:r.x+gx*unit; y:r.y+r.title+gy*unit; width:gw*unit; height:gh*unit

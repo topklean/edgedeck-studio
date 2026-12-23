@@ -22,9 +22,13 @@ Item {
             compare(prefs.zoomPercent, 145)
             compare(prefs.zoomWheelModifier, "shift")
             compare(prefs.hoverActionsDelayMs, 2000)
+            compare(prefs.canvasGridSize, "half")
+            compare(prefs.canvasSnapToGrid, true)
             prefs.zoomPercent = 175
             prefs.zoomWheelModifier = "alt"
             prefs.hoverActionsDelayMs = 850
+            prefs.canvasGridSize = "double"
+            prefs.canvasSnapToGrid = false
             // QSettings' QML properties are flushed on a delayed timer or destruction.
             wait(650)
             prefs.destroy()
@@ -34,6 +38,8 @@ Item {
             compare(prefs.zoomPercent, 175)
             compare(prefs.zoomWheelModifier, "alt")
             compare(prefs.hoverActionsDelayMs, 850)
+            compare(prefs.canvasGridSize, "double")
+            compare(prefs.canvasSnapToGrid, false)
         }
     }
 }

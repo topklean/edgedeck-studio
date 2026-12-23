@@ -14,13 +14,15 @@ var globalDefaults = Options.globalDefaults
 var globalRanges = Options.globalRanges
 function spec(kind) { return Catalog.spec(kind) }
 function clamp(v,min,max) { return Geometry.clamp(v,min,max) }
-function rect(kind,x,y,w,h) { return Geometry.rect(kind,x,y,w,h) }
+function roundGrid(v,step) { return Geometry.roundGrid(v,step) }
+function clampStep(v,min,max,step) { return Geometry.clampStep(v,min,max,step) }
+function rect(kind,x,y,w,h,step) { return Geometry.rect(kind,x,y,w,h,step) }
 function overlaps(a,b) { return Geometry.overlaps(a,b) }
 function fits(w,items,ignore) { return Geometry.fits(w,items,ignore) }
 function findFree(kind,items) { return Geometry.findFree(kind,items) }
 function findFreeSize(kind,items,prefW,prefH,nearX,nearY) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY) }
 function fitsGroup(rects,items,ignoreIds) { return Geometry.fitsGroup(rects,items,ignoreIds) }
-function moveGroupDelta(origins,dx,dy,items) { return Geometry.moveGroupDelta(origins,dx,dy,items) }
+function moveGroupDelta(origins,dx,dy,items,step) { return Geometry.moveGroupDelta(origins,dx,dy,items,step) }
 function alignGroup(origins,edge,items) { return Geometry.alignGroup(origins,edge,items) }
 function findFreeGroup(clips,items,nearSamePage) { return Geometry.findFreeGroup(clips,items,nearSamePage) }
 function twitchToolbarOptions(w, legacy) { return Options.twitchToolbarOptions(w, legacy) }

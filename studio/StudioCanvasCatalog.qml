@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Window
+import "../core/Layout.js" as LayoutLogic
 import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
@@ -90,6 +91,118 @@ ColumnLayout {
     Connections {
         target: win.store
         function onCurrentPageChanged() { canvasPanel.editingPageTitle = false }
+    }
+
+    component CanvasToolButton: Button {
+        id: toolBtn
+        required property string iconFile
+        required property string tip
+        property bool active: false
+        property bool destructive: false
+        readonly property color glyphColor: !enabled
+            ? canvasPanel.editorColors.disabled
+            : active ? canvasPanel.editorColors.accentText
+            : (destructive && (hovered || down)) ? canvasPanel.editorColors.danger
+            : hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.text
+
+        width: 28
+        height: 28
+        implicitWidth: 28
+        implicitHeight: 28
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        background: StudioControlBackground {
+            owner: toolBtn
+            ink: canvasPanel.editorColors
+            selected: toolBtn.active
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 15
+                height: 15
+                source: Qt.resolvedUrl("icons/actions/" + toolBtn.iconFile)
+                sourceSize: Qt.size(30, 30)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: toolBtn.glyphColor
+                    autoPaddingEnabled: false
+                }
+            }
+        }
+        ToolTip {
+            id: toolTip
+            visible: toolBtn.hovered && toolBtn.tip.length > 0
+            delay: 300
+            text: toolBtn.tip
+            background: Rectangle {
+                color: canvasPanel.editorColors.panel
+                border.width: 1
+                border.color: canvasPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: toolTip.text
+                color: canvasPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    component GridSizeChip: Button {
+        id: sizeChip
+        required property string sizeKey
+        required property string labelText
+        required property string tip
+        readonly property bool selectedChip: preview.gridSizeKey === sizeKey
+
+        objectName: "canvasGridSize_" + sizeKey
+        implicitWidth: 34
+        implicitHeight: 26
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        onClicked: if (win && win.changeCanvasGridSize) win.changeCanvasGridSize(sizeKey)
+        background: StudioControlBackground {
+            owner: sizeChip
+            ink: canvasPanel.editorColors
+            selected: sizeChip.selectedChip
+        }
+        contentItem: Text {
+            text: sizeChip.labelText
+            font.pixelSize: 11
+            font.bold: sizeChip.selectedChip
+            color: sizeChip.selectedChip ? canvasPanel.editorColors.accentText
+                : sizeChip.hovered ? canvasPanel.editorColors.text : canvasPanel.editorColors.muted
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            textFormat: Text.PlainText
+        }
+        ToolTip {
+            id: chipTip
+            visible: sizeChip.hovered && sizeChip.tip.length > 0
+            delay: 300
+            text: sizeChip.tip
+            background: Rectangle {
+                color: canvasPanel.editorColors.panel
+                border.width: 1
+                border.color: canvasPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: chipTip.text
+                color: canvasPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
     }
 
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
@@ -239,7 +352,92 @@ ColumnLayout {
             }
         }
         Item { Layout.fillWidth: true }
-        Text { text:"2560 × 720 · 64 × 18"; color:canvasPanel.editorColors.muted; font.pixelSize:12 }
+        Text { text:"2560 × 720 · " + preview.gridCols + " × " + preview.gridRows; color:canvasPanel.editorColors.muted; font.pixelSize:12; textFormat:Text.PlainText }
+    }
+    // Shortcut toolbar above the canvas preview: delete selection, grid magnet snap and grid size.
+    RowLayout {
+        id: canvasShortcutBar
+        objectName: "canvasShortcutBar"
+        Layout.fillWidth: true
+        spacing: 6
+
+        CanvasToolButton {
+            objectName: "canvasDeleteWidgetButton"
+            iconFile: "trash.svg"
+            destructive: true
+            enabled: win.selectedCount > 0 && win.store.ready
+            tip: win.selectedCount > 1 ? "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)" : "Supprimer le widget sélectionné (Suppr)"
+            onClicked: win.requestSelectionDeletion()
+        }
+
+        Rectangle {
+            width: 1
+            height: 18
+            color: canvasPanel.editorColors.border
+            opacity: 0.7
+        }
+
+        CanvasToolButton {
+            objectName: "canvasSnapToggleButton"
+            iconFile: "magnet.svg"
+            active: !win || win.canvasSnapToGrid !== false
+            tip: active ? "Aimant de grille activé (cliquer pour placement libre)" : "Aimant de grille désactivé (cliquer pour magnétiser)"
+            onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
+        }
+
+        Rectangle {
+            width: 1
+            height: 18
+            color: canvasPanel.editorColors.border
+            opacity: 0.7
+        }
+
+        RowLayout {
+            id: gridSizeSelector
+            objectName: "canvasGridSizeSelector"
+            spacing: 4
+
+            Image {
+                width: 14
+                height: 14
+                source: Qt.resolvedUrl("icons/actions/grid.svg")
+                sourceSize: Qt.size(28, 28)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: canvasPanel.editorColors.muted
+                    autoPaddingEnabled: false
+                }
+            }
+
+            GridSizeChip {
+                sizeKey: "half"
+                labelText: "÷2"
+                tip: "Taille de grille divisée par 2 (128 × 36)"
+            }
+            GridSizeChip {
+                sizeKey: "normal"
+                labelText: "1×"
+                tip: "Taille de grille actuelle (64 × 18)"
+            }
+            GridSizeChip {
+                sizeKey: "double"
+                labelText: "×2"
+                tip: "Taille de grille multipliée par 2 (32 × 9)"
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        Text {
+            objectName: "canvasSnapStatus"
+            text: (!win || win.canvasSnapToGrid !== false) ? "Aimant actif" : "Placement libre"
+            color: (!win || win.canvasSnapToGrid !== false) ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
+            font.pixelSize: 11
+            textFormat: Text.PlainText
+        }
     }
     StudioSection { theme: canvasPanel.editorColors;
         id:previewFrame; Layout.fillWidth:true; Layout.preferredHeight:Math.min(width*18/64+16,canvasPanel.viewportHeight*.43)
@@ -247,6 +445,11 @@ ColumnLayout {
             id:preview; anchors.centerIn:parent; width:Math.max(1,Math.min(parent.width-16,(parent.height-16)*64/18)); height:width*18/64; color:win.store.theme.bg; clip:true
             property real cell: width/64
             property real cellY:height/18
+            readonly property string gridSizeKey: win && win.effectiveCanvasGridSize ? win.effectiveCanvasGridSize : "half"
+            readonly property real gridStep: win && win.canvasGridStep ? win.canvasGridStep : 0.5
+            readonly property real snapStep: win && win.effectiveSnapStep ? win.effectiveSnapStep : 0.5
+            readonly property int gridCols: Math.round(64 / gridStep)
+            readonly property int gridRows: Math.round(18 / gridStep)
             property bool marqueeActive: false
             property real marqueeX: 0
             property real marqueeY: 0
@@ -278,14 +481,34 @@ ColumnLayout {
                     return {wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh}
                 return null
             }
-            Repeater { model:65; Rectangle { required property int index; x:index*preview.cell; width:1; height:preview.height; color:win.store.theme.border; opacity:.2 } }
-            Repeater { model:19; Rectangle { required property int index; y:index*preview.cellY; height:1; width:preview.width; color:win.store.theme.border; opacity:.2 } }
+            Repeater {
+                model: preview.gridCols + 1
+                Rectangle {
+                    required property int index
+                    x: index * preview.cell * preview.gridStep
+                    width: 1
+                    height: preview.height
+                    color: win.store.theme.border
+                    opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
+                }
+            }
+            Repeater {
+                model: preview.gridRows + 1
+                Rectangle {
+                    required property int index
+                    y: index * preview.cellY * preview.gridStep
+                    height: 1
+                    width: preview.width
+                    color: win.store.theme.border
+                    opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
+                }
+            }
             Repeater {
                 model:win.store.widgets
                 delegate: Rectangle {
                     id:block
                     required property string wid; required property string pid; required property string kind; required property string label
-                    required property int gx; required property int gy; required property int gw; required property int gh
+                    required property real gx; required property real gy; required property real gw; required property real gh
                     readonly property bool isSelected: win.store.selectedWidgets.indexOf(wid) >= 0
                     readonly property bool isSingleSelected: win.store.selectedWidgets.length === 1 && win.store.selectedWidget === wid
                     visible:pid===win.store.currentPage
@@ -406,7 +629,7 @@ ColumnLayout {
                 property string mode: "" // "drag", "resize", "marquee", "modifier"
                 property point origin: Qt.point(0, 0)
                 property string targetWid: ""
-                property int ox: 0; property int oy: 0; property int ow: 0; property int oh: 0
+                property real ox: 0; property real oy: 0; property real ow: 0; property real oh: 0
                 property bool multiDrag: false
                 property bool didMove: false
                 property var groupOrigins: []
@@ -532,7 +755,9 @@ ColumnLayout {
                         }
                     } else if (mode === "resize") {
                         didMove = true
-                        win.store.setGeometry(targetWid, ox, oy, ow + pxDx / preview.cell, oh + pxDy / preview.cellY, false)
+                        const newW = LayoutLogic.roundGrid(ow + pxDx / preview.cell, preview.snapStep)
+                        const newH = LayoutLogic.roundGrid(oh + pxDy / preview.cellY, preview.snapStep)
+                        win.store.setGeometry(targetWid, ox, oy, newW, newH, false)
                     } else if (mode === "marquee") {
                         if (!preview.marqueeActive && (pxDx * pxDx + pxDy * pxDy >= 16))
                             preview.marqueeActive = true

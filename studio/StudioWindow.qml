@@ -33,6 +33,16 @@ FloatingWindow {
     }
     property alias inspectorOnLeft: studioPrefs.inspectorOnLeft
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
+    property alias canvasGridSize: studioPrefs.canvasGridSize
+    property alias canvasSnapToGrid: studioPrefs.canvasSnapToGrid
+    readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
+    readonly property real canvasGridStep: effectiveCanvasGridSize === "double" ? 2.0 : (effectiveCanvasGridSize === "normal" ? 1.0 : 0.5)
+    readonly property real effectiveSnapStep: canvasSnapToGrid ? canvasGridStep : 0.05
+    function changeCanvasGridSize(size) {
+        studioPrefs.canvasGridSize = (size === "normal" || size === "double") ? size : "half"
+    }
+    Component.onCompleted: if (store) store.editSnapStep = effectiveSnapStep
+    onEffectiveSnapStepChanged: if (store) store.editSnapStep = effectiveSnapStep
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
     readonly property bool pagesTab: studioHeader.currentId === "pages"
@@ -150,6 +160,8 @@ FloatingWindow {
                     onZoomRequested: percent => win.changeZoom(percent)
                     zoomModifier:win.zoomModifier
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
+                    canvasGridSize:win.effectiveCanvasGridSize
+                    onCanvasGridSizeRequested: size => win.changeCanvasGridSize(size)
                 }
                 DrawerSettings {
                     id: drawerSettings
@@ -276,7 +288,8 @@ FloatingWindow {
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
         const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
         if (ids.length === 0) return false
-        const step = (event.modifiers & Qt.ShiftModifier) ? 4 : 1
+        const unit = canvasSnapToGrid ? canvasGridStep : 0.25
+        const step = (event.modifiers & Qt.ShiftModifier) ? unit * 4 : unit
         if (event.key === Qt.Key_Left) { event.accepted = true; store.nudgeWidgets(ids, -step, 0); return true }
         if (event.key === Qt.Key_Right) { event.accepted = true; store.nudgeWidgets(ids, step, 0); return true }
         if (event.key === Qt.Key_Up) { event.accepted = true; store.nudgeWidgets(ids, 0, -step); return true }

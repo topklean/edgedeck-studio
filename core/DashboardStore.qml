@@ -490,16 +490,18 @@ Item {
         const ids = pasteWidgets()
         return ids.length > 0 ? ids[ids.length - 1] : ""
     }
+    property real editSnapStep: 0.5
     function moveWidgetDrag(id, ox, oy, ow, oh, dx, dy, write) {
         const i = widgetIndex(id)
         if (!ready || i < 0 || !Number.isFinite(dx) || !Number.isFinite(dy)) return false
         const cur = widgets.get(i)
         const pageItems = items(cur.pid)
-        const tx = ox + Math.round(dx)
-        const ty = oy + Math.round(dy)
+        const st = editSnapStep > 0 ? editSnapStep : 0.5
+        const tx = L.roundGrid(ox + dx, st)
+        const ty = L.roundGrid(oy + dy, st)
         const candidates = [[tx, ty], [tx, cur.gy], [cur.gx, ty]]
         for (const pos of candidates) {
-            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh)
+            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh, 0.05)
             if (r && L.fits(r, pageItems, id)) {
                 if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh) {
                     widgets.set(i, r)
@@ -518,11 +520,10 @@ Item {
         const firstIdx = widgetIndex(origins[0].wid)
         const curDx = firstIdx >= 0 ? widgets.get(firstIdx).gx - origins[0].gx : 0
         const curDy = firstIdx >= 0 ? widgets.get(firstIdx).gy - origins[0].gy : 0
-        const rdx = Math.round(dx)
-        const rdy = Math.round(dy)
-        let moved = L.moveGroupDelta(origins, rdx, rdy, pageItems)
-        if (!moved && rdx !== curDx) moved = L.moveGroupDelta(origins, rdx, curDy, pageItems)
-        if (!moved && rdy !== curDy) moved = L.moveGroupDelta(origins, curDx, rdy, pageItems)
+        const st = editSnapStep > 0 ? editSnapStep : 0.5
+        let moved = L.moveGroupDelta(origins, dx, dy, pageItems, st)
+        if (!moved && Math.abs(dx - curDx) > 1e-6) moved = L.moveGroupDelta(origins, dx, curDy, pageItems, st)
+        if (!moved && Math.abs(dy - curDy) > 1e-6) moved = L.moveGroupDelta(origins, curDx, dy, pageItems, st)
         if (!moved) { status = "Déplacement refusé : chevauchement"; return false }
         let changed = false
         for (const m of moved) {
@@ -605,7 +606,7 @@ Item {
     }
     function setGeometry(id,x,y,w,h,write) {
         let i=widgetIndex(id);if(i<0)return false
-        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h)
+        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05)
         if(!r||!L.fits(r,items(old.pid),id)){status="Placement refusé : chevauchement";return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
         widgets.set(i,r);revision++;if(write)save();return true
