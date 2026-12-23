@@ -257,7 +257,71 @@ Item {
         currentPage=p.pid;selectedWidget="";revision++;save()
         return true
     }
-    function renamePage(value) { let i=pageIndex(currentPage); if(i<0||!value.trim()) return;pages.setProperty(i,"name",value.trim().slice(0,80));revision++;save() }
+    function renamePage(value, id) {
+        const pid = id === undefined ? currentPage : id
+        const i = pageIndex(pid)
+        if (i < 0 || typeof value !== "string" || !value.trim()) return false
+        const next = value.trim().slice(0, 80)
+        if (pages.get(i).name === next) return false
+        pages.setProperty(i, "name", next)
+        revision++
+        save()
+        return true
+    }
+    function duplicatePage(id) {
+        if (!ready) return ""
+        if (pages.count >= 32) { status = "Limite : 32 pages"; return "" }
+        const pid = id === undefined ? currentPage : id
+        const srcIdx = pageIndex(pid)
+        if (srcIdx < 0) return ""
+        const srcPage = pages.get(srcIdx)
+        const srcItems = items(pid)
+        const clips = []
+        let skippedSingle = 0
+        for (const w of srcItems) {
+            const s = spec(w.kind)
+            if (!s) continue
+            if (s.single) { skippedSingle++; continue }
+            clips.push(_snapshotClipboardItem(w))
+        }
+        if (widgets.count + clips.length > 128) { status = "Limite : 128 widgets"; return "" }
+        const newPid = uid("page")
+        const copyName = (srcPage.name + " (copie)").slice(0, 80)
+        pages.insert(srcIdx + 1, {pid: newPid, name: copyName})
+        for (const clip of clips) {
+            const newWid = uid("widget")
+            if (clip.preservedData)
+                preservedJson = L.cloneWidgetData(preservedJson, clip.preservedData, newWid, clip.kind)
+            widgets.append(Object.assign({
+                wid: newWid,
+                pid: newPid,
+                kind: clip.kind,
+                label: clip.label,
+                path: clip.path,
+                hiddenJson: clip.hiddenJson,
+                audioOrderJson: clip.audioOrderJson,
+                showInputs: clip.showInputs,
+                showOutputs: clip.showOutputs,
+                showApps: clip.showApps,
+                fontSize: clip.fontSize,
+                latencyProfile: clip.latencyProfile,
+                audioDeviceId: clip.audioDeviceId,
+                waveformPrefs: clip.waveformPrefs,
+                favoritePrefs: clip.favoritePrefs,
+                gx: clip.gx,
+                gy: clip.gy,
+                gw: clip.gw,
+                gh: clip.gh
+            }, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
+        }
+        currentPage = newPid
+        selectedWidget = ""
+        selectedWidgets = []
+        revision++
+        save()
+        status = skippedSingle > 0 ? "Page dupliquée (module unique non dupliqué)" : "Page dupliquée"
+        return newPid
+    }
     function movePageTo(id, to) {
         if (!ready) return false
         let from=pageIndex(id)

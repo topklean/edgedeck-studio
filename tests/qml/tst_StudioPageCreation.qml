@@ -21,7 +21,25 @@ Item {
                 pages.append({pid:currentPage,name:currentPage})
                 selectedWidget=""
             }
-            function renamePage(value){}
+            function renamePage(value, id){
+                const pid = id === undefined ? currentPage : id
+                const i = pageIndex(pid)
+                if (i < 0 || !value || !value.trim()) return false
+                pages.setProperty(i, "name", value.trim())
+                revision++
+                return true
+            }
+            function duplicatePage(id){
+                const pid = id === undefined ? currentPage : id
+                const i = pageIndex(pid)
+                if (i < 0 || pages.count >= 10) return ""
+                const newPid = "copy" + pages.count
+                pages.insert(i + 1, {pid: newPid, name: pages.get(i).name + " (copie)"})
+                currentPage = newPid
+                selectedWidget = ""
+                revision++
+                return newPid
+            }
             function pageIndex(id){
                 for (let i = 0; i < pages.count; ++i)
                     if (pages.get(i).pid === id) return i
@@ -34,7 +52,11 @@ Item {
                 const from = pageIndex(id)
                 if (!ready || from < 0 || to < 0 || to >= pages.count || from === to) return false
                 pages.move(from, to, 1)
+                revision++
                 return true
+            }
+            function movePage(delta){
+                return movePageTo(currentPage, pageIndex(currentPage) + delta)
             }
             function widget(id){return {pid:"p1",label:"test"}}
             function items(pid){return [1]}
@@ -92,6 +114,30 @@ Item {
             compare(host.store.pages.get(1).pid, p0)
             compare(host.store.pages.get(2).pid, p2)
             tryCompare(indicator, "visible", false)
+        }
+        function test_inline_rename_and_duplicate_toolbar() {
+            while (host.store.pages.count < 2) host.store.addPage()
+            const pid = host.store.pages.get(0).pid
+            const renameBtn = findChild(panel, "pageRenameButton_" + pid)
+            const inlineField = findChild(panel, "pageInlineRenameField_" + pid)
+            verify(!!renameBtn)
+            verify(!!inlineField)
+            compare(inlineField.visible, false)
+
+            mouseClick(renameBtn)
+            tryCompare(inlineField, "visible", true)
+            inlineField.text = "Stream OBS"
+            keyClick(Qt.Key_Return)
+            tryCompare(inlineField, "visible", false)
+            compare(host.store.pages.get(0).name, "Stream OBS")
+
+            host.store.choosePage(pid)
+            const before = host.store.pages.count
+            const dupBtn = findChild(panel, "duplicatePageButton")
+            verify(!!dupBtn)
+            mouseClick(dupBtn)
+            compare(host.store.pages.count, before + 1)
+            compare(host.store.pages.get(1).name, "Stream OBS (copie)")
         }
     }
 }

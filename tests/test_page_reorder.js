@@ -48,19 +48,36 @@ assert.equal(ctx.indicatorCenterY(2, 4, rowHeight, spacing), 89); // between [46
 assert.equal(ctx.indicatorCenterY(3, 4, rowHeight, spacing), 135);
 assert.equal(ctx.indicatorCenterY(4, 4, rowHeight, spacing), 181);
 
-// Static wiring checks on StudioPageList.qml.
+// Static wiring checks on StudioPageList.qml and DashboardStore.qml.
 const qml = read('studio/StudioPageList.qml');
 for (const token of [
     'import "PageReorder.js" as PageReorder',
+    'objectName: "pageActionBar"',
+    'objectName: "newPageButton"',
+    'objectName: "duplicatePageButton"',
+    'objectName: "movePageUpButton"',
+    'objectName: "movePageDownButton"',
+    'objectName: "deletePageButton"',
     'objectName: "pageDragHandle_" + pageRow.pid',
+    'objectName: "pageRenameButton_" + pageRow.pid',
+    'objectName: "pageInlineRenameField_" + pageRow.pid',
     'objectName: "pageDropIndicator"',
     'objectName: "pageDragGhost"',
     'move: Transition {',
     'moveDisplaced: Transition {',
     'win.store.movePageTo(pid, target)',
+    'win.store.renamePage(value, pid)',
+    'win.store.duplicatePage(win.store.currentPage)',
     'ListView.delayRemove:',
 ]) {
     assert.ok(qml.includes(token), 'Missing token in StudioPageList.qml: ' + token);
 }
+assert.ok(!qml.includes('Nom de la page'), 'Legacy bottom rename field should be removed');
+assert.ok(!qml.includes('Ajoute une page de monitoring sans remplacer les autres.'), 'Monitoring helper text should be removed');
+assert.ok(qml.indexOf('id: pageActionBar') < qml.indexOf('id: pageListContainer'), 'Quick action bar must sit above page list');
 
-console.log('Studio page drag-and-drop reorder helpers and wiring PASS');
+const store = read('core/DashboardStore.qml');
+assert.ok(store.includes('function renamePage(value, id)'));
+assert.ok(store.includes('function duplicatePage(id)'));
+
+console.log('Studio page drag-and-drop reorder, toolbar actions and inline rename PASS');
