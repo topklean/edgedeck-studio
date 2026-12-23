@@ -160,7 +160,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'sizeKey: "half"',
             'sizeKey: "normal"',
             'sizeKey: "double"',
-            'icons/actions/magnet.svg',
+            'iconFile: "magnet.svg"',
             'icons/actions/grid.svg',
             'required property real gx; required property real gy; required property real gw; required property real gh',
             'win.store.renamePage(value, win.store.currentPage)',
