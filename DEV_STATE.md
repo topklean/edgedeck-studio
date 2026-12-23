@@ -6,6 +6,14 @@
 - VERSION 0.6.9. Lots 0–16 et complément Devices PR #19 clos ; lot 17 reporté, aucune livraison 0.7.0. Voir [fiche de reprise active](docs/REPRISE.md), [roadmap](docs/ROADMAP.md), [index](PROJECT_CONTEXT.md), [historique intégral](docs/history/modularisation-0.6.9/README.md).
 - Reprise ciblée active depuis lot 15 uniquement pour une extension au périmètre local démontré. Toute modification partagée, incertaine ou hors contrat impose le régime global. Lire [AGENTS](AGENTS.md) et [guide](docs/EXTENSION_DEVELOPMENT.md). Aucune dérogation active ; gate préalable compatible 0 avant refactoring QML sauf accord explicite applicable.
 
+## Studio « Pages et widgets » — en cours sur `feature/studio-pages-widgets` (2026-12-23)
+
+- Branche dédiée `feature/studio-pages-widgets` (base `main` `c60cb42`, VERSION `0.6.9` conservée, régime global). Aucune dérogation au gate préalable `0` pour un refactoring structurel QML ; évolution ciblée sur la liste des pages, qualification visuelle/Qt6 à confirmer sur machine cible avant fusion dans `main`.
+- Périmètre implémenté :
+  - `studio/PageReorder.js` et `studio/StudioPageList.qml` : poignée 6 points (`pageDragHandle_<pid>`) devant le nom de chaque page permettant le réordonnancement vertical par glisser-déposer (appelant `win.store.movePageTo(pid, target)`), aperçu flottant (`pageDragGhost`), auto-scroll discret sur les bords, indicateur horizontal centré entre les deux pages cibles (`pageDropIndicator`, trait accentué + extrémités arrondies animé en `y` et `opacity`) et transitions fluides `move` / `moveDisplaced` (`180 ms`, `Easing.OutCubic`) sur la `ListView` (tout en conservant les boutons `↑`/`↓`, sélection, focus et `Suppr`).
+  - Tests ajoutés/actualisés : `tests/test_studio_page_reorder.py`, `tests/test_page_reorder.js`, `tests/qml/tst_StudioPageCreation.qml`, `scripts/test-module.sh` (`studio`).
+- Validation isolée : `test_studio_page_reorder.py` PASS (1/1), `./scripts/test-module.sh studio` SKIP (77, `node` absent ; 20/20 Python PASS), `./scripts/test.sh` SKIP (77 : 214/214 Python PASS, Bash PASS, AST/JSON/184 SVG PASS ; JS/Qt6/Quickshell non exécutés dans ce conteneur).
+
 ## Widgets OBS (`obs_source`, `obs_macro`, état déconnecté) et sélection multiple / copier-coller Studio — clôture (2026-12-23)
 
 - Branche dédiée `feature/widget-obs-source` (base `main` `2fe6b25`, candidat applicatif `346f9d9`, VERSION `0.6.9` conservée, régime global), clôturée et fusionnée dans `main` sur accord explicite du mainteneur (« commit tous les changements sur main »). Dérogation locale au gate préalable `0` expirée à la fusion.
