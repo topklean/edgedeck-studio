@@ -881,8 +881,7 @@ StudioSection {
                 transformOrigin: Item.Center
                 radius: 6
                 color: listPanel.editorColors.surface
-                border.width: 1.5
-                border.color: listPanel.editorColors.accent
+                border.width: 0
                 opacity: 0.0
                 scale: 1.0
 
@@ -922,7 +921,7 @@ StudioSection {
                 NumberAnimation {
                     target: dragGhost
                     property: "opacity"
-                    to: 0.68
+                    to: 0.58
                     duration: 140
                     easing.type: Easing.OutCubic
                 }
