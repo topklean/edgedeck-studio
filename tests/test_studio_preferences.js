@@ -19,7 +19,7 @@ for (const [path, url] of [
     ['relative config/dashboard.json','file:///project/relative%20config/studio.ini'],
     ['/tmp/dashboard.json/nested/dashboard.json','file:///tmp/dashboard.json/nested/studio.ini']
 ]) eq(scope.settingsUrl(path), url);
-for (const token of ['required property string configPath','location: prefs.settingsUrl(prefs.configPath)','category: "Studio"','property int zoomPercent: 125','property string zoomWheelModifier: "ctrl"','property alias zoomPercent: settings.zoomPercent','property alias zoomWheelModifier: settings.zoomWheelModifier']) ok(prefs.includes(token));
+for (const token of ['required property string configPath','location: prefs.settingsUrl(prefs.configPath)','category: "Studio"','property int zoomPercent: 125','property string zoomWheelModifier: "ctrl"','property int hoverActionsDelayMs: 2000','property alias zoomPercent: settings.zoomPercent','property alias zoomWheelModifier: settings.zoomWheelModifier','property alias hoverActionsDelayMs: settings.hoverActionsDelayMs']) ok(prefs.includes(token));
 ok(/StudioPreferences\s*\{\s*id: studioPrefs\s*configPath: win.store.configPath/.test(window));
 ok(!window.includes('Core.Settings'));
 const expr = canvas.match(/readonly property bool graphical: ([^\n]+)/)[1];

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Effects
 import QtQuick.Layouts
 import "../design/Tokens.js" as Tokens
+import "../design" as Design
 
 Rectangle {
     id: tile
@@ -73,10 +74,14 @@ Rectangle {
         autoPaddingEnabled: false
     }
 
-    ColumnLayout {
+    Design.EdgeRoundedClip {
         anchors.fill: parent
-        anchors.margins: tile.compact ? 6 : 10
-        spacing: tile.compact ? 4 : 6
+        anchors.margins: tile.border.width
+        radius: Math.max(0, tile.radius - tile.border.width)
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: tile.compact ? 6 : 10
+            spacing: tile.compact ? 4 : 6
 
         RowLayout {
             Layout.fillWidth: true
@@ -226,6 +231,7 @@ Rectangle {
             font.pixelSize: 11
             elide: Text.ElideRight
             textFormat: Text.PlainText
+        }
         }
     }
 }

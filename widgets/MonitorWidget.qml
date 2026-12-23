@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../core"
 import "../design/Tokens.js" as Tokens
+import "../design" as Design
 
 Rectangle {
     id: tile
@@ -78,10 +79,14 @@ Rectangle {
     onDemoValueChanged: refresh()
     onSpecChanged: refresh()
     Timer { interval: tile.options.monitorInterval || 1000; repeat: true; running: !tile.demo; onTriggered: tile.refresh() }
-    ColumnLayout {
+    Design.EdgeRoundedClip {
         anchors.fill: parent
-        anchors.margins: Math.min(10, Math.max(3,tile.height/15))
-        spacing: 3
+        anchors.margins: tile.border.width
+        radius: Math.max(0, tile.radius - tile.border.width)
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Math.min(10, Math.max(3,tile.height/15))
+            spacing: 3
         Text { Layout.fillWidth:true; visible:!tile.options.monitorHideTitle; text:tile.customTitle || tile.spec.name; color:tile.accent; font.pixelSize:Math.min(16,Math.max(10,tile.valueSize*.55)); font.bold:true; horizontalAlignment:tile.chartStyle==="ring"?Text.AlignHCenter:Text.AlignLeft; elide:Text.ElideRight; textFormat:Text.PlainText }
         Text {
             Layout.fillWidth:true
@@ -177,6 +182,7 @@ Rectangle {
         }
         Text { Layout.fillWidth:true; visible:tile.options.monitorStats && tile.history.length>0; text:tile.statsText(); color:tile.theme.muted; font.pixelSize:10; elide:Text.ElideRight; textFormat:Text.PlainText }
         Text { Layout.fillWidth:true; visible:tile.options.monitorLegend!==false && tile.sample!==null && tile.height>75; text:tile.sample?(tile.sample.name==="Auto"?tile.sample.detail:[tile.sample.name,tile.sample.detail].filter(x=>x).join(" · ")):""; color:tile.theme.muted; font.pixelSize:10; elide:Text.ElideRight; textFormat:Text.PlainText }
+        }
     }
     SwipeSurface { navigation:tile.navigation }
 }

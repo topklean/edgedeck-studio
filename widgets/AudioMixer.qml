@@ -71,8 +71,12 @@ Design.EdgeSurface {
     border.width: Tokens.widgetBorder(theme, 1, frameless)
     radius: frameless ? (coqueStyle ? Tokens.audioCoqueRadius : Tokens.widgetRadius) : Tokens.familyRadius(theme, "widgetShape", coqueStyle ? Tokens.audioCoqueRadius : Tokens.widgetRadius, width, height); clip: true
     CoreUi.SwipeSurface { navigation: mixer.frameless ? null : mixer.navigation }
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: mixer.frameless ? 4 : 8; spacing: 5
+    Design.EdgeRoundedClip {
+        anchors.fill: parent
+        anchors.margins: mixer.border.width
+        radius: Math.max(0, mixer.radius - mixer.border.width)
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: mixer.frameless ? 4 : 8; spacing: 5
         RowLayout {
             Layout.fillWidth: true
             visible: !mixer.frameless
@@ -315,6 +319,7 @@ Design.EdgeSurface {
                 }
             }
             Text { anchors.centerIn: parent; width: parent.width; horizontalAlignment: Text.AlignHCenter; visible:mixer.visibleNodes.length===0; text:"Aucune piste affichée.\nVérifie PipeWire ou les filtres dans Studio."; color:mixer.theme.muted; font.pixelSize:12; wrapMode:Text.Wrap }
+        }
         }
     }
 }

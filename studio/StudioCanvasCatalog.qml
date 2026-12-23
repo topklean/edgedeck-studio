@@ -3,6 +3,8 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Window
+import "../core/Layout.js" as LayoutLogic
+import "../core/CanvasDrag.js" as CanvasDrag
 import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
@@ -66,11 +68,406 @@ ColumnLayout {
         }
         return entries
     }
+    property bool editingPageTitle: false
+
+    function startPageTitleEdit() {
+        if (!win.store.ready) return
+        editingPageTitle = true
+    }
+
+    function commitPageTitleEdit(value) {
+        if (!editingPageTitle) return
+        editingPageTitle = false
+        if (win.store.renamePage) win.store.renamePage(value, win.store.currentPage)
+        win.restoreSelectionFocus()
+    }
+
+    function cancelPageTitleEdit() {
+        if (!editingPageTitle) return
+        editingPageTitle = false
+        win.restoreSelectionFocus()
+    }
+
+    onVisibleChanged: if (!visible) {
+        editingPageTitle = false
+        preview.resetDragVisual()
+    }
+    Connections {
+        target: win.store
+        function onCurrentPageChanged() {
+            canvasPanel.editingPageTitle = false
+            preview.resetDragVisual()
+        }
+    }
+
+    component CanvasToolButton: Button {
+        id: toolBtn
+        required property string iconFile
+        required property string tip
+        property bool active: false
+        property bool destructive: false
+        readonly property color glyphColor: !enabled
+            ? canvasPanel.editorColors.disabled
+            : active ? canvasPanel.editorColors.accentText
+            : (destructive && (hovered || down)) ? canvasPanel.editorColors.danger
+            : hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.text
+
+        width: 28
+        height: 28
+        implicitWidth: 28
+        implicitHeight: 28
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        background: StudioControlBackground {
+            owner: toolBtn
+            ink: canvasPanel.editorColors
+            selected: toolBtn.active
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 15
+                height: 15
+                source: Qt.resolvedUrl("icons/actions/" + toolBtn.iconFile)
+                sourceSize: Qt.size(30, 30)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: toolBtn.glyphColor
+                    autoPaddingEnabled: false
+                }
+            }
+        }
+        ToolTip {
+            id: toolTip
+            visible: toolBtn.hovered && toolBtn.tip.length > 0
+            delay: 300
+            text: toolBtn.tip
+            background: Rectangle {
+                color: canvasPanel.editorColors.panel
+                border.width: 1
+                border.color: canvasPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: toolTip.text
+                color: canvasPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    component GridSizeChip: Button {
+        id: sizeChip
+        required property string sizeKey
+        required property string labelText
+        required property string tip
+        readonly property bool selectedChip: preview.gridSizeKey === sizeKey
+
+        objectName: "canvasGridSize_" + sizeKey
+        implicitWidth: 34
+        implicitHeight: 26
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        onClicked: if (win && win.changeCanvasGridSize) win.changeCanvasGridSize(sizeKey)
+        background: StudioControlBackground {
+            owner: sizeChip
+            ink: canvasPanel.editorColors
+            selected: sizeChip.selectedChip
+        }
+        contentItem: Text {
+            text: sizeChip.labelText
+            font.pixelSize: 11
+            font.bold: sizeChip.selectedChip
+            color: sizeChip.selectedChip ? canvasPanel.editorColors.accentText
+                : sizeChip.hovered ? canvasPanel.editorColors.text : canvasPanel.editorColors.muted
+            horizontalAlignment: Text.AlignHCenter
+            verticalAlignment: Text.AlignVCenter
+            textFormat: Text.PlainText
+        }
+        ToolTip {
+            id: chipTip
+            visible: sizeChip.hovered && sizeChip.tip.length > 0
+            delay: 300
+            text: sizeChip.tip
+            background: Rectangle {
+                color: canvasPanel.editorColors.panel
+                border.width: 1
+                border.color: canvasPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: chipTip.text
+                color: canvasPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
     RowLayout {
+        id: canvasTitleRow
         Layout.fillWidth:true
-        StudioHeading { theme: canvasPanel.editorColors; text:win.pageName() }
-        Text { text:"2560 × 720 · 64 × 18"; color:canvasPanel.editorColors.muted; font.pixelSize:12 }
+        spacing: 4
+        StudioHeading {
+            objectName: "canvasPageTitle"
+            visible: !canvasPanel.editingPageTitle
+            Layout.fillWidth: false
+            Layout.maximumWidth: Math.max(80, canvasTitleRow.width - 190)
+            theme: canvasPanel.editorColors
+            text: win.pageName()
+        }
+        Button {
+            id: canvasRenameBtn
+            objectName: "canvasPageRenameButton"
+            visible: !canvasPanel.editingPageTitle
+            enabled: win.store.ready
+            width: 24
+            height: 24
+            implicitWidth: 24
+            implicitHeight: 24
+            padding: 0
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: "Renommer la page"
+            opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+            onClicked: canvasPanel.startPageTitleEdit()
+            background: Rectangle {
+                radius: 4
+                color: canvasRenameBtn.down ? canvasPanel.editorColors.pressed
+                    : canvasRenameBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+            }
+            contentItem: Item {
+                Image {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    source: Qt.resolvedUrl("icons/actions/edit.svg")
+                    sourceSize: Qt.size(28, 28)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: canvasRenameBtn.visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+            ToolTip {
+                id: canvasRenameTip
+                visible: canvasRenameBtn.hovered
+                delay: 300
+                text: "Renommer la page"
+                background: Rectangle {
+                    color: canvasPanel.editorColors.panel
+                    border.width: 1
+                    border.color: canvasPanel.editorColors.border
+                    radius: 5
+                }
+                contentItem: Text {
+                    text: canvasRenameTip.text
+                    color: canvasPanel.editorColors.text
+                    font.pixelSize: 11
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+        TextField {
+            id: canvasTitleField
+            objectName: "canvasPageTitleField"
+            visible: canvasPanel.editingPageTitle
+            Layout.preferredWidth: 220
+            Layout.maximumWidth: 320
+            implicitHeight: 28
+            padding: 4
+            leftPadding: 8
+            rightPadding: 8
+            font.pixelSize: 14
+            font.bold: true
+            color: canvasPanel.editorColors.text
+            selectionColor: canvasPanel.editorColors.accent
+            selectedTextColor: canvasPanel.editorColors.onAccent
+            maximumLength: 80
+            selectByMouse: true
+            background: Rectangle {
+                radius: 5
+                color: canvasPanel.editorColors.bg
+                border.width: 1.5
+                border.color: canvasPanel.editorColors.accent
+            }
+            onVisibleChanged: {
+                if (visible) {
+                    text = win.pageName()
+                    forceActiveFocus()
+                    selectAll()
+                }
+            }
+            onAccepted: canvasPanel.commitPageTitleEdit(text)
+            onActiveFocusChanged: {
+                if (!activeFocus && canvasPanel.editingPageTitle)
+                    canvasPanel.commitPageTitleEdit(text)
+            }
+            Keys.onEscapePressed: event => {
+                event.accepted = true
+                canvasPanel.cancelPageTitleEdit()
+            }
+        }
+        Button {
+            id: canvasConfirmBtn
+            objectName: "canvasPageTitleConfirm"
+            visible: canvasPanel.editingPageTitle
+            width: 24
+            height: 24
+            implicitWidth: 24
+            implicitHeight: 24
+            padding: 0
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: "Valider le titre de la page"
+            onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
+            background: Rectangle {
+                radius: 4
+                color: canvasConfirmBtn.down ? canvasPanel.editorColors.pressed
+                    : canvasConfirmBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+            }
+            contentItem: Item {
+                Image {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    source: Qt.resolvedUrl("icons/actions/check.svg")
+                    sourceSize: Qt.size(28, 28)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: canvasConfirmBtn.visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: canvasPanel.editorColors.accent
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+        }
+        Item { Layout.fillWidth: true }
+        Text { text:"2560 × 720 · " + preview.gridCols + " × " + preview.gridRows; color:canvasPanel.editorColors.muted; font.pixelSize:12; textFormat:Text.PlainText }
+    }
+    // Shortcut toolbar above the canvas preview: undo/redo, delete selection, grid magnet snap and grid size.
+    RowLayout {
+        id: canvasShortcutBar
+        objectName: "canvasShortcutBar"
+        Layout.fillWidth: true
+        spacing: 6
+
+        CanvasToolButton {
+            objectName: "canvasUndoButton"
+            iconFile: "undo.svg"
+            enabled: win.store.ready && !!win.store.canUndo
+            tip: win.store.canUndo ? "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z" : "Annuler · Ctrl+Z"
+            onClicked: win.undoAction()
+        }
+
+        CanvasToolButton {
+            objectName: "canvasRedoButton"
+            iconFile: "redo.svg"
+            enabled: win.store.ready && !!win.store.canRedo
+            tip: win.store.canRedo ? "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z" : "Refaire · Ctrl+Shift+Z"
+            onClicked: win.redoAction()
+        }
+
+        Rectangle {
+            width: 1
+            height: 18
+            color: canvasPanel.editorColors.border
+            opacity: 0.7
+        }
+
+        CanvasToolButton {
+            objectName: "canvasDeleteWidgetButton"
+            iconFile: "trash.svg"
+            destructive: true
+            enabled: win.selectedCount > 0 && win.store.ready
+            tip: win.selectedCount > 1 ? "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)" : "Supprimer le widget sélectionné (Suppr)"
+            onClicked: win.requestSelectionDeletion()
+        }
+
+        Rectangle {
+            width: 1
+            height: 18
+            color: canvasPanel.editorColors.border
+            opacity: 0.7
+        }
+
+        CanvasToolButton {
+            objectName: "canvasSnapToggleButton"
+            iconFile: "magnet.svg"
+            active: !win || win.canvasSnapToGrid !== false
+            tip: active ? "Aimant de grille activé (cliquer pour placement libre)" : "Aimant de grille désactivé (cliquer pour magnétiser)"
+            onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
+        }
+
+        Rectangle {
+            width: 1
+            height: 18
+            color: canvasPanel.editorColors.border
+            opacity: 0.7
+        }
+
+        RowLayout {
+            id: gridSizeSelector
+            objectName: "canvasGridSizeSelector"
+            spacing: 4
+
+            Image {
+                width: 14
+                height: 14
+                source: Qt.resolvedUrl("icons/actions/grid.svg")
+                sourceSize: Qt.size(28, 28)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: canvasPanel.editorColors.muted
+                    autoPaddingEnabled: false
+                }
+            }
+
+            GridSizeChip {
+                sizeKey: "half"
+                labelText: "÷2"
+                tip: "Taille de grille divisée par 2 (128 × 36)"
+            }
+            GridSizeChip {
+                sizeKey: "normal"
+                labelText: "1×"
+                tip: "Taille de grille actuelle (64 × 18)"
+            }
+            GridSizeChip {
+                sizeKey: "double"
+                labelText: "×2"
+                tip: "Taille de grille multipliée par 2 (32 × 9)"
+            }
+        }
+
+        Item { Layout.fillWidth: true }
+
+        Text {
+            objectName: "canvasSnapStatus"
+            text: (!win || win.canvasSnapToGrid !== false) ? "Aimant actif" : "Placement libre"
+            color: (!win || win.canvasSnapToGrid !== false) ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
+            font.pixelSize: 11
+            textFormat: Text.PlainText
+        }
     }
     StudioSection { theme: canvasPanel.editorColors;
         id:previewFrame; Layout.fillWidth:true; Layout.preferredHeight:Math.min(width*18/64+16,canvasPanel.viewportHeight*.43)
@@ -78,11 +475,148 @@ ColumnLayout {
             id:preview; anchors.centerIn:parent; width:Math.max(1,Math.min(parent.width-16,(parent.height-16)*64/18)); height:width*18/64; color:win.store.theme.bg; clip:true
             property real cell: width/64
             property real cellY:height/18
+            readonly property string gridSizeKey: win && win.effectiveCanvasGridSize ? win.effectiveCanvasGridSize : "half"
+            readonly property real gridStep: win && win.canvasGridStep ? win.canvasGridStep : 0.5
+            readonly property real snapStep: win && win.effectiveSnapStep ? win.effectiveSnapStep : 0.5
+            readonly property int gridCols: Math.round(64 / gridStep)
+            readonly property int gridRows: Math.round(18 / gridStep)
             property bool marqueeActive: false
             property real marqueeX: 0
             property real marqueeY: 0
             property real marqueeW: 0
             property real marqueeH: 0
+            property bool dragVisualActive: false
+            property bool dragSettling: false
+            property bool suppressBlockAnim: false
+            property var dragMovingIds: ({})
+            property real dragOffsetX: 0
+            property real dragOffsetY: 0
+            property real dragMinOffsetX: 0
+            property real dragMaxOffsetX: 0
+            property real dragMinOffsetY: 0
+            property real dragMaxOffsetY: 0
+            property var dragTargetRects: []
+            property var dragPushedMap: ({})
+            property var pendingDragPlan: null
+            property string lastDragCellKey: ""
+            property var dragOriginsList: []
+            property var dragBasePageItems: []
+
+            function resetDragVisual() {
+                canvasSettleAnim.stop()
+                dragVisualActive = false
+                dragSettling = false
+                dragMovingIds = ({})
+                dragOffsetX = 0
+                dragOffsetY = 0
+                dragTargetRects = []
+                dragPushedMap = ({})
+                pendingDragPlan = null
+                lastDragCellKey = ""
+                dragOriginsList = []
+                dragBasePageItems = []
+            }
+
+            function beginDragVisual(origins) {
+                if (dragSettling) {
+                    canvasSettleAnim.stop()
+                    finishDragSettle()
+                }
+                const movingMap = {}
+                let minX = 64, minY = 18, maxX = 0, maxY = 0
+                for (let i = 0; i < origins.length; ++i) {
+                    const o = origins[i]
+                    movingMap[o.wid] = true
+                    minX = Math.min(minX, o.gx)
+                    minY = Math.min(minY, o.gy)
+                    maxX = Math.max(maxX, o.gx + o.gw)
+                    maxY = Math.max(maxY, o.gy + o.gh)
+                }
+                dragOriginsList = origins
+                dragBasePageItems = win.store.items(win.store.currentPage)
+                dragMovingIds = movingMap
+                dragMinOffsetX = -minX * cell
+                dragMaxOffsetX = (64 - maxX) * cell
+                dragMinOffsetY = -minY * cellY
+                dragMaxOffsetY = (18 - maxY) * cellY
+                dragOffsetX = 0
+                dragOffsetY = 0
+                dragTargetRects = origins.map(o => ({wid: o.wid, gx: o.gx, gy: o.gy, gw: o.gw, gh: o.gh}))
+                dragPushedMap = ({})
+                pendingDragPlan = {moving: dragTargetRects, pushed: [], cdx: 0, cdy: 0, cost: 0}
+                lastDragCellKey = ""
+                dragSettling = false
+                dragVisualActive = true
+            }
+
+            function updateDragVisual(rawPxDx, rawPxDy) {
+                if (!dragVisualActive || dragSettling) return
+                const clampedX = Math.max(dragMinOffsetX, Math.min(dragMaxOffsetX, rawPxDx))
+                const clampedY = Math.max(dragMinOffsetY, Math.min(dragMaxOffsetY, rawPxDy))
+                dragOffsetX = clampedX
+                dragOffsetY = clampedY
+                const rawCellDx = clampedX / Math.max(0.001, cell)
+                const rawCellDy = clampedY / Math.max(0.001, cellY)
+                const qx = LayoutLogic.roundGrid(rawCellDx, snapStep)
+                const qy = LayoutLogic.roundGrid(rawCellDy, snapStep)
+                const key = qx + ":" + qy + ":" + snapStep
+                if (key === lastDragCellKey) return
+                lastDragCellKey = key
+                const plan = CanvasDrag.resolveDrag(dragOriginsList, dragBasePageItems, rawCellDx, rawCellDy, snapStep)
+                if (!plan) return
+                pendingDragPlan = plan
+                dragTargetRects = plan.moving
+                const pMap = {}
+                for (let i = 0; i < plan.pushed.length; ++i) {
+                    const p = plan.pushed[i]
+                    pMap[p.wid] = {gx: p.gx, gy: p.gy}
+                }
+                dragPushedMap = pMap
+            }
+
+            function startDragSettle() {
+                if (!dragVisualActive) return
+                const plan = pendingDragPlan
+                if (!plan) {
+                    resetDragVisual()
+                    return
+                }
+                dragSettling = true
+                settleDxAnim.to = plan.cdx * cell
+                settleDyAnim.to = plan.cdy * cellY
+                canvasSettleAnim.restart()
+            }
+
+            function finishDragSettle() {
+                if (!dragVisualActive && !dragSettling) return
+                const plan = pendingDragPlan
+                suppressBlockAnim = true
+                if (plan && (Math.abs(plan.cdx) > 1e-6 || Math.abs(plan.cdy) > 1e-6 || plan.pushed.length > 0)) {
+                    const updates = plan.moving.concat(plan.pushed)
+                    win.store.applyWidgetPositions(updates)
+                }
+                resetDragVisual()
+                Qt.callLater(function() { preview.suppressBlockAnim = false })
+            }
+
+            ParallelAnimation {
+                id: canvasSettleAnim
+                NumberAnimation {
+                    id: settleDxAnim
+                    target: preview
+                    property: "dragOffsetX"
+                    duration: 130
+                    easing.type: Easing.Linear
+                }
+                NumberAnimation {
+                    id: settleDyAnim
+                    target: preview
+                    property: "dragOffsetY"
+                    duration: 130
+                    easing.type: Easing.Linear
+                }
+                onFinished: preview.finishDragSettle()
+            }
             function hitWidgetAt(px, py) {
                 const pageItems = win.store.items(win.store.currentPage)
                 let fallback = null
@@ -109,21 +643,104 @@ ColumnLayout {
                     return {wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh}
                 return null
             }
-            Repeater { model:65; Rectangle { required property int index; x:index*preview.cell; width:1; height:preview.height; color:win.store.theme.border; opacity:.2 } }
-            Repeater { model:19; Rectangle { required property int index; y:index*preview.cellY; height:1; width:preview.width; color:win.store.theme.border; opacity:.2 } }
+            Repeater {
+                model: preview.gridCols + 1
+                Rectangle {
+                    required property int index
+                    x: index * preview.cell * preview.gridStep
+                    width: 1
+                    height: preview.height
+                    color: win.store.theme.border
+                    opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
+                }
+            }
+            Repeater {
+                model: preview.gridRows + 1
+                Rectangle {
+                    required property int index
+                    y: index * preview.cellY * preview.gridStep
+                    height: 1
+                    width: preview.width
+                    color: win.store.theme.border
+                    opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
+                }
+            }
+            // Primary target drop shadow: borderless shaded footprint.
+            Rectangle {
+                id: primaryDropShadow
+                objectName: "canvasDropShadow"
+                z: 15
+                readonly property var rectData: preview.dragVisualActive && preview.dragTargetRects.length > 0 ? preview.dragTargetRects[0] : null
+                visible: !!rectData
+                x: rectData ? rectData.gx * preview.cell : 0
+                y: rectData ? rectData.gy * preview.cellY : 0
+                width: rectData ? rectData.gw * preview.cell : 0
+                height: rectData ? rectData.gh * preview.cellY : 0
+                radius: 6
+                color: "#59000000"
+                border.width: 0
+                Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
+                Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 6
+                    color: win.store.theme.accent
+                    opacity: 0.18
+                }
+            }
+            // Additional target drop shadows when multi-dragging (integer model keeps items alive for linear slide).
+            Repeater {
+                model: preview.dragVisualActive && preview.dragTargetRects.length > 1 ? (preview.dragTargetRects.length - 1) : 0
+                delegate: Rectangle {
+                    required property int index
+                    readonly property var rectData: (index + 1) < preview.dragTargetRects.length ? preview.dragTargetRects[index + 1] : null
+                    objectName: "canvasDropShadowExtra"
+                    z: 15
+                    visible: !!rectData
+                    x: rectData ? rectData.gx * preview.cell : 0
+                    y: rectData ? rectData.gy * preview.cellY : 0
+                    width: rectData ? rectData.gw * preview.cell : 0
+                    height: rectData ? rectData.gh * preview.cellY : 0
+                    radius: 6
+                    color: "#59000000"
+                    border.width: 0
+                    Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
+                    Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 6
+                        color: win.store.theme.accent
+                        opacity: 0.18
+                    }
+                }
+            }
             Repeater {
                 model:win.store.widgets
                 delegate: Rectangle {
                     id:block
                     required property string wid; required property string pid; required property string kind; required property string label
-                    required property int gx; required property int gy; required property int gw; required property int gh
+                    required property real gx; required property real gy; required property real gw; required property real gh
                     readonly property bool isSelected: win.store.selectedWidgets.indexOf(wid) >= 0
                     readonly property bool isSingleSelected: win.store.selectedWidgets.length === 1 && win.store.selectedWidget === wid
+                    readonly property bool isDraggedBlock: preview.dragVisualActive && !!preview.dragMovingIds[wid]
+                    readonly property var pushedPos: preview.dragVisualActive ? preview.dragPushedMap[wid] : null
                     visible:pid===win.store.currentPage
-                    x:gx*preview.cell; y:gy*preview.cellY; width:gw*preview.cell; height:gh*preview.cellY
+                    x: isDraggedBlock ? (gx * preview.cell + preview.dragOffsetX) : ((pushedPos ? pushedPos.gx : gx) * preview.cell)
+                    y: isDraggedBlock ? (gy * preview.cellY + preview.dragOffsetY) : ((pushedPos ? pushedPos.gy : gy) * preview.cellY)
+                    width:gw*preview.cell; height:gh*preview.cellY
+                    opacity: isDraggedBlock ? (preview.dragSettling ? 0.85 : 0.50) : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.Linear } }
                     color:block.graphical?"transparent":win.store.theme.panel; radius:3; border.width:block.graphical?0:block.isSelected?2:1
                     border.color:block.isSelected?win.store.theme.accent:win.store.theme.border
-                    clip:true; z:block.isSelected?2:1
+                    clip:true; z: isDraggedBlock ? 30 : (block.isSelected ? 2 : 1)
+                    Behavior on x {
+                        enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
+                        NumberAnimation { duration: 130; easing.type: Easing.Linear }
+                    }
+                    Behavior on y {
+                        enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
+                        NumberAnimation { duration: 130; easing.type: Easing.Linear }
+                    }
                     readonly property var widgetSpec: win.store.spec(kind)
                     readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_macro")
                     Loader {
@@ -237,7 +854,7 @@ ColumnLayout {
                 property string mode: "" // "drag", "resize", "marquee", "modifier"
                 property point origin: Qt.point(0, 0)
                 property string targetWid: ""
-                property int ox: 0; property int oy: 0; property int ow: 0; property int oh: 0
+                property real ox: 0; property real oy: 0; property real ow: 0; property real oh: 0
                 property bool multiDrag: false
                 property bool didMove: false
                 property var groupOrigins: []
@@ -287,6 +904,10 @@ ColumnLayout {
 
                 onPressed: mouse => {
                     canvasMouse.forceActiveFocus()
+                    if (preview.dragSettling) {
+                        canvasSettleAnim.stop()
+                        preview.finishDragSettle()
+                    }
                     origin = Qt.point(mouse.x, mouse.y)
                     didMove = false
                     multiDrag = false
@@ -326,6 +947,7 @@ ColumnLayout {
                             }).filter(x => !!x)
                         } else {
                             win.store.selectWidget(hit.wid)
+                            groupOrigins = [{wid: hit.wid, kind: hit.kind, gx: hit.gx, gy: hit.gy, gw: hit.gw, gh: hit.gh}]
                         }
                         return
                     }
@@ -351,19 +973,18 @@ ColumnLayout {
                     const pxDx = mouse.x - origin.x
                     const pxDy = mouse.y - origin.y
                     if (mode === "drag") {
-                        if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3))
+                        if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3)) {
                             didMove = true
-                        if (!didMove) return
-                        const dx = pxDx / preview.cell
-                        const dy = pxDy / preview.cellY
-                        if (multiDrag && groupOrigins.length > 1) {
-                            win.store.moveWidgetsGroup(groupOrigins, dx, dy, false)
-                        } else if (targetWid) {
-                            win.store.moveWidgetDrag(targetWid, ox, oy, ow, oh, dx, dy, false)
+                            if (groupOrigins.length > 0)
+                                preview.beginDragVisual(groupOrigins)
                         }
+                        if (!didMove) return
+                        preview.updateDragVisual(pxDx, pxDy)
                     } else if (mode === "resize") {
                         didMove = true
-                        win.store.setGeometry(targetWid, ox, oy, ow + pxDx / preview.cell, oh + pxDy / preview.cellY, false)
+                        const newW = LayoutLogic.roundGrid(ow + pxDx / preview.cell, preview.snapStep)
+                        const newH = LayoutLogic.roundGrid(oh + pxDy / preview.cellY, preview.snapStep)
+                        win.store.setGeometry(targetWid, ox, oy, newW, newH, false)
                     } else if (mode === "marquee") {
                         if (!preview.marqueeActive && (pxDx * pxDx + pxDy * pxDy >= 16))
                             preview.marqueeActive = true
@@ -373,8 +994,14 @@ ColumnLayout {
 
                 onReleased: {
                     if (mode === "drag") {
-                        if (multiDrag && !didMove && targetWid) win.store.selectWidget(targetWid)
-                        else if (didMove) win.store.save()
+                        if (multiDrag && !didMove && targetWid) {
+                            preview.resetDragVisual()
+                            win.store.selectWidget(targetWid)
+                        } else if (didMove && preview.dragVisualActive) {
+                            preview.startDragSettle()
+                        } else {
+                            preview.resetDragVisual()
+                        }
                     } else if (mode === "resize") {
                         if (didMove) win.store.save()
                     } else if (mode === "marquee") {
@@ -388,7 +1015,9 @@ ColumnLayout {
                 }
 
                 onCanceled: {
-                    if ((mode === "drag" || mode === "resize") && didMove) win.store.save()
+                    if (mode === "drag" && didMove && preview.dragVisualActive) preview.startDragSettle()
+                    else if (mode === "resize" && didMove) win.store.save()
+                    else preview.resetDragVisual()
                     preview.marqueeActive = false
                     mode = ""
                     multiDrag = false
@@ -422,7 +1051,6 @@ ColumnLayout {
             }
         }
     }
-    StudioSmallText { theme: canvasPanel.editorColors; text:"Aperçu réel du monitoring, du multimédia et des favoris Twitch ; waveform sur exemple statique. Glisse un bloc pour le déplacer, tire sa poignée pour le redimensionner. Les autres modules restent schématiques." }
     StudioHeading { theme: canvasPanel.editorColors; text:"CATALOGUE DE WIDGETS" }
     RowLayout {
         Layout.fillWidth:true

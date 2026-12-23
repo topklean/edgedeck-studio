@@ -13,8 +13,12 @@ Design.EdgeSurface {
     property int valueSize: 24
     property var history: []
     radius: frameless ? Tokens.widgetRadius : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height); color: frameless ? theme.panel : Tokens.widgetFill(theme, theme.panel, false); border.color: theme.border; border.width: Tokens.widgetBorder(theme, 1, frameless); clip: true
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: Math.min(10, tile.height/10); spacing: 3
+    Design.EdgeRoundedClip {
+        anchors.fill: parent
+        anchors.margins: tile.border.width
+        radius: Math.max(0, tile.radius - tile.border.width)
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: Math.min(10, tile.height/10); spacing: 3
         Text { Layout.fillWidth: true; text: tile.label; color: tile.theme.accent; font.pixelSize: 13; font.bold: true; textFormat: Text.PlainText; elide: Text.ElideRight }
         Text { Layout.fillWidth: true; Layout.fillHeight: true; text: tile.value; color: tile.theme.text; font.pixelSize: tile.valueSize; fontSizeMode: Text.Fit; minimumPixelSize: 9; font.bold: true; textFormat: Text.PlainText; wrapMode: Text.Wrap; verticalAlignment: Text.AlignVCenter }
         Text { Layout.fillWidth: true; visible: tile.detail.length>0 && tile.height>75; text: tile.detail; color: tile.theme.muted; font.pixelSize: 11; textFormat: Text.PlainText; elide: Text.ElideRight }
@@ -27,6 +31,7 @@ Design.EdgeSurface {
                     Rectangle { required property var modelData; width: Math.max(0,(parent.width-(tile.history.length-1))/tile.history.length); height: Math.max(1,parent.height*Math.min(1,Math.max(0,modelData/100))); y: parent.height-height; color: tile.theme.accent; opacity: .7 }
                 }
             }
+        }
         }
     }
 }

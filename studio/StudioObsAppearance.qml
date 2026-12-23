@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
 import Quickshell.Io
+import "../design" as Design
 import "StudioPalette.js" as StudioPalette
 
 ColumnLayout {
@@ -144,12 +145,17 @@ ColumnLayout {
             clip: true
             color: appearance.editorColors.bg
             border.color: appearance.editorColors.border
-            Image {
+            Design.EdgeRoundedClip {
                 anchors.fill: parent
-                source: appearance.imagePath ? "file://" + appearance.imagePath : ""
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                smooth: true
+                anchors.margins: 1
+                radius: 4
+                Image {
+                    anchors.fill: parent
+                    source: appearance.imagePath ? "file://" + appearance.imagePath : ""
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
+                }
             }
         }
         Text {

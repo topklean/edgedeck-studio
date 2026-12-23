@@ -1,5 +1,7 @@
 import QtQuick
+import QtQuick.Effects
 import "StudioPalette.js" as StudioPalette
+import "PageReorder.js" as PageReorder
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -7,10 +9,38 @@ StudioSection {
     id: listPanel
     readonly property var editorColors: StudioPalette.forItem(listPanel)
     required property var win
+    property bool collapsed: false
+    property bool overlayMode: false
+    readonly property bool interactionBusy: editingPid.length > 0 || pageListContainer.dragActive || pageListContainer.settling
+    readonly property bool railHovered: railHoverHandler.hovered
     theme: listPanel.editorColors
+    clip: true
     signal deletePageRequested()
+    signal collapseToggled()
+
+    readonly property int rowHeight: 40
+    readonly property int rowSpacing: 6
+    readonly property int rowStride: rowHeight + rowSpacing
+    readonly property int hoverActionsDelayMs: (win && typeof win.pageHoverActionsDelayMs === "number" && isFinite(win.pageHoverActionsDelayMs))
+        ? Math.max(0, Math.min(10000, Math.round(win.pageHoverActionsDelayMs)))
+        : 2000
+    readonly property int currentPageIndex: {
+        win.store.revision
+        win.store.pages.count
+        return win.store.pageIndex ? win.store.pageIndex(win.store.currentPage) : -1
+    }
+
+    property string editingPid: ""
+
+    onVisibleChanged: {
+        if (!visible) {
+            editingPid = ""
+            pageListContainer.cancelDragImmediately()
+        }
+    }
 
     function createPage(monitoring) {
+        editingPid = ""
         const previous = win.store.currentPage
         if (monitoring) win.store.addMonitoringPreset()
         else win.store.addPage()
@@ -19,39 +49,1126 @@ StudioSection {
         win.restoreSelectionFocus()
     }
 
-    Layout.preferredWidth:210; Layout.fillHeight:true
-    ColumnLayout {
-        anchors.fill:parent; anchors.margins:9; spacing:6
-        StudioHeading { theme: listPanel.editorColors; text:"PAGES" }
-        ListView {
-            id:pageList; Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:0; Layout.preferredHeight:160; clip:true; model:win.store.pages; spacing:4
-            delegate: StudioNavButton {
-                required property string pid; required property string name
-                width:pageList.width; height:40; text:name; selected:pid===win.store.currentPage
-                onClicked: {
-                    win.store.choosePage(pid)
-                    win.store.selectedWidget = ""
-                    forceActiveFocus()
-                }
-                Keys.onPressed: event => {
-                    if (activeFocus && selected && !win.store.selectedWidget)
-                        win.deleteKey(event, "page", pid)
+    function duplicatePageById(pid) {
+        editingPid = ""
+        if (!win.store.duplicatePage) return
+        const targetPid = pid || win.store.currentPage
+        const created = win.store.duplicatePage(targetPid)
+        if (!created) return
+        const idx = win.store.pageIndex ? win.store.pageIndex(created) : -1
+        if (idx >= 0) pageList.positionViewAtIndex(idx, ListView.Contain)
+        win.restoreSelectionFocus()
+    }
+
+    function duplicateCurrentPage() {
+        duplicatePageById(win.store.currentPage)
+    }
+
+    function requestDeletePageById(pid) {
+        if (!pid) return
+        editingPid = ""
+        if (pid === win.store.currentPage) {
+            listPanel.deletePageRequested()
+        } else if (win.requestDeletion) {
+            win.requestDeletion("page", pid)
+        } else {
+            if (win.store.choosePage) win.store.choosePage(pid)
+            listPanel.deletePageRequested()
+        }
+    }
+
+    function startInlineRename(pid) {
+        if (!win.store.ready || !pid) return
+        pageListContainer.cancelDragImmediately()
+        editingPid = pid
+    }
+
+    function commitInlineRename(pid, value) {
+        if (editingPid !== pid) return
+        editingPid = ""
+        if (win.store.renamePage) win.store.renamePage(value, pid)
+        win.restoreSelectionFocus()
+    }
+
+    function cancelInlineRename() {
+        if (!editingPid) return
+        editingPid = ""
+        win.restoreSelectionFocus()
+    }
+
+    component PageActionButton: Button {
+        id: actionBtn
+        required property string iconFile
+        required property string tip
+        property bool destructive: false
+        readonly property color glyphColor: !enabled
+            ? listPanel.editorColors.disabled
+            : (destructive && (hovered || down))
+                ? listPanel.editorColors.danger
+                : hovered ? listPanel.editorColors.accent : listPanel.editorColors.text
+
+        Layout.fillWidth: true
+        implicitWidth: 28
+        implicitHeight: 30
+        padding: 0
+        hoverEnabled: true
+        Accessible.name: tip
+        background: StudioControlBackground {
+            owner: actionBtn
+            ink: listPanel.editorColors
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 15
+                height: 15
+                source: Qt.resolvedUrl("icons/actions/" + actionBtn.iconFile)
+                sourceSize: Qt.size(30, 30)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: actionBtn.glyphColor
+                    autoPaddingEnabled: false
                 }
             }
-            ScrollBar.vertical: ScrollBar {}
         }
-        StudioButton { Layout.fillWidth:true; objectName:"newPageButton"; text:"+ Nouvelle page"; onClicked:listPanel.createPage(false) }
-        StudioFieldLabel { theme:listPanel.editorColors; text:"Nom de la page" }
-        TextField { id:pageTitle; Layout.fillWidth:true; placeholderText:"Nom de la page"; text:win.pageName(); onEditingFinished:win.store.renamePage(text) }
+        ToolTip {
+            id: actionTip
+            visible: actionBtn.hovered && actionBtn.tip.length > 0
+            delay: 350
+            text: actionBtn.tip
+            background: Rectangle {
+                color: listPanel.editorColors.panel
+                border.width: 1
+                border.color: listPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: actionTip.text
+                color: listPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    component RowOverlayAction: Button {
+        id: overlayBtn
+        required property string iconFile
+        required property string tip
+        property bool destructive: false
+        readonly property color glyphColor: !enabled
+            ? listPanel.editorColors.disabled
+            : (destructive && (hovered || down))
+                ? listPanel.editorColors.danger
+                : hovered ? listPanel.editorColors.accent : listPanel.editorColors.text
+
+        width: 21
+        height: 21
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        opacity: enabled ? 1.0 : 0.42
+        background: Rectangle {
+            radius: 4
+            color: overlayBtn.down ? listPanel.editorColors.pressed
+                : overlayBtn.hovered ? listPanel.editorColors.hover : "transparent"
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 12
+                height: 12
+                source: Qt.resolvedUrl("icons/actions/" + overlayBtn.iconFile)
+                sourceSize: Qt.size(24, 24)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: overlayBtn.visible
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: overlayBtn.glyphColor
+                    autoPaddingEnabled: false
+                }
+            }
+        }
+        ToolTip {
+            id: overlayTip
+            visible: overlayBtn.hovered && overlayBtn.tip.length > 0
+            delay: 300
+            text: overlayBtn.tip
+            background: Rectangle {
+                color: listPanel.editorColors.panel
+                border.width: 1
+                border.color: listPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: overlayTip.text
+                color: listPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    onCollapsedChanged: {
+        if (collapsed) {
+            editingPid = ""
+            pageListContainer.cancelDragImmediately()
+        }
+    }
+
+    Layout.preferredWidth:210; Layout.fillHeight:true
+
+    // Hover highlight overlay across the entire collapsed rail.
+    Rectangle {
+        id: collapsedRailHighlight
+        objectName: "collapsedPagesHighlight"
+        anchors.fill: parent
+        radius: listPanel.radius
+        color: listPanel.editorColors.accent
+        opacity: listPanel.collapsed && listPanel.railHovered ? 0.14 : 0.0
+        visible: opacity > 0.005
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: listPanel.radius
+        color: "transparent"
+        border.width: 1.5
+        border.color: listPanel.editorColors.accent
+        opacity: listPanel.collapsed && listPanel.railHovered ? 0.85 : 0.0
+        visible: opacity > 0.005
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+    }
+
+    // Compact rail shown when the page column is collapsed.
+    Item {
+        id: collapsedPagesRail
+        objectName: "collapsedPagesRail"
+        anchors.fill: parent
+        opacity: listPanel.collapsed ? 1.0 : 0.0
+        visible: opacity > 0.01
+        enabled: listPanel.collapsed
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+        HoverHandler {
+            id: railHoverHandler
+            enabled: listPanel.collapsed
+        }
+
+        // Clicking anywhere on the collapsed rail expands the pages column.
+        MouseArea {
+            id: railClickArea
+            objectName: "collapsedPagesClickArea"
+            anchors.fill: parent
+            enabled: listPanel.collapsed
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
+            onClicked: listPanel.collapseToggled()
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 4
+            spacing: 8
+
+            Button {
+                id: expandPagesBtn
+                objectName: "expandPagesButton"
+                Layout.alignment: Qt.AlignHCenter
+                width: 28
+                height: 28
+                padding: 0
+                hoverEnabled: true
+                Accessible.name: "Afficher la colonne des pages"
+                onClicked: listPanel.collapseToggled()
+                background: StudioControlBackground {
+                    owner: expandPagesBtn
+                    ink: listPanel.editorColors
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        source: Qt.resolvedUrl("icons/actions/panel-expand-right.svg")
+                        sourceSize: Qt.size(30, 30)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: expandPagesBtn.visible
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: (expandPagesBtn.hovered || listPanel.railHovered) ? listPanel.editorColors.accent : listPanel.editorColors.text
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                ToolTip {
+                    id: expandTip
+                    visible: expandPagesBtn.hovered
+                    delay: 300
+                    text: "Afficher la colonne des pages"
+                    background: Rectangle {
+                        color: listPanel.editorColors.panel
+                        border.width: 1
+                        border.color: listPanel.editorColors.border
+                        radius: 5
+                    }
+                    contentItem: Text {
+                        text: expandTip.text
+                        color: listPanel.editorColors.text
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: (listPanel.currentPageIndex >= 0 ? (listPanel.currentPageIndex + 1) : 1) + "/" + Math.max(1, win.store.pages.count)
+                color: listPanel.railHovered ? listPanel.editorColors.accent : listPanel.editorColors.accentText
+                font.pixelSize: 10
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Text {
+                    anchors.centerIn: parent
+                    rotation: -90
+                    text: "PAGES"
+                    color: listPanel.railHovered ? listPanel.editorColors.text : listPanel.editorColors.muted
+                    font.pixelSize: 11
+                    font.bold: true
+                    font.letterSpacing: 1.4
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+
+    ColumnLayout {
+        id: expandedPagesContent
+        anchors.fill:parent; anchors.margins:9; spacing:6
+        opacity: listPanel.collapsed ? 0.0 : 1.0
+        visible: opacity > 0.01
+        enabled: !listPanel.collapsed
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
         RowLayout {
-            Layout.fillWidth:true
-            StudioButton { text:"↑"; Layout.fillWidth:true; onClicked:win.store.movePage(-1) }
-            StudioButton { text:"↓"; Layout.fillWidth:true; onClicked:win.store.movePage(1) }
-            StudioButton { text:"Suppr."; enabled:win.store.pages.count>1; onClicked:listPanel.deletePageRequested()
-                Keys.onPressed: event => win.deleteKey(event, "page", win.store.currentPage) }
+            Layout.fillWidth: true
+            spacing: 4
+            StudioHeading { Layout.fillWidth: true; theme: listPanel.editorColors; text:"PAGES" }
+            Button {
+                id: collapsePagesBtn
+                objectName: "collapsePagesButton"
+                width: 24
+                height: 24
+                implicitWidth: 24
+                implicitHeight: 24
+                padding: 0
+                hoverEnabled: true
+                Accessible.name: listPanel.overlayMode ? "Épingler la colonne des pages" : "Rétracter la colonne des pages"
+                onClicked: listPanel.collapseToggled()
+                background: Rectangle {
+                    radius: 4
+                    color: collapsePagesBtn.down ? listPanel.editorColors.pressed
+                        : collapsePagesBtn.hovered ? listPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        source: Qt.resolvedUrl(listPanel.overlayMode ? "icons/actions/panel-expand-right.svg" : "icons/actions/panel-collapse-left.svg")
+                        sourceSize: Qt.size(30, 30)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: collapsePagesBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                ToolTip {
+                    id: collapseTip
+                    visible: collapsePagesBtn.hovered
+                    delay: 300
+                    text: listPanel.overlayMode ? "Épingler la colonne des pages" : "Rétracter la colonne des pages"
+                    background: Rectangle {
+                        color: listPanel.editorColors.panel
+                        border.width: 1
+                        border.color: listPanel.editorColors.border
+                        radius: 5
+                    }
+                    contentItem: Text {
+                        text: collapseTip.text
+                        color: listPanel.editorColors.text
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+
+        // Quick page action toolbar above the page list.
+        RowLayout {
+            id: pageActionBar
+            objectName: "pageActionBar"
+            Layout.fillWidth: true
+            spacing: 4
+
+            PageActionButton {
+                objectName: "newPageButton"
+                iconFile: "page-add.svg"
+                tip: "Nouvelle page"
+                enabled: win.store.ready && win.store.pages.count < 32
+                onClicked: listPanel.createPage(false)
+            }
+            PageActionButton {
+                objectName: "duplicatePageButton"
+                iconFile: "page-duplicate.svg"
+                tip: "Dupliquer la page"
+                enabled: win.store.ready && win.store.pages.count > 0 && win.store.pages.count < 32
+                onClicked: listPanel.duplicateCurrentPage()
+            }
+            PageActionButton {
+                objectName: "movePageUpButton"
+                iconFile: "arrow-up.svg"
+                tip: "Monter la page"
+                enabled: win.store.ready && listPanel.currentPageIndex > 0
+                onClicked: { listPanel.editingPid = ""; win.store.movePage(-1) }
+            }
+            PageActionButton {
+                objectName: "movePageDownButton"
+                iconFile: "arrow-down.svg"
+                tip: "Descendre la page"
+                enabled: win.store.ready && listPanel.currentPageIndex >= 0 && listPanel.currentPageIndex < win.store.pages.count - 1
+                onClicked: { listPanel.editingPid = ""; win.store.movePage(1) }
+            }
+            PageActionButton {
+                objectName: "deletePageButton"
+                iconFile: "trash.svg"
+                tip: "Supprimer la page"
+                destructive: true
+                enabled: win.store.ready && win.store.pages.count > 1
+                onClicked:listPanel.deletePageRequested()
+                Keys.onPressed: event => win.deleteKey(event, "page", win.store.currentPage)
+            }
+        }
+
+        Item {
+            id: pageListContainer
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumHeight: 0
+            Layout.preferredHeight: 160
+            clip: true
+
+            property bool dragActive: false
+            property bool dragMoved: false
+            property bool settling: false
+            property bool settleCommit: false
+            property bool suppressShiftAnim: false
+            property bool suppressMoveTransition: false
+            property string dragPid: ""
+            property string dragName: ""
+            property int dragFromIndex: -1
+            property int dragTargetIndex: -1
+            property real dragStartY: 0
+            property real dragPointerY: 0
+            property real dragPressOffsetY: 20
+
+            readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
+            readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
+            readonly property bool listScrollable: pageList.contentHeight > pageList.height + 1
+            readonly property real originSlotY: dragFromIndex >= 0 ? (dragFromIndex * listPanel.rowStride - pageList.contentY) : 0
+            readonly property real targetSlotY: dragTargetIndex >= 0 ? (dragTargetIndex * listPanel.rowStride - pageList.contentY) : 0
+
+            function clampGhostY(rawY) {
+                const count = win.store.pages.count
+                const stackMaxTop = Math.max(0, count * listPanel.rowStride - listPanel.rowSpacing - listPanel.rowHeight)
+                const viewportMaxTop = Math.max(0, pageListContainer.height - listPanel.rowHeight)
+                const maxY = Math.max(0, Math.min(viewportMaxTop, stackMaxTop - pageList.contentY))
+                return Math.max(0, Math.min(maxY, Math.round(rawY)))
+            }
+
+            function updateDropTarget(pointerY) {
+                const count = win.store.pages.count
+                const ghostTop = clampGhostY(pointerY - dragPressOffsetY)
+                if (!settling) dragGhost.y = ghostTop
+                const ghostTopContentY = ghostTop + pageList.contentY
+                dragTargetIndex = PageReorder.targetIndexForTopY(ghostTopContentY, count, listPanel.rowStride)
+            }
+
+            function beginDrag(pid, name, index, pointerY, offsetY) {
+                if (!win.store.ready || win.store.pages.count <= 1) return false
+                if (settling) {
+                    settleAnim.stop()
+                    completeSettle()
+                }
+                listPanel.editingPid = ""
+                dragStartAnim.stop()
+                dragActive = true
+                dragMoved = false
+                settling = false
+                settleCommit = false
+                dragPid = pid
+                dragName = name
+                dragFromIndex = index
+                dragTargetIndex = index
+                dragStartY = pointerY
+                dragPointerY = pointerY
+                dragPressOffsetY = Math.max(0, Math.min(listPanel.rowHeight, offsetY))
+                dragGhost.y = clampGhostY(index * listPanel.rowStride - pageList.contentY)
+                dragGhost.scale = 1.0
+                dragGhost.opacity = 0.0
+                return true
+            }
+
+            function moveDrag(pointerY) {
+                if (!dragActive) return
+                dragPointerY = pointerY
+                if (!dragMoved && Math.abs(pointerY - dragStartY) >= 4) {
+                    dragMoved = true
+                    dragStartAnim.restart()
+                }
+                if (dragMoved)
+                    updateDropTarget(pointerY)
+            }
+
+            function finishDrag(commit) {
+                if (!dragActive) return
+                const pid = dragPid
+                const moved = dragMoved
+                if (!moved) {
+                    resetDragState()
+                    if (commit && pid && win.store.choosePage) {
+                        win.store.choosePage(pid)
+                        win.store.selectedWidget = ""
+                    }
+                    return
+                }
+                dragStartAnim.stop()
+                dragActive = false
+                settling = true
+                settleCommit = commit
+                if (!commit) dragTargetIndex = dragFromIndex
+                const destIndex = dragTargetIndex >= 0 ? dragTargetIndex : dragFromIndex
+                settleYAnim.to = clampGhostY(destIndex * listPanel.rowStride - pageList.contentY)
+                settleAnim.restart()
+            }
+
+            function completeSettle() {
+                if (!settling && !dragActive) return
+                const doMove = settleCommit && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
+                const pid = dragPid
+                const target = dragTargetIndex
+                suppressShiftAnim = true
+                suppressMoveTransition = true
+                resetDragState()
+                if (doMove && win.store.movePageTo)
+                    win.store.movePageTo(pid, target)
+                Qt.callLater(function() {
+                    pageListContainer.suppressShiftAnim = false
+                    pageListContainer.suppressMoveTransition = false
+                })
+            }
+
+            function cancelDragImmediately() {
+                dragStartAnim.stop()
+                settleAnim.stop()
+                if (settling) {
+                    completeSettle()
+                } else {
+                    resetDragState()
+                }
+            }
+
+            function resetDragState() {
+                dragActive = false
+                dragMoved = false
+                settling = false
+                settleCommit = false
+                dragPid = ""
+                dragName = ""
+                dragFromIndex = -1
+                dragTargetIndex = -1
+                dragGhost.opacity = 0.0
+                dragGhost.scale = 1.0
+            }
+
+            Connections {
+                target: win.store.pages
+                function onCountChanged() {
+                    if ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragFromIndex >= win.store.pages.count)
+                        pageListContainer.cancelDragImmediately()
+                    if (listPanel.editingPid && win.store.pageIndex && win.store.pageIndex(listPanel.editingPid) < 0)
+                        listPanel.editingPid = ""
+                }
+            }
+
+            Timer {
+                id: autoScrollTimer
+                interval: 16
+                repeat: true
+                running: pageListContainer.dragActive && pageListContainer.dragMoved && pageListContainer.listScrollable
+                onTriggered: {
+                    const edge = 26
+                    const maxY = Math.max(0, pageList.contentHeight - pageList.height)
+                    let delta = 0
+                    if (pageListContainer.dragPointerY < edge)
+                        delta = -Math.ceil((edge - pageListContainer.dragPointerY) * 0.35)
+                    else if (pageListContainer.dragPointerY > pageList.height - edge)
+                        delta = Math.ceil((pageListContainer.dragPointerY - (pageList.height - edge)) * 0.35)
+                    if (delta === 0) return
+                    const nextY = Math.max(0, Math.min(maxY, pageList.contentY + delta))
+                    if (nextY !== pageList.contentY) {
+                        pageList.contentY = nextY
+                        pageListContainer.updateDropTarget(pageListContainer.dragPointerY)
+                    }
+                }
+            }
+
+            // Blank shaded placeholder button showing the origin slot when drag starts.
+            Rectangle {
+                id: originSlotShadow
+                objectName: "pageOriginShadow"
+                z: 0
+                width: pageList.width
+                height: listPanel.rowHeight
+                y: pageListContainer.originSlotY
+                radius: 6
+                color: listPanel.editorColors.bg
+                border.width: 1
+                border.color: listPanel.editorColors.border
+                opacity: pageListContainer.dragVisualActive ? 0.85 : 0.0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 5
+                    color: "#2a000000"
+                }
+            }
+
+            // Blank shaded placeholder button (no label, grip or icon) marking the opened target slot.
+            Rectangle {
+                id: targetSlotShadow
+                objectName: "pageTargetShadow"
+                z: 1
+                width: pageList.width
+                height: listPanel.rowHeight
+                y: pageListContainer.targetSlotY
+                radius: 6
+                color: listPanel.editorColors.bg
+                border.width: 1.5
+                border.color: listPanel.editorColors.accent
+                opacity: pageListContainer.hasDistinctTarget ? 0.90 : 0.0
+                visible: opacity > 0.01
+
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                Behavior on y {
+                    enabled: targetSlotShadow.opacity > 0.05 && !pageListContainer.suppressShiftAnim
+                    NumberAnimation { duration: 105; easing.type: Easing.OutCubic }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 5
+                    color: "#30000000"
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 5
+                    color: listPanel.editorColors.accent
+                    opacity: 0.12
+                }
+            }
+
+            // Subtle origin edge marker remaining visible even when sibling rows slide across origin.
+            Rectangle {
+                id: originEdgeMarker
+                objectName: "pageOriginMarker"
+                z: 5
+                x: 1
+                width: 3
+                height: listPanel.rowHeight - 12
+                y: pageListContainer.originSlotY + 6
+                radius: 1.5
+                color: listPanel.editorColors.muted
+                opacity: pageListContainer.hasDistinctTarget ? 0.45 : 0.0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            }
+
+            ListView {
+                id: pageList
+                z: 2
+                anchors.fill: parent
+                clip: true
+                model: win.store.pages
+                spacing: listPanel.rowSpacing
+                flickableDirection: Flickable.VerticalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: !pageListContainer.dragActive && !pageListContainer.settling && pageListContainer.listScrollable
+
+                move: Transition {
+                    enabled: !pageListContainer.suppressMoveTransition
+                    NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+                }
+                moveDisplaced: Transition {
+                    enabled: !pageListContainer.suppressMoveTransition
+                    NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                }
+
+                delegate: Item {
+                    id: pageRow
+                    required property int index
+                    required property string pid
+                    required property string name
+                    readonly property bool isSelected: pid === win.store.currentPage
+                    readonly property bool isEditing: listPanel.editingPid === pid
+                    readonly property bool isDragged: pageListContainer.dragVisualActive && pageListContainer.dragPid === pid
+                    readonly property bool canReorder: win.store.ready && win.store.pages.count > 1 && !isEditing
+                    readonly property bool hoverEligible: rowHover.hovered && !isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
+                    readonly property real visualShiftY: pageListContainer.dragVisualActive
+                        ? PageReorder.rowShiftY(index, pageListContainer.dragFromIndex, pageListContainer.dragTargetIndex, listPanel.rowStride)
+                        : 0
+                    property bool hoverActionsShown: false
+
+                    width: pageList.width
+                    height: listPanel.rowHeight
+                    ListView.delayRemove: ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragPid === pid) || isEditing
+
+                    HoverHandler { id: rowHover }
+
+                    onHoverEligibleChanged: {
+                        if (!hoverEligible) hoverActionsShown = false
+                    }
+
+                    Timer {
+                        id: hoverActionsTimer
+                        objectName: "pageHoverTimer_" + pageRow.pid
+                        interval: listPanel.hoverActionsDelayMs
+                        repeat: false
+                        running: pageRow.hoverEligible && !pageRow.hoverActionsShown
+                        onTriggered: {
+                            if (pageRow.hoverEligible) pageRow.hoverActionsShown = true
+                        }
+                    }
+
+                    // Shiftable visual body: slides smoothly up/down to open the target slot.
+                    Item {
+                        id: rowVisual
+                        objectName: "pageRowVisual_" + pageRow.pid
+                        z: 1
+                        x: 0
+                        y: pageRow.visualShiftY
+                        width: pageRow.width
+                        height: pageRow.height
+                        opacity: pageRow.isDragged ? 0.0 : 1.0
+
+                        Behavior on y {
+                            enabled: !pageListContainer.suppressShiftAnim
+                            NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
+                        }
+
+                        StudioNavButton {
+                            id: pageButton
+                            objectName: "pageNav_" + pageRow.pid
+                            anchors.fill: parent
+                            visible: !pageRow.isEditing
+                            leftPadding: 26
+                            rightPadding: 28
+                            text: pageRow.name
+                            selected: pageRow.isSelected
+                            onClicked: {
+                                listPanel.editingPid = ""
+                                win.store.choosePage(pageRow.pid)
+                                win.store.selectedWidget = ""
+                                forceActiveFocus()
+                            }
+                            Keys.onPressed: event => {
+                                if (activeFocus && selected && !win.store.selectedWidget)
+                                    win.deleteKey(event, "page", pageRow.pid)
+                            }
+                        }
+
+                        // Highlighted row backing while editing inline.
+                        Rectangle {
+                            anchors.fill: parent
+                            visible: pageRow.isEditing
+                            radius: 6
+                            color: listPanel.editorColors.selected
+                            border.width: 1
+                            border.color: listPanel.editorColors.accent
+                        }
+
+                        // Subtle six-dot grip graphic positioned in front of the page name.
+                        Item {
+                            id: handleGraphic
+                            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                            width: 20
+                            opacity: !pageRow.canReorder ? 0.14
+                                : (dragHandle.containsMouse || pageRow.isDragged) ? 0.92
+                                : rowHover.hovered ? 0.48 : 0.22
+                            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+                            Grid {
+                                anchors.centerIn: parent
+                                columns: 2
+                                rowSpacing: 3
+                                columnSpacing: 3
+                                Repeater {
+                                    model: 6
+                                    Rectangle {
+                                        width: 2
+                                        height: 2
+                                        radius: 1
+                                        color: (dragHandle.containsMouse || pageRow.isDragged)
+                                            ? listPanel.editorColors.accent
+                                            : listPanel.editorColors.muted
+                                    }
+                                }
+                            }
+                        }
+
+                        // Translucent delayed hover actions overlay (shown after hoverActionsDelayMs, hidden during drag).
+                        Rectangle {
+                            id: rowHoverOverlay
+                            objectName: "pageHoverActions_" + pageRow.pid
+                            z: 3
+                            anchors { right: editBtn.left; verticalCenter: parent.verticalCenter; rightMargin: 2 }
+                            height: 26
+                            width: overlayRow.implicitWidth + 6
+                            radius: 6
+                            color: listPanel.editorColors.surface
+                            border.width: 1
+                            border.color: listPanel.editorColors.border
+                            opacity: pageRow.hoverActionsShown ? 0.86 : 0.0
+                            visible: opacity > 0.01
+                            enabled: pageRow.hoverActionsShown
+
+                            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
+
+                            Row {
+                                id: overlayRow
+                                anchors.centerIn: parent
+                                spacing: 2
+
+                                RowOverlayAction {
+                                    objectName: "pageRowDuplicate_" + pageRow.pid
+                                    iconFile: "page-duplicate.svg"
+                                    tip: "Dupliquer cette page"
+                                    enabled: win.store.ready && win.store.pages.count < 32
+                                    onClicked: listPanel.duplicatePageById(pageRow.pid)
+                                }
+                                RowOverlayAction {
+                                    objectName: "pageRowMoveDown_" + pageRow.pid
+                                    iconFile: "arrow-down.svg"
+                                    tip: "Descendre cette page"
+                                    enabled: win.store.ready && pageRow.index < win.store.pages.count - 1
+                                    onClicked: if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index + 1)
+                                }
+                                RowOverlayAction {
+                                    objectName: "pageRowMoveUp_" + pageRow.pid
+                                    iconFile: "arrow-up.svg"
+                                    tip: "Monter cette page"
+                                    enabled: win.store.ready && pageRow.index > 0
+                                    onClicked: if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index - 1)
+                                }
+                                RowOverlayAction {
+                                    objectName: "pageRowDelete_" + pageRow.pid
+                                    iconFile: "trash.svg"
+                                    tip: "Supprimer cette page"
+                                    destructive: true
+                                    enabled: win.store.ready && win.store.pages.count > 1
+                                    onClicked: listPanel.requestDeletePageById(pageRow.pid)
+                                }
+                            }
+                        }
+
+                        // Subtle inline-rename trigger icon on the right of each page name (hidden during drag).
+                        Button {
+                            id: editBtn
+                            objectName: "pageRenameButton_" + pageRow.pid
+                            z: 3
+                            visible: !pageRow.isEditing && opacity > 0.01
+                            enabled: win.store.ready && !pageListContainer.dragActive && !pageListContainer.settling && !pageRow.isEditing
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                            width: 24
+                            height: 24
+                            padding: 0
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            Accessible.name: "Renommer la page " + pageRow.name
+                            opacity: (pageListContainer.dragActive || pageListContainer.settling) ? 0.0
+                                : editBtn.hovered ? 1.0
+                                : (rowHover.hovered || pageRow.isSelected) ? 0.62 : 0.24
+                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+                            onClicked: listPanel.startInlineRename(pageRow.pid)
+
+                            background: Rectangle {
+                                radius: 4
+                                color: editBtn.down ? listPanel.editorColors.pressed : editBtn.hovered ? listPanel.editorColors.hover : "transparent"
+                            }
+                            contentItem: Item {
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: 13
+                                    height: 13
+                                    source: Qt.resolvedUrl("icons/actions/edit.svg")
+                                    sourceSize: Qt.size(26, 26)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    layer.enabled: editBtn.visible
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: editBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+                            }
+                            ToolTip {
+                                id: editTip
+                                visible: editBtn.hovered
+                                delay: 350
+                                text: "Renommer la page"
+                                background: Rectangle {
+                                    color: listPanel.editorColors.panel
+                                    border.width: 1
+                                    border.color: listPanel.editorColors.border
+                                    radius: 5
+                                }
+                                contentItem: Text {
+                                    text: editTip.text
+                                    color: listPanel.editorColors.text
+                                    font.pixelSize: 11
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        // Inline TextField editing the page name directly inside the list row.
+                        TextField {
+                            id: inlineEditor
+                            objectName: "pageInlineRenameField_" + pageRow.pid
+                            visible: pageRow.isEditing
+                            anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 27; rightMargin: 30 }
+                            height: 28
+                            padding: 4
+                            leftPadding: 6
+                            rightPadding: 6
+                            font.pixelSize: 13
+                            color: listPanel.editorColors.text
+                            selectionColor: listPanel.editorColors.accent
+                            selectedTextColor: listPanel.editorColors.onAccent
+                            maximumLength: 80
+                            selectByMouse: true
+                            background: Rectangle {
+                                radius: 4
+                                color: listPanel.editorColors.bg
+                                border.width: 1
+                                border.color: listPanel.editorColors.accent
+                            }
+                            onVisibleChanged: {
+                                if (visible) {
+                                    text = pageRow.name
+                                    forceActiveFocus()
+                                    selectAll()
+                                }
+                            }
+                            onAccepted: listPanel.commitInlineRename(pageRow.pid, text)
+                            onActiveFocusChanged: {
+                                if (!activeFocus && pageRow.isEditing)
+                                    listPanel.commitInlineRename(pageRow.pid, text)
+                            }
+                            Keys.onEscapePressed: event => {
+                                event.accepted = true
+                                listPanel.cancelInlineRename()
+                            }
+                        }
+
+                        // Confirm button next to inline TextField.
+                        Button {
+                            id: confirmRenameBtn
+                            objectName: "pageRenameConfirm_" + pageRow.pid
+                            visible: pageRow.isEditing
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                            width: 24
+                            height: 24
+                            padding: 0
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            Accessible.name: "Valider le nom de la page"
+                            onClicked: listPanel.commitInlineRename(pageRow.pid, inlineEditor.text)
+
+                            background: Rectangle {
+                                radius: 4
+                                color: confirmRenameBtn.down ? listPanel.editorColors.pressed : confirmRenameBtn.hovered ? listPanel.editorColors.hover : "transparent"
+                            }
+                            contentItem: Item {
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: 14
+                                    height: 14
+                                    source: Qt.resolvedUrl("icons/actions/check.svg")
+                                    sourceSize: Qt.size(28, 28)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    layer.enabled: confirmRenameBtn.visible
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: listPanel.editorColors.accent
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Stationary drag handle MouseArea above rowVisual so coordinates never drift during drag.
+                    MouseArea {
+                        id: dragHandle
+                        objectName: "pageDragHandle_" + pageRow.pid
+                        z: 10
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                        width: 20
+                        enabled: pageRow.canReorder
+                        hoverEnabled: true
+                        preventStealing: true
+                        acceptedButtons: Qt.LeftButton
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        onPressed: mouse => {
+                            const pt = dragHandle.mapToItem(pageListContainer, mouse.x, mouse.y)
+                            const rowPt = dragHandle.mapToItem(pageRow, mouse.x, mouse.y)
+                            pageListContainer.beginDrag(pageRow.pid, pageRow.name, pageRow.index, pt.y, rowPt.y)
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pageListContainer.dragActive) return
+                            const pt = dragHandle.mapToItem(pageListContainer, mouse.x, mouse.y)
+                            pageListContainer.moveDrag(pt.y)
+                        }
+                        onReleased: mouse => {
+                            if (!pageListContainer.dragActive) return
+                            const pt = dragHandle.mapToItem(pageListContainer, mouse.x, mouse.y)
+                            pageListContainer.moveDrag(pt.y)
+                            pageListContainer.finishDrag(true)
+                        }
+                        onCanceled: pageListContainer.finishDrag(false)
+                    }
+                }
+                ScrollBar.vertical: ScrollBar {
+                    policy: pageListContainer.listScrollable ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                }
+            }
+
+            // Translucent floating preview with start-drag shrink/bounce and smooth settle-to-target animation.
+            Rectangle {
+                id: dragGhost
+                objectName: "pageDragGhost"
+                z: 20
+                visible: pageListContainer.dragVisualActive
+                width: pageList.width
+                height: listPanel.rowHeight
+                transformOrigin: Item.Center
+                radius: 6
+                color: "transparent"
+                border.width: 0
+                opacity: 0.0
+                scale: 1.0
+
+                Row {
+                    anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                    spacing: 9
+                    Grid {
+                        anchors.verticalCenter: parent.verticalCenter
+                        columns: 2
+                        rowSpacing: 3
+                        columnSpacing: 3
+                        Repeater {
+                            model: 6
+                            Rectangle {
+                                width: 2
+                                height: 2
+                                radius: 1
+                                color: listPanel.editorColors.accent
+                            }
+                        }
+                    }
+                    Text {
+                        width: Math.max(0, dragGhost.width - 38)
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: pageListContainer.dragName
+                        color: listPanel.editorColors.text
+                        font.pixelSize: 13
+                        font.bold: true
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+
+            ParallelAnimation {
+                id: dragStartAnim
+                NumberAnimation {
+                    target: dragGhost
+                    property: "opacity"
+                    to: 0.58
+                    duration: 100
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: dragGhost
+                    property: "scale"
+                    from: 1.0
+                    to: 0.94
+                    duration: 150
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 2.2
+                }
+            }
+
+            ParallelAnimation {
+                id: settleAnim
+                NumberAnimation {
+                    id: settleYAnim
+                    target: dragGhost
+                    property: "y"
+                    duration: 120
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: dragGhost
+                    property: "scale"
+                    to: 1.0
+                    duration: 140
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 1.8
+                }
+                NumberAnimation {
+                    target: dragGhost
+                    property: "opacity"
+                    to: 1.0
+                    duration: 110
+                    easing.type: Easing.OutCubic
+                }
+                onFinished: pageListContainer.completeSettle()
+            }
         }
         StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:"+ Exemple Monitoring"; enabled:win.store.ready; onClicked:listPanel.createPage(true) }
-        StudioSmallText { theme: listPanel.editorColors; text:"Ajoute une page de monitoring sans remplacer les autres." }
-        StudioSmallText { theme: listPanel.editorColors; text:"Swipe horizontal sur l’EDGE. Dans le mixeur : horizontal = page, vertical = volume." }
     }
 }

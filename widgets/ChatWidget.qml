@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../core" as CoreUi
 import "../design/Tokens.js" as Tokens
+import "../design" as Design
 Rectangle {
     id: chat
     required property var theme
@@ -11,8 +12,12 @@ Rectangle {
     property string channel: ""
     property string status: ""
     color:Tokens.widgetFill(theme, theme.panel, false); border.color:theme.border; border.width:Tokens.widgetBorder(theme, 1, false); radius:Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height); clip:true
-    ColumnLayout {
-        anchors.fill:parent; anchors.margins:8; spacing:4
+    Design.EdgeRoundedClip {
+        anchors.fill: parent
+        anchors.margins: chat.border.width
+        radius: Math.max(0, chat.radius - chat.border.width)
+        ColumnLayout {
+            anchors.fill:parent; anchors.margins:8; spacing:4
         Text { Layout.fillWidth:true; text:"CHAT " + (chat.channel?"#"+chat.channel:""); color:chat.theme.secondary; font.bold:true; font.pixelSize:14; textFormat:Text.PlainText; elide:Text.ElideRight }
         Text { Layout.fillWidth:true; text:chat.status; color:chat.theme.muted; font.pixelSize:11; textFormat:Text.PlainText; elide:Text.ElideRight }
         Item {
@@ -46,6 +51,7 @@ Rectangle {
                 }
             }
             CoreUi.ChatGesture { id: chatGestures; view: list; navigation: chat.navigation; panelColor: chat.theme.panel; textColor: chat.theme.text; accentColor: chat.theme.accent; borderColor: chat.theme.border }
+        }
         }
     }
     onChannelChanged: if (chatGestures) chatGestures.resetTail()

@@ -1,0 +1,60 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+
+const read = p => fs.readFileSync(__dirname + '/../' + p, 'utf8');
+const D = vm.createContext({});
+vm.runInContext(read('core/CanvasDrag.js').replace(/^\.pragma library\s*/m, ''), D);
+
+function verifyNonOverlapping(plan, allItems) {
+    const map = Object.create(null);
+    for (const it of allItems) map[it.wid] = {...it};
+    for (const m of plan.moving) map[m.wid] = {...m};
+    for (const p of plan.pushed) map[p.wid] = {...p};
+    const rects = Object.values(map);
+    for (let i = 0; i < rects.length; ++i) {
+        assert.ok(D.inBounds(rects[i]), 'out of bounds: ' + JSON.stringify(rects[i]));
+        for (let j = i + 1; j < rects.length; ++j)
+            assert.ok(!D.overlaps(rects[i], rects[j]), 'overlap: ' + JSON.stringify([rects[i], rects[j]]));
+    }
+}
+
+// 1. Free move on half-cell grid (0.5): no widget pushed.
+const a = {wid:'a', gx:0, gy:0, gw:8, gh:6};
+const b = {wid:'b', gx:20, gy:0, gw:8, gh:6};
+const freePlan = D.resolveDrag([a], [a, b], 4.4, 2.6, 0.5);
+assert.deepEqual(freePlan.moving[0], {wid:'a', gx:4.5, gy:2.5, gw:8, gh:6});
+assert.equal(freePlan.pushed.length, 0);
+verifyNonOverlapping(freePlan, [a, b]);
+
+// 2. Dragging A directly onto adjacent sibling B automatically pushes/swaps B cleanly.
+const bAdj = {wid:'b', gx:8, gy:0, gw:8, gh:6};
+const pushPlan = D.resolveDrag([a], [a, bAdj], 8, 0, 0.5);
+assert.deepEqual(pushPlan.moving[0], {wid:'a', gx:8, gy:0, gw:8, gh:6});
+assert.equal(pushPlan.pushed.length, 1);
+assert.equal(pushPlan.pushed[0].wid, 'b');
+verifyNonOverlapping(pushPlan, [a, bAdj]);
+
+// 3. Cascade push across 3 tiles in a row: dragging C(16,0) onto A(0,0) pushes A and B to the right.
+const c = {wid:'c', gx:16, gy:0, gw:8, gh:6};
+const cascadePlan = D.resolveDrag([c], [a, bAdj, c], -16, 0, 1);
+assert.deepEqual(cascadePlan.moving[0], {wid:'c', gx:0, gy:0, gw:8, gh:6});
+assert.ok(cascadePlan.pushed.length >= 1);
+verifyNonOverlapping(cascadePlan, [a, bAdj, c]);
+
+// 4. Multi-widget group drag pushing an obstacle cleanly.
+const g1 = {wid:'g1', gx:0, gy:0, gw:8, gh:6};
+const g2 = {wid:'g2', gx:8, gy:0, gw:8, gh:6};
+const obs = {wid:'obs', gx:20, gy:0, gw:8, gh:6};
+const groupPlan = D.resolveDrag([g1, g2], [g1, g2, obs], 10, 0, 0.5);
+assert.equal(groupPlan.moving.length, 2);
+verifyNonOverlapping(groupPlan, [g1, g2, obs]);
+
+// 5. Fallback when canvas is completely full: returns safe original placement without overlap.
+const full = {wid:'full', gx:8, gy:0, gw:56, gh:18};
+const small = {wid:'small', gx:0, gy:0, gw:8, gh:18};
+const tightPlan = D.resolveDrag([small], [small, full], 20, 0, 1);
+verifyNonOverlapping(tightPlan, [small, full]);
+
+console.log('CanvasDrag auto-push, cascade, nearest-target fallback and non-overlap PASS');

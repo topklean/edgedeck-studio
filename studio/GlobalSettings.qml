@@ -13,6 +13,7 @@ Item {
     required property var store
     required property int zoom
     required property string zoomModifier
+    property string canvasGridSize: "half"
     property string category: "themes"
     readonly property var categories: [
         {key:"themes", label:"Thèmes", group:"Apparence"},
@@ -28,6 +29,12 @@ Item {
     readonly property string categoryLabel: categories.find(c => c.key === category).label
     signal zoomRequested(int percent)
     signal zoomModifierRequested(string modifier)
+    signal canvasGridSizeRequested(string size)
+    readonly property var gridSizeChoices: [
+        {label:"Divisée par 2 (128 × 36)", value:"half"},
+        {label:"Actuelle (64 × 18)", value:"normal"},
+        {label:"Multipliée par 2 (32 × 9)", value:"double"}
+    ]
     readonly property var zoomShortcuts: [
         {label:"Ctrl + molette", value:"ctrl"},
         {label:"Maj + molette", value:"shift"},
@@ -215,13 +222,29 @@ Item {
                                 }
                             }
                             Note {text:"Molette vers le haut/bas avec la touche choisie : zoom ±10 points. Sans la touche : défilement normal. Si Niri intercepte Super, choisir Ctrl."}
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: "Taille de la grille d’aperçu"; color: panel.editorColors.text; font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                                StudioComboBox {
+                                    objectName: "globalCanvasGridSizeCombo"
+                                    Layout.preferredWidth: 230
+                                    popupZoom: panel.zoom / 100
+                                    Accessible.name: "Taille de la grille d’aperçu"
+                                    model: panel.gridSizeChoices
+                                    textRole: "label"
+                                    valueRole: "value"
+                                    currentIndex: Math.max(0, panel.gridSizeChoices.findIndex(option => option.value === panel.canvasGridSize))
+                                    onActivated: idx => panel.canvasGridSizeRequested(panel.gridSizeChoices[idx].value)
+                                }
+                            }
+                            Note { text: "Définit le pas de la grille d’édition dans Pages et widgets : divisée par 2 (plus fin), actuelle (64 × 18) ou multipliée par 2 (plus large)." }
                         }
                         StudioButton {
                             text:"Rétablir cette catégorie"; enabled:panel.store.ready
                             onClicked: {
                                 const keys = panel.category === "navigation" ? ["swipeThreshold","wrapPages","animationPercent","gestureStripHeight","showPageIndicator"] : panel.category === "overview" ? ["showOverviewButton","overviewGesture","overviewThreshold"] : []
                                 for (let key of keys) panel.store.setGlobal(key,LayoutLogic.globalDefaults[key])
-                                if (panel.category === "studio") { panel.store.setGlobal("confirmDeletion",true); panel.zoomRequested(125); panel.zoomModifierRequested("ctrl") }
+                                if (panel.category === "studio") { panel.store.setGlobal("confirmDeletion",true); panel.zoomRequested(125); panel.zoomModifierRequested("ctrl"); panel.canvasGridSizeRequested("half") }
                             }
                         }
                     }
@@ -240,6 +263,6 @@ Item {
         title:"Réinitialiser les réglages globaux ?"
         standardButtons:Dialog.Yes|Dialog.No
         Label {text:"Les thèmes du dashboard et de Studio, le design des boutons, widgets, icônes et réglettes, le zoom, son raccourci et le choix du tiroir seront également réinitialisés.\nLes pages et les widgets ne seront pas modifiés."; wrapMode:Text.WordWrap}
-        onAccepted:{panel.editorThemeContext.reset();panel.store.resetGlobals();panel.zoomRequested(125);panel.zoomModifierRequested("ctrl")}
+        onAccepted:{panel.editorThemeContext.reset();panel.store.resetGlobals();panel.zoomRequested(125);panel.zoomModifierRequested("ctrl");panel.canvasGridSizeRequested("half")}
     }
 }

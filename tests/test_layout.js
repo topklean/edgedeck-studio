@@ -58,4 +58,11 @@ eq(L.moveGroupDelta(grpOrigins, 20, 0, grpItems), null); // overlaps 'obs' at x=
 eq(L.alignGroup(grpOrigins, 'top', grpItems), [{wid:'a',gx:0,gy:0,gw:8,gh:6},{wid:'b',gx:8,gy:0,gw:8,gh:6}]);
 const pastedGrp = L.findFreeGroup(grpOrigins, grpOrigins, true);
 eq(pastedGrp, [{gx:16,gy:0,gw:8,gh:6},{gx:24,gy:2,gw:8,gh:6}]);
+// Half-cell (0.5), double-cell (2.0) and free-snap (0.05) grid geometry
+eq(L.roundGrid(4.3, 0.5), 4.5);
+eq(L.roundGrid(4.3, 2), 4);
+eq(L.rect('obs_scene', 4.4, 2.6, 8.4, 6.2, 0.5), {gx:4.5, gy:2.5, gw:8.5, gh:6});
+eq(L.rect('obs_scene', 4.9, 3.1, 8, 6, 2), {gx:4, gy:4, gw:8, gh:6});
+ok(!L.overlaps({gx:0,gy:0,gw:8.5,gh:6},{gx:8.5,gy:0,gw:8,gh:6}));
+eq(L.moveGroupDelta(grpOrigins, 1.4, 0.6, grpItems, 0.5), [{wid:'a',gx:1.5,gy:0.5,gw:8,gh:6},{wid:'b',gx:9.5,gy:2.5,gw:8,gh:6}]);
 console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio, copier-coller, multi-sélection).`);

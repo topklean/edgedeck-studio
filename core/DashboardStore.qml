@@ -3,6 +3,7 @@ import Quickshell.Io
 import "Layout.js" as L
 import "Overview.js" as O
 import "Swipe.js" as S
+import "UndoHistory.js" as H
 
 Item {
     id: store
@@ -122,6 +123,13 @@ Item {
     // Opaque JSON is never appended to a ListModel or passed to a view.
     property string preservedJson: "{}"
     property int serial: 0
+    // Bounded 10-step undo/redo history for Studio editing actions.
+    property var historyState: H.create("", H.MAX_STEPS)
+    property bool _applyingHistory: false
+    readonly property bool canUndo: historyState.past.length > 0
+    readonly property bool canRedo: historyState.future.length > 0
+    readonly property int undoCount: historyState.past.length
+    readonly property int redoCount: historyState.future.length
     // Ephemeral Studio clipboard for single or multi-widget copy/paste across pages (including M04 settings).
     property var clipboardWidgets: []
     readonly property bool hasClipboardWidget: clipboardWidgets.length > 0
@@ -180,10 +188,103 @@ Item {
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
             pages:p, widgets:w}, preservedJson)
     }
-    function save() {
+    function _serializedSnapshot() {
+        return JSON.stringify(snapshot(), null, 2) + "\n"
+    }
+    function save(skipHistory) {
         if(!ready) return
+        const text = _serializedSnapshot()
+        if (!_applyingHistory) {
+            historyState = skipHistory
+                ? H.replacePresent(historyState, text)
+                : H.push(historyState, text)
+        }
         status = "Configuration enregistrée localement"
-        disk.setText(JSON.stringify(snapshot(),null,2)+"\n")
+        disk.setText(text)
+    }
+    function _reconcilePages(targetPages) {
+        const keep = Object.create(null)
+        for (let i = 0; i < targetPages.length; ++i) keep[targetPages[i].pid] = true
+        for (let i = pages.count - 1; i >= 0; --i) {
+            if (!keep[pages.get(i).pid]) pages.remove(i)
+        }
+        for (let i = 0; i < targetPages.length; ++i) {
+            const tp = targetPages[i]
+            let idx = pageIndex(tp.pid)
+            if (idx < 0) {
+                pages.insert(i, tp)
+            } else {
+                if (pages.get(idx).name !== tp.name) pages.setProperty(idx, "name", tp.name)
+                if (idx !== i) pages.move(idx, i, 1)
+            }
+        }
+    }
+    function _reconcileWidgets(targetWidgets) {
+        const byId = Object.create(null)
+        for (let i = 0; i < targetWidgets.length; ++i) byId[targetWidgets[i].wid] = targetWidgets[i]
+        for (let i = widgets.count - 1; i >= 0; --i) {
+            const cur = widgets.get(i)
+            const target = byId[cur.wid]
+            if (!target || target.kind !== cur.kind) widgets.remove(i)
+        }
+        const present = Object.create(null)
+        for (let i = 0; i < widgets.count; ++i) {
+            const cur = widgets.get(i)
+            const target = byId[cur.wid]
+            present[cur.wid] = true
+            if (!target) continue
+            const patch = {}
+            let dirty = false
+            for (const key of Object.keys(target)) {
+                if (cur[key] !== target[key]) {
+                    patch[key] = target[key]
+                    dirty = true
+                }
+            }
+            if (dirty) widgets.set(i, patch)
+        }
+        for (let i = 0; i < targetWidgets.length; ++i) {
+            const target = targetWidgets[i]
+            if (!present[target.wid]) widgets.append(target)
+        }
+    }
+    function _applyHistorySnapshot(text, label) {
+        if (!ready || typeof text !== "string" || !text) return false
+        let state
+        try { state = L.readDashboard(text) }
+        catch (error) { return false }
+        _applyingHistory = true
+        const prevSelection = selectedWidgets.slice()
+        const d = state.model
+        if (preservedJson !== state.preserved) preservedJson = state.preserved
+        _reconcilePages(d.pages)
+        _reconcileWidgets(d.widgets)
+        if (JSON.stringify(globalSettings) !== JSON.stringify(d.globalSettings))
+            globalSettings = d.globalSettings
+        if (themeIndex !== d.themeIndex)
+            themeIndex = d.themeIndex
+        if (currentPage !== d.currentPage)
+            currentPage = d.currentPage
+        setWidgetSelection(prevSelection)
+        revision++
+        disk.setText(text)
+        _applyingHistory = false
+        status = label
+        return true
+    }
+    function undo() {
+        if (!ready) return false
+        const step = H.undo(historyState)
+        if (!step) return false
+        historyState = step.state
+        return _applyHistorySnapshot(step.snapshot, "Action annulée")
+    }
+    function redo() {
+        if (!ready) return false
+        const step = H.redo(historyState)
+        if (!step) return false
+        historyState = step.state
+        return _applyHistorySnapshot(step.snapshot, "Action rétablie")
     }
     function load() {
         ready = false
@@ -202,6 +303,7 @@ Item {
         for(let w of d.widgets) widgets.append(w)
         globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
         ready=!bad
+        historyState = ready ? H.create(_serializedSnapshot(), H.MAX_STEPS) : H.create("", H.MAX_STEPS)
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     Component.onCompleted: load()
@@ -209,7 +311,8 @@ Item {
         if (!ready) {
             preservedJson = L.readDashboard(JSON.stringify(L.defaultConfig())).preserved
             ready = true
-            save()
+            historyState = H.create(_serializedSnapshot(), H.MAX_STEPS)
+            save(true)
         }
     }
     function pluginSetting(id, contract, key) {
@@ -236,7 +339,7 @@ Item {
     function choosePage(id,step) {
         if(pageIndex(id)<0 || id===currentPage) return
         navigationStep=step===1||step===-1?step:0
-        currentPage=id;navigationStep=0;selectedWidget="";revision++;save()
+        currentPage=id;navigationStep=0;selectedWidget="";revision++;save(true)
     }
     function nextPage(delta) {
         let i=pageIndex(currentPage), target=S.adjacent(i,delta,pages.count,globalSettings.wrapPages)
@@ -257,7 +360,71 @@ Item {
         currentPage=p.pid;selectedWidget="";revision++;save()
         return true
     }
-    function renamePage(value) { let i=pageIndex(currentPage); if(i<0||!value.trim()) return;pages.setProperty(i,"name",value.trim().slice(0,80));revision++;save() }
+    function renamePage(value, id) {
+        const pid = id === undefined ? currentPage : id
+        const i = pageIndex(pid)
+        if (i < 0 || typeof value !== "string" || !value.trim()) return false
+        const next = value.trim().slice(0, 80)
+        if (pages.get(i).name === next) return false
+        pages.setProperty(i, "name", next)
+        revision++
+        save()
+        return true
+    }
+    function duplicatePage(id) {
+        if (!ready) return ""
+        if (pages.count >= 32) { status = "Limite : 32 pages"; return "" }
+        const pid = id === undefined ? currentPage : id
+        const srcIdx = pageIndex(pid)
+        if (srcIdx < 0) return ""
+        const srcPage = pages.get(srcIdx)
+        const srcItems = items(pid)
+        const clips = []
+        let skippedSingle = 0
+        for (const w of srcItems) {
+            const s = spec(w.kind)
+            if (!s) continue
+            if (s.single) { skippedSingle++; continue }
+            clips.push(_snapshotClipboardItem(w))
+        }
+        if (widgets.count + clips.length > 128) { status = "Limite : 128 widgets"; return "" }
+        const newPid = uid("page")
+        const copyName = (srcPage.name + " (copie)").slice(0, 80)
+        pages.insert(srcIdx + 1, {pid: newPid, name: copyName})
+        for (const clip of clips) {
+            const newWid = uid("widget")
+            if (clip.preservedData)
+                preservedJson = L.cloneWidgetData(preservedJson, clip.preservedData, newWid, clip.kind)
+            widgets.append(Object.assign({
+                wid: newWid,
+                pid: newPid,
+                kind: clip.kind,
+                label: clip.label,
+                path: clip.path,
+                hiddenJson: clip.hiddenJson,
+                audioOrderJson: clip.audioOrderJson,
+                showInputs: clip.showInputs,
+                showOutputs: clip.showOutputs,
+                showApps: clip.showApps,
+                fontSize: clip.fontSize,
+                latencyProfile: clip.latencyProfile,
+                audioDeviceId: clip.audioDeviceId,
+                waveformPrefs: clip.waveformPrefs,
+                favoritePrefs: clip.favoritePrefs,
+                gx: clip.gx,
+                gy: clip.gy,
+                gw: clip.gw,
+                gh: clip.gh
+            }, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
+        }
+        currentPage = newPid
+        selectedWidget = ""
+        selectedWidgets = []
+        revision++
+        save()
+        status = skippedSingle > 0 ? "Page dupliquée (module unique non dupliqué)" : "Page dupliquée"
+        return newPid
+    }
     function movePageTo(id, to) {
         if (!ready) return false
         let from=pageIndex(id)
@@ -426,16 +593,18 @@ Item {
         const ids = pasteWidgets()
         return ids.length > 0 ? ids[ids.length - 1] : ""
     }
+    property real editSnapStep: 0.5
     function moveWidgetDrag(id, ox, oy, ow, oh, dx, dy, write) {
         const i = widgetIndex(id)
         if (!ready || i < 0 || !Number.isFinite(dx) || !Number.isFinite(dy)) return false
         const cur = widgets.get(i)
         const pageItems = items(cur.pid)
-        const tx = ox + Math.round(dx)
-        const ty = oy + Math.round(dy)
+        const st = editSnapStep > 0 ? editSnapStep : 0.5
+        const tx = L.roundGrid(ox + dx, st)
+        const ty = L.roundGrid(oy + dy, st)
         const candidates = [[tx, ty], [tx, cur.gy], [cur.gx, ty]]
         for (const pos of candidates) {
-            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh)
+            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh, 0.05)
             if (r && L.fits(r, pageItems, id)) {
                 if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh) {
                     widgets.set(i, r)
@@ -454,11 +623,10 @@ Item {
         const firstIdx = widgetIndex(origins[0].wid)
         const curDx = firstIdx >= 0 ? widgets.get(firstIdx).gx - origins[0].gx : 0
         const curDy = firstIdx >= 0 ? widgets.get(firstIdx).gy - origins[0].gy : 0
-        const rdx = Math.round(dx)
-        const rdy = Math.round(dy)
-        let moved = L.moveGroupDelta(origins, rdx, rdy, pageItems)
-        if (!moved && rdx !== curDx) moved = L.moveGroupDelta(origins, rdx, curDy, pageItems)
-        if (!moved && rdy !== curDy) moved = L.moveGroupDelta(origins, curDx, rdy, pageItems)
+        const st = editSnapStep > 0 ? editSnapStep : 0.5
+        let moved = L.moveGroupDelta(origins, dx, dy, pageItems, st)
+        if (!moved && Math.abs(dx - curDx) > 1e-6) moved = L.moveGroupDelta(origins, dx, curDy, pageItems, st)
+        if (!moved && Math.abs(dy - curDy) > 1e-6) moved = L.moveGroupDelta(origins, curDx, dy, pageItems, st)
         if (!moved) { status = "Déplacement refusé : chevauchement"; return false }
         let changed = false
         for (const m of moved) {
@@ -471,6 +639,51 @@ Item {
             }
         }
         if (changed) { revision++; if (write) save() }
+        return true
+    }
+    function applyWidgetPositions(updates) {
+        if (!ready || !Array.isArray(updates) || updates.length === 0) return false
+        const byId = Object.create(null)
+        for (let i = 0; i < updates.length; ++i) {
+            const u = updates[i]
+            if (!u || typeof u.wid !== "string") return false
+            byId[u.wid] = u
+        }
+        const pageItems = items(currentPage)
+        const nextRects = []
+        for (let i = 0; i < pageItems.length; ++i) {
+            const it = pageItems[i]
+            const u = byId[it.wid]
+            if (u) {
+                const cur = widget(it.wid)
+                if (!cur) return false
+                const r = L.rect(cur.kind, u.gx, u.gy, u.gw, u.gh, 0.05)
+                if (!r) return false
+                nextRects.push(Object.assign({wid: it.wid}, r))
+            } else {
+                nextRects.push(it)
+            }
+        }
+        if (!L.fitsGroup(nextRects, [], [])) {
+            status = "Placement refusé : chevauchement"
+            return false
+        }
+        let changed = false
+        for (let i = 0; i < nextRects.length; ++i) {
+            const nr = nextRects[i]
+            if (!byId[nr.wid]) continue
+            const idx = widgetIndex(nr.wid)
+            if (idx < 0) continue
+            const cur = widgets.get(idx)
+            if (cur.gx !== nr.gx || cur.gy !== nr.gy || cur.gw !== nr.gw || cur.gh !== nr.gh) {
+                widgets.set(idx, {gx: nr.gx, gy: nr.gy, gw: nr.gw, gh: nr.gh})
+                changed = true
+            }
+        }
+        if (changed) {
+            revision++
+            save()
+        }
         return true
     }
     function nudgeWidgets(ids, dx, dy) {
@@ -541,7 +754,7 @@ Item {
     }
     function setGeometry(id,x,y,w,h,write) {
         let i=widgetIndex(id);if(i<0)return false
-        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h)
+        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05)
         if(!r||!L.fits(r,items(old.pid),id)){status="Placement refusé : chevauchement";return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
         widgets.set(i,r);revision++;if(write)save();return true
