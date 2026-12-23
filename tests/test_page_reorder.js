@@ -48,13 +48,15 @@ assert.equal(ctx.indicatorCenterY(2, 4, rowHeight, spacing), 89); // between [46
 assert.equal(ctx.indicatorCenterY(3, 4, rowHeight, spacing), 135);
 assert.equal(ctx.indicatorCenterY(4, 4, rowHeight, spacing), 181);
 
-// Center-Y target index and sibling row shift helpers for dynamic gap opening.
-assert.equal(ctx.targetIndexForCenterY(-10, 4, stride), 0);
-assert.equal(ctx.targetIndexForCenterY(20, 4, stride), 0);
-assert.equal(ctx.targetIndexForCenterY(45, 4, stride), 0);
-assert.equal(ctx.targetIndexForCenterY(46, 4, stride), 1);
-assert.equal(ctx.targetIndexForCenterY(92, 4, stride), 2);
-assert.equal(ctx.targetIndexForCenterY(200, 4, stride), 3);
+// 50% threshold target index and sibling row shift helpers for dynamic gap opening.
+assert.equal(ctx.targetIndexForTopY(-10, 4, stride), 0);
+assert.equal(ctx.targetIndexForTopY(0, 4, stride), 0);
+assert.equal(ctx.targetIndexForTopY(22, 4, stride), 0);
+assert.equal(ctx.targetIndexForTopY(23, 4, stride), 1); // 50% of stride=46 switches to slot 1
+assert.equal(ctx.targetIndexForTopY(68, 4, stride), 1);
+assert.equal(ctx.targetIndexForTopY(69, 4, stride), 2); // 50% toward slot 2
+assert.equal(ctx.targetIndexForTopY(115, 4, stride), 3);
+assert.equal(ctx.targetIndexForTopY(200, 4, stride), 3);
 
 // Moving row 0 down to target 2 shifts rows 1 and 2 upward by -stride.
 assert.equal(ctx.rowShiftY(0, 0, 2, stride), 0);
@@ -92,6 +94,9 @@ for (const token of [
     'objectName: "pageRenameButton_" + pageRow.pid',
     'objectName: "pageInlineRenameField_" + pageRow.pid',
     'objectName: "pageDragGhost"',
+    'objectName: "pageRowVisual_" + pageRow.pid',
+    'readonly property bool listScrollable: pageList.contentHeight > pageList.height + 1',
+    'boundsBehavior: Flickable.StopAtBounds',
     'win.pageHoverActionsDelayMs',
     'id: dragStartAnim',
     'id: settleAnim',

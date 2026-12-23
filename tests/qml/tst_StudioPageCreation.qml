@@ -97,11 +97,13 @@ Item {
             const p1 = host.store.pages.get(1).pid
             const p2 = host.store.pages.get(2).pid
             const handle = findChild(panel, "pageDragHandle_" + p0)
+            const row1Visual = findChild(panel, "pageRowVisual_" + p1)
             const originShadow = findChild(panel, "pageOriginShadow")
             const targetShadow = findChild(panel, "pageTargetShadow")
             const hoverOverlay = findChild(panel, "pageHoverActions_" + p0)
             const hoverTimer = findChild(panel, "pageHoverTimer_" + p0)
             verify(!!handle)
+            verify(!!row1Visual)
             verify(!!originShadow)
             verify(!!targetShadow)
             verify(!!hoverOverlay)
@@ -114,13 +116,14 @@ Item {
             // Start dragging: origin slot becomes shaded immediately.
             mouseMove(handle, handle.width / 2, handle.height / 2 + 8)
             tryVerify(() => originShadow.visible && originShadow.opacity > 0.5)
-            // Drag row 0 onto row 1: sibling rows shift apart and target slot 1 (y=46) becomes shaded.
-            mouseMove(handle, handle.width / 2, handle.height / 2 + 48)
+            // Move past 50% of slot 1 (y >= 23): row 1 visibly shifts up by -46 and target slot 1 opens.
+            mouseMove(handle, handle.width / 2, handle.height / 2 + 30)
             tryVerify(() => targetShadow.visible && targetShadow.opacity > 0.5)
             tryCompare(targetShadow, "y", 46)
+            tryCompare(row1Visual, "y", -46)
             // Hover actions must remain hidden during drag.
             compare(hoverOverlay.enabled, false)
-            mouseRelease(handle, handle.width / 2, handle.height / 2 + 48, Qt.LeftButton)
+            mouseRelease(handle, handle.width / 2, handle.height / 2 + 30, Qt.LeftButton)
 
             // Wait for smooth settle-to-target animation to finish and commit reorder.
             tryVerify(() => host.store.pages.get(0).pid === p1 && host.store.pages.get(1).pid === p0)

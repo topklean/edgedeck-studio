@@ -17,11 +17,11 @@ function targetIndexForSlot(fromIndex, slot, count) {
     return clamped > fromIndex ? clamped - 1 : clamped
 }
 
-// Target row index (0..count-1) corresponding to the dragged card's vertical center.
-function targetIndexForCenterY(centerY, count, stride) {
+// Target row index (0..count-1) once the dragged button comes within 50% of a slot.
+function targetIndexForTopY(topY, count, stride) {
     if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(stride) || stride <= 0) return 0
-    const y = Number.isFinite(centerY) ? centerY : 0
-    return Math.max(0, Math.min(count - 1, Math.floor(y / stride)))
+    const y = Number.isFinite(topY) ? topY : 0
+    return Math.max(0, Math.min(count - 1, Math.round(y / stride)))
 }
 
 // Vertical shift applied to sibling rows to open the target slot during a drag.
