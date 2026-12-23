@@ -64,5 +64,6 @@ function globalOption(key,value) {
 }
 function globalOptions(raw) {let out={};if(!raw||typeof raw!=="object"||Array.isArray(raw))raw={};for(let k in globalDefaults)out[k]=globalOption(k,raw[k]);return out;}
 function cleanString(v,limit,fallback) { return typeof v==='string' ? v.slice(0,limit) : fallback; }
+function titleVAlign(value) { return ['top','center','bottom'].includes(value) ? value : ''; }
 
 function favoritePreferences(value) { return TwitchPreferences.favoritePreferences(value); }

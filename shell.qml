@@ -8,7 +8,9 @@ import "modules/audio" as Audio
 import "modules/audio/waveform/Waveform.js" as Waveform
 import "widgets/ObsScene.js" as ObsScene
 import "widgets/ObsSource.js" as ObsSource
+import "widgets/ObsFilter.js" as ObsFilter
 import "widgets/ObsMacro.js" as ObsMacro
+import "widgets/GroupFrame.js" as GroupFrame
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -33,6 +35,8 @@ ShellRoot {
     property alias obsMacro: obsMacroRunner.state
     function switchObsScene(sceneName) { return collectors.switchObsScene(sceneName) }
     function setObsSceneItem(sceneName, sourceName, enabled) { return collectors.setObsSceneItem(sceneName, sourceName, enabled) }
+    function setObsSourceFilter(sourceName, filterName, enabled) { return collectors.setObsSourceFilter(sourceName, filterName, enabled) }
+    function toggleObsSourceFilter(sourceName, filterName) { return collectors.toggleObsSourceFilter(sourceName, filterName) }
     function runObsMacro(wid, steps) { return obsMacroRunner.run(wid, steps) }
     function cancelObsMacro() { return obsMacroRunner.cancel("") }
     function reconnectObs() { return collectors.reconnectObs() }
@@ -459,6 +463,7 @@ ShellRoot {
                             required property string wid
                             required property string kind
                             required property string label
+                            required property string titleVAlign
                             required property string path
                             required property string hiddenJson
                             required property string audioOrderJson
@@ -502,7 +507,7 @@ ShellRoot {
                             x: OverviewLogic.lerp((canvas.stripIndex(pageIndex)-canvas.pagePosition)*canvas.width+gx*20,card.x+gx*20*miniScale,canvas.overviewProgress)+(moving?canvas.dragOffset.x:0)+(movingWidget?canvas.widgetOffset.x:0)
                             y: OverviewLogic.lerp(gy*20,card.y+card.title+gy*20*miniScale,canvas.overviewProgress)+(moving?canvas.dragOffset.y:0)+(movingWidget?canvas.widgetOffset.y:0)
                             width: gw * 20; height: gh * 20
-                            z: movingWidget?5:moving?4:2
+                            z: movingWidget?5:moving?4:(widget.kind==="group_frame"?1:2)
                             visible: pageIndex >= 0 && (canvas.inOverview || pid === dashboard.currentPage || Math.abs(canvas.stripIndex(pageIndex) - canvas.pagePosition) < 1)
                             enabled: !canvas.inOverview && !drawer.shown && pid === dashboard.currentPage
                             readonly property bool chatKeyboardVisible: visible && enabled && !!widgetHost.twitchView && widgetHost.twitchView.chatKeyboardVisible
@@ -534,8 +539,12 @@ ShellRoot {
                                 favoritePrefs:widget.favoritePrefs
                                 waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
                                 obsScenePrefs:{ dashboard.revision; return widget.kind==="obs_scene" ? ObsScene.effective(dashboard,widget.wid) : "{}" }
-                                obsSourcePrefs:{ dashboard.revision; return widget.kind==="obs_source" ? ObsSource.effective(dashboard,widget.wid) : "{}" }
+                                obsSourcePrefs:{ dashboard.revision; return ObsSource.isSourceKind(widget.kind) ? ObsSource.effective(dashboard,widget.wid,widget.kind) : "{}" }
+                                obsFilterPrefs:{ dashboard.revision; return ObsFilter.isFilterKind(widget.kind) ? ObsFilter.effective(dashboard,widget.wid,widget.kind) : "{}" }
                                 obsMacroPrefs:{ dashboard.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(dashboard,widget.wid) : "{}" }
+                                groupFramePrefs:{ dashboard.revision; return widget.kind==="group_frame" ? GroupFrame.effective(dashboard,widget.wid) : "{}" }
+                                titleVAlign:widget.titleVAlign
+                                showTitle:!widget.monitorHideTitle
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
                                 audioOrderJson:widget.audioOrderJson
                                 onAudioOrderRequested: order => dashboard.setOption(widget.wid,"audioOrderJson",order)

@@ -13,12 +13,13 @@ var monitorDefaults = Options.monitorDefaults
 var globalDefaults = Options.globalDefaults
 var globalRanges = Options.globalRanges
 function spec(kind) { return Catalog.spec(kind) }
+function isBackdrop(kind) { return Catalog.isBackdrop(kind) }
 function clamp(v,min,max) { return Geometry.clamp(v,min,max) }
 function roundGrid(v,step) { return Geometry.roundGrid(v,step) }
 function clampStep(v,min,max,step) { return Geometry.clampStep(v,min,max,step) }
 function rect(kind,x,y,w,h,step) { return Geometry.rect(kind,x,y,w,h,step) }
 function overlaps(a,b) { return Geometry.overlaps(a,b) }
-function fits(w,items,ignore) { return Geometry.fits(w,items,ignore) }
+function fits(w,items,ignore,kind) { return Geometry.fits(w,items,ignore,kind) }
 function findFree(kind,items) { return Geometry.findFree(kind,items) }
 function findFreeSize(kind,items,prefW,prefH,nearX,nearY) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY) }
 function fitsGroup(rects,items,ignoreIds) { return Geometry.fitsGroup(rects,items,ignoreIds) }
@@ -36,7 +37,7 @@ function audioOrder(value) { return Options.audioOrder(value) }
 function globalOption(key,value) { return Options.globalOption(key,value) }
 function globalOptions(raw) { return Options.globalOptions(raw) }
 // Only reuse views that do not create a second video player or chat session.
-function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system","audio_waveform","obs_scene","obs_source","obs_macro"].includes(kind); }
+function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system","audio_waveform","group_frame","obs_scene","obs_source","obs_source_show","obs_source_hide","obs_filter_show","obs_filter_hide","obs_filter_toggle","obs_macro"].includes(kind); }
 function overlaySource(choice, widgets, audioSelection) {
  if(choice==='off')return null;
  let source=null;
@@ -50,6 +51,7 @@ function overlaySource(choice, widgets, audioSelection) {
 }
 function defaultConfig() { return Validation.defaultConfig() }
 function cleanString(v,limit,fallback) { return Options.cleanString(v,limit,fallback) }
+function titleVAlign(value) { return Options.titleVAlign(value) }
 function validate(d) { return Validation.validate(d) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 

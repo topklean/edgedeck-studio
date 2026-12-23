@@ -88,7 +88,12 @@ class ChatUiTest(unittest.TestCase):
         for kind in ('twitch', 'stream_status', 'chat', 'viewers', 'peak', 'average', 'duration', 'streamtitle'):
             self.assertRegex(catalog, rf"\{{kind:'{kind}',[^}}]*group:'Streaming'")
         self.assertIn("{kind:'obs_scene',name:'Scène OBS',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
-        self.assertIn("{kind:'obs_source',name:'Afficher / masquer source',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn("{kind:'obs_source_show',name:'Afficher un objet (source)',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn("{kind:'obs_source_hide',name:'Masquer un objet (source)',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn("{kind:'obs_source',name:'Basculer l’affichage d’un objet (source)',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn("{kind:'obs_filter_show',name:'Afficher un filtre d’un objet',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn("{kind:'obs_filter_hide',name:'Masquer un filtre d’un objet',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
+        self.assertIn("{kind:'obs_filter_toggle',name:'Basculer l’affichage d’un filtre',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
         self.assertIn("{kind:'obs_macro',name:'Macro OBS',group:'OBS',w:8,h:6,mw:4,mh:4}", catalog)
         self.assertIn('L.monitorOptions({monitorUseGlobalDesign:true})', source('core/DashboardStore.qml'))
         self.assertIn('monitorUseGlobalDesign:true', source('core/LayoutValidation.js'))

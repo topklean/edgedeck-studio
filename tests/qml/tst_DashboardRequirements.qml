@@ -37,21 +37,13 @@ TestCase {
         compare(flags.needsTwitch, true)
         compare(flags.needsObs, true)
         compare(changed.count, 2)
-        fixture.kinds.length = 0
-        fixture.kinds.push("obs_scene")
-        fixture.revision++
-        compare(flags.needsObs, true)
-        compare(flags.needsTwitch, false)
-        fixture.kinds.length = 0
-        fixture.kinds.push("obs_source")
-        fixture.revision++
-        compare(flags.needsObs, true)
-        compare(flags.needsTwitch, false)
-        fixture.kinds.length = 0
-        fixture.kinds.push("obs_macro")
-        fixture.revision++
-        compare(flags.needsObs, true)
-        compare(flags.needsTwitch, false)
+        for (const obsKind of ["obs_scene", "obs_source", "obs_source_show", "obs_source_hide", "obs_filter_show", "obs_filter_hide", "obs_filter_toggle", "obs_macro"]) {
+            fixture.kinds.length = 0
+            fixture.kinds.push(obsKind)
+            fixture.revision++
+            compare(flags.needsObs, true)
+            compare(flags.needsTwitch, false)
+        }
         fixture.kinds.length = 0
         fixture.revision++
         compare(flags.needsChat, false)

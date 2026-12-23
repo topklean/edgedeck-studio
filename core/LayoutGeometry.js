@@ -15,16 +15,22 @@ function rect(kind,x,y,w,h,step) {
  w=clampStep(w,s.mw,COLS,st); h=clampStep(h,s.mh,ROWS,st);
  return {gx:clampStep(x,0,COLS-w,st),gy:clampStep(y,0,ROWS-h,st),gw:w,gh:h};
 }
+function sameLayer(kindA, kindB) {
+ return Catalog.isBackdrop(kindA) === Catalog.isBackdrop(kindB);
+}
 function overlaps(a,b) {
  const eps = 1e-6;
  return a.gx<b.gx+b.gw-eps && a.gx+a.gw>b.gx+eps && a.gy<b.gy+b.gh-eps && a.gy+a.gh>b.gy+eps;
 }
-function fits(w,items,ignore) { return !items.some(b=>b.wid!==ignore && overlaps(w,b)); }
+function fits(w,items,ignore,kind) {
+ const k = kind !== undefined ? kind : (w && w.kind);
+ return !items.some(b=>b.wid!==ignore && sameLayer(k, b.kind) && overlaps(w,b));
+}
 function findFree(kind,items) {
  let s=Catalog.spec(kind); if(!s) return null;
  for(let size of [[s.w,s.h],[s.mw,s.mh]])
   for(let y=0;y<=ROWS-size[1];y++) for(let x=0;x<=COLS-size[0];x++) {
-   let r=rect(kind,x,y,size[0],size[1],1); if(fits(r,items,'')) return r;
+   let r=rect(kind,x,y,size[0],size[1],1); if(fits(r,items,'',kind)) return r;
   }
  return null;
 }
@@ -36,11 +42,11 @@ function findFreeSize(kind,items,prefW,prefH,nearX,nearY) {
   for(let pos of [[nearX+w,nearY],[nearX,nearY+h],[nearX-w,nearY],[nearX,nearY-h]]) {
    if(pos[0]<0||pos[1]<0||pos[0]+w>COLS||pos[1]+h>ROWS) continue;
    let r=rect(kind,pos[0],pos[1],w,h,0.05);
-   if(r && fits(r,items,'')) return r;
+   if(r && fits(r,items,'',kind)) return r;
   }
  }
  for(let y=0;y<=ROWS-h;y++) for(let x=0;x<=COLS-w;x++) {
-  let r=rect(kind,x,y,w,h,0.05); if(fits(r,items,'')) return r;
+  let r=rect(kind,x,y,w,h,0.05); if(fits(r,items,'',kind)) return r;
  }
  return findFree(kind,items);
 }
@@ -50,8 +56,8 @@ function fitsGroup(rects,items,ignoreIds) {
  for(let i=0;i<rects.length;i++) {
   let a=rects[i];
   if(!a || a.gx<-eps || a.gy<-eps || a.gx+a.gw>COLS+eps || a.gy+a.gh>ROWS+eps) return false;
-  for(let j=i+1;j<rects.length;j++) if(overlaps(a,rects[j])) return false;
-  if(items.some(b=>skip.indexOf(b.wid)<0 && overlaps(a,b))) return false;
+  for(let j=i+1;j<rects.length;j++) if(sameLayer(a.kind, rects[j].kind) && overlaps(a,rects[j])) return false;
+  if(items.some(b=>skip.indexOf(b.wid)<0 && sameLayer(a.kind, b.kind) && overlaps(a,b))) return false;
  }
  return true;
 }
@@ -69,8 +75,8 @@ function moveGroupDelta(origins,dx,dy,items,step) {
  let targetMinY = roundGrid(minY + dy, st);
  let cdx = clampStep(targetMinX - minX, -minX, COLS - maxX, 0.05);
  let cdy = clampStep(targetMinY - minY, -minY, ROWS - maxY, 0.05);
- let moved=origins.map(o=>({wid:o.wid,gx:roundGrid(o.gx+cdx,0.05),gy:roundGrid(o.gy+cdy,0.05),gw:o.gw,gh:o.gh}));
- return fitsGroup(moved,items,ids)?moved:null;
+ let moved=origins.map(o=>({wid:o.wid,kind:o.kind,gx:roundGrid(o.gx+cdx,0.05),gy:roundGrid(o.gy+cdy,0.05),gw:o.gw,gh:o.gh}));
+ return fitsGroup(moved,items,ids)?moved.map(m=>({wid:m.wid,gx:m.gx,gy:m.gy,gw:m.gw,gh:m.gh})):null;
 }
 function alignGroup(origins,edge,items) {
  if(!Array.isArray(origins)||origins.length<2) return null;
@@ -81,14 +87,14 @@ function alignGroup(origins,edge,items) {
   ids.push(o.wid);
  }
  let moved=origins.map(o=>{
-  if(edge==='left') return {wid:o.wid,gx:minX,gy:o.gy,gw:o.gw,gh:o.gh};
-  if(edge==='right') return {wid:o.wid,gx:roundGrid(maxX-o.gw,0.05),gy:o.gy,gw:o.gw,gh:o.gh};
-  if(edge==='top') return {wid:o.wid,gx:o.gx,gy:minY,gw:o.gw,gh:o.gh};
-  if(edge==='bottom') return {wid:o.wid,gx:o.gx,gy:roundGrid(maxY-o.gh,0.05),gw:o.gw,gh:o.gh};
+  if(edge==='left') return {wid:o.wid,kind:o.kind,gx:minX,gy:o.gy,gw:o.gw,gh:o.gh};
+  if(edge==='right') return {wid:o.wid,kind:o.kind,gx:roundGrid(maxX-o.gw,0.05),gy:o.gy,gw:o.gw,gh:o.gh};
+  if(edge==='top') return {wid:o.wid,kind:o.kind,gx:o.gx,gy:minY,gw:o.gw,gh:o.gh};
+  if(edge==='bottom') return {wid:o.wid,kind:o.kind,gx:o.gx,gy:roundGrid(maxY-o.gh,0.05),gw:o.gw,gh:o.gh};
   return null;
  });
  if(moved.some(m=>!m)) return null;
- return fitsGroup(moved,items,ids)?moved:null;
+ return fitsGroup(moved,items,ids)?moved.map(m=>({wid:m.wid,gx:m.gx,gy:m.gy,gw:m.gw,gh:m.gh})):null;
 }
 function findFreeGroup(clips,items,nearSamePage) {
  if(!Array.isArray(clips)||clips.length===0) return null;
@@ -103,12 +109,12 @@ function findFreeGroup(clips,items,nearSamePage) {
  if(groupW>COLS||groupH>ROWS) return null;
  let rel=clips.map(c=>{
   let r=rect(c.kind,c.gx,c.gy,c.gw,c.gh,0.05);
-  return {rx:roundGrid(r.gx-minX,0.05),ry:roundGrid(r.gy-minY,0.05),gw:r.gw,gh:r.gh};
+  return {kind:c.kind,rx:roundGrid(r.gx-minX,0.05),ry:roundGrid(r.gy-minY,0.05),gw:r.gw,gh:r.gh};
  });
  function tryAt(ox,oy) {
   if(ox<0||oy<0||ox+groupW>COLS||oy+groupH>ROWS) return null;
-  let placed=rel.map(r=>({gx:roundGrid(ox+r.rx,0.05),gy:roundGrid(oy+r.ry,0.05),gw:r.gw,gh:r.gh}));
-  return fitsGroup(placed,items,[])?placed:null;
+  let placed=rel.map(r=>({kind:r.kind,gx:roundGrid(ox+r.rx,0.05),gy:roundGrid(oy+r.ry,0.05),gw:r.gw,gh:r.gh}));
+  return fitsGroup(placed,items,[])?placed.map(p=>({gx:p.gx,gy:p.gy,gw:p.gw,gh:p.gh})):null;
  }
  if(nearSamePage) {
   for(let pos of [[maxX,minY],[minX,maxY],[minX-groupW,minY],[minX,minY-groupH]]) {

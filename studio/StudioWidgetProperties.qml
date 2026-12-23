@@ -8,7 +8,9 @@ import "../design" as Design
 import "../modules/audio/waveform" as Wave
 import "../widgets/ObsScene.js" as ObsScene
 import "../widgets/ObsSource.js" as ObsSource
+import "../widgets/ObsFilter.js" as ObsFilter
 import "../widgets/ObsMacro.js" as ObsMacro
+import "../widgets/GroupFrame.js" as GroupFrame
 
 StudioSection {
     id: propertiesPanel
@@ -28,7 +30,7 @@ StudioSection {
         }
         return out
     }
-    readonly property bool allSelectedObs: multiSelected && selectedRows.length > 1 && selectedRows.every(w => ["obs_scene", "obs_source", "obs_macro"].includes(w.kind))
+    readonly property bool allSelectedObs: multiSelected && selectedRows.length > 1 && selectedRows.every(w => w.kind === "obs_scene" || ObsSource.isSourceKind(w.kind) || ObsFilter.isFilterKind(w.kind) || w.kind === "obs_macro")
     readonly property bool allSelectedMonitor: multiSelected && selectedRows.length > 1 && selectedRows.every(w => win.store.isMonitor(w.kind) || win.store.isSummary(w.kind))
     readonly property var fontEditableIds: {
         const excluded = ["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","chat","image"]
@@ -36,15 +38,118 @@ StudioSection {
     }
     function obsContractFor(kind) {
         if (kind === "obs_scene") return ObsScene.contract
-        if (kind === "obs_source") return ObsSource.contract
+        if (ObsSource.isSourceKind(kind)) return ObsSource.contractFor(kind)
+        if (ObsFilter.isFilterKind(kind)) return ObsFilter.contractFor(kind)
         if (kind === "obs_macro") return ObsMacro.contract
         return null
+    }
+    function isAlignableKind(kind) {
+        if (!kind) return false
+        if (kind === "group_frame" || !!obsContractFor(kind)) return true
+        return ["text", "clock", "date", "viewers", "peak", "average", "duration", "streamtitle"].includes(kind)
+    }
+    function isTitleToggleKind(kind) {
+        if (!kind) return false
+        if (kind === "group_frame" || !!obsContractFor(kind)) return true
+        if (win.store.isMonitor(kind) || win.store.isSummary(kind)) return true
+        return ["clock", "date", "viewers", "peak", "average", "duration", "streamtitle"].includes(kind)
+    }
+    readonly property bool singleCanAlignText: singleSelected && isAlignableKind(win.selected.kind)
+    readonly property bool singleCanToggleTitle: singleSelected && isTitleToggleKind(win.selected.kind)
+    readonly property bool singleShowTitle: {
+        win.store.revision
+        if (!singleSelected) return true
+        const w = win.selected
+        const obsC = obsContractFor(w.kind)
+        if (obsC) return win.store.pluginSetting(w.wid, obsC, "showTitle") !== false
+        if (w.kind === "group_frame") return win.store.pluginSetting(w.wid, GroupFrame.contract, "showTitle") !== false
+        return w.monitorHideTitle !== true
+    }
+    readonly property string singleEffectiveVAlign: {
+        win.store.revision
+        if (!singleSelected) return "center"
+        const w = win.selected
+        if (w.titleVAlign === "top" || w.titleVAlign === "center" || w.titleVAlign === "bottom") return w.titleVAlign
+        if (w.kind === "group_frame") return "top"
+        const obsC = obsContractFor(w.kind)
+        if (obsC) {
+            const img = win.store.pluginSetting(w.wid, obsC, "imagePath")
+            if (typeof img === "string" && img.length > 0) return "bottom"
+        }
+        return "center"
+    }
+    function setSingleShowTitle(checked) {
+        if (!singleSelected || !win.store.ready) return
+        const w = win.selected
+        const obsC = obsContractFor(w.kind)
+        if (obsC) win.store.setPluginSetting(w.wid, obsC, "showTitle", checked)
+        else if (w.kind === "group_frame") win.store.setPluginSetting(w.wid, GroupFrame.contract, "showTitle", checked)
+        else win.store.setOption(w.wid, "monitorHideTitle", !checked)
     }
     function applyObsSettingToSelection(key, value) {
         if (!win.store.ready) return
         for (const w of selectedRows) {
             const c = obsContractFor(w.kind)
             if (c) win.store.setPluginSetting(w.wid, c, key, value)
+        }
+    }
+    component TextAlignButton: Button {
+        id: alignBtn
+        required property string alignValue
+        required property string iconFile
+        required property string tip
+        property bool active: false
+        readonly property color glyphColor: !enabled
+            ? propertiesPanel.editorColors.disabled
+            : active ? propertiesPanel.editorColors.accentText
+            : hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.text
+        width: 26
+        height: 26
+        implicitWidth: 26
+        implicitHeight: 26
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        background: StudioControlBackground {
+            owner: alignBtn
+            ink: propertiesPanel.editorColors
+            selected: alignBtn.active
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 14
+                height: 14
+                source: Qt.resolvedUrl("icons/actions/" + alignBtn.iconFile)
+                sourceSize: Qt.size(28, 28)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: alignBtn.glyphColor
+                    autoPaddingEnabled: false
+                }
+            }
+        }
+        ToolTip {
+            id: alignTip
+            visible: alignBtn.hovered
+            delay: 300
+            text: alignBtn.tip
+            background: Rectangle {
+                color: propertiesPanel.editorColors.panel
+                border.width: 1
+                border.color: propertiesPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: alignTip.text
+                color: propertiesPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
         }
     }
     theme: propertiesPanel.editorColors
@@ -259,6 +364,53 @@ StudioSection {
                 StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }
                 StudioFold {
                     title:"Général"; expanded:true
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+                        visible: propertiesPanel.singleCanToggleTitle || propertiesPanel.singleCanAlignText
+                        StudioSwitch {
+                            id: generalShowTitleSwitch
+                            objectName: "widgetShowTitleSwitch"
+                            visible: propertiesPanel.singleCanToggleTitle
+                            Layout.fillWidth: true
+                            text: "Afficher le titre"
+                            enabled: propertiesPanel.singleSelected && win.store.ready
+                            checked: propertiesPanel.singleShowTitle
+                            onToggled: propertiesPanel.setSingleShowTitle(checked)
+                        }
+                        Item { Layout.fillWidth: true; visible: !propertiesPanel.singleCanToggleTitle }
+                        RowLayout {
+                            visible: propertiesPanel.singleCanAlignText
+                            spacing: 4
+                            TextAlignButton {
+                                objectName: "alignTextTopButton"
+                                alignValue: "top"
+                                iconFile: "align-top.svg"
+                                tip: "Aligner le texte en haut"
+                                enabled: propertiesPanel.singleSelected && win.store.ready
+                                active: propertiesPanel.singleEffectiveVAlign === "top"
+                                onClicked: if (win.selected) win.store.setOption(win.selected.wid, "titleVAlign", "top")
+                            }
+                            TextAlignButton {
+                                objectName: "alignTextCenterButton"
+                                alignValue: "center"
+                                iconFile: "align-middle.svg"
+                                tip: "Centrer le texte verticalement"
+                                enabled: propertiesPanel.singleSelected && win.store.ready
+                                active: propertiesPanel.singleEffectiveVAlign === "center"
+                                onClicked: if (win.selected) win.store.setOption(win.selected.wid, "titleVAlign", "center")
+                            }
+                            TextAlignButton {
+                                objectName: "alignTextBottomButton"
+                                alignValue: "bottom"
+                                iconFile: "align-bottom.svg"
+                                tip: "Aligner le texte en bas"
+                                enabled: propertiesPanel.singleSelected && win.store.ready
+                                active: propertiesPanel.singleEffectiveVAlign === "bottom"
+                                onClicked: if (win.selected) win.store.setOption(win.selected.wid, "titleVAlign", "bottom")
+                            }
+                        }
+                    }
                     StudioFieldLabel { theme: propertiesPanel.editorColors; text:"Titre / texte personnalisé" }
                     StudioPropertyInput { win: propertiesPanel.win; Layout.fillWidth:true; roleName:"label"; maximumLength:500; placeholderText:"Titre par défaut" }
                 }
@@ -276,8 +428,10 @@ StudioSection {
                 }
                 Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioObsSceneProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene" }
-                StudioObsSourceProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_source" }
+                StudioObsSourceProperties { win: propertiesPanel.win; visible: !!win.selected && ObsSource.isSourceKind(win.selected.kind) }
+                StudioObsFilterProperties { win: propertiesPanel.win; visible: !!win.selected && ObsFilter.isFilterKind(win.selected.kind) }
                 StudioObsMacroProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_macro" }
+                StudioGroupFrameProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "group_frame" }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
                 MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
                 StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:"Chemin absolu du fichier / dossier" }

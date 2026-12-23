@@ -23,7 +23,19 @@ function inBounds(r) {
     return !!r && r.gx >= -eps && r.gy >= -eps && r.gx + r.gw <= COLS + eps && r.gy + r.gh <= ROWS + eps
 }
 
+function isBackdrop(r) {
+    return !!(r && (r.backdrop === true || r.kind === "group_frame"))
+}
+
+function sameLayer(a, b) {
+    return isBackdrop(a) === isBackdrop(b)
+}
+
 function cloneRect(r) {
+    return {wid: r.wid, kind: r.kind || "", gx: r.gx, gy: r.gy, gw: r.gw, gh: r.gh}
+}
+
+function stripRect(r) {
     return {wid: r.wid, gx: r.gx, gy: r.gy, gw: r.gw, gh: r.gh}
 }
 
@@ -55,7 +67,7 @@ function tryPushPlan(placedMoving, others, axisOrder, snapStep) {
             const a = list[i]
             for (let j = i + 1; j < list.length; ++j) {
                 const b = list[j]
-                if (!overlaps(a, b)) continue
+                if (!sameLayer(a, b) || !overlaps(a, b)) continue
                 if (fixedIds[a.wid] && fixedIds[b.wid]) return null
                 if (fixedIds[a.wid]) { blocker = a; conflictOther = b; break }
                 if (fixedIds[b.wid]) { blocker = b; conflictOther = a; break }
@@ -72,9 +84,9 @@ function tryPushPlan(placedMoving, others, axisOrder, snapStep) {
                 const cur = map[orig.wid]
                 const dist = Math.abs(cur.gx - orig.gx) + Math.abs(cur.gy - orig.gy)
                 cost += dist
-                if (dist > 1e-6) pushed.push(cur)
+                if (dist > 1e-6) pushed.push(stripRect(cur))
             }
-            return {moving: placedMoving.map(cloneRect), pushed: pushed, cost: cost}
+            return {moving: placedMoving.map(stripRect), pushed: pushed, cost: cost}
         }
 
         // Generate candidate positions pushing conflictOther just outside blocker along each axis.
@@ -88,12 +100,12 @@ function tryPushPlan(placedMoving, others, axisOrder, snapStep) {
             else if (dir === "left") nx = roundGrid(blocker.gx - conflictOther.gw, Math.min(step, 0.5))
             else if (dir === "down") ny = roundGrid(blocker.gy + blocker.gh, Math.min(step, 0.5))
             else if (dir === "up") ny = roundGrid(blocker.gy - conflictOther.gh, Math.min(step, 0.5))
-            const cand = {wid: conflictOther.wid, gx: nx, gy: ny, gw: conflictOther.gw, gh: conflictOther.gh}
+            const cand = {wid: conflictOther.wid, kind: conflictOther.kind, gx: nx, gy: ny, gw: conflictOther.gw, gh: conflictOther.gh}
             if (!inBounds(cand)) continue
-            // Never push onto an already fixed (moving) widget.
+            // Never push onto an already fixed (moving) widget on the same layer.
             let hitsFixed = false
             for (let k = 0; k < placedMoving.length; ++k) {
-                if (overlaps(cand, placedMoving[k])) { hitsFixed = true; break }
+                if (sameLayer(cand, placedMoving[k]) && overlaps(cand, placedMoving[k])) { hitsFixed = true; break }
             }
             if (hitsFixed) continue
             const orig = others.find(o => o.wid === conflictOther.wid)
@@ -129,6 +141,7 @@ function buildMovingAt(origins, rawDx, rawDy, step) {
         cdy: cdy,
         rects: origins.map(o => ({
             wid: o.wid,
+            kind: o.kind || "",
             gx: roundGrid(o.gx + cdx, 0.05),
             gy: roundGrid(o.gy + cdy, 0.05),
             gw: o.gw,
@@ -139,15 +152,15 @@ function buildMovingAt(origins, rawDx, rawDy, step) {
 
 function tryAtDelta(origins, others, dx, dy, step) {
     const built = buildMovingAt(origins, dx, dy, step)
-    // Fast path: no overlap with any other widget.
+    // Fast path: no overlap with any other widget on the same layer.
     let anyOverlap = false
     for (let i = 0; i < built.rects.length && !anyOverlap; ++i) {
         for (let j = 0; j < others.length; ++j) {
-            if (overlaps(built.rects[i], others[j])) { anyOverlap = true; break }
+            if (sameLayer(built.rects[i], others[j]) && overlaps(built.rects[i], others[j])) { anyOverlap = true; break }
         }
     }
     if (!anyOverlap) {
-        return {moving: built.rects, pushed: [], cdx: built.cdx, cdy: built.cdy, cost: 0}
+        return {moving: built.rects.map(stripRect), pushed: [], cdx: built.cdx, cdy: built.cdy, cost: 0}
     }
 
     // Try 4 directional push strategies (including swapping back toward vacated space) and pick lowest displacement.
@@ -209,5 +222,5 @@ function resolveDrag(origins, allPageItems, rawDx, rawDy, snapStep) {
     }
 
     // 3. Ultimate fallback: return to original positions safely.
-    return {moving: origins.map(cloneRect), pushed: [], cdx: 0, cdy: 0, cost: 0}
+    return {moving: origins.map(stripRect), pushed: [], cdx: 0, cdy: 0, cost: 0}
 }

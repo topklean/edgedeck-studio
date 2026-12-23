@@ -54,23 +54,48 @@ function preferences(value) {
     });
 }
 
+var kinds = ["obs_source", "obs_source_show", "obs_source_hide"];
+
+function isSourceKind(kind) {
+    return typeof kind === "string" && kinds.indexOf(kind) !== -1;
+}
+
+function actionModeFor(kind) {
+    if (kind === "obs_source_show") return "show";
+    if (kind === "obs_source_hide") return "hide";
+    return "toggle";
+}
+
+var rules = {
+    scene: v => validName(v) ? v : undefined,
+    source: v => validName(v) ? v : undefined,
+    icon: v => validIcon(v) ? v : undefined,
+    imagePath: v => normalizeImagePath(v),
+    showTitle: v => typeof v === "boolean" ? v : undefined
+};
+
 var contract = {
     kind: "obs_source",
     version: 1,
-    rules: {
-        scene: v => validName(v) ? v : undefined,
-        source: v => validName(v) ? v : undefined,
-        icon: v => validIcon(v) ? v : undefined,
-        imagePath: v => normalizeImagePath(v),
-        showTitle: v => typeof v === "boolean" ? v : undefined
-    }
+    rules: rules
 };
 
-function effective(store, wid) {
+var contractsByKind = {
+    obs_source: contract,
+    obs_source_show: { kind: "obs_source_show", version: 1, rules: rules },
+    obs_source_hide: { kind: "obs_source_hide", version: 1, rules: rules }
+};
+
+function contractFor(kind) {
+    return isSourceKind(kind) ? contractsByKind[kind] : null;
+}
+
+function effective(store, wid, kind) {
     const p = JSON.parse(preferences("{}"));
+    const activeContract = contractFor(kind || "obs_source") || contract;
     if (store && wid) {
-        for (const key of Object.keys(contract.rules)) {
-            const value = store.pluginSetting(wid, contract, key);
+        for (const key of Object.keys(activeContract.rules)) {
+            const value = store.pluginSetting(wid, activeContract, key);
             if (value !== undefined) p[key] = value;
         }
     }

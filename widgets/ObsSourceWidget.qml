@@ -14,11 +14,15 @@ Item {
     property string obsError: ""
     property string label: ""
     property string preferencesJson: "{}"
+    property string actionMode: "toggle"
+    property string titleVAlign: ""
     property int valueSize: 16
     property bool frameless: false
     property bool preview: false
     signal visibilityRequested(string sceneName, string sourceName, bool visible)
 
+    readonly property bool isShowMode: actionMode === "show"
+    readonly property bool isHideMode: actionMode === "hide"
     readonly property var prefs: JSON.parse(ObsSource.preferences(preferencesJson))
     readonly property string targetScene: prefs.scene
     readonly property string targetSource: prefs.source
@@ -26,6 +30,9 @@ Item {
     readonly property string customImageUrl: ObsSource.imageUrl(prefs.imagePath)
     readonly property bool hasCustomImage: customImageUrl.length > 0
     readonly property bool showTitle: prefs.showTitle !== false
+    readonly property string effectiveVAlign: titleVAlign === "top" || titleVAlign === "center" || titleVAlign === "bottom"
+        ? titleVAlign
+        : (hasCustomImage && customPhoto.status === Image.Ready ? "bottom" : "center")
     readonly property bool configured: targetScene.length > 0 && targetSource.length > 0
 
     readonly property var sourceData: preview
@@ -35,29 +42,33 @@ Item {
     readonly property bool obsDisconnected: !preview && !obsConnected
     readonly property var matchedItem: preview ? null : ObsSource.findItem(sourceData.scene_items, targetScene, targetSource)
     readonly property bool itemFound: preview || !!matchedItem
-    readonly property bool itemVisible: preview ? true : (obsConnected && !!matchedItem && matchedItem.enabled === true)
+    readonly property bool itemVisible: preview ? !isHideMode : (obsConnected && !!matchedItem && matchedItem.enabled === true)
     readonly property bool itemHidden: !preview && obsConnected && configured && !!matchedItem && matchedItem.enabled === false
     readonly property bool itemMissing: !preview && obsConnected && configured && !matchedItem
     readonly property bool canToggle: !preview && obsConnected && configured && !!matchedItem && !obsBusy
+    readonly property bool tileHighlighted: preview ? !isHideMode : (configured && obsConnected && !itemMissing && (isHideMode ? itemHidden : itemVisible))
     readonly property bool compact: width < 110 || height < 92
 
-    readonly property string iconRelPath: ObsSource.iconFile(iconId, itemHidden)
-    readonly property string badgeIconPath: itemHidden ? "icons/obs/eye-off.svg" : "icons/obs/eye.svg"
+    readonly property string iconRelPath: ObsSource.iconFile(iconId, isHideMode || (!isShowMode && itemHidden))
+    readonly property string badgeIconPath: isHideMode ? "icons/obs/eye-off.svg"
+        : (isShowMode ? "icons/obs/eye.svg" : (itemHidden ? "icons/obs/eye-off.svg" : "icons/obs/eye.svg"))
     readonly property color accentColor: theme.accent
     readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
     readonly property color contentInk: hasCustomImage ? "#ffffff"
-        : (itemVisible && !preview && configured ? onAccentColor
-        : (preview ? onAccentColor : (obsConnected && configured && !itemMissing ? theme.text : theme.muted)))
-    readonly property color glyphInk: (itemVisible && configured) || preview ? onAccentColor
-        : (obsDisconnected || itemHidden ? theme.muted : (configured ? theme.accent : theme.muted))
+        : (tileHighlighted ? onAccentColor
+        : (obsConnected && configured && !itemMissing ? theme.text : (preview ? theme.text : theme.muted)))
+    readonly property color glyphInk: tileHighlighted ? onAccentColor
+        : (obsDisconnected || (!preview && itemHidden && !isHideMode) ? theme.muted : (configured || preview ? theme.accent : theme.muted))
     readonly property color subInk: hasCustomImage ? "#e2edf9"
-        : ((itemVisible && configured) || preview ? onAccentColor : theme.muted)
-    readonly property string displayTitle: label || targetSource || (preview ? "Source OBS" : "Choisir un objet")
+        : (tileHighlighted ? onAccentColor : theme.muted)
+    readonly property string displayTitle: label || targetSource || (preview ? (isShowMode ? "Afficher source" : (isHideMode ? "Masquer source" : "Source OBS")) : "Choisir un objet")
     readonly property string statusText: {
-        if (preview) return "Visible"
+        if (preview) return isShowMode ? "Afficher" : (isHideMode ? "Masquer" : "Visible")
         if (obsDisconnected) return ""
         if (!configured) return ""
         if (itemMissing) return "Introuvable"
+        if (isShowMode) return itemVisible ? "Visible" : "Afficher"
+        if (isHideMode) return itemHidden ? "Masqué" : "Masquer"
         return itemVisible ? "Visible" : "Masqué"
     }
     readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
@@ -82,26 +93,34 @@ Item {
         Accessible.name: tile.obsDisconnected
             ? (tile.configured ? tile.targetSource + " dans " + tile.targetScene + " (OBS déconnecté)" : "Objet OBS (OBS déconnecté)")
             : (tile.configured
-                ? (tile.itemVisible ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
-                    : "Afficher " + tile.targetSource + " dans " + tile.targetScene)
+                ? (tile.isShowMode ? "Afficher " + tile.targetSource + " dans " + tile.targetScene
+                    : tile.isHideMode ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
+                    : (tile.itemVisible ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
+                        : "Afficher " + tile.targetSource + " dans " + tile.targetScene))
                 : "Objet OBS non configuré")
         onClicked: {
-            if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, !tile.itemVisible)
+            if (tile.isShowMode) {
+                if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, true)
+            } else if (tile.isHideMode) {
+                if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, false)
+            } else {
+                if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, !tile.itemVisible)
+            }
         }
 
         background: Design.EdgeButtonFace {
             id: keyFace
             appearance: tile.theme
             selectedFirst: true
-            selected: (tile.itemVisible && tile.configured) || tile.preview
+            selected: tile.tileHighlighted
             pressed: keyButton.down
             normalColor: Tokens.widgetFill(tile.theme, tile.theme.panel, tile.frameless)
             filledColor: Tokens.widgetFill(tile.theme, tile.theme.surface, tile.frameless)
             selectedColor: tile.theme.accent
             pressedColor: tile.theme.border
-            strokeWidth: Tokens.widgetBorder(tile.theme, (tile.itemVisible && tile.configured) || tile.preview ? 2 : 1, tile.frameless)
+            strokeWidth: Tokens.widgetBorder(tile.theme, tile.tileHighlighted ? 2 : 1, tile.frameless)
             focused: keyButton.activeFocus
-            strokeColor: (tile.itemVisible && tile.configured) || tile.preview ? tile.theme.accent : tile.theme.border
+            strokeColor: tile.tileHighlighted ? tile.theme.accent : tile.theme.border
             outlineColor: tile.theme.border
             baseRadius: tile.frameless ? Tokens.widgetRadius : Tokens.familyRadius(tile.theme, "widgetShape", Tokens.widgetRadius, width, height)
         }
@@ -131,7 +150,13 @@ Item {
 
                 Rectangle {
                     visible: tile.hasCustomImage && tile.showTitle && customPhoto.status === Image.Ready
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: tile.effectiveVAlign === "top" ? parent.top : undefined
+                        verticalCenter: tile.effectiveVAlign === "center" ? parent.verticalCenter : undefined
+                        bottom: tile.effectiveVAlign === "bottom" ? parent.bottom : undefined
+                    }
                     height: Math.min(parent.height, sourceCol.implicitHeight + (tile.compact ? 8 : 12))
                     color: "#a6000000"
                 }
@@ -193,11 +218,13 @@ Item {
                     anchors {
                         left: parent.left
                         right: parent.right
-                        verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
-                        bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                        top: tile.effectiveVAlign === "top" ? parent.top : undefined
+                        verticalCenter: tile.effectiveVAlign === "center" ? parent.verticalCenter : undefined
+                        bottom: tile.effectiveVAlign === "bottom" ? parent.bottom : undefined
                         leftMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
                         rightMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
-                        bottomMargin: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                        topMargin: tile.effectiveVAlign === "top" ? (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0) : 0
+                        bottomMargin: tile.effectiveVAlign === "bottom" ? (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0) : 0
                     }
                     spacing: tile.compact ? 2 : 4
 

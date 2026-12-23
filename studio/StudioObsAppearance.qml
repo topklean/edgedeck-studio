@@ -11,10 +11,8 @@ ColumnLayout {
     readonly property var editorColors: StudioPalette.forItem(appearance)
     required property var win
     property bool editable: false
-    property bool showTitle: true
     property string imagePath: ""
     property string feedback: ""
-    signal showTitleToggled(bool value)
     signal imagePathCommitted(string path)
     Layout.fillWidth: true
     spacing: 6
@@ -60,15 +58,6 @@ ColumnLayout {
                 }
             }
         }
-    }
-
-    StudioSwitch {
-        id: titleSwitch
-        objectName: "obsShowTitleSwitch"
-        text: "Afficher le titre"
-        enabled: appearance.editable
-        checked: appearance.showTitle
-        onToggled: if (appearance.editable) appearance.showTitleToggled(checked)
     }
 
     StudioFieldLabel { theme: appearance.editorColors; text: "Image personnalisée (.jpg / .png)" }

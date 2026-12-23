@@ -150,6 +150,92 @@ def fetch_scene_items(sock, scenes, seq_prefix):
     return result
 
 
+def extract_inputs(inputs_data):
+    if not isinstance(inputs_data, dict):
+        return []
+    raw_inputs = inputs_data.get('inputs')
+    names = []
+    if isinstance(raw_inputs, list):
+        for item in raw_inputs:
+            if not isinstance(item, dict):
+                continue
+            name = item.get('inputName')
+            if valid_scene_name(name) and name not in names:
+                names.append(name)
+                if len(names) >= 200:
+                    break
+    return names
+
+
+def extract_source_filters(filters_data):
+    if not isinstance(filters_data, dict):
+        return []
+    raw_filters = filters_data.get('filters')
+    filters = []
+    if isinstance(raw_filters, list):
+        for item in raw_filters:
+            if not isinstance(item, dict):
+                continue
+            name = item.get('filterName')
+            enabled = item.get('filterEnabled')
+            kind = item.get('filterKind')
+            if not valid_scene_name(name):
+                continue
+            filters.append({
+                'name': name,
+                'enabled': bool(enabled),
+                'kind': kind if isinstance(kind, str) and len(kind) <= 128 else '',
+            })
+            if len(filters) >= 100:
+                break
+    return filters
+
+
+def collect_filterable_sources(scenes, scene_items, inputs=None):
+    names = []
+    if isinstance(scene_items, dict):
+        for items in scene_items.values():
+            if not isinstance(items, list):
+                continue
+            for entry in items:
+                if isinstance(entry, dict):
+                    name = entry.get('name')
+                    if valid_scene_name(name) and name not in names:
+                        names.append(name)
+                        if len(names) >= 200:
+                            return names
+    if isinstance(inputs, list):
+        for name in inputs:
+            if valid_scene_name(name) and name not in names:
+                names.append(name)
+                if len(names) >= 200:
+                    return names
+    if isinstance(scenes, list):
+        for name in scenes:
+            if valid_scene_name(name) and name not in names:
+                names.append(name)
+                if len(names) >= 200:
+                    return names
+    return names
+
+
+def fetch_source_filters(sock, sources, seq_prefix):
+    result = {}
+    if not isinstance(sources, list):
+        return result
+    for idx, source_name in enumerate(sources[:200]):
+        if not valid_scene_name(source_name):
+            continue
+        try:
+            resp = rpc_request(sock, 'GetSourceFilterList', f'{seq_prefix}-{idx}', {'sourceName': source_name})
+        except ObsProtocolError:
+            continue
+        filters = extract_source_filters(resp)
+        if filters:
+            result[source_name] = filters
+    return result
+
+
 def extract_scenes(scene_data):
     if not isinstance(scene_data, dict):
         return [], '', ''
@@ -221,7 +307,7 @@ class BitrateTracker:
         return bitrate
 
 
-def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_items=None, now=None):
+def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_items=None, source_filters=None, now=None):
     active = bool(stream_data.get('outputActive'))
     reconnecting = bool(stream_data.get('outputReconnecting'))
     duration_ms = _nonneg_int(stream_data.get('outputDuration')) if active else None
@@ -237,6 +323,7 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_item
     total = _nonneg_int(stream_data.get('outputTotalFrames'))
     scenes, current_scene, preview_scene = extract_scenes(scene_data)
     clean_items = scene_items if isinstance(scene_items, dict) else {}
+    clean_filters = source_filters if isinstance(source_filters, dict) else {}
     if active and reconnecting:
         state = 'reconnecting'
         message = 'Reconnexion du stream…'
@@ -260,6 +347,7 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_item
         'current_scene': current_scene,
         'preview_scene': preview_scene,
         'scene_items': clean_items,
+        'source_filters': clean_filters,
         'reconnect_attempt': 0,
         'reconnect_max': 0,
         'reconnect_exhausted': False,
@@ -282,6 +370,7 @@ def disconnected_snapshot(status, message, reconnect_attempt=0, reconnect_max=0,
         'current_scene': '',
         'preview_scene': '',
         'scene_items': {},
+        'source_filters': {},
         'reconnect_attempt': int(reconnect_attempt),
         'reconnect_max': int(reconnect_max),
         'reconnect_exhausted': bool(reconnect_exhausted),
@@ -381,7 +470,23 @@ def _resolve_scene_item(sock, scene, source, seq, scene_items, requested_id=None
     return None
 
 
-def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None):
+def _resolve_source_filter(sock, source, filter_name, seq, source_filters):
+    filters = source_filters.get(source) if isinstance(source_filters, dict) else None
+    if isinstance(filters, list):
+        for entry in filters:
+            if entry.get('name') == filter_name:
+                return entry
+    try:
+        resp = rpc_request(sock, 'GetSourceFilterList', f'cmd-flookup-{seq}', {'sourceName': source})
+    except ObsProtocolError:
+        return None
+    for entry in extract_source_filters(resp):
+        if entry.get('name') == filter_name:
+            return entry
+    return None
+
+
+def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, source_filters=None):
     action = req.get('action')
     if action == 'reconnect':
         # Already connected on the persistent socket: keep it open.
@@ -440,6 +545,43 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None):
         except ObsProtocolError:
             emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de visibilité refusé par OBS.'})
             return False
+    if action in ('set_source_filter', 'toggle_source_filter'):
+        source = req.get('source')
+        filter_name = req.get('filter')
+        if not valid_scene_name(source):
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom d’objet OBS invalide.'})
+            return False
+        if not valid_scene_name(filter_name):
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de filtre OBS invalide.'})
+            return False
+        if action == 'set_source_filter':
+            enabled = req.get('enabled')
+            if not isinstance(enabled, bool):
+                emit({'type': 'obs_command', 'ok': False, 'message': 'État du filtre OBS invalide.'})
+                return False
+        entry = _resolve_source_filter(sock, source, filter_name, seq, source_filters)
+        if entry is None:
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Filtre introuvable sur cet objet OBS.'})
+            return False
+        target_enabled = (not bool(entry.get('enabled'))) if action == 'toggle_source_filter' else enabled
+        try:
+            rpc_request(sock, 'SetSourceFilterEnabled', f'cmd-{seq}', {
+                'sourceName': source,
+                'filterName': filter_name,
+                'filterEnabled': target_enabled,
+            })
+            emit({
+                'type': 'obs_command',
+                'ok': True,
+                'source': source,
+                'filter': filter_name,
+                'enabled': target_enabled,
+                'message': '',
+            })
+            return True
+        except ObsProtocolError:
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de filtre refusé par OBS.'})
+            return False
     emit({'type': 'obs_command', 'ok': False, 'message': 'Action OBS inconnue.'})
     return False
 
@@ -454,7 +596,7 @@ def _drain_disconnected_commands(cmd_queue):
         action = req.get('action')
         if action == 'reconnect':
             reconnect_requested = True
-        elif action in ('set_scene', 'set_scene_item', 'toggle_scene_item'):
+        elif action in ('set_scene', 'set_scene_item', 'toggle_scene_item', 'set_source_filter', 'toggle_source_filter'):
             emit({'type': 'obs_command', 'ok': False, 'message': 'OBS Studio déconnecté.'})
 
 
@@ -483,7 +625,21 @@ def _poll_snapshot(sock, tracker, seq):
     scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
     scenes, _, _ = extract_scenes(scene_data)
     scene_items = fetch_scene_items(sock, scenes, f'i-{seq}')
-    return build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data, scene_items=scene_items)
+    try:
+        inputs_resp = rpc_request(sock, 'GetInputList', f'in-{seq}')
+        inputs = extract_inputs(inputs_resp)
+    except ObsProtocolError:
+        inputs = []
+    sources = collect_filterable_sources(scenes, scene_items, inputs)
+    source_filters = fetch_source_filters(sock, sources, f'f-{seq}')
+    return build_snapshot(
+        stream_data,
+        stats_data,
+        tracker,
+        scene_data=scene_data,
+        scene_items=scene_items,
+        source_filters=source_filters,
+    )
 
 
 def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, cmd_queue=None,
@@ -496,6 +652,7 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, 
     seq = 0
     current_scene = ''
     scene_items = {}
+    source_filters = {}
     try:
         handshake(sock, cfg.get('password', ''))
         if on_connected is not None:
@@ -511,6 +668,7 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, 
             snap = _poll_snapshot(sock, tracker, seq)
             current_scene = snap['current_scene']
             scene_items = snap['scene_items']
+            source_filters = snap['source_filters']
             emit(snap)
             polls += 1
             if max_polls is not None and polls >= max_polls:
@@ -525,13 +683,21 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, 
                 except queue.Empty:
                     continue
                 seq += 1
-                changed = _execute_command_on_socket(sock, req, seq, current_scene, scene_items=scene_items)
+                changed = _execute_command_on_socket(
+                    sock,
+                    req,
+                    seq,
+                    current_scene,
+                    scene_items=scene_items,
+                    source_filters=source_filters,
+                )
                 if changed:
-                    # Immediately refresh scenes and scene items on the same persistent socket.
+                    # Immediately refresh scenes, scene items and filters on the same persistent socket.
                     seq += 1
                     snap = _poll_snapshot(sock, tracker, seq)
                     current_scene = snap['current_scene']
                     scene_items = snap['scene_items']
+                    source_filters = snap['source_filters']
                     emit(snap)
                     next_poll = time.monotonic() + poll_interval
     finally:

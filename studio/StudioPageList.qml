@@ -850,6 +850,7 @@ StudioSection {
                         Rectangle {
                             id: rowHoverOverlay
                             objectName: "pageHoverActions_" + pageRow.pid
+                            readonly property var hoverDelayTimer: hoverActionsTimer
                             z: 3
                             anchors { right: editBtn.left; verticalCenter: parent.verticalCenter; rightMargin: 2 }
                             height: 26
