@@ -426,9 +426,39 @@ Item {
         const ids = pasteWidgets()
         return ids.length > 0 ? ids[ids.length - 1] : ""
     }
+    function moveWidgetDrag(id, ox, oy, ow, oh, dx, dy, write) {
+        const i = widgetIndex(id)
+        if (!ready || i < 0 || !Number.isFinite(dx) || !Number.isFinite(dy)) return false
+        const cur = widgets.get(i)
+        const pageItems = items(cur.pid)
+        const tx = ox + Math.round(dx)
+        const ty = oy + Math.round(dy)
+        const candidates = [[tx, ty], [tx, cur.gy], [cur.gx, ty]]
+        for (const pos of candidates) {
+            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh)
+            if (r && L.fits(r, pageItems, id)) {
+                if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh) {
+                    widgets.set(i, r)
+                    revision++
+                    if (write) save()
+                }
+                return true
+            }
+        }
+        status = "Placement refusé : chevauchement"
+        return false
+    }
     function moveWidgetsGroup(origins, dx, dy, write) {
         if (!ready || !Array.isArray(origins) || origins.length === 0) return false
-        const moved = L.moveGroupDelta(origins, dx, dy, items(currentPage))
+        const pageItems = items(currentPage)
+        const firstIdx = widgetIndex(origins[0].wid)
+        const curDx = firstIdx >= 0 ? widgets.get(firstIdx).gx - origins[0].gx : 0
+        const curDy = firstIdx >= 0 ? widgets.get(firstIdx).gy - origins[0].gy : 0
+        const rdx = Math.round(dx)
+        const rdy = Math.round(dy)
+        let moved = L.moveGroupDelta(origins, rdx, rdy, pageItems)
+        if (!moved && rdx !== curDx) moved = L.moveGroupDelta(origins, rdx, curDy, pageItems)
+        if (!moved && rdy !== curDy) moved = L.moveGroupDelta(origins, curDx, rdy, pageItems)
         if (!moved) { status = "Déplacement refusé : chevauchement"; return false }
         let changed = false
         for (const m of moved) {

@@ -265,6 +265,18 @@ FloatingWindow {
         }
         return false
     }
+    function nudgeKey(event) {
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
+        const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
+        if (ids.length === 0) return false
+        const step = (event.modifiers & Qt.ShiftModifier) ? 4 : 1
+        if (event.key === Qt.Key_Left) { event.accepted = true; store.nudgeWidgets(ids, -step, 0); return true }
+        if (event.key === Qt.Key_Right) { event.accepted = true; store.nudgeWidgets(ids, step, 0); return true }
+        if (event.key === Qt.Key_Up) { event.accepted = true; store.nudgeWidgets(ids, 0, -step); return true }
+        if (event.key === Qt.Key_Down) { event.accepted = true; store.nudgeWidgets(ids, 0, step); return true }
+        return false
+    }
     function deleteKey(event, kind, id) {
         if (event.key !== Qt.Key_Delete || event.modifiers !== Qt.NoModifier) return
         event.accepted = true

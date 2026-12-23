@@ -83,63 +83,31 @@ ColumnLayout {
             property real marqueeY: 0
             property real marqueeW: 0
             property real marqueeH: 0
-            MouseArea {
-                id: marqueeArea
-                objectName: "studioMarqueeArea"
-                anchors.fill:parent
-                acceptedButtons: Qt.LeftButton
-                preventStealing: true
-                property point origin: Qt.point(0, 0)
-                property bool additive: false
-                property var baseSelection: []
-                function updateMarquee(mx, my) {
-                    const cx = Math.max(0, Math.min(preview.width, mx))
-                    const cy = Math.max(0, Math.min(preview.height, my))
-                    const rx = Math.min(origin.x, cx)
-                    const ry = Math.min(origin.y, cy)
-                    const rw = Math.abs(cx - origin.x)
-                    const rh = Math.abs(cy - origin.y)
-                    preview.marqueeX = rx
-                    preview.marqueeY = ry
-                    preview.marqueeW = rw
-                    preview.marqueeH = rh
-                    const hits = additive ? baseSelection.slice() : []
-                    const pageItems = win.store.items(win.store.currentPage)
-                    for (const it of pageItems) {
-                        const bx = it.gx * preview.cell
-                        const by = it.gy * preview.cellY
-                        const bw = it.gw * preview.cell
-                        const bh = it.gh * preview.cellY
-                        if (bx < rx + rw && bx + bw > rx && by < ry + rh && by + bh > ry) {
-                            if (hits.indexOf(it.wid) < 0) hits.push(it.wid)
-                        }
+            function hitWidgetAt(px, py) {
+                const pageItems = win.store.items(win.store.currentPage)
+                let fallback = null
+                for (let i = pageItems.length - 1; i >= 0; --i) {
+                    const it = pageItems[i]
+                    const bx = it.gx * cell, by = it.gy * cellY
+                    const bw = it.gw * cell, bh = it.gh * cellY
+                    if (px >= bx && px <= bx + bw && py >= by && py <= by + bh) {
+                        if (win.store.isWidgetSelected(it.wid)) return it
+                        if (!fallback) fallback = it
                     }
-                    win.store.setWidgetSelection(hits)
                 }
-                onPressed: mouse => {
-                    origin = Qt.point(Math.max(0, Math.min(preview.width, mouse.x)), Math.max(0, Math.min(preview.height, mouse.y)))
-                    additive = !!(mouse.modifiers & Qt.ControlModifier)
-                    baseSelection = additive ? win.store.selectedWidgets.slice() : []
-                    preview.marqueeActive = false
-                    preview.marqueeX = origin.x
-                    preview.marqueeY = origin.y
-                    preview.marqueeW = 0
-                    preview.marqueeH = 0
-                    win.restoreSelectionFocus()
-                }
-                onPositionChanged: mouse => {
-                    if (!pressed) return
-                    const dx = mouse.x - origin.x
-                    const dy = mouse.y - origin.y
-                    if (!preview.marqueeActive && (dx * dx + dy * dy >= 16))
-                        preview.marqueeActive = true
-                    if (preview.marqueeActive) updateMarquee(mouse.x, mouse.y)
-                }
-                onReleased: {
-                    if (!preview.marqueeActive && !additive) win.store.clearSelection()
-                    preview.marqueeActive = false
-                }
-                onCanceled: { preview.marqueeActive = false }
+                return fallback
+            }
+            function hitResizeHandle(px, py) {
+                if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
+                const w = win.store.widget(win.store.selectedWidget)
+                if (!w || w.pid !== win.store.currentPage) return null
+                const bx = w.gx * cell, by = w.gy * cellY
+                const bw = w.gw * cell, bh = w.gh * cellY
+                const hw = Math.max(12, Math.min(18, bw / 3))
+                const hh = Math.max(12, Math.min(18, bh / 3))
+                if (px >= bx + bw - hw && px <= bx + bw && py >= by + bh - hh && py <= by + bh)
+                    return {wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh}
+                return null
             }
             Repeater { model:65; Rectangle { required property int index; x:index*preview.cell; width:1; height:preview.height; color:win.store.theme.border; opacity:.2 } }
             Repeater { model:19; Rectangle { required property int index; y:index*preview.cellY; height:1; width:preview.width; color:win.store.theme.border; opacity:.2 } }
@@ -250,95 +218,182 @@ ColumnLayout {
                         border.width:block.isSelected?2:0
                         border.color:canvasPanel.editorColors.accent
                     }
-                    MouseArea {
-                        id:drag; anchors.fill:parent; cursorShape:Qt.SizeAllCursor; preventStealing:true
-                        property point origin; property int ox; property int oy; property int ow; property int oh
-                        property bool modifierSelect: false
-                        property bool multiDrag: false
-                        property bool didMove: false
-                        property var groupOrigins: []
-                        Keys.onPressed: event => {
-                            if (drag.activeFocus && !drag.pressed) {
-                                if (win.clipboardKey(event)) return
-                                if (win.store.selectedWidgets.length > 1)
-                                    win.deleteKey(event, "widgets", win.store.selectedWidgets)
-                                else if (win.store.selectedWidget === block.wid)
-                                    win.deleteKey(event, "widget", block.wid)
-                            }
-                        }
-                        onPressed: mouse=>{
-                            drag.forceActiveFocus()
-                            didMove = false
-                            const ctrlHeld = !!(mouse.modifiers & Qt.ControlModifier)
-                            const shiftHeld = !!(mouse.modifiers & Qt.ShiftModifier)
-                            if (shiftHeld) {
-                                modifierSelect = true
-                                win.store.selectWidgetRange(block.wid)
-                                multiDrag = false
-                                groupOrigins = []
-                                return
-                            }
-                            if (ctrlHeld) {
-                                modifierSelect = true
-                                win.store.toggleWidgetSelection(block.wid)
-                                multiDrag = false
-                                groupOrigins = []
-                                return
-                            }
-                            modifierSelect = false
-                            if (win.store.isWidgetSelected(block.wid) && win.store.selectedWidgets.length > 1) {
-                                multiDrag = true
-                                groupOrigins = win.store.selectedWidgets.map(id => {
-                                    const w = win.store.widget(id)
-                                    return w ? {wid: w.wid, kind: w.kind, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh} : null
-                                }).filter(x => !!x)
-                            } else {
-                                multiDrag = false
-                                groupOrigins = []
-                                win.store.selectWidget(block.wid)
-                            }
-                            origin=mapToItem(preview,mouse.x,mouse.y);ox=block.gx;oy=block.gy;ow=block.gw;oh=block.gh
-                        }
-                        onPositionChanged: mouse=>{
-                            if(!pressed || modifierSelect) return
-                            let p=mapToItem(preview,mouse.x,mouse.y)
-                            let dx=(p.x-origin.x)/preview.cell
-                            let dy=(p.y-origin.y)/preview.cellY
-                            if (!didMove && (Math.abs(p.x - origin.x) >= 3 || Math.abs(p.y - origin.y) >= 3))
-                                didMove = true
-                            if (multiDrag && groupOrigins.length > 1) {
-                                win.store.moveWidgetsGroup(groupOrigins, dx, dy, false)
-                            } else {
-                                win.store.setGeometry(block.wid,ox+dx,oy+dy,ow,oh,false)
-                            }
-                        }
-                        onReleased: {
-                            if (modifierSelect) { modifierSelect = false; return }
-                            if (multiDrag && !didMove) {
-                                win.store.selectWidget(block.wid)
-                            } else if (didMove) {
-                                win.store.save()
-                            }
-                            multiDrag = false
-                            groupOrigins = []
-                        }
-                        onCanceled: {
-                            if (didMove) win.store.save()
-                            modifierSelect = false; multiDrag = false; groupOrigins = []
-                        }
-                    }
                     Rectangle {
                         width:Math.min(16,block.width/3); height:Math.min(16,block.height/3); anchors.right:parent.right; anchors.bottom:parent.bottom
                         color:win.store.theme.accent; radius:2; visible:block.isSingleSelected
-                        MouseArea {
-                            anchors.fill:parent; cursorShape:Qt.SizeFDiagCursor; preventStealing:true
-                            property point origin; property int ox; property int oy; property int ow; property int oh
-                            onPressed:mouse=>{origin=mapToItem(preview,mouse.x,mouse.y);ox=block.gx;oy=block.gy;ow=block.gw;oh=block.gh}
-                            onPositionChanged:mouse=>{if(pressed){let p=mapToItem(preview,mouse.x,mouse.y);win.store.setGeometry(block.wid,ox,oy,ow+(p.x-origin.x)/preview.cell,oh+(p.y-origin.y)/preview.cellY,false)}}
-                            onReleased:win.store.save()
-                            onCanceled:win.store.save()
+                    }
+                }
+            }
+            // Unified canvas mouse handler: coordinates stay anchored on `preview` so dragging/resizing
+            // never stops when the pointer moves fast or leaves the widget bounds.
+            MouseArea {
+                id: canvasMouse
+                objectName: "studioCanvasMouse"
+                anchors.fill: parent
+                z: 40
+                acceptedButtons: Qt.LeftButton
+                hoverEnabled: true
+                preventStealing: true
+                property string mode: "" // "drag", "resize", "marquee", "modifier"
+                property point origin: Qt.point(0, 0)
+                property string targetWid: ""
+                property int ox: 0; property int oy: 0; property int ow: 0; property int oh: 0
+                property bool multiDrag: false
+                property bool didMove: false
+                property var groupOrigins: []
+                property bool additive: false
+                property var baseSelection: []
+                property int hoverCursor: Qt.ArrowCursor
+
+                cursorShape: mode === "resize" ? Qt.SizeFDiagCursor
+                    : mode === "drag" ? Qt.SizeAllCursor
+                    : mode === "marquee" ? Qt.CrossCursor
+                    : hoverCursor
+
+                Keys.onPressed: event => {
+                    if (!canvasMouse.activeFocus || canvasMouse.pressed) return
+                    if (win.clipboardKey(event)) return
+                    if (win.nudgeKey(event)) return
+                    if (win.store.selectedWidgets.length > 1)
+                        win.deleteKey(event, "widgets", win.store.selectedWidgets)
+                    else if (win.store.selectedWidget)
+                        win.deleteKey(event, "widget", win.store.selectedWidget)
+                }
+
+                function updateMarquee(mx, my) {
+                    const cx = Math.max(0, Math.min(preview.width, mx))
+                    const cy = Math.max(0, Math.min(preview.height, my))
+                    const rx = Math.min(origin.x, cx)
+                    const ry = Math.min(origin.y, cy)
+                    const rw = Math.abs(cx - origin.x)
+                    const rh = Math.abs(cy - origin.y)
+                    preview.marqueeX = rx
+                    preview.marqueeY = ry
+                    preview.marqueeW = rw
+                    preview.marqueeH = rh
+                    const hits = additive ? baseSelection.slice() : []
+                    const pageItems = win.store.items(win.store.currentPage)
+                    for (const it of pageItems) {
+                        const bx = it.gx * preview.cell
+                        const by = it.gy * preview.cellY
+                        const bw = it.gw * preview.cell
+                        const bh = it.gh * preview.cellY
+                        if (bx < rx + rw && bx + bw > rx && by < ry + rh && by + bh > ry) {
+                            if (hits.indexOf(it.wid) < 0) hits.push(it.wid)
                         }
                     }
+                    win.store.setWidgetSelection(hits)
+                }
+
+                onPressed: mouse => {
+                    canvasMouse.forceActiveFocus()
+                    origin = Qt.point(mouse.x, mouse.y)
+                    didMove = false
+                    multiDrag = false
+                    groupOrigins = []
+                    targetWid = ""
+
+                    const resizeHit = preview.hitResizeHandle(mouse.x, mouse.y)
+                    if (resizeHit && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
+                        mode = "resize"
+                        targetWid = resizeHit.wid
+                        ox = resizeHit.gx; oy = resizeHit.gy; ow = resizeHit.gw; oh = resizeHit.gh
+                        return
+                    }
+
+                    const hit = preview.hitWidgetAt(mouse.x, mouse.y)
+                    if (hit) {
+                        const ctrlHeld = !!(mouse.modifiers & Qt.ControlModifier)
+                        const shiftHeld = !!(mouse.modifiers & Qt.ShiftModifier)
+                        if (shiftHeld) {
+                            mode = "modifier"
+                            win.store.selectWidgetRange(hit.wid)
+                            return
+                        }
+                        if (ctrlHeld) {
+                            mode = "modifier"
+                            win.store.toggleWidgetSelection(hit.wid)
+                            return
+                        }
+                        mode = "drag"
+                        targetWid = hit.wid
+                        ox = hit.gx; oy = hit.gy; ow = hit.gw; oh = hit.gh
+                        if (win.store.isWidgetSelected(hit.wid) && win.store.selectedWidgets.length > 1) {
+                            multiDrag = true
+                            groupOrigins = win.store.selectedWidgets.map(id => {
+                                const w = win.store.widget(id)
+                                return w ? {wid: w.wid, kind: w.kind, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh} : null
+                            }).filter(x => !!x)
+                        } else {
+                            win.store.selectWidget(hit.wid)
+                        }
+                        return
+                    }
+
+                    mode = "marquee"
+                    origin = Qt.point(Math.max(0, Math.min(preview.width, mouse.x)), Math.max(0, Math.min(preview.height, mouse.y)))
+                    additive = !!(mouse.modifiers & Qt.ControlModifier)
+                    baseSelection = additive ? win.store.selectedWidgets.slice() : []
+                    preview.marqueeActive = false
+                    preview.marqueeX = origin.x
+                    preview.marqueeY = origin.y
+                    preview.marqueeW = 0
+                    preview.marqueeH = 0
+                }
+
+                onPositionChanged: mouse => {
+                    if (!pressed) {
+                        if (preview.hitResizeHandle(mouse.x, mouse.y)) hoverCursor = Qt.SizeFDiagCursor
+                        else if (preview.hitWidgetAt(mouse.x, mouse.y)) hoverCursor = Qt.SizeAllCursor
+                        else hoverCursor = Qt.ArrowCursor
+                        return
+                    }
+                    const pxDx = mouse.x - origin.x
+                    const pxDy = mouse.y - origin.y
+                    if (mode === "drag") {
+                        if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3))
+                            didMove = true
+                        if (!didMove) return
+                        const dx = pxDx / preview.cell
+                        const dy = pxDy / preview.cellY
+                        if (multiDrag && groupOrigins.length > 1) {
+                            win.store.moveWidgetsGroup(groupOrigins, dx, dy, false)
+                        } else if (targetWid) {
+                            win.store.moveWidgetDrag(targetWid, ox, oy, ow, oh, dx, dy, false)
+                        }
+                    } else if (mode === "resize") {
+                        didMove = true
+                        win.store.setGeometry(targetWid, ox, oy, ow + pxDx / preview.cell, oh + pxDy / preview.cellY, false)
+                    } else if (mode === "marquee") {
+                        if (!preview.marqueeActive && (pxDx * pxDx + pxDy * pxDy >= 16))
+                            preview.marqueeActive = true
+                        if (preview.marqueeActive) updateMarquee(mouse.x, mouse.y)
+                    }
+                }
+
+                onReleased: {
+                    if (mode === "drag") {
+                        if (multiDrag && !didMove && targetWid) win.store.selectWidget(targetWid)
+                        else if (didMove) win.store.save()
+                    } else if (mode === "resize") {
+                        if (didMove) win.store.save()
+                    } else if (mode === "marquee") {
+                        if (!preview.marqueeActive && !additive) win.store.clearSelection()
+                        preview.marqueeActive = false
+                    }
+                    mode = ""
+                    multiDrag = false
+                    groupOrigins = []
+                    targetWid = ""
+                }
+
+                onCanceled: {
+                    if ((mode === "drag" || mode === "resize") && didMove) win.store.save()
+                    preview.marqueeActive = false
+                    mode = ""
+                    multiDrag = false
+                    groupOrigins = []
+                    targetWid = ""
                 }
             }
             // Translucent rubber-band selection rectangle with bright borders.

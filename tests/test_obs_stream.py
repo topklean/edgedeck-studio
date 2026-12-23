@@ -648,6 +648,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('function toggleWidgetSelection(id)', store_src)
         self.assertIn('function selectWidgetRange(targetId)', store_src)
         self.assertIn('function setWidgetSelection(ids)', store_src)
+        self.assertIn('function moveWidgetDrag(id, ox, oy, ow, oh, dx, dy, write)', store_src)
         self.assertIn('function moveWidgetsGroup(origins, dx, dy, write)', store_src)
         self.assertIn('function alignWidgets(ids, edge)', store_src)
         self.assertIn('function removeWidgets(ids)', store_src)
@@ -661,11 +662,11 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('objectName: "deleteMultiWidgetsButton"', props_src)
 
         catalog_src = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
-        self.assertIn('objectName: "studioMarqueeArea"', catalog_src)
+        self.assertIn('objectName: "studioCanvasMouse"', catalog_src)
         self.assertIn('objectName: "studioMarqueeRect"', catalog_src)
         self.assertIn('Qt.lighter(accentTint, 1.38)', catalog_src)
-        self.assertIn('win.store.toggleWidgetSelection(block.wid)', catalog_src)
-        self.assertIn('win.store.selectWidgetRange(block.wid)', catalog_src)
+        self.assertIn('win.store.toggleWidgetSelection(hit.wid)', catalog_src)
+        self.assertIn('win.store.selectWidgetRange(hit.wid)', catalog_src)
         for preset in ('{ms:500, label:"0,5 s"}', '{ms:2000, label:"2 s"}', '{ms:5000, label:"5 s"}', '{ms:7000, label:"7 s"}', '{ms:10000, label:"10 s"}'):
             self.assertIn(preset, obs_macro_js)
 
@@ -673,6 +674,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('function copySelectedWidget()', win_src)
         self.assertIn('function pasteWidget()', win_src)
         self.assertIn('function clipboardKey(event)', win_src)
+        self.assertIn('function nudgeKey(event)', win_src)
         self.assertIn('function requestSelectionDeletion()', win_src)
 
     def test_jpg_picker_validation(self):

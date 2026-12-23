@@ -97,14 +97,29 @@ StudioSection {
                     onClicked: win.store.clearSelection()
                 }
                 StudioFold {
+                    id: multiMoveFold
+                    property int nudgeStep: 2
                     title: "Position et alignement"; expanded: true
-                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Déplacer le groupe (1 cellule)" }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 4
+                        StudioFieldLabel { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: "Pas de déplacement" }
+                        Repeater {
+                            model: [1, 2, 4]
+                            StudioButton {
+                                required property int modelData
+                                text: modelData + "c"
+                                highlighted: multiMoveFold.nudgeStep === modelData
+                                leftPadding: 8; rightPadding: 8
+                                onClicked: multiMoveFold.nudgeStep = modelData
+                            }
+                        }
+                    }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        StudioButton { Layout.fillWidth: true; text: "←"; Accessible.name: "Déplacer à gauche"; onClicked: win.store.nudgeWidgets(win.selectedIds, -1, 0) }
-                        StudioButton { Layout.fillWidth: true; text: "↑"; Accessible.name: "Déplacer en haut"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, -1) }
-                        StudioButton { Layout.fillWidth: true; text: "↓"; Accessible.name: "Déplacer en bas"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, 1) }
-                        StudioButton { Layout.fillWidth: true; text: "→"; Accessible.name: "Déplacer à droite"; onClicked: win.store.nudgeWidgets(win.selectedIds, 1, 0) }
+                        StudioButton { Layout.fillWidth: true; text: "←"; Accessible.name: "Déplacer à gauche"; onClicked: win.store.nudgeWidgets(win.selectedIds, -multiMoveFold.nudgeStep, 0) }
+                        StudioButton { Layout.fillWidth: true; text: "↑"; Accessible.name: "Déplacer en haut"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, -multiMoveFold.nudgeStep) }
+                        StudioButton { Layout.fillWidth: true; text: "↓"; Accessible.name: "Déplacer en bas"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, multiMoveFold.nudgeStep) }
+                        StudioButton { Layout.fillWidth: true; text: "→"; Accessible.name: "Déplacer à droite"; onClicked: win.store.nudgeWidgets(win.selectedIds, multiMoveFold.nudgeStep, 0) }
                     }
                     StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Aligner la sélection" }
                     GridLayout {
