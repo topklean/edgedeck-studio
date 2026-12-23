@@ -125,6 +125,9 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "pagesFlyoutList"',
             'flyoutPageList.interactionBusy',
             'pagesPane.railHovered',
+            'readonly property bool isPagesHandle:',
+            'readonly property bool hideHandle:',
+            'implicitWidth: hideHandle ? 0 : 6',
         ):
             self.assertIn(token, pages_qml)
 

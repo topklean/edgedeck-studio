@@ -172,7 +172,16 @@ ColumnLayout {
             objectName: "studioPagesSplit"
             anchors.fill: parent
             orientation:Qt.Horizontal
-            handle: Rectangle { implicitWidth:6; color:SplitHandle.pressed || SplitHandle.hovered ? editorPage.editorColors.accent : editorPage.editorColors.bg }
+            handle: Rectangle {
+                readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
+                readonly property bool hideHandle: (editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle
+                implicitWidth: hideHandle ? 0 : 6
+                visible: !hideHandle
+                enabled: !hideHandle
+                color: !hideHandle && (SplitHandle.pressed || SplitHandle.hovered)
+                    ? editorPage.editorColors.accent
+                    : editorPage.editorColors.bg
+            }
             StudioPageList {
                 id: pagesPane
                 win: editorPage.win
