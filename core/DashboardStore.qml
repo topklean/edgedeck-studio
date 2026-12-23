@@ -641,6 +641,51 @@ Item {
         if (changed) { revision++; if (write) save() }
         return true
     }
+    function applyWidgetPositions(updates) {
+        if (!ready || !Array.isArray(updates) || updates.length === 0) return false
+        const byId = Object.create(null)
+        for (let i = 0; i < updates.length; ++i) {
+            const u = updates[i]
+            if (!u || typeof u.wid !== "string") return false
+            byId[u.wid] = u
+        }
+        const pageItems = items(currentPage)
+        const nextRects = []
+        for (let i = 0; i < pageItems.length; ++i) {
+            const it = pageItems[i]
+            const u = byId[it.wid]
+            if (u) {
+                const cur = widget(it.wid)
+                if (!cur) return false
+                const r = L.rect(cur.kind, u.gx, u.gy, u.gw, u.gh, 0.05)
+                if (!r) return false
+                nextRects.push(Object.assign({wid: it.wid}, r))
+            } else {
+                nextRects.push(it)
+            }
+        }
+        if (!L.fitsGroup(nextRects, [], [])) {
+            status = "Placement refusé : chevauchement"
+            return false
+        }
+        let changed = false
+        for (let i = 0; i < nextRects.length; ++i) {
+            const nr = nextRects[i]
+            if (!byId[nr.wid]) continue
+            const idx = widgetIndex(nr.wid)
+            if (idx < 0) continue
+            const cur = widgets.get(idx)
+            if (cur.gx !== nr.gx || cur.gy !== nr.gy || cur.gw !== nr.gw || cur.gh !== nr.gh) {
+                widgets.set(idx, {gx: nr.gx, gy: nr.gy, gw: nr.gw, gh: nr.gh})
+                changed = true
+            }
+        }
+        if (changed) {
+            revision++
+            save()
+        }
+        return true
+    }
     function nudgeWidgets(ids, dx, dy) {
         if (!ready || !Array.isArray(ids) || ids.length === 0) return false
         const origins = []

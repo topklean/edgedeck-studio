@@ -4,6 +4,7 @@ import QtQuick.Effects
 import QtQuick.Layouts
 import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
+import "../core/CanvasDrag.js" as CanvasDrag
 import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
@@ -87,10 +88,16 @@ ColumnLayout {
         win.restoreSelectionFocus()
     }
 
-    onVisibleChanged: if (!visible) editingPageTitle = false
+    onVisibleChanged: if (!visible) {
+        editingPageTitle = false
+        preview.resetDragVisual()
+    }
     Connections {
         target: win.store
-        function onCurrentPageChanged() { canvasPanel.editingPageTitle = false }
+        function onCurrentPageChanged() {
+            canvasPanel.editingPageTitle = false
+            preview.resetDragVisual()
+        }
     }
 
     component CanvasToolButton: Button {
@@ -478,6 +485,138 @@ ColumnLayout {
             property real marqueeY: 0
             property real marqueeW: 0
             property real marqueeH: 0
+            property bool dragVisualActive: false
+            property bool dragSettling: false
+            property bool suppressBlockAnim: false
+            property var dragMovingIds: ({})
+            property real dragOffsetX: 0
+            property real dragOffsetY: 0
+            property real dragMinOffsetX: 0
+            property real dragMaxOffsetX: 0
+            property real dragMinOffsetY: 0
+            property real dragMaxOffsetY: 0
+            property var dragTargetRects: []
+            property var dragPushedMap: ({})
+            property var pendingDragPlan: null
+            property string lastDragCellKey: ""
+            property var dragOriginsList: []
+            property var dragBasePageItems: []
+
+            function resetDragVisual() {
+                canvasSettleAnim.stop()
+                dragVisualActive = false
+                dragSettling = false
+                dragMovingIds = ({})
+                dragOffsetX = 0
+                dragOffsetY = 0
+                dragTargetRects = []
+                dragPushedMap = ({})
+                pendingDragPlan = null
+                lastDragCellKey = ""
+                dragOriginsList = []
+                dragBasePageItems = []
+            }
+
+            function beginDragVisual(origins) {
+                if (dragSettling) {
+                    canvasSettleAnim.stop()
+                    finishDragSettle()
+                }
+                const movingMap = {}
+                let minX = 64, minY = 18, maxX = 0, maxY = 0
+                for (let i = 0; i < origins.length; ++i) {
+                    const o = origins[i]
+                    movingMap[o.wid] = true
+                    minX = Math.min(minX, o.gx)
+                    minY = Math.min(minY, o.gy)
+                    maxX = Math.max(maxX, o.gx + o.gw)
+                    maxY = Math.max(maxY, o.gy + o.gh)
+                }
+                dragOriginsList = origins
+                dragBasePageItems = win.store.items(win.store.currentPage)
+                dragMovingIds = movingMap
+                dragMinOffsetX = -minX * cell
+                dragMaxOffsetX = (64 - maxX) * cell
+                dragMinOffsetY = -minY * cellY
+                dragMaxOffsetY = (18 - maxY) * cellY
+                dragOffsetX = 0
+                dragOffsetY = 0
+                dragTargetRects = origins.map(o => ({wid: o.wid, gx: o.gx, gy: o.gy, gw: o.gw, gh: o.gh}))
+                dragPushedMap = ({})
+                pendingDragPlan = {moving: dragTargetRects, pushed: [], cdx: 0, cdy: 0, cost: 0}
+                lastDragCellKey = ""
+                dragSettling = false
+                dragVisualActive = true
+            }
+
+            function updateDragVisual(rawPxDx, rawPxDy) {
+                if (!dragVisualActive || dragSettling) return
+                const clampedX = Math.max(dragMinOffsetX, Math.min(dragMaxOffsetX, rawPxDx))
+                const clampedY = Math.max(dragMinOffsetY, Math.min(dragMaxOffsetY, rawPxDy))
+                dragOffsetX = clampedX
+                dragOffsetY = clampedY
+                const rawCellDx = clampedX / Math.max(0.001, cell)
+                const rawCellDy = clampedY / Math.max(0.001, cellY)
+                const qx = LayoutLogic.roundGrid(rawCellDx, snapStep)
+                const qy = LayoutLogic.roundGrid(rawCellDy, snapStep)
+                const key = qx + ":" + qy + ":" + snapStep
+                if (key === lastDragCellKey) return
+                lastDragCellKey = key
+                const plan = CanvasDrag.resolveDrag(dragOriginsList, dragBasePageItems, rawCellDx, rawCellDy, snapStep)
+                if (!plan) return
+                pendingDragPlan = plan
+                dragTargetRects = plan.moving
+                const pMap = {}
+                for (let i = 0; i < plan.pushed.length; ++i) {
+                    const p = plan.pushed[i]
+                    pMap[p.wid] = {gx: p.gx, gy: p.gy}
+                }
+                dragPushedMap = pMap
+            }
+
+            function startDragSettle() {
+                if (!dragVisualActive) return
+                const plan = pendingDragPlan
+                if (!plan) {
+                    resetDragVisual()
+                    return
+                }
+                dragSettling = true
+                settleDxAnim.to = plan.cdx * cell
+                settleDyAnim.to = plan.cdy * cellY
+                canvasSettleAnim.restart()
+            }
+
+            function finishDragSettle() {
+                if (!dragVisualActive && !dragSettling) return
+                const plan = pendingDragPlan
+                suppressBlockAnim = true
+                if (plan && (Math.abs(plan.cdx) > 1e-6 || Math.abs(plan.cdy) > 1e-6 || plan.pushed.length > 0)) {
+                    const updates = plan.moving.concat(plan.pushed)
+                    win.store.applyWidgetPositions(updates)
+                }
+                resetDragVisual()
+                Qt.callLater(function() { preview.suppressBlockAnim = false })
+            }
+
+            ParallelAnimation {
+                id: canvasSettleAnim
+                NumberAnimation {
+                    id: settleDxAnim
+                    target: preview
+                    property: "dragOffsetX"
+                    duration: 110
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    id: settleDyAnim
+                    target: preview
+                    property: "dragOffsetY"
+                    duration: 110
+                    easing.type: Easing.OutCubic
+                }
+                onFinished: preview.finishDragSettle()
+            }
             function hitWidgetAt(px, py) {
                 const pageItems = win.store.items(win.store.currentPage)
                 let fallback = null
@@ -526,6 +665,55 @@ ColumnLayout {
                     opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
                 }
             }
+            // Primary target drop shadow (persistent Rectangle for smooth x/y slide).
+            Rectangle {
+                id: primaryDropShadow
+                objectName: "canvasDropShadow"
+                z: 15
+                readonly property var rectData: preview.dragVisualActive && preview.dragTargetRects.length > 0 ? preview.dragTargetRects[0] : null
+                visible: !!rectData
+                x: rectData ? rectData.gx * preview.cell : 0
+                y: rectData ? rectData.gy * preview.cellY : 0
+                width: rectData ? rectData.gw * preview.cell : 0
+                height: rectData ? rectData.gh * preview.cellY : 0
+                radius: 4
+                color: "#42000000"
+                border.width: 1.5
+                border.color: win.store.theme.accent
+                Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 3
+                    color: win.store.theme.accent
+                    opacity: 0.16
+                }
+            }
+            // Additional target drop shadows when multi-dragging several widgets.
+            Repeater {
+                model: preview.dragVisualActive && preview.dragTargetRects.length > 1 ? preview.dragTargetRects.slice(1) : []
+                delegate: Rectangle {
+                    required property var modelData
+                    objectName: "canvasDropShadowExtra"
+                    z: 15
+                    x: modelData.gx * preview.cell
+                    y: modelData.gy * preview.cellY
+                    width: modelData.gw * preview.cell
+                    height: modelData.gh * preview.cellY
+                    radius: 4
+                    color: "#42000000"
+                    border.width: 1.5
+                    border.color: win.store.theme.accent
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 1
+                        radius: 3
+                        color: win.store.theme.accent
+                        opacity: 0.16
+                    }
+                }
+            }
             Repeater {
                 model:win.store.widgets
                 delegate: Rectangle {
@@ -534,11 +722,24 @@ ColumnLayout {
                     required property real gx; required property real gy; required property real gw; required property real gh
                     readonly property bool isSelected: win.store.selectedWidgets.indexOf(wid) >= 0
                     readonly property bool isSingleSelected: win.store.selectedWidgets.length === 1 && win.store.selectedWidget === wid
+                    readonly property bool isDraggedBlock: preview.dragVisualActive && !!preview.dragMovingIds[wid]
+                    readonly property var pushedPos: preview.dragVisualActive ? preview.dragPushedMap[wid] : null
                     visible:pid===win.store.currentPage
-                    x:gx*preview.cell; y:gy*preview.cellY; width:gw*preview.cell; height:gh*preview.cellY
+                    x: isDraggedBlock ? (gx * preview.cell + preview.dragOffsetX) : ((pushedPos ? pushedPos.gx : gx) * preview.cell)
+                    y: isDraggedBlock ? (gy * preview.cellY + preview.dragOffsetY) : ((pushedPos ? pushedPos.gy : gy) * preview.cellY)
+                    width:gw*preview.cell; height:gh*preview.cellY
+                    opacity: isDraggedBlock ? (preview.dragSettling ? 0.92 : 0.78) : 1.0
                     color:block.graphical?"transparent":win.store.theme.panel; radius:3; border.width:block.graphical?0:block.isSelected?2:1
                     border.color:block.isSelected?win.store.theme.accent:win.store.theme.border
-                    clip:true; z:block.isSelected?2:1
+                    clip:true; z: isDraggedBlock ? 30 : (block.isSelected ? 2 : 1)
+                    Behavior on x {
+                        enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
+                        NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+                    }
+                    Behavior on y {
+                        enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
+                        NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+                    }
                     readonly property var widgetSpec: win.store.spec(kind)
                     readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_macro")
                     Loader {
@@ -702,6 +903,10 @@ ColumnLayout {
 
                 onPressed: mouse => {
                     canvasMouse.forceActiveFocus()
+                    if (preview.dragSettling) {
+                        canvasSettleAnim.stop()
+                        preview.finishDragSettle()
+                    }
                     origin = Qt.point(mouse.x, mouse.y)
                     didMove = false
                     multiDrag = false
@@ -741,6 +946,7 @@ ColumnLayout {
                             }).filter(x => !!x)
                         } else {
                             win.store.selectWidget(hit.wid)
+                            groupOrigins = [{wid: hit.wid, kind: hit.kind, gx: hit.gx, gy: hit.gy, gw: hit.gw, gh: hit.gh}]
                         }
                         return
                     }
@@ -766,16 +972,13 @@ ColumnLayout {
                     const pxDx = mouse.x - origin.x
                     const pxDy = mouse.y - origin.y
                     if (mode === "drag") {
-                        if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3))
+                        if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3)) {
                             didMove = true
-                        if (!didMove) return
-                        const dx = pxDx / preview.cell
-                        const dy = pxDy / preview.cellY
-                        if (multiDrag && groupOrigins.length > 1) {
-                            win.store.moveWidgetsGroup(groupOrigins, dx, dy, false)
-                        } else if (targetWid) {
-                            win.store.moveWidgetDrag(targetWid, ox, oy, ow, oh, dx, dy, false)
+                            if (groupOrigins.length > 0)
+                                preview.beginDragVisual(groupOrigins)
                         }
+                        if (!didMove) return
+                        preview.updateDragVisual(pxDx, pxDy)
                     } else if (mode === "resize") {
                         didMove = true
                         const newW = LayoutLogic.roundGrid(ow + pxDx / preview.cell, preview.snapStep)
@@ -790,8 +993,14 @@ ColumnLayout {
 
                 onReleased: {
                     if (mode === "drag") {
-                        if (multiDrag && !didMove && targetWid) win.store.selectWidget(targetWid)
-                        else if (didMove) win.store.save()
+                        if (multiDrag && !didMove && targetWid) {
+                            preview.resetDragVisual()
+                            win.store.selectWidget(targetWid)
+                        } else if (didMove && preview.dragVisualActive) {
+                            preview.startDragSettle()
+                        } else {
+                            preview.resetDragVisual()
+                        }
                     } else if (mode === "resize") {
                         if (didMove) win.store.save()
                     } else if (mode === "marquee") {
@@ -805,7 +1014,9 @@ ColumnLayout {
                 }
 
                 onCanceled: {
-                    if ((mode === "drag" || mode === "resize") && didMove) win.store.save()
+                    if (mode === "drag" && didMove && preview.dragVisualActive) preview.startDragSettle()
+                    else if (mode === "resize" && didMove) win.store.save()
+                    else preview.resetDragVisual()
                     preview.marqueeActive = false
                     mode = ""
                     multiDrag = false

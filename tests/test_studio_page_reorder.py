@@ -162,6 +162,11 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "canvasDeleteWidgetButton"',
             'objectName: "canvasSnapToggleButton"',
             'objectName: "canvasGridSizeSelector"',
+            'objectName: "canvasDropShadow"',
+            'import "../core/CanvasDrag.js" as CanvasDrag',
+            'CanvasDrag.resolveDrag(',
+            'id: canvasSettleAnim',
+            'win.store.applyWidgetPositions(updates)',
             'sizeKey: "half"',
             'sizeKey: "normal"',
             'sizeKey: "double"',
@@ -205,8 +210,13 @@ class StudioPageReorderTest(unittest.TestCase):
             'function _reconcilePages(',
             'function _reconcileWidgets(',
             'function _applyHistorySnapshot(',
+            'function applyWidgetPositions(',
         ):
             self.assertIn(token, store)
+
+        drag_js = (ROOT / 'core/CanvasDrag.js').read_text(encoding='utf-8')
+        for token in ('function resolveDrag(', 'function tryPushPlan(', 'function overlaps('):
+            self.assertIn(token, drag_js)
         # History replay must reconcile models in place instead of clearing/recreating every widget.
         apply_body = store[store.index('function _applyHistorySnapshot('):store.index('function undo()')]
         self.assertNotIn('pages.clear()', apply_body)

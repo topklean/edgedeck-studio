@@ -680,7 +680,7 @@ StudioSection {
                 Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                 Behavior on y {
                     enabled: targetSlotShadow.opacity > 0.05 && !pageListContainer.suppressShiftAnim
-                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                    NumberAnimation { duration: 105; easing.type: Easing.OutCubic }
                 }
 
                 Rectangle {
@@ -783,7 +783,7 @@ StudioSection {
 
                         Behavior on y {
                             enabled: !pageListContainer.suppressShiftAnim
-                            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                            NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
                         }
 
                         StudioNavButton {
@@ -1128,7 +1128,7 @@ StudioSection {
                     target: dragGhost
                     property: "opacity"
                     to: 0.58
-                    duration: 140
+                    duration: 100
                     easing.type: Easing.OutCubic
                 }
                 NumberAnimation {
@@ -1136,9 +1136,9 @@ StudioSection {
                     property: "scale"
                     from: 1.0
                     to: 0.94
-                    duration: 240
+                    duration: 150
                     easing.type: Easing.OutBack
-                    easing.overshoot: 2.4
+                    easing.overshoot: 2.2
                 }
             }
 
@@ -1148,22 +1148,22 @@ StudioSection {
                     id: settleYAnim
                     target: dragGhost
                     property: "y"
-                    duration: 190
+                    duration: 120
                     easing.type: Easing.OutCubic
                 }
                 NumberAnimation {
                     target: dragGhost
                     property: "scale"
                     to: 1.0
-                    duration: 220
+                    duration: 140
                     easing.type: Easing.OutBack
-                    easing.overshoot: 2.0
+                    easing.overshoot: 1.8
                 }
                 NumberAnimation {
                     target: dragGhost
                     property: "opacity"
                     to: 1.0
-                    duration: 170
+                    duration: 110
                     easing.type: Easing.OutCubic
                 }
                 onFinished: pageListContainer.completeSettle()
