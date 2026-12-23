@@ -1,6 +1,7 @@
 import QtQuick
 import "../core/Swipe.js" as SwipeLogic
 import "../design/Tokens.js" as Tokens
+import "../design" as Design
 
 Rectangle {
     id: control
@@ -19,25 +20,31 @@ Rectangle {
     border.width: frameless ? 0 : 1
     radius: control.hasPicture || control.frameless ? Tokens.buttonRadius : Tokens.buttonRadiusFor(theme, Tokens.buttonRadius, width, height)
     clip: true
-    Image {
-        id: artwork
+    Design.EdgeRoundedClip {
         anchors.fill: parent
-        anchors.margins: 3
-        source: control.artworkEnabled && control.media ? control.media.artwork : ""
-        fillMode: Image.PreserveAspectCrop
-        asynchronous: true
-        sourceSize: Qt.size(512,512)
-        visible: status === Image.Ready
-    }
-    Image {
-        id: appIcon
-        anchors.centerIn: parent
-        width: Math.min(parent.width,parent.height)*0.75
-        height: width
-        source: control.artworkEnabled && artwork.status !== Image.Ready && control.media ? control.media.appIcon : ""
-        fillMode: Image.PreserveAspectFit
-        asynchronous: true
-        visible: artwork.status !== Image.Ready && status === Image.Ready
+        anchors.margins: control.frameless ? 0 : 3
+        radius: Math.max(0, control.radius - (control.frameless ? 0 : 3))
+        Image {
+            id: artwork
+            anchors.fill: parent
+            source: control.artworkEnabled && control.media ? control.media.artwork : ""
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            sourceSize: Qt.size(512,512)
+            visible: status === Image.Ready
+        }
+        Image {
+            id: appIcon
+            anchors.centerIn: parent
+            width: Math.min(parent.width,parent.height)*0.75
+            height: width
+            source: control.artworkEnabled && artwork.status !== Image.Ready && control.media ? control.media.appIcon : ""
+            fillMode: Image.PreserveAspectFit
+            asynchronous: true
+            smooth: true
+            visible: artwork.status !== Image.Ready && status === Image.Ready
+        }
     }
     Rectangle {
         anchors.centerIn: parent

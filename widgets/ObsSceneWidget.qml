@@ -54,7 +54,7 @@ Item {
         id: keyButton
         objectName: "obsSceneKey"
         anchors.fill: parent
-        padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
+        padding: tile.frameless ? 0 : keyFace.border.width
         focusPolicy: Qt.NoFocus
         enabled: tile.canActivate
         opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
@@ -75,6 +75,7 @@ Item {
         }
 
         background: Design.EdgeButtonFace {
+            id: keyFace
             appearance: tile.theme
             selectedFirst: true
             selected: tile.isCurrent
@@ -90,87 +91,100 @@ Item {
             baseRadius: tile.frameless ? Tokens.widgetRadius : Tokens.familyRadius(tile.theme, "widgetShape", Tokens.widgetRadius, width, height)
         }
 
-        contentItem: Item {
-            anchors.fill: parent
-            anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
-            clip: true
+        contentItem: Design.EdgeRoundedClip {
+            id: clippedContent
+            radius: Math.max(0, keyFace.radius - keyButton.padding)
+            readonly property int cornerInsetX: Math.min(Math.round(width * 0.22), Math.max(0, Math.round(radius * 0.35)))
 
-            Image {
-                id: customPhoto
-                objectName: "obsSceneCustomImage"
-                visible: tile.hasCustomImage
+            Item {
                 anchors.fill: parent
-                source: tile.customImageUrl
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                smooth: true
-            }
+                anchors.margins: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
+                clip: true
 
-            Rectangle {
-                visible: tile.hasCustomImage && tile.showTitle && customPhoto.status === Image.Ready
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: Math.min(parent.height, sceneTitle.implicitHeight + (tile.compact ? 10 : 14))
-                color: "#a6000000"
-            }
-
-            // Top-right live/preview status indicator dot.
-            Rectangle {
-                id: statusDot
-                objectName: "obsSceneStatusDot"
-                anchors { right: parent.right; top: parent.top; margins: tile.hasCustomImage ? 6 : 0 }
-                width: tile.compact ? 7 : 9
-                height: width
-                radius: width / 2
-                visible: tile.isCurrent || tile.isPreview
-                color: tile.isCurrent ? (tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor) : tile.theme.accent
-            }
-
-            ColumnLayout {
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
-                    bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
-                    margins: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                Image {
+                    id: customPhoto
+                    objectName: "obsSceneCustomImage"
+                    visible: tile.hasCustomImage
+                    anchors.fill: parent
+                    source: tile.customImageUrl
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
                 }
-                spacing: tile.compact ? 3 : 6
 
-                Item {
-                    visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: tile.iconPixelSize
-                    Layout.preferredHeight: tile.iconPixelSize
-                    Image {
-                        id: sceneIcon
-                        objectName: "obsSceneIcon"
-                        anchors.fill: parent
-                        source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
-                        sourceSize: Qt.size(64, 64)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        layer.enabled: true
-                        layer.effect: MultiEffect {
-                            colorization: 1
-                            colorizationColor: tile.glyphInk
-                            autoPaddingEnabled: false
+                Rectangle {
+                    visible: tile.hasCustomImage && tile.showTitle && customPhoto.status === Image.Ready
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: Math.min(parent.height, sceneTitle.implicitHeight + (tile.compact ? 10 : 14))
+                    color: "#a6000000"
+                }
+
+                // Top-right live/preview status indicator dot.
+                Rectangle {
+                    id: statusDot
+                    objectName: "obsSceneStatusDot"
+                    anchors {
+                        right: parent.right
+                        top: parent.top
+                        topMargin: tile.hasCustomImage ? 6 : 0
+                        rightMargin: Math.max(tile.hasCustomImage ? 6 : 0, clippedContent.cornerInsetX)
+                    }
+                    width: tile.compact ? 7 : 9
+                    height: width
+                    radius: width / 2
+                    visible: tile.isCurrent || tile.isPreview
+                    color: tile.isCurrent ? (tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor) : tile.theme.accent
+                }
+
+                ColumnLayout {
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
+                        bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                        leftMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
+                        rightMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
+                        bottomMargin: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                    }
+                    spacing: tile.compact ? 3 : 6
+
+                    Item {
+                        visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: tile.iconPixelSize
+                        Layout.preferredHeight: tile.iconPixelSize
+                        Image {
+                            id: sceneIcon
+                            objectName: "obsSceneIcon"
+                            anchors.fill: parent
+                            source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
+                            sourceSize: Qt.size(64, 64)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: tile.glyphInk
+                                autoPaddingEnabled: false
+                            }
                         }
                     }
-                }
 
-                Text {
-                    id: sceneTitle
-                    objectName: "obsSceneTitle"
-                    visible: tile.showTitle
-                    Layout.fillWidth: true
-                    text: tile.displayTitle
-                    color: tile.contentInk
-                    font.pixelSize: tile.titleFont
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                    Text {
+                        id: sceneTitle
+                        objectName: "obsSceneTitle"
+                        visible: tile.showTitle
+                        Layout.fillWidth: true
+                        text: tile.displayTitle
+                        color: tile.contentInk
+                        font.pixelSize: tile.titleFont
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
                 }
             }
         }
@@ -178,7 +192,12 @@ Item {
 
     ObsDisconnectedBadge {
         visible: tile.obsDisconnected
-        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        anchors {
+            right: parent.right
+            top: parent.top
+            topMargin: tile.compact ? 4 : 6
+            rightMargin: Math.max(tile.compact ? 4 : 6, Math.min(Math.round(tile.width * 0.2), Math.round(keyFace.radius * 0.35)))
+        }
         theme: tile.theme
         compact: tile.compact
         showLabel: !tile.compact && tile.width >= 120

@@ -78,7 +78,7 @@ Item {
         id: keyButton
         objectName: "obsMacroKey"
         anchors.fill: parent
-        padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
+        padding: tile.frameless ? 0 : keyFace.border.width
         focusPolicy: Qt.NoFocus
         enabled: tile.canClick
         opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
@@ -100,6 +100,7 @@ Item {
         }
 
         background: Design.EdgeButtonFace {
+            id: keyFace
             appearance: tile.theme
             selectedFirst: true
             selected: tile.isThisRunning
@@ -115,135 +116,159 @@ Item {
             baseRadius: tile.frameless ? Tokens.widgetRadius : Tokens.familyRadius(tile.theme, "widgetShape", Tokens.widgetRadius, width, height)
         }
 
-        contentItem: Item {
-            anchors.fill: parent
-            anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
-            clip: true
-            opacity: (!tile.preview && !tile.obsDisconnected && tile.otherRunning) ? 0.62 : 1.0
+        contentItem: Design.EdgeRoundedClip {
+            id: clippedContent
+            radius: Math.max(0, keyFace.radius - keyButton.padding)
+            readonly property int cornerInsetX: Math.min(Math.round(width * 0.22), Math.max(0, Math.round(radius * 0.35)))
 
-            Image {
-                id: customPhoto
-                objectName: "obsMacroCustomImage"
-                visible: tile.hasCustomImage
+            Item {
                 anchors.fill: parent
-                source: tile.customImageUrl
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                smooth: true
-            }
+                anchors.margins: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
+                clip: true
+                opacity: (!tile.preview && !tile.obsDisconnected && tile.otherRunning) ? 0.62 : 1.0
 
-            Rectangle {
-                visible: tile.hasCustomImage && customPhoto.status === Image.Ready && (tile.showTitle || tile.isThisRunning)
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: Math.min(parent.height, macroCol.implicitHeight + (tile.compact ? 8 : 12))
-                color: "#a6000000"
-            }
-
-            // Top-right running indicator dot.
-            Rectangle {
-                id: statusDot
-                objectName: "obsMacroStatusDot"
-                anchors { right: parent.right; top: parent.top; margins: tile.hasCustomImage ? 6 : 0 }
-                width: tile.compact ? 7 : 9
-                height: width
-                radius: width / 2
-                visible: tile.isThisRunning
-                color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
-            }
-
-            ColumnLayout {
-                id: macroCol
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
-                    bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
-                    margins: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
-                    bottomMargin: tile.isTimerStep ? 8 : (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0)
+                Image {
+                    id: customPhoto
+                    objectName: "obsMacroCustomImage"
+                    visible: tile.hasCustomImage
+                    anchors.fill: parent
+                    source: tile.customImageUrl
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    smooth: true
                 }
-                spacing: tile.compact ? 2 : 4
 
-                Item {
-                    visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
-                    Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: tile.iconPixelSize
-                    Layout.preferredHeight: tile.iconPixelSize
-                    Image {
-                        id: macroIcon
-                        objectName: "obsMacroIcon"
-                        anchors.fill: parent
-                        source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
-                        sourceSize: Qt.size(64, 64)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        layer.enabled: true
-                        layer.effect: MultiEffect {
-                            colorization: 1
-                            colorizationColor: tile.glyphInk
-                            autoPaddingEnabled: false
+                Rectangle {
+                    visible: tile.hasCustomImage && customPhoto.status === Image.Ready && (tile.showTitle || tile.isThisRunning)
+                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    height: Math.min(parent.height, macroCol.implicitHeight + (tile.compact ? 8 : 12))
+                    color: "#a6000000"
+                }
+
+                // Top-right running indicator dot.
+                Rectangle {
+                    id: statusDot
+                    objectName: "obsMacroStatusDot"
+                    anchors {
+                        right: parent.right
+                        top: parent.top
+                        topMargin: tile.hasCustomImage ? 6 : 0
+                        rightMargin: Math.max(tile.hasCustomImage ? 6 : 0, clippedContent.cornerInsetX)
+                    }
+                    width: tile.compact ? 7 : 9
+                    height: width
+                    radius: width / 2
+                    visible: tile.isThisRunning
+                    color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
+                }
+
+                ColumnLayout {
+                    id: macroCol
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
+                        bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                        leftMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
+                        rightMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
+                        bottomMargin: tile.isTimerStep ? 8 : (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0)
+                    }
+                    spacing: tile.compact ? 2 : 4
+
+                    Item {
+                        visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.preferredWidth: tile.iconPixelSize
+                        Layout.preferredHeight: tile.iconPixelSize
+                        Image {
+                            id: macroIcon
+                            objectName: "obsMacroIcon"
+                            anchors.fill: parent
+                            source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
+                            sourceSize: Qt.size(64, 64)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            layer.enabled: true
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: tile.glyphInk
+                                autoPaddingEnabled: false
+                            }
                         }
+                    }
+
+                    Text {
+                        id: macroTitle
+                        objectName: "obsMacroTitle"
+                        visible: tile.showTitle
+                        Layout.fillWidth: true
+                        text: tile.displayTitle
+                        color: tile.contentInk
+                        font.pixelSize: tile.titleFont
+                        font.bold: true
+                        horizontalAlignment: Text.AlignHCenter
+                        wrapMode: Text.Wrap
+                        maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+
+                    Text {
+                        id: macroStatus
+                        objectName: "obsMacroStatusText"
+                        visible: (tile.isThisRunning || (tile.showTitle && !tile.compact)) && tile.statusText.length > 0
+                        Layout.fillWidth: true
+                        text: tile.statusText
+                        color: tile.subInk
+                        opacity: tile.isThisRunning ? 0.95 : 0.85
+                        font.pixelSize: tile.stateFont
+                        font.bold: tile.isThisRunning
+                        horizontalAlignment: Text.AlignHCenter
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
                     }
                 }
 
-                Text {
-                    id: macroTitle
-                    objectName: "obsMacroTitle"
-                    visible: tile.showTitle
-                    Layout.fillWidth: true
-                    text: tile.displayTitle
-                    color: tile.contentInk
-                    font.pixelSize: tile.titleFont
-                    font.bold: true
-                    horizontalAlignment: Text.AlignHCenter
-                    wrapMode: Text.Wrap
-                    maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                // Live countdown progress bar during a timer/delay step.
+                Rectangle {
+                    id: progressTrack
+                    objectName: "obsMacroProgressTrack"
+                    visible: tile.isTimerStep
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        bottom: parent.bottom
+                        leftMargin: Math.max(tile.hasCustomImage ? 4 : 0, clippedContent.cornerInsetX)
+                        rightMargin: Math.max(tile.hasCustomImage ? 4 : 0, clippedContent.cornerInsetX)
+                        bottomMargin: tile.hasCustomImage ? 4 : 0
+                    }
+                    height: 3
+                    radius: 1.5
+                    color: tile.hasCustomImage ? "#ffffff" : tile.onAccentColor
+                    opacity: 0.28
                 }
-
-                Text {
-                    id: macroStatus
-                    objectName: "obsMacroStatusText"
-                    visible: (tile.isThisRunning || (tile.showTitle && !tile.compact)) && tile.statusText.length > 0
-                    Layout.fillWidth: true
-                    text: tile.statusText
-                    color: tile.subInk
-                    opacity: tile.isThisRunning ? 0.95 : 0.85
-                    font.pixelSize: tile.stateFont
-                    font.bold: tile.isThisRunning
-                    horizontalAlignment: Text.AlignHCenter
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                Rectangle {
+                    id: progressFill
+                    objectName: "obsMacroProgressFill"
+                    visible: tile.isTimerStep
+                    anchors { left: progressTrack.left; top: progressTrack.top; bottom: progressTrack.bottom }
+                    width: Math.max(0, Math.round(progressTrack.width * tile.timerProgress))
+                    radius: 1.5
+                    color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
+                    opacity: 0.95
                 }
-            }
-
-            // Live countdown progress bar during a timer/delay step.
-            Rectangle {
-                id: progressTrack
-                objectName: "obsMacroProgressTrack"
-                visible: tile.isTimerStep
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: tile.hasCustomImage ? 4 : 0 }
-                height: 3
-                radius: 1.5
-                color: tile.hasCustomImage ? "#ffffff" : tile.onAccentColor
-                opacity: 0.28
-            }
-            Rectangle {
-                id: progressFill
-                objectName: "obsMacroProgressFill"
-                visible: tile.isTimerStep
-                anchors { left: progressTrack.left; top: progressTrack.top; bottom: progressTrack.bottom }
-                width: Math.max(0, Math.round(progressTrack.width * tile.timerProgress))
-                radius: 1.5
-                color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
-                opacity: 0.95
             }
         }
     }
 
     ObsDisconnectedBadge {
         visible: tile.obsDisconnected
-        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        anchors {
+            right: parent.right
+            top: parent.top
+            topMargin: tile.compact ? 4 : 6
+            rightMargin: Math.max(tile.compact ? 4 : 6, Math.min(Math.round(tile.width * 0.2), Math.round(keyFace.radius * 0.35)))
+        }
         theme: tile.theme
         compact: tile.compact
         showLabel: !tile.compact && tile.width >= 120

@@ -3,6 +3,7 @@ import "../pages"
 import "../modules/audio/waveform" as Wave
 import "../core/Layout.js" as Layout
 import "../design/Tokens.js" as Tokens
+import "../design" as Design
 Item {
     id: host
     required property var service
@@ -125,8 +126,15 @@ Item {
         ObsMacroWidget { frameless:host.frameless; theme:host.theme; widgetId:host.widgetId; label:host.label; preferencesJson:host.obsMacroPrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsMacro:host.service.obsMacro; valueSize:host.valueSize; preview:false; onRunRequested: (wid, steps) => host.service.runObsMacro(wid, steps); onCancelRequested: host.service.cancelObsMacro() }
     }
     Component { id:imageComp
-        Rectangle { color:host.frameless ? host.theme.panel : Tokens.widgetFill(host.theme, host.theme.panel, false); border.color:host.theme.border; border.width:Tokens.widgetBorder(host.theme, 1, host.frameless); radius:host.frameless ? Tokens.widgetRadius : Tokens.familyRadius(host.theme, "widgetShape", Tokens.widgetRadius, width, height); clip:true
-            Image { id:photo; anchors.fill:parent; anchors.margins:4; source:host.path.startsWith("/")?"file://"+host.path:host.path.startsWith("file://")?host.path:""; fillMode:Image.PreserveAspectFit; asynchronous:true }
+        Rectangle {
+            id: imgTile
+            color:host.frameless ? host.theme.panel : Tokens.widgetFill(host.theme, host.theme.panel, false); border.color:host.theme.border; border.width:Tokens.widgetBorder(host.theme, 1, host.frameless); radius:host.frameless ? Tokens.widgetRadius : Tokens.familyRadius(host.theme, "widgetShape", Tokens.widgetRadius, width, height); clip:true
+            Design.EdgeRoundedClip {
+                anchors.fill: parent
+                anchors.margins: imgTile.border.width > 0 ? Math.max(1, imgTile.border.width) : 0
+                radius: Math.max(0, imgTile.radius - (imgTile.border.width > 0 ? Math.max(1, imgTile.border.width) : 0))
+                Image { id:photo; anchors.fill:parent; anchors.margins:3; source:host.path.startsWith("/")?"file://"+host.path:host.path.startsWith("file://")?host.path:""; fillMode:Image.PreserveAspectFit; asynchronous:true; smooth:true }
+            }
             Text { anchors.centerIn:parent; width:parent.width-8; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.Wrap; visible:photo.status!==Image.Ready; text:"Choisis une image locale dans Studio"; color:host.theme.muted; font.pixelSize:12 }
         }
     }

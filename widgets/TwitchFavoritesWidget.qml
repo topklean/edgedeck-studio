@@ -239,8 +239,12 @@ Rectangle {
         border.color: root.theme.border
         radius: Tokens.settingsRadius
     }
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: 6; spacing: 4
+    Design.EdgeRoundedClip {
+        anchors.fill: parent
+        anchors.margins: root.border.width
+        radius: Math.max(0, root.radius - root.border.width)
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 6; spacing: 4
         RowLayout {
             Layout.fillWidth: true
             Text { Layout.fillWidth: true; text: root.label || "Favoris Twitch"; color: root.theme.text; font.bold: true; font.pixelSize: Math.max(15, root.nameFont); elide: Text.ElideRight; textFormat: Text.PlainText }
@@ -326,6 +330,7 @@ Rectangle {
                     Item { Layout.fillWidth: true; visible: entry.modelData.cells.length < list.columns }
                 }
             }
+        }
         }
     }
     Popup {

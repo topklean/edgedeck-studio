@@ -3,6 +3,7 @@ import QtQuick.Layouts
 import "../core"
 import "../core/MonitorSummary.js" as S
 import "../design/Tokens.js" as Tokens
+import "../design" as Design
 
 Rectangle {
     id: tile
@@ -34,10 +35,14 @@ Rectangle {
     onSpecChanged: {history=[];updateNetwork()}
     Component.onCompleted: updateNetwork()
     function numberText(v,unit) {return v===null||v===undefined ? "—" : String(Math.round(v*10)/10)+unit}
-    ColumnLayout {
+    Design.EdgeRoundedClip {
         anchors.fill: parent
-        anchors.margins: Math.min(10,Math.max(4,tile.height/15))
-        spacing: 4
+        anchors.margins: tile.border.width
+        radius: Math.max(0, tile.radius - tile.border.width)
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: Math.min(10,Math.max(4,tile.height/15))
+            spacing: 4
         Text { Layout.fillWidth:true; visible:!tile.options.monitorHideTitle; text:tile.customTitle || tile.spec.name; color:tile.accent; font.bold:true; font.pixelSize:tile.titleSize; elide:Text.ElideRight; textFormat:Text.PlainText }
         Item {
             Layout.fillWidth:true; Layout.fillHeight:true; visible:!tile.network; clip:true
@@ -105,6 +110,7 @@ Rectangle {
                     c.stroke()
                 }
             }
+        }
         }
     }
     SwipeSurface { navigation:tile.navigation }

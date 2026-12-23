@@ -5,6 +5,7 @@ import "../../../core/Audio.js" as AudioLogic
 import "Waveform.js" as Waveform
 import ".." as Audio
 import "../../../design/Tokens.js" as Tokens
+import "../../../design" as Design
 
 Rectangle {
     id: visualizer
@@ -71,8 +72,12 @@ Rectangle {
         running:visualizer.captureActive && Waveform.needsAnimation(visualizer.animationFrame,visualizer.targetSample)
         onTriggered:visualizer.animationFrame=Waveform.advance(visualizer.animationFrame,visualizer.targetSample,interval,visualizer.prefs)
     }
-    ColumnLayout {
-        anchors.fill: parent; anchors.margins: 5; spacing: 2
+    Design.EdgeRoundedClip {
+        anchors.fill: parent
+        anchors.margins: visualizer.border.width
+        radius: Math.max(0, visualizer.radius - visualizer.border.width)
+        ColumnLayout {
+            anchors.fill: parent; anchors.margins: 5; spacing: 2
         Text {
             Layout.fillWidth:true; text:visualizer.label || "WAVEFORM AUDIO"; color:visualizer.theme.accent
             font.pixelSize:13; font.bold:true; textFormat:Text.PlainText; elide:Text.ElideRight
@@ -98,6 +103,7 @@ Rectangle {
         Text {
             Layout.fillWidth:true; text:visualizer.preview ? visualizer.status : visualizer.sourceLabel+" · "+visualizer.status
             color:visualizer.theme.muted; font.pixelSize:11; elide:Text.ElideRight; textFormat:Text.PlainText
+        }
         }
     }
 }
