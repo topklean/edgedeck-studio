@@ -591,7 +591,6 @@ ColumnLayout {
             }
         }
     }
-    StudioSmallText { theme: canvasPanel.editorColors; text:"Aperçu réel du monitoring, du multimédia et des favoris Twitch ; waveform sur exemple statique. Glisse un bloc pour le déplacer, tire sa poignée pour le redimensionner. Les autres modules restent schématiques." }
     StudioHeading { theme: canvasPanel.editorColors; text:"CATALOGUE DE WIDGETS" }
     RowLayout {
         Layout.fillWidth:true

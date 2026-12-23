@@ -154,6 +154,8 @@ class StudioPageReorderTest(unittest.TestCase):
             'win.store.renamePage(value, win.store.currentPage)',
         ):
             self.assertIn(token, canvas_qml)
+        self.assertNotIn('StudioSmallText', canvas_qml)
+        self.assertNotIn('Aperçu réel du monitoring', canvas_qml)
 
         self.assertIn('property alias inspectorOnLeft: settings.inspectorOnLeft', prefs)
         self.assertIn('property alias pageListCollapsed: settings.pageListCollapsed', prefs)
