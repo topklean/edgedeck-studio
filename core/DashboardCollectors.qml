@@ -10,9 +10,10 @@ QtObject {
     property var metrics: ({})
     property var cpuHistory: []
     property var stream: ({status:"loading",message:"Connexion au collecteur…"})
-    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
+    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
     property bool obsBusy: false
     property string obsCommandError: ""
+    signal obsCommandFinished(bool ok, string message)
 
     function acceptSystemLine(line) {
         try {
@@ -54,8 +55,24 @@ QtObject {
                     obsCommandError = ""
                     if (typeof sample.current_scene === "string" && sample.current_scene.length > 0)
                         obs = Object.assign({}, obs, {current_scene: sample.current_scene})
+                    else if (typeof sample.scene === "string" && typeof sample.source === "string" && typeof sample.enabled === "boolean") {
+                        const existingMap = obs && obs.scene_items && typeof obs.scene_items === "object" && !Array.isArray(obs.scene_items) ? obs.scene_items : ({})
+                        const prevList = Array.isArray(existingMap[sample.scene]) ? existingMap[sample.scene] : null
+                        if (prevList) {
+                            const updatedList = prevList.map(entry => {
+                                if (entry && entry.name === sample.source && (sample.item_id === undefined || entry.id === sample.item_id))
+                                    return Object.assign({}, entry, {enabled: sample.enabled})
+                                return entry
+                            })
+                            const updatedMap = Object.assign({}, existingMap)
+                            updatedMap[sample.scene] = updatedList
+                            obs = Object.assign({}, obs, {scene_items: updatedMap})
+                        }
+                    }
+                    obsCommandFinished(true, "")
                 } else {
                     obsCommandError = typeof sample.message === "string" && sample.message.length > 0 ? sample.message : "Commande OBS refusée."
+                    obsCommandFinished(false, obsCommandError)
                 }
                 return
             }
@@ -67,11 +84,22 @@ QtObject {
                 throw new Error("Invalid OBS fps")
             if (sample.scenes !== undefined && (!Array.isArray(sample.scenes) || !sample.scenes.every(s => typeof s === "string")))
                 throw new Error("Invalid OBS scenes")
+            if (sample.scene_items !== undefined) {
+                if (!sample.scene_items || typeof sample.scene_items !== "object" || Array.isArray(sample.scene_items))
+                    throw new Error("Invalid OBS scene_items")
+                for (const key of Object.keys(sample.scene_items)) {
+                    const list = sample.scene_items[key]
+                    if (!Array.isArray(list) || !list.every(it => it && typeof it === "object" && typeof it.name === "string" && typeof it.enabled === "boolean" && typeof it.id === "number" && isFinite(it.id)))
+                        throw new Error("Invalid OBS scene_items entry")
+                }
+            }
             obs = sample
             if (sample.obs_connected === true) {
                 obsCommandError = ""
             } else {
+                const wasBusy = obsBusy
                 obsBusy = false
+                if (wasBusy) obsCommandFinished(false, "OBS Studio déconnecté.")
             }
         } catch (e) {
             console.warn("EdgeDeck: invalid OBS sample")
@@ -88,6 +116,38 @@ QtObject {
         obsBusy = true
         obsCommandError = ""
         obsProc.write(JSON.stringify({action: "set_scene", scene: sceneName}) + "\n")
+        return true
+    }
+
+    function setObsSceneItem(sceneName, sourceName, enabled) {
+        if (obsBusy || typeof sceneName !== "string" || sceneName.length === 0 || sceneName.length > 256)
+            return false
+        if (typeof sourceName !== "string" || sourceName.length === 0 || sourceName.length > 256)
+            return false
+        if (typeof enabled !== "boolean")
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        obsProc.write(JSON.stringify({action: "set_scene_item", scene: sceneName, source: sourceName, enabled: enabled}) + "\n")
+        return true
+    }
+
+    function toggleObsSceneItem(sceneName, sourceName) {
+        if (obsBusy || typeof sceneName !== "string" || sceneName.length === 0 || sceneName.length > 256)
+            return false
+        if (typeof sourceName !== "string" || sourceName.length === 0 || sourceName.length > 256)
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        obsProc.write(JSON.stringify({action: "toggle_scene_item", scene: sceneName, source: sourceName}) + "\n")
         return true
     }
 
@@ -117,7 +177,11 @@ QtObject {
         command: ["python3", "-u", Quickshell.shellDir + "/backend/obs_stream.py"]
         stdinEnabled: true
         stdout: SplitParser { onRead: line => collectors.acceptObsLine(line) }
-        onExited: (code, status) => { collectors.obsBusy = false }
+        onExited: (code, status) => {
+            const wasBusy = collectors.obsBusy
+            collectors.obsBusy = false
+            if (wasBusy) collectors.obsCommandFinished(false, "Connexion OBS interrompue.")
+        }
     }
 
     onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem

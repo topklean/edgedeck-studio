@@ -1,6 +1,9 @@
 Référence 0.6.9 — preuves applicatives conservées (non relancées lors des consolidations/clôtures documentaires).
 Historique intégral avant PR #19 : history/modularisation-0.6.9/docs/VALIDATION.txt ; voir aussi ../DEV_STATE.md et REPRISE.md.
 
+Widgets OBS (`obs_source`, `obs_macro`, état déconnecté) et sélection multiple / copier-coller Studio — clôture feature/widget-obs-source sur accord du mainteneur (2026-12-23)
+Candidat applicatif 346f9d9 (base main 2fe6b25), VERSION 0.6.9. Mainteneur : accord explicite de fusion dans main (« commit tous les changements sur main ») ; aucun journal automatisé de la machine cible (node, qmllint, qmltestrunner, gate 0) communiqué, aucun PASS JS/Qt individuel ni gate 0 déduit. Dérogation locale au gate préalable 0 expirant à la fusion. Environnement isolé (clôture) : test_obs_stream.py PASS (12/12), ./scripts/test.sh SKIP (77 ; 213 Python, Bash, AST/JSON/184 SVG PASS ; JS SKIP node absent), fichiers non documentaires et VERSION 0.6.9 strictement identiques à 346f9d9.
+
 Catégorie OBS, widget « Scène OBS », connexion OBS persistante et harmonisation Studio — clôture feature/widget-obs-scenes sur accord du mainteneur (2026-12-23)
 Candidat applicatif b9d6b9c (base main f78a26a), VERSION 0.6.9. Mainteneur : validation visuelle/runtime sur poste cible puis accord explicite de fusion (« fussionne les changements dans main ») ; aucun journal automatisé de la machine cible (node, qmllint, qmltestrunner, gate 0) communiqué, aucun PASS JS/Qt individuel ni gate 0 déduit. Dérogation locale au gate préalable 0 expirant à la fusion. Environnement isolé (clôture) : ./scripts/test.sh SKIP (77 ; 211 Python dont 10 tests OBS, Bash, AST/JSON/179 SVG PASS ; JS SKIP node absent), fichiers non documentaires et VERSION 0.6.9 strictement identiques à b9d6b9c.
 

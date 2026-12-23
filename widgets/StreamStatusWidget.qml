@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import QtQuick.Layouts
 import "../design/Tokens.js" as Tokens
 
@@ -18,6 +19,7 @@ Rectangle {
     readonly property bool isLive: statusKey === "live"
     readonly property bool isReconnecting: statusKey === "reconnecting"
     readonly property bool obsConnected: sourceData.obs_connected === true
+    readonly property bool obsDisconnected: !preview && !obsConnected
     readonly property bool compact: width < 240 || height < 105
     readonly property bool showFooter: height >= 115
 
@@ -62,6 +64,14 @@ Rectangle {
     border.width: Tokens.widgetBorder(theme, 1, frameless)
     border.color: theme.border
     clip: true
+    opacity: obsDisconnected ? Tokens.obsDisconnectedStatusOpacity : 1.0
+    layer.enabled: obsDisconnected
+    layer.smooth: true
+    layer.effect: MultiEffect {
+        saturation: -1.0
+        contrast: -0.12
+        autoPaddingEnabled: false
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -74,7 +84,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: tile.label || "ÉTAT DU STREAM"
-                color: tile.theme.accent
+                color: tile.obsDisconnected ? tile.theme.muted : tile.theme.accent
                 font.pixelSize: tile.compact ? 10 : 12
                 font.bold: true
                 elide: Text.ElideRight
@@ -86,7 +96,7 @@ Rectangle {
                 radius: Tokens.compactRadius
                 color: tile.theme.surface
                 border.width: 1
-                border.color: tile.stateColor
+                border.color: tile.obsDisconnected ? tile.theme.border : tile.stateColor
                 Layout.preferredHeight: tile.compact ? 18 : 22
                 Layout.preferredWidth: badgeRow.implicitWidth + (tile.compact ? 10 : 14)
                 Row {
@@ -94,11 +104,29 @@ Rectangle {
                     anchors.centerIn: parent
                     spacing: 5
                     Rectangle {
+                        visible: !tile.obsDisconnected
                         width: tile.compact ? 7 : 8
                         height: width
                         radius: width / 2
                         anchors.verticalCenter: parent.verticalCenter
                         color: tile.stateColor
+                    }
+                    Image {
+                        objectName: "streamStatusDisconnectedIcon"
+                        visible: tile.obsDisconnected
+                        width: tile.compact ? 11 : 12
+                        height: width
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: Qt.resolvedUrl("icons/obs/disconnected.svg")
+                        sourceSize: Qt.size(24, 24)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: tile.theme.muted
+                            autoPaddingEnabled: false
+                        }
                     }
                     Text {
                         objectName: "streamStatusState"

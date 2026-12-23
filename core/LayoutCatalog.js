@@ -110,6 +110,8 @@ var catalog = [
  {kind:'duration',name:'Durée live',group:'Streaming',w:14,h:6,mw:7,mh:4},
  {kind:'streamtitle',name:'Titre du live',group:'Streaming',w:24,h:6,mw:10,mh:4},
  {kind:'obs_scene',name:'Scène OBS',group:'OBS',w:8,h:6,mw:4,mh:4},
+ {kind:'obs_source',name:'Afficher / masquer source',group:'OBS',w:8,h:6,mw:4,mh:4},
+ {kind:'obs_macro',name:'Macro OBS',group:'OBS',w:8,h:6,mw:4,mh:4},
  {kind:'media_previous',name:'Média précédent',group:'Multimédia',media:true,w:5,h:5,mw:2,mh:2},
  {kind:'media_play',name:'Lecture / pause · pochette',group:'Multimédia',media:true,w:6,h:6,mw:2,mh:2},
  {kind:'media_next',name:'Média suivant',group:'Multimédia',media:true,w:5,h:5,mw:2,mh:2},

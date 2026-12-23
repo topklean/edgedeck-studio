@@ -75,6 +75,8 @@ FloatingWindow {
     }
     Connections { target: win.store; function onSelectedWidgetChanged() { win.store.clearTwitchToolbarPreview() } }
     readonly property var selected: { store.revision; return store.widget(store.selectedWidget) }
+    readonly property var selectedIds: store.selectedWidgets
+    readonly property int selectedCount: selectedIds ? selectedIds.length : 0
     function pageName() { store.revision; let i=store.pageIndex(store.currentPage);return i<0?"":store.pages.get(i).name }
     Rectangle {
         id: studioRoot
@@ -212,10 +214,78 @@ FloatingWindow {
         if (visible && pagesTab && !resetDialog.visible && !deletion.visible)
             deletion.request(kind, id, false)
     }
+    function requestSelectionDeletion() {
+        if (!visible || !pagesTab || resetDialog.visible || deletion.visible) return
+        const ids = store.selectedWidgets
+        if (!ids || ids.length === 0) return
+        if (ids.length === 1) deletion.request("widget", ids[0], false)
+        else deletion.request("widgets", ids.slice(), false)
+    }
+    function copySelectedWidget() {
+        if (!visible || !pagesTab || !store.ready) return false
+        const ids = store.selectedWidgets
+        if (ids && ids.length > 0) return store.copyWidgets(ids)
+        if (store.selectedWidget) return store.copyWidget(store.selectedWidget)
+        return false
+    }
+    function pasteWidget() {
+        if (visible && pagesTab && store.ready && store.hasClipboardWidget)
+            return store.pasteWidgets()
+        return []
+    }
+    function selectAllPageWidgets() {
+        if (!visible || !pagesTab || !store.ready) return false
+        const ids = store.items(store.currentPage).map(it => it.wid)
+        store.setWidgetSelection(ids)
+        return ids.length > 0
+    }
+    function clipboardKey(event) {
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
+        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier && store.selectedWidgets.length > 0) {
+            event.accepted = true
+            store.clearSelection()
+            return true
+        }
+        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.AltModifier) && !(event.modifiers & Qt.ShiftModifier)) {
+            if (event.key === Qt.Key_C && (store.selectedWidgets.length > 0 || store.selectedWidget)) {
+                event.accepted = true
+                if (!event.isAutoRepeat) copySelectedWidget()
+                return true
+            }
+            if (event.key === Qt.Key_V && store.hasClipboardWidget) {
+                event.accepted = true
+                if (!event.isAutoRepeat) pasteWidget()
+                return true
+            }
+            if (event.key === Qt.Key_A) {
+                event.accepted = true
+                if (!event.isAutoRepeat) selectAllPageWidgets()
+                return true
+            }
+        }
+        return false
+    }
+    function nudgeKey(event) {
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
+        if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
+        const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
+        if (ids.length === 0) return false
+        const step = (event.modifiers & Qt.ShiftModifier) ? 4 : 1
+        if (event.key === Qt.Key_Left) { event.accepted = true; store.nudgeWidgets(ids, -step, 0); return true }
+        if (event.key === Qt.Key_Right) { event.accepted = true; store.nudgeWidgets(ids, step, 0); return true }
+        if (event.key === Qt.Key_Up) { event.accepted = true; store.nudgeWidgets(ids, 0, -step); return true }
+        if (event.key === Qt.Key_Down) { event.accepted = true; store.nudgeWidgets(ids, 0, step); return true }
+        return false
+    }
     function deleteKey(event, kind, id) {
         if (event.key !== Qt.Key_Delete || event.modifiers !== Qt.NoModifier) return
         event.accepted = true
-        if (!event.isAutoRepeat) requestDeletion(kind, id)
+        if (!event.isAutoRepeat) {
+            if (kind === "widgets" || (kind === "widget" && store.selectedWidgets.length > 1))
+                requestSelectionDeletion()
+            else
+                requestDeletion(kind, id)
+        }
     }
     Dashboard.DeletionDialog {
         id: deletion

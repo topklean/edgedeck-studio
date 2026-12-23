@@ -1,0 +1,250 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../design/Tokens.js" as Tokens
+import "../design" as Design
+import "ObsSource.js" as ObsSource
+
+Item {
+    id: tile
+    required property var theme
+    property var obs: ({})
+    property bool obsBusy: false
+    property string obsError: ""
+    property string label: ""
+    property string preferencesJson: "{}"
+    property int valueSize: 16
+    property bool frameless: false
+    property bool preview: false
+    signal visibilityRequested(string sceneName, string sourceName, bool visible)
+
+    readonly property var prefs: JSON.parse(ObsSource.preferences(preferencesJson))
+    readonly property string targetScene: prefs.scene
+    readonly property string targetSource: prefs.source
+    readonly property string iconId: prefs.icon
+    readonly property string customImageUrl: ObsSource.imageUrl(prefs.imagePath)
+    readonly property bool hasCustomImage: customImageUrl.length > 0
+    readonly property bool showTitle: prefs.showTitle !== false
+    readonly property bool configured: targetScene.length > 0 && targetSource.length > 0
+
+    readonly property var sourceData: preview
+        ? ({obs_connected:true, scene_items:({})})
+        : (obs || ({}))
+    readonly property bool obsConnected: sourceData.obs_connected === true
+    readonly property bool obsDisconnected: !preview && !obsConnected
+    readonly property var matchedItem: preview ? null : ObsSource.findItem(sourceData.scene_items, targetScene, targetSource)
+    readonly property bool itemFound: preview || !!matchedItem
+    readonly property bool itemVisible: preview ? true : (obsConnected && !!matchedItem && matchedItem.enabled === true)
+    readonly property bool itemHidden: !preview && obsConnected && configured && !!matchedItem && matchedItem.enabled === false
+    readonly property bool itemMissing: !preview && obsConnected && configured && !matchedItem
+    readonly property bool canToggle: !preview && obsConnected && configured && !!matchedItem && !obsBusy
+    readonly property bool compact: width < 110 || height < 92
+
+    readonly property string iconRelPath: ObsSource.iconFile(iconId, itemHidden)
+    readonly property string badgeIconPath: itemHidden ? "icons/obs/eye-off.svg" : "icons/obs/eye.svg"
+    readonly property color accentColor: theme.accent
+    readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
+    readonly property color contentInk: hasCustomImage ? "#ffffff"
+        : (itemVisible && !preview && configured ? onAccentColor
+        : (preview ? onAccentColor : (obsConnected && configured && !itemMissing ? theme.text : theme.muted)))
+    readonly property color glyphInk: (itemVisible && configured) || preview ? onAccentColor
+        : (obsDisconnected || itemHidden ? theme.muted : (configured ? theme.accent : theme.muted))
+    readonly property color subInk: hasCustomImage ? "#e2edf9"
+        : ((itemVisible && configured) || preview ? onAccentColor : theme.muted)
+    readonly property string displayTitle: label || targetSource || (preview ? "Source OBS" : "Choisir un objet")
+    readonly property string statusText: {
+        if (preview) return "Visible"
+        if (obsDisconnected) return ""
+        if (!configured) return ""
+        if (itemMissing) return "Introuvable"
+        return itemVisible ? "Visible" : "Masqué"
+    }
+    readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
+    readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.60 : 0.70))))
+    readonly property int stateFont: Math.max(9, Math.min(13, Math.round(titleFont * 0.74)))
+
+    Button {
+        id: keyButton
+        objectName: "obsSourceKey"
+        anchors.fill: parent
+        padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
+        focusPolicy: Qt.NoFocus
+        enabled: tile.canToggle
+        opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
+        layer.enabled: tile.obsDisconnected
+        layer.smooth: true
+        layer.effect: MultiEffect {
+            saturation: -1.0
+            contrast: -0.15
+            autoPaddingEnabled: false
+        }
+        Accessible.name: tile.obsDisconnected
+            ? (tile.configured ? tile.targetSource + " dans " + tile.targetScene + " (OBS déconnecté)" : "Objet OBS (OBS déconnecté)")
+            : (tile.configured
+                ? (tile.itemVisible ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
+                    : "Afficher " + tile.targetSource + " dans " + tile.targetScene)
+                : "Objet OBS non configuré")
+        onClicked: {
+            if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, !tile.itemVisible)
+        }
+
+        background: Design.EdgeButtonFace {
+            appearance: tile.theme
+            selectedFirst: true
+            selected: (tile.itemVisible && tile.configured) || tile.preview
+            pressed: keyButton.down
+            normalColor: Tokens.widgetFill(tile.theme, tile.theme.panel, tile.frameless)
+            filledColor: Tokens.widgetFill(tile.theme, tile.theme.surface, tile.frameless)
+            selectedColor: tile.theme.accent
+            pressedColor: tile.theme.border
+            strokeWidth: Tokens.widgetBorder(tile.theme, (tile.itemVisible && tile.configured) || tile.preview ? 2 : 1, tile.frameless)
+            focused: keyButton.activeFocus
+            strokeColor: (tile.itemVisible && tile.configured) || tile.preview ? tile.theme.accent : tile.theme.border
+            outlineColor: tile.theme.border
+            baseRadius: tile.frameless ? Tokens.widgetRadius : Tokens.familyRadius(tile.theme, "widgetShape", Tokens.widgetRadius, width, height)
+        }
+
+        contentItem: Item {
+            anchors.fill: parent
+            anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
+            clip: true
+            opacity: (!tile.preview && tile.obsConnected && tile.itemMissing) ? 0.60 : 1.0
+
+            Image {
+                id: customPhoto
+                objectName: "obsSourceCustomImage"
+                visible: tile.hasCustomImage
+                anchors.fill: parent
+                source: tile.customImageUrl
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+                opacity: tile.itemHidden ? 0.38 : 1.0
+            }
+
+            Rectangle {
+                visible: tile.hasCustomImage && tile.showTitle && customPhoto.status === Image.Ready
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Math.min(parent.height, sourceCol.implicitHeight + (tile.compact ? 8 : 12))
+                color: "#a6000000"
+            }
+
+            // Top-right visibility or offline status badge.
+            Rectangle {
+                visible: tile.hasCustomImage && ((tile.configured && tile.obsConnected && !tile.itemMissing) || tile.preview)
+                anchors.centerIn: statusBadge
+                width: statusBadge.width + 8
+                height: statusBadge.height + 8
+                radius: width / 2
+                color: "#99000000"
+            }
+            Item {
+                id: statusBadge
+                objectName: "obsSourceStatusBadge"
+                anchors { right: parent.right; top: parent.top; margins: tile.hasCustomImage ? 7 : 0 }
+                width: tile.compact ? 12 : 15
+                height: width
+                visible: (tile.configured && tile.obsConnected && !tile.itemMissing) || tile.preview
+                Image {
+                    anchors.fill: parent
+                    source: Qt.resolvedUrl(tile.badgeIconPath)
+                    sourceSize: Qt.size(24, 24)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: tile.subInk
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+
+            Rectangle {
+                id: offlineDot
+                objectName: "obsSourceOfflineDot"
+                anchors { right: parent.right; top: parent.top; margins: tile.hasCustomImage ? 6 : 0 }
+                width: tile.compact ? 7 : 9
+                height: width
+                radius: width / 2
+                visible: !tile.preview && tile.obsConnected && tile.itemMissing
+                color: tile.theme.muted
+            }
+
+            ColumnLayout {
+                id: sourceCol
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
+                    bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                    margins: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                }
+                spacing: tile.compact ? 2 : 4
+
+                Item {
+                    visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: tile.iconPixelSize
+                    Layout.preferredHeight: tile.iconPixelSize
+                    opacity: tile.itemHidden && tile.iconId !== "eye" ? 0.55 : 1.0
+                    Image {
+                        id: sourceIcon
+                        objectName: "obsSourceIcon"
+                        anchors.fill: parent
+                        source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
+                        sourceSize: Qt.size(64, 64)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: tile.glyphInk
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+
+                Text {
+                    id: sourceTitle
+                    objectName: "obsSourceTitle"
+                    visible: tile.showTitle
+                    Layout.fillWidth: true
+                    text: tile.displayTitle
+                    color: tile.contentInk
+                    font.pixelSize: tile.titleFont
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    id: sourceStatus
+                    objectName: "obsSourceStatusText"
+                    visible: tile.showTitle && !tile.compact && tile.statusText.length > 0
+                    Layout.fillWidth: true
+                    text: tile.statusText
+                    color: tile.subInk
+                    opacity: 0.85
+                    font.pixelSize: tile.stateFont
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+
+    ObsDisconnectedBadge {
+        visible: tile.obsDisconnected
+        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        theme: tile.theme
+        compact: tile.compact
+        showLabel: !tile.compact && tile.width >= 120
+        onImage: tile.hasCustomImage
+    }
+}

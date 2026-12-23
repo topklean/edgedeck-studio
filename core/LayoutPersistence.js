@@ -116,3 +116,34 @@ function setting(preserved, wid, kind, contract, key, write, value) {
         return JSON.stringify(data)
     } catch (error) { return undefined }
 }
+
+function extractWidgetData(preserved, wid, kind) {
+    if (typeof preserved !== "string" || !wid || !kind) return null
+    try {
+        const data = JSON.parse(preserved)
+        const row = rowFor(data, wid, kind)
+        if (!row) return null
+        return JSON.stringify({
+            fields: row.fields || {},
+            prefs: row.prefs || {}
+        })
+    } catch (error) { return null }
+}
+
+function cloneWidgetData(preserved, sourceData, newWid, kind) {
+    if (typeof preserved !== "string" || typeof sourceData !== "string" || !newWid || !kind)
+        return preserved
+    try {
+        const data = JSON.parse(preserved)
+        const parsed = JSON.parse(sourceData)
+        if (!data.root || !record(parsed)) return preserved
+        if (!record(data.widgets)) data.widgets = Object.create(null)
+        const fields = record(parsed.fields) ? parsed.fields : {}
+        const prefs = record(parsed.prefs) ? parsed.prefs : {}
+        Object.defineProperty(data.widgets, newWid, {
+            value: {kind: kind, fields: fields, prefs: prefs},
+            enumerable: true
+        })
+        return JSON.stringify(data)
+    } catch (error) { return preserved }
+}

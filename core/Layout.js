@@ -18,6 +18,11 @@ function rect(kind,x,y,w,h) { return Geometry.rect(kind,x,y,w,h) }
 function overlaps(a,b) { return Geometry.overlaps(a,b) }
 function fits(w,items,ignore) { return Geometry.fits(w,items,ignore) }
 function findFree(kind,items) { return Geometry.findFree(kind,items) }
+function findFreeSize(kind,items,prefW,prefH,nearX,nearY) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY) }
+function fitsGroup(rects,items,ignoreIds) { return Geometry.fitsGroup(rects,items,ignoreIds) }
+function moveGroupDelta(origins,dx,dy,items) { return Geometry.moveGroupDelta(origins,dx,dy,items) }
+function alignGroup(origins,edge,items) { return Geometry.alignGroup(origins,edge,items) }
+function findFreeGroup(clips,items,nearSamePage) { return Geometry.findFreeGroup(clips,items,nearSamePage) }
 function twitchToolbarOptions(w, legacy) { return Options.twitchToolbarOptions(w, legacy) }
 function twitchToolbarOpacity(value) { return Options.twitchToolbarOpacity(value) }
 function audioDeviceId(value) { return Options.audioDeviceId(value) }
@@ -29,7 +34,7 @@ function audioOrder(value) { return Options.audioOrder(value) }
 function globalOption(key,value) { return Options.globalOption(key,value) }
 function globalOptions(raw) { return Options.globalOptions(raw) }
 // Only reuse views that do not create a second video player or chat session.
-function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system","audio_waveform","obs_scene"].includes(kind); }
+function overlayEligible(kind) { let s=spec(kind);return !!s && !["favorites","twitch_favorites","twitch","video","chat","system","audio_waveform","obs_scene","obs_source","obs_macro"].includes(kind); }
 function overlaySource(choice, widgets, audioSelection) {
  if(choice==='off')return null;
  let source=null;
@@ -60,4 +65,10 @@ function pluginSetting(preserved, wid, kind, contract, key) {
 }
 function changePluginSetting(preserved, wid, kind, contract, key, value) {
     return Persistence.setting(preserved, wid, kind, contract, key, true, value)
+}
+function extractWidgetData(preserved, wid, kind) {
+    return Persistence.extractWidgetData(preserved, wid, kind)
+}
+function cloneWidgetData(preserved, sourceData, newWid, kind) {
+    return Persistence.cloneWidgetData(preserved, sourceData, newWid, kind)
 }

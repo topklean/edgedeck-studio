@@ -108,6 +108,48 @@ def valid_scene_name(name):
             and not any(ord(c) < 32 or ord(c) == 127 for c in name))
 
 
+def extract_scene_items(items_data):
+    if not isinstance(items_data, dict):
+        return []
+    raw_items = items_data.get('sceneItems')
+    items = []
+    if isinstance(raw_items, list):
+        # OBS WebSocket v5 returns scene items bottom-to-top; reverse to match OBS UI order.
+        for item in reversed(raw_items):
+            if not isinstance(item, dict):
+                continue
+            item_id = item.get('sceneItemId')
+            source_name = item.get('sourceName')
+            enabled = item.get('sceneItemEnabled')
+            if isinstance(item_id, bool) or not isinstance(item_id, int) or item_id < 0:
+                continue
+            if not valid_scene_name(source_name):
+                continue
+            items.append({
+                'id': item_id,
+                'name': source_name,
+                'enabled': bool(enabled),
+            })
+            if len(items) >= 200:
+                break
+    return items
+
+
+def fetch_scene_items(sock, scenes, seq_prefix):
+    result = {}
+    if not isinstance(scenes, list):
+        return result
+    for idx, scene_name in enumerate(scenes[:50]):
+        if not valid_scene_name(scene_name):
+            continue
+        try:
+            resp = rpc_request(sock, 'GetSceneItemList', f'{seq_prefix}-{idx}', {'sceneName': scene_name})
+        except ObsProtocolError:
+            continue
+        result[scene_name] = extract_scene_items(resp)
+    return result
+
+
 def extract_scenes(scene_data):
     if not isinstance(scene_data, dict):
         return [], '', ''
@@ -179,7 +221,7 @@ class BitrateTracker:
         return bitrate
 
 
-def build_snapshot(stream_data, stats_data, tracker, scene_data=None, now=None):
+def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_items=None, now=None):
     active = bool(stream_data.get('outputActive'))
     reconnecting = bool(stream_data.get('outputReconnecting'))
     duration_ms = _nonneg_int(stream_data.get('outputDuration')) if active else None
@@ -194,6 +236,7 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, now=None):
     dropped = _nonneg_int(stream_data.get('outputSkippedFrames'))
     total = _nonneg_int(stream_data.get('outputTotalFrames'))
     scenes, current_scene, preview_scene = extract_scenes(scene_data)
+    clean_items = scene_items if isinstance(scene_items, dict) else {}
     if active and reconnecting:
         state = 'reconnecting'
         message = 'Reconnexion du stream…'
@@ -216,6 +259,7 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, now=None):
         'scenes': scenes,
         'current_scene': current_scene,
         'preview_scene': preview_scene,
+        'scene_items': clean_items,
         'reconnect_attempt': 0,
         'reconnect_max': 0,
         'reconnect_exhausted': False,
@@ -237,6 +281,7 @@ def disconnected_snapshot(status, message, reconnect_attempt=0, reconnect_max=0,
         'scenes': [],
         'current_scene': '',
         'preview_scene': '',
+        'scene_items': {},
         'reconnect_attempt': int(reconnect_attempt),
         'reconnect_max': int(reconnect_max),
         'reconnect_exhausted': bool(reconnect_exhausted),
@@ -316,28 +361,87 @@ def _start_stdin_reader(cmd_queue, stream=None):
     return thread
 
 
-def _execute_command_on_socket(sock, req, seq, current_scene):
+def _resolve_scene_item(sock, scene, source, seq, scene_items, requested_id=None):
+    items = scene_items.get(scene) if isinstance(scene_items, dict) else None
+    if isinstance(items, list):
+        if isinstance(requested_id, int) and not isinstance(requested_id, bool):
+            for entry in items:
+                if entry.get('id') == requested_id and entry.get('name') == source:
+                    return entry
+        for entry in items:
+            if entry.get('name') == source:
+                return entry
+    try:
+        resp = rpc_request(sock, 'GetSceneItemList', f'cmd-lookup-{seq}', {'sceneName': scene})
+    except ObsProtocolError:
+        return None
+    for entry in extract_scene_items(resp):
+        if entry.get('name') == source:
+            return entry
+    return None
+
+
+def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None):
     action = req.get('action')
     if action == 'reconnect':
         # Already connected on the persistent socket: keep it open.
-        return None
-    if action != 'set_scene':
-        emit({'type': 'obs_command', 'ok': False, 'message': 'Action OBS inconnue.'})
-        return None
-    scene = req.get('scene')
-    if not valid_scene_name(scene):
-        emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
-        return None
-    if current_scene and scene == current_scene:
-        emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
-        return None
-    try:
-        rpc_request(sock, 'SetCurrentProgramScene', f'cmd-{seq}', {'sceneName': scene})
-        emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
-        return scene
-    except ObsProtocolError:
-        emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de scène refusé par OBS.'})
-        return None
+        return False
+    if action == 'set_scene':
+        scene = req.get('scene')
+        if not valid_scene_name(scene):
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
+            return False
+        if current_scene and scene == current_scene:
+            emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
+            return False
+        try:
+            rpc_request(sock, 'SetCurrentProgramScene', f'cmd-{seq}', {'sceneName': scene})
+            emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
+            return True
+        except ObsProtocolError:
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de scène refusé par OBS.'})
+            return False
+    if action in ('set_scene_item', 'toggle_scene_item'):
+        scene = req.get('scene')
+        source = req.get('source')
+        if not valid_scene_name(scene):
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
+            return False
+        if not valid_scene_name(source):
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom d’objet OBS invalide.'})
+            return False
+        if action == 'set_scene_item':
+            enabled = req.get('enabled')
+            if not isinstance(enabled, bool):
+                emit({'type': 'obs_command', 'ok': False, 'message': 'État de visibilité OBS invalide.'})
+                return False
+        entry = _resolve_scene_item(sock, scene, source, seq, scene_items, req.get('item_id'))
+        if entry is None:
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Objet introuvable dans cette scène OBS.'})
+            return False
+        item_id = entry['id']
+        target_enabled = (not bool(entry.get('enabled'))) if action == 'toggle_scene_item' else enabled
+        try:
+            rpc_request(sock, 'SetSceneItemEnabled', f'cmd-{seq}', {
+                'sceneName': scene,
+                'sceneItemId': item_id,
+                'sceneItemEnabled': target_enabled,
+            })
+            emit({
+                'type': 'obs_command',
+                'ok': True,
+                'scene': scene,
+                'source': source,
+                'item_id': item_id,
+                'enabled': target_enabled,
+                'message': '',
+            })
+            return True
+        except ObsProtocolError:
+            emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de visibilité refusé par OBS.'})
+            return False
+    emit({'type': 'obs_command', 'ok': False, 'message': 'Action OBS inconnue.'})
+    return False
 
 
 def _drain_disconnected_commands(cmd_queue):
@@ -350,7 +454,7 @@ def _drain_disconnected_commands(cmd_queue):
         action = req.get('action')
         if action == 'reconnect':
             reconnect_requested = True
-        elif action == 'set_scene':
+        elif action in ('set_scene', 'set_scene_item', 'toggle_scene_item'):
             emit({'type': 'obs_command', 'ok': False, 'message': 'OBS Studio déconnecté.'})
 
 
@@ -373,6 +477,15 @@ def _wait_interruptible(duration, cmd_queue, config_loader, expected_cfg, sleep=
         remaining -= step
 
 
+def _poll_snapshot(sock, tracker, seq):
+    stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
+    stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
+    scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
+    scenes, _, _ = extract_scenes(scene_data)
+    scene_items = fetch_scene_items(sock, scenes, f'i-{seq}')
+    return build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data, scene_items=scene_items)
+
+
 def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, cmd_queue=None,
             poll_interval=POLL_INTERVAL, on_connected=None):
     url = obs_ws_url(cfg['host'], cfg['port'])
@@ -382,6 +495,7 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, 
     conn_key = _connection_key(cfg)
     seq = 0
     current_scene = ''
+    scene_items = {}
     try:
         handshake(sock, cfg.get('password', ''))
         if on_connected is not None:
@@ -394,11 +508,9 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, 
                 if _connection_key(latest) != conn_key:
                     break
             seq += 1
-            stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
-            stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
-            scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
-            snap = build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data)
+            snap = _poll_snapshot(sock, tracker, seq)
             current_scene = snap['current_scene']
+            scene_items = snap['scene_items']
             emit(snap)
             polls += 1
             if max_polls is not None and polls >= max_polls:
@@ -413,15 +525,13 @@ def session(cfg, connect, sleep=time.sleep, max_polls=None, config_loader=None, 
                 except queue.Empty:
                     continue
                 seq += 1
-                switched = _execute_command_on_socket(sock, req, seq, current_scene)
-                if switched is not None:
-                    # Immediately refresh scenes on the same persistent socket.
+                changed = _execute_command_on_socket(sock, req, seq, current_scene, scene_items=scene_items)
+                if changed:
+                    # Immediately refresh scenes and scene items on the same persistent socket.
                     seq += 1
-                    stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
-                    stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
-                    scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
-                    snap = build_snapshot(stream_data, stats_data, tracker, scene_data=scene_data)
+                    snap = _poll_snapshot(sock, tracker, seq)
                     current_scene = snap['current_scene']
+                    scene_items = snap['scene_items']
                     emit(snap)
                     next_poll = time.monotonic() + poll_interval
     finally:

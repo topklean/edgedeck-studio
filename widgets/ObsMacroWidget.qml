@@ -1,0 +1,252 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../design/Tokens.js" as Tokens
+import "../design" as Design
+import "ObsMacro.js" as ObsMacro
+
+Item {
+    id: tile
+    required property var theme
+    property string widgetId: ""
+    property var obs: ({})
+    property bool obsBusy: false
+    property var obsMacro: ({})
+    property string label: ""
+    property string preferencesJson: "{}"
+    property int valueSize: 16
+    property bool frameless: false
+    property bool preview: false
+    signal runRequested(string widgetId, var steps)
+    signal cancelRequested()
+
+    readonly property var prefs: JSON.parse(ObsMacro.preferences(preferencesJson))
+    readonly property var allSteps: Array.isArray(prefs.steps) ? prefs.steps : []
+    readonly property var readySteps: ObsMacro.runnableSteps(allSteps)
+    readonly property bool configured: readySteps.length > 0
+    readonly property bool needsObsConnection: readySteps.some(s => s.type !== "delay")
+    readonly property string iconId: prefs.icon
+    readonly property string customImageUrl: ObsMacro.imageUrl(prefs.imagePath)
+    readonly property bool hasCustomImage: customImageUrl.length > 0
+    readonly property bool showTitle: prefs.showTitle !== false
+
+    readonly property var sourceData: preview ? ({obs_connected:true}) : (obs || ({}))
+    readonly property bool obsConnected: sourceData.obs_connected === true
+    readonly property var macroState: preview ? ({running:false, wid:"", stepIndex:-1, totalSteps:0, stepType:"", remainingMs:0, delayTotalMs:0, errorWid:"", error:""}) : (obsMacro || ({}))
+    readonly property bool isThisRunning: !preview && macroState.running === true && macroState.wid === widgetId
+    readonly property bool obsDisconnected: !preview && !obsConnected && !isThisRunning
+    readonly property bool otherRunning: !preview && macroState.running === true && macroState.wid !== widgetId
+    readonly property bool isTimerStep: isThisRunning && macroState.stepType === "delay"
+    readonly property real timerProgress: isTimerStep && macroState.delayTotalMs > 0
+        ? Math.max(0, Math.min(1, 1 - (macroState.remainingMs / macroState.delayTotalMs)))
+        : 0
+    readonly property bool hasError: !preview && !isThisRunning && macroState.errorWid === widgetId && typeof macroState.error === "string" && macroState.error.length > 0
+    readonly property bool obsReady: !needsObsConnection || obsConnected
+    readonly property bool canClick: !preview && (isThisRunning || (!otherRunning && !obsBusy && configured && obsReady))
+    readonly property bool compact: width < 110 || height < 92
+
+    readonly property string iconRelPath: isTimerStep ? "icons/obs/timer.svg" : ObsMacro.iconFile(iconId)
+    readonly property color accentColor: theme.accent
+    readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
+    readonly property color contentInk: hasCustomImage ? "#ffffff" : (isThisRunning ? onAccentColor : (obsDisconnected ? theme.muted : ((obsReady && configured) || preview ? theme.text : theme.muted)))
+    readonly property color glyphInk: isThisRunning ? onAccentColor : (obsDisconnected ? theme.muted : ((configured && obsReady) || preview ? theme.accent : theme.muted))
+    readonly property color subInk: hasCustomImage ? "#e2edf9" : (isThisRunning ? onAccentColor : theme.muted)
+    readonly property string displayTitle: label || (preview ? "Macro OBS" : (configured ? "Macro OBS" : "Configurer macro"))
+    readonly property string statusText: {
+        if (preview) {
+            const count = allSteps.length
+            return count > 0 ? count + (count > 1 ? " étapes" : " étape") : "Séquence OBS"
+        }
+        if (isThisRunning) {
+            const idx = (macroState.stepIndex >= 0 ? macroState.stepIndex + 1 : 1) + "/" + Math.max(1, macroState.totalSteps)
+            if (isTimerStep) return ObsMacro.formatCountdown(macroState.remainingMs) + " · " + idx
+            return "Étape " + idx
+        }
+        if (obsDisconnected) return ""
+        if (otherRunning) return "Occupé"
+        if (!configured) return ""
+        if (hasError) return "Erreur OBS"
+        const n = readySteps.length
+        return n + (n > 1 ? " actions" : " action")
+    }
+    readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
+    readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.60 : 0.70))))
+    readonly property int stateFont: Math.max(9, Math.min(13, Math.round(titleFont * 0.74)))
+
+    Button {
+        id: keyButton
+        objectName: "obsMacroKey"
+        anchors.fill: parent
+        padding: tile.hasCustomImage ? 0 : (tile.compact ? 6 : 10)
+        focusPolicy: Qt.NoFocus
+        enabled: tile.canClick
+        opacity: tile.obsDisconnected ? Tokens.obsDisconnectedOpacity : 1.0
+        layer.enabled: tile.obsDisconnected
+        layer.smooth: true
+        layer.effect: MultiEffect {
+            saturation: -1.0
+            contrast: -0.15
+            autoPaddingEnabled: false
+        }
+        Accessible.name: tile.obsDisconnected
+            ? ("Macro OBS " + tile.displayTitle + " (OBS déconnecté)")
+            : (tile.isThisRunning
+                ? "Arrêter la macro OBS " + tile.displayTitle
+                : (tile.configured ? "Exécuter la macro OBS " + tile.displayTitle : "Macro OBS non configurée"))
+        onClicked: {
+            if (tile.isThisRunning) tile.cancelRequested()
+            else if (tile.canClick) tile.runRequested(tile.widgetId, tile.readySteps)
+        }
+
+        background: Design.EdgeButtonFace {
+            appearance: tile.theme
+            selectedFirst: true
+            selected: tile.isThisRunning
+            pressed: keyButton.down
+            normalColor: Tokens.widgetFill(tile.theme, tile.theme.panel, tile.frameless)
+            filledColor: Tokens.widgetFill(tile.theme, tile.theme.surface, tile.frameless)
+            selectedColor: tile.theme.accent
+            pressedColor: tile.theme.border
+            strokeWidth: Tokens.widgetBorder(tile.theme, tile.isThisRunning ? 2 : 1, tile.frameless)
+            focused: keyButton.activeFocus
+            strokeColor: tile.isThisRunning ? tile.theme.accent : tile.theme.border
+            outlineColor: tile.theme.border
+            baseRadius: tile.frameless ? Tokens.widgetRadius : Tokens.familyRadius(tile.theme, "widgetShape", Tokens.widgetRadius, width, height)
+        }
+
+        contentItem: Item {
+            anchors.fill: parent
+            anchors.margins: tile.hasCustomImage ? (tile.frameless ? 0 : 2) : (tile.compact ? 6 : 10)
+            clip: true
+            opacity: (!tile.preview && !tile.obsDisconnected && tile.otherRunning) ? 0.62 : 1.0
+
+            Image {
+                id: customPhoto
+                objectName: "obsMacroCustomImage"
+                visible: tile.hasCustomImage
+                anchors.fill: parent
+                source: tile.customImageUrl
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+            }
+
+            Rectangle {
+                visible: tile.hasCustomImage && customPhoto.status === Image.Ready && (tile.showTitle || tile.isThisRunning)
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                height: Math.min(parent.height, macroCol.implicitHeight + (tile.compact ? 8 : 12))
+                color: "#a6000000"
+            }
+
+            // Top-right running indicator dot.
+            Rectangle {
+                id: statusDot
+                objectName: "obsMacroStatusDot"
+                anchors { right: parent.right; top: parent.top; margins: tile.hasCustomImage ? 6 : 0 }
+                width: tile.compact ? 7 : 9
+                height: width
+                radius: width / 2
+                visible: tile.isThisRunning
+                color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
+            }
+
+            ColumnLayout {
+                id: macroCol
+                anchors {
+                    left: parent.left
+                    right: parent.right
+                    verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
+                    bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                    margins: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                    bottomMargin: tile.isTimerStep ? 8 : (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0)
+                }
+                spacing: tile.compact ? 2 : 4
+
+                Item {
+                    visible: tile.iconRelPath.length > 0 && (!tile.hasCustomImage || customPhoto.status !== Image.Ready)
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: tile.iconPixelSize
+                    Layout.preferredHeight: tile.iconPixelSize
+                    Image {
+                        id: macroIcon
+                        objectName: "obsMacroIcon"
+                        anchors.fill: parent
+                        source: tile.iconRelPath ? Qt.resolvedUrl(tile.iconRelPath) : ""
+                        sourceSize: Qt.size(64, 64)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: tile.glyphInk
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+
+                Text {
+                    id: macroTitle
+                    objectName: "obsMacroTitle"
+                    visible: tile.showTitle
+                    Layout.fillWidth: true
+                    text: tile.displayTitle
+                    color: tile.contentInk
+                    font.pixelSize: tile.titleFont
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    wrapMode: Text.Wrap
+                    maximumLineCount: tile.hasCustomImage ? 2 : (tile.iconRelPath.length > 0 ? 2 : 3)
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    id: macroStatus
+                    objectName: "obsMacroStatusText"
+                    visible: (tile.isThisRunning || (tile.showTitle && !tile.compact)) && tile.statusText.length > 0
+                    Layout.fillWidth: true
+                    text: tile.statusText
+                    color: tile.subInk
+                    opacity: tile.isThisRunning ? 0.95 : 0.85
+                    font.pixelSize: tile.stateFont
+                    font.bold: tile.isThisRunning
+                    horizontalAlignment: Text.AlignHCenter
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+
+            // Live countdown progress bar during a timer/delay step.
+            Rectangle {
+                id: progressTrack
+                objectName: "obsMacroProgressTrack"
+                visible: tile.isTimerStep
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: tile.hasCustomImage ? 4 : 0 }
+                height: 3
+                radius: 1.5
+                color: tile.hasCustomImage ? "#ffffff" : tile.onAccentColor
+                opacity: 0.28
+            }
+            Rectangle {
+                id: progressFill
+                objectName: "obsMacroProgressFill"
+                visible: tile.isTimerStep
+                anchors { left: progressTrack.left; top: progressTrack.top; bottom: progressTrack.bottom }
+                width: Math.max(0, Math.round(progressTrack.width * tile.timerProgress))
+                radius: 1.5
+                color: tile.hasCustomImage ? tile.theme.accent : tile.onAccentColor
+                opacity: 0.95
+            }
+        }
+    }
+
+    ObsDisconnectedBadge {
+        visible: tile.obsDisconnected
+        anchors { right: parent.right; top: parent.top; margins: tile.compact ? 4 : 6 }
+        theme: tile.theme
+        compact: tile.compact
+        showLabel: !tile.compact && tile.width >= 120
+        onImage: tile.hasCustomImage
+    }
+}
