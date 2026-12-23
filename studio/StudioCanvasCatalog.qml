@@ -66,10 +66,176 @@ ColumnLayout {
         }
         return entries
     }
+    property bool editingPageTitle: false
+
+    function startPageTitleEdit() {
+        if (!win.store.ready) return
+        editingPageTitle = true
+    }
+
+    function commitPageTitleEdit(value) {
+        if (!editingPageTitle) return
+        editingPageTitle = false
+        if (win.store.renamePage) win.store.renamePage(value, win.store.currentPage)
+        win.restoreSelectionFocus()
+    }
+
+    function cancelPageTitleEdit() {
+        if (!editingPageTitle) return
+        editingPageTitle = false
+        win.restoreSelectionFocus()
+    }
+
+    onVisibleChanged: if (!visible) editingPageTitle = false
+    Connections {
+        target: win.store
+        function onCurrentPageChanged() { canvasPanel.editingPageTitle = false }
+    }
+
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
     RowLayout {
         Layout.fillWidth:true
-        StudioHeading { theme: canvasPanel.editorColors; text:win.pageName() }
+        spacing: 6
+        StudioHeading {
+            objectName: "canvasPageTitle"
+            visible: !canvasPanel.editingPageTitle
+            theme: canvasPanel.editorColors
+            text: win.pageName()
+        }
+        Button {
+            id: canvasRenameBtn
+            objectName: "canvasPageRenameButton"
+            visible: !canvasPanel.editingPageTitle
+            enabled: win.store.ready
+            width: 24
+            height: 24
+            implicitWidth: 24
+            implicitHeight: 24
+            padding: 0
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: "Renommer la page"
+            opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+            onClicked: canvasPanel.startPageTitleEdit()
+            background: Rectangle {
+                radius: 4
+                color: canvasRenameBtn.down ? canvasPanel.editorColors.pressed
+                    : canvasRenameBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+            }
+            contentItem: Item {
+                Image {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    source: Qt.resolvedUrl("icons/actions/edit.svg")
+                    sourceSize: Qt.size(28, 28)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+            ToolTip {
+                id: canvasRenameTip
+                visible: canvasRenameBtn.hovered
+                delay: 300
+                text: "Renommer la page"
+                background: Rectangle {
+                    color: canvasPanel.editorColors.panel
+                    border.width: 1
+                    border.color: canvasPanel.editorColors.border
+                    radius: 5
+                }
+                contentItem: Text {
+                    text: canvasRenameTip.text
+                    color: canvasPanel.editorColors.text
+                    font.pixelSize: 11
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+        TextField {
+            id: canvasTitleField
+            objectName: "canvasPageTitleField"
+            visible: canvasPanel.editingPageTitle
+            Layout.preferredWidth: 220
+            Layout.maximumWidth: 320
+            implicitHeight: 28
+            padding: 4
+            leftPadding: 8
+            rightPadding: 8
+            font.pixelSize: 14
+            font.bold: true
+            color: canvasPanel.editorColors.text
+            selectionColor: canvasPanel.editorColors.accent
+            selectedTextColor: canvasPanel.editorColors.onAccent
+            maximumLength: 80
+            selectByMouse: true
+            background: Rectangle {
+                radius: 5
+                color: canvasPanel.editorColors.bg
+                border.width: 1.5
+                border.color: canvasPanel.editorColors.accent
+            }
+            onVisibleChanged: {
+                if (visible) {
+                    text = win.pageName()
+                    forceActiveFocus()
+                    selectAll()
+                }
+            }
+            onAccepted: canvasPanel.commitPageTitleEdit(text)
+            onActiveFocusChanged: {
+                if (!activeFocus && canvasPanel.editingPageTitle)
+                    canvasPanel.commitPageTitleEdit(text)
+            }
+            Keys.onEscapePressed: event => {
+                event.accepted = true
+                canvasPanel.cancelPageTitleEdit()
+            }
+        }
+        Button {
+            id: canvasConfirmBtn
+            objectName: "canvasPageTitleConfirm"
+            visible: canvasPanel.editingPageTitle
+            width: 24
+            height: 24
+            implicitWidth: 24
+            implicitHeight: 24
+            padding: 0
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: "Valider le titre de la page"
+            onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
+            background: Rectangle {
+                radius: 4
+                color: canvasConfirmBtn.down ? canvasPanel.editorColors.pressed
+                    : canvasConfirmBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+            }
+            contentItem: Item {
+                Image {
+                    anchors.centerIn: parent
+                    width: 14
+                    height: 14
+                    source: Qt.resolvedUrl("icons/actions/check.svg")
+                    sourceSize: Qt.size(28, 28)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: canvasPanel.editorColors.accent
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+        }
+        Item { Layout.fillWidth: true }
         Text { text:"2560 × 720 · 64 × 18"; color:canvasPanel.editorColors.muted; font.pixelSize:12 }
     }
     StudioSection { theme: canvasPanel.editorColors;

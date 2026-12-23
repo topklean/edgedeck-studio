@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Effects
 import "StudioPalette.js" as StudioPalette
 import QtQuick.Controls
 import QtQuick.Layouts
@@ -13,6 +14,8 @@ StudioSection {
     id: propertiesPanel
     readonly property var editorColors: StudioPalette.forItem(propertiesPanel)
     required property var win
+    property bool inspectorOnLeft: false
+    signal toggleSideRequested()
     readonly property bool multiSelected: win.selectedCount > 1
     readonly property bool singleSelected: win.selectedCount === 1 && !!win.selected
     readonly property var selectedRows: {
@@ -48,7 +51,63 @@ StudioSection {
     Layout.preferredWidth:310; Layout.fillHeight:true
     ColumnLayout {
         anchors.fill:parent; anchors.margins:10; spacing:7
-        StudioHeading { theme: propertiesPanel.editorColors; text:"INSPECTEUR" }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            StudioHeading { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text:"INSPECTEUR" }
+            Button {
+                id: toggleSideBtn
+                objectName: "toggleInspectorSideButton"
+                width: 26
+                height: 26
+                implicitWidth: 26
+                implicitHeight: 26
+                padding: 0
+                hoverEnabled: true
+                Accessible.name: propertiesPanel.inspectorOnLeft ? "Déplacer l’inspecteur à droite" : "Déplacer l’inspecteur à gauche"
+                onClicked: propertiesPanel.toggleSideRequested()
+                background: Rectangle {
+                    radius: 5
+                    color: toggleSideBtn.down ? propertiesPanel.editorColors.pressed
+                        : toggleSideBtn.hovered ? propertiesPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        source: Qt.resolvedUrl(propertiesPanel.inspectorOnLeft ? "icons/actions/dock-right.svg" : "icons/actions/dock-left.svg")
+                        sourceSize: Qt.size(30, 30)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: toggleSideBtn.hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.muted
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                ToolTip {
+                    id: sideTip
+                    visible: toggleSideBtn.hovered
+                    delay: 300
+                    text: propertiesPanel.inspectorOnLeft ? "Déplacer l’inspecteur à droite" : "Déplacer l’inspecteur à gauche"
+                    background: Rectangle {
+                        color: propertiesPanel.editorColors.panel
+                        border.width: 1
+                        border.color: propertiesPanel.editorColors.border
+                        radius: 5
+                    }
+                    contentItem: Text {
+                        text: sideTip.text
+                        color: propertiesPanel.editorColors.text
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
         RowLayout {
             Layout.fillWidth: true
             spacing: 6

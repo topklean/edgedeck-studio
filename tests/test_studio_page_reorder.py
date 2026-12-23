@@ -96,11 +96,51 @@ class StudioPageReorderTest(unittest.TestCase):
         # Verify action toolbar sits above the page list container.
         self.assertLess(qml.index('id: pageActionBar'), qml.index('id: pageListContainer'))
 
-        # Verify all 7 action SVG icons exist and are valid SVG markup.
-        for icon in ('page-add', 'page-duplicate', 'arrow-up', 'arrow-down', 'trash', 'edit', 'check'):
+        # Verify all 11 action SVG icons exist and are valid SVG markup.
+        for icon in (
+            'page-add', 'page-duplicate', 'arrow-up', 'arrow-down', 'trash', 'edit', 'check',
+            'panel-collapse-left', 'panel-expand-right', 'dock-left', 'dock-right',
+        ):
             svg = ROOT / 'studio/icons/actions' / f'{icon}.svg'
             self.assertTrue(svg.is_file(), svg)
             self.assertIn('<svg', svg.read_text(encoding='utf-8'))
+
+        # Verify collapsible page column, animated inspector docking and canvas page title inline editing.
+        pages_qml = (ROOT / 'studio/StudioPages.qml').read_text(encoding='utf-8')
+        props_qml = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
+        canvas_qml = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+
+        for token in (
+            'function togglePagesCollapsed()',
+            'function toggleInspectorSide()',
+            'pagesSplit.moveItem(2, 1)',
+            'pagesSplit.moveItem(1, 2)',
+            'id: pagesWidthAnim',
+            'id: inspectorFlipAnim',
+            'SplitView.preferredWidth: editorPage.animatedPagesWidth',
+            'collapsed: editorPage.pagesCollapsed',
+            'inspectorOnLeft: editorPage.inspectorOnLeft',
+            'onToggleSideRequested: editorPage.toggleInspectorSide()',
+        ):
+            self.assertIn(token, pages_qml)
+
+        for token in ('objectName: "collapsePagesButton"', 'objectName: "expandPagesButton"', 'objectName: "collapsedPagesRail"'):
+            self.assertIn(token, qml)
+
+        for token in ('property bool inspectorOnLeft: false', 'signal toggleSideRequested()', 'objectName: "toggleInspectorSideButton"'):
+            self.assertIn(token, props_qml)
+
+        for token in (
+            'objectName: "canvasPageTitle"',
+            'objectName: "canvasPageRenameButton"',
+            'objectName: "canvasPageTitleField"',
+            'objectName: "canvasPageTitleConfirm"',
+            'win.store.renamePage(value, win.store.currentPage)',
+        ):
+            self.assertIn(token, canvas_qml)
+
+        self.assertIn('property alias inspectorOnLeft: settings.inspectorOnLeft', prefs)
+        self.assertIn('property alias pageListCollapsed: settings.pageListCollapsed', prefs)
 
         # Verify DashboardStore supports targeted rename and M04-aware page duplication.
         self.assertIn('function renamePage(value, id)', store)

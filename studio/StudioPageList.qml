@@ -9,8 +9,11 @@ StudioSection {
     id: listPanel
     readonly property var editorColors: StudioPalette.forItem(listPanel)
     required property var win
+    property bool collapsed: false
     theme: listPanel.editorColors
+    clip: true
     signal deletePageRequested()
+    signal collapseToggled()
 
     readonly property int rowHeight: 40
     readonly property int rowSpacing: 6
@@ -208,10 +211,168 @@ StudioSection {
         }
     }
 
+    onCollapsedChanged: {
+        if (collapsed) {
+            editingPid = ""
+            pageListContainer.cancelDragImmediately()
+        }
+    }
+
     Layout.preferredWidth:210; Layout.fillHeight:true
+
+    // Compact rail shown when the page column is collapsed.
     ColumnLayout {
+        id: collapsedPagesRail
+        objectName: "collapsedPagesRail"
+        anchors.fill: parent
+        anchors.margins: 4
+        spacing: 8
+        opacity: listPanel.collapsed ? 1.0 : 0.0
+        visible: opacity > 0.01
+        enabled: listPanel.collapsed
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+        Button {
+            id: expandPagesBtn
+            objectName: "expandPagesButton"
+            Layout.alignment: Qt.AlignHCenter
+            width: 28
+            height: 28
+            padding: 0
+            hoverEnabled: true
+            Accessible.name: "Afficher la colonne des pages"
+            onClicked: listPanel.collapseToggled()
+            background: StudioControlBackground {
+                owner: expandPagesBtn
+                ink: listPanel.editorColors
+            }
+            contentItem: Item {
+                Image {
+                    anchors.centerIn: parent
+                    width: 15
+                    height: 15
+                    source: Qt.resolvedUrl("icons/actions/panel-expand-right.svg")
+                    sourceSize: Qt.size(30, 30)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: expandPagesBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.text
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+            ToolTip {
+                id: expandTip
+                visible: expandPagesBtn.hovered
+                delay: 300
+                text: "Afficher la colonne des pages"
+                background: Rectangle {
+                    color: listPanel.editorColors.panel
+                    border.width: 1
+                    border.color: listPanel.editorColors.border
+                    radius: 5
+                }
+                contentItem: Text {
+                    text: expandTip.text
+                    color: listPanel.editorColors.text
+                    font.pixelSize: 11
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignHCenter
+            text: (listPanel.currentPageIndex >= 0 ? (listPanel.currentPageIndex + 1) : 1) + "/" + Math.max(1, win.store.pages.count)
+            color: listPanel.editorColors.accentText
+            font.pixelSize: 10
+            font.bold: true
+            textFormat: Text.PlainText
+        }
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Text {
+                anchors.centerIn: parent
+                rotation: -90
+                text: "PAGES"
+                color: listPanel.editorColors.muted
+                font.pixelSize: 11
+                font.bold: true
+                font.letterSpacing: 1.4
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    ColumnLayout {
+        id: expandedPagesContent
         anchors.fill:parent; anchors.margins:9; spacing:6
-        StudioHeading { theme: listPanel.editorColors; text:"PAGES" }
+        opacity: listPanel.collapsed ? 0.0 : 1.0
+        visible: opacity > 0.01
+        enabled: !listPanel.collapsed
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 4
+            StudioHeading { Layout.fillWidth: true; theme: listPanel.editorColors; text:"PAGES" }
+            Button {
+                id: collapsePagesBtn
+                objectName: "collapsePagesButton"
+                width: 24
+                height: 24
+                implicitWidth: 24
+                implicitHeight: 24
+                padding: 0
+                hoverEnabled: true
+                Accessible.name: "Rétracter la colonne des pages"
+                onClicked: listPanel.collapseToggled()
+                background: Rectangle {
+                    radius: 4
+                    color: collapsePagesBtn.down ? listPanel.editorColors.pressed
+                        : collapsePagesBtn.hovered ? listPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        source: Qt.resolvedUrl("icons/actions/panel-collapse-left.svg")
+                        sourceSize: Qt.size(30, 30)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: collapsePagesBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                ToolTip {
+                    id: collapseTip
+                    visible: collapsePagesBtn.hovered
+                    delay: 300
+                    text: "Rétracter la colonne des pages"
+                    background: Rectangle {
+                        color: listPanel.editorColors.panel
+                        border.width: 1
+                        border.color: listPanel.editorColors.border
+                        radius: 5
+                    }
+                    contentItem: Text {
+                        text: collapseTip.text
+                        color: listPanel.editorColors.text
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
 
         // Quick page action toolbar above the page list.
         RowLayout {

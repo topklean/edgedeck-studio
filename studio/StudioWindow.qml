@@ -31,6 +31,8 @@ FloatingWindow {
         const raw = studioPrefs.hoverActionsDelayMs
         return Number.isFinite(raw) ? Math.max(0, Math.min(10000, Math.round(raw))) : 2000
     }
+    property alias inspectorOnLeft: studioPrefs.inspectorOnLeft
+    property alias pageListCollapsed: studioPrefs.pageListCollapsed
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
     readonly property bool pagesTab: studioHeader.currentId === "pages"
