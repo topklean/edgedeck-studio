@@ -18,20 +18,20 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 6
 
-    function normalizeJpg(raw) {
+    function normalizeImage(raw) {
         if (typeof raw !== "string") return undefined
         let p = raw.trim()
         if (p.length === 0) return ""
         if (p.startsWith("file://")) p = p.slice(7)
         if (!p.startsWith("/") || p.length > 1024 || /[\x00-\x1f\x7f]/.test(p)) return undefined
-        if (!/\.jpe?g$/i.test(p)) return undefined
+        if (!/\.(?:jpe?g|png)$/i.test(p)) return undefined
         return p
     }
 
     function commitPath(raw) {
-        const norm = normalizeJpg(raw)
+        const norm = normalizeImage(raw)
         if (norm === undefined) {
-            feedback = "Format invalide : indique un chemin absolu vers un fichier .jpg ou .jpeg."
+            feedback = "Format invalide : indique un chemin absolu vers un fichier .jpg, .jpeg ou .png."
             return false
         }
         feedback = ""
@@ -70,13 +70,13 @@ ColumnLayout {
         onToggled: if (appearance.editable) appearance.showTitleToggled(checked)
     }
 
-    StudioFieldLabel { theme: appearance.editorColors; text: "Image personnalisée (.jpg)" }
+    StudioFieldLabel { theme: appearance.editorColors; text: "Image personnalisée (.jpg / .png)" }
     TextField {
         id: jpgInput
         objectName: "obsImagePathInput"
         Layout.fillWidth: true
         enabled: appearance.editable
-        placeholderText: "/chemin/vers/image.jpg"
+        placeholderText: "/chemin/vers/image.png"
         maximumLength: 1024
         font.pixelSize: 13
         property string editingWid: ""
@@ -106,7 +106,7 @@ ColumnLayout {
         StudioButton {
             objectName: "obsImageBrowseButton"
             Layout.fillWidth: true
-            text: pickerProc.running ? "Sélection…" : "Parcourir (.jpg)…"
+            text: pickerProc.running ? "Sélection…" : "Parcourir (.jpg / .png)…"
             enabled: appearance.editable && !pickerProc.running
             onClicked: {
                 if (!appearance.editable || !appearance.win.selected) return
@@ -170,6 +170,6 @@ ColumnLayout {
 
     StudioSmallText {
         theme: appearance.editorColors
-        text: "Format accepté : JPG (.jpg / .jpeg). L’image remplit la tuile à la place de l’icône."
+        text: "Formats acceptés : JPG (.jpg / .jpeg) et PNG (.png). L’image remplit la tuile à la place de l’icône."
     }
 }

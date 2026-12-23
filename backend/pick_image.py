@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import sys
 
-VALID_EXTS = ('.jpg', '.jpeg')
+VALID_EXTS = ('.jpg', '.jpeg', '.png')
 
 
 def state_file_path():
@@ -50,7 +50,7 @@ def resolve_start_dir(start_dir=None, state_path=None):
     return os.path.expanduser('~')
 
 
-def valid_jpg_path(path):
+def valid_image_path(path):
     if not isinstance(path, str):
         return False
     p = path.strip()
@@ -63,13 +63,17 @@ def valid_jpg_path(path):
     return p.lower().endswith(VALID_EXTS)
 
 
-def normalize_jpg_path(path):
+def normalize_image_path(path):
     if not isinstance(path, str):
         return ''
     p = path.strip()
     if p.startswith('file://'):
         p = p[7:]
-    return p if valid_jpg_path(p) else ''
+    return p if valid_image_path(p) else ''
+
+
+valid_jpg_path = valid_image_path
+normalize_jpg_path = normalize_image_path
 
 
 def _run_picker(cmd):
@@ -88,24 +92,24 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
     if find_bin('zenity'):
         chosen = run_cmd([
             'zenity', '--file-selection',
-            '--title=Choisir une image JPG',
+            '--title=Choisir une image (JPG / PNG)',
             f'--filename={initial_slash}',
-            '--file-filter=Images JPG (*.jpg *.jpeg) | *.jpg *.jpeg *.JPG *.JPEG',
+            '--file-filter=Images (*.jpg *.jpeg *.png) | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
         ])
         return _finish(chosen, state_path=state_path)
 
     if find_bin('kdialog'):
         chosen = run_cmd([
-            'kdialog', '--title', 'Choisir une image JPG',
-            '--getopenfilename', initial, '*.jpg *.jpeg|Images JPG',
+            'kdialog', '--title', 'Choisir une image (JPG / PNG)',
+            '--getopenfilename', initial, '*.jpg *.jpeg *.png|Images JPG et PNG',
         ])
         return _finish(chosen, state_path=state_path)
 
     if find_bin('yad'):
         chosen = run_cmd([
-            'yad', '--file', '--title=Choisir une image JPG',
+            'yad', '--file', '--title=Choisir une image (JPG / PNG)',
             f'--filename={initial_slash}',
-            '--file-filter=Images JPG | *.jpg *.jpeg *.JPG *.JPEG',
+            '--file-filter=Images | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
         ])
         return _finish(chosen, state_path=state_path)
 
@@ -116,9 +120,9 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
         root.withdraw()
         try:
             chosen = filedialog.askopenfilename(
-                title='Choisir une image JPG',
+                title='Choisir une image (JPG / PNG)',
                 initialdir=initial,
-                filetypes=[('Images JPG', '*.jpg *.jpeg *.JPG *.JPEG')],
+                filetypes=[('Images JPG / PNG', '*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG')],
             )
         finally:
             root.destroy()
@@ -129,7 +133,7 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
             'cancelled': False,
             'unavailable': True,
             'path': '',
-            'message': 'Aucun sélecteur graphique disponible : saisis le chemin absolu du fichier .jpg.',
+            'message': 'Aucun sélecteur graphique disponible : saisis le chemin absolu du fichier .jpg ou .png.',
         }
 
 
@@ -150,14 +154,14 @@ def _finish(chosen, state_path=None):
     if not chosen:
         return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
     _remember_from_selection(chosen, state_path=state_path)
-    norm = normalize_jpg_path(chosen)
+    norm = normalize_image_path(chosen)
     if not norm:
         return {
             'ok': False,
             'cancelled': False,
             'unavailable': False,
             'path': '',
-            'message': 'Format non supporté : choisis une image .jpg ou .jpeg.',
+            'message': 'Format non supporté : choisis une image .jpg, .jpeg ou .png.',
         }
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': norm, 'message': ''}
 

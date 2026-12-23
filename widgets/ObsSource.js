@@ -30,7 +30,7 @@ function normalizeImagePath(value) {
     if (p.length === 0) return "";
     if (p.startsWith("file://")) p = p.slice(7);
     if (!p.startsWith("/") || p.length > 1024 || /[\x00-\x1f\x7f]/.test(p)) return undefined;
-    if (!/\.jpe?g$/i.test(p)) return undefined;
+    if (!/\.(?:jpe?g|png)$/i.test(p)) return undefined;
     return p;
 }
 

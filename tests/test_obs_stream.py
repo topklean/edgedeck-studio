@@ -624,7 +624,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('obsImagePathInput', appearance)
         self.assertIn('obsImageBrowseButton', appearance)
         self.assertIn('obsImageClearButton', appearance)
-        self.assertIn('/\\.jpe?g$/i', appearance)
+        self.assertIn('/\\.(?:jpe?g|png)$/i', appearance)
 
         for js_path in ('widgets/ObsScene.js', 'widgets/ObsSource.js', 'widgets/ObsMacro.js'):
             js_src = (ROOT / js_path).read_text(encoding='utf-8')
@@ -654,21 +654,23 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('function clipboardKey(event)', win_src)
 
     def test_jpg_picker_validation(self):
-        self.assertTrue(pick_image.valid_jpg_path('/home/user/icon.jpg'))
-        self.assertTrue(pick_image.valid_jpg_path('/home/user/ICON.JPEG'))
-        self.assertEqual(pick_image.normalize_jpg_path('file:///home/user/photo.jpg'), '/home/user/photo.jpg')
-        for bad in ('', 'relative/a.jpg', '/home/user/a.png', '/home/user/a.svg', '/home/user/a.webp', '/home/user/bad\n.jpg', 123):
-            self.assertFalse(pick_image.valid_jpg_path(bad), bad)
+        self.assertTrue(pick_image.valid_image_path('/home/user/icon.jpg'))
+        self.assertTrue(pick_image.valid_image_path('/home/user/ICON.JPEG'))
+        self.assertTrue(pick_image.valid_image_path('/home/user/badge.png'))
+        self.assertTrue(pick_image.valid_image_path('/home/user/BADGE.PNG'))
+        self.assertEqual(pick_image.normalize_image_path('file:///home/user/photo.png'), '/home/user/photo.png')
+        for bad in ('', 'relative/a.jpg', '/home/user/a.gif', '/home/user/a.svg', '/home/user/a.webp', '/home/user/bad\n.png', 123):
+            self.assertFalse(pick_image.valid_image_path(bad), bad)
         with tempfile.TemporaryDirectory() as tmp:
             state_path = Path(tmp) / 'image-picker.json'
             dir_a = Path(tmp) / 'icons-a'
             dir_b = Path(tmp) / 'icons-b'
             dir_a.mkdir()
             dir_b.mkdir()
-            img_a = dir_a / 'cam.jpg'
-            img_a.write_bytes(b'\xff\xd8\xff')
-            bad_png = dir_b / 'other.png'
-            bad_png.write_bytes(b'\x89PNG')
+            img_a = dir_a / 'cam.png'
+            img_a.write_bytes(b'\x89PNG\r\n\x1a\n')
+            bad_gif = dir_b / 'other.gif'
+            bad_gif.write_bytes(b'GIF89a')
 
             self.assertEqual(pick_image.resolve_start_dir(str(dir_b), state_path=state_path), str(dir_b))
             seen_cmds = []
@@ -701,7 +703,7 @@ class ObsStreamTests(unittest.TestCase):
             self.assertIn(str(dir_a), seen_cmds[0])
 
             # Invalid extension still rejects file while keeping state safe.
-            self.assertFalse(pick_image._finish(str(bad_png), state_path=state_path)['ok'])
+            self.assertFalse(pick_image._finish(str(bad_gif), state_path=state_path)['ok'])
             self.assertEqual(pick_image.load_last_dir(state_path=state_path), str(dir_b))
 
         collectors = (ROOT / 'core/DashboardCollectors.qml').read_text(encoding='utf-8')
