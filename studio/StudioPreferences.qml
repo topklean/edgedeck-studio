@@ -9,6 +9,7 @@ QtObject {
     property alias followDashboardTheme: settings.followDashboardTheme
     property alias zoomPercent: settings.zoomPercent
     property alias zoomWheelModifier: settings.zoomWheelModifier
+    property alias hoverActionsDelayMs: settings.hoverActionsDelayMs
 
     function settingsUrl(path) {
         // The dashboard path is a filesystem path, not an already escaped URL.
@@ -26,5 +27,6 @@ QtObject {
         property bool followDashboardTheme: false
         property int zoomPercent: 125
         property string zoomWheelModifier: "ctrl"
+        property int hoverActionsDelayMs: 2000
     }
 }

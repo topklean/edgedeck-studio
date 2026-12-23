@@ -21,8 +21,10 @@ Item {
             verify(prefs !== null)
             compare(prefs.zoomPercent, 145)
             compare(prefs.zoomWheelModifier, "shift")
+            compare(prefs.hoverActionsDelayMs, 2000)
             prefs.zoomPercent = 175
             prefs.zoomWheelModifier = "alt"
+            prefs.hoverActionsDelayMs = 850
             // QSettings' QML properties are flushed on a delayed timer or destruction.
             wait(650)
             prefs.destroy()
@@ -31,6 +33,7 @@ Item {
             verify(prefs !== null)
             compare(prefs.zoomPercent, 175)
             compare(prefs.zoomWheelModifier, "alt")
+            compare(prefs.hoverActionsDelayMs, 850)
         }
     }
 }

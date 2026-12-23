@@ -1,4 +1,4 @@
-"""Static and geometry regression guards for Studio page actions, inline rename and drag-and-drop."""
+"""Static and geometry regression guards for Studio page actions, inline rename, drag-and-drop and hidden delay config."""
 from pathlib import Path
 import unittest
 
@@ -6,12 +6,20 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class StudioPageReorderTest(unittest.TestCase):
-    def test_page_list_drag_handle_indicator_and_animations(self):
+    def test_page_list_drag_handle_shadows_and_animations(self):
         qml = (ROOT / 'studio/StudioPageList.qml').read_text(encoding='utf-8')
         js = (ROOT / 'studio/PageReorder.js').read_text(encoding='utf-8')
         store = (ROOT / 'core/DashboardStore.qml').read_text(encoding='utf-8')
+        prefs = (ROOT / 'studio/StudioPreferences.qml').read_text(encoding='utf-8')
+        win = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
 
-        for fn in ('function slotForY(', 'function targetIndexForSlot(', 'function indicatorCenterY('):
+        for fn in (
+            'function slotForY(',
+            'function targetIndexForSlot(',
+            'function targetIndexForCenterY(',
+            'function rowShiftY(',
+            'function indicatorCenterY(',
+        ):
             self.assertIn(fn, js)
         self.assertIn('.pragma library', js)
 
@@ -24,6 +32,9 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "movePageUpButton"',
             'objectName: "movePageDownButton"',
             'objectName: "deletePageButton"',
+            'objectName: "pageOriginShadow"',
+            'objectName: "pageTargetShadow"',
+            'objectName: "pageOriginMarker"',
             'objectName: "pageDragHandle_" + pageRow.pid',
             'objectName: "pageHoverTimer_" + pageRow.pid',
             'objectName: "pageHoverActions_" + pageRow.pid',
@@ -34,15 +45,18 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "pageRenameButton_" + pageRow.pid',
             'objectName: "pageInlineRenameField_" + pageRow.pid',
             'objectName: "pageRenameConfirm_" + pageRow.pid',
-            'objectName: "pageDropIndicator"',
             'objectName: "pageDragGhost"',
-            'readonly property int hoverActionsDelayMs: 2000',
+            'win.pageHoverActionsDelayMs',
+            'PageReorder.targetIndexForCenterY(',
+            'PageReorder.rowShiftY(',
+            'transform: Translate {',
             'HoverHandler { id: rowHover }',
             '!pageListContainer.dragActive',
-            'id: dropBounceAnim',
+            'id: dragStartAnim',
+            'id: settleAnim',
             'Easing.OutBack',
-            'scale: shown ? 0.94 : 1.0',
-            'opacity: shown ? 0.68 : 0.0',
+            'to: 0.68',
+            'to: 0.94',
             'leftPadding: 26',
             'rightPadding: 28',
             'move: Transition {',
@@ -57,6 +71,14 @@ class StudioPageReorderTest(unittest.TestCase):
             'win.store.addMonitoringPreset()',
         ):
             self.assertIn(token, qml)
+
+        # Hidden config key in studio.ini (no GUI control exposed yet).
+        self.assertIn('property alias hoverActionsDelayMs: settings.hoverActionsDelayMs', prefs)
+        self.assertIn('property int hoverActionsDelayMs: 2000', prefs)
+        self.assertIn('readonly property int pageHoverActionsDelayMs:', win)
+        self.assertIn('studioPrefs.hoverActionsDelayMs', win)
+        for gui_file in ('studio/GlobalSettings.qml', 'studio/AppearanceSettings.qml', 'studio/StudioThemeSettings.qml'):
+            self.assertNotIn('hoverActionsDelayMs', (ROOT / gui_file).read_text(encoding='utf-8'))
 
         # Old bottom rename field and monitoring helper text must stay removed.
         self.assertNotIn('Nom de la page', qml)

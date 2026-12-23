@@ -27,6 +27,10 @@ FloatingWindow {
     readonly property int zoomPercent: studioZoom.zoomPercent
     readonly property real uiScale: studioZoom.uiScale
     readonly property string zoomModifier: studioZoom.zoomModifier
+    readonly property int pageHoverActionsDelayMs: {
+        const raw = studioPrefs.hoverActionsDelayMs
+        return Number.isFinite(raw) ? Math.max(0, Math.min(10000, Math.round(raw))) : 2000
+    }
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
     readonly property bool pagesTab: studioHeader.currentId === "pages"

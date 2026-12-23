@@ -15,7 +15,9 @@ StudioSection {
     readonly property int rowHeight: 40
     readonly property int rowSpacing: 6
     readonly property int rowStride: rowHeight + rowSpacing
-    readonly property int hoverActionsDelayMs: 2000
+    readonly property int hoverActionsDelayMs: (win && typeof win.pageHoverActionsDelayMs === "number" && isFinite(win.pageHoverActionsDelayMs))
+        ? Math.max(0, Math.min(10000, Math.round(win.pageHoverActionsDelayMs)))
+        : 2000
     readonly property int currentPageIndex: {
         win.store.revision
         win.store.pages.count
@@ -27,7 +29,7 @@ StudioSection {
     onVisibleChanged: {
         if (!visible) {
             editingPid = ""
-            pageListContainer.resetDrag()
+            pageListContainer.cancelDragImmediately()
         }
     }
 
@@ -71,7 +73,7 @@ StudioSection {
 
     function startInlineRename(pid) {
         if (!win.store.ready || !pid) return
-        pageListContainer.resetDrag()
+        pageListContainer.cancelDragImmediately()
         editingPid = pid
     }
 
@@ -267,89 +269,137 @@ StudioSection {
 
             property bool dragActive: false
             property bool dragMoved: false
+            property bool settling: false
+            property bool settleCommit: false
+            property bool suppressShiftAnim: false
+            property bool suppressMoveTransition: false
             property string dragPid: ""
             property string dragName: ""
             property int dragFromIndex: -1
-            property int dragDropSlot: -1
             property int dragTargetIndex: -1
             property real dragStartY: 0
             property real dragPointerY: 0
             property real dragPressOffsetY: 20
-            property string dropBouncePid: ""
-            property int dropBounceSeq: 0
 
-            readonly property bool hasEffectiveDrop: dragActive && dragMoved && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
-            readonly property real dropIndicatorCenterY: PageReorder.indicatorCenterY(dragDropSlot, win.store.pages.count, listPanel.rowHeight, listPanel.rowSpacing) - pageList.contentY
+            readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
+            readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
+            readonly property real originSlotY: dragFromIndex >= 0 ? (dragFromIndex * listPanel.rowStride - pageList.contentY) : 0
+            readonly property real targetSlotY: dragTargetIndex >= 0 ? (dragTargetIndex * listPanel.rowStride - pageList.contentY) : 0
 
-            function triggerDropBounce(pid) {
-                if (!pid) return
-                dropBouncePid = pid
-                dropBounceSeq++
+            function clampGhostY(rawY) {
+                return Math.max(0, Math.min(Math.max(0, pageListContainer.height - listPanel.rowHeight), Math.round(rawY)))
             }
 
             function updateDropTarget(pointerY) {
                 const count = win.store.pages.count
-                const contentPos = pointerY + pageList.contentY
-                const slot = PageReorder.slotForY(contentPos, count, listPanel.rowStride)
-                dragDropSlot = slot
-                dragTargetIndex = PageReorder.targetIndexForSlot(dragFromIndex, slot, count)
+                const ghostTop = clampGhostY(pointerY - dragPressOffsetY)
+                if (!settling) dragGhost.y = ghostTop
+                const centerContentY = ghostTop + listPanel.rowHeight / 2 + pageList.contentY
+                dragTargetIndex = PageReorder.targetIndexForCenterY(centerContentY, count, listPanel.rowStride)
             }
 
             function beginDrag(pid, name, index, pointerY, offsetY) {
                 if (!win.store.ready || win.store.pages.count <= 1) return false
+                if (settling) {
+                    settleAnim.stop()
+                    completeSettle()
+                }
                 listPanel.editingPid = ""
+                dragStartAnim.stop()
                 dragActive = true
                 dragMoved = false
+                settling = false
+                settleCommit = false
                 dragPid = pid
                 dragName = name
                 dragFromIndex = index
+                dragTargetIndex = index
                 dragStartY = pointerY
                 dragPointerY = pointerY
                 dragPressOffsetY = Math.max(0, Math.min(listPanel.rowHeight, offsetY))
-                updateDropTarget(pointerY)
+                dragGhost.y = clampGhostY(index * listPanel.rowStride - pageList.contentY)
+                dragGhost.scale = 1.0
+                dragGhost.opacity = 0.0
                 return true
             }
 
             function moveDrag(pointerY) {
                 if (!dragActive) return
                 dragPointerY = pointerY
-                if (!dragMoved && Math.abs(pointerY - dragStartY) >= 4)
+                if (!dragMoved && Math.abs(pointerY - dragStartY) >= 4) {
                     dragMoved = true
-                updateDropTarget(pointerY)
+                    dragStartAnim.restart()
+                }
+                if (dragMoved)
+                    updateDropTarget(pointerY)
             }
 
             function finishDrag(commit) {
                 if (!dragActive) return
                 const pid = dragPid
-                const target = dragTargetIndex
                 const moved = dragMoved
-                resetDrag()
-                if (commit && moved && target >= 0 && win.store.movePageTo) {
+                if (!moved) {
+                    resetDragState()
+                    if (commit && pid && win.store.choosePage) {
+                        win.store.choosePage(pid)
+                        win.store.selectedWidget = ""
+                    }
+                    return
+                }
+                dragStartAnim.stop()
+                dragActive = false
+                settling = true
+                settleCommit = commit
+                if (!commit) dragTargetIndex = dragFromIndex
+                const destIndex = dragTargetIndex >= 0 ? dragTargetIndex : dragFromIndex
+                settleYAnim.to = clampGhostY(destIndex * listPanel.rowStride - pageList.contentY)
+                settleAnim.restart()
+            }
+
+            function completeSettle() {
+                if (!settling && !dragActive) return
+                const doMove = settleCommit && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
+                const pid = dragPid
+                const target = dragTargetIndex
+                suppressShiftAnim = true
+                suppressMoveTransition = true
+                resetDragState()
+                if (doMove && win.store.movePageTo)
                     win.store.movePageTo(pid, target)
-                    triggerDropBounce(pid)
-                } else if (moved) {
-                    triggerDropBounce(pid)
-                } else if (commit && !moved && pid && win.store.choosePage) {
-                    win.store.choosePage(pid)
-                    win.store.selectedWidget = ""
+                Qt.callLater(function() {
+                    pageListContainer.suppressShiftAnim = false
+                    pageListContainer.suppressMoveTransition = false
+                })
+            }
+
+            function cancelDragImmediately() {
+                dragStartAnim.stop()
+                settleAnim.stop()
+                if (settling) {
+                    completeSettle()
+                } else {
+                    resetDragState()
                 }
             }
 
-            function resetDrag() {
+            function resetDragState() {
                 dragActive = false
                 dragMoved = false
+                settling = false
+                settleCommit = false
                 dragPid = ""
                 dragName = ""
                 dragFromIndex = -1
-                dragDropSlot = -1
                 dragTargetIndex = -1
+                dragGhost.opacity = 0.0
+                dragGhost.scale = 1.0
             }
 
             Connections {
                 target: win.store.pages
                 function onCountChanged() {
-                    if (pageListContainer.dragActive && pageListContainer.dragFromIndex >= win.store.pages.count)
-                        pageListContainer.resetDrag()
+                    if ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragFromIndex >= win.store.pages.count)
+                        pageListContainer.cancelDragImmediately()
                     if (listPanel.editingPid && win.store.pageIndex && win.store.pageIndex(listPanel.editingPid) < 0)
                         listPanel.editingPid = ""
                 }
@@ -377,18 +427,97 @@ StudioSection {
                 }
             }
 
+            // Shaded origin slot showing where the dragged page started.
+            Rectangle {
+                id: originSlotShadow
+                objectName: "pageOriginShadow"
+                z: 0
+                width: pageList.width
+                height: listPanel.rowHeight
+                y: pageListContainer.originSlotY
+                radius: 6
+                color: listPanel.editorColors.bg
+                border.width: 1
+                border.color: listPanel.editorColors.border
+                opacity: pageListContainer.dragVisualActive ? 0.85 : 0.0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 5
+                    color: "#28000000"
+                }
+            }
+
+            // Shaded target slot opened between neighboring page buttons.
+            Rectangle {
+                id: targetSlotShadow
+                objectName: "pageTargetShadow"
+                z: 1
+                width: pageList.width
+                height: listPanel.rowHeight
+                y: pageListContainer.targetSlotY
+                radius: 6
+                color: listPanel.editorColors.bg
+                border.width: 1.5
+                border.color: listPanel.editorColors.accent
+                opacity: pageListContainer.hasDistinctTarget ? 0.88 : 0.0
+                visible: opacity > 0.01
+
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                Behavior on y {
+                    enabled: targetSlotShadow.opacity > 0.05 && !pageListContainer.suppressShiftAnim
+                    NumberAnimation { duration: 160; easing.type: Easing.OutCubic }
+                }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 5
+                    color: "#2e000000"
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 5
+                    color: listPanel.editorColors.accent
+                    opacity: 0.10
+                }
+            }
+
+            // Subtle origin edge marker remaining visible even when sibling rows slide across origin.
+            Rectangle {
+                id: originEdgeMarker
+                objectName: "pageOriginMarker"
+                z: 5
+                x: 1
+                width: 3
+                height: listPanel.rowHeight - 12
+                y: pageListContainer.originSlotY + 6
+                radius: 1.5
+                color: listPanel.editorColors.muted
+                opacity: pageListContainer.hasDistinctTarget ? 0.45 : 0.0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            }
+
             ListView {
                 id: pageList
+                z: 2
                 anchors.fill: parent
                 clip: true
                 model: win.store.pages
                 spacing: listPanel.rowSpacing
-                interactive: !pageListContainer.dragActive
+                interactive: !pageListContainer.dragActive && !pageListContainer.settling
 
                 move: Transition {
-                    NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
+                    enabled: !pageListContainer.suppressMoveTransition
+                    NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
                 }
                 moveDisplaced: Transition {
+                    enabled: !pageListContainer.suppressMoveTransition
                     NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
                 }
 
@@ -399,17 +528,26 @@ StudioSection {
                     required property string name
                     readonly property bool isSelected: pid === win.store.currentPage
                     readonly property bool isEditing: listPanel.editingPid === pid
-                    readonly property bool isDragged: pageListContainer.dragActive && pageListContainer.dragMoved && pageListContainer.dragPid === pid
+                    readonly property bool isDragged: pageListContainer.dragVisualActive && pageListContainer.dragPid === pid
                     readonly property bool canReorder: win.store.ready && win.store.pages.count > 1 && !isEditing
-                    readonly property bool hoverEligible: rowHover.hovered && !isEditing && !pageListContainer.dragActive && win.store.ready
+                    readonly property bool hoverEligible: rowHover.hovered && !isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
+                    readonly property real visualShiftY: pageListContainer.dragVisualActive
+                        ? PageReorder.rowShiftY(index, pageListContainer.dragFromIndex, pageListContainer.dragTargetIndex, listPanel.rowStride)
+                        : 0
                     property bool hoverActionsShown: false
 
                     width: pageList.width
                     height: listPanel.rowHeight
-                    transformOrigin: Item.Center
-                    ListView.delayRemove: (pageListContainer.dragActive && pageListContainer.dragPid === pid) || isEditing
-                    opacity: isDragged ? 0.22 : 1.0
-                    Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
+                    ListView.delayRemove: ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragPid === pid) || isEditing
+                    opacity: isDragged ? 0.0 : 1.0
+
+                    transform: Translate {
+                        y: pageRow.visualShiftY
+                        Behavior on y {
+                            enabled: !pageListContainer.suppressShiftAnim
+                            NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                        }
+                    }
 
                     HoverHandler { id: rowHover }
 
@@ -425,34 +563,6 @@ StudioSection {
                         running: pageRow.hoverEligible && !pageRow.hoverActionsShown
                         onTriggered: {
                             if (pageRow.hoverEligible) pageRow.hoverActionsShown = true
-                        }
-                    }
-
-                    Connections {
-                        target: pageListContainer
-                        function onDropBounceSeqChanged() {
-                            if (pageListContainer.dropBouncePid === pageRow.pid)
-                                dropBounceAnim.restart()
-                        }
-                    }
-
-                    SequentialAnimation {
-                        id: dropBounceAnim
-                        NumberAnimation {
-                            target: pageRow
-                            property: "scale"
-                            from: 0.94
-                            to: 1.03
-                            duration: 130
-                            easing.type: Easing.OutQuad
-                        }
-                        NumberAnimation {
-                            target: pageRow
-                            property: "scale"
-                            to: 1.0
-                            duration: 190
-                            easing.type: Easing.OutBack
-                            easing.overshoot: 2.2
                         }
                     }
 
@@ -544,7 +654,7 @@ StudioSection {
                         }
                     }
 
-                    // Translucent delayed hover actions overlay (shown after 2 s hover, hidden during drag).
+                    // Translucent delayed hover actions overlay (shown after hoverActionsDelayMs, hidden during drag).
                     Rectangle {
                         id: rowHoverOverlay
                         objectName: "pageHoverActions_" + pageRow.pid
@@ -605,7 +715,7 @@ StudioSection {
                         objectName: "pageRenameButton_" + pageRow.pid
                         z: 3
                         visible: !pageRow.isEditing && opacity > 0.01
-                        enabled: win.store.ready && !pageListContainer.dragActive && !pageRow.isEditing
+                        enabled: win.store.ready && !pageListContainer.dragActive && !pageListContainer.settling && !pageRow.isEditing
                         anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
                         width: 24
                         height: 24
@@ -613,7 +723,7 @@ StudioSection {
                         hoverEnabled: true
                         focusPolicy: Qt.NoFocus
                         Accessible.name: "Renommer la page " + pageRow.name
-                        opacity: pageListContainer.dragActive ? 0.0
+                        opacity: (pageListContainer.dragActive || pageListContainer.settling) ? 0.0
                             : editBtn.hovered ? 1.0
                             : (rowHover.hovered || pageRow.isSelected) ? 0.62 : 0.24
                         Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
@@ -740,65 +850,21 @@ StudioSection {
                 ScrollBar.vertical: ScrollBar {}
             }
 
-            // Horizontal drop indicator centered between the target neighboring pages.
-            Item {
-                id: dropIndicator
-                objectName: "pageDropIndicator"
-                z: 15
-                anchors { left: parent.left; right: parent.right }
-                height: 6
-                y: Math.max(0, Math.min(pageListContainer.height - height, Math.round(pageListContainer.dropIndicatorCenterY - height / 2)))
-                opacity: pageListContainer.hasEffectiveDrop ? 1.0 : 0.0
-                visible: opacity > 0.01
-
-                Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
-                Behavior on y {
-                    enabled: dropIndicator.opacity > 0.05
-                    NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
-                }
-
-                Rectangle {
-                    anchors { left: parent.left; right: parent.right; leftMargin: 10; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                    height: 2
-                    radius: 1
-                    color: listPanel.editorColors.accent
-                }
-                Rectangle {
-                    anchors { left: parent.left; leftMargin: 7; verticalCenter: parent.verticalCenter }
-                    width: 6
-                    height: 6
-                    radius: 3
-                    color: listPanel.editorColors.accent
-                }
-                Rectangle {
-                    anchors { right: parent.right; rightMargin: 7; verticalCenter: parent.verticalCenter }
-                    width: 6
-                    height: 6
-                    radius: 3
-                    color: listPanel.editorColors.accent
-                }
-            }
-
-            // Translucent floating preview with start-drag shrink/bounce and fade.
+            // Translucent floating preview with start-drag shrink/bounce and smooth settle-to-target animation.
             Rectangle {
                 id: dragGhost
                 objectName: "pageDragGhost"
                 z: 20
-                readonly property bool shown: pageListContainer.dragActive && pageListContainer.dragMoved
-                visible: opacity > 0.01
+                visible: pageListContainer.dragVisualActive
                 width: pageList.width
                 height: listPanel.rowHeight
-                y: Math.max(0, Math.min(pageListContainer.height - height, Math.round(pageListContainer.dragPointerY - pageListContainer.dragPressOffsetY)))
                 transformOrigin: Item.Center
                 radius: 6
                 color: listPanel.editorColors.surface
                 border.width: 1.5
                 border.color: listPanel.editorColors.accent
-                opacity: shown ? 0.68 : 0.0
-                scale: shown ? 0.94 : 1.0
-
-                Behavior on opacity { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
-                Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 2.4 } }
+                opacity: 0.0
+                scale: 1.0
 
                 Row {
                     anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
@@ -829,6 +895,53 @@ StudioSection {
                         textFormat: Text.PlainText
                     }
                 }
+            }
+
+            ParallelAnimation {
+                id: dragStartAnim
+                NumberAnimation {
+                    target: dragGhost
+                    property: "opacity"
+                    to: 0.68
+                    duration: 140
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: dragGhost
+                    property: "scale"
+                    from: 1.0
+                    to: 0.94
+                    duration: 240
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 2.4
+                }
+            }
+
+            ParallelAnimation {
+                id: settleAnim
+                NumberAnimation {
+                    id: settleYAnim
+                    target: dragGhost
+                    property: "y"
+                    duration: 190
+                    easing.type: Easing.OutCubic
+                }
+                NumberAnimation {
+                    target: dragGhost
+                    property: "scale"
+                    to: 1.0
+                    duration: 220
+                    easing.type: Easing.OutBack
+                    easing.overshoot: 2.0
+                }
+                NumberAnimation {
+                    target: dragGhost
+                    property: "opacity"
+                    to: 1.0
+                    duration: 170
+                    easing.type: Easing.OutCubic
+                }
+                onFinished: pageListContainer.completeSettle()
             }
         }
         StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:"+ Exemple Monitoring"; enabled:win.store.ready; onClicked:listPanel.createPage(true) }

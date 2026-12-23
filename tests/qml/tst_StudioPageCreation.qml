@@ -97,30 +97,36 @@ Item {
             const p1 = host.store.pages.get(1).pid
             const p2 = host.store.pages.get(2).pid
             const handle = findChild(panel, "pageDragHandle_" + p0)
-            const indicator = findChild(panel, "pageDropIndicator")
+            const originShadow = findChild(panel, "pageOriginShadow")
+            const targetShadow = findChild(panel, "pageTargetShadow")
             const hoverOverlay = findChild(panel, "pageHoverActions_" + p0)
             const hoverTimer = findChild(panel, "pageHoverTimer_" + p0)
             verify(!!handle)
-            verify(!!indicator)
+            verify(!!originShadow)
+            verify(!!targetShadow)
             verify(!!hoverOverlay)
             verify(!!hoverTimer)
             compare(hoverTimer.interval, 2000)
-            compare(indicator.visible, false)
+            compare(originShadow.visible, false)
+            compare(targetShadow.visible, false)
 
             mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton)
-            // Drag row 0 past row 1 into the gap between row 1 and row 2 (slot 2 -> target index 1).
-            mouseMove(handle, handle.width / 2, handle.height / 2 + 72)
-            tryVerify(() => indicator.visible && indicator.opacity > 0.5)
+            // Start dragging: origin slot becomes shaded immediately.
+            mouseMove(handle, handle.width / 2, handle.height / 2 + 8)
+            tryVerify(() => originShadow.visible && originShadow.opacity > 0.5)
+            // Drag row 0 onto row 1: sibling rows shift apart and target slot 1 (y=46) becomes shaded.
+            mouseMove(handle, handle.width / 2, handle.height / 2 + 48)
+            tryVerify(() => targetShadow.visible && targetShadow.opacity > 0.5)
+            tryCompare(targetShadow, "y", 46)
             // Hover actions must remain hidden during drag.
             compare(hoverOverlay.enabled, false)
-            // Centered in the 6px gap between [46..86] and [92..132]: center y=89, height=6 => y=86.
-            tryCompare(indicator, "y", 86)
-            mouseRelease(handle, handle.width / 2, handle.height / 2 + 72, Qt.LeftButton)
+            mouseRelease(handle, handle.width / 2, handle.height / 2 + 48, Qt.LeftButton)
 
-            compare(host.store.pages.get(0).pid, p1)
-            compare(host.store.pages.get(1).pid, p0)
+            // Wait for smooth settle-to-target animation to finish and commit reorder.
+            tryVerify(() => host.store.pages.get(0).pid === p1 && host.store.pages.get(1).pid === p0)
             compare(host.store.pages.get(2).pid, p2)
-            tryCompare(indicator, "visible", false)
+            tryCompare(originShadow, "visible", false)
+            tryCompare(targetShadow, "visible", false)
         }
         function test_inline_rename_and_duplicate_toolbar() {
             while (host.store.pages.count < 2) host.store.addPage()

@@ -48,7 +48,30 @@ assert.equal(ctx.indicatorCenterY(2, 4, rowHeight, spacing), 89); // between [46
 assert.equal(ctx.indicatorCenterY(3, 4, rowHeight, spacing), 135);
 assert.equal(ctx.indicatorCenterY(4, 4, rowHeight, spacing), 181);
 
-// Static wiring checks on StudioPageList.qml and DashboardStore.qml.
+// Center-Y target index and sibling row shift helpers for dynamic gap opening.
+assert.equal(ctx.targetIndexForCenterY(-10, 4, stride), 0);
+assert.equal(ctx.targetIndexForCenterY(20, 4, stride), 0);
+assert.equal(ctx.targetIndexForCenterY(45, 4, stride), 0);
+assert.equal(ctx.targetIndexForCenterY(46, 4, stride), 1);
+assert.equal(ctx.targetIndexForCenterY(92, 4, stride), 2);
+assert.equal(ctx.targetIndexForCenterY(200, 4, stride), 3);
+
+// Moving row 0 down to target 2 shifts rows 1 and 2 upward by -stride.
+assert.equal(ctx.rowShiftY(0, 0, 2, stride), 0);
+assert.equal(ctx.rowShiftY(1, 0, 2, stride), -stride);
+assert.equal(ctx.rowShiftY(2, 0, 2, stride), -stride);
+assert.equal(ctx.rowShiftY(3, 0, 2, stride), 0);
+
+// Moving row 2 up to target 0 shifts rows 0 and 1 downward by +stride.
+assert.equal(ctx.rowShiftY(0, 2, 0, stride), stride);
+assert.equal(ctx.rowShiftY(1, 2, 0, stride), stride);
+assert.equal(ctx.rowShiftY(2, 2, 0, stride), 0);
+assert.equal(ctx.rowShiftY(3, 2, 0, stride), 0);
+
+// Same origin and target never shifts any row.
+for (let i = 0; i < 4; ++i) assert.equal(ctx.rowShiftY(i, 1, 1, stride), 0);
+
+// Static wiring checks on StudioPageList.qml, StudioPreferences.qml and DashboardStore.qml.
 const qml = read('studio/StudioPageList.qml');
 for (const token of [
     'import "PageReorder.js" as PageReorder',
@@ -58,6 +81,8 @@ for (const token of [
     'objectName: "movePageUpButton"',
     'objectName: "movePageDownButton"',
     'objectName: "deletePageButton"',
+    'objectName: "pageOriginShadow"',
+    'objectName: "pageTargetShadow"',
     'objectName: "pageDragHandle_" + pageRow.pid',
     'objectName: "pageHoverActions_" + pageRow.pid',
     'objectName: "pageRowDuplicate_" + pageRow.pid',
@@ -66,10 +91,10 @@ for (const token of [
     'objectName: "pageRowDelete_" + pageRow.pid',
     'objectName: "pageRenameButton_" + pageRow.pid',
     'objectName: "pageInlineRenameField_" + pageRow.pid',
-    'objectName: "pageDropIndicator"',
     'objectName: "pageDragGhost"',
-    'readonly property int hoverActionsDelayMs: 2000',
-    'id: dropBounceAnim',
+    'win.pageHoverActionsDelayMs',
+    'id: dragStartAnim',
+    'id: settleAnim',
     'Easing.OutBack',
     'move: Transition {',
     'moveDisplaced: Transition {',
@@ -84,8 +109,12 @@ assert.ok(!qml.includes('Nom de la page'), 'Legacy bottom rename field should be
 assert.ok(!qml.includes('Ajoute une page de monitoring sans remplacer les autres.'), 'Monitoring helper text should be removed');
 assert.ok(qml.indexOf('id: pageActionBar') < qml.indexOf('id: pageListContainer'), 'Quick action bar must sit above page list');
 
+const prefs = read('studio/StudioPreferences.qml');
+assert.ok(prefs.includes('property int hoverActionsDelayMs: 2000'));
+assert.ok(prefs.includes('property alias hoverActionsDelayMs: settings.hoverActionsDelayMs'));
+
 const store = read('core/DashboardStore.qml');
 assert.ok(store.includes('function renamePage(value, id)'));
 assert.ok(store.includes('function duplicatePage(id)'));
 
-console.log('Studio page drag-and-drop reorder, toolbar actions and inline rename PASS');
+console.log('Studio page drag-and-drop reorder, shadows, settle animation, hidden delay config and inline rename PASS');
