@@ -136,6 +136,8 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "collapsePagesButton"',
             'objectName: "expandPagesButton"',
             'objectName: "collapsedPagesRail"',
+            'objectName: "collapsedPagesHighlight"',
+            'objectName: "collapsedPagesClickArea"',
             'property bool overlayMode: false',
             'readonly property bool interactionBusy:',
             'readonly property bool railHovered: railHoverHandler.hovered',

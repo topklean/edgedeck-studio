@@ -63,7 +63,7 @@ ColumnLayout {
 
     Timer {
         id: flyoutOpenTimer
-        interval: 80
+        interval: 180
         repeat: false
         onTriggered: if (editorPage.flyoutShouldStayOpen) editorPage.pagesFlyoutOpen = true
     }

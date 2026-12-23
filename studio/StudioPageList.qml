@@ -223,13 +223,33 @@ StudioSection {
 
     Layout.preferredWidth:210; Layout.fillHeight:true
 
+    // Hover highlight overlay across the entire collapsed rail.
+    Rectangle {
+        id: collapsedRailHighlight
+        objectName: "collapsedPagesHighlight"
+        anchors.fill: parent
+        radius: listPanel.radius
+        color: listPanel.editorColors.accent
+        opacity: listPanel.collapsed && listPanel.railHovered ? 0.14 : 0.0
+        visible: opacity > 0.005
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+    }
+    Rectangle {
+        anchors.fill: parent
+        radius: listPanel.radius
+        color: "transparent"
+        border.width: 1.5
+        border.color: listPanel.editorColors.accent
+        opacity: listPanel.collapsed && listPanel.railHovered ? 0.85 : 0.0
+        visible: opacity > 0.005
+        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+    }
+
     // Compact rail shown when the page column is collapsed.
-    ColumnLayout {
+    Item {
         id: collapsedPagesRail
         objectName: "collapsedPagesRail"
         anchors.fill: parent
-        anchors.margins: 4
-        spacing: 8
         opacity: listPanel.collapsed ? 1.0 : 0.0
         visible: opacity > 0.01
         enabled: listPanel.collapsed
@@ -240,78 +260,95 @@ StudioSection {
             enabled: listPanel.collapsed
         }
 
-        Button {
-            id: expandPagesBtn
-            objectName: "expandPagesButton"
-            Layout.alignment: Qt.AlignHCenter
-            width: 28
-            height: 28
-            padding: 0
-            hoverEnabled: true
-            Accessible.name: "Afficher la colonne des pages"
+        // Clicking anywhere on the collapsed rail expands the pages column.
+        MouseArea {
+            id: railClickArea
+            objectName: "collapsedPagesClickArea"
+            anchors.fill: parent
+            enabled: listPanel.collapsed
+            acceptedButtons: Qt.LeftButton
+            cursorShape: Qt.PointingHandCursor
             onClicked: listPanel.collapseToggled()
-            background: StudioControlBackground {
-                owner: expandPagesBtn
-                ink: listPanel.editorColors
-            }
-            contentItem: Item {
-                Image {
-                    anchors.centerIn: parent
-                    width: 15
-                    height: 15
-                    source: Qt.resolvedUrl("icons/actions/panel-expand-right.svg")
-                    sourceSize: Qt.size(30, 30)
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    layer.enabled: true
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: expandPagesBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.text
-                        autoPaddingEnabled: false
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 4
+            spacing: 8
+
+            Button {
+                id: expandPagesBtn
+                objectName: "expandPagesButton"
+                Layout.alignment: Qt.AlignHCenter
+                width: 28
+                height: 28
+                padding: 0
+                hoverEnabled: true
+                Accessible.name: "Afficher la colonne des pages"
+                onClicked: listPanel.collapseToggled()
+                background: StudioControlBackground {
+                    owner: expandPagesBtn
+                    ink: listPanel.editorColors
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 15
+                        height: 15
+                        source: Qt.resolvedUrl("icons/actions/panel-expand-right.svg")
+                        sourceSize: Qt.size(30, 30)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: (expandPagesBtn.hovered || listPanel.railHovered) ? listPanel.editorColors.accent : listPanel.editorColors.text
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                ToolTip {
+                    id: expandTip
+                    visible: expandPagesBtn.hovered
+                    delay: 300
+                    text: "Afficher la colonne des pages"
+                    background: Rectangle {
+                        color: listPanel.editorColors.panel
+                        border.width: 1
+                        border.color: listPanel.editorColors.border
+                        radius: 5
+                    }
+                    contentItem: Text {
+                        text: expandTip.text
+                        color: listPanel.editorColors.text
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
                     }
                 }
             }
-            ToolTip {
-                id: expandTip
-                visible: expandPagesBtn.hovered
-                delay: 300
-                text: "Afficher la colonne des pages"
-                background: Rectangle {
-                    color: listPanel.editorColors.panel
-                    border.width: 1
-                    border.color: listPanel.editorColors.border
-                    radius: 5
-                }
-                contentItem: Text {
-                    text: expandTip.text
-                    color: listPanel.editorColors.text
+
+            Text {
+                Layout.alignment: Qt.AlignHCenter
+                text: (listPanel.currentPageIndex >= 0 ? (listPanel.currentPageIndex + 1) : 1) + "/" + Math.max(1, win.store.pages.count)
+                color: listPanel.railHovered ? listPanel.editorColors.accent : listPanel.editorColors.accentText
+                font.pixelSize: 10
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+
+            Item {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Text {
+                    anchors.centerIn: parent
+                    rotation: -90
+                    text: "PAGES"
+                    color: listPanel.railHovered ? listPanel.editorColors.text : listPanel.editorColors.muted
                     font.pixelSize: 11
+                    font.bold: true
+                    font.letterSpacing: 1.4
                     textFormat: Text.PlainText
                 }
-            }
-        }
-
-        Text {
-            Layout.alignment: Qt.AlignHCenter
-            text: (listPanel.currentPageIndex >= 0 ? (listPanel.currentPageIndex + 1) : 1) + "/" + Math.max(1, win.store.pages.count)
-            color: listPanel.editorColors.accentText
-            font.pixelSize: 10
-            font.bold: true
-            textFormat: Text.PlainText
-        }
-
-        Item {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Text {
-                anchors.centerIn: parent
-                rotation: -90
-                text: "PAGES"
-                color: listPanel.editorColors.muted
-                font.pixelSize: 11
-                font.bold: true
-                font.letterSpacing: 1.4
-                textFormat: Text.PlainText
             }
         }
     }
