@@ -50,4 +50,12 @@ const sceneContract = {kind:'obs_scene',version:1,rules:{scene:v=>v,imagePath:v=
 eq(L.pluginSetting(clonedPreserved, 'w-copy', 'obs_scene', sceneContract, 'scene'), 'Jeu');
 eq(L.pluginSetting(clonedPreserved, 'w-copy', 'obs_scene', sceneContract, 'imagePath'), '/tmp/a.jpg');
 eq(L.pluginSetting(clonedPreserved, 'w-copy', 'obs_scene', sceneContract, 'showTitle'), false);
-console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio, copier-coller).`);
+// Multi-selection group move, alignment & group paste geometry
+const grpOrigins = [{wid:'a',kind:'obs_scene',gx:0,gy:0,gw:8,gh:6},{wid:'b',kind:'obs_scene',gx:8,gy:2,gw:8,gh:6}];
+const grpItems = grpOrigins.concat([{wid:'obs',gx:30,gy:0,gw:8,gh:6}]);
+eq(L.moveGroupDelta(grpOrigins, 4, 2, grpItems), [{wid:'a',gx:4,gy:2,gw:8,gh:6},{wid:'b',gx:12,gy:4,gw:8,gh:6}]);
+eq(L.moveGroupDelta(grpOrigins, 20, 0, grpItems), null); // overlaps 'obs' at x=30
+eq(L.alignGroup(grpOrigins, 'top', grpItems), [{wid:'a',gx:0,gy:0,gw:8,gh:6},{wid:'b',gx:8,gy:0,gw:8,gh:6}]);
+const pastedGrp = L.findFreeGroup(grpOrigins, grpOrigins, true);
+eq(pastedGrp, [{gx:16,gy:0,gw:8,gh:6},{gx:24,gy:2,gw:8,gh:6}]);
+console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio, copier-coller, multi-sélection).`);

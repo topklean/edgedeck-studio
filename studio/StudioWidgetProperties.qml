@@ -5,11 +5,45 @@ import QtQuick.Layouts
 import "../design/Tokens.js" as Tokens
 import "../design" as Design
 import "../modules/audio/waveform" as Wave
+import "../widgets/ObsScene.js" as ObsScene
+import "../widgets/ObsSource.js" as ObsSource
+import "../widgets/ObsMacro.js" as ObsMacro
 
 StudioSection {
     id: propertiesPanel
     readonly property var editorColors: StudioPalette.forItem(propertiesPanel)
     required property var win
+    readonly property bool multiSelected: win.selectedCount > 1
+    readonly property bool singleSelected: win.selectedCount === 1 && !!win.selected
+    readonly property var selectedRows: {
+        win.store.revision
+        const ids = win.selectedIds || []
+        const out = []
+        for (const id of ids) {
+            const w = win.store.widget(id)
+            if (w) out.push(w)
+        }
+        return out
+    }
+    readonly property bool allSelectedObs: multiSelected && selectedRows.length > 1 && selectedRows.every(w => ["obs_scene", "obs_source", "obs_macro"].includes(w.kind))
+    readonly property bool allSelectedMonitor: multiSelected && selectedRows.length > 1 && selectedRows.every(w => win.store.isMonitor(w.kind) || win.store.isSummary(w.kind))
+    readonly property var fontEditableIds: {
+        const excluded = ["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","chat","image"]
+        return selectedRows.filter(w => excluded.indexOf(w.kind) < 0).map(w => w.wid)
+    }
+    function obsContractFor(kind) {
+        if (kind === "obs_scene") return ObsScene.contract
+        if (kind === "obs_source") return ObsSource.contract
+        if (kind === "obs_macro") return ObsMacro.contract
+        return null
+    }
+    function applyObsSettingToSelection(key, value) {
+        if (!win.store.ready) return
+        for (const w of selectedRows) {
+            const c = obsContractFor(w.kind)
+            if (c) win.store.setPluginSetting(w.wid, c, key, value)
+        }
+    }
     theme: propertiesPanel.editorColors
     Layout.preferredWidth:310; Layout.fillHeight:true
     ColumnLayout {
@@ -21,9 +55,9 @@ StudioSection {
             StudioButton {
                 objectName: "copyWidgetButton"
                 Layout.fillWidth: true
-                text: "Copier"
-                enabled: !!win.selected && win.store.ready
-                Accessible.name: "Copier le widget sélectionné (Ctrl+C)"
+                text: propertiesPanel.multiSelected ? "Copier (" + win.selectedCount + ")" : "Copier"
+                enabled: win.selectedCount > 0 && win.store.ready
+                Accessible.name: "Copier la sélection (Ctrl+C)"
                 onClicked: win.copySelectedWidget()
             }
             StudioButton {
@@ -32,7 +66,7 @@ StudioSection {
                 text: "Coller"
                 highlighted: win.store.hasClipboardWidget
                 enabled: win.store.hasClipboardWidget && win.store.ready
-                Accessible.name: "Coller le widget copié sur la page courante (Ctrl+V)"
+                Accessible.name: "Coller la sélection sur la page courante (Ctrl+V)"
                 onClicked: win.pasteWidget()
             }
         }
@@ -41,10 +75,111 @@ StudioSection {
             theme: propertiesPanel.editorColors
             text: "Presse-papiers : " + win.store.clipboardLabel + " · Ctrl+V pour coller"
         }
-        StudioSmallText { theme: propertiesPanel.editorColors; visible:!win.selected; text:"Sélectionne un widget dans l'aperçu pour modifier ses propriétés." }
-        Item { Layout.fillHeight: true; visible: !win.selected }
+        StudioSmallText { theme: propertiesPanel.editorColors; visible:win.selectedCount === 0; text:"Sélectionne un widget (ou Shift+clic / glisser un rectangle pour en sélectionner plusieurs)." }
+        Item { Layout.fillHeight: true; visible: win.selectedCount === 0 }
         ScrollView {
-            id:props; Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:0; Layout.preferredHeight:200; visible:!!win.selected; clip:true; contentWidth:availableWidth
+            id: multiProps
+            objectName: "multiSelectionInspector"
+            Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 0; Layout.preferredHeight: 200
+            visible: propertiesPanel.multiSelected
+            clip: true; contentWidth: availableWidth
+            ColumnLayout {
+                width: multiProps.availableWidth
+                spacing: 8
+                StudioHeading { theme: propertiesPanel.editorColors; text: win.selectedCount + " widgets sélectionnés" }
+                StudioSmallText {
+                    theme: propertiesPanel.editorColors
+                    text: "Glisse n’importe quel widget sélectionné pour déplacer tout le groupe, ou utilise les actions ci-dessous."
+                }
+                StudioButton {
+                    Layout.fillWidth: true
+                    text: "Tout désélectionner"
+                    onClicked: win.store.clearSelection()
+                }
+                StudioFold {
+                    title: "Position et alignement"; expanded: true
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Déplacer le groupe (1 cellule)" }
+                    RowLayout {
+                        Layout.fillWidth: true; spacing: 6
+                        StudioButton { Layout.fillWidth: true; text: "←"; Accessible.name: "Déplacer à gauche"; onClicked: win.store.nudgeWidgets(win.selectedIds, -1, 0) }
+                        StudioButton { Layout.fillWidth: true; text: "↑"; Accessible.name: "Déplacer en haut"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, -1) }
+                        StudioButton { Layout.fillWidth: true; text: "↓"; Accessible.name: "Déplacer en bas"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, 1) }
+                        StudioButton { Layout.fillWidth: true; text: "→"; Accessible.name: "Déplacer à droite"; onClicked: win.store.nudgeWidgets(win.selectedIds, 1, 0) }
+                    }
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Aligner la sélection" }
+                    GridLayout {
+                        Layout.fillWidth: true; columns: 2; columnSpacing: 6; rowSpacing: 6
+                        StudioButton { Layout.fillWidth: true; text: "Aligner à gauche"; onClicked: win.store.alignWidgets(win.selectedIds, "left") }
+                        StudioButton { Layout.fillWidth: true; text: "Aligner à droite"; onClicked: win.store.alignWidgets(win.selectedIds, "right") }
+                        StudioButton { Layout.fillWidth: true; text: "Aligner en haut"; onClicked: win.store.alignWidgets(win.selectedIds, "top") }
+                        StudioButton { Layout.fillWidth: true; text: "Aligner en bas"; onClicked: win.store.alignWidgets(win.selectedIds, "bottom") }
+                    }
+                }
+                StudioFold {
+                    visible: propertiesPanel.fontEditableIds.length > 0
+                    title: "Police commune"; expanded: true
+                    RowLayout {
+                        id: fontBatchRow
+                        Layout.fillWidth: true; spacing: 6
+                        readonly property int baseSize: propertiesPanel.selectedRows.length > 0 ? propertiesPanel.selectedRows[0].fontSize : 24
+                        StudioButton {
+                            text: "−"
+                            onClicked: win.store.setOptionMany(propertiesPanel.fontEditableIds, "fontSize", Math.max(10, fontBatchRow.baseSize - 2))
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            text: fontBatchRow.baseSize + " px"
+                            color: propertiesPanel.editorColors.text
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                        StudioButton {
+                            text: "+"
+                            onClicked: win.store.setOptionMany(propertiesPanel.fontEditableIds, "fontSize", Math.min(80, fontBatchRow.baseSize + 2))
+                        }
+                    }
+                }
+                StudioFold {
+                    visible: propertiesPanel.allSelectedObs
+                    title: "Apparence OBS (lot)"; expanded: true
+                    StudioSwitch {
+                        text: "Afficher le titre"
+                        checked: {
+                            win.store.revision
+                            if (!propertiesPanel.allSelectedObs || propertiesPanel.selectedRows.length === 0) return true
+                            const w = propertiesPanel.selectedRows[0]
+                            const c = propertiesPanel.obsContractFor(w.kind)
+                            const v = c ? win.store.pluginSetting(w.wid, c, "showTitle") : undefined
+                            return v !== false
+                        }
+                        onToggled: propertiesPanel.applyObsSettingToSelection("showTitle", checked)
+                    }
+                    StudioSmallText {
+                        theme: propertiesPanel.editorColors
+                        text: "S’applique immédiatement à tous les widgets OBS sélectionnés."
+                    }
+                }
+                StudioFold {
+                    visible: propertiesPanel.allSelectedMonitor
+                    title: "Apparence globale (lot)"; expanded: true
+                    StudioSwitch {
+                        text: "Hériter de l’apparence globale"
+                        checked: propertiesPanel.selectedRows.length > 0 && propertiesPanel.selectedRows.every(w => w.monitorUseGlobalDesign === true)
+                        onToggled: win.store.setOptionMany(win.selectedIds, "monitorUseGlobalDesign", checked)
+                    }
+                }
+                StudioButton {
+                    objectName: "deleteMultiWidgetsButton"
+                    Layout.fillWidth: true
+                    text: "Supprimer les " + win.selectedCount + " widgets"
+                    enabled: propertiesPanel.multiSelected && win.store.ready
+                    onClicked: win.requestSelectionDeletion()
+                }
+            }
+        }
+        ScrollView {
+            id:props; Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:0; Layout.preferredHeight:200; visible:propertiesPanel.singleSelected; clip:true; contentWidth:availableWidth
             ColumnLayout {
                 width:props.availableWidth; spacing:7
                 StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }

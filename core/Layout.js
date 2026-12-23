@@ -19,6 +19,10 @@ function overlaps(a,b) { return Geometry.overlaps(a,b) }
 function fits(w,items,ignore) { return Geometry.fits(w,items,ignore) }
 function findFree(kind,items) { return Geometry.findFree(kind,items) }
 function findFreeSize(kind,items,prefW,prefH,nearX,nearY) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY) }
+function fitsGroup(rects,items,ignoreIds) { return Geometry.fitsGroup(rects,items,ignoreIds) }
+function moveGroupDelta(origins,dx,dy,items) { return Geometry.moveGroupDelta(origins,dx,dy,items) }
+function alignGroup(origins,edge,items) { return Geometry.alignGroup(origins,edge,items) }
+function findFreeGroup(clips,items,nearSamePage) { return Geometry.findFreeGroup(clips,items,nearSamePage) }
 function twitchToolbarOptions(w, legacy) { return Options.twitchToolbarOptions(w, legacy) }
 function twitchToolbarOpacity(value) { return Options.twitchToolbarOpacity(value) }
 function audioDeviceId(value) { return Options.audioDeviceId(value) }

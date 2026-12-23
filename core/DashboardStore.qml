@@ -32,19 +32,75 @@ Item {
         iconScale:globalSettings.iconScale, iconColor:globalSettings.iconColor, iconWeight:globalSettings.iconWeight, sliderTrackWidth:globalSettings.sliderTrackWidth, audioStripWidth:globalSettings.audioStripWidth, audioPeakMeter:globalSettings.audioPeakMeter, sliderShape:globalSettings.sliderShape, sliderStyle:globalSettings.sliderStyle, sliderHandleStyle:globalSettings.sliderHandleStyle})
     property string currentPage: "page-1"
     property string selectedWidget: ""
+    property var selectedWidgets: []
+    property bool _syncingSelection: false
+    onSelectedWidgetChanged: {
+        if (_syncingSelection) return
+        _syncingSelection = true
+        if (!selectedWidget) {
+            if (selectedWidgets.length > 0) selectedWidgets = []
+        } else if (selectedWidgets.indexOf(selectedWidget) < 0) {
+            selectedWidgets = [selectedWidget]
+        }
+        _syncingSelection = false
+    }
+    function isWidgetSelected(id) { return !!id && selectedWidgets.indexOf(id) >= 0 }
+    function selectWidget(id) {
+        _syncingSelection = true
+        if (id && widgetIndex(id) >= 0 && widget(id).pid === currentPage) {
+            selectedWidgets = [id]
+            selectedWidget = id
+        } else {
+            selectedWidgets = []
+            selectedWidget = ""
+        }
+        _syncingSelection = false
+    }
+    function toggleWidgetSelection(id) {
+        if (!id || widgetIndex(id) < 0 || widget(id).pid !== currentPage) return
+        _syncingSelection = true
+        const idx = selectedWidgets.indexOf(id)
+        let next
+        if (idx >= 0) {
+            next = selectedWidgets.filter(w => w !== id)
+            selectedWidgets = next
+            selectedWidget = next.length > 0 ? next[next.length - 1] : ""
+        } else {
+            next = selectedWidgets.concat([id])
+            selectedWidgets = next
+            selectedWidget = id
+        }
+        _syncingSelection = false
+    }
+    function setWidgetSelection(ids) {
+        _syncingSelection = true
+        const clean = []
+        if (Array.isArray(ids)) {
+            for (const id of ids) {
+                if (typeof id === "string" && id && clean.indexOf(id) < 0 && widgetIndex(id) >= 0 && widget(id).pid === currentPage)
+                    clean.push(id)
+            }
+        }
+        selectedWidgets = clean
+        selectedWidget = clean.length > 0 ? clean[clean.length - 1] : ""
+        _syncingSelection = false
+    }
+    function clearSelection() { selectWidget("") }
     property string status: ""
     property int revision: 0
     property bool ready: false
     // Opaque JSON is never appended to a ListModel or passed to a view.
     property string preservedJson: "{}"
     property int serial: 0
-    // Ephemeral Studio clipboard for copy/paste across pages (including M04 settings).
-    property var clipboardWidget: null
-    readonly property bool hasClipboardWidget: clipboardWidget !== null
+    // Ephemeral Studio clipboard for single or multi-widget copy/paste across pages (including M04 settings).
+    property var clipboardWidgets: []
+    readonly property bool hasClipboardWidget: clipboardWidgets.length > 0
     readonly property string clipboardLabel: {
-        if (!clipboardWidget) return ""
-        const s = spec(clipboardWidget.kind)
-        return clipboardWidget.label || (s ? s.name : clipboardWidget.kind)
+        if (clipboardWidgets.length === 0) return ""
+        if (clipboardWidgets.length > 1) return clipboardWidgets.length + " widgets"
+        const first = clipboardWidgets[0]
+        const s = spec(first.kind)
+        return first.label || (s ? s.name : first.kind)
     }
     ListModel { id: pageModel }
     ListModel { id: widgetModel }
@@ -200,15 +256,10 @@ Item {
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
         widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
-        selectedWidget=id;revision++;save()
+        selectWidget(id);revision++;save()
     }
-    function copyWidget(id) {
-        const i = widgetIndex(id)
-        if (!ready || i < 0) return false
-        const w = widgets.get(i)
-        const s = spec(w.kind)
-        if (!s) return false
-        clipboardWidget = Object.assign({
+    function _snapshotClipboardItem(w) {
+        return Object.assign({
             kind: w.kind,
             pid: w.pid,
             gx: w.gx,
@@ -229,44 +280,189 @@ Item {
             favoritePrefs: L.favoritePreferences(w.favoritePrefs),
             preservedData: L.extractWidgetData(preservedJson, w.wid, w.kind)
         }, L.monitorOptions(w), L.twitchToolbarOptions(w))
-        status = "Widget copié : " + (w.label || s.name)
+    }
+    function copyWidgets(ids) {
+        if (!ready || !Array.isArray(ids) || ids.length === 0) return false
+        const list = []
+        const seen = {}
+        for (const id of ids) {
+            if (typeof id !== "string" || seen[id]) continue
+            const i = widgetIndex(id)
+            if (i < 0) continue
+            const w = widgets.get(i)
+            if (!spec(w.kind)) continue
+            seen[id] = true
+            list.push(_snapshotClipboardItem(w))
+        }
+        if (list.length === 0) return false
+        clipboardWidgets = list
+        if (list.length === 1) {
+            const s = spec(list[0].kind)
+            status = "Widget copié : " + (list[0].label || s.name)
+        } else {
+            status = list.length + " widgets copiés"
+        }
         return true
     }
-    function pasteWidget() {
-        if (!ready || !clipboardWidget) return ""
-        const clip = clipboardWidget
-        const s = spec(clip.kind)
-        if (!s) return ""
-        if (widgets.count >= 128) { status = "Limite : 128 widgets"; return "" }
-        if (s.single && has(clip.kind)) { status = "Une seule instance de ce module Twitch est autorisée"; return "" }
-        const samePage = clip.pid === currentPage
-        const r = L.findFreeSize(clip.kind, items(currentPage), clip.gw, clip.gh, samePage ? clip.gx : undefined, samePage ? clip.gy : undefined)
-        if (!r) { status = "Pas assez de place sur cette page pour coller le widget."; return "" }
-        const id = uid("widget")
-        if (clip.preservedData)
-            preservedJson = L.cloneWidgetData(preservedJson, clip.preservedData, id, clip.kind)
-        widgets.append(Object.assign({
-            wid: id,
-            pid: currentPage,
-            kind: clip.kind,
-            label: clip.label,
-            path: clip.path,
-            hiddenJson: clip.hiddenJson,
-            audioOrderJson: clip.audioOrderJson,
-            showInputs: clip.showInputs,
-            showOutputs: clip.showOutputs,
-            showApps: clip.showApps,
-            fontSize: clip.fontSize,
-            latencyProfile: clip.latencyProfile,
-            audioDeviceId: clip.audioDeviceId,
-            waveformPrefs: clip.waveformPrefs,
-            favoritePrefs: clip.favoritePrefs
-        }, r, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
-        selectedWidget = id
+    function copyWidget(id) { return copyWidgets([id]) }
+    function pasteWidgets() {
+        if (!ready || clipboardWidgets.length === 0) return []
+        const clips = clipboardWidgets
+        const eligible = []
+        const seenSingle = {}
+        let skippedSingle = 0
+        for (const clip of clips) {
+            const s = spec(clip.kind)
+            if (!s) continue
+            if (s.single && (has(clip.kind) || seenSingle[clip.kind])) {
+                skippedSingle++
+                continue
+            }
+            if (s.single) seenSingle[clip.kind] = true
+            eligible.push(clip)
+        }
+        if (eligible.length === 0) {
+            status = skippedSingle > 0 ? "Une seule instance de ce module Twitch est autorisée" : "Aucun widget à coller"
+            return []
+        }
+        if (widgets.count + eligible.length > 128) {
+            status = "Limite : 128 widgets"
+            return []
+        }
+        const pageItems = items(currentPage)
+        let placements = null
+        if (eligible.length === 1) {
+            const c = eligible[0]
+            const samePage = c.pid === currentPage
+            const r = L.findFreeSize(c.kind, pageItems, c.gw, c.gh, samePage ? c.gx : undefined, samePage ? c.gy : undefined)
+            if (r) placements = [r]
+        } else {
+            const samePage = eligible.every(c => c.pid === currentPage)
+            placements = L.findFreeGroup(eligible, pageItems, samePage)
+            if (!placements) {
+                const tempItems = pageItems.slice()
+                const fallback = []
+                for (const c of eligible) {
+                    const r = L.findFreeSize(c.kind, tempItems, c.gw, c.gh)
+                    if (!r) { fallback.length = 0; break }
+                    fallback.push(r)
+                    tempItems.push(Object.assign({wid: "tmp-" + fallback.length}, r))
+                }
+                if (fallback.length === eligible.length) placements = fallback
+            }
+        }
+        if (!placements) {
+            status = "Pas assez de place sur cette page pour coller la sélection."
+            return []
+        }
+        const createdIds = []
+        for (let idx = 0; idx < eligible.length; ++idx) {
+            const clip = eligible[idx]
+            const r = placements[idx]
+            const id = uid("widget")
+            if (clip.preservedData)
+                preservedJson = L.cloneWidgetData(preservedJson, clip.preservedData, id, clip.kind)
+            widgets.append(Object.assign({
+                wid: id,
+                pid: currentPage,
+                kind: clip.kind,
+                label: clip.label,
+                path: clip.path,
+                hiddenJson: clip.hiddenJson,
+                audioOrderJson: clip.audioOrderJson,
+                showInputs: clip.showInputs,
+                showOutputs: clip.showOutputs,
+                showApps: clip.showApps,
+                fontSize: clip.fontSize,
+                latencyProfile: clip.latencyProfile,
+                audioDeviceId: clip.audioDeviceId,
+                waveformPrefs: clip.waveformPrefs,
+                favoritePrefs: clip.favoritePrefs
+            }, r, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
+            createdIds.push(id)
+        }
+        setWidgetSelection(createdIds)
         revision++
         save()
-        status = "Widget collé : " + (clip.label || s.name)
-        return id
+        if (createdIds.length === 1) {
+            const s = spec(eligible[0].kind)
+            status = "Widget collé : " + (eligible[0].label || s.name)
+        } else {
+            status = createdIds.length + " widgets collés"
+        }
+        return createdIds
+    }
+    function pasteWidget() {
+        const ids = pasteWidgets()
+        return ids.length > 0 ? ids[ids.length - 1] : ""
+    }
+    function moveWidgetsGroup(origins, dx, dy, write) {
+        if (!ready || !Array.isArray(origins) || origins.length === 0) return false
+        const moved = L.moveGroupDelta(origins, dx, dy, items(currentPage))
+        if (!moved) { status = "Déplacement refusé : chevauchement"; return false }
+        let changed = false
+        for (const m of moved) {
+            const idx = widgetIndex(m.wid)
+            if (idx < 0) continue
+            const cur = widgets.get(idx)
+            if (cur.gx !== m.gx || cur.gy !== m.gy) {
+                widgets.set(idx, {gx: m.gx, gy: m.gy, gw: m.gw, gh: m.gh})
+                changed = true
+            }
+        }
+        if (changed) { revision++; if (write) save() }
+        return true
+    }
+    function nudgeWidgets(ids, dx, dy) {
+        if (!ready || !Array.isArray(ids) || ids.length === 0) return false
+        const origins = []
+        for (const id of ids) {
+            const w = widget(id)
+            if (w && w.pid === currentPage) origins.push({wid: w.wid, kind: w.kind, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh})
+        }
+        return moveWidgetsGroup(origins, dx, dy, true)
+    }
+    function alignWidgets(ids, edge) {
+        if (!ready || !Array.isArray(ids) || ids.length < 2) return false
+        const origins = []
+        for (const id of ids) {
+            const w = widget(id)
+            if (w && w.pid === currentPage) origins.push({wid: w.wid, kind: w.kind, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh})
+        }
+        const aligned = L.alignGroup(origins, edge, items(currentPage))
+        if (!aligned) { status = "Alignement refusé : chevauchement"; return false }
+        let changed = false
+        for (const m of aligned) {
+            const idx = widgetIndex(m.wid)
+            if (idx < 0) continue
+            const cur = widgets.get(idx)
+            if (cur.gx !== m.gx || cur.gy !== m.gy) {
+                widgets.set(idx, {gx: m.gx, gy: m.gy, gw: m.gw, gh: m.gh})
+                changed = true
+            }
+        }
+        if (changed) { revision++; save(); status = "Widgets alignés" }
+        return true
+    }
+    function setOptionMany(ids, key, value) {
+        if (!ready || !Array.isArray(ids) || ids.length === 0) return false
+        let any = false
+        for (const id of ids) {
+            const i = widgetIndex(id)
+            if (i < 0) continue
+            let v = value
+            if (["fontSize", "showInputs", "showOutputs", "showApps"].indexOf(key) < 0) {
+                v = L.monitorOption(key, value)
+                if (v === undefined) continue
+            }
+            if (key === "fontSize") v = L.clamp(value, 10, 80)
+            if (widgets.get(i)[key] !== v) {
+                widgets.setProperty(i, key, v)
+                any = true
+            }
+        }
+        if (any) { revision++; save() }
+        return any
     }
     function canMoveWidgetTo(id,pid,x,y) {
         let i=widgetIndex(id)
@@ -329,7 +525,20 @@ Item {
         const i = widgetIndex(id)
         if (!ready || i < 0) return
         widgets.remove(i)
-        if (selectedWidget === id) selectedWidget = ""
+        if (isWidgetSelected(id)) setWidgetSelection(selectedWidgets.filter(w => w !== id))
+        else if (selectedWidget === id) clearSelection()
+        revision++
+        save()
+    }
+    function removeWidgets(ids) {
+        if (!ready || !Array.isArray(ids) || ids.length === 0) return
+        let removed = false
+        for (const id of ids) {
+            const i = widgetIndex(id)
+            if (i >= 0) { widgets.remove(i); removed = true }
+        }
+        if (!removed) return
+        setWidgetSelection(selectedWidgets.filter(w => ids.indexOf(w) < 0))
         revision++
         save()
     }

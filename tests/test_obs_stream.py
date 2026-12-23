@@ -642,18 +642,34 @@ class ObsStreamTests(unittest.TestCase):
 
         store_src = (ROOT / 'core/DashboardStore.qml').read_text(encoding='utf-8')
         self.assertIn('function copyWidget(id)', store_src)
+        self.assertIn('function copyWidgets(ids)', store_src)
         self.assertIn('function pasteWidget()', store_src)
+        self.assertIn('function pasteWidgets()', store_src)
+        self.assertIn('function toggleWidgetSelection(id)', store_src)
+        self.assertIn('function setWidgetSelection(ids)', store_src)
+        self.assertIn('function moveWidgetsGroup(origins, dx, dy, write)', store_src)
+        self.assertIn('function alignWidgets(ids, edge)', store_src)
+        self.assertIn('function removeWidgets(ids)', store_src)
         self.assertIn('L.extractWidgetData(preservedJson', store_src)
         self.assertIn('L.cloneWidgetData(preservedJson', store_src)
 
         props_src = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
         self.assertIn('objectName: "copyWidgetButton"', props_src)
         self.assertIn('objectName: "pasteWidgetButton"', props_src)
+        self.assertIn('objectName: "multiSelectionInspector"', props_src)
+        self.assertIn('objectName: "deleteMultiWidgetsButton"', props_src)
+
+        catalog_src = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertIn('objectName: "studioMarqueeArea"', catalog_src)
+        self.assertIn('objectName: "studioMarqueeRect"', catalog_src)
+        self.assertIn('Qt.lighter(accentTint, 1.38)', catalog_src)
+        self.assertIn('win.store.toggleWidgetSelection(block.wid)', catalog_src)
 
         win_src = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
         self.assertIn('function copySelectedWidget()', win_src)
         self.assertIn('function pasteWidget()', win_src)
         self.assertIn('function clipboardKey(event)', win_src)
+        self.assertIn('function requestSelectionDeletion()', win_src)
 
     def test_jpg_picker_validation(self):
         self.assertTrue(pick_image.valid_image_path('/home/user/icon.jpg'))
