@@ -23,7 +23,7 @@ Dashboard tactile Linux, cible Corsair XENEON EDGE 2560 × 720, canvas nominal 1
 | F01.01 | Créer, nommer, sélectionner, organiser et supprimer des pages ; page neuve vide. | Studio → Pages et widgets, Overview pour réorganisation | 0.2.0–0.2.9 · S |
 | F01.02 | Ajouter, sélectionner, déplacer, redimensionner et supprimer des widgets. Géométrie en cellules, bornage au canvas, absence de chevauchement et tailles minimales propres au type. | Studio, catalogue et inspecteur ; Overview | 0.2.0 · S |
 | F01.03 | Catalogue par familles et types stables (`kind`), aperçu de configuration, widgets indépendants. | Studio → Pages et widgets | 0.2.0 · S ; type dédié 0.6.8 |
-| F01.04 | Horloge, date, texte/note, image locale. | Catalogue Utilitaires | socle · S |
+| F01.04 | Horloge, date, texte/note, cadre de regroupement (`group_frame`, couche arrière-plan autorisant la superposition des autres widgets, couleur/opacité de fond, bordure et texte via M04), image locale ; alignement vertical du texte (`top` / `center` / `bottom`) et bascule « Afficher le titre » remontés juste au-dessus du champ de saisie dans l’inspecteur Général. | Catalogue Utilitaires ; Inspecteur → Général / Cadre de regroupement | socle · S ; `group_frame` + alignement 0.6.9 · E |
 | F01.05 | Preset Monitoring ajoute une page sans écraser les autres. | Studio | 0.2.6 · S |
 | F01.06 | Suppression vérifiée par identité et révision de la cible, confirmation ordinaire configurable ; annulation sans mutation. | Studio et Overview, Suppr ou commande de suppression | 0.6.2–0.6.2.3 · S |
 | F01.07 | Plusieurs instances selon le type. Lecteur `favorites` et page `twitch` uniques dans le catalogue ; plusieurs listes `twitch_favorites` et vidéos locales possibles. | Catalogue | 0.6.8 · S |
@@ -489,6 +489,7 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 | `clock` | Horloge | — | — | 14×6 / 6×3 |
 | `date` | Date | — | — | 18×5 / 8×3 |
 | `text` | Texte / note | — | — | 16×6 / 4×3 |
+| `group_frame` | Cadre de regroupement | — | — | 24×12 / 6×4 |
 | `image` | Image locale | — | — | 20×12 / 4×3 |
 
 ## Annexe B — Paramètres de référence

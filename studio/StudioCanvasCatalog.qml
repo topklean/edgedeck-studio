@@ -11,6 +11,7 @@ import "../widgets/ObsScene.js" as ObsScene
 import "../widgets/ObsSource.js" as ObsSource
 import "../widgets/ObsFilter.js" as ObsFilter
 import "../widgets/ObsMacro.js" as ObsMacro
+import "../widgets/GroupFrame.js" as GroupFrame
 import "../modules/audio/waveform" as Wave
 import "../modules/audio/waveform/Waveform.js" as Waveform
 import "StudioPalette.js" as StudioPalette
@@ -620,17 +621,26 @@ ColumnLayout {
             }
             function hitWidgetAt(px, py) {
                 const pageItems = win.store.items(win.store.currentPage)
-                let fallback = null
+                let fgFallback = null
+                let bgSelected = null
+                let bgFallback = null
                 for (let i = pageItems.length - 1; i >= 0; --i) {
                     const it = pageItems[i]
                     const bx = it.gx * cell, by = it.gy * cellY
                     const bw = it.gw * cell, bh = it.gh * cellY
                     if (px >= bx && px <= bx + bw && py >= by && py <= by + bh) {
-                        if (win.store.isWidgetSelected(it.wid)) return it
-                        if (!fallback) fallback = it
+                        const isBackdrop = LayoutLogic.isBackdrop(it.kind)
+                        const sel = win.store.isWidgetSelected(it.wid)
+                        if (!isBackdrop) {
+                            if (sel) return it
+                            if (!fgFallback) fgFallback = it
+                        } else {
+                            if (sel && !bgSelected) bgSelected = it
+                            if (!bgFallback) bgFallback = it
+                        }
                     }
                 }
-                return fallback
+                return fgFallback || bgSelected || bgFallback
             }
             function hitResizeHandle(px, py) {
                 if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
@@ -720,6 +730,7 @@ ColumnLayout {
                 delegate: Rectangle {
                     id:block
                     required property string wid; required property string pid; required property string kind; required property string label
+                    required property string titleVAlign
                     required property real gx; required property real gy; required property real gw; required property real gh
                     readonly property bool isSelected: win.store.selectedWidgets.indexOf(wid) >= 0
                     readonly property bool isSingleSelected: win.store.selectedWidgets.length === 1 && win.store.selectedWidget === wid
@@ -733,7 +744,7 @@ ColumnLayout {
                     Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.Linear } }
                     color:block.graphical?"transparent":win.store.theme.panel; radius:3; border.width:block.graphical?0:block.isSelected?2:1
                     border.color:block.isSelected?win.store.theme.accent:win.store.theme.border
-                    clip:true; z: isDraggedBlock ? 30 : (block.isSelected ? 2 : 1)
+                    clip:true; z: isDraggedBlock ? 30 : (LayoutLogic.isBackdrop(kind) ? (block.isSelected ? 2 : 1) : (block.isSelected ? 4 : 3))
                     Behavior on x {
                         enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
                         NumberAnimation { duration: 130; easing.type: Easing.Linear }
@@ -743,7 +754,7 @@ ColumnLayout {
                         NumberAnimation { duration: 130; easing.type: Easing.Linear }
                     }
                     readonly property var widgetSpec: win.store.spec(kind)
-                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_source_show" || widgetSpec.kind === "obs_source_hide" || widgetSpec.kind === "obs_filter_show" || widgetSpec.kind === "obs_filter_hide" || widgetSpec.kind === "obs_filter_toggle" || widgetSpec.kind === "obs_macro")
+                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "group_frame" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_source_show" || widgetSpec.kind === "obs_source_hide" || widgetSpec.kind === "obs_filter_show" || widgetSpec.kind === "obs_filter_hide" || widgetSpec.kind === "obs_filter_toggle" || widgetSpec.kind === "obs_macro")
                     Loader {
                         id: livePreview
                         active: win.pagesTab && block.visible && block.graphical && win.visible
@@ -751,7 +762,15 @@ ColumnLayout {
                         scale:block.width/(block.gw*20); transformOrigin:Item.TopLeft
                         x:2*scale; y:2*scale
                         enabled:false
-                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "obs_scene" ? obsScenePreview : ObsSource.isSourceKind(block.kind) ? obsSourcePreview : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview : block.kind === "obs_macro" ? obsMacroPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "group_frame" ? groupFramePreview : block.kind === "obs_scene" ? obsScenePreview : ObsSource.isSourceKind(block.kind) ? obsSourcePreview : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview : block.kind === "obs_macro" ? obsMacroPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                    }
+                    Component {
+                        id:groupFramePreview
+                        GroupFrameWidget {
+                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            preferencesJson:{win.store.revision;return GroupFrame.effective(win.store,block.wid)}
+                            valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
+                        }
                     }
                     Component {
                         id:streamStatusPreview
@@ -763,7 +782,7 @@ ColumnLayout {
                     Component {
                         id:obsScenePreview
                         ObsSceneWidget {
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -771,7 +790,7 @@ ColumnLayout {
                     Component {
                         id:obsSourcePreview
                         ObsSourceWidget {
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             actionMode:ObsSource.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsSource.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -780,7 +799,7 @@ ColumnLayout {
                     Component {
                         id:obsFilterPreview
                         ObsFilterWidget {
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             actionMode:ObsFilter.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsFilter.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -789,7 +808,7 @@ ColumnLayout {
                     Component {
                         id:obsMacroPreview
                         ObsMacroWidget {
-                            theme:win.store.theme; widgetId:block.wid; label:block.label; preview:true
+                            theme:win.store.theme; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             preferencesJson:{win.store.revision;return ObsMacro.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -837,7 +856,9 @@ ColumnLayout {
                         visible:!block.graphical
                         anchors.fill:parent; anchors.margins:5; text:block.label||win.store.spec(block.kind).name
                         color:win.store.theme.text; font.pixelSize:13; fontSizeMode:Text.Fit; minimumPixelSize:7
-                        wrapMode:Text.Wrap; verticalAlignment:Text.AlignVCenter; horizontalAlignment:Text.AlignHCenter; textFormat:Text.PlainText
+                        wrapMode:Text.Wrap
+                        verticalAlignment: block.titleVAlign === "top" ? Text.AlignTop : block.titleVAlign === "bottom" ? Text.AlignBottom : Text.AlignVCenter
+                        horizontalAlignment:Text.AlignHCenter; textFormat:Text.PlainText
                     }
                     Rectangle {
                         anchors.fill:parent

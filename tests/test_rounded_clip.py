@@ -42,6 +42,7 @@ class RoundedClipTest(unittest.TestCase):
             ("widgets/ObsSourceWidget.qml", "../design"),
             ("widgets/ObsFilterWidget.qml", "../design"),
             ("widgets/ObsMacroWidget.qml", "../design"),
+            ("widgets/GroupFrameWidget.qml", "../design"),
             ("widgets/WidgetHost.qml", "../design"),
             ("widgets/MediaButton.qml", "../design"),
             ("widgets/MediaWidget.qml", "../design"),

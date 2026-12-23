@@ -838,7 +838,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('obsCollectors.toggleObsSceneItem(', macro_runner)
 
         appearance = (ROOT / 'studio/StudioObsAppearance.qml').read_text(encoding='utf-8')
-        self.assertIn('obsShowTitleSwitch', appearance)
+        self.assertNotIn('obsShowTitleSwitch', appearance)
         self.assertIn('obsImagePathInput', appearance)
         self.assertIn('obsImageBrowseButton', appearance)
         self.assertIn('obsImageClearButton', appearance)
@@ -902,6 +902,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('objectName: "pasteWidgetButton"', props_src)
         self.assertIn('objectName: "multiSelectionInspector"', props_src)
         self.assertIn('objectName: "deleteMultiWidgetsButton"', props_src)
+        self.assertIn('objectName: "widgetShowTitleSwitch"', props_src)
 
         catalog_src = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertIn('objectName: "studioCanvasMouse"', catalog_src)

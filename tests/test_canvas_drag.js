@@ -57,4 +57,14 @@ const small = {wid:'small', gx:0, gy:0, gw:8, gh:18};
 const tightPlan = D.resolveDrag([small], [small, full], 20, 0, 1);
 verifyNonOverlapping(tightPlan, [small, full]);
 
-console.log('CanvasDrag auto-push, cascade, nearest-target fallback and non-overlap PASS');
+// 6. Backdrop group_frame does not block or get pushed by foreground widgets (and vice versa).
+const frame = {wid:'gf1', kind:'group_frame', gx:0, gy:0, gw:24, gh:12};
+const tile = {wid:'w1', kind:'obs_scene', gx:26, gy:0, gw:8, gh:6};
+const ontoFrame = D.resolveDrag([tile], [frame, tile], -24, 2, 0.5);
+assert.deepEqual(ontoFrame.moving[0], {wid:'w1', gx:2, gy:2, gw:8, gh:6});
+assert.equal(ontoFrame.pushed.length, 0);
+const frameBehind = D.resolveDrag([frame], [frame, tile], 20, 0, 0.5);
+assert.deepEqual(frameBehind.moving[0], {wid:'gf1', gx:20, gy:0, gw:24, gh:12});
+assert.equal(frameBehind.pushed.length, 0);
+
+console.log('CanvasDrag auto-push, cascade, nearest-target fallback, backdrop layer and non-overlap PASS');

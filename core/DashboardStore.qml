@@ -183,7 +183,7 @@ Item {
     function snapshot() {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
-        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
+        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
         return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
             pages:p, widgets:w}, preservedJson)
@@ -400,6 +400,7 @@ Item {
                 pid: newPid,
                 kind: clip.kind,
                 label: clip.label,
+                titleVAlign: L.titleVAlign(clip.titleVAlign),
                 path: clip.path,
                 hiddenJson: clip.hiddenJson,
                 audioOrderJson: clip.audioOrderJson,
@@ -452,7 +453,7 @@ Item {
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
-        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectWidget(id);revision++;save()
     }
     function _snapshotClipboardItem(w) {
@@ -464,6 +465,7 @@ Item {
             gw: w.gw,
             gh: w.gh,
             label: w.label,
+            titleVAlign: L.titleVAlign(w.titleVAlign),
             path: w.path,
             hiddenJson: w.hiddenJson,
             audioOrderJson: w.audioOrderJson,
@@ -543,7 +545,7 @@ Item {
                     const r = L.findFreeSize(c.kind, tempItems, c.gw, c.gh)
                     if (!r) { fallback.length = 0; break }
                     fallback.push(r)
-                    tempItems.push(Object.assign({wid: "tmp-" + fallback.length}, r))
+                    tempItems.push(Object.assign({wid: "tmp-" + fallback.length, kind: c.kind}, r))
                 }
                 if (fallback.length === eligible.length) placements = fallback
             }
@@ -564,6 +566,7 @@ Item {
                 pid: currentPage,
                 kind: clip.kind,
                 label: clip.label,
+                titleVAlign: L.titleVAlign(clip.titleVAlign),
                 path: clip.path,
                 hiddenJson: clip.hiddenJson,
                 audioOrderJson: clip.audioOrderJson,
@@ -605,7 +608,7 @@ Item {
         const candidates = [[tx, ty], [tx, cur.gy], [cur.gx, ty]]
         for (const pos of candidates) {
             const r = L.rect(cur.kind, pos[0], pos[1], ow, oh, 0.05)
-            if (r && L.fits(r, pageItems, id)) {
+            if (r && L.fits(r, pageItems, id, cur.kind)) {
                 if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh) {
                     widgets.set(i, r)
                     revision++
@@ -659,7 +662,7 @@ Item {
                 if (!cur) return false
                 const r = L.rect(cur.kind, u.gx, u.gy, u.gw, u.gh, 0.05)
                 if (!r) return false
-                nextRects.push(Object.assign({wid: it.wid}, r))
+                nextRects.push(Object.assign({wid: it.wid, kind: cur.kind}, r))
             } else {
                 nextRects.push(it)
             }
@@ -724,11 +727,12 @@ Item {
             const i = widgetIndex(id)
             if (i < 0) continue
             let v = value
-            if (["fontSize", "showInputs", "showOutputs", "showApps"].indexOf(key) < 0) {
+            if (["fontSize", "showInputs", "showOutputs", "showApps", "titleVAlign"].indexOf(key) < 0) {
                 v = L.monitorOption(key, value)
                 if (v === undefined) continue
             }
             if (key === "fontSize") v = L.clamp(value, 10, 80)
+            if (key === "titleVAlign") v = L.titleVAlign(value)
             if (widgets.get(i)[key] !== v) {
                 widgets.setProperty(i, key, v)
                 any = true
@@ -741,7 +745,7 @@ Item {
         let i=widgetIndex(id)
         if(!ready||i<0||pageIndex(pid)<0)return null
         let w=widgets.get(i),r=L.rect(w.kind,x,y,w.gw,w.gh)
-        if(!r||!L.fits(r,items(pid),id))return null
+        if(!r||!L.fits(r,items(pid),id,w.kind))return null
         return r
     }
     function moveWidgetTo(id,pid,x,y) {
@@ -755,7 +759,7 @@ Item {
     function setGeometry(id,x,y,w,h,write) {
         let i=widgetIndex(id);if(i<0)return false
         let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05)
-        if(!r||!L.fits(r,items(old.pid),id)){status="Placement refusé : chevauchement";return false}
+        if(!r||!L.fits(r,items(old.pid),id,old.kind)){status="Placement refusé : chevauchement";return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
         widgets.set(i,r);revision++;if(write)save();return true
     }
@@ -780,7 +784,7 @@ Item {
     }
     function setOption(id,key,value) {
         let i=widgetIndex(id);if(i<0)return
-        if(["label","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(["label","titleVAlign","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
         if(key==="favoritePrefs"){if(!ready||widgets.get(i).kind!=="twitch_favorites")return;value=L.favoritePreferences(value)}
         if(key==="audioOrderJson"){if(!ready||widgets.get(i).kind!=="audio")return;value=L.audioOrder(value)}
         if(key==="twitchToolbarShowBorder"||key==="twitchToolbarOpacity"||key==="twitchToolbarEnabled") {
@@ -788,6 +792,7 @@ Item {
             value=key==="twitchToolbarOpacity"?L.twitchToolbarOpacity(value):value!==false
         }
         if(key==="label")value=String(value).slice(0,500)
+        if(key==="titleVAlign")value=L.titleVAlign(value)
         if(key==="path")value=String(value).slice(0,2000)
         if(key==="fontSize")value=L.clamp(value,10,80)
         if(key==="latencyProfile")value=L.latencyProfile(value)

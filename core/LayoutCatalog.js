@@ -126,6 +126,7 @@ var catalog = [
  {kind:'clock',name:'Horloge',group:'Utilitaires',w:14,h:6,mw:6,mh:3},
  {kind:'date',name:'Date',group:'Utilitaires',w:18,h:5,mw:8,mh:3},
  {kind:'text',name:'Texte / note',group:'Utilitaires',w:16,h:6,mw:4,mh:3},
+ {kind:'group_frame',name:'Cadre de regroupement',group:'Utilitaires',backdrop:true,w:24,h:12,mw:6,mh:4},
  {kind:'image',name:'Image locale',group:'Utilitaires',w:20,h:12,mw:4,mh:3}
 ];
 var themes = [
@@ -139,3 +140,4 @@ var themes = [
  {name:'Arctic Light',bg:'#e9eef5',panel:'#ffffff',surface:'#dce5ef',border:'#a2b3c5',text:'#152438',muted:'#465971',accent:'#087a83',secondary:'#7353a6',black:'#090e18'}
 ];
 function spec(kind) { return catalog.find(c=>c.kind===kind) || null; }
+function isBackdrop(kind) { const s = spec(kind); return !!(s && s.backdrop); }

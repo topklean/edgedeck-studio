@@ -14,6 +14,7 @@ Item {
     property string obsError: ""
     property string label: ""
     property string preferencesJson: "{}"
+    property string titleVAlign: ""
     property int valueSize: 16
     property bool frameless: false
     property bool preview: false
@@ -26,6 +27,9 @@ Item {
     readonly property string customImageUrl: ObsScene.imageUrl(prefs.imagePath)
     readonly property bool hasCustomImage: customImageUrl.length > 0
     readonly property bool showTitle: prefs.showTitle !== false
+    readonly property string effectiveVAlign: titleVAlign === "top" || titleVAlign === "center" || titleVAlign === "bottom"
+        ? titleVAlign
+        : (hasCustomImage && customPhoto.status === Image.Ready ? "bottom" : "center")
     readonly property bool configured: targetScene.length > 0
 
     readonly property var sourceData: preview
@@ -114,7 +118,13 @@ Item {
 
                 Rectangle {
                     visible: tile.hasCustomImage && tile.showTitle && customPhoto.status === Image.Ready
-                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                    anchors {
+                        left: parent.left
+                        right: parent.right
+                        top: tile.effectiveVAlign === "top" ? parent.top : undefined
+                        verticalCenter: tile.effectiveVAlign === "center" ? parent.verticalCenter : undefined
+                        bottom: tile.effectiveVAlign === "bottom" ? parent.bottom : undefined
+                    }
                     height: Math.min(parent.height, sceneTitle.implicitHeight + (tile.compact ? 10 : 14))
                     color: "#a6000000"
                 }
@@ -140,11 +150,13 @@ Item {
                     anchors {
                         left: parent.left
                         right: parent.right
-                        verticalCenter: tile.hasCustomImage && customPhoto.status === Image.Ready ? undefined : parent.verticalCenter
-                        bottom: tile.hasCustomImage && customPhoto.status === Image.Ready ? parent.bottom : undefined
+                        top: tile.effectiveVAlign === "top" ? parent.top : undefined
+                        verticalCenter: tile.effectiveVAlign === "center" ? parent.verticalCenter : undefined
+                        bottom: tile.effectiveVAlign === "bottom" ? parent.bottom : undefined
                         leftMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
                         rightMargin: Math.max(tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0, Math.round(clippedContent.cornerInsetX * 0.7))
-                        bottomMargin: tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0
+                        topMargin: tile.effectiveVAlign === "top" ? (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0) : 0
+                        bottomMargin: tile.effectiveVAlign === "bottom" ? (tile.hasCustomImage ? (tile.compact ? 4 : 6) : 0) : 0
                     }
                     spacing: tile.compact ? 3 : 6
 

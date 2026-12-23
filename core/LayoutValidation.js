@@ -14,12 +14,12 @@ function validate(d) {
   let s=w && Catalog.spec(w.kind); if(!s || typeof w.wid!=='string'|| !w.wid||ids.has(w.wid)||!pageIds.has(w.pid)) throw Error('Widget invalide');
   if(s.single && singles.has(w.kind)) throw Error('Widget unique en double');
   let r=Geometry.rect(w.kind,w.gx,w.gy,w.gw,w.gh);
-  if(!r || !Geometry.fits(r,widgets.filter(b=>b.pid===w.pid),'')) throw Error('Placement invalide');
+  if(!r || !Geometry.fits(r,widgets.filter(b=>b.pid===w.pid),'',w.kind)) throw Error('Placement invalide');
   let hidden=[]; try { let a=JSON.parse(w.hiddenJson||'[]'); if(Array.isArray(a)) hidden=a.filter(x=>typeof x==='string').slice(0,512); } catch(e) {}
   ids.add(w.wid); singles.add(w.kind);
   const route=Options.integratedAudio(w.kind)?Options.audioDeviceId(w.audioDeviceId):'';
   if(route===undefined)throw Error("Destination audio invalide");
-  widgets.push(Object.assign({waveformPrefs:typeof w.waveformPrefs==="string"?w.waveformPrefs:"",favoritePrefs:Options.favoritePreferences(w.favoritePrefs),audioDeviceId:route,wid:w.wid,pid:w.pid,kind:w.kind,label:Options.cleanString(w.label,500,''),path:Options.cleanString(w.path,2000,''),hiddenJson:JSON.stringify(hidden),audioOrderJson:Options.audioOrder(w.audioOrderJson),showInputs:w.showInputs!==false,showOutputs:w.showOutputs!==false,showApps:w.showApps!==false,fontSize:Number.isFinite(w.fontSize)?Geometry.clamp(w.fontSize,10,80):24,latencyProfile:Options.latencyProfile(w.latencyProfile)},r,Options.monitorOptions(w),Options.twitchToolbarOptions(w,w.kind==='favorites'?d.globalSettings:null)));
+  widgets.push(Object.assign({waveformPrefs:typeof w.waveformPrefs==="string"?w.waveformPrefs:"",favoritePrefs:Options.favoritePreferences(w.favoritePrefs),audioDeviceId:route,wid:w.wid,pid:w.pid,kind:w.kind,label:Options.cleanString(w.label,500,''),titleVAlign:Options.titleVAlign(w.titleVAlign),path:Options.cleanString(w.path,2000,''),hiddenJson:JSON.stringify(hidden),audioOrderJson:Options.audioOrder(w.audioOrderJson),showInputs:w.showInputs!==false,showOutputs:w.showOutputs!==false,showApps:w.showApps!==false,fontSize:Number.isFinite(w.fontSize)?Geometry.clamp(w.fontSize,10,80):24,latencyProfile:Options.latencyProfile(w.latencyProfile)},r,Options.monitorOptions(w),Options.twitchToolbarOptions(w,w.kind==='favorites'?d.globalSettings:null)));
  }
  return {schemaVersion:1,themeIndex:Number.isInteger(d.themeIndex)?Geometry.clamp(d.themeIndex,0,Catalog.themes.length-1):0,globalSettings:Options.globalOptions(d.globalSettings),currentPage:pageIds.has(d.currentPage)?d.currentPage:pages[0].pid,pages:pages,widgets:widgets};
 }

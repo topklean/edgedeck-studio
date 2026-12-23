@@ -8,7 +8,11 @@ let tests=0;
 function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
 function ok(x){assert.ok(x);tests++}
 function throws(f){assert.throws(f);tests++}
-eq(L.catalog.length,128);eq(L.themes.length,8);
+eq(L.catalog.length,129);eq(L.themes.length,8);
+eq(L.isBackdrop('group_frame'),true);
+eq(L.isBackdrop('obs_scene'),false);
+eq(L.overlayEligible('group_frame'),false);
+eq(L.titleVAlign('top'),'top');eq(L.titleVAlign('center'),'center');eq(L.titleVAlign('bottom'),'bottom');eq(L.titleVAlign('bad'),'');
 eq(L.catalog.filter(c=>c.group==='Twitch').map(c=>c.kind),['favorites','twitch_favorites']);
 eq(L.catalog.filter(c=>c.group==='Streaming').map(c=>c.kind),['twitch','stream_status','chat','viewers','peak','average','duration','streamtitle']);
 eq(L.catalog.filter(c=>c.group==='OBS').map(c=>c.kind),['obs_scene','obs_source_show','obs_source_hide','obs_source','obs_filter_show','obs_filter_hide','obs_filter_toggle','obs_macro']);
@@ -63,4 +67,13 @@ eq(L.rect('obs_scene', 4.4, 2.6, 8.4, 6.2, 0.5), {gx:4.5, gy:2.5, gw:8.5, gh:6})
 eq(L.rect('obs_scene', 4.9, 3.1, 8, 6, 2), {gx:4, gy:4, gw:8, gh:6});
 ok(!L.overlaps({gx:0,gy:0,gw:8.5,gh:6},{gx:8.5,gy:0,gw:8,gh:6}));
 eq(L.moveGroupDelta(grpOrigins, 1.4, 0.6, grpItems, 0.5), [{wid:'a',gx:1.5,gy:0.5,gw:8,gh:6},{wid:'b',gx:9.5,gy:2.5,gw:8,gh:6}]);
+// Backdrop group_frame coexists with foreground widgets while forbidding same-layer overlap.
+const gDoc = L.defaultConfig();
+gDoc.widgets.push({wid:'gf1',pid:'page-1',kind:'group_frame',gx:0,gy:0,gw:24,gh:12,label:'Groupe OBS',titleVAlign:'bottom'});
+gDoc.widgets.push({wid:'fg1',pid:'page-1',kind:'obs_scene',gx:2,gy:2,gw:8,gh:6,titleVAlign:'top'});
+const gValid = L.validate(gDoc);
+eq(gValid.widgets.length, 2);
+eq(gValid.widgets[0].titleVAlign, 'bottom');
+eq(gValid.widgets[1].titleVAlign, 'top');
+throws(()=>L.validate({...gDoc, widgets:gDoc.widgets.concat([{wid:'gf2',pid:'page-1',kind:'group_frame',gx:4,gy:4,gw:12,gh:8}])}));
 console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio, copier-coller, multi-sélection).`);
