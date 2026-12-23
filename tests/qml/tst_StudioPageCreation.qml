@@ -98,14 +98,21 @@ Item {
             const p2 = host.store.pages.get(2).pid
             const handle = findChild(panel, "pageDragHandle_" + p0)
             const indicator = findChild(panel, "pageDropIndicator")
+            const hoverOverlay = findChild(panel, "pageHoverActions_" + p0)
+            const hoverTimer = findChild(panel, "pageHoverTimer_" + p0)
             verify(!!handle)
             verify(!!indicator)
+            verify(!!hoverOverlay)
+            verify(!!hoverTimer)
+            compare(hoverTimer.interval, 2000)
             compare(indicator.visible, false)
 
             mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton)
             // Drag row 0 past row 1 into the gap between row 1 and row 2 (slot 2 -> target index 1).
             mouseMove(handle, handle.width / 2, handle.height / 2 + 72)
             tryVerify(() => indicator.visible && indicator.opacity > 0.5)
+            // Hover actions must remain hidden during drag.
+            compare(hoverOverlay.enabled, false)
             // Centered in the 6px gap between [46..86] and [92..132]: center y=89, height=6 => y=86.
             tryCompare(indicator, "y", 86)
             mouseRelease(handle, handle.width / 2, handle.height / 2 + 72, Qt.LeftButton)
