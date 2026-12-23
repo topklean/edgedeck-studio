@@ -612,6 +612,8 @@ class ObsStreamTests(unittest.TestCase):
         self.assertNotIn('stepSourceInput', macro_inspector)
         self.assertIn('obsMacroAddAction', macro_inspector)
         self.assertIn('obsMacroAddDelay', macro_inspector)
+        self.assertIn('obsMacroDelayMinus-', macro_inspector)
+        self.assertIn('obsMacroDelayPlus-', macro_inspector)
 
         macro_runner = (ROOT / 'core/ObsMacroRunner.qml').read_text(encoding='utf-8')
         self.assertIn('ObsMacro.expandSteps(steps)', macro_runner)

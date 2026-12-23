@@ -272,21 +272,32 @@ StudioFold {
                         }
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 6
-                            StudioFieldLabel { theme: panel.editorColors; text: stepCard.stepType === "source_pulse" ? "Timer entre bascules (s)" : "Durée (s)" }
+                            spacing: 4
+                            StudioFieldLabel { theme: panel.editorColors; text: stepCard.stepType === "source_pulse" ? "Timer (s)" : "Durée (s)" }
+                            StudioButton {
+                                objectName: "obsMacroDelayMinus-" + stepCard.index
+                                text: "−0,1"
+                                Layout.preferredHeight: 32
+                                leftPadding: 6; rightPadding: 6
+                                enabled: panel.editable && (Number(stepCard.modelData.ms) || 1000) > ObsMacro.MIN_DELAY_MS
+                                Accessible.name: "Réduire de 0,1 seconde"
+                                onClicked: panel.updateStep(stepCard.index, {ms: ObsMacro.clampDelayMs((Number(stepCard.modelData.ms) || 1000) - 100)})
+                            }
                             TextField {
                                 id: delaySecInput
                                 objectName: "obsMacroDelayInput-" + stepCard.index
                                 Layout.fillWidth: true
-                                placeholderText: "Ex. 1.5 (0.1 à 600 s)"
+                                Layout.minimumWidth: 54
+                                horizontalAlignment: TextInput.AlignHCenter
+                                placeholderText: "0,1 à 600"
                                 font.pixelSize: 13
-                                text: String((Number(stepCard.modelData.ms) || 1000) / 1000)
+                                text: ObsMacro.formatSecondsInput(stepCard.modelData.ms)
                                 onEditingFinished: {
                                     const ms = ObsMacro.parseSecondsInput(text)
                                     if (ms !== null && ms !== stepCard.modelData.ms) {
                                         panel.updateStep(stepCard.index, {ms: ms})
                                     } else {
-                                        text = String((Number(stepCard.modelData.ms) || 1000) / 1000)
+                                        text = ObsMacro.formatSecondsInput(stepCard.modelData.ms)
                                     }
                                 }
                                 background: StudioControlBackground { owner: delaySecInput; ink: panel.editorColors; down: false; focused: delaySecInput.activeFocus; radius: 4 }
@@ -294,6 +305,15 @@ StudioFold {
                                 placeholderTextColor: panel.editorColors.muted
                                 selectionColor: panel.editorColors.accent
                                 selectedTextColor: panel.editorColors.onAccent
+                            }
+                            StudioButton {
+                                objectName: "obsMacroDelayPlus-" + stepCard.index
+                                text: "+0,1"
+                                Layout.preferredHeight: 32
+                                leftPadding: 6; rightPadding: 6
+                                enabled: panel.editable && (Number(stepCard.modelData.ms) || 1000) < ObsMacro.MAX_DELAY_MS
+                                Accessible.name: "Augmenter de 0,1 seconde"
+                                onClicked: panel.updateStep(stepCard.index, {ms: ObsMacro.clampDelayMs((Number(stepCard.modelData.ms) || 1000) + 100)})
                             }
                         }
                     }

@@ -13,7 +13,10 @@ var stepTypes = [
 ];
 
 var delayPresets = [
-    {ms:500, label:"0.5 s"},
+    {ms:100, label:"0,1 s"},
+    {ms:200, label:"0,2 s"},
+    {ms:300, label:"0,3 s"},
+    {ms:500, label:"0,5 s"},
     {ms:1000, label:"1 s"},
     {ms:2000, label:"2 s"},
     {ms:5000, label:"5 s"},
@@ -65,7 +68,8 @@ function imageUrl(path) {
 function clampDelayMs(value) {
     const n = Number(value);
     if (!Number.isFinite(n)) return 1000;
-    return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, Math.round(n)));
+    const snapped = Math.round(n / 100) * 100;
+    return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, snapped));
 }
 
 function normalizeStep(raw) {
@@ -221,10 +225,9 @@ function iconFile(iconId) {
 
 function formatDuration(ms) {
     const n = Math.max(0, Math.round(Number(ms) || 0));
-    if (n < 1000) return n + " ms";
     if (n < 60000) {
         const sec = n / 1000;
-        return (n % 1000 === 0 ? String(sec) : sec.toFixed(1)) + " s";
+        return (n % 1000 === 0 ? String(sec) : sec.toFixed(1).replace(".", ",")) + " s";
     }
     const totalSec = Math.round(n / 1000);
     const min = Math.floor(totalSec / 60);
@@ -232,9 +235,15 @@ function formatDuration(ms) {
     return min + "m " + String(rem).padStart(2, "0") + "s";
 }
 
+function formatSecondsInput(ms) {
+    const n = clampDelayMs(ms);
+    const sec = n / 1000;
+    return n % 1000 === 0 ? String(sec) : sec.toFixed(1).replace(".", ",");
+}
+
 function formatCountdown(ms) {
     const n = Math.max(0, Math.round(Number(ms) || 0));
-    if (n < 60000) return (n / 1000).toFixed(1) + " s";
+    if (n < 60000) return (n / 1000).toFixed(1).replace(".", ",") + " s";
     const totalSec = Math.ceil(n / 1000);
     const min = Math.floor(totalSec / 60);
     const rem = totalSec % 60;

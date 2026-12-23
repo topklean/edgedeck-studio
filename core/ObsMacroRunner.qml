@@ -143,7 +143,7 @@ QtObject {
     }
 
     readonly property Timer delayTimer: Timer {
-        interval: 100
+        interval: 50
         repeat: true
         running: false
         onTriggered: {

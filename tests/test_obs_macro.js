@@ -73,17 +73,24 @@ assert.equal(M.contract.rules.showTitle(false), false);
 assert.equal(M.contract.rules.showTitle(true), true);
 assert.equal(M.contract.rules.showTitle('yes'), undefined);
 
-// Seconds parsing & formatting
+// Seconds parsing & formatting (tenths of a second)
+assert.equal(M.parseSecondsInput('0,1'), 100);
+assert.equal(M.parseSecondsInput('0,2'), 200);
 assert.equal(M.parseSecondsInput('1.5'), 1500);
 assert.equal(M.parseSecondsInput('2,5'), 2500);
 assert.equal(M.parseSecondsInput('0.01'), 100);
 assert.equal(M.parseSecondsInput('999'), 600000);
 assert.equal(M.parseSecondsInput('abc'), null);
-assert.equal(M.formatDuration(500), '500 ms');
+assert.equal(M.formatSecondsInput(100), '0,1');
+assert.equal(M.formatSecondsInput(200), '0,2');
+assert.equal(M.formatSecondsInput(2000), '2');
+assert.equal(M.formatDuration(100), '0,1 s');
+assert.equal(M.formatDuration(200), '0,2 s');
+assert.equal(M.formatDuration(500), '0,5 s');
 assert.equal(M.formatDuration(2000), '2 s');
-assert.equal(M.formatDuration(1500), '1.5 s');
+assert.equal(M.formatDuration(1500), '1,5 s');
 assert.equal(M.formatDuration(75000), '1m 15s');
-assert.equal(M.formatCountdown(2400), '2.4 s');
+assert.equal(M.formatCountdown(2400), '2,4 s');
 assert.equal(M.formatCountdown(65000), '1m 05s');
 
 console.log('OBS Macro contract, steps and timer formatting PASS');
