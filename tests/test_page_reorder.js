@@ -112,6 +112,7 @@ for (const token of [
 }
 assert.ok(!qml.includes('Nom de la page'), 'Legacy bottom rename field should be removed');
 assert.ok(!qml.includes('Ajoute une page de monitoring sans remplacer les autres.'), 'Monitoring helper text should be removed');
+assert.ok(!qml.includes('StudioSmallText'), 'Bottom helper texts should stay removed');
 assert.ok(qml.indexOf('id: pageActionBar') < qml.indexOf('id: pageListContainer'), 'Quick action bar must sit above page list');
 
 const prefs = read('studio/StudioPreferences.qml');

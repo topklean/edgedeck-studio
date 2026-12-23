@@ -880,7 +880,7 @@ StudioSection {
                 height: listPanel.rowHeight
                 transformOrigin: Item.Center
                 radius: 6
-                color: listPanel.editorColors.surface
+                color: "transparent"
                 border.width: 0
                 opacity: 0.0
                 scale: 1.0
@@ -964,6 +964,5 @@ StudioSection {
             }
         }
         StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:"+ Exemple Monitoring"; enabled:win.store.ready; onClicked:listPanel.createPage(true) }
-        StudioSmallText { theme: listPanel.editorColors; text:"Swipe horizontal sur l’EDGE. Dans le mixeur : horizontal = page, vertical = volume." }
     }
 }

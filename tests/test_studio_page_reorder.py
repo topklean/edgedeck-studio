@@ -59,6 +59,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'id: dragStartAnim',
             'id: settleAnim',
             'Easing.OutBack',
+            'color: "transparent"',
             'border.width: 0',
             'to: 0.58',
             'to: 0.94',
@@ -85,10 +86,12 @@ class StudioPageReorderTest(unittest.TestCase):
         for gui_file in ('studio/GlobalSettings.qml', 'studio/AppearanceSettings.qml', 'studio/StudioThemeSettings.qml'):
             self.assertNotIn('hoverActionsDelayMs', (ROOT / gui_file).read_text(encoding='utf-8'))
 
-        # Old bottom rename field and monitoring helper text must stay removed.
+        # Old bottom rename field and bottom helper texts must stay removed.
         self.assertNotIn('Nom de la page', qml)
         self.assertNotIn('id:pageTitle', qml)
         self.assertNotIn('Ajoute une page de monitoring sans remplacer les autres.', qml)
+        self.assertNotIn('Swipe horizontal sur l’EDGE.', qml)
+        self.assertNotIn('StudioSmallText', qml)
 
         # Verify action toolbar sits above the page list container.
         self.assertLess(qml.index('id: pageActionBar'), qml.index('id: pageListContainer'))
