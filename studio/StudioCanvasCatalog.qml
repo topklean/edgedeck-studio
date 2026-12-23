@@ -248,7 +248,7 @@ ColumnLayout {
                     sourceSize: Qt.size(28, 28)
                     fillMode: Image.PreserveAspectFit
                     smooth: true
-                    layer.enabled: true
+                    layer.enabled: canvasRenameBtn.visible
                     layer.effect: MultiEffect {
                         colorization: 1
                         colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
@@ -342,7 +342,7 @@ ColumnLayout {
                     sourceSize: Qt.size(28, 28)
                     fillMode: Image.PreserveAspectFit
                     smooth: true
-                    layer.enabled: true
+                    layer.enabled: canvasConfirmBtn.visible
                     layer.effect: MultiEffect {
                         colorization: 1
                         colorizationColor: canvasPanel.editorColors.accent

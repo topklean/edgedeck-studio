@@ -186,7 +186,7 @@ StudioSection {
                 sourceSize: Qt.size(24, 24)
                 fillMode: Image.PreserveAspectFit
                 smooth: true
-                layer.enabled: true
+                layer.enabled: overlayBtn.visible
                 layer.effect: MultiEffect {
                     colorization: 1
                     colorizationColor: overlayBtn.glyphColor
@@ -299,7 +299,7 @@ StudioSection {
                         sourceSize: Qt.size(30, 30)
                         fillMode: Image.PreserveAspectFit
                         smooth: true
-                        layer.enabled: true
+                        layer.enabled: expandPagesBtn.visible
                         layer.effect: MultiEffect {
                             colorization: 1
                             colorizationColor: (expandPagesBtn.hovered || listPanel.railHovered) ? listPanel.editorColors.accent : listPanel.editorColors.text
@@ -934,7 +934,7 @@ StudioSection {
                                     sourceSize: Qt.size(26, 26)
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
-                                    layer.enabled: true
+                                    layer.enabled: editBtn.visible
                                     layer.effect: MultiEffect {
                                         colorization: 1
                                         colorizationColor: editBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.muted
@@ -1029,7 +1029,7 @@ StudioSection {
                                     sourceSize: Qt.size(28, 28)
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
-                                    layer.enabled: true
+                                    layer.enabled: confirmRenameBtn.visible
                                     layer.effect: MultiEffect {
                                         colorization: 1
                                         colorizationColor: listPanel.editorColors.accent

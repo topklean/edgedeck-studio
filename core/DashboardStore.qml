@@ -202,6 +202,52 @@ Item {
         status = "Configuration enregistrée localement"
         disk.setText(text)
     }
+    function _reconcilePages(targetPages) {
+        const keep = Object.create(null)
+        for (let i = 0; i < targetPages.length; ++i) keep[targetPages[i].pid] = true
+        for (let i = pages.count - 1; i >= 0; --i) {
+            if (!keep[pages.get(i).pid]) pages.remove(i)
+        }
+        for (let i = 0; i < targetPages.length; ++i) {
+            const tp = targetPages[i]
+            let idx = pageIndex(tp.pid)
+            if (idx < 0) {
+                pages.insert(i, tp)
+            } else {
+                if (pages.get(idx).name !== tp.name) pages.setProperty(idx, "name", tp.name)
+                if (idx !== i) pages.move(idx, i, 1)
+            }
+        }
+    }
+    function _reconcileWidgets(targetWidgets) {
+        const byId = Object.create(null)
+        for (let i = 0; i < targetWidgets.length; ++i) byId[targetWidgets[i].wid] = targetWidgets[i]
+        for (let i = widgets.count - 1; i >= 0; --i) {
+            const cur = widgets.get(i)
+            const target = byId[cur.wid]
+            if (!target || target.kind !== cur.kind) widgets.remove(i)
+        }
+        const present = Object.create(null)
+        for (let i = 0; i < widgets.count; ++i) {
+            const cur = widgets.get(i)
+            const target = byId[cur.wid]
+            present[cur.wid] = true
+            if (!target) continue
+            const patch = {}
+            let dirty = false
+            for (const key of Object.keys(target)) {
+                if (cur[key] !== target[key]) {
+                    patch[key] = target[key]
+                    dirty = true
+                }
+            }
+            if (dirty) widgets.set(i, patch)
+        }
+        for (let i = 0; i < targetWidgets.length; ++i) {
+            const target = targetWidgets[i]
+            if (!present[target.wid]) widgets.append(target)
+        }
+    }
     function _applyHistorySnapshot(text, label) {
         if (!ready || typeof text !== "string" || !text) return false
         let state
@@ -209,17 +255,19 @@ Item {
         catch (error) { return false }
         _applyingHistory = true
         const prevSelection = selectedWidgets.slice()
-        preservedJson = state.preserved
         const d = state.model
-        pages.clear(); widgets.clear()
-        for (let p of d.pages) pages.append(p)
-        for (let w of d.widgets) widgets.append(w)
-        globalSettings = d.globalSettings
-        themeIndex = d.themeIndex
-        currentPage = d.currentPage
+        if (preservedJson !== state.preserved) preservedJson = state.preserved
+        _reconcilePages(d.pages)
+        _reconcileWidgets(d.widgets)
+        if (JSON.stringify(globalSettings) !== JSON.stringify(d.globalSettings))
+            globalSettings = d.globalSettings
+        if (themeIndex !== d.themeIndex)
+            themeIndex = d.themeIndex
+        if (currentPage !== d.currentPage)
+            currentPage = d.currentPage
         setWidgetSelection(prevSelection)
         revision++
-        disk.setText(_serializedSnapshot())
+        disk.setText(text)
         _applyingHistory = false
         status = label
         return true

@@ -202,9 +202,15 @@ class StudioPageReorderTest(unittest.TestCase):
             'readonly property bool canRedo:',
             'function undo()',
             'function redo()',
+            'function _reconcilePages(',
+            'function _reconcileWidgets(',
             'function _applyHistorySnapshot(',
         ):
             self.assertIn(token, store)
+        # History replay must reconcile models in place instead of clearing/recreating every widget.
+        apply_body = store[store.index('function _applyHistorySnapshot('):store.index('function undo()')]
+        self.assertNotIn('pages.clear()', apply_body)
+        self.assertNotIn('widgets.clear()', apply_body)
 
         for token in (
             'function undoAction()',
