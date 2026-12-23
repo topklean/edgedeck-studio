@@ -257,6 +257,27 @@ FloatingWindow {
         store.setWidgetSelection(ids)
         return ids.length > 0
     }
+    function undoAction() {
+        if (visible && pagesTab && store.ready && store.canUndo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible)
+            return store.undo()
+        return false
+    }
+    function redoAction() {
+        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible)
+            return store.redo()
+        return false
+    }
+    readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
+    Shortcut {
+        sequence: "Ctrl+Z"
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible
+        onActivated: win.undoAction()
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Z"
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible
+        onActivated: win.redoAction()
+    }
     function clipboardKey(event) {
         if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
         if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier && store.selectedWidgets.length > 0) {
@@ -264,7 +285,19 @@ FloatingWindow {
             store.clearSelection()
             return true
         }
+        if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.AltModifier) && (event.modifiers & Qt.ShiftModifier)) {
+            if (event.key === Qt.Key_Z) {
+                event.accepted = true
+                if (!event.isAutoRepeat) redoAction()
+                return true
+            }
+        }
         if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.AltModifier) && !(event.modifiers & Qt.ShiftModifier)) {
+            if (event.key === Qt.Key_Z) {
+                event.accepted = true
+                if (!event.isAutoRepeat) undoAction()
+                return true
+            }
             if (event.key === Qt.Key_C && (store.selectedWidgets.length > 0 || store.selectedWidget)) {
                 event.accepted = true
                 if (!event.isAutoRepeat) copySelectedWidget()

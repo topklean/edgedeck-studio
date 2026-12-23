@@ -3,6 +3,7 @@ import Quickshell.Io
 import "Layout.js" as L
 import "Overview.js" as O
 import "Swipe.js" as S
+import "UndoHistory.js" as H
 
 Item {
     id: store
@@ -122,6 +123,13 @@ Item {
     // Opaque JSON is never appended to a ListModel or passed to a view.
     property string preservedJson: "{}"
     property int serial: 0
+    // Bounded 10-step undo/redo history for Studio editing actions.
+    property var historyState: H.create("", H.MAX_STEPS)
+    property bool _applyingHistory: false
+    readonly property bool canUndo: historyState.past.length > 0
+    readonly property bool canRedo: historyState.future.length > 0
+    readonly property int undoCount: historyState.past.length
+    readonly property int redoCount: historyState.future.length
     // Ephemeral Studio clipboard for single or multi-widget copy/paste across pages (including M04 settings).
     property var clipboardWidgets: []
     readonly property bool hasClipboardWidget: clipboardWidgets.length > 0
@@ -180,10 +188,55 @@ Item {
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
             pages:p, widgets:w}, preservedJson)
     }
-    function save() {
+    function _serializedSnapshot() {
+        return JSON.stringify(snapshot(), null, 2) + "\n"
+    }
+    function save(skipHistory) {
         if(!ready) return
+        const text = _serializedSnapshot()
+        if (!_applyingHistory) {
+            historyState = skipHistory
+                ? H.replacePresent(historyState, text)
+                : H.push(historyState, text)
+        }
         status = "Configuration enregistrée localement"
-        disk.setText(JSON.stringify(snapshot(),null,2)+"\n")
+        disk.setText(text)
+    }
+    function _applyHistorySnapshot(text, label) {
+        if (!ready || typeof text !== "string" || !text) return false
+        let state
+        try { state = L.readDashboard(text) }
+        catch (error) { return false }
+        _applyingHistory = true
+        const prevSelection = selectedWidgets.slice()
+        preservedJson = state.preserved
+        const d = state.model
+        pages.clear(); widgets.clear()
+        for (let p of d.pages) pages.append(p)
+        for (let w of d.widgets) widgets.append(w)
+        globalSettings = d.globalSettings
+        themeIndex = d.themeIndex
+        currentPage = d.currentPage
+        setWidgetSelection(prevSelection)
+        revision++
+        disk.setText(_serializedSnapshot())
+        _applyingHistory = false
+        status = label
+        return true
+    }
+    function undo() {
+        if (!ready) return false
+        const step = H.undo(historyState)
+        if (!step) return false
+        historyState = step.state
+        return _applyHistorySnapshot(step.snapshot, "Action annulée")
+    }
+    function redo() {
+        if (!ready) return false
+        const step = H.redo(historyState)
+        if (!step) return false
+        historyState = step.state
+        return _applyHistorySnapshot(step.snapshot, "Action rétablie")
     }
     function load() {
         ready = false
@@ -202,6 +255,7 @@ Item {
         for(let w of d.widgets) widgets.append(w)
         globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
         ready=!bad
+        historyState = ready ? H.create(_serializedSnapshot(), H.MAX_STEPS) : H.create("", H.MAX_STEPS)
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     Component.onCompleted: load()
@@ -209,7 +263,8 @@ Item {
         if (!ready) {
             preservedJson = L.readDashboard(JSON.stringify(L.defaultConfig())).preserved
             ready = true
-            save()
+            historyState = H.create(_serializedSnapshot(), H.MAX_STEPS)
+            save(true)
         }
     }
     function pluginSetting(id, contract, key) {
@@ -236,7 +291,7 @@ Item {
     function choosePage(id,step) {
         if(pageIndex(id)<0 || id===currentPage) return
         navigationStep=step===1||step===-1?step:0
-        currentPage=id;navigationStep=0;selectedWidget="";revision++;save()
+        currentPage=id;navigationStep=0;selectedWidget="";revision++;save(true)
     }
     function nextPage(delta) {
         let i=pageIndex(currentPage), target=S.adjacent(i,delta,pages.count,globalSettings.wrapPages)

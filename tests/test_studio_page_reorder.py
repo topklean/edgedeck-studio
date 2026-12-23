@@ -96,10 +96,11 @@ class StudioPageReorderTest(unittest.TestCase):
         # Verify action toolbar sits above the page list container.
         self.assertLess(qml.index('id: pageActionBar'), qml.index('id: pageListContainer'))
 
-        # Verify all 13 action SVG icons exist and are valid SVG markup.
+        # Verify all 15 action SVG icons exist and are valid SVG markup.
         for icon in (
             'page-add', 'page-duplicate', 'arrow-up', 'arrow-down', 'trash', 'edit', 'check',
             'panel-collapse-left', 'panel-expand-right', 'dock-left', 'dock-right', 'magnet', 'grid',
+            'undo', 'redo',
         ):
             svg = ROOT / 'studio/icons/actions' / f'{icon}.svg'
             self.assertTrue(svg.is_file(), svg)
@@ -154,6 +155,10 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "canvasPageTitleField"',
             'objectName: "canvasPageTitleConfirm"',
             'objectName: "canvasShortcutBar"',
+            'objectName: "canvasUndoButton"',
+            'objectName: "canvasRedoButton"',
+            'iconFile: "undo.svg"',
+            'iconFile: "redo.svg"',
             'objectName: "canvasDeleteWidgetButton"',
             'objectName: "canvasSnapToggleButton"',
             'objectName: "canvasGridSizeSelector"',
@@ -186,6 +191,29 @@ class StudioPageReorderTest(unittest.TestCase):
 
         shell_qml = (ROOT / 'shell.qml').read_text(encoding='utf-8')
         self.assertEqual(shell_qml.count('required property real gx; required property real gy; required property real gw; required property real gh'), 2)
+
+        undo_js = (ROOT / 'core/UndoHistory.js').read_text(encoding='utf-8')
+        for token in ('var MAX_STEPS = 10', 'function create(', 'function push(', 'function replacePresent(', 'function undo(', 'function redo('):
+            self.assertIn(token, undo_js)
+
+        for token in (
+            'import "UndoHistory.js" as H',
+            'readonly property bool canUndo:',
+            'readonly property bool canRedo:',
+            'function undo()',
+            'function redo()',
+            'function _applyHistorySnapshot(',
+        ):
+            self.assertIn(token, store)
+
+        for token in (
+            'function undoAction()',
+            'function redoAction()',
+            'sequence: "Ctrl+Z"',
+            'sequence: "Ctrl+Shift+Z"',
+            'event.key === Qt.Key_Z',
+        ):
+            self.assertIn(token, win)
 
         # Verify DashboardStore supports targeted rename and M04-aware page duplication.
         self.assertIn('function renamePage(value, id)', store)

@@ -354,12 +354,35 @@ ColumnLayout {
         Item { Layout.fillWidth: true }
         Text { text:"2560 × 720 · " + preview.gridCols + " × " + preview.gridRows; color:canvasPanel.editorColors.muted; font.pixelSize:12; textFormat:Text.PlainText }
     }
-    // Shortcut toolbar above the canvas preview: delete selection, grid magnet snap and grid size.
+    // Shortcut toolbar above the canvas preview: undo/redo, delete selection, grid magnet snap and grid size.
     RowLayout {
         id: canvasShortcutBar
         objectName: "canvasShortcutBar"
         Layout.fillWidth: true
         spacing: 6
+
+        CanvasToolButton {
+            objectName: "canvasUndoButton"
+            iconFile: "undo.svg"
+            enabled: win.store.ready && !!win.store.canUndo
+            tip: win.store.canUndo ? "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z" : "Annuler · Ctrl+Z"
+            onClicked: win.undoAction()
+        }
+
+        CanvasToolButton {
+            objectName: "canvasRedoButton"
+            iconFile: "redo.svg"
+            enabled: win.store.ready && !!win.store.canRedo
+            tip: win.store.canRedo ? "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z" : "Refaire · Ctrl+Shift+Z"
+            onClicked: win.redoAction()
+        }
+
+        Rectangle {
+            width: 1
+            height: 18
+            color: canvasPanel.editorColors.border
+            opacity: 0.7
+        }
 
         CanvasToolButton {
             objectName: "canvasDeleteWidgetButton"
