@@ -665,7 +665,7 @@ ColumnLayout {
                     opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
                 }
             }
-            // Primary target drop shadow: shaded footprint shape with crisp outline.
+            // Primary target drop shadow: borderless shaded footprint.
             Rectangle {
                 id: primaryDropShadow
                 objectName: "canvasDropShadow"
@@ -678,24 +678,14 @@ ColumnLayout {
                 height: rectData ? rectData.gh * preview.cellY : 0
                 radius: 6
                 color: "#59000000"
-                border.width: 2
-                border.color: win.store.theme.accent
+                border.width: 0
                 Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
                 Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 2
-                    radius: 4
+                    radius: 6
                     color: win.store.theme.accent
-                    opacity: 0.14
-                }
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 2
-                    radius: 4
-                    color: "transparent"
-                    border.width: 1
-                    border.color: "#45ffffff"
+                    opacity: 0.18
                 }
             }
             // Additional target drop shadows when multi-dragging (integer model keeps items alive for linear slide).
@@ -713,24 +703,14 @@ ColumnLayout {
                     height: rectData ? rectData.gh * preview.cellY : 0
                     radius: 6
                     color: "#59000000"
-                    border.width: 2
-                    border.color: win.store.theme.accent
+                    border.width: 0
                     Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
                     Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: 2
-                        radius: 4
+                        radius: 6
                         color: win.store.theme.accent
-                        opacity: 0.14
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: 2
-                        radius: 4
-                        color: "transparent"
-                        border.width: 1
-                        border.color: "#45ffffff"
+                        opacity: 0.18
                     }
                 }
             }
@@ -748,7 +728,7 @@ ColumnLayout {
                     x: isDraggedBlock ? (gx * preview.cell + preview.dragOffsetX) : ((pushedPos ? pushedPos.gx : gx) * preview.cell)
                     y: isDraggedBlock ? (gy * preview.cellY + preview.dragOffsetY) : ((pushedPos ? pushedPos.gy : gy) * preview.cellY)
                     width:gw*preview.cell; height:gh*preview.cellY
-                    opacity: isDraggedBlock ? (preview.dragSettling ? 0.90 : 0.70) : 1.0
+                    opacity: isDraggedBlock ? (preview.dragSettling ? 0.85 : 0.50) : 1.0
                     Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.Linear } }
                     color:block.graphical?"transparent":win.store.theme.panel; radius:3; border.width:block.graphical?0:block.isSelected?2:1
                     border.color:block.isSelected?win.store.theme.accent:win.store.theme.border
