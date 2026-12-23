@@ -605,15 +605,15 @@ ColumnLayout {
                     id: settleDxAnim
                     target: preview
                     property: "dragOffsetX"
-                    duration: 110
-                    easing.type: Easing.OutCubic
+                    duration: 130
+                    easing.type: Easing.Linear
                 }
                 NumberAnimation {
                     id: settleDyAnim
                     target: preview
                     property: "dragOffsetY"
-                    duration: 110
-                    easing.type: Easing.OutCubic
+                    duration: 130
+                    easing.type: Easing.Linear
                 }
                 onFinished: preview.finishDragSettle()
             }
@@ -665,7 +665,7 @@ ColumnLayout {
                     opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
                 }
             }
-            // Primary target drop shadow (persistent Rectangle for smooth x/y slide).
+            // Primary target drop shadow: shaded footprint shape with crisp outline.
             Rectangle {
                 id: primaryDropShadow
                 objectName: "canvasDropShadow"
@@ -676,41 +676,61 @@ ColumnLayout {
                 y: rectData ? rectData.gy * preview.cellY : 0
                 width: rectData ? rectData.gw * preview.cell : 0
                 height: rectData ? rectData.gh * preview.cellY : 0
-                radius: 4
-                color: "#42000000"
-                border.width: 1.5
+                radius: 6
+                color: "#59000000"
+                border.width: 2
                 border.color: win.store.theme.accent
-                Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-                Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+                Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
+                Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
                 Rectangle {
                     anchors.fill: parent
-                    anchors.margins: 1
-                    radius: 3
+                    anchors.margins: 2
+                    radius: 4
                     color: win.store.theme.accent
-                    opacity: 0.16
+                    opacity: 0.14
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 2
+                    radius: 4
+                    color: "transparent"
+                    border.width: 1
+                    border.color: "#45ffffff"
                 }
             }
-            // Additional target drop shadows when multi-dragging several widgets.
+            // Additional target drop shadows when multi-dragging (integer model keeps items alive for linear slide).
             Repeater {
-                model: preview.dragVisualActive && preview.dragTargetRects.length > 1 ? preview.dragTargetRects.slice(1) : []
+                model: preview.dragVisualActive && preview.dragTargetRects.length > 1 ? (preview.dragTargetRects.length - 1) : 0
                 delegate: Rectangle {
-                    required property var modelData
+                    required property int index
+                    readonly property var rectData: (index + 1) < preview.dragTargetRects.length ? preview.dragTargetRects[index + 1] : null
                     objectName: "canvasDropShadowExtra"
                     z: 15
-                    x: modelData.gx * preview.cell
-                    y: modelData.gy * preview.cellY
-                    width: modelData.gw * preview.cell
-                    height: modelData.gh * preview.cellY
-                    radius: 4
-                    color: "#42000000"
-                    border.width: 1.5
+                    visible: !!rectData
+                    x: rectData ? rectData.gx * preview.cell : 0
+                    y: rectData ? rectData.gy * preview.cellY : 0
+                    width: rectData ? rectData.gw * preview.cell : 0
+                    height: rectData ? rectData.gh * preview.cellY : 0
+                    radius: 6
+                    color: "#59000000"
+                    border.width: 2
                     border.color: win.store.theme.accent
+                    Behavior on x { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
+                    Behavior on y { enabled: preview.dragVisualActive && !preview.suppressBlockAnim; NumberAnimation { duration: 110; easing.type: Easing.Linear } }
                     Rectangle {
                         anchors.fill: parent
-                        anchors.margins: 1
-                        radius: 3
+                        anchors.margins: 2
+                        radius: 4
                         color: win.store.theme.accent
-                        opacity: 0.16
+                        opacity: 0.14
+                    }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: 2
+                        radius: 4
+                        color: "transparent"
+                        border.width: 1
+                        border.color: "#45ffffff"
                     }
                 }
             }
@@ -728,17 +748,18 @@ ColumnLayout {
                     x: isDraggedBlock ? (gx * preview.cell + preview.dragOffsetX) : ((pushedPos ? pushedPos.gx : gx) * preview.cell)
                     y: isDraggedBlock ? (gy * preview.cellY + preview.dragOffsetY) : ((pushedPos ? pushedPos.gy : gy) * preview.cellY)
                     width:gw*preview.cell; height:gh*preview.cellY
-                    opacity: isDraggedBlock ? (preview.dragSettling ? 0.92 : 0.78) : 1.0
+                    opacity: isDraggedBlock ? (preview.dragSettling ? 0.90 : 0.70) : 1.0
+                    Behavior on opacity { NumberAnimation { duration: 100; easing.type: Easing.Linear } }
                     color:block.graphical?"transparent":win.store.theme.panel; radius:3; border.width:block.graphical?0:block.isSelected?2:1
                     border.color:block.isSelected?win.store.theme.accent:win.store.theme.border
                     clip:true; z: isDraggedBlock ? 30 : (block.isSelected ? 2 : 1)
                     Behavior on x {
                         enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
-                        NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+                        NumberAnimation { duration: 130; easing.type: Easing.Linear }
                     }
                     Behavior on y {
                         enabled: preview.dragVisualActive && !block.isDraggedBlock && !preview.suppressBlockAnim
-                        NumberAnimation { duration: 110; easing.type: Easing.OutCubic }
+                        NumberAnimation { duration: 130; easing.type: Easing.Linear }
                     }
                     readonly property var widgetSpec: win.store.spec(kind)
                     readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_macro")

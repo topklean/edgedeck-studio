@@ -163,6 +163,8 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "canvasSnapToggleButton"',
             'objectName: "canvasGridSizeSelector"',
             'objectName: "canvasDropShadow"',
+            'easing.type: Easing.Linear',
+            'opacity: isDraggedBlock ? (preview.dragSettling ? 0.90 : 0.70) : 1.0',
             'import "../core/CanvasDrag.js" as CanvasDrag',
             'CanvasDrag.resolveDrag(',
             'id: canvasSettleAnim',
