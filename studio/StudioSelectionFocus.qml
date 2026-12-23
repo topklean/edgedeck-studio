@@ -14,9 +14,9 @@ Item {
 
     Keys.onPressed: event => {
         if (!activeFocus || !inEditor || !win.store.ready) return
-        if (win.clipboardKey(event)) return
-        if (win.nudgeKey(event)) return
-        if (win.store.selectedWidgets.length > 1) win.deleteKey(event, "widgets", win.store.selectedWidgets)
+        if (typeof win.clipboardKey === "function" && win.clipboardKey(event)) return
+        if (typeof win.nudgeKey === "function" && win.nudgeKey(event)) return
+        if (Array.isArray(win.store.selectedWidgets) && win.store.selectedWidgets.length > 1) win.deleteKey(event, "widgets", win.store.selectedWidgets)
         else if (win.store.selectedWidget) win.deleteKey(event, "widget", win.store.selectedWidget)
         else win.deleteKey(event, "page", win.store.currentPage)
     }

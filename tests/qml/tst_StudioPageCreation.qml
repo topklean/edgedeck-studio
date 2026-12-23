@@ -101,7 +101,7 @@ Item {
             const originShadow = findChild(panel, "pageOriginShadow")
             const targetShadow = findChild(panel, "pageTargetShadow")
             const hoverOverlay = findChild(panel, "pageHoverActions_" + p0)
-            const hoverTimer = findChild(panel, "pageHoverTimer_" + p0)
+            const hoverTimer = hoverOverlay ? hoverOverlay.hoverDelayTimer : null
             verify(!!handle)
             verify(!!row1Visual)
             verify(!!originShadow)
