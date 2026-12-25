@@ -44,6 +44,7 @@ Item {
     property bool frameless: false
     property var monitorSpec: null
     property var monitorOptions: ({})
+    property var monitorDemoValue: null
     clip: true
     function metric(k,suffix) { let v=service.metrics[k];return v===null||v===undefined?"—":String(v)+(suffix||"") }
     function streamVal(k) { let v=service.stream[k];return v===null||v===undefined?"—":String(v) }
@@ -105,7 +106,7 @@ Item {
         MonitorSummary { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation }
     }
     Component { id:monitorComp
-        MonitorWidget { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation }
+        MonitorWidget { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation; demoValue:host.monitorDemoValue }
     }
     Component { id:metricComp
         MetricWidget { frameless:host.frameless; property var values:host.metricData(); theme:host.theme; label:host.kind==="text"?"":host.label||values[0]; value:values[1]; detail:values[2]; fraction:values[3]; valueSize:host.valueSize; titleVAlign:host.titleVAlign; showTitle:host.showTitle; history:host.kind==="cpu"?host.service.cpuHistory:[] }

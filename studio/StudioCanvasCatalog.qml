@@ -841,6 +841,7 @@ ColumnLayout {
                             options:{win.store.revision;return win.store.monitorOptionsFor(block.wid)}
                             customTitle:block.label
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
+                            demoValue: win.store.monitorSimulationPreview && win.store.monitorSimulationPreview.wid === block.wid ? win.store.monitorSimulationPreview.value : null
                         }
                     }
                     Component {

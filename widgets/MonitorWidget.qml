@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import "../core"
+import "../core/MonitorZones.js" as MonitorZones
 import "../design/Tokens.js" as Tokens
 import "../design" as Design
 
@@ -14,7 +15,7 @@ Rectangle {
     property string customTitle: ""
     property int valueSize: 24
     property var navigation: null
-    // Optional synthetic data is used only by the explicitly labelled Studio demo.
+    // Optional ephemeral synthetic data driven by Studio simulation (never persisted).
     property var demoValue: null
     readonly property bool demo: typeof demoValue === "number" && Number.isFinite(demoValue)
     property var sample: null
@@ -28,7 +29,11 @@ Rectangle {
     readonly property real lower: options.monitorMin || 0
     readonly property real upper: options.monitorMax !== 0 && options.monitorMax > lower ? options.monitorMax : sample && Number.isFinite(sample.max) && sample.max > lower ? sample.max : -1
     readonly property real fraction: numeric && upper > lower ? Math.max(0, Math.min(1, (sample.value-lower)/(upper-lower))) : -1
-    readonly property color accent: numeric && options.monitorCritical !== 0 && sample.value >= options.monitorCritical ? "#ef7777" : numeric && options.monitorWarn !== 0 && sample.value >= options.monitorWarn ? "#e5a34d" : options.monitorColor || theme.accent
+    readonly property color zoneLowColor: options.monitorColor || theme.accent
+    readonly property color zoneWarnColor: options.monitorWarnColor || MonitorZones.DEFAULT_WARN_COLOR
+    readonly property color zoneCriticalColor: options.monitorCriticalColor || MonitorZones.DEFAULT_CRITICAL_COLOR
+    readonly property bool zoneStyledChart: ["ring","gauge","bar","line","area"].includes(chartStyle)
+    readonly property color accent: numeric && options.monitorCritical !== 0 && sample.value >= options.monitorCritical ? zoneCriticalColor : numeric && options.monitorWarn !== 0 && sample.value >= options.monitorWarn ? zoneWarnColor : (zoneStyledChart && fraction >= 0 ? MonitorZones.colorAt(fraction, zoneLowColor, zoneWarnColor, zoneCriticalColor) : zoneLowColor)
     readonly property var tableRows: sample && Array.isArray(sample.rows) ? sample.rows : []
     readonly property bool hasChart: numeric && (["line","area"].includes(chartStyle) || (["ring","bar","gauge"].includes(chartStyle) && fraction >= 0))
     readonly property bool hasTable: ["table","bars"].includes(chartStyle) && tableRows.length > 0
@@ -51,7 +56,7 @@ Rectangle {
         if (demo) {
             let now=Date.now()/1000, v=Math.max(0,Math.min(100,demoValue)), seconds=options.monitorHistory||60
             let rows=Array.from({length:5},(_,i)=>({name:"Exemple "+(i+1),value:Math.min(100,Math.round(v*(.72+i*.14)))}))
-            sample={id:"demo",name:"Simulation",value:v,max:100,rows:rows,stamp:now,detail:"Aperçu uniquement"}
+            sample={id:"demo",name:"Simulation",value:v,max:100,rows:rows,stamp:now,detail:"Simulation active"}
             history=Array.from({length:25},(_,i)=>({t:now-seconds+i*seconds/24,v:i===24?v:Math.max(0,Math.min(100,v*(.55+(i%5)*.11)+Math.sin(i*1.9)*8))}))
             lastIdentity="demo";lastStamp=now
             return
@@ -105,6 +110,9 @@ Rectangle {
             property real valueFraction:tile.fraction
             property string mode:tile.chartStyle
             property color pen:tile.accent
+            property color zoneLow:tile.zoneLowColor
+            property color zoneWarn:tile.zoneWarnColor
+            property color zoneCritical:tile.zoneCriticalColor
             property color track:tile.theme.surface
             property real maxValue:tile.upper
             property real minValue:tile.lower
@@ -113,6 +121,9 @@ Rectangle {
             onValueFractionChanged: if(visible) requestPaint()
             onModeChanged: if(visible) requestPaint()
             onPenChanged: if(visible) requestPaint()
+            onZoneLowChanged: if(visible) requestPaint()
+            onZoneWarnChanged: if(visible) requestPaint()
+            onZoneCriticalChanged: if(visible) requestPaint()
             onTrackChanged: if(visible) requestPaint()
             onMaxValueChanged: if(visible) requestPaint()
             onMinValueChanged: if(visible) requestPaint()
@@ -137,30 +148,64 @@ Rectangle {
                 if(!c||w<2||h<2)return
                 c.clearRect(0,0,w,h)
                 let f=Math.max(0,Math.min(1,valueFraction)), lw=Math.max(2,Math.min(w,h)*.08)
+                let cLow=String(zoneLow), cWarn=String(zoneWarn), cCrit=String(zoneCritical)
                 c.lineWidth=lw;c.lineCap="round"
                 if(mode==="ring"||mode==="gauge"){
-                    let ring=mode==="ring", r=Math.max(1,Math.min(w/2-lw,h/(ring?2:1)-lw)), x=w/2,y=ring?h/2:h-lw
+                    let ring=mode==="ring"
+                    let pivotR=Math.max(2,lw*.4), pad=lw/2+1, bottomPad=Math.max(lw/2,pivotR)+1
+                    let r=ring?Math.max(1,Math.min(w/2-lw,h/2-lw)):Math.max(1,Math.min(w/2-pad,h-pad-bottomPad))
+                    let x=w/2,y=ring?h/2:Math.min(h-bottomPad,(h+r+pad-bottomPad)/2)
                     let a=ring?-Math.PI/2:Math.PI,b=ring?2*Math.PI:Math.PI
                     c.strokeStyle=track;c.beginPath();c.arc(x,y,r,a,a+b,false);c.stroke()
-                    if(f>0){c.strokeStyle=pen;c.beginPath();c.arc(x,y,r,a,a+b*f,false);c.stroke()}
-                    if(!ring){let angle=a+b*f;c.strokeStyle=tile.theme.text;c.lineWidth=Math.max(2,lw*.35);c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(angle)*r*.78,y+Math.sin(angle)*r*.78);c.stroke();c.fillStyle=tile.theme.text;c.beginPath();c.arc(x,y,Math.max(2,lw*.4),0,2*Math.PI);c.fill()}
+                    if(f>0){
+                        let steps=Math.max(1,Math.ceil(f*72))
+                        let overlap=Math.min(0.02,(b*f)/(steps*2))
+                        c.lineCap="butt"
+                        for(let i=0;i<steps;i++){
+                            let t0=(i/steps)*f, t1=((i+1)/steps)*f
+                            let a0=a+b*t0, a1=a+b*t1+(i<steps-1?overlap:0)
+                            c.strokeStyle=MonitorZones.colorAt((t0+t1)/2,cLow,cWarn,cCrit)
+                            c.beginPath();c.arc(x,y,r,a0,a1,false);c.stroke()
+                        }
+                        let drawCap=(ang,col)=>{c.fillStyle=col;c.beginPath();c.arc(x+Math.cos(ang)*r,y+Math.sin(ang)*r,lw/2,0,2*Math.PI);c.fill()}
+                        drawCap(a,MonitorZones.colorAt(0,cLow,cWarn,cCrit))
+                        drawCap(a+b*f,MonitorZones.colorAt(f,cLow,cWarn,cCrit))
+                        c.lineCap="round"
+                    }
+                    if(!ring){let angle=a+b*f;c.strokeStyle=tile.theme.text;c.lineWidth=Math.max(2,lw*.35);c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(angle)*r*.78,y+Math.sin(angle)*r*.78);c.stroke();c.fillStyle=tile.theme.text;c.beginPath();c.arc(x,y,pivotR,0,2*Math.PI);c.fill()}
                 }else if(mode==="bar"){
                     let barHeight=Math.min(18,h*.6), y=(h-barHeight)/2
-                    c.fillStyle=track;c.fillRect(0,y,w,barHeight);c.fillStyle=pen;c.fillRect(0,y,w*f,barHeight)
+                    c.fillStyle=track;c.fillRect(0,y,w,barHeight)
+                    if(f>0){
+                        let grad=c.createLinearGradient(0,0,w,0)
+                        for(let stop of MonitorZones.gradientStops(cLow,cWarn,cCrit))grad.addColorStop(stop.offset,stop.color)
+                        c.fillStyle=grad;c.fillRect(0,y,w*f,barHeight)
+                    }
                 }else if(points.length){
-                    let min=minValue,max=maxValue>min?maxValue:min+1
-                    if(maxValue<=min)for(let p of points){min=Math.min(min,p.v);max=Math.max(max,p.v)}
+                    let hasFixedScale=maxValue>minValue
+                    let min=minValue,max=hasFixedScale?maxValue:min+1
+                    if(!hasFixedScale)for(let p of points){min=Math.min(min,p.v);max=Math.max(max,p.v)}
                     let end=points[points.length-1].t,start=end-windowSeconds
                     let xy=p=>[Math.max(0,Math.min(w,(p.t-start)/windowSeconds*w)),h-2-Math.max(0,Math.min(1,(p.v-min)/(max-min)))*(h-4)]
                     c.lineWidth=1;c.strokeStyle=track
                     for(let i=1;i<4;i++){c.beginPath();c.moveTo(0,h*i/4);c.lineTo(w,h*i/4);c.stroke()}
+                    let strokeStyle=pen
+                    if(hasFixedScale){
+                        let grad=c.createLinearGradient(0,h-2,0,2)
+                        for(let stop of MonitorZones.gradientStops(cLow,cWarn,cCrit))grad.addColorStop(stop.offset,stop.color)
+                        strokeStyle=grad
+                    }
                     c.beginPath();let first=xy(points[0]);c.moveTo(first[0],first[1]);let last=first
                     // At most about one point per horizontal pixel; still preserve the latest sample.
                     let step=Math.max(1,Math.floor(points.length/Math.max(1,w)))
                     for(let i=step;i<points.length;i+=step){last=xy(points[i]);c.lineTo(last[0],last[1])}
-                    last=xy(points[points.length-1]);c.lineTo(last[0],last[1]);c.strokeStyle=pen;c.lineWidth=2;c.stroke()
-                    if(mode==="area"){c.lineTo(last[0],h);c.lineTo(first[0],h);c.closePath();c.fillStyle=pen;c.globalAlpha=.18;c.fill();c.globalAlpha=1}
-                    if(points.length===1){c.fillStyle=pen;c.fillRect(first[0]-2,first[1]-2,4,4)}
+                    last=xy(points[points.length-1]);c.lineTo(last[0],last[1]);c.strokeStyle=strokeStyle;c.lineWidth=2;c.stroke()
+                    if(mode==="area"){c.lineTo(last[0],h);c.lineTo(first[0],h);c.closePath();c.fillStyle=strokeStyle;c.globalAlpha=.18;c.fill();c.globalAlpha=1}
+                    if(points.length===1){
+                        let f0=hasFixedScale?Math.max(0,Math.min(1,(points[0].v-min)/(max-min))):0
+                        c.fillStyle=hasFixedScale?MonitorZones.colorAt(f0,cLow,cWarn,cCrit):pen
+                        c.fillRect(first[0]-2,first[1]-2,4,4)
+                    }
                 }
             }
         }

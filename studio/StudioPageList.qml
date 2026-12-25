@@ -482,20 +482,23 @@ StudioSection {
             property string dragPid: ""
             property string dragName: ""
             property int dragFromIndex: -1
+            property int lastOriginIndex: 0
             property int dragTargetIndex: -1
             property real dragStartY: 0
             property real dragPointerY: 0
             property real dragPressOffsetY: 20
 
+            readonly property int dragTargetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
             readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
             readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
             readonly property bool listScrollable: pageList.contentHeight > pageList.height + 1
-            readonly property real originSlotY: dragFromIndex >= 0 ? (dragFromIndex * listPanel.rowStride - pageList.contentY) : 0
-            readonly property real targetSlotY: dragTargetIndex >= 0 ? (dragTargetIndex * listPanel.rowStride - pageList.contentY) : 0
+            readonly property real originSlotY: (dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) * listPanel.rowStride - pageList.contentY
+            readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * listPanel.rowStride - pageList.contentY) : 0
 
             function clampGhostY(rawY) {
                 const count = win.store.pages.count
-                const stackMaxTop = Math.max(0, count * listPanel.rowStride - listPanel.rowSpacing - listPanel.rowHeight)
+                const extraSlot = pageListContainer.dragVisualActive ? 1 : 0
+                const stackMaxTop = Math.max(0, (count + extraSlot) * listPanel.rowStride - listPanel.rowSpacing - listPanel.rowHeight)
                 const viewportMaxTop = Math.max(0, pageListContainer.height - listPanel.rowHeight)
                 const maxY = Math.max(0, Math.min(viewportMaxTop, stackMaxTop - pageList.contentY))
                 return Math.max(0, Math.min(maxY, Math.round(rawY)))
@@ -506,7 +509,7 @@ StudioSection {
                 const ghostTop = clampGhostY(pointerY - dragPressOffsetY)
                 if (!settling) dragGhost.y = ghostTop
                 const ghostTopContentY = ghostTop + pageList.contentY
-                dragTargetIndex = PageReorder.targetIndexForTopY(ghostTopContentY, count, listPanel.rowStride)
+                dragTargetIndex = PageReorder.targetIndexForTopY(ghostTopContentY, count, listPanel.rowStride, dragFromIndex)
             }
 
             function beginDrag(pid, name, index, pointerY, offsetY) {
@@ -524,6 +527,7 @@ StudioSection {
                 dragPid = pid
                 dragName = name
                 dragFromIndex = index
+                lastOriginIndex = index
                 dragTargetIndex = index
                 dragStartY = pointerY
                 dragPointerY = pointerY
@@ -562,8 +566,8 @@ StudioSection {
                 settling = true
                 settleCommit = commit
                 if (!commit) dragTargetIndex = dragFromIndex
-                const destIndex = dragTargetIndex >= 0 ? dragTargetIndex : dragFromIndex
-                settleYAnim.to = clampGhostY(destIndex * listPanel.rowStride - pageList.contentY)
+                const destSlot = PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
+                settleYAnim.to = clampGhostY(destSlot * listPanel.rowStride - pageList.contentY)
                 settleAnim.restart()
             }
 
@@ -577,6 +581,9 @@ StudioSection {
                 resetDragState()
                 if (doMove && win.store.movePageTo)
                     win.store.movePageTo(pid, target)
+                const maxNormalY = Math.max(0, win.store.pages.count * listPanel.rowStride - listPanel.rowSpacing - pageList.height)
+                if (pageList.contentY > maxNormalY)
+                    pageList.contentY = maxNormalY
                 Qt.callLater(function() {
                     pageListContainer.suppressShiftAnim = false
                     pageListContainer.suppressMoveTransition = false
@@ -638,7 +645,7 @@ StudioSection {
                 }
             }
 
-            // Blank shaded placeholder button showing the origin slot when drag starts.
+            // Blank shaded placeholder button keeping the origin slot empty until drag finishes.
             Rectangle {
                 id: originSlotShadow
                 objectName: "pageOriginShadow"
@@ -652,7 +659,10 @@ StudioSection {
                 border.color: listPanel.editorColors.border
                 opacity: pageListContainer.dragVisualActive ? 0.85 : 0.0
                 visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                Behavior on opacity {
+                    enabled: !pageListContainer.suppressShiftAnim
+                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                }
 
                 Rectangle {
                     anchors.fill: parent
@@ -677,7 +687,10 @@ StudioSection {
                 opacity: pageListContainer.hasDistinctTarget ? 0.90 : 0.0
                 visible: opacity > 0.01
 
-                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                Behavior on opacity {
+                    enabled: !pageListContainer.suppressShiftAnim
+                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                }
                 Behavior on y {
                     enabled: targetSlotShadow.opacity > 0.05 && !pageListContainer.suppressShiftAnim
                     NumberAnimation { duration: 105; easing.type: Easing.OutCubic }
@@ -698,22 +711,6 @@ StudioSection {
                 }
             }
 
-            // Subtle origin edge marker remaining visible even when sibling rows slide across origin.
-            Rectangle {
-                id: originEdgeMarker
-                objectName: "pageOriginMarker"
-                z: 5
-                x: 1
-                width: 3
-                height: listPanel.rowHeight - 12
-                y: pageListContainer.originSlotY + 6
-                radius: 1.5
-                color: listPanel.editorColors.muted
-                opacity: pageListContainer.hasDistinctTarget ? 0.45 : 0.0
-                visible: opacity > 0.01
-                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-            }
-
             ListView {
                 id: pageList
                 z: 2
@@ -724,6 +721,10 @@ StudioSection {
                 flickableDirection: Flickable.VerticalFlick
                 boundsBehavior: Flickable.StopAtBounds
                 interactive: !pageListContainer.dragActive && !pageListContainer.settling && pageListContainer.listScrollable
+                footer: Item {
+                    width: 1
+                    height: pageListContainer.dragVisualActive ? listPanel.rowStride : 0
+                }
 
                 move: Transition {
                     enabled: !pageListContainer.suppressMoveTransition
