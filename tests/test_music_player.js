@@ -217,6 +217,7 @@ ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label
 ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'), 'Twitch-style adjustable column separator present');
 ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
 ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPicker'), 'Built-in Deck track picker present without requiring external OS dialog');
+ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
 ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');

@@ -612,30 +612,165 @@ Design.EdgeSurface {
         if (!preview) refreshLibrary()
     }
 
-    // Reusable compact icon button (playlist toolbar)
+    // Unified minimalist 24x24 vector icon renderer (consistent 1.8px stroke, round caps/joins)
+    component IconGlyph: Canvas {
+        id: glyph
+        required property string name
+        required property color ink
+        property real level: 1.0
+        implicitWidth: 16
+        implicitHeight: 16
+        onNameChanged: requestPaint()
+        onInkChanged: requestPaint()
+        onLevelChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        Component.onCompleted: requestPaint()
+        onPaint: {
+            const c = getContext("2d")
+            c.clearRect(0, 0, width, height)
+            c.save()
+            c.scale(width / 24, height / 24)
+            c.strokeStyle = ink
+            c.fillStyle = ink
+            c.lineWidth = 1.85
+            c.lineCap = "round"
+            c.lineJoin = "round"
+
+            if (name === "play") {
+                c.beginPath()
+                c.moveTo(8.5, 5.8)
+                c.lineTo(18.5, 12)
+                c.lineTo(8.5, 18.2)
+                c.closePath()
+                c.fill()
+                c.lineWidth = 1.6
+                c.stroke()
+            } else if (name === "pause") {
+                c.lineWidth = 3.2
+                c.beginPath(); c.moveTo(9, 6.5); c.lineTo(9, 17.5); c.stroke()
+                c.beginPath(); c.moveTo(15, 6.5); c.lineTo(15, 17.5); c.stroke()
+            } else if (name === "prev") {
+                c.beginPath(); c.moveTo(6.5, 6.5); c.lineTo(6.5, 17.5); c.stroke()
+                c.beginPath(); c.moveTo(17.5, 6.8); c.lineTo(10.2, 12); c.lineTo(17.5, 17.2); c.closePath(); c.fill()
+            } else if (name === "next") {
+                c.beginPath(); c.moveTo(6.5, 6.8); c.lineTo(13.8, 12); c.lineTo(6.5, 17.2); c.closePath(); c.fill()
+                c.beginPath(); c.moveTo(17.5, 6.5); c.lineTo(17.5, 17.5); c.stroke()
+            } else if (name === "shuffle") {
+                c.beginPath(); c.moveTo(4, 7.5); c.lineTo(8.5, 7.5); c.lineTo(14.5, 16.5); c.lineTo(19.5, 16.5); c.stroke()
+                c.beginPath(); c.moveTo(4, 16.5); c.lineTo(8.5, 16.5); c.lineTo(14.5, 7.5); c.lineTo(19.5, 7.5); c.stroke()
+                c.beginPath(); c.moveTo(17, 5); c.lineTo(19.8, 7.5); c.lineTo(17, 10); c.stroke()
+                c.beginPath(); c.moveTo(17, 14); c.lineTo(19.8, 16.5); c.lineTo(17, 19); c.stroke()
+            } else if (name === "repeat") {
+                c.beginPath(); c.moveTo(16.5, 4.5); c.lineTo(19.5, 7.2); c.lineTo(16.5, 10); c.stroke()
+                c.beginPath(); c.moveTo(5, 11); c.lineTo(5, 9.2); c.quadraticCurveTo(5, 7.2, 7, 7.2); c.lineTo(19.2, 7.2); c.stroke()
+                c.beginPath(); c.moveTo(7.5, 19.5); c.lineTo(4.5, 16.8); c.lineTo(7.5, 14); c.stroke()
+                c.beginPath(); c.moveTo(19, 13); c.lineTo(19, 14.8); c.quadraticCurveTo(19, 16.8, 17, 16.8); c.lineTo(4.8, 16.8); c.stroke()
+            } else if (name === "volume") {
+                c.beginPath()
+                c.moveTo(4.5, 9.5); c.lineTo(8, 9.5); c.lineTo(12.2, 5.8); c.lineTo(12.2, 18.2); c.lineTo(8, 14.5); c.lineTo(4.5, 14.5)
+                c.closePath(); c.stroke()
+                if (level <= 0.001) {
+                    c.beginPath(); c.moveTo(16, 9.5); c.lineTo(20.5, 14.5); c.moveTo(20.5, 9.5); c.lineTo(16, 14.5); c.stroke()
+                } else {
+                    c.beginPath(); c.arc(13.2, 12, 3.6, -0.68, 0.68); c.stroke()
+                    if (level > 0.45) {
+                        c.beginPath(); c.arc(13.2, 12, 6.6, -0.68, 0.68); c.stroke()
+                    }
+                }
+            } else if (name === "playlist") {
+                c.beginPath(); c.moveTo(4.5, 7); c.lineTo(19.5, 7); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 12); c.lineTo(19.5, 12); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 17); c.lineTo(13.5, 17); c.stroke()
+            } else if (name === "plus") {
+                c.beginPath(); c.moveTo(12, 5.5); c.lineTo(12, 18.5); c.moveTo(5.5, 12); c.lineTo(18.5, 12); c.stroke()
+            } else if (name === "import") {
+                c.beginPath(); c.moveTo(12, 4.5); c.lineTo(12, 14); c.stroke()
+                c.beginPath(); c.moveTo(8.5, 10.8); c.lineTo(12, 14.2); c.lineTo(15.5, 10.8); c.stroke()
+                c.beginPath(); c.moveTo(5, 15); c.lineTo(5, 17.5); c.quadraticCurveTo(5, 19, 6.5, 19); c.lineTo(17.5, 19); c.quadraticCurveTo(19, 19, 19, 17.5); c.lineTo(19, 15); c.stroke()
+            } else if (name === "addTracks") {
+                c.beginPath(); c.moveTo(4.5, 7); c.lineTo(15.5, 7); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 12); c.lineTo(12.5, 12); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 17); c.lineTo(10.5, 17); c.stroke()
+                c.beginPath(); c.moveTo(16.5, 12.5); c.lineTo(16.5, 19.5); c.moveTo(13, 16); c.lineTo(20, 16); c.stroke()
+            } else if (name === "trash") {
+                c.beginPath(); c.moveTo(5.5, 7); c.lineTo(18.5, 7); c.stroke()
+                c.beginPath(); c.moveTo(9.5, 7); c.lineTo(9.5, 5.2); c.quadraticCurveTo(9.5, 4.5, 10.2, 4.5); c.lineTo(13.8, 4.5); c.quadraticCurveTo(14.5, 4.5, 14.5, 5.2); c.lineTo(14.5, 7); c.stroke()
+                c.beginPath(); c.moveTo(7.5, 7); c.lineTo(8.2, 18); c.quadraticCurveTo(8.3, 19.2, 9.5, 19.2); c.lineTo(14.5, 19.2); c.quadraticCurveTo(15.7, 19.2, 15.8, 18); c.lineTo(16.5, 7); c.stroke()
+            } else if (name === "refresh") {
+                c.beginPath(); c.arc(12, 12, 6.8, -2.35, 1.85); c.stroke()
+                c.beginPath(); c.moveTo(17.5, 5.5); c.lineTo(17.8, 9.2); c.lineTo(14.1, 8.9); c.stroke()
+            } else if (name === "back") {
+                c.beginPath(); c.moveTo(14.5, 6.5); c.lineTo(9, 12); c.lineTo(14.5, 17.5); c.stroke()
+            } else if (name === "up") {
+                c.beginPath(); c.moveTo(7, 14.5); c.lineTo(12, 9.5); c.lineTo(17, 14.5); c.stroke()
+            } else if (name === "down") {
+                c.beginPath(); c.moveTo(7, 9.5); c.lineTo(12, 14.5); c.lineTo(17, 9.5); c.stroke()
+            } else if (name === "close") {
+                c.beginPath(); c.moveTo(7.5, 7.5); c.lineTo(16.5, 16.5); c.moveTo(16.5, 7.5); c.lineTo(7.5, 16.5); c.stroke()
+            } else if (name === "check") {
+                c.beginPath(); c.moveTo(5.5, 12.5); c.lineTo(10, 17); c.lineTo(18.5, 7.5); c.stroke()
+            } else if (name === "eq") {
+                c.lineWidth = 2.4
+                c.beginPath(); c.moveTo(7, 18); c.lineTo(7, 11); c.stroke()
+                c.beginPath(); c.moveTo(12, 18); c.lineTo(12, 6); c.stroke()
+                c.beginPath(); c.moveTo(17, 18); c.lineTo(17, 9); c.stroke()
+            }
+            c.restore()
+        }
+    }
+
+    // Reusable minimalist ghost/pill icon button (playlist toolbar & actions)
     component PlayerBtn: Button {
         id: pbtn
         property bool activeState: false
         property bool primary: false
         property bool danger: false
-        property int btnSize: 32
+        property string tip: ""
+        property int btnSize: 26
         implicitWidth: btnSize
         implicitHeight: btnSize
         padding: 0
         focusPolicy: Qt.NoFocus
         hoverEnabled: true
-        background: Design.EdgeButtonFace {
-            appearance: root.theme
-            normalColor: pbtn.primary ? root.theme.accent : pbtn.activeState ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22) : root.theme.surface
-            filledColor: pbtn.primary ? root.theme.accent : root.theme.surface
-            pressedColor: pbtn.primary ? Qt.darker(root.accentCol, 1.15) : Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.32)
-            selectedColor: pbtn.primary ? root.theme.accent : Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
-            strokeColor: pbtn.danger ? "#ef7777" : (pbtn.activeState || pbtn.primary || pbtn.hovered) ? root.theme.accent : root.theme.border
-            outlineColor: root.theme.border
-            strokeWidth: 1
-            pressed: pbtn.down
-            selected: pbtn.activeState
-            focused: pbtn.hovered
+        Accessible.name: tip
+        background: Rectangle {
+            radius: height / 2
+            color: pbtn.primary
+                ? (pbtn.down ? Qt.darker(root.accentCol, 1.15) : root.accentCol)
+                : pbtn.danger
+                    ? Qt.rgba(0.94, 0.47, 0.47, pbtn.hovered ? 0.24 : 0.14)
+                    : pbtn.activeState
+                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                        : pbtn.down
+                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22)
+                            : pbtn.hovered
+                                ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09)
+                                : "transparent"
+            border.width: (pbtn.primary || pbtn.activeState || pbtn.danger || pbtn.hovered) ? 1 : 0
+            border.color: pbtn.danger
+                ? "#ef7777"
+                : (pbtn.primary || pbtn.activeState || pbtn.hovered)
+                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, pbtn.primary ? 1 : 0.55)
+                    : "transparent"
+        }
+        ToolTip {
+            id: pbtnTip
+            visible: pbtn.hovered && pbtn.tip.length > 0 && !root.preview
+            delay: 350
+            text: pbtn.tip
+            background: Rectangle {
+                color: root.theme.panel
+                border.width: 1
+                border.color: root.theme.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: pbtnTip.text
+                color: root.theme.text
+                font.pixelSize: 10
+                textFormat: Text.PlainText
+            }
         }
     }
 
@@ -772,14 +907,20 @@ Design.EdgeSurface {
                             onPaint: {
                                 const c = getContext("2d")
                                 c.clearRect(0, 0, width, height)
-                                const cx = width / 2, cy = height / 2, r = Math.min(width, height) * 0.36
-                                c.beginPath(); c.arc(cx, cy, r, 0, Math.PI * 2)
-                                c.strokeStyle = active ? acc : mut; c.lineWidth = 2; c.stroke()
-                                c.beginPath(); c.arc(cx, cy, r * 0.52, 0, Math.PI * 2)
-                                c.strokeStyle = sec; c.globalAlpha = 0.55; c.lineWidth = 1.2; c.stroke()
-                                c.globalAlpha = 1
-                                c.beginPath(); c.arc(cx, cy, Math.max(2.5, r * 0.22), 0, Math.PI * 2)
-                                c.fillStyle = active ? acc : mut; c.fill()
+                                c.save()
+                                c.scale(width / 48, height / 48)
+                                c.strokeStyle = active ? acc : mut
+                                c.fillStyle = active ? acc : mut
+                                c.lineWidth = 2.2
+                                c.lineCap = "round"
+                                c.lineJoin = "round"
+                                // Minimalist music note glyph
+                                c.beginPath()
+                                c.moveTo(20, 31); c.lineTo(20, 15); c.lineTo(33, 12); c.lineTo(33, 28)
+                                c.stroke()
+                                c.beginPath(); c.ellipse ? c.arc(16.5, 31.5, 3.8, 0, Math.PI * 2) : c.arc(16.5, 31.5, 3.8, 0, Math.PI * 2); c.fill()
+                                c.beginPath(); c.arc(29.5, 28.5, 3.8, 0, Math.PI * 2); c.fill()
+                                c.restore()
                             }
                             Component.onCompleted: requestPaint()
                         }
@@ -836,20 +977,13 @@ Design.EdgeSurface {
                                         root.playlistOpen = !root.playlistOpen
                                     }
                                 }
-                                contentItem: Canvas {
-                                    property color ink: (root.showSidePlaylist || root.showOverlayPlaylist) ? root.theme.accent : root.theme.text
-                                    onInkChanged: requestPaint()
-                                    onPaint: {
-                                        const c = getContext("2d")
-                                        c.clearRect(0, 0, width, height)
-                                        c.save(); c.scale(width / 24, height / 24)
-                                        c.fillStyle = ink
-                                        c.fillRect(4, 6, 16, 2)
-                                        c.fillRect(4, 11, 16, 2)
-                                        c.fillRect(4, 16, 11, 2)
-                                        c.restore()
+                                contentItem: Item {
+                                    IconGlyph {
+                                        anchors.centerIn: parent
+                                        width: 15; height: 15
+                                        name: "playlist"
+                                        ink: (root.showSidePlaylist || root.showOverlayPlaylist) ? root.theme.accent : root.theme.muted
                                     }
-                                    Component.onCompleted: requestPaint()
                                 }
                             }
                         }
@@ -1025,21 +1159,13 @@ Design.EdgeSurface {
                             enabled: !root.preview
                             Accessible.name: "Lecture aléatoire"
                             onClicked: root.toggleShuffle()
-                            contentItem: Canvas {
-                                property color ink: root.shuffle ? root.theme.accent : root.theme.muted
-                                onInkChanged: requestPaint()
-                                onPaint: {
-                                    const c = getContext("2d")
-                                    c.clearRect(0, 0, width, height)
-                                    c.save(); c.scale(width / 24, height / 24)
-                                    c.strokeStyle = ink; c.lineWidth = 1.9; c.lineCap = "round"; c.lineJoin = "round"
-                                    c.beginPath(); c.moveTo(4, 8); c.lineTo(8.5, 8); c.lineTo(14.5, 16); c.lineTo(19.5, 16); c.stroke()
-                                    c.beginPath(); c.moveTo(4, 16); c.lineTo(8.5, 16); c.lineTo(14.5, 8); c.lineTo(19.5, 8); c.stroke()
-                                    c.beginPath(); c.moveTo(17, 5.5); c.lineTo(19.8, 8); c.lineTo(17, 10.5); c.stroke()
-                                    c.beginPath(); c.moveTo(17, 13.5); c.lineTo(19.8, 16); c.lineTo(17, 18.5); c.stroke()
-                                    c.restore()
+                            contentItem: Item {
+                                IconGlyph {
+                                    anchors.centerIn: parent
+                                    width: 16; height: 16
+                                    name: "shuffle"
+                                    ink: root.shuffle ? root.theme.accent : root.theme.muted
                                 }
-                                Component.onCompleted: requestPaint()
                             }
                         }
 
@@ -1050,19 +1176,13 @@ Design.EdgeSurface {
                             enabled: !root.preview && root.tracks.length > 0
                             Accessible.name: "Piste précédente"
                             onClicked: root.playPrevious()
-                            contentItem: Canvas {
-                                property color ink: root.theme.text
-                                onInkChanged: requestPaint()
-                                onPaint: {
-                                    const c = getContext("2d")
-                                    c.clearRect(0, 0, width, height)
-                                    c.save(); c.scale(width / 24, height / 24)
-                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 2.2; c.lineCap = "round"; c.lineJoin = "round"
-                                    c.beginPath(); c.moveTo(6.5, 6.5); c.lineTo(6.5, 17.5); c.stroke()
-                                    c.beginPath(); c.moveTo(17.5, 6.5); c.lineTo(9.8, 12); c.lineTo(17.5, 17.5); c.closePath(); c.fill(); c.stroke()
-                                    c.restore()
+                            contentItem: Item {
+                                IconGlyph {
+                                    anchors.centerIn: parent
+                                    width: 16; height: 16
+                                    name: "prev"
+                                    ink: root.theme.text
                                 }
-                                Component.onCompleted: requestPaint()
                             }
                         }
 
@@ -1073,25 +1193,14 @@ Design.EdgeSurface {
                             enabled: !root.preview && root.tracks.length > 0
                             Accessible.name: root.isPlaying ? "Pause" : "Lecture"
                             onClicked: root.togglePlayPause()
-                            contentItem: Canvas {
-                                property bool playing: root.isPlaying
-                                property color ink: root.theme.black || "#070a10"
-                                onPlayingChanged: requestPaint()
-                                onInkChanged: requestPaint()
-                                onPaint: {
-                                    const c = getContext("2d")
-                                    c.clearRect(0, 0, width, height)
-                                    c.save(); c.scale(width / 24, height / 24)
-                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1.8; c.lineCap = "round"; c.lineJoin = "round"
-                                    if (playing) {
-                                        c.beginPath(); c.moveTo(8.5, 6.5); c.lineTo(8.5, 17.5); c.lineWidth = 3.6; c.stroke()
-                                        c.beginPath(); c.moveTo(15.5, 6.5); c.lineTo(15.5, 17.5); c.lineWidth = 3.6; c.stroke()
-                                    } else {
-                                        c.beginPath(); c.moveTo(8.5, 5.8); c.lineTo(18.8, 12); c.lineTo(8.5, 18.2); c.closePath(); c.fill(); c.stroke()
-                                    }
-                                    c.restore()
+                            contentItem: Item {
+                                IconGlyph {
+                                    anchors.centerIn: parent
+                                    width: root.compactHeight ? 16 : 19
+                                    height: width
+                                    name: root.isPlaying ? "pause" : "play"
+                                    ink: root.theme.black || "#070a10"
                                 }
-                                Component.onCompleted: requestPaint()
                             }
                         }
 
@@ -1102,19 +1211,13 @@ Design.EdgeSurface {
                             enabled: !root.preview && root.tracks.length > 0
                             Accessible.name: "Piste suivante"
                             onClicked: root.playNext(false)
-                            contentItem: Canvas {
-                                property color ink: root.theme.text
-                                onInkChanged: requestPaint()
-                                onPaint: {
-                                    const c = getContext("2d")
-                                    c.clearRect(0, 0, width, height)
-                                    c.save(); c.scale(width / 24, height / 24)
-                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 2.2; c.lineCap = "round"; c.lineJoin = "round"
-                                    c.beginPath(); c.moveTo(6.5, 6.5); c.lineTo(14.2, 12); c.lineTo(6.5, 17.5); c.closePath(); c.fill(); c.stroke()
-                                    c.beginPath(); c.moveTo(17.5, 6.5); c.lineTo(17.5, 17.5); c.stroke()
-                                    c.restore()
+                            contentItem: Item {
+                                IconGlyph {
+                                    anchors.centerIn: parent
+                                    width: 16; height: 16
+                                    name: "next"
+                                    ink: root.theme.text
                                 }
-                                Component.onCompleted: requestPaint()
                             }
                         }
 
@@ -1127,29 +1230,18 @@ Design.EdgeSurface {
                             Accessible.name: "Répétition"
                             onClicked: root.cycleRepeatMode()
                             contentItem: Item {
-                                Canvas {
-                                    anchors.fill: parent
-                                    property color ink: root.repeatMode !== "none" ? root.theme.accent : root.theme.muted
-                                    onInkChanged: requestPaint()
-                                    onPaint: {
-                                        const c = getContext("2d")
-                                        c.clearRect(0, 0, width, height)
-                                        c.save(); c.scale(width / 24, height / 24)
-                                        c.strokeStyle = ink; c.lineWidth = 1.9; c.lineCap = "round"; c.lineJoin = "round"
-                                        c.beginPath(); c.moveTo(16.5, 4.5); c.lineTo(19.5, 7.2); c.lineTo(16.5, 10); c.stroke()
-                                        c.beginPath(); c.moveTo(5, 11); c.lineTo(5, 9.2); c.quadraticCurveTo(5, 7.2, 7, 7.2); c.lineTo(19.5, 7.2); c.stroke()
-                                        c.beginPath(); c.moveTo(7.5, 19.5); c.lineTo(4.5, 16.8); c.lineTo(7.5, 14); c.stroke()
-                                        c.beginPath(); c.moveTo(19, 13); c.lineTo(19, 14.8); c.quadraticCurveTo(19, 16.8, 17, 16.8); c.lineTo(4.5, 16.8); c.stroke()
-                                        c.restore()
-                                    }
-                                    Component.onCompleted: requestPaint()
+                                IconGlyph {
+                                    anchors.centerIn: parent
+                                    width: 16; height: 16
+                                    name: "repeat"
+                                    ink: root.repeatMode !== "none" ? root.theme.accent : root.theme.muted
                                 }
                                 Text {
                                     visible: root.repeatMode === "one"
                                     anchors.centerIn: parent
                                     text: "1"
                                     color: root.theme.accent
-                                    font.pixelSize: 9
+                                    font.pixelSize: 8
                                     font.bold: true
                                     textFormat: Text.PlainText
                                 }
@@ -1159,9 +1251,9 @@ Design.EdgeSurface {
                         // Subtle divider between transport and volume
                         Rectangle {
                             Layout.preferredWidth: 1
-                            Layout.preferredHeight: 18
+                            Layout.preferredHeight: 16
                             color: root.theme.border
-                            opacity: 0.55
+                            opacity: 0.45
                         }
 
                         // Mute toggle (grouped with playback controls)
@@ -1172,26 +1264,14 @@ Design.EdgeSurface {
                             enabled: !root.preview
                             Accessible.name: root.muted ? "Réactiver le son" : "Couper le son"
                             onClicked: root.toggleMute()
-                            contentItem: Canvas {
-                                property bool isMuted: root.muted
-                                property color ink: root.muted ? "#ef7777" : root.theme.text
-                                onIsMutedChanged: requestPaint()
-                                onInkChanged: requestPaint()
-                                onPaint: {
-                                    const c = getContext("2d")
-                                    c.clearRect(0, 0, width, height)
-                                    c.save(); c.scale(width / 24, height / 24)
-                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1.9; c.lineCap = "round"; c.lineJoin = "round"
-                                    c.beginPath(); c.moveTo(4, 9.5); c.lineTo(8, 9.5); c.lineTo(12.5, 5.5); c.lineTo(12.5, 18.5); c.lineTo(8, 14.5); c.lineTo(4, 14.5); c.closePath(); c.fill()
-                                    if (isMuted) {
-                                        c.beginPath(); c.moveTo(16, 9); c.lineTo(20.5, 15); c.moveTo(20.5, 9); c.lineTo(16, 15); c.stroke()
-                                    } else {
-                                        c.beginPath(); c.arc(13.5, 12, 3.8, -0.72, 0.72); c.stroke()
-                                        c.beginPath(); c.arc(13.5, 12, 6.8, -0.72, 0.72); c.stroke()
-                                    }
-                                    c.restore()
+                            contentItem: Item {
+                                IconGlyph {
+                                    anchors.centerIn: parent
+                                    width: 16; height: 16
+                                    name: "volume"
+                                    level: root.muted ? 0 : root.volumeLevel
+                                    ink: root.muted ? "#ef7777" : root.theme.text
                                 }
-                                Component.onCompleted: requestPaint()
                             }
                         }
 
@@ -1332,15 +1412,11 @@ Design.EdgeSurface {
 
                         PlayerBtn {
                             visible: root.showOverlayPlaylist
-                            btnSize: 22
+                            btnSize: 24
+                            tip: "Retour au lecteur"
                             onClicked: root.playlistOpen = false
-                            contentItem: Text {
-                                anchors.centerIn: parent
-                                text: "‹"
-                                color: root.theme.text
-                                font.pixelSize: 14
-                                font.bold: true
-                                textFormat: Text.PlainText
+                            contentItem: Item {
+                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "back"; ink: root.theme.text }
                             }
                         }
 
@@ -1355,60 +1431,46 @@ Design.EdgeSurface {
                         }
 
                         PlayerBtn {
-                            btnSize: 22
+                            btnSize: 24
                             enabled: !root.preview
                             activeState: root.creatingPlaylist
-                            Accessible.name: "Nouvelle playlist"
+                            tip: "Nouvelle playlist"
                             onClicked: {
                                 root.creatingPlaylist = !root.creatingPlaylist
                                 root.confirmDeleteId = ""
                                 if (root.creatingPlaylist) newPlaylistInput.forceActiveFocus()
                             }
-                            contentItem: Text {
-                                anchors.centerIn: parent
-                                text: "+"
-                                color: root.creatingPlaylist ? root.theme.accent : root.theme.text
-                                font.pixelSize: 13
-                                font.bold: true
-                                textFormat: Text.PlainText
+                            contentItem: Item {
+                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "plus"; ink: root.creatingPlaylist ? root.theme.accent : root.theme.text }
                             }
                         }
 
                         PlayerBtn {
-                            btnSize: 22
+                            btnSize: 24
                             enabled: !root.preview
-                            Accessible.name: "Importer une playlist standard"
+                            tip: "Importer une playlist (.m3u / .pls / .xspf)"
                             onClicked: root.openImportPlaylistPicker()
-                            contentItem: Text {
-                                anchors.centerIn: parent
-                                text: "⤓"
-                                color: root.theme.text
-                                font.pixelSize: 11
-                                textFormat: Text.PlainText
+                            contentItem: Item {
+                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "import"; ink: root.theme.muted }
                             }
                         }
 
                         PlayerBtn {
                             visible: !root.preview && root.currentPlaylistEditable
-                            btnSize: 22
+                            btnSize: 24
                             activeState: root.addingTracksMode
-                            Accessible.name: "Ajouter des pistes"
+                            tip: "Ajouter des pistes"
                             onClicked: root.openBuiltInTrackPicker()
-                            contentItem: Text {
-                                anchors.centerIn: parent
-                                text: "♪+"
-                                color: root.theme.accent
-                                font.pixelSize: 10
-                                font.bold: true
-                                textFormat: Text.PlainText
+                            contentItem: Item {
+                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "addTracks"; ink: root.theme.accent }
                             }
                         }
 
                         PlayerBtn {
                             visible: !root.preview && root.currentPlaylistEditable
-                            btnSize: 22
+                            btnSize: 24
                             danger: root.confirmDeleteId === root.currentPlaylistId
-                            Accessible.name: "Supprimer la playlist"
+                            tip: root.confirmDeleteId === root.currentPlaylistId ? "Cliquer pour confirmer la suppression" : "Supprimer la playlist"
                             onClicked: {
                                 if (root.confirmDeleteId === root.currentPlaylistId) {
                                     root.runMutation("delete", ["delete", root.currentPlaylistId])
@@ -1416,27 +1478,22 @@ Design.EdgeSurface {
                                     root.confirmDeleteId = root.currentPlaylistId
                                 }
                             }
-                            contentItem: Text {
-                                anchors.centerIn: parent
-                                text: root.confirmDeleteId === root.currentPlaylistId ? "✓" : "×"
-                                color: root.confirmDeleteId === root.currentPlaylistId ? "#ef7777" : root.theme.muted
-                                font.pixelSize: 12
-                                font.bold: true
-                                textFormat: Text.PlainText
+                            contentItem: Item {
+                                IconGlyph {
+                                    anchors.centerIn: parent; width: 14; height: 14
+                                    name: root.confirmDeleteId === root.currentPlaylistId ? "check" : "trash"
+                                    ink: root.confirmDeleteId === root.currentPlaylistId ? "#ef7777" : root.theme.muted
+                                }
                             }
                         }
 
                         PlayerBtn {
-                            btnSize: 22
+                            btnSize: 24
                             enabled: !root.preview
-                            Accessible.name: "Actualiser"
+                            tip: "Actualiser la bibliothèque"
                             onClicked: root.refreshLibrary()
-                            contentItem: Text {
-                                anchors.centerIn: parent
-                                text: "↻"
-                                color: root.theme.muted
-                                font.pixelSize: 12
-                                textFormat: Text.PlainText
+                            contentItem: Item {
+                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "refresh"; ink: root.theme.muted }
                             }
                         }
                     }
@@ -1803,15 +1860,25 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    Text {
+                                    Item {
                                         visible: !rowThumbBox.visible
-                                        text: row.isCurrent ? (root.isPlaying ? "▶" : "•") : String(row.origIdx + 1)
-                                        color: row.isCurrent ? root.theme.accent : root.theme.muted
-                                        font.pixelSize: 10
-                                        font.bold: row.isCurrent
                                         Layout.preferredWidth: 16
-                                        horizontalAlignment: Text.AlignHCenter
-                                        textFormat: Text.PlainText
+                                        Layout.preferredHeight: 16
+                                        IconGlyph {
+                                            visible: row.isCurrent
+                                            anchors.centerIn: parent
+                                            width: 12; height: 12
+                                            name: root.isPlaying ? "eq" : "play"
+                                            ink: root.theme.accent
+                                        }
+                                        Text {
+                                            visible: !row.isCurrent
+                                            anchors.centerIn: parent
+                                            text: String(row.origIdx + 1)
+                                            color: root.theme.muted
+                                            font.pixelSize: 10
+                                            textFormat: Text.PlainText
+                                        }
                                     }
 
                                     ColumnLayout {
@@ -1861,17 +1928,15 @@ Design.EdgeSurface {
                                         Layout.preferredHeight: 22
                                         radius: 11
                                         color: row.alreadyInPlaylist
-                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
-                                            : root.theme.surface
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22)
+                                            : "transparent"
                                         border.width: 1
-                                        border.color: row.alreadyInPlaylist ? root.theme.accent : root.theme.border
-                                        Text {
+                                        border.color: row.alreadyInPlaylist ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
+                                        IconGlyph {
                                             anchors.centerIn: parent
-                                            text: row.alreadyInPlaylist ? "✓" : "+"
-                                            color: row.alreadyInPlaylist ? root.theme.accent : root.theme.text
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            textFormat: Text.PlainText
+                                            width: 12; height: 12
+                                            name: row.alreadyInPlaylist ? "check" : "plus"
+                                            ink: row.alreadyInPlaylist ? root.theme.accent : root.theme.text
                                         }
                                     }
 
@@ -1882,17 +1947,15 @@ Design.EdgeSurface {
                                         Layout.preferredHeight: 20
                                         radius: 10
                                         color: quickAddArea.containsMouse
-                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
-                                            : root.theme.surface
-                                        border.width: 1
-                                        border.color: quickAddArea.containsMouse ? root.theme.accent : root.theme.border
-                                        Text {
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.20)
+                                            : "transparent"
+                                        border.width: quickAddArea.containsMouse ? 1 : 0
+                                        border.color: root.theme.accent
+                                        IconGlyph {
                                             anchors.centerIn: parent
-                                            text: "+"
-                                            color: quickAddArea.containsMouse ? root.theme.accent : root.theme.muted
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            textFormat: Text.PlainText
+                                            width: 12; height: 12
+                                            name: "plus"
+                                            ink: quickAddArea.containsMouse ? root.theme.accent : root.theme.muted
                                         }
                                         MouseArea {
                                             id: quickAddArea
@@ -1910,11 +1973,12 @@ Design.EdgeSurface {
                                     Row {
                                         visible: !root.preview && !root.addingTracksMode && root.currentPlaylistEditable && root.searchQuery.length === 0
                                         spacing: 2
-                                        Text {
-                                            text: "↑"
-                                            color: row.origIdx > 0 ? root.theme.muted : Qt.rgba(root.mutedCol.r, root.mutedCol.g, root.mutedCol.b, 0.3)
-                                            font.pixelSize: 11
-                                            textFormat: Text.PlainText
+                                        Item {
+                                            width: 16; height: 16
+                                            IconGlyph {
+                                                anchors.centerIn: parent; width: 12; height: 12; name: "up"
+                                                ink: row.origIdx > 0 ? root.theme.muted : Qt.rgba(root.mutedCol.r, root.mutedCol.g, root.mutedCol.b, 0.28)
+                                            }
                                             MouseArea {
                                                 anchors.fill: parent
                                                 enabled: row.origIdx > 0
@@ -1922,11 +1986,12 @@ Design.EdgeSurface {
                                                 onClicked: root.runMutation("move", ["move-track", root.currentPlaylistId, String(row.origIdx), String(row.origIdx - 1)])
                                             }
                                         }
-                                        Text {
-                                            text: "↓"
-                                            color: row.origIdx < root.tracks.length - 1 ? root.theme.muted : Qt.rgba(root.mutedCol.r, root.mutedCol.g, root.mutedCol.b, 0.3)
-                                            font.pixelSize: 11
-                                            textFormat: Text.PlainText
+                                        Item {
+                                            width: 16; height: 16
+                                            IconGlyph {
+                                                anchors.centerIn: parent; width: 12; height: 12; name: "down"
+                                                ink: row.origIdx < root.tracks.length - 1 ? root.theme.muted : Qt.rgba(root.mutedCol.r, root.mutedCol.g, root.mutedCol.b, 0.28)
+                                            }
                                             MouseArea {
                                                 anchors.fill: parent
                                                 enabled: row.origIdx < root.tracks.length - 1
@@ -1934,12 +1999,12 @@ Design.EdgeSurface {
                                                 onClicked: root.runMutation("move", ["move-track", root.currentPlaylistId, String(row.origIdx), String(row.origIdx + 1)])
                                             }
                                         }
-                                        Text {
-                                            text: "×"
-                                            color: "#ef7777"
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            textFormat: Text.PlainText
+                                        Item {
+                                            width: 16; height: 16
+                                            IconGlyph {
+                                                anchors.centerIn: parent; width: 12; height: 12; name: "close"
+                                                ink: "#ef7777"
+                                            }
                                             MouseArea {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
