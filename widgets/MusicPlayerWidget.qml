@@ -23,22 +23,28 @@ Design.EdgeSurface {
     property bool preview: false
 
     signal activePlaylistSelected(string playlistId)
+    signal settingRequested(string key, var value)
 
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
     readonly property color accentCol: theme.accent
+    readonly property color secondaryCol: theme.secondary || theme.accent
     readonly property color surfaceCol: theme.surface
     readonly property color panelCol: theme.panel
+    readonly property color borderCol: theme.border
     readonly property color mutedCol: theme.muted
+    readonly property color textCol: theme.text
     readonly property string effectiveFolder: folderPath.length > 0 ? folderPath : defaultMusicDir
     readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
 
-    // Layout responsiveness
+    // Layout responsiveness & adjustable split (same ergonomics as Twitch FavoritesPage)
     readonly property bool wideLayout: width >= 430
     readonly property bool compactHeight: height < 190
+    property real splitRatio: 0.56
     property bool playlistOpen: true
     property bool userToggledPlaylist: false
     readonly property bool showSidePlaylist: wideLayout && (userToggledPlaylist ? playlistOpen : prefs.showPlaylist)
     readonly property bool showOverlayPlaylist: !wideLayout && playlistOpen && userToggledPlaylist
+    property string activeWaveformStyle: prefs.waveformStyle
 
     // Playback & library state
     property var playlists: []
@@ -76,10 +82,15 @@ Design.EdgeSurface {
             shuffle = prefs.shuffle
             repeatMode = prefs.repeatMode
             volumeLevel = prefs.volume / 100.0
+            splitRatio = prefs.splitRatio
             if (prefs.activePlaylist && !currentPlaylistId) currentPlaylistId = prefs.activePlaylist
             _prefsInitialized = true
         }
-        if (preview) waveCanvas.requestPaint()
+        activeWaveformStyle = prefs.waveformStyle
+        if (preview) {
+            splitRatio = prefs.splitRatio
+            waveCanvas.requestPaint()
+        }
     }
 
     readonly property var currentTrack: {
@@ -523,11 +534,19 @@ Design.EdgeSurface {
         repeatMode = MusicLogic.cycleRepeat(repeatMode)
     }
 
+    function cycleWaveformStyleAction() {
+        if (preview) return
+        const next = MusicLogic.cycleWaveformStyle(activeWaveformStyle)
+        activeWaveformStyle = next
+        settingRequested("waveformStyle", next)
+        waveCanvas.requestPaint()
+    }
+
     Component.onCompleted: {
         if (!preview) refreshLibrary()
     }
 
-    // Reusable tactile button in EdgeDeck style
+    // Reusable compact icon button (playlist toolbar)
     component PlayerBtn: Button {
         id: pbtn
         property bool activeState: false
@@ -554,91 +573,94 @@ Design.EdgeSurface {
         }
     }
 
+    // Modern circular/ghost media transport button
+    component MediaCtrlBtn: Button {
+        id: mbtn
+        property string variant: "ghost" // "primary" | "subtle" | "ghost"
+        property bool activeState: false
+        property int btnSize: 32
+        implicitWidth: btnSize
+        implicitHeight: btnSize
+        padding: 0
+        focusPolicy: Qt.NoFocus
+        hoverEnabled: true
+        background: Item {
+            // Subtle outer glow on active primary Play/Pause
+            Rectangle {
+                visible: mbtn.variant === "primary" && (mbtn.hovered || root.isPlaying)
+                anchors.centerIn: parent
+                width: parent.width + 6
+                height: parent.height + 6
+                radius: width / 2
+                color: root.accentCol
+                opacity: mbtn.down ? 0.28 : 0.16
+            }
+            Rectangle {
+                anchors.fill: parent
+                radius: height / 2
+                color: mbtn.variant === "primary"
+                    ? (mbtn.down ? Qt.darker(root.accentCol, 1.16) : mbtn.hovered ? Qt.lighter(root.accentCol, 1.07) : root.accentCol)
+                    : mbtn.variant === "subtle"
+                        ? (mbtn.down ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
+                           : mbtn.hovered ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.14)
+                           : Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.85))
+                        : (mbtn.down ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22)
+                           : mbtn.activeState ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                           : mbtn.hovered ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09)
+                           : "transparent")
+                border.width: mbtn.variant === "primary" ? 0 : (mbtn.hovered || mbtn.activeState || mbtn.variant === "subtle" ? 1 : 0)
+                border.color: (mbtn.hovered || mbtn.activeState)
+                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, mbtn.hovered ? 0.72 : 0.45)
+                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.65)
+                scale: mbtn.down ? 0.93 : 1.0
+                Behavior on scale { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+            }
+            // Small luminous active indicator dot for Shuffle / Repeat
+            Rectangle {
+                visible: mbtn.variant === "ghost" && mbtn.activeState
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: 2
+                width: 4; height: 4; radius: 2
+                color: root.theme.accent
+            }
+        }
+    }
+
     Design.EdgeRoundedClip {
         anchors.fill: parent
         anchors.margins: root.border.width
         radius: Math.max(0, root.radius - root.border.width)
 
-        RowLayout {
+        Item {
+            id: splitHost
             anchors.fill: parent
             anchors.margins: root.compactHeight ? 6 : 8
-            spacing: 8
 
-            // LEFT COLUMN: Main Player (Metadata + Waveform + Transport + Volume)
+            readonly property real dividerWidth: Math.min(width, 20)
+            readonly property real splitSpace: Math.max(0, width - dividerWidth)
+            readonly property real minPlayerWidth: Math.min(240, splitSpace * 0.40)
+            readonly property real minPlaylistWidth: Math.min(165, splitSpace * 0.42)
+            readonly property real maxPlayerWidth: Math.max(minPlayerWidth, splitSpace - minPlaylistWidth)
+            readonly property real splitPlayerWidth: Math.max(minPlayerWidth, Math.min(maxPlayerWidth, Math.round(root.splitRatio * splitSpace)))
+            readonly property real playerPaneWidth: root.showSidePlaylist ? splitPlayerWidth : Math.max(0, width)
+            readonly property real playlistPaneWidth: root.showOverlayPlaylist ? Math.max(0, width) : Math.max(0, splitSpace - splitPlayerWidth)
+
+            function resizeSplit(newWidth) {
+                if (!root.showSidePlaylist || splitSpace <= 0) return
+                root.splitRatio = Math.max(minPlayerWidth, Math.min(maxPlayerWidth, newWidth)) / splitSpace
+            }
+
+            // LEFT COLUMN: Main Player (Metadata + Waveform + Modern Transport & Volume)
             ColumnLayout {
                 id: playerColumn
                 visible: !root.showOverlayPlaylist
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: root.showSidePlaylist ? 56 : 100
+                x: 0; y: 0
+                width: splitHost.playerPaneWidth
+                height: splitHost.height
                 spacing: root.compactHeight ? 4 : 6
 
-                // Header bar: Widget title + Format badge + Playlist toggle
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 6
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.label || "LECTEUR MUSIQUE"
-                        color: root.theme.accent
-                        font.pixelSize: root.compactHeight ? 11 : 12
-                        font.bold: true
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                    }
-
-                    Rectangle {
-                        visible: root.prefs.showFormatBadge && root.formatTag.length > 0
-                        implicitWidth: fmtText.implicitWidth + 10
-                        implicitHeight: 18
-                        radius: 4
-                        color: root.currentTrack && root.currentTrack.lossless
-                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                            : root.theme.surface
-                        border.width: 1
-                        border.color: root.currentTrack && root.currentTrack.lossless ? root.theme.accent : root.theme.border
-                        Text {
-                            id: fmtText
-                            anchors.centerIn: parent
-                            text: root.formatTag
-                            color: root.currentTrack && root.currentTrack.lossless ? root.theme.accent : root.theme.muted
-                            font.pixelSize: 10
-                            font.bold: true
-                            textFormat: Text.PlainText
-                        }
-                    }
-
-                    PlayerBtn {
-                        btnSize: 24
-                        activeState: root.showSidePlaylist || root.showOverlayPlaylist
-                        enabled: !root.preview
-                        Accessible.name: "Afficher ou masquer la playlist"
-                        onClicked: {
-                            if (root.wideLayout) {
-                                const current = root.userToggledPlaylist ? root.playlistOpen : root.prefs.showPlaylist
-                                root.userToggledPlaylist = true
-                                root.playlistOpen = !current
-                            } else {
-                                root.userToggledPlaylist = true
-                                root.playlistOpen = !root.playlistOpen
-                            }
-                        }
-                        contentItem: Canvas {
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.fillStyle = (root.showSidePlaylist || root.showOverlayPlaylist) ? root.theme.accent : root.theme.text
-                                c.fillRect(5, 6, 14, 2)
-                                c.fillRect(5, 11, 14, 2)
-                                c.fillRect(5, 16, 10, 2)
-                            }
-                            Component.onCompleted: requestPaint()
-                        }
-                    }
-                }
-
-                // Track info row (Artwork/Disc + Title + Artist)
+                // Track info row (Artwork/Disc + Title + Artist + Format badge + Playlist toggle)
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
@@ -648,7 +670,7 @@ Design.EdgeSurface {
                         readonly property int sz: root.compactHeight ? 38 : (root.height >= 240 ? 60 : 50)
                         Layout.preferredWidth: sz
                         Layout.preferredHeight: sz
-                        radius: 7
+                        radius: 8
                         color: root.theme.surface
                         border.width: 1
                         border.color: root.isPlaying ? root.theme.accent : root.theme.border
@@ -699,15 +721,71 @@ Design.EdgeSurface {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 1
-                        Text {
+                        spacing: 2
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: root.displayTitle
-                            color: root.theme.text
-                            font.pixelSize: root.compactHeight ? 13 : 15
-                            font.bold: true
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.displayTitle
+                                color: root.theme.text
+                                font.pixelSize: root.compactHeight ? 13 : 15
+                                font.bold: true
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            Rectangle {
+                                visible: root.prefs.showFormatBadge && root.formatTag.length > 0
+                                implicitWidth: fmtText.implicitWidth + 10
+                                implicitHeight: 18
+                                radius: 9
+                                color: root.currentTrack && root.currentTrack.lossless
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                                    : root.theme.surface
+                                border.width: 1
+                                border.color: root.currentTrack && root.currentTrack.lossless ? root.theme.accent : root.theme.border
+                                Text {
+                                    id: fmtText
+                                    anchors.centerIn: parent
+                                    text: root.formatTag
+                                    color: root.currentTrack && root.currentTrack.lossless ? root.theme.accent : root.theme.muted
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                            MediaCtrlBtn {
+                                variant: "ghost"
+                                btnSize: 26
+                                activeState: root.showSidePlaylist || root.showOverlayPlaylist
+                                enabled: !root.preview
+                                Accessible.name: "Afficher ou masquer la playlist"
+                                onClicked: {
+                                    if (root.wideLayout) {
+                                        const current = root.userToggledPlaylist ? root.playlistOpen : root.prefs.showPlaylist
+                                        root.userToggledPlaylist = true
+                                        root.playlistOpen = !current
+                                    } else {
+                                        root.userToggledPlaylist = true
+                                        root.playlistOpen = !root.playlistOpen
+                                    }
+                                }
+                                contentItem: Canvas {
+                                    property color ink: (root.showSidePlaylist || root.showOverlayPlaylist) ? root.theme.accent : root.theme.text
+                                    onInkChanged: requestPaint()
+                                    onPaint: {
+                                        const c = getContext("2d")
+                                        c.clearRect(0, 0, width, height)
+                                        c.save(); c.scale(width / 24, height / 24)
+                                        c.fillStyle = ink
+                                        c.fillRect(4, 6, 16, 2)
+                                        c.fillRect(4, 11, 16, 2)
+                                        c.fillRect(4, 16, 11, 2)
+                                        c.restore()
+                                    }
+                                    Component.onCompleted: requestPaint()
+                                }
+                            }
                         }
                         Text {
                             Layout.fillWidth: true
@@ -725,11 +803,11 @@ Design.EdgeSurface {
                     id: waveContainer
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    Layout.minimumHeight: root.compactHeight ? 32 : 44
-                    radius: 6
-                    color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.72)
+                    Layout.minimumHeight: root.compactHeight ? 34 : 48
+                    radius: 8
+                    color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.55)
                     border.width: 1
-                    border.color: root.scrubbing ? root.theme.accent : root.theme.border
+                    border.color: root.scrubbing ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.65)
                     clip: true
 
                     Canvas {
@@ -738,7 +816,7 @@ Design.EdgeSurface {
                         anchors.margins: 2
                         readonly property var renderBars: root.preview ? MusicLogic.demoWaveform(96) : root.waveformBars
                         readonly property real renderProg: root.progressRatio
-                        readonly property string renderStyle: root.prefs.waveformStyle
+                        readonly property string renderStyle: root.activeWaveformStyle
                         readonly property string renderMode: root.prefs.waveformMode
                         readonly property var renderTheme: root.theme
                         onRenderBarsChanged: requestPaint()
@@ -758,9 +836,9 @@ Design.EdgeSurface {
 
                     Text {
                         visible: !root.preview && root.waveformLoading
-                        anchors.right: parent.right
+                        anchors.left: parent.left
                         anchors.top: parent.top
-                        anchors.margins: 4
+                        anchors.margins: 5
                         text: "Analyse…"
                         color: root.theme.muted
                         font.pixelSize: 10
@@ -797,9 +875,43 @@ Design.EdgeSurface {
                             waveCanvas.requestPaint()
                         }
                     }
+
+                    // Quick waveform style switcher pill in top-right corner
+                    Rectangle {
+                        id: waveStyleChip
+                        visible: !root.preview && waveContainer.height >= 40
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 4
+                        z: 3
+                        implicitWidth: styleChipTxt.implicitWidth + 10
+                        implicitHeight: 17
+                        radius: 8
+                        color: styleChipArea.containsMouse
+                            ? Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.92)
+                            : Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.62)
+                        border.width: 1
+                        border.color: styleChipArea.containsMouse ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.5)
+                        Text {
+                            id: styleChipTxt
+                            anchors.centerIn: parent
+                            text: root.activeWaveformStyle
+                            color: styleChipArea.containsMouse ? root.theme.accent : root.theme.muted
+                            font.pixelSize: 9
+                            font.bold: true
+                            textFormat: Text.PlainText
+                        }
+                        MouseArea {
+                            id: styleChipArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: root.cycleWaveformStyleAction()
+                        }
+                    }
                 }
 
-                // Time row (elapsed / duration)
+                // Time row (elapsed / track counter / duration)
                 RowLayout {
                     Layout.fillWidth: true
                     Text {
@@ -825,211 +937,305 @@ Design.EdgeSurface {
                     }
                 }
 
-                // Transport controls + Volume bar
-                RowLayout {
+                // Unified modern media transport + volume bar
+                Rectangle {
                     Layout.fillWidth: true
-                    spacing: 5
+                    Layout.preferredHeight: root.compactHeight ? 38 : 44
+                    radius: height / 2
+                    color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.58)
+                    border.width: 1
+                    border.color: Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
 
-                    // Shuffle
-                    PlayerBtn {
-                        btnSize: root.compactHeight ? 28 : 32
-                        activeState: root.shuffle
-                        enabled: !root.preview
-                        Accessible.name: "Lecture aléatoire"
-                        onClicked: root.toggleShuffle()
-                        contentItem: Canvas {
-                            property color ink: root.shuffle ? root.theme.accent : root.theme.muted
-                            onInkChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.save(); c.scale(width / 24, height / 24)
-                                c.strokeStyle = ink; c.lineWidth = 2; c.lineCap = "round"; c.lineJoin = "round"
-                                c.beginPath(); c.moveTo(4, 7); c.lineTo(9, 7); c.lineTo(15, 17); c.lineTo(20, 17); c.stroke()
-                                c.beginPath(); c.moveTo(4, 17); c.lineTo(9, 17); c.lineTo(15, 7); c.lineTo(20, 7); c.stroke()
-                                c.beginPath(); c.moveTo(17, 4); c.lineTo(20, 7); c.lineTo(17, 10); c.stroke()
-                                c.beginPath(); c.moveTo(17, 14); c.lineTo(20, 17); c.lineTo(17, 20); c.stroke()
-                                c.restore()
-                            }
-                            Component.onCompleted: requestPaint()
-                        }
-                    }
+                    RowLayout {
+                        anchors.centerIn: parent
+                        width: Math.min(parent.width - 14, implicitWidth)
+                        spacing: root.compactHeight ? 4 : 6
 
-                    // Previous
-                    PlayerBtn {
-                        btnSize: root.compactHeight ? 28 : 32
-                        enabled: !root.preview && root.tracks.length > 0
-                        Accessible.name: "Piste précédente"
-                        onClicked: root.playPrevious()
-                        contentItem: Canvas {
-                            property color ink: root.theme.text
-                            onInkChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.save(); c.scale(width / 24, height / 24); c.fillStyle = ink
-                                c.fillRect(5, 5, 2.5, 14)
-                                c.beginPath(); c.moveTo(19, 5); c.lineTo(9, 12); c.lineTo(19, 19); c.closePath(); c.fill()
-                                c.restore()
-                            }
-                            Component.onCompleted: requestPaint()
-                        }
-                    }
-
-                    // Play / Pause
-                    PlayerBtn {
-                        btnSize: root.compactHeight ? 32 : 36
-                        primary: true
-                        enabled: !root.preview && root.tracks.length > 0
-                        Accessible.name: root.isPlaying ? "Pause" : "Lecture"
-                        onClicked: root.togglePlayPause()
-                        contentItem: Canvas {
-                            property bool playing: root.isPlaying
-                            property color ink: root.theme.black || "#070a10"
-                            onPlayingChanged: requestPaint()
-                            onInkChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.save(); c.scale(width / 24, height / 24); c.fillStyle = ink
-                                if (playing) {
-                                    c.fillRect(6, 5, 4.2, 14)
-                                    c.fillRect(13.8, 5, 4.2, 14)
-                                } else {
-                                    c.beginPath(); c.moveTo(7, 4.5); c.lineTo(19.5, 12); c.lineTo(7, 19.5); c.closePath(); c.fill()
-                                }
-                                c.restore()
-                            }
-                            Component.onCompleted: requestPaint()
-                        }
-                    }
-
-                    // Next
-                    PlayerBtn {
-                        btnSize: root.compactHeight ? 28 : 32
-                        enabled: !root.preview && root.tracks.length > 0
-                        Accessible.name: "Piste suivante"
-                        onClicked: root.playNext(false)
-                        contentItem: Canvas {
-                            property color ink: root.theme.text
-                            onInkChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.save(); c.scale(width / 24, height / 24); c.fillStyle = ink
-                                c.beginPath(); c.moveTo(5, 5); c.lineTo(15, 12); c.lineTo(5, 19); c.closePath(); c.fill()
-                                c.fillRect(16.5, 5, 2.5, 14)
-                                c.restore()
-                            }
-                            Component.onCompleted: requestPaint()
-                        }
-                    }
-
-                    // Repeat
-                    PlayerBtn {
-                        btnSize: root.compactHeight ? 28 : 32
-                        activeState: root.repeatMode !== "none"
-                        enabled: !root.preview
-                        Accessible.name: "Répétition"
-                        onClicked: root.cycleRepeatMode()
-                        contentItem: Item {
-                            Canvas {
-                                anchors.fill: parent
-                                property color ink: root.repeatMode !== "none" ? root.theme.accent : root.theme.muted
+                        // Shuffle (ghost)
+                        MediaCtrlBtn {
+                            variant: "ghost"
+                            btnSize: root.compactHeight ? 28 : 32
+                            activeState: root.shuffle
+                            enabled: !root.preview
+                            Accessible.name: "Lecture aléatoire"
+                            onClicked: root.toggleShuffle()
+                            contentItem: Canvas {
+                                property color ink: root.shuffle ? root.theme.accent : root.theme.muted
                                 onInkChanged: requestPaint()
                                 onPaint: {
                                     const c = getContext("2d")
                                     c.clearRect(0, 0, width, height)
                                     c.save(); c.scale(width / 24, height / 24)
-                                    c.strokeStyle = ink; c.lineWidth = 2; c.lineCap = "round"; c.lineJoin = "round"
-                                    c.beginPath(); c.moveTo(17, 4); c.lineTo(20, 7); c.lineTo(17, 10); c.stroke()
-                                    c.beginPath(); c.moveTo(5, 11); c.lineTo(5, 9); c.quadraticCurveTo(5, 7, 7, 7); c.lineTo(20, 7); c.stroke()
-                                    c.beginPath(); c.moveTo(7, 20); c.lineTo(4, 17); c.lineTo(7, 14); c.stroke()
-                                    c.beginPath(); c.moveTo(19, 13); c.lineTo(19, 15); c.quadraticCurveTo(19, 17, 17, 17); c.lineTo(4, 17); c.stroke()
+                                    c.strokeStyle = ink; c.lineWidth = 1.9; c.lineCap = "round"; c.lineJoin = "round"
+                                    c.beginPath(); c.moveTo(4, 8); c.lineTo(8.5, 8); c.lineTo(14.5, 16); c.lineTo(19.5, 16); c.stroke()
+                                    c.beginPath(); c.moveTo(4, 16); c.lineTo(8.5, 16); c.lineTo(14.5, 8); c.lineTo(19.5, 8); c.stroke()
+                                    c.beginPath(); c.moveTo(17, 5.5); c.lineTo(19.8, 8); c.lineTo(17, 10.5); c.stroke()
+                                    c.beginPath(); c.moveTo(17, 13.5); c.lineTo(19.8, 16); c.lineTo(17, 18.5); c.stroke()
                                     c.restore()
                                 }
                                 Component.onCompleted: requestPaint()
                             }
-                            Text {
-                                visible: root.repeatMode === "one"
-                                anchors.centerIn: parent
-                                text: "1"
-                                color: root.theme.accent
-                                font.pixelSize: 9
-                                font.bold: true
-                                textFormat: Text.PlainText
-                            }
                         }
-                    }
 
-                    Item { Layout.fillWidth: true; Layout.minimumWidth: 2 }
-
-                    // Mute toggle
-                    PlayerBtn {
-                        btnSize: root.compactHeight ? 26 : 28
-                        activeState: root.muted
-                        enabled: !root.preview
-                        Accessible.name: root.muted ? "Réactiver le son" : "Couper le son"
-                        onClicked: root.toggleMute()
-                        contentItem: Canvas {
-                            property bool isMuted: root.muted
-                            property color ink: root.muted ? "#ef7777" : root.theme.text
-                            onIsMutedChanged: requestPaint()
-                            onInkChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.save(); c.scale(width / 24, height / 24)
-                                c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 2; c.lineCap = "round"
-                                c.beginPath(); c.moveTo(4, 9); c.lineTo(8, 9); c.lineTo(13, 5); c.lineTo(13, 19); c.lineTo(8, 15); c.lineTo(4, 15); c.closePath(); c.fill()
-                                if (isMuted) {
-                                    c.beginPath(); c.moveTo(16, 9); c.lineTo(21, 15); c.moveTo(21, 9); c.lineTo(16, 15); c.stroke()
-                                } else {
-                                    c.beginPath(); c.arc(14, 12, 4, -0.7, 0.7); c.stroke()
-                                    c.beginPath(); c.arc(14, 12, 7, -0.7, 0.7); c.stroke()
+                        // Previous (subtle circular)
+                        MediaCtrlBtn {
+                            variant: "subtle"
+                            btnSize: root.compactHeight ? 28 : 32
+                            enabled: !root.preview && root.tracks.length > 0
+                            Accessible.name: "Piste précédente"
+                            onClicked: root.playPrevious()
+                            contentItem: Canvas {
+                                property color ink: root.theme.text
+                                onInkChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d")
+                                    c.clearRect(0, 0, width, height)
+                                    c.save(); c.scale(width / 24, height / 24)
+                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 2.2; c.lineCap = "round"; c.lineJoin = "round"
+                                    c.beginPath(); c.moveTo(6.5, 6.5); c.lineTo(6.5, 17.5); c.stroke()
+                                    c.beginPath(); c.moveTo(17.5, 6.5); c.lineTo(9.8, 12); c.lineTo(17.5, 17.5); c.closePath(); c.fill(); c.stroke()
+                                    c.restore()
                                 }
-                                c.restore()
+                                Component.onCompleted: requestPaint()
                             }
-                            Component.onCompleted: requestPaint()
+                        }
+
+                        // Play / Pause (primary circular accent)
+                        MediaCtrlBtn {
+                            variant: "primary"
+                            btnSize: root.compactHeight ? 32 : 38
+                            enabled: !root.preview && root.tracks.length > 0
+                            Accessible.name: root.isPlaying ? "Pause" : "Lecture"
+                            onClicked: root.togglePlayPause()
+                            contentItem: Canvas {
+                                property bool playing: root.isPlaying
+                                property color ink: root.theme.black || "#070a10"
+                                onPlayingChanged: requestPaint()
+                                onInkChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d")
+                                    c.clearRect(0, 0, width, height)
+                                    c.save(); c.scale(width / 24, height / 24)
+                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1.8; c.lineCap = "round"; c.lineJoin = "round"
+                                    if (playing) {
+                                        c.beginPath(); c.moveTo(8.5, 6.5); c.lineTo(8.5, 17.5); c.lineWidth = 3.6; c.stroke()
+                                        c.beginPath(); c.moveTo(15.5, 6.5); c.lineTo(15.5, 17.5); c.lineWidth = 3.6; c.stroke()
+                                    } else {
+                                        c.beginPath(); c.moveTo(8.5, 5.8); c.lineTo(18.8, 12); c.lineTo(8.5, 18.2); c.closePath(); c.fill(); c.stroke()
+                                    }
+                                    c.restore()
+                                }
+                                Component.onCompleted: requestPaint()
+                            }
+                        }
+
+                        // Next (subtle circular)
+                        MediaCtrlBtn {
+                            variant: "subtle"
+                            btnSize: root.compactHeight ? 28 : 32
+                            enabled: !root.preview && root.tracks.length > 0
+                            Accessible.name: "Piste suivante"
+                            onClicked: root.playNext(false)
+                            contentItem: Canvas {
+                                property color ink: root.theme.text
+                                onInkChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d")
+                                    c.clearRect(0, 0, width, height)
+                                    c.save(); c.scale(width / 24, height / 24)
+                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 2.2; c.lineCap = "round"; c.lineJoin = "round"
+                                    c.beginPath(); c.moveTo(6.5, 6.5); c.lineTo(14.2, 12); c.lineTo(6.5, 17.5); c.closePath(); c.fill(); c.stroke()
+                                    c.beginPath(); c.moveTo(17.5, 6.5); c.lineTo(17.5, 17.5); c.stroke()
+                                    c.restore()
+                                }
+                                Component.onCompleted: requestPaint()
+                            }
+                        }
+
+                        // Repeat (ghost)
+                        MediaCtrlBtn {
+                            variant: "ghost"
+                            btnSize: root.compactHeight ? 28 : 32
+                            activeState: root.repeatMode !== "none"
+                            enabled: !root.preview
+                            Accessible.name: "Répétition"
+                            onClicked: root.cycleRepeatMode()
+                            contentItem: Item {
+                                Canvas {
+                                    anchors.fill: parent
+                                    property color ink: root.repeatMode !== "none" ? root.theme.accent : root.theme.muted
+                                    onInkChanged: requestPaint()
+                                    onPaint: {
+                                        const c = getContext("2d")
+                                        c.clearRect(0, 0, width, height)
+                                        c.save(); c.scale(width / 24, height / 24)
+                                        c.strokeStyle = ink; c.lineWidth = 1.9; c.lineCap = "round"; c.lineJoin = "round"
+                                        c.beginPath(); c.moveTo(16.5, 4.5); c.lineTo(19.5, 7.2); c.lineTo(16.5, 10); c.stroke()
+                                        c.beginPath(); c.moveTo(5, 11); c.lineTo(5, 9.2); c.quadraticCurveTo(5, 7.2, 7, 7.2); c.lineTo(19.5, 7.2); c.stroke()
+                                        c.beginPath(); c.moveTo(7.5, 19.5); c.lineTo(4.5, 16.8); c.lineTo(7.5, 14); c.stroke()
+                                        c.beginPath(); c.moveTo(19, 13); c.lineTo(19, 14.8); c.quadraticCurveTo(19, 16.8, 17, 16.8); c.lineTo(4.5, 16.8); c.stroke()
+                                        c.restore()
+                                    }
+                                    Component.onCompleted: requestPaint()
+                                }
+                                Text {
+                                    visible: root.repeatMode === "one"
+                                    anchors.centerIn: parent
+                                    text: "1"
+                                    color: root.theme.accent
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        // Subtle divider between transport and volume
+                        Rectangle {
+                            Layout.preferredWidth: 1
+                            Layout.preferredHeight: 18
+                            color: root.theme.border
+                            opacity: 0.55
+                        }
+
+                        // Mute toggle (grouped with playback controls)
+                        MediaCtrlBtn {
+                            variant: "ghost"
+                            btnSize: root.compactHeight ? 26 : 30
+                            activeState: root.muted
+                            enabled: !root.preview
+                            Accessible.name: root.muted ? "Réactiver le son" : "Couper le son"
+                            onClicked: root.toggleMute()
+                            contentItem: Canvas {
+                                property bool isMuted: root.muted
+                                property color ink: root.muted ? "#ef7777" : root.theme.text
+                                onIsMutedChanged: requestPaint()
+                                onInkChanged: requestPaint()
+                                onPaint: {
+                                    const c = getContext("2d")
+                                    c.clearRect(0, 0, width, height)
+                                    c.save(); c.scale(width / 24, height / 24)
+                                    c.fillStyle = ink; c.strokeStyle = ink; c.lineWidth = 1.9; c.lineCap = "round"; c.lineJoin = "round"
+                                    c.beginPath(); c.moveTo(4, 9.5); c.lineTo(8, 9.5); c.lineTo(12.5, 5.5); c.lineTo(12.5, 18.5); c.lineTo(8, 14.5); c.lineTo(4, 14.5); c.closePath(); c.fill()
+                                    if (isMuted) {
+                                        c.beginPath(); c.moveTo(16, 9); c.lineTo(20.5, 15); c.moveTo(20.5, 9); c.lineTo(16, 15); c.stroke()
+                                    } else {
+                                        c.beginPath(); c.arc(13.5, 12, 3.8, -0.72, 0.72); c.stroke()
+                                        c.beginPath(); c.arc(13.5, 12, 6.8, -0.72, 0.72); c.stroke()
+                                    }
+                                    c.restore()
+                                }
+                                Component.onCompleted: requestPaint()
+                            }
+                        }
+
+                        // Modern inline Volume slider (grouped right next to Mute & playback controls)
+                        Item {
+                            id: volSlider
+                            Layout.preferredWidth: root.compactHeight ? 54 : 74
+                            Layout.preferredHeight: 24
+                            visible: playerColumn.width >= 240
+                            readonly property real visualVol: root.muted ? 0 : root.volumeLevel
+                            Rectangle {
+                                anchors.verticalCenter: parent.verticalCenter
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                height: 5
+                                radius: 3
+                                color: Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
+                                Rectangle {
+                                    anchors.left: parent.left
+                                    anchors.top: parent.top
+                                    anchors.bottom: parent.bottom
+                                    width: parent.width * volSlider.visualVol
+                                    radius: 3
+                                    color: root.muted ? root.theme.muted : root.theme.accent
+                                }
+                            }
+                            Rectangle {
+                                width: volMouse.containsMouse || volMouse.pressed ? 13 : 10
+                                height: width
+                                radius: width / 2
+                                y: (parent.height - height) / 2
+                                x: Math.max(0, Math.min(parent.width - width, volSlider.visualVol * parent.width - width / 2))
+                                color: root.theme.text
+                                border.width: 1.5
+                                border.color: root.muted ? root.theme.muted : root.theme.accent
+                                Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                            }
+                            MouseArea {
+                                id: volMouse
+                                anchors.fill: parent
+                                enabled: !root.preview
+                                hoverEnabled: true
+                                preventStealing: true
+                                cursorShape: Qt.PointingHandCursor
+                                function apply(mx) { root.setVolume(mx / Math.max(1, width)) }
+                                onPressed: mouse => apply(mouse.x)
+                                onPositionChanged: mouse => { if (pressed) apply(mouse.x) }
+                            }
                         }
                     }
+                }
+            }
 
-                    // Horizontal Volume slider (themed, touch-safe)
-                    Item {
-                        id: volSlider
-                        Layout.preferredWidth: root.compactHeight ? 58 : 76
-                        Layout.preferredHeight: 24
-                        visible: root.width >= 260
-                        readonly property real visualVol: root.muted ? 0 : root.volumeLevel
-                        Design.EdgeSliderTrack {
-                            anchors.verticalCenter: parent.verticalCenter
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            height: 6
-                            color: root.theme.surface
-                            border.width: 1
-                            border.color: root.theme.border
-                            fillColor: root.muted ? root.theme.muted : root.theme.accent
-                            fraction: volSlider.visualVol
-                            vertical: false
+            // ADJUSTABLE SEPARATOR — identical design & feel to Twitch FavoritesPage divider
+            Item {
+                id: divider
+                x: playerColumn.width
+                y: 0
+                width: splitHost.dividerWidth
+                height: splitHost.height
+                visible: root.showSidePlaylist
+                enabled: root.showSidePlaylist && !root.preview
+                z: 5
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: splitDrag.pressed ? 3 : 1
+                    height: parent.height
+                    color: splitDrag.pressed ? root.theme.accent : root.theme.border
+                    opacity: splitDrag.pressed ? 1 : 0.6
+                }
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 10
+                    height: Math.min(44, Math.max(24, parent.height - 16))
+                    radius: 5
+                    color: splitDrag.pressed ? root.theme.accent : root.theme.border
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 4
+                        Repeater {
+                            model: 3
+                            Rectangle {
+                                width: 4; height: 4; radius: 2
+                                color: splitDrag.pressed ? root.theme.bg : root.theme.text
+                            }
                         }
-                        Rectangle {
-                            width: 12; height: 12; radius: 6
-                            y: (parent.height - height) / 2
-                            x: Math.max(0, Math.min(parent.width - width, volSlider.visualVol * parent.width - width / 2))
-                            color: root.theme.text
-                            border.width: 1
-                            border.color: root.theme.accent
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.preview
-                            preventStealing: true
-                            cursorShape: Qt.PointingHandCursor
-                            function apply(mx) { root.setVolume(mx / Math.max(1, width)) }
-                            onPressed: mouse => apply(mouse.x)
-                            onPositionChanged: mouse => { if (pressed) apply(mouse.x) }
-                        }
+                    }
+                }
+                MouseArea {
+                    id: splitDrag
+                    anchors.fill: parent
+                    acceptedButtons: Qt.LeftButton
+                    preventStealing: true
+                    cursorShape: Qt.SplitHCursor
+                    property real grabOffset: 0
+                    onPressed: mouse => {
+                        grabOffset = mapToItem(splitHost, mouse.x, mouse.y).x - splitHost.playerPaneWidth
+                    }
+                    onPositionChanged: mouse => {
+                        if (pressed)
+                            splitHost.resizeSplit(mapToItem(splitHost, mouse.x, mouse.y).x - grabOffset)
+                    }
+                    onReleased: {
+                        const rounded = Math.round(root.splitRatio * 1000) / 1000
+                        root.settingRequested("splitRatio", rounded)
+                    }
+                    onDoubleClicked: {
+                        root.splitRatio = 0.56
+                        root.settingRequested("splitRatio", 0.56)
                     }
                 }
             }
@@ -1038,9 +1244,10 @@ Design.EdgeSurface {
             Rectangle {
                 id: playlistPane
                 visible: root.showSidePlaylist || root.showOverlayPlaylist
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.preferredWidth: root.showSidePlaylist ? 44 : 100
+                x: root.showOverlayPlaylist ? 0 : (divider.x + divider.width)
+                y: 0
+                width: splitHost.playlistPaneWidth
+                height: splitHost.height
                 radius: 6
                 color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.55)
                 border.width: 1

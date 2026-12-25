@@ -612,6 +612,7 @@ ShellRoot {
                                 groupFramePrefs:{ dashboard.revision; return widget.kind==="group_frame" ? GroupFrame.effective(dashboard,widget.wid) : "{}" }
                                 musicPlayerPrefs:{ dashboard.revision; return widget.kind==="music_player" ? MusicPlayer.effective(dashboard,widget.wid) : "{}" }
                                 onMusicPlaylistRequested: plId => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, "activePlaylist", plId)
+                                onMusicSettingRequested: (key, val) => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, key, val)
                                 titleVAlign:widget.titleVAlign
                                 showTitle:!widget.monitorHideTitle
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)

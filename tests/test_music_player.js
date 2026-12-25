@@ -63,27 +63,30 @@ eq(defaults.continueOffPage, true);
 eq(defaults.showPlaylist, true);
 eq(defaults.showFormatBadge, true);
 eq(defaults.waveformMode, 'both');
-eq(defaults.waveformStyle, 'bars');
+eq(defaults.waveformStyle, 'capsule');
 eq(defaults.repeatMode, 'all');
 eq(defaults.shuffle, false);
 eq(defaults.volume, 75);
+eq(defaults.splitRatio, 0.56);
 eq(defaults.activePlaylist, '');
 
 const custom = JSON.parse(M.preferences(JSON.stringify({
     continueOffPage: false,
     waveformMode: 'track',
-    waveformStyle: 'mirror',
+    waveformStyle: 'aurora',
     repeatMode: 'one',
     shuffle: true,
     volume: 140,
+    splitRatio: 0.68,
     activePlaylist: 'managed:Chill.m3u8'
 })));
 eq(custom.continueOffPage, false);
 eq(custom.waveformMode, 'track');
-eq(custom.waveformStyle, 'mirror');
+eq(custom.waveformStyle, 'aurora');
 eq(custom.repeatMode, 'one');
 eq(custom.shuffle, true);
 eq(custom.volume, 100);
+eq(custom.splitRatio, 0.68);
 eq(custom.activePlaylist, 'managed:Chill.m3u8');
 
 // Invalid M04 values rejected cleanly
@@ -92,8 +95,13 @@ eq(M.contract.rules.waveformMode('invalid'), undefined);
 eq(M.contract.rules.waveformStyle('sparkle'), undefined);
 eq(M.contract.rules.repeatMode('forever'), undefined);
 eq(M.contract.rules.volume(NaN), undefined);
+eq(M.contract.rules.splitRatio(NaN), undefined);
+eq(M.contract.rules.splitRatio(0.95), 0.78);
+eq(M.contract.rules.splitRatio(0.10), 0.28);
 eq(M.contract.rules.activePlaylist('bad\x00name'), undefined);
 eq(M.contract.rules.volume(42.6), 43);
+eq(M.cycleWaveformStyle('capsule'), 'soundwave');
+eq(M.cycleWaveformStyle('line'), 'capsule');
 
 // M04 roundtrip via Layout.pluginSetting / changePluginSetting
 const preserved0 = L.readDashboard(JSON.stringify(validated)).preserved;
@@ -152,22 +160,22 @@ ok(M.isPlaylistExtension('old.pls'));
 ok(M.isPlaylistExtension('share.xspf'));
 ok(!M.isPlaylistExtension('song.mp3'));
 
-// 4. Canvas waveform drawing across all 3 modes x 3 styles
+// 4. Canvas waveform drawing across all 3 modes x 7 styles
 function mockCanvasContext() {
     let ops = 0;
     const noop = () => { ops++; };
     return {
         get ops() { return ops; },
         clearRect: noop, save: noop, restore: noop, beginPath: noop, closePath: noop,
-        moveTo: noop, lineTo: noop, rect: noop, clip: noop, stroke: noop, fill: noop,
-        fillRect: noop,
+        moveTo: noop, lineTo: noop, quadraticCurveTo: noop, arc: noop, rect: noop, clip: noop,
+        stroke: noop, fill: noop, fillRect: noop,
         createLinearGradient: () => ({ addColorStop: noop })
     };
 }
 const demoBars = M.demoWaveform(96);
 eq(demoBars.length, 96);
 for (const mode of ['track', 'live', 'both']) {
-    for (const style of ['bars', 'mirror', 'line']) {
+    for (const style of ['capsule', 'soundwave', 'aurora', 'spectrum', 'bars', 'mirror', 'line']) {
         const ctx = mockCanvasContext();
         M.drawWaveform(ctx, 320, 64, demoBars, 0.42, style, mode, L.themes[0], true, 0.65, 1.5);
         ok(ctx.ops > 10, `drawWaveform renders for ${mode}/${style}`);
@@ -195,6 +203,9 @@ ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required 
 ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
 ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
 ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
+ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
+ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'), 'Twitch-style adjustable column separator present');
+ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
 ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');

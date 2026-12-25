@@ -26,6 +26,7 @@ Item {
     property string groupFramePrefs: "{}"
     property string musicPlayerPrefs: "{}"
     signal musicPlaylistRequested(string playlistId)
+    signal musicSettingRequested(string key, var value)
     property string titleVAlign: ""
     property bool showTitle: true
     signal favoritePrefsRequested(string value)
@@ -196,6 +197,7 @@ Item {
             label:host.label; folderPath:host.path
             preferencesJson:host.musicPlayerPrefs; activePage:host.activePage; navigation:host.navigation; preview:false
             onActivePlaylistSelected: plId => host.musicPlaylistRequested(plId)
+            onSettingRequested: (key, val) => host.musicSettingRequested(key, val)
         }
     }
     Component { id:imageComp
