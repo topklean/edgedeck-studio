@@ -153,12 +153,31 @@ Design.EdgeSurface {
     Loader {
         id: engineLoader
         active: !root.preview && !!root.audioRouting
-        source: "MusicPlayerEngine.qml"
+        onActiveChanged: syncEngine()
+        Component.onCompleted: syncEngine()
+        function syncEngine() {
+            if (active) {
+                setSource(Qt.resolvedUrl("MusicPlayerEngine.qml"), {
+                    audioRouting: root.audioRouting,
+                    widgetId: root.widgetId,
+                    volume: root.volumeLevel,
+                    userMuted: root.muted
+                })
+            } else {
+                source = ""
+            }
+        }
         onLoaded: {
             item.audioRouting = Qt.binding(() => root.audioRouting)
             item.widgetId = Qt.binding(() => root.widgetId)
             item.volume = root.volumeLevel
             item.userMuted = root.muted
+        }
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.warn("[EdgeDeck music] failed to load MusicPlayerEngine.qml")
+                root.statusMessage = "Moteur QtMultimedia indisponible."
+            }
         }
     }
 
@@ -399,18 +418,19 @@ Design.EdgeSurface {
         if (shuffle && shuffleOrder.length !== tracks.length) rebuildShuffle()
         requestWaveformFor(tr)
         if (engine) {
-            if (engine.sourceUrl === tr.url) {
-                engine.seek(0)
-            } else {
-                engine.sourceUrl = tr.url
-            }
-            if (startImmediately !== false) engine.play()
+            engine.loadAndPlay(tr.url, startImmediately !== false)
+        } else {
+            statusMessage = "Moteur audio non initialisé."
         }
         waveCanvas.requestPaint()
     }
 
     function togglePlayPause() {
-        if (preview || !engine) return
+        if (preview) return
+        if (!engine) {
+            statusMessage = "Moteur audio non initialisé."
+            return
+        }
         if (engine.playing) {
             engine.pause()
         } else if (engine.sourceUrl) {

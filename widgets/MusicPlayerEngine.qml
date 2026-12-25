@@ -6,8 +6,8 @@ import "../modules/audio" as Audio
 Item {
     id: engine
     visible: false
-    required property var audioRouting
-    required property string widgetId
+    property var audioRouting: null
+    property string widgetId: ""
     property real volume: 0.75
     property bool userMuted: false
     property string sourceUrl: ""
@@ -37,7 +37,17 @@ Item {
     signal trackEnded()
     signal errorOccurred(string message)
 
-    function play() { if (sourceUrl) player.play() }
+    function loadAndPlay(url, autoPlay) {
+        if (!url) return
+        if (sourceUrl === url && String(player.source) === url) {
+            player.position = 0
+        } else {
+            sourceUrl = url
+            player.source = url
+        }
+        if (autoPlay !== false) player.play()
+    }
+    function play() { if (sourceUrl || String(player.source)) player.play() }
     function pause() { player.pause() }
     function stop() { player.stop() }
     function seek(ms) {
@@ -46,23 +56,17 @@ Item {
         player.position = target
     }
 
-    onVolumeChanged: routedAudio.volume = Math.max(0, Math.min(1, volume))
-    onUserMutedChanged: routedAudio.userMuted = userMuted
-
     MediaPlayer {
         id: player
-        source: engine.sourceUrl
         audioOutput: Audio.RoutedAudioOutput {
             id: routedAudio
-            route: engine.audioRouting ? engine.audioRouting.routeFor(engine.widgetId) : null
+            route: engine.audioRouting ? engine.audioRouting.routeFor(engine.widgetId) : ({ device: null, blocked: false, state: "unavailable", requestedId: "", selectedId: "" })
             routingService: engine.audioRouting
             widgetId: engine.widgetId
             volume: Math.max(0, Math.min(1, engine.volume))
             userMuted: engine.userMuted
             volumeWriter: function(lvl) {
-                const clamped = Math.max(0, Math.min(1, lvl))
-                engine.volume = clamped
-                routedAudio.volume = clamped
+                engine.volume = Math.max(0, Math.min(1, lvl))
             }
         }
         onMediaStatusChanged: {
@@ -70,6 +74,7 @@ Item {
                 engine.trackEnded()
         }
         onErrorOccurred: (error, errorString) => {
+            console.warn("[EdgeDeck music] playback error:", error, errorString, "source:", player.source)
             engine.errorOccurred(errorString || "Lecture impossible")
         }
     }

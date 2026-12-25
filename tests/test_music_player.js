@@ -190,6 +190,9 @@ const wpQml = fs.readFileSync(path.join(root, 'studio/StudioWidgetProperties.qml
 
 ok(!widgetQml.includes('import QtMultimedia'), 'MusicPlayerWidget isolates QtMultimedia into MusicPlayerEngine');
 ok(widgetQml.includes('active: !root.preview && !!root.audioRouting'), 'Playback engine stays inactive in Studio preview');
+ok(widgetQml.includes('setSource(Qt.resolvedUrl("MusicPlayerEngine.qml")'), 'Loader passes initial properties via setSource');
+ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
+ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
 ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');
