@@ -43,6 +43,19 @@ AUDIO_FORMATS = {
 }
 
 PLAYLIST_EXTS = ('.m3u8', '.m3u', '.pls', '.xspf')
+COVER_IMAGE_EXTS = (
+    '.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.avif',
+    '.tiff', '.tif', '.jfif', '.jxl', '.heic', '.heif', '.svg', '.ico',
+)
+COVER_PRIORITY_STEMS = (
+    'cover', 'folder', 'front', 'album', 'albumart', 'albumartlarge',
+    'artwork', 'jacket', 'jaquette', 'pochette', 'frontcover',
+    'coverart', 'albumartsmall', 'thumb', 'thumbnail', 'disc', 'cd',
+    'art', 'scan', 'booklet',
+)
+COVER_KEYWORDS = (
+    'cover', 'front', 'folder', 'album', 'artwork', 'jacket', 'jaquette', 'pochette',
+)
 MAX_TRACKS = 2000
 MAX_SCAN_DEPTH = 6
 
@@ -106,6 +119,70 @@ def is_audio_file(path_str):
 def is_playlist_file(path_str):
     ext = os.path.splitext(str(path_str))[1].lower()
     return ext in PLAYLIST_EXTS
+
+
+def is_cover_image_file(path_str):
+    ext = os.path.splitext(str(path_str))[1].lower()
+    return ext in COVER_IMAGE_EXTS
+
+
+def find_folder_cover(track_path, cache=None):
+    """Find best cover art image in the track's directory (most common image formats)."""
+    abs_track = os.path.abspath(track_path)
+    directory = os.path.dirname(abs_track)
+    if not directory or not os.path.isdir(directory):
+        return ''
+
+    track_stem = Path(abs_track).stem.lower()
+    folder_stem = Path(directory).name.lower()
+
+    # Cache the directory image listing once per folder during playlist load.
+    dir_images = None
+    if cache is not None and directory in cache:
+        dir_images = cache[directory]
+    else:
+        dir_images = []
+        try:
+            for entry in os.scandir(directory):
+                if entry.name.startswith('.') or not entry.is_file():
+                    continue
+                if not is_cover_image_file(entry.name):
+                    continue
+                try:
+                    st = entry.stat()
+                    if st.st_size <= 0:
+                        continue
+                except OSError:
+                    continue
+                dir_images.append((entry.path, Path(entry.name).stem.lower(), st.st_size))
+        except OSError:
+            dir_images = []
+        dir_images.sort(key=lambda item: item[0].lower())
+        if cache is not None:
+            cache[directory] = dir_images
+
+    if not dir_images:
+        return ''
+
+    best_path = ''
+    best_score = (999, 0, '')
+    for img_path, stem, size in dir_images:
+        if stem == track_stem:
+            rank = 0
+        elif stem in COVER_PRIORITY_STEMS:
+            rank = 1 + COVER_PRIORITY_STEMS.index(stem)
+        elif stem == folder_stem:
+            rank = 40
+        elif any(kw in stem for kw in COVER_KEYWORDS):
+            rank = 50
+        else:
+            rank = 80
+        # Prefer lower rank, then larger image (higher quality cover), then name.
+        score = (rank, -size, img_path.lower())
+        if score < best_score:
+            best_score = score
+            best_path = img_path
+    return best_path
 
 
 def format_info(path_str):
@@ -310,7 +387,7 @@ def _read_mp3_meta(path_str):
     return meta
 
 
-def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1):
+def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1, cover_cache=None):
     abs_path = os.path.abspath(path_str)
     is_file = os.path.isfile(abs_path)
     size = 0
@@ -340,9 +417,13 @@ def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1):
     if (duration is None or duration <= 0) and isinstance(hint_duration, (int, float)) and hint_duration > 0:
         duration = round(float(hint_duration), 2)
 
+    cover_path = find_folder_cover(abs_path, cache=cover_cache) if is_file else ''
+
     return {
         'path': abs_path,
         'url': path_to_file_url(abs_path) if exists else '',
+        'coverPath': cover_path,
+        'coverUrl': path_to_file_url(cover_path) if cover_path else '',
         'fileName': os.path.basename(abs_path),
         'title': title,
         'artist': artist,
@@ -720,9 +801,10 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
     target_path = clean_path(folder_path) if folder_path else default_music_dir()
     folder = os.path.dirname(target_path) if (target_path and os.path.isfile(target_path)) else target_path
 
+    cover_cache = {}
     if not playlist_id or playlist_id == '__folder__':
         files = scan_audio_folder(folder)
-        tracks = [probe_track(f) for f in files]
+        tracks = [probe_track(f, cover_cache=cover_cache) for f in files]
         return {
             'ok': True,
             'playlistId': '__folder__',
@@ -737,7 +819,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
         if pl_path is None or not pl_path.is_file():
             return {'ok': False, 'error': 'playlist-not-found', 'tracks': []}
         entries = parse_m3u(str(pl_path))
-        tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+        tracks = [probe_track(p, t, a, d, cover_cache=cover_cache) for (p, t, a, d) in entries]
         return {
             'ok': True,
             'playlistId': playlist_id,
@@ -753,7 +835,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
     if not file_path or not os.path.isfile(file_path) or not is_playlist_file(file_path):
         return {'ok': False, 'error': 'playlist-not-found', 'tracks': []}
     entries = parse_playlist_file(file_path)
-    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+    tracks = [probe_track(p, t, a, d, cover_cache=cover_cache) for (p, t, a, d) in entries]
     return {
         'ok': True,
         'playlistId': 'file:' + os.path.abspath(file_path),

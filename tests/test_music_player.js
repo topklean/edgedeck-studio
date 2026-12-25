@@ -193,6 +193,8 @@ ok(widgetQml.includes('active: !root.preview && !!root.audioRouting'), 'Playback
 ok(widgetQml.includes('setSource(Qt.resolvedUrl("MusicPlayerEngine.qml")'), 'Loader passes initial properties via setSource');
 ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
 ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
+ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
+ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
 ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');

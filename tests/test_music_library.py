@@ -119,6 +119,47 @@ class TestMusicLibrary(unittest.TestCase):
         self.assertFalse(probed['exists'])
         self.assertEqual(probed['url'], '')
 
+    def test_folder_cover_art_detection_formats_and_priority(self):
+        # All common image formats recognized
+        for ext in ('.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.avif', '.tiff', '.tif', '.jfif', '.jxl', '.heic', '.svg'):
+            self.assertTrue(ml.is_cover_image_file('art' + ext))
+        self.assertFalse(ml.is_cover_image_file('track.flac'))
+
+        album_dir = self.music_dir / 'Best Album'
+        album_dir.mkdir()
+        track = album_dir / '01 - Intro.wav'
+        _write_test_wav(track)
+
+        # Hidden or empty images are ignored
+        (album_dir / '.cover.jpg').write_bytes(b'hidden')
+        (album_dir / 'cover.png').write_bytes(b'')
+        self.assertEqual(ml.find_folder_cover(str(track)), '')
+
+        # Arbitrary image in folder is picked as fallback
+        generic = album_dir / 'scan_01.webp'
+        generic.write_bytes(b'RIFF1234WEBP')
+        self.assertEqual(ml.find_folder_cover(str(track)), str(generic))
+
+        # Standard cover name beats generic image
+        front = album_dir / 'front.jpeg'
+        front.write_bytes(b'\xff\xd8\xff\xe0')
+        self.assertEqual(ml.find_folder_cover(str(track)), str(front))
+
+        # Exact 'cover' beats 'front'
+        cover = album_dir / 'Cover.PNG'
+        cover.write_bytes(b'\x89PNG\r\n\x1a\n')
+        self.assertEqual(ml.find_folder_cover(str(track)), str(cover))
+
+        # Track-named image beats generic cover
+        per_track = album_dir / '01 - Intro.avif'
+        per_track.write_bytes(b'ftypavif')
+        self.assertEqual(ml.find_folder_cover(str(track)), str(per_track))
+
+        # probe_track exposes coverUrl and coverPath
+        info = ml.probe_track(str(track), cover_cache={})
+        self.assertEqual(info['coverPath'], str(per_track))
+        self.assertTrue(info['coverUrl'].startswith('file://'))
+
     def test_probe_wav_flac_mp3_metadata(self):
         wav_p = self.music_dir / '01 - Acoustic - Intro.wav'
         _write_test_wav(wav_p, duration_sec=0.5, sample_rate=16000, sampwidth=2, channels=2)

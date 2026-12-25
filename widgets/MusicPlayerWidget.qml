@@ -131,6 +131,10 @@ Design.EdgeSurface {
             t += " · LOSSLESS"
         return t
     }
+    readonly property string currentCoverUrl: {
+        if (preview) return ""
+        return (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
+    }
     readonly property real liveLevel: {
         if (preview) return 0
         return MusicLogic.liveEnvelopeAt(waveformBars, progressRatio, muted ? 0 : volumeLevel, isPlaying, livePhase)
@@ -641,7 +645,7 @@ Design.EdgeSurface {
 
                     Rectangle {
                         id: discBox
-                        readonly property int sz: root.compactHeight ? 34 : 44
+                        readonly property int sz: root.compactHeight ? 38 : (root.height >= 240 ? 60 : 50)
                         Layout.preferredWidth: sz
                         Layout.preferredHeight: sz
                         radius: 7
@@ -650,9 +654,27 @@ Design.EdgeSurface {
                         border.color: root.isPlaying ? root.theme.accent : root.theme.border
                         clip: true
 
+                        Design.EdgeRoundedClip {
+                            anchors.fill: parent
+                            anchors.margins: 1
+                            radius: Math.max(0, discBox.radius - 1)
+                            Image {
+                                id: coverArtImage
+                                anchors.fill: parent
+                                source: root.currentCoverUrl
+                                fillMode: Image.PreserveAspectCrop
+                                asynchronous: true
+                                smooth: true
+                                cache: true
+                                sourceSize: Qt.size(256, 256)
+                                visible: status === Image.Ready
+                            }
+                        }
+
                         Canvas {
                             id: discCanvas
                             anchors.fill: parent
+                            visible: coverArtImage.status !== Image.Ready
                             property color acc: root.theme.accent
                             property color sec: root.theme.secondary
                             property color mut: root.theme.muted
@@ -1374,7 +1396,34 @@ Design.EdgeSurface {
                                     anchors.rightMargin: 6
                                     spacing: 5
 
+                                    Rectangle {
+                                        id: rowThumbBox
+                                        visible: !root.preview && !!(row.modelData.coverUrl) && rowThumbImg.status === Image.Ready
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        radius: 4
+                                        color: root.theme.surface
+                                        border.width: row.isCurrent ? 1 : 0
+                                        border.color: root.theme.accent
+                                        clip: true
+                                        Design.EdgeRoundedClip {
+                                            anchors.fill: parent
+                                            radius: 4
+                                            Image {
+                                                id: rowThumbImg
+                                                anchors.fill: parent
+                                                source: !root.preview && row.modelData.coverUrl ? row.modelData.coverUrl : ""
+                                                fillMode: Image.PreserveAspectCrop
+                                                asynchronous: true
+                                                smooth: true
+                                                cache: true
+                                                sourceSize: Qt.size(64, 64)
+                                            }
+                                        }
+                                    }
+
                                     Text {
+                                        visible: !rowThumbBox.visible
                                         text: row.isCurrent ? (root.isPlaying ? "▶" : "•") : String(row.origIdx + 1)
                                         color: row.isCurrent ? root.theme.accent : root.theme.muted
                                         font.pixelSize: 10
