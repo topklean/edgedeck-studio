@@ -154,8 +154,8 @@ Item {
                         objectName: "globalSaveButton"
                         Layout.fillWidth: true
                         text: "Enregistrer"
-                        highlighted: panel.store.hasUnsavedChanges
                         enabled: panel.store.ready && panel.store.hasUnsavedChanges
+                        opacity: enabled ? 1.0 : 0.42
                         onClicked: panel.store.commitSave()
                     }
                     StudioButton {

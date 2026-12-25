@@ -337,6 +337,9 @@ class StudioPageReorderTest(unittest.TestCase):
         for src in (pages, globals_qml, drawer_qml):
             self.assertIn('hasUnsavedChanges', src)
             self.assertIn('commitSave()', src)
+            self.assertIn('opacity: enabled ? 1.0 : 0.42', src)
+            self.assertNotIn('highlighted: win.store.hasUnsavedChanges', src)
+            self.assertNotIn('highlighted: panel.store.hasUnsavedChanges', src)
         self.assertIn('objectName: "globalSaveButton"', globals_qml)
         self.assertIn('objectName: "globalExportButton"', globals_qml)
         self.assertIn('text: panel.exporting ? "Export…" : "Exporter"', globals_qml)

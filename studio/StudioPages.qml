@@ -160,8 +160,8 @@ ColumnLayout {
         StudioButton {
             objectName: "saveDashboardButton"
             text: "Enregistrer"
-            highlighted: win.store.hasUnsavedChanges
             enabled: win.store.ready && win.store.hasUnsavedChanges
+            opacity: enabled ? 1.0 : 0.42
             onClicked: win.store.commitSave()
         }
     }
