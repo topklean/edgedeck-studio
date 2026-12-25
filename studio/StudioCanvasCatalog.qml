@@ -77,8 +77,8 @@ ColumnLayout {
     }
     function syncCanvasSplitHeight() {
         if (!canvasCatalogSplit || canvasCatalogSplit.height <= 0 || catalogCollapsed) return
-        const maxCanvasH = Math.max(120, canvasCatalogSplit.height - 150)
-        previewFrame.SplitView.preferredHeight = Math.max(120, Math.min(maxCanvasH, Math.round(canvasCatalogSplit.height * canvasSplitRatio)))
+        const maxCanvasH = Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
+        previewSlot.SplitView.preferredHeight = Math.max(120, Math.min(maxCanvasH, Math.round(canvasCatalogSplit.height * canvasSplitRatio)))
     }
     function resetCanvasSplitRatio() {
         canvasSplitRatio = 0.43
@@ -860,7 +860,7 @@ ColumnLayout {
         }
         onResizingChanged: {
             if (!resizing && !canvasPanel.catalogCollapsed && height > 200) {
-                const ratio = CatalogLogic.clampCanvasRatio(previewFrame.height / height)
+                const ratio = CatalogLogic.clampCanvasRatio(previewSlot.height / height)
                 canvasPanel.canvasSplitRatio = ratio
                 if (win && typeof win.catalogCanvasRatio === "number")
                     win.catalogCanvasRatio = ratio
@@ -888,14 +888,30 @@ ColumnLayout {
             }
         }
 
-        StudioSection { theme: canvasPanel.editorColors
-            id: previewFrame
+        Item {
+            id: previewSlot
+            objectName: "canvasPreviewSlot"
+            readonly property real maxFrameHeight: Math.max(120, Math.round(Math.max(1, width - 16) * 18 / 64 + 16))
             SplitView.fillWidth: true
             SplitView.fillHeight: canvasPanel.catalogCollapsed
             SplitView.minimumHeight: 120
-            SplitView.preferredHeight: Math.max(120, Math.round(canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio))
-        Rectangle {
-            id:preview; anchors.centerIn:parent; width:Math.max(1,Math.min(parent.width-16,(parent.height-16)*64/18)); height:width*18/64; color:win.store.theme.bg; clip:true
+            SplitView.maximumHeight: canvasPanel.catalogCollapsed
+                ? Math.max(200, canvasCatalogSplit.height - canvasPanel.collapsedCatalogHeight)
+                : Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
+            SplitView.preferredHeight: Math.max(120, Math.min(previewSlot.maxFrameHeight, Math.round(canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio)))
+            onWidthChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
+
+            StudioSection {
+                id: previewFrame
+                theme: canvasPanel.editorColors
+                readonly property real innerW: Math.max(1, Math.min(previewSlot.width - 16, (previewSlot.height - 16) * 64 / 18))
+                readonly property real innerH: innerW * 18 / 64
+                width: innerW + 16
+                height: innerH + 16
+                anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+
+                Rectangle {
+                    id:preview; anchors.centerIn:parent; width:previewFrame.innerW; height:previewFrame.innerH; color:win.store.theme.bg; clip:true
             property real cell: width/64
             property real cellY:height/18
             readonly property string gridSizeKey: win && win.effectiveCanvasGridSize ? win.effectiveCanvasGridSize : "half"
@@ -1517,6 +1533,7 @@ ColumnLayout {
                 }
             }
         }
+            }
         }
 
         StudioSection {
