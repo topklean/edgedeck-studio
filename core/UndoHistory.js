@@ -63,3 +63,21 @@ function redo(state) {
         state: {past: nextPast, present: next, future: nextFuture, maxSteps: limit}
     }
 }
+
+function comparableSnapshot(text) {
+    if (typeof text !== "string" || !text) return ""
+    try {
+        const parsed = JSON.parse(text)
+        if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+            delete parsed.currentPage
+            return JSON.stringify(parsed)
+        }
+    } catch (e) {}
+    return text
+}
+
+function needsSave(state, savedComparable) {
+    if (!state || typeof state.present !== "string" || !state.present) return false
+    if (typeof savedComparable !== "string" || !savedComparable) return false
+    return comparableSnapshot(state.present) !== savedComparable
+}

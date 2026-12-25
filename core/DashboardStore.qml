@@ -125,11 +125,13 @@ Item {
     property int serial: 0
     // Bounded 10-step undo/redo history for Studio editing actions.
     property var historyState: H.create("", H.MAX_STEPS)
+    property string savedComparable: ""
     property bool _applyingHistory: false
     readonly property bool canUndo: historyState.past.length > 0
     readonly property bool canRedo: historyState.future.length > 0
     readonly property int undoCount: historyState.past.length
     readonly property int redoCount: historyState.future.length
+    readonly property bool hasUnsavedChanges: ready && H.needsSave(historyState, savedComparable)
     // Ephemeral Studio clipboard for single or multi-widget copy/paste across pages (including M04 settings).
     property var clipboardWidgets: []
     readonly property bool hasClipboardWidget: clipboardWidgets.length > 0
@@ -199,8 +201,17 @@ Item {
                 ? H.replacePresent(historyState, text)
                 : H.push(historyState, text)
         }
-        status = "Configuration enregistrée localement"
         disk.setText(text)
+        status = hasUnsavedChanges ? "Modifications en attente d’enregistrement" : "Configuration enregistrée localement"
+    }
+    function commitSave() {
+        if (!ready) return false
+        const text = _serializedSnapshot()
+        historyState = H.replacePresent(historyState, text)
+        disk.setText(text)
+        savedComparable = H.comparableSnapshot(text)
+        status = "Configuration enregistrée localement"
+        return true
     }
     function _reconcilePages(targetPages) {
         const keep = Object.create(null)
@@ -303,7 +314,9 @@ Item {
         for(let w of d.widgets) widgets.append(w)
         globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
         ready=!bad
-        historyState = ready ? H.create(_serializedSnapshot(), H.MAX_STEPS) : H.create("", H.MAX_STEPS)
+        const initialText = ready ? _serializedSnapshot() : ""
+        historyState = ready ? H.create(initialText, H.MAX_STEPS) : H.create("", H.MAX_STEPS)
+        savedComparable = ready ? H.comparableSnapshot(initialText) : ""
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     Component.onCompleted: load()
@@ -311,7 +324,9 @@ Item {
         if (!ready) {
             preservedJson = L.readDashboard(JSON.stringify(L.defaultConfig())).preserved
             ready = true
-            historyState = H.create(_serializedSnapshot(), H.MAX_STEPS)
+            const resetText = _serializedSnapshot()
+            historyState = H.create(resetText, H.MAX_STEPS)
+            savedComparable = H.comparableSnapshot(resetText)
             save(true)
         }
     }

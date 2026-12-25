@@ -157,8 +157,13 @@ ColumnLayout {
         Layout.fillWidth:true
         Text { text:"Pages et widgets"; font.pixelSize:24; font.bold:true; color:editorPage.editorColors.text }
         Item { Layout.fillWidth:true }
-        Text { text:"Édition en direct"; color:editorPage.editorColors.muted; font.pixelSize:13 }
-        StudioButton { text:"Enregistrer"; onClicked:win.store.save() }
+        StudioButton {
+            objectName: "saveDashboardButton"
+            text: "Enregistrer"
+            highlighted: win.store.hasUnsavedChanges
+            enabled: win.store.ready && win.store.hasUnsavedChanges
+            onClicked: win.store.commitSave()
+        }
     }
     Item {
         id: pagesWorkspace

@@ -325,6 +325,62 @@ class StudioPageReorderTest(unittest.TestCase):
         copy_body = win[win.index('function copySelectedWidget()'):win.index('function selectAllPageWidgets()')]
         self.assertGreaterEqual(copy_body.count('restoreSelectionFocus()'), 2)
 
+    def test_save_button_dirty_state_no_live_label_and_global_export(self):
+        pages = (ROOT / 'studio/StudioPages.qml').read_text(encoding='utf-8')
+        globals_qml = (ROOT / 'studio/GlobalSettings.qml').read_text(encoding='utf-8')
+        drawer_qml = (ROOT / 'studio/DrawerSettings.qml').read_text(encoding='utf-8')
+        win_qml = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
+        store_qml = (ROOT / 'core/DashboardStore.qml').read_text(encoding='utf-8')
+        undo_js = (ROOT / 'core/UndoHistory.js').read_text(encoding='utf-8')
+
+        self.assertNotIn('Édition en direct', pages)
+        for src in (pages, globals_qml, drawer_qml):
+            self.assertIn('hasUnsavedChanges', src)
+            self.assertIn('commitSave()', src)
+        self.assertIn('objectName: "globalSaveButton"', globals_qml)
+        self.assertIn('objectName: "globalExportButton"', globals_qml)
+        self.assertIn('text: panel.exporting ? "Export…" : "Exporter"', globals_qml)
+        self.assertIn('signal exportRequested()', globals_qml)
+        self.assertIn('onExportRequested: win.exportDashboard()', win_qml)
+        self.assertIn('/backend/export_dashboard.py', win_qml)
+        self.assertIn('readonly property bool hasUnsavedChanges: ready && H.needsSave(historyState, savedComparable)', store_qml)
+        self.assertIn('function commitSave()', store_qml)
+        self.assertIn('function needsSave(state, savedComparable)', undo_js)
+
+        import importlib.util, tempfile, json
+        spec = importlib.util.spec_from_file_location('export_dashboard', ROOT / 'backend/export_dashboard.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as tmp:
+            state_file = Path(tmp) / 'export-picker.json'
+            target = Path(tmp) / 'my-backup'
+            payload = json.dumps({'schemaVersion': 1, 'pages': [{'pid': 'p1', 'name': 'P1'}], 'widgets': []})
+            res = mod.export_dashboard(
+                payload,
+                start_dir=tmp,
+                state_path=state_file,
+                which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+                runner=lambda cmd: str(target),
+            )
+            self.assertTrue(res['ok'])
+            exported_path = Path(tmp) / 'my-backup.json'
+            self.assertEqual(res['path'], str(exported_path))
+            self.assertEqual(json.loads(exported_path.read_text(encoding='utf-8'))['schemaVersion'], 1)
+            self.assertEqual(mod.load_last_dir(state_path=state_file), tmp)
+            # Cancelled dialog returns cancelled=True cleanly
+            cancelled = mod.export_dashboard(
+                payload,
+                start_dir=tmp,
+                state_path=state_file,
+                which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+                runner=lambda cmd: '',
+            )
+            self.assertFalse(cancelled['ok'])
+            self.assertTrue(cancelled['cancelled'])
+            # Invalid JSON is rejected before touching disk
+            invalid = mod.export_dashboard('{bad json', start_dir=tmp, state_path=state_file)
+            self.assertFalse(invalid['ok'])
+
 
 if __name__ == '__main__':
     unittest.main()

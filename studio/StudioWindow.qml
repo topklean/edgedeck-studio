@@ -169,6 +169,8 @@ FloatingWindow {
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
                     canvasGridSize:win.effectiveCanvasGridSize
                     onCanvasGridSizeRequested: size => win.changeCanvasGridSize(size)
+                    exporting: exportProc.running
+                    onExportRequested: win.exportDashboard()
                 }
                 DrawerSettings {
                     id: drawerSettings
@@ -210,6 +212,37 @@ FloatingWindow {
             scrollGestureEnabled: true
             onWheel: function(event) { studioZoom.handleWheel(event) }
         }
+    }
+    function exportDashboard() {
+        if (!visible || !store || !store.ready || exportProc.running) return false
+        exportProc.payload = JSON.stringify(store.snapshot()) + "\n"
+        store.status = "Sélection du fichier d’export…"
+        exportProc.running = true
+        return true
+    }
+    Process {
+        id: exportProc
+        property string payload: ""
+        command: ["python3", "-u", Quickshell.shellDir + "/backend/export_dashboard.py"]
+        stdinEnabled: true
+        onStarted: write(payload)
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const res = JSON.parse(text)
+                    if (res && res.ok && typeof res.path === "string") {
+                        win.store.status = "Configuration exportée : " + res.path
+                    } else if (res && res.cancelled) {
+                        win.store.status = "Export annulé"
+                    } else if (res && typeof res.message === "string" && res.message) {
+                        win.store.status = res.message
+                    }
+                } catch (e) {
+                    win.store.status = "Échec de l’export de la configuration."
+                }
+            }
+        }
+        onExited: exportProc.payload = ""
     }
     function openFavoriteManager(accountId) {
         if (!visible || !accountsTab) return

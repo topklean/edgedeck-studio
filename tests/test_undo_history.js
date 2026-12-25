@@ -71,4 +71,33 @@ assert.equal(state.past.length, 0);
 assert.equal(H.undo(state), null);
 assert.equal(state.future.length, 10);
 
-console.log('UndoHistory 10-step stack, dedup, replacePresent and undo/redo PASS');
+// Verify UndoHistory comparableSnapshot & needsSave (dirty state across edits/deletions/undo/redo)
+const baseDoc = JSON.stringify({schemaVersion: 1, currentPage: 'page-1', pages: [{pid: 'page-1', name: 'P1'}], widgets: [{wid: 'w1'}]});
+const navDoc = JSON.stringify({schemaVersion: 1, currentPage: 'page-2', pages: [{pid: 'page-1', name: 'P1'}], widgets: [{wid: 'w1'}]});
+const deletedDoc = JSON.stringify({schemaVersion: 1, currentPage: 'page-1', pages: [{pid: 'page-1', name: 'P1'}], widgets: []});
+const savedCmp = H.comparableSnapshot(baseDoc);
+let dState = H.create(baseDoc, 10);
+assert.equal(H.needsSave(dState, savedCmp), false);
+// Page navigation alone must not require saving
+dState = H.replacePresent(dState, navDoc);
+assert.equal(H.needsSave(dState, savedCmp), false);
+// Deleting a widget marks state as needing save
+dState = H.push(dState, deletedDoc);
+assert.equal(H.needsSave(dState, savedCmp), true);
+// Undoing the deletion clears the need to save
+const undoneDel = H.undo(dState);
+dState = undoneDel.state;
+assert.equal(H.needsSave(dState, savedCmp), false);
+// Redoing the deletion requires saving again
+const redoneDel = H.redo(dState);
+dState = redoneDel.state;
+assert.equal(H.needsSave(dState, savedCmp), true);
+// After explicit commitSave at deletedDoc, undoing requires saving again
+const savedAfterDel = H.comparableSnapshot(deletedDoc);
+assert.equal(H.needsSave(dState, savedAfterDel), false);
+dState = H.undo(dState).state;
+assert.equal(H.needsSave(dState, savedAfterDel), true);
+dState = H.redo(dState).state;
+assert.equal(H.needsSave(dState, savedAfterDel), false);
+
+console.log('UndoHistory 10-step stack, dedup, replacePresent, dirty state and undo/redo PASS');

@@ -14,7 +14,9 @@ Item {
     required property int zoom
     required property string zoomModifier
     property string canvasGridSize: "half"
+    property bool exporting: false
     property string category: "themes"
+    signal exportRequested()
     readonly property var categories: [
         {key:"themes", label:"Thèmes", group:"Apparence"},
         {key:"buttons", label:"Boutons", group:"Apparence"},
@@ -111,7 +113,7 @@ Item {
         anchors.fill: parent
         spacing: 16
         Rectangle {
-            Layout.preferredWidth: 190; Layout.minimumWidth: 190; Layout.fillHeight: true
+            Layout.preferredWidth: 214; Layout.minimumWidth: 214; Layout.fillHeight: true
             color: panel.editorColors.panel; radius: 8
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 10; spacing: 4
@@ -145,7 +147,25 @@ Item {
                         }
                     }
                 }
-                StudioButton { Layout.fillWidth:true; text:"Enregistrer"; enabled:panel.store.ready; onClicked:panel.store.save() }
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    StudioButton {
+                        objectName: "globalSaveButton"
+                        Layout.fillWidth: true
+                        text: "Enregistrer"
+                        highlighted: panel.store.hasUnsavedChanges
+                        enabled: panel.store.ready && panel.store.hasUnsavedChanges
+                        onClicked: panel.store.commitSave()
+                    }
+                    StudioButton {
+                        objectName: "globalExportButton"
+                        Layout.fillWidth: true
+                        text: panel.exporting ? "Export…" : "Exporter"
+                        enabled: panel.store.ready && !panel.exporting
+                        onClicked: panel.exportRequested()
+                    }
+                }
                 StudioButton { Layout.fillWidth:true; text:"Tout réinitialiser"; enabled:panel.store.ready; onClicked:resetGlobalsDialog.open() }
             }
         }
