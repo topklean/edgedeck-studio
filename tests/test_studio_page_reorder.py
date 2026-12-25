@@ -16,12 +16,15 @@ class StudioPageReorderTest(unittest.TestCase):
         for fn in (
             'function slotForY(',
             'function targetIndexForSlot(',
+            'function targetVisualSlot(',
             'function targetIndexForTopY(',
             'function rowShiftY(',
             'function indicatorCenterY(',
         ):
             self.assertIn(fn, js)
         self.assertIn('.pragma library', js)
+        self.assertIn('if (index === fromIndex - 1) return 2 * stride', js)
+        self.assertNotIn('return -stride', js)
 
         for token in (
             'import "PageReorder.js" as PageReorder',
@@ -48,8 +51,12 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "pageDragGhost"',
             'objectName: "pageRowVisual_" + pageRow.pid',
             'win.pageHoverActionsDelayMs',
-            'PageReorder.targetIndexForTopY(',
+            'PageReorder.targetVisualSlot(',
+            'PageReorder.targetIndexForTopY(ghostTopContentY, count, listPanel.rowStride, dragFromIndex)',
             'PageReorder.rowShiftY(',
+            'readonly property int dragTargetVisualSlot:',
+            'footer: Item {',
+            'enabled: !pageListContainer.suppressShiftAnim',
             'readonly property bool listScrollable: pageList.contentHeight > pageList.height + 1',
             'boundsBehavior: Flickable.StopAtBounds',
             'interactive: !pageListContainer.dragActive && !pageListContainer.settling && pageListContainer.listScrollable',

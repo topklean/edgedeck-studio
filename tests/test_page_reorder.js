@@ -48,7 +48,7 @@ assert.equal(ctx.indicatorCenterY(2, 4, rowHeight, spacing), 89); // between [46
 assert.equal(ctx.indicatorCenterY(3, 4, rowHeight, spacing), 135);
 assert.equal(ctx.indicatorCenterY(4, 4, rowHeight, spacing), 181);
 
-// 50% threshold target index and sibling row shift helpers for dynamic gap opening.
+// 50% threshold target index (legacy 3-arg fallback and origin-preserving 4-arg mode).
 assert.equal(ctx.targetIndexForTopY(-10, 4, stride), 0);
 assert.equal(ctx.targetIndexForTopY(0, 4, stride), 0);
 assert.equal(ctx.targetIndexForTopY(22, 4, stride), 0);
@@ -58,25 +58,91 @@ assert.equal(ctx.targetIndexForTopY(69, 4, stride), 2); // 50% toward slot 2
 assert.equal(ctx.targetIndexForTopY(115, 4, stride), 3);
 assert.equal(ctx.targetIndexForTopY(200, 4, stride), 3);
 
-// Moving row 0 down to target 2 shifts rows 1 and 2 upward by -stride.
-assert.equal(ctx.rowShiftY(0, 0, 2, stride), 0);
-assert.equal(ctx.rowShiftY(1, 0, 2, stride), -stride);
-assert.equal(ctx.rowShiftY(2, 0, 2, stride), -stride);
-assert.equal(ctx.rowShiftY(3, 0, 2, stride), 0);
+// Origin-preserving targetVisualSlot and targetIndexForTopY(..., fromIndex).
+assert.equal(ctx.targetVisualSlot(0, 0), 0);
+assert.equal(ctx.targetVisualSlot(0, 1), 2);
+assert.equal(ctx.targetVisualSlot(0, 2), 3);
+assert.equal(ctx.targetVisualSlot(0, 3), 4);
+assert.equal(ctx.targetVisualSlot(2, 0), 0);
+assert.equal(ctx.targetVisualSlot(2, 1), 1);
+assert.equal(ctx.targetVisualSlot(2, 2), 2);
+assert.equal(ctx.targetVisualSlot(2, 3), 4);
 
-// Moving row 2 up to target 0 shifts rows 0 and 1 downward by +stride.
+// Dragging row 0 down: slots 0 and 1 stay at origin (row 1 never fills slot 0); slot 2 opens targetIndex 1.
+assert.equal(ctx.targetIndexForTopY(0, 4, stride, 0), 0);
+assert.equal(ctx.targetIndexForTopY(46, 4, stride, 0), 0);
+assert.equal(ctx.targetIndexForTopY(68, 4, stride, 0), 0);
+assert.equal(ctx.targetIndexForTopY(69, 4, stride, 0), 1);
+assert.equal(ctx.targetIndexForTopY(115, 4, stride, 0), 2);
+assert.equal(ctx.targetIndexForTopY(161, 4, stride, 0), 3);
+assert.equal(ctx.targetIndexForTopY(240, 4, stride, 0), 3);
+
+// Dragging row 2 up/down: slots 0..1 map directly; slots 2..3 stay at origin; slot 4 opens targetIndex 3.
+assert.equal(ctx.targetIndexForTopY(0, 4, stride, 2), 0);
+assert.equal(ctx.targetIndexForTopY(68, 4, stride, 2), 1);
+assert.equal(ctx.targetIndexForTopY(69, 4, stride, 2), 2);
+assert.equal(ctx.targetIndexForTopY(138, 4, stride, 2), 2);
+assert.equal(ctx.targetIndexForTopY(161, 4, stride, 2), 3);
+
+// Moving row 0 down to target 2 keeps origin slot 0 empty: rows 1 and 2 stay put, row 3 shifts +stride.
+assert.equal(ctx.rowShiftY(0, 0, 2, stride), 0);
+assert.equal(ctx.rowShiftY(1, 0, 2, stride), 0);
+assert.equal(ctx.rowShiftY(2, 0, 2, stride), 0);
+assert.equal(ctx.rowShiftY(3, 0, 2, stride), stride);
+
+// Moving row 2 up to target 0 keeps origin slot 2 empty: row 0 shifts +stride, row 1 skips slot 2 (+2*stride), row 3 shifts +stride.
 assert.equal(ctx.rowShiftY(0, 2, 0, stride), stride);
-assert.equal(ctx.rowShiftY(1, 2, 0, stride), stride);
+assert.equal(ctx.rowShiftY(1, 2, 0, stride), 2 * stride);
 assert.equal(ctx.rowShiftY(2, 2, 0, stride), 0);
-assert.equal(ctx.rowShiftY(3, 2, 0, stride), 0);
+assert.equal(ctx.rowShiftY(3, 2, 0, stride), stride);
+
+// Moving row 2 up to target 1: row 0 stays put, row 1 skips origin slot 2 (+2*stride), row 3 shifts +stride.
+assert.equal(ctx.rowShiftY(0, 2, 1, stride), 0);
+assert.equal(ctx.rowShiftY(1, 2, 1, stride), 2 * stride);
+assert.equal(ctx.rowShiftY(2, 2, 1, stride), 0);
+assert.equal(ctx.rowShiftY(3, 2, 1, stride), stride);
 
 // Same origin and target never shifts any row.
 for (let i = 0; i < 4; ++i) assert.equal(ctx.rowShiftY(i, 1, 1, stride), 0);
+
+// Exhaustive invariant across count 2..5: no sibling ever occupies originSlot or targetVisualSlot,
+// sibling visual order stays strictly increasing, and all visual slots are partitioned cleanly.
+for (let count = 2; count <= 5; ++count) {
+    for (let from = 0; from < count; ++from) {
+        for (let target = 0; target < count; ++target) {
+            const targetSlot = ctx.targetVisualSlot(from, target);
+            const occupied = [];
+            for (let i = 0; i < count; ++i) {
+                if (i === from) continue;
+                const shift = ctx.rowShiftY(i, from, target, stride);
+                assert.equal(shift % stride, 0);
+                const visualSlot = i + shift / stride;
+                assert.notEqual(visualSlot, from, `Sibling ${i} filled origin ${from} (target=${target})`);
+                if (target !== from) {
+                    assert.notEqual(visualSlot, targetSlot, `Sibling ${i} filled targetSlot ${targetSlot}`);
+                    assert.ok(visualSlot >= 0 && visualSlot <= count);
+                } else {
+                    assert.ok(visualSlot >= 0 && visualSlot < count);
+                }
+                if (occupied.length > 0) {
+                    assert.ok(visualSlot > occupied[occupied.length - 1], 'Sibling visual order must remain increasing');
+                }
+                occupied.push(visualSlot);
+            }
+            const expectedCount = target === from ? count : count + 1;
+            const emptySlots = new Set(target === from ? [from] : [from, targetSlot]);
+            assert.equal(occupied.length + emptySlots.size, expectedCount);
+        }
+    }
+}
 
 // Static wiring checks on StudioPageList.qml, StudioPreferences.qml and DashboardStore.qml.
 const qml = read('studio/StudioPageList.qml');
 for (const token of [
     'import "PageReorder.js" as PageReorder',
+    'PageReorder.targetVisualSlot(',
+    'readonly property int dragTargetVisualSlot:',
+    'footer: Item {',
     'objectName: "pageActionBar"',
     'objectName: "newPageButton"',
     'objectName: "duplicatePageButton"',
