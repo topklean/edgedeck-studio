@@ -17,7 +17,46 @@ StudioSection {
     readonly property var editorColors: StudioPalette.forItem(propertiesPanel)
     required property var win
     property bool inspectorOnLeft: false
+    property bool localAutoCollapse: false
     signal toggleSideRequested()
+    readonly property QtObject inspectorFoldController: QtObject {
+        id: foldController
+        readonly property bool autoCollapse: (win && typeof win.inspectorAutoCollapse === "boolean") ? win.inspectorAutoCollapse : propertiesPanel.localAutoCollapse
+        signal expandAllRequested()
+        signal collapseAllRequested()
+        signal sectionOpened(var source)
+        signal singleOpenEnforced(var token)
+        function setAutoCollapse(enabled) {
+            if (win && typeof win.inspectorAutoCollapse === "boolean") win.inspectorAutoCollapse = enabled
+            else propertiesPanel.localAutoCollapse = enabled
+        }
+        function notifyOpened(fold) {
+            if (autoCollapse && fold) sectionOpened(fold)
+        }
+        function expandAll() {
+            if (autoCollapse) setAutoCollapse(false)
+            expandAllRequested()
+        }
+        function collapseAll() {
+            collapseAllRequested()
+        }
+        function toggleAutoCollapse() {
+            const next = !autoCollapse
+            setAutoCollapse(next)
+            if (next) singleOpenEnforced({ kept: false })
+        }
+    }
+    Connections {
+        target: win ? win.store : null
+        function onSelectedWidgetChanged() {
+            if (foldController.autoCollapse)
+                Qt.callLater(function() { foldController.singleOpenEnforced({ kept: false }) })
+        }
+    }
+    Component.onCompleted: {
+        if (foldController.autoCollapse)
+            Qt.callLater(function() { foldController.singleOpenEnforced({ kept: false }) })
+    }
     readonly property bool multiSelected: win.selectedCount > 1
     readonly property bool singleSelected: win.selectedCount === 1 && !!win.selected
     readonly property var selectedRows: {
@@ -91,6 +130,77 @@ StudioSection {
         for (const w of selectedRows) {
             const c = obsContractFor(w.kind)
             if (c) win.store.setPluginSetting(w.wid, c, key, value)
+        }
+    }
+    component InspectorActionButton: Button {
+        id: actionBtn
+        required property string iconFile
+        required property string tip
+        property bool active: false
+        property string badgeText: ""
+        readonly property color glyphColor: !enabled
+            ? propertiesPanel.editorColors.disabled
+            : active ? propertiesPanel.editorColors.accentText
+            : hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.text
+
+        Layout.fillWidth: true
+        implicitWidth: 30
+        implicitHeight: 30
+        padding: 0
+        hoverEnabled: true
+        Accessible.name: tip
+        background: StudioControlBackground {
+            owner: actionBtn
+            ink: propertiesPanel.editorColors
+            selected: actionBtn.active
+        }
+        contentItem: Item {
+            Row {
+                anchors.centerIn: parent
+                spacing: 3
+                Image {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 15
+                    height: 15
+                    source: Qt.resolvedUrl("icons/actions/" + actionBtn.iconFile)
+                    sourceSize: Qt.size(30, 30)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: actionBtn.visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: actionBtn.glyphColor
+                        autoPaddingEnabled: false
+                    }
+                }
+                Text {
+                    visible: actionBtn.badgeText.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: actionBtn.badgeText
+                    color: actionBtn.glyphColor
+                    font.pixelSize: 11
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+        ToolTip {
+            id: actionTip
+            visible: actionBtn.hovered && actionBtn.tip.length > 0
+            delay: 300
+            text: actionBtn.tip
+            background: Rectangle {
+                color: propertiesPanel.editorColors.panel
+                border.width: 1
+                border.color: propertiesPanel.editorColors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: actionTip.text
+                color: propertiesPanel.editorColors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
         }
     }
     component TextAlignButton: Button {
@@ -214,24 +324,54 @@ StudioSection {
             }
         }
         RowLayout {
+            id: inspectorActionBar
+            objectName: "inspectorActionBar"
             Layout.fillWidth: true
-            spacing: 6
-            StudioButton {
+            spacing: 4
+            InspectorActionButton {
                 objectName: "copyWidgetButton"
-                Layout.fillWidth: true
-                text: propertiesPanel.multiSelected ? "Copier (" + win.selectedCount + ")" : "Copier"
+                iconFile: "copy.svg"
+                badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
+                tip: propertiesPanel.multiSelected ? "Copier " + win.selectedCount + " widgets (Ctrl+C)" : "Copier le widget (Ctrl+C)"
                 enabled: win.selectedCount > 0 && win.store.ready
-                Accessible.name: "Copier la sélection (Ctrl+C)"
                 onClicked: win.copySelectedWidget()
             }
-            StudioButton {
+            InspectorActionButton {
                 objectName: "pasteWidgetButton"
-                Layout.fillWidth: true
-                text: "Coller"
-                highlighted: win.store.hasClipboardWidget
+                iconFile: "paste.svg"
+                active: win.store.hasClipboardWidget
+                tip: win.store.hasClipboardWidget ? "Coller « " + win.store.clipboardLabel + " » (Ctrl+V)" : "Coller (Ctrl+V)"
                 enabled: win.store.hasClipboardWidget && win.store.ready
-                Accessible.name: "Coller la sélection sur la page courante (Ctrl+V)"
                 onClicked: win.pasteWidget()
+            }
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 18
+                Layout.leftMargin: 2
+                Layout.rightMargin: 2
+                color: propertiesPanel.editorColors.border
+            }
+            InspectorActionButton {
+                objectName: "expandAllFoldsButton"
+                iconFile: "expand-all.svg"
+                tip: "Tout déplier"
+                enabled: win.selectedCount > 0
+                onClicked: foldController.expandAll()
+            }
+            InspectorActionButton {
+                objectName: "collapseAllFoldsButton"
+                iconFile: "collapse-all.svg"
+                tip: "Tout replier"
+                enabled: win.selectedCount > 0
+                onClicked: foldController.collapseAll()
+            }
+            InspectorActionButton {
+                objectName: "autoCollapseFoldsButton"
+                iconFile: "accordion.svg"
+                active: foldController.autoCollapse
+                tip: foldController.autoCollapse ? "Repli automatique activé (une section à la fois)" : "Repli automatique (une section à la fois)"
+                enabled: win.selectedCount > 0
+                onClicked: foldController.toggleAutoCollapse()
             }
         }
         StudioSmallText {

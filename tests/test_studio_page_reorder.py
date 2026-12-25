@@ -252,6 +252,9 @@ class StudioPageReorderTest(unittest.TestCase):
 
     def test_inspector_fold_option_b_pill_and_vertical_guide(self):
         fold = (ROOT / 'studio/StudioFold.qml').read_text(encoding='utf-8')
+        props = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
+        prefs = (ROOT / 'studio/StudioPreferences.qml').read_text(encoding='utf-8')
+        win = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
         for token in (
             'objectName: "foldHeaderButton"',
             'objectName: "foldAccentBar"',
@@ -264,12 +267,46 @@ class StudioPageReorderTest(unittest.TestCase):
             'rotation: section.expanded ? 90 : 0',
             'Layout.preferredWidth: 14',
             'Layout.preferredHeight: 14',
+            'inspectorFoldController',
+            'onExpandAllRequested()',
+            'onCollapseAllRequested()',
+            'onSectionOpened(source)',
+            'onSingleOpenEnforced(token)',
         ):
             self.assertIn(token, fold)
         self.assertNotIn('implicitWidth: 14', fold)
         self.assertNotIn('implicitHeight: 14', fold)
         self.assertNotIn('StudioPalette.colors', fold)
         self.assertNotIn('store.theme', fold)
+
+        for token in (
+            'objectName: "inspectorActionBar"',
+            'component InspectorActionButton:',
+            'objectName: "copyWidgetButton"',
+            'iconFile: "copy.svg"',
+            'objectName: "pasteWidgetButton"',
+            'iconFile: "paste.svg"',
+            'objectName: "expandAllFoldsButton"',
+            'iconFile: "expand-all.svg"',
+            'tip: "Tout déplier"',
+            'objectName: "collapseAllFoldsButton"',
+            'iconFile: "collapse-all.svg"',
+            'tip: "Tout replier"',
+            'objectName: "autoCollapseFoldsButton"',
+            'iconFile: "accordion.svg"',
+            'Repli automatique',
+            'readonly property QtObject inspectorFoldController:',
+        ):
+            self.assertIn(token, props)
+
+        for icon in ('copy', 'paste', 'expand-all', 'collapse-all', 'accordion'):
+            svg = ROOT / 'studio/icons/actions' / f'{icon}.svg'
+            self.assertTrue(svg.is_file(), svg)
+            self.assertIn('<svg', svg.read_text(encoding='utf-8'))
+
+        self.assertIn('property alias inspectorAutoCollapse: settings.inspectorAutoCollapse', prefs)
+        self.assertIn('property bool inspectorAutoCollapse: false', prefs)
+        self.assertIn('property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse', win)
 
 
 if __name__ == '__main__':

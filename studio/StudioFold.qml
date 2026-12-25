@@ -9,6 +9,29 @@ ColumnLayout {
     property string title: ""
     property bool expanded: true
     default property alias fields: body.data
+    property var foldController: null
+    function _findFoldController(item) {
+        for (let p = item ? item.parent : null; p; p = p.parent)
+            if (p.inspectorFoldController) return p.inspectorFoldController
+        return null
+    }
+    Component.onCompleted: foldController = _findFoldController(section)
+    onParentChanged: foldController = _findFoldController(section)
+    Connections {
+        target: section.foldController
+        enabled: !!section.foldController
+        function onExpandAllRequested() { if (section.visible) section.expanded = true }
+        function onCollapseAllRequested() { if (section.visible) section.expanded = false }
+        function onSectionOpened(source) {
+            if (section.visible && source !== section) section.expanded = false
+        }
+        function onSingleOpenEnforced(token) {
+            if (section.visible && section.expanded) {
+                if (!token.kept) token.kept = true
+                else section.expanded = false
+            }
+        }
+    }
     Layout.fillWidth: true
     Layout.topMargin: 2
     spacing: 6
@@ -25,7 +48,12 @@ ColumnLayout {
         hoverEnabled: true
         text: section.title
         Accessible.name: section.title + (section.expanded ? " — replier" : " — déplier")
-        onClicked: section.expanded = !section.expanded
+        onClicked: {
+            const opening = !section.expanded
+            section.expanded = opening
+            if (opening && section.foldController)
+                section.foldController.notifyOpened(section)
+        }
 
         contentItem: RowLayout {
             spacing: 6

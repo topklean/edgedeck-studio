@@ -11,6 +11,7 @@ QtObject {
     property alias zoomWheelModifier: settings.zoomWheelModifier
     property alias hoverActionsDelayMs: settings.hoverActionsDelayMs
     property alias inspectorOnLeft: settings.inspectorOnLeft
+    property alias inspectorAutoCollapse: settings.inspectorAutoCollapse
     property alias pageListCollapsed: settings.pageListCollapsed
     property alias canvasGridSize: settings.canvasGridSize
     property alias canvasSnapToGrid: settings.canvasSnapToGrid
@@ -33,6 +34,7 @@ QtObject {
         property string zoomWheelModifier: "ctrl"
         property int hoverActionsDelayMs: 2000
         property bool inspectorOnLeft: false
+        property bool inspectorAutoCollapse: false
         property bool pageListCollapsed: false
         property string canvasGridSize: "half"
         property bool canvasSnapToGrid: true
