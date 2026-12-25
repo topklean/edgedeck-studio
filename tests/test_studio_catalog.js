@@ -1,0 +1,169 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const read = p => fs.readFileSync(path.join(root, p), 'utf8');
+function loadJs(p) {
+    const ctx = vm.createContext({});
+    vm.runInContext(read(p).replace(/^\.pragma library\s*/m, ''), ctx);
+    return ctx;
+}
+
+const LayoutCatalog = loadJs('core/LayoutCatalog.js');
+const StudioCatalog = loadJs('studio/StudioCatalog.js');
+const catalog = LayoutCatalog.catalog;
+
+let count = 0;
+function ok(v, msg) { assert.ok(v, msg); count++; }
+function eq(a, b, msg) { assert.equal(JSON.stringify(a), JSON.stringify(b), msg); count++; }
+
+// 1. Rail entries cover 100% of catalog items without loss or duplication.
+const rail = StudioCatalog.buildRailEntries(catalog, '');
+eq(rail.all.count, catalog.length, 'all count matches catalog length');
+eq(rail.all.matchCount, catalog.length, 'all matchCount with empty search');
+eq(rail.creationCount + rail.monitoringCount, catalog.length, 'creation + monitoring = total');
+ok(rail.creation.length === 6, '6 creation groups');
+ok(rail.monitoring.length === 8, '8 monitoring groups (Synthèse + 7 hardware/system)');
+eq(rail.creation.map(r => r.id), ['Twitch', 'Streaming', 'OBS', 'Audio', 'Multimédia', 'Utilitaires'], 'creation order');
+eq(rail.monitoring.map(r => r.id), ['summary', 'CPU', 'RAM', 'GPU', 'Stockage', 'Réseau', 'Matériel', 'Linux'], 'monitoring order');
+
+const summaryRow = rail.monitoring.find(r => r.id === 'summary');
+eq(summaryRow.count, 4, 'Synthèse merges Système (1) + Monitoring (3)');
+
+// Every icon referenced by the rail exists on disk.
+for (const entry of rail.flat) {
+    ok(entry.icon && entry.icon.length > 0, 'rail icon path: ' + entry.id);
+    ok(fs.existsSync(path.join(root, 'studio', entry.icon)), 'rail icon file exists: ' + entry.icon);
+}
+
+// 2. All sections in "Tout" preserve creation-first order and include every widget once.
+const allSections = StudioCatalog.buildSections(catalog, '', '');
+eq(allSections[0].id, 'Twitch', 'creation widgets appear before monitoring');
+const seenKinds = [];
+for (const sec of allSections) {
+    for (const item of sec.items) seenKinds.push(item.kind);
+}
+eq(seenKinds.length, catalog.length, 'no widget missing or duplicated in sections');
+eq(new Set(seenKinds).size, catalog.length, 'unique widget kinds');
+
+// 3. Single category selection and merged "summary" ordering.
+const summarySections = StudioCatalog.buildSections(catalog, 'summary', '');
+eq(summarySections.length, 1, 'summary yields 1 section');
+eq(summarySections[0].items.length, 4, 'summary has 4 widgets');
+eq(summarySections[0].items[0].kind, 'system', 'Monitoring complet appears first in Synthèse');
+
+const obsSections = StudioCatalog.buildSections(catalog, 'OBS', '');
+eq(obsSections.length, 1, 'OBS yields 1 section');
+eq(obsSections[0].items.length, 8, 'OBS has 8 widgets');
+
+// 4. Accent-insensitive and multi-term search (name, group, style, unit).
+const tempRail = StudioCatalog.buildRailEntries(catalog, 'temperature');
+ok(tempRail.all.matchCount >= 7, 'accent-insensitive search for temperature');
+const cpuGauge = StudioCatalog.buildSections(catalog, '', 'jauge cpu');
+eq(cpuGauge.length, 1, 'jauge cpu matches 1 section');
+eq(cpuGauge[0].items.map(i => i.kind), ['temp'], 'jauge cpu finds Température CPU');
+const obsFilter = StudioCatalog.buildSections(catalog, '', 'obs filtre');
+eq(obsFilter.length, 1, 'obs filtre matches OBS');
+eq(obsFilter[0].items.length, 3, 'obs filtre matches 3 filter widgets');
+
+// 5. Unknown future group is preserved automatically in creation block.
+const extended = catalog.concat([{ kind: 'future_widget', name: 'Widget Futur', group: 'Cloud', w: 12, h: 6, mw: 6, mh: 4 }]);
+const extRail = StudioCatalog.buildRailEntries(extended, '');
+ok(extRail.creation.some(r => r.id === 'Cloud' && r.count === 1), 'future group preserved');
+
+// 6. Widget metadata descriptions (subtitles, badges, brand icons, tooltips).
+const tempSpec = catalog.find(c => c.kind === 'temp');
+const tempDescFiltered = StudioCatalog.describeWidget(tempSpec, true);
+const tempDescAll = StudioCatalog.describeWidget(tempSpec, false);
+eq(tempDescFiltered.subtitle, 'Jauge · °C', 'filtered subtitle uses style + unit');
+eq(tempDescAll.subtitle, 'CPU · Jauge', 'global subtitle uses group + style');
+eq(tempDescFiltered.tagText, '14×8', 'size tag');
+
+const groupFrameDesc = StudioCatalog.describeWidget(catalog.find(c => c.kind === 'group_frame'), true);
+eq(groupFrameDesc.tagText, 'Fond', 'backdrop tag');
+eq(groupFrameDesc.isBackdrop, true, 'isBackdrop flag');
+
+const twitchFullDesc = StudioCatalog.describeWidget(catalog.find(c => c.kind === 'favorites'), true);
+eq(twitchFullDesc.tagText, 'Plein', 'full-page tag');
+eq(twitchFullDesc.isFullPage, true, 'isFullPage flag');
+eq(twitchFullDesc.isSingle, true, 'isSingle flag');
+eq(twitchFullDesc.isBrand, true, 'brand icon detected');
+eq(twitchFullDesc.iconPath, 'icons/brands/twitch.svg', 'twitch brand icon');
+
+for (const spec of catalog) {
+    const d = StudioCatalog.describeWidget(spec, false);
+    ok(d.iconPath && fs.existsSync(path.join(root, 'studio', d.iconPath)), 'widget icon exists: ' + spec.kind);
+    ok(d.tooltip.includes(spec.name), 'tooltip contains name: ' + spec.kind);
+}
+
+// 7. Ratio clamping for vertical SplitView (Option C).
+eq(StudioCatalog.clampCanvasRatio(undefined), 0.43, 'default ratio');
+eq(StudioCatalog.clampCanvasRatio(0.05), 0.22, 'min ratio clamp');
+eq(StudioCatalog.clampCanvasRatio(0.95), 0.75, 'max ratio clamp');
+eq(StudioCatalog.clampCanvasRatio(0.55), 0.55, 'valid ratio preserved');
+
+// 8. Static QML wiring for Option A + Option C and persisted preferences.
+const canvasQml = read('studio/StudioCanvasCatalog.qml');
+const prefsQml = read('studio/StudioPreferences.qml');
+const winQml = read('studio/StudioWindow.qml');
+
+for (const token of [
+    'import "StudioCatalog.js" as CatalogLogic',
+    'objectName: "canvasCatalogSplit"',
+    'objectName: "canvasCatalogSplitHandle"',
+    'objectName: "canvasPreviewSlot"',
+    'width: innerW + 16',
+    'height: innerH + 16',
+    'objectName: "studioCatalogPane"',
+    'objectName: "catalogCollapseButton"',
+    'objectName: "catalogCategoryFilter"',
+    'objectName: "catalogRailCollapseButton"',
+    'objectName: "catalogRailExpandButton"',
+    'objectName: "catalogSearchField"',
+    'objectName: "catalogViewCardsButton"',
+    'objectName: "catalogViewCompactButton"',
+    'active: win.pagesTab && block.visible && block.graphical && win.visible'
+]) ok(canvasQml.includes(token), 'StudioCanvasCatalog wiring: ' + token);
+
+ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(canvasQml), 'no invalid grouped anchors separator');
+ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(canvasQml), 'font.pixelSize must be integer for Qt 6 QML');
+
+// 9. Thin styled scrollbars with dedicated non-overlapping gutters across all editor columns.
+const pagesListQml = read('studio/StudioPageList.qml');
+const propsQml = read('studio/StudioWidgetProperties.qml');
+const pagesQml = read('studio/StudioPages.qml');
+const drawerQml = read('studio/DrawerSettings.qml');
+const devicesQml = read('plugins/devices/DevicesView.qml');
+
+for (const [label, src, tokens] of [
+    ['StudioPageList', pagesListQml, ['objectName: "pageListScrollBar"', 'id: pagesScrollHideTimer', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 9', 'readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)']],
+    ['StudioCanvasCatalog', canvasQml, ['objectName: "catalogRailScrollBar"', 'id: railScrollHideTimer', 'parent: railScroll', 'height: railScroll.availableHeight', 'objectName: "catalogWidgetScrollBar"', 'id: catalogScrollHideTimer', 'parent: catalogScroll', 'height: catalogScroll.availableHeight', 'readonly property int railScrollBarWidth: 4', 'readonly property int railScrollGutter: 8', 'readonly property int catalogScrollBarWidth: 5', 'readonly property int catalogScrollGutter: 10']],
+    ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'id: multiScrollHideTimer', 'parent: multiProps', 'height: multiProps.availableHeight', 'objectName: "inspectorScrollBar"', 'id: propsScrollHideTimer', 'parent: props', 'height: props.availableHeight', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
+    ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']],
+    ['DrawerSettings', drawerQml, ['objectName: "drawerContentScrollBar"', 'id: drawerContentHideTimer', 'parent: contentScroll', 'height: contentScroll.availableHeight', 'objectName: "drawerAppearanceScrollBar"', 'id: drawerAppearanceHideTimer', 'parent: appearanceScroll', 'height: appearanceScroll.availableHeight', 'Math.max(0, contentScroll.availableWidth - panel.scrollGutter)']],
+    ['DevicesView', devicesQml, ['objectName: "devicesScrollBar"', 'id: devicesScrollHideTimer', 'implicitWidth: 5', 'Math.max(0, viewport.width - 30)']]
+]) {
+    for (const token of tokens) ok(src.includes(token), label + ' scrollbar gutter: ' + token);
+    ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(src), label + ' integer font.pixelSize');
+    ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(src), label + ' valid grouped anchors');
+}
+
+// 10. Header icon button for minimize-to-tray and zoom factor in status bar.
+const headerQml = read('studio/StudioHeader.qml');
+ok(headerQml.includes('objectName: "hideToTrayButton"'), 'header hide-to-tray icon button');
+ok(headerQml.includes('icons/actions/minimize-tray.svg'), 'header references minimize-tray icon');
+ok(fs.existsSync(path.join(root, 'studio/icons/actions/minimize-tray.svg')), 'minimize-tray.svg exists');
+ok(!headerQml.includes('Masquer dans la tray'), 'old text tray button removed');
+ok(!headerQml.includes('Zoom : '), 'zoom label moved out of header');
+ok(winQml.includes('objectName: "statusZoomState"'), 'zoom label moved to status bar');
+ok(winQml.includes('"Zoom " + win.zoomPercent + " %"'), 'status bar shows current zoom percent');
+
+for (const pref of ['catalogCollapsed', 'catalogRailCollapsed', 'catalogCompactMode', 'catalogCanvasRatio']) {
+    ok(prefsQml.includes('property alias ' + pref + ': settings.' + pref), 'StudioPreferences alias: ' + pref);
+    ok(winQml.includes('property alias ' + pref + ': studioPrefs.' + pref), 'StudioWindow alias: ' + pref);
+}
+
+console.log(`${count} assertions Studio catalog (Option A rail + Option C vertical split, metadata, search, persistence) PASS`);

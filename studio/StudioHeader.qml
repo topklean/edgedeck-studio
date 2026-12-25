@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Effects
 import QtQuick.Templates as T
 import QtQuick.Layouts
 import "../design/Tokens.js" as Tokens
@@ -156,8 +157,60 @@ Rectangle {
         anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
         width: implicitWidth
         height: implicitHeight
-        spacing: 12
-        Text { text:"Zoom : "+win.zoomPercent+" %"; color:colors.muted; font.pixelSize:13 }
-        StudioButton { text:"Masquer dans la tray"; onClicked:win.hideRequested() }
+        spacing: 8
+        Button {
+            id: hideTrayBtn
+            objectName: "hideToTrayButton"
+            width: 30
+            height: 30
+            implicitWidth: 30
+            implicitHeight: 30
+            padding: 0
+            hoverEnabled: true
+            Accessible.name: "Masquer dans le tray"
+            onClicked: win.hideRequested()
+            background: StudioControlBackground {
+                owner: hideTrayBtn
+                ink: studioHeader.colors
+                flat: true
+            }
+            contentItem: Item {
+                Image {
+                    anchors.centerIn: parent
+                    width: 16
+                    height: 16
+                    source: Qt.resolvedUrl("icons/actions/minimize-tray.svg")
+                    sourceSize: Qt.size(32, 32)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: true
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: (hideTrayBtn.hovered || hideTrayBtn.down)
+                            ? studioHeader.colors.accent
+                            : studioHeader.colors.text
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+            ToolTip {
+                id: hideTrayTip
+                visible: hideTrayBtn.hovered
+                delay: 300
+                text: "Masquer dans le tray"
+                background: Rectangle {
+                    color: studioHeader.colors.panel
+                    border.width: 1
+                    border.color: studioHeader.colors.border
+                    radius: 5
+                }
+                contentItem: Text {
+                    text: hideTrayTip.text
+                    color: studioHeader.colors.text
+                    font.pixelSize: 11
+                    textFormat: Text.PlainText
+                }
+            }
+        }
     }
 }

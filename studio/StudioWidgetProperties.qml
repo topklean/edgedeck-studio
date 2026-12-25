@@ -267,7 +267,9 @@ StudioSection {
         }
     }
     theme: propertiesPanel.editorColors
-    Layout.preferredWidth:310; Layout.fillHeight:true
+    readonly property int scrollBarWidth: 5
+    readonly property int scrollGutter: 10
+    Layout.preferredWidth:332; Layout.fillHeight:true
     ColumnLayout {
         anchors.fill:parent; anchors.margins:10; spacing:7
         RowLayout {
@@ -410,8 +412,53 @@ StudioSection {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 0; Layout.preferredHeight: 200
             visible: propertiesPanel.multiSelected
             clip: true; contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: ScrollBar {
+                id: multiPropsScrollBar
+                objectName: "multiInspectorScrollBar"
+                readonly property bool canScroll: size > 0 && size < 0.999
+                property bool scrollingRecent: false
+                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                parent: multiProps
+                x: multiProps.width - width
+                y: multiProps.topPadding
+                height: multiProps.availableHeight
+                z: 5
+                width: propertiesPanel.scrollBarWidth
+                implicitWidth: propertiesPanel.scrollBarWidth
+                padding: 0
+                topPadding: 2
+                bottomPadding: 2
+                policy: ScrollBar.AsNeeded
+                visible: canScroll
+                hoverEnabled: true
+                minimumSize: 0.14
+                onCanScrollChanged: if (!canScroll) { multiScrollHideTimer.stop(); scrollingRecent = false }
+                onPositionChanged: if (canScroll) { scrollingRecent = true; multiScrollHideTimer.restart() }
+                onActiveChanged: if (active && canScroll) { scrollingRecent = true; multiScrollHideTimer.restart() }
+                Timer {
+                    id: multiScrollHideTimer
+                    interval: 450
+                    repeat: false
+                    onTriggered: multiPropsScrollBar.scrollingRecent = false
+                }
+                contentItem: Rectangle {
+                    implicitWidth: propertiesPanel.scrollBarWidth
+                    implicitHeight: 24
+                    radius: 2.5
+                    color: multiPropsScrollBar.pressed ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.muted
+                    opacity: !multiPropsScrollBar.shown ? 0.0 : multiPropsScrollBar.pressed ? 0.68 : multiPropsScrollBar.hovered ? 0.50 : 0.30
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: multiPropsScrollBar.shown ? 110 : 240
+                            easing.type: multiPropsScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                        }
+                    }
+                }
+                background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
+            }
             ColumnLayout {
-                width: multiProps.availableWidth
+                width: Math.max(0, multiProps.availableWidth - propertiesPanel.scrollGutter)
                 spacing: 8
                 StudioHeading { theme: propertiesPanel.editorColors; text: win.selectedCount + " widgets sélectionnés" }
                 StudioSmallText {
@@ -515,8 +562,53 @@ StudioSection {
         }
         ScrollView {
             id:props; Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:0; Layout.preferredHeight:200; visible:propertiesPanel.singleSelected; clip:true; contentWidth:availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: ScrollBar {
+                id: propsScrollBar
+                objectName: "inspectorScrollBar"
+                readonly property bool canScroll: size > 0 && size < 0.999
+                property bool scrollingRecent: false
+                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                parent: props
+                x: props.width - width
+                y: props.topPadding
+                height: props.availableHeight
+                z: 5
+                width: propertiesPanel.scrollBarWidth
+                implicitWidth: propertiesPanel.scrollBarWidth
+                padding: 0
+                topPadding: 2
+                bottomPadding: 2
+                policy: ScrollBar.AsNeeded
+                visible: canScroll
+                hoverEnabled: true
+                minimumSize: 0.14
+                onCanScrollChanged: if (!canScroll) { propsScrollHideTimer.stop(); scrollingRecent = false }
+                onPositionChanged: if (canScroll) { scrollingRecent = true; propsScrollHideTimer.restart() }
+                onActiveChanged: if (active && canScroll) { scrollingRecent = true; propsScrollHideTimer.restart() }
+                Timer {
+                    id: propsScrollHideTimer
+                    interval: 450
+                    repeat: false
+                    onTriggered: propsScrollBar.scrollingRecent = false
+                }
+                contentItem: Rectangle {
+                    implicitWidth: propertiesPanel.scrollBarWidth
+                    implicitHeight: 24
+                    radius: 2.5
+                    color: propsScrollBar.pressed ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.muted
+                    opacity: !propsScrollBar.shown ? 0.0 : propsScrollBar.pressed ? 0.68 : propsScrollBar.hovered ? 0.50 : 0.30
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: propsScrollBar.shown ? 110 : 240
+                            easing.type: propsScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                        }
+                    }
+                }
+                background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
+            }
             ColumnLayout {
-                width:props.availableWidth; spacing:7
+                width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:7
                 StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }
                 StudioFold {
                     title:"Général"; expanded:true

@@ -221,7 +221,7 @@ StudioSection {
         }
     }
 
-    Layout.preferredWidth:210; Layout.fillHeight:true
+    Layout.preferredWidth:224; Layout.fillHeight:true
 
     // Hover highlight overlay across the entire collapsed rail.
     Rectangle {
@@ -492,6 +492,9 @@ StudioSection {
             readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
             readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
             readonly property bool listScrollable: pageList.contentHeight > pageList.height + 1
+            readonly property int scrollBarWidth: 5
+            readonly property int scrollGutter: 9
+            readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)
             readonly property real originSlotY: (dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) * listPanel.rowStride - pageList.contentY
             readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * listPanel.rowStride - pageList.contentY) : 0
 
@@ -650,7 +653,7 @@ StudioSection {
                 id: originSlotShadow
                 objectName: "pageOriginShadow"
                 z: 0
-                width: pageList.width
+                width: pageListContainer.rowWidth
                 height: listPanel.rowHeight
                 y: pageListContainer.originSlotY
                 radius: 6
@@ -677,7 +680,7 @@ StudioSection {
                 id: targetSlotShadow
                 objectName: "pageTargetShadow"
                 z: 1
-                width: pageList.width
+                width: pageListContainer.rowWidth
                 height: listPanel.rowHeight
                 y: pageListContainer.targetSlotY
                 radius: 6
@@ -750,7 +753,7 @@ StudioSection {
                         : 0
                     property bool hoverActionsShown: false
 
-                    width: pageList.width
+                    width: pageListContainer.rowWidth
                     height: listPanel.rowHeight
                     ListView.delayRemove: ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragPid === pid) || isEditing
 
@@ -1074,7 +1077,48 @@ StudioSection {
                     }
                 }
                 ScrollBar.vertical: ScrollBar {
+                    id: pagesScrollBar
+                    objectName: "pageListScrollBar"
+                    readonly property bool canScroll: pageListContainer.listScrollable && size > 0 && size < 0.999
+                    property bool scrollingRecent: false
+                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
                     policy: pageListContainer.listScrollable ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                    visible: canScroll
+                    hoverEnabled: true
+                    z: 5
+                    width: pageListContainer.scrollBarWidth
+                    implicitWidth: pageListContainer.scrollBarWidth
+                    padding: 0
+                    topPadding: 2
+                    bottomPadding: 2
+                    minimumSize: 0.14
+                    onCanScrollChanged: if (!canScroll) { pagesScrollHideTimer.stop(); scrollingRecent = false }
+                    onPositionChanged: if (canScroll) { scrollingRecent = true; pagesScrollHideTimer.restart() }
+                    onActiveChanged: if (active && canScroll) { scrollingRecent = true; pagesScrollHideTimer.restart() }
+                    Timer {
+                        id: pagesScrollHideTimer
+                        interval: 450
+                        repeat: false
+                        onTriggered: pagesScrollBar.scrollingRecent = false
+                    }
+                    contentItem: Rectangle {
+                        implicitWidth: pageListContainer.scrollBarWidth
+                        implicitHeight: 24
+                        radius: 2.5
+                        color: pagesScrollBar.pressed ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                        opacity: !pagesScrollBar.shown ? 0.0 : pagesScrollBar.pressed ? 0.68 : pagesScrollBar.hovered ? 0.50 : 0.30
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: pagesScrollBar.shown ? 110 : 240
+                                easing.type: pagesScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                            }
+                        }
+                    }
+                    background: Rectangle {
+                        implicitWidth: pageListContainer.scrollBarWidth
+                        radius: 2.5
+                        color: "transparent"
+                    }
                 }
             }
 
@@ -1084,7 +1128,7 @@ StudioSection {
                 objectName: "pageDragGhost"
                 z: 20
                 visible: pageListContainer.dragVisualActive
-                width: pageList.width
+                width: pageListContainer.rowWidth
                 height: listPanel.rowHeight
                 transformOrigin: Item.Center
                 radius: 6

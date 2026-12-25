@@ -1024,23 +1024,23 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('"obs_source"', studio_catalog)
         self.assertIn('"obs_macro"', studio_catalog)
         self.assertIn('preview:true', studio_catalog)
-        self.assertIn('objectName:"catalogCategoryFilter"', studio_catalog)
-        self.assertIn('popupType: Popup.Item', studio_catalog)
-        self.assertIn('font.pixelSize:15', studio_catalog)
-        self.assertNotIn('font: catOption.font; font.', studio_catalog)
+        self.assertIn('objectName: "catalogCategoryFilter"', studio_catalog)
+        self.assertIn('objectName: "canvasCatalogSplit"', studio_catalog)
+        self.assertIn('objectName: "catalogCollapseButton"', studio_catalog)
+        self.assertIn('import "StudioCatalog.js" as CatalogLogic', studio_catalog)
         self.assertIn('canvasPanel.editorColors.selected', studio_catalog)
         self.assertIn('function brandIcon(kind)', studio_catalog)
         self.assertIn('function categoryIconInfo(group)', studio_catalog)
         self.assertIn('readonly property var categoryEntries:', studio_catalog)
-        self.assertIn('watermarkRelPath', studio_catalog)
+        studio_catalog_js = (ROOT / 'studio/StudioCatalog.js').read_text(encoding='utf-8')
         for brand in ('twitch', 'obs', 'archlinux', 'systemd'):
             svg = ROOT / 'studio/icons/brands' / f'{brand}.svg'
             self.assertTrue(svg.is_file(), svg)
-            self.assertIn(f'icons/brands/{brand}.svg', studio_catalog)
+            self.assertIn(f'icons/brands/{brand}.svg', studio_catalog_js)
         for cat in ('all', 'cpu', 'ram', 'gpu', 'storage', 'network', 'hardware', 'linux', 'monitoring', 'system', 'audio', 'streaming', 'media', 'utilities'):
             svg = ROOT / 'studio/icons/categories' / f'{cat}.svg'
             self.assertTrue(svg.is_file(), svg)
-            self.assertIn(f'icons/categories/{cat}.svg', studio_catalog)
+            self.assertIn(f'icons/categories/{cat}.svg', studio_catalog_js)
 
         combo = (ROOT / 'studio/StudioComboBox.qml').read_text(encoding='utf-8')
         self.assertIn('popupType: Popup.Item', combo)

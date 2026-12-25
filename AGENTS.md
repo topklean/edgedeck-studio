@@ -43,7 +43,7 @@
 
 Vérifier `VERSION`, `git remote get-url origin`, `git status --short`, branche, diffs et tête distante. Commandes de test : `./scripts/test-module.sh <module>`, `./scripts/test.sh`, `python3 scripts/test-qml.py lint|components|smoke` (une sous-commande à la fois), `./scripts/test-release.sh`.
 
-Choisir les modules pertinents (liste complète dans `docs/DEVELOPMENT.md`). Pour la publication Git et les releases, suivre `docs/RELEASE.md`.
+Choisir les modules pertinents (liste complète dans `docs/DEVELOPMENT.md`). Pour la publication Git et les releases, suivre `docs/RELEASE.md`. Lorsqu'une branche est poussée pour essai sur la machine cible (déjà clonée sur `main`), toujours fournir les commandes Git prêtes à copier-coller (`git fetch origin`, bascule/mise à jour de la branche et retour sur `main`).
 
 ## 6. QA : aucune réussite fictive
 
