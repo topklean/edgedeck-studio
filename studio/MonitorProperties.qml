@@ -28,10 +28,21 @@ ColumnLayout {
         if(JSON.stringify(ids)!==JSON.stringify(sourceIds))sourceIds=ids
         if(JSON.stringify(names)!==JSON.stringify(sourceNames))sourceNames=names
     }
+    function syncDeckSimulation() {
+        if (!store || !store.previewMonitorSimulation || !store.clearMonitorSimulationPreview) return
+        if (panel.visible && !panel.summary && panel.simulate && panel.selected)
+            store.previewMonitorSimulation(panel.selected.wid, panel.testValue)
+        else
+            store.clearMonitorSimulationPreview()
+    }
     onChoicesChanged: syncSources()
-    onSelectedChanged: syncSources()
-    Connections { target:panel.store; function onSelectedWidgetChanged(){panel.simulate=false} }
+    onSelectedChanged: { syncSources(); syncDeckSimulation() }
+    onSimulateChanged: syncDeckSimulation()
+    onTestValueChanged: syncDeckSimulation()
+    onVisibleChanged: { if (!visible) panel.simulate = false; syncDeckSimulation() }
+    Connections { target:panel.store; function onSelectedWidgetChanged(){panel.simulate=false; panel.syncDeckSimulation()} }
     Component.onCompleted: syncSources()
+    Component.onDestruction: if (store && store.clearMonitorSimulationPreview) store.clearMonitorSimulationPreview()
     function value(key) { store.revision; return selected ? selected[key] : undefined }
     function set(key,v) { if(selected)store.setOption(selected.wid,key,v) }
     component LabelText: Text { Layout.fillWidth:true; color:panel.editorColors.muted; font.pixelSize:12; wrapMode:Text.Wrap; textFormat:Text.PlainText }
@@ -122,7 +133,7 @@ ColumnLayout {
                 }
             }
         }
-        StudioSwitch { visible:!panel.summary; text:"Simuler une valeur (aperçu seulement)"; checked:panel.simulate; onToggled:panel.simulate=checked }
+        StudioSwitch { visible:!panel.summary; text:"Simuler une valeur (aperçu et Deck)"; checked:panel.simulate; onToggled:panel.simulate=checked }
         RowLayout {
             visible:!panel.summary && panel.simulate; Layout.fillWidth:true
             StudioSlider { Layout.fillWidth:true; from:0; to:100; stepSize:1; value:panel.testValue; onMoved:panel.testValue=Math.round(value) }

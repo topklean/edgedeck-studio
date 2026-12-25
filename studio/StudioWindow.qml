@@ -81,15 +81,19 @@ FloatingWindow {
     onClosed: hideRequested()
     onVisibleChanged: if (!visible && store) {
         store.clearTwitchToolbarPreview()
+        store.clearMonitorSimulationPreview()
         if (deletion) deletion.close()
         if (favoriteManager) favoriteManager.close()
     }
     onPagesTabChanged: if (!pagesTab) {
-        if (store) store.clearTwitchToolbarPreview()
+        if (store) {
+            store.clearTwitchToolbarPreview()
+            store.clearMonitorSimulationPreview()
+        }
         if (deletion) deletion.close()
         if (favoriteManager) favoriteManager.close()
     }
-    Connections { target: win.store; function onSelectedWidgetChanged() { win.store.clearTwitchToolbarPreview() } }
+    Connections { target: win.store; function onSelectedWidgetChanged() { win.store.clearTwitchToolbarPreview(); win.store.clearMonitorSimulationPreview() } }
     readonly property var selected: { store.revision; return store.widget(store.selectedWidget) }
     readonly property var selectedIds: store.selectedWidgets
     readonly property int selectedCount: selectedIds ? selectedIds.length : 0

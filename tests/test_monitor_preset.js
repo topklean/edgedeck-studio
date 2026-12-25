@@ -23,14 +23,23 @@ let map={temp:[rec('CPU max',62)],gpu_temp:[rec('GPU',71)],disk_temp:[rec('drive
 eq(S.temperatureRows(map).map(r=>r.value),[62,71,43,36]);eq(S.temperatureRows({}).map(r=>r.value),[null,null,null,null]);eq(S.temperatureRows({sensor_temp:[rec('k10temp · Tctl',70)]})[3].value,null);eq(S.storageRows(map).map(r=>[r.name,r.value]),[['/',64],['/home',42]]);
 eq(S.networkSample(map),{rx:10.5,tx:1.5,stamp:100});eq(S.networkSample({}),{rx:null,tx:null,stamp:0});eq(S.networkSample({rx:[rec('eth0',3,'eth0')]}),{rx:null,tx:null,stamp:0});
 let hist=S.pushNetwork([],S.networkSample(map),60);eq(hist,[{t:100,rx:10.5,tx:1.5}]);eq(S.pushNetwork(hist,S.networkSample(map),60),hist);eq(S.pushNetwork(hist,{stamp:200,rx:0,tx:null},60),[{t:200,rx:0,tx:null}]);
-// Check the preset and all three renderers are connected, and simulation is only in Studio.
+// Check the preset, semi-circular gauge bounds and ephemeral simulation wiring across Studio and Deck.
 const read=n=>fs.readFileSync(path.join(base,n),'utf8');
 ok(read('studio/StudioPageList.qml').includes('win.store.addMonitoringPreset()'));
 ok(read('core/DashboardStore.qml').includes('L.withMonitoringPreset(snapshot(),uid("page"))'));
+ok(read('core/DashboardStore.qml').includes('property var monitorSimulationPreview: null'));
+ok(read('core/DashboardStore.qml').includes('function previewMonitorSimulation(id, value)'));
+ok(read('core/DashboardStore.qml').includes('function clearMonitorSimulationPreview(id)'));
 ok(read('studio/StudioCanvasCatalog.qml').includes('MonitorWidget {'));ok(read('studio/StudioCanvasCatalog.qml').includes('MonitorSummary {'));
+ok(read('studio/StudioCanvasCatalog.qml').includes('win.store.monitorSimulationPreview'));
 ok(read('widgets/WidgetHost.qml').includes('host.monitorSpec.summary?summaryComp'));
+ok(read('widgets/WidgetHost.qml').includes('property var monitorDemoValue: null'));
+ok(read('widgets/WidgetHost.qml').includes('demoValue:host.monitorDemoValue'));
 ok(read('core/DashboardRequirements.qml').includes('store.isSummary(kind)'));
 ok(read('shell.qml').includes('DashboardRequirements { id: requirements; store: dashboard }'));
+ok(read('shell.qml').includes('monitorDemoValue: dashboard.monitorSimulationPreview'));
 ok(read('studio/MonitorProperties.qml').includes('demoValue:panel.simulate?panel.testValue:null'));
-ok(!read('widgets/WidgetHost.qml').includes('demoValue:'));
+ok(read('studio/MonitorProperties.qml').includes('store.previewMonitorSimulation(panel.selected.wid, panel.testValue)'));
+ok(read('studio/StudioWindow.qml').includes('store.clearMonitorSimulationPreview()'));
+ok(read('widgets/MonitorWidget.qml').includes('Math.min(w/2-pad,h-pad-bottomPad)'));
 console.log(`${n} assertions: preset, migration, géométrie, données réelles et raccordements.`);

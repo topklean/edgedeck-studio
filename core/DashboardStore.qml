@@ -773,6 +773,17 @@ Item {
     function clearTwitchToolbarPreview(id) {
         if(twitchToolbarPreview && (!id || twitchToolbarPreview.wid===id))twitchToolbarPreview=null
     }
+    property var monitorSimulationPreview: null
+    function previewMonitorSimulation(id, value) {
+        const i=widgetIndex(id)
+        if(!ready||i<0||!isMonitor(widgets.get(i).kind))return
+        const num=Number(value)
+        if(!Number.isFinite(num))return
+        monitorSimulationPreview={wid:id,value:Math.max(0,Math.min(100,Math.round(num)))}
+    }
+    function clearMonitorSimulationPreview(id) {
+        if(monitorSimulationPreview && (!id || monitorSimulationPreview.wid===id))monitorSimulationPreview=null
+    }
     // Sole mutation path for both Studio and IPC. Never write a suspended config.
     function setAudioRoute(id,value) {
         let i=widgetIndex(id)

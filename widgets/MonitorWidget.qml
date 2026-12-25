@@ -14,7 +14,7 @@ Rectangle {
     property string customTitle: ""
     property int valueSize: 24
     property var navigation: null
-    // Optional synthetic data is used only by the explicitly labelled Studio demo.
+    // Optional ephemeral synthetic data driven by Studio simulation (never persisted).
     property var demoValue: null
     readonly property bool demo: typeof demoValue === "number" && Number.isFinite(demoValue)
     property var sample: null
@@ -51,7 +51,7 @@ Rectangle {
         if (demo) {
             let now=Date.now()/1000, v=Math.max(0,Math.min(100,demoValue)), seconds=options.monitorHistory||60
             let rows=Array.from({length:5},(_,i)=>({name:"Exemple "+(i+1),value:Math.min(100,Math.round(v*(.72+i*.14)))}))
-            sample={id:"demo",name:"Simulation",value:v,max:100,rows:rows,stamp:now,detail:"Aperçu uniquement"}
+            sample={id:"demo",name:"Simulation",value:v,max:100,rows:rows,stamp:now,detail:"Simulation active"}
             history=Array.from({length:25},(_,i)=>({t:now-seconds+i*seconds/24,v:i===24?v:Math.max(0,Math.min(100,v*(.55+(i%5)*.11)+Math.sin(i*1.9)*8))}))
             lastIdentity="demo";lastStamp=now
             return
@@ -139,11 +139,14 @@ Rectangle {
                 let f=Math.max(0,Math.min(1,valueFraction)), lw=Math.max(2,Math.min(w,h)*.08)
                 c.lineWidth=lw;c.lineCap="round"
                 if(mode==="ring"||mode==="gauge"){
-                    let ring=mode==="ring", r=Math.max(1,Math.min(w/2-lw,h/(ring?2:1)-lw)), x=w/2,y=ring?h/2:h-lw
+                    let ring=mode==="ring"
+                    let pivotR=Math.max(2,lw*.4), pad=lw/2+1, bottomPad=Math.max(lw/2,pivotR)+1
+                    let r=ring?Math.max(1,Math.min(w/2-lw,h/2-lw)):Math.max(1,Math.min(w/2-pad,h-pad-bottomPad))
+                    let x=w/2,y=ring?h/2:Math.min(h-bottomPad,(h+r+pad-bottomPad)/2)
                     let a=ring?-Math.PI/2:Math.PI,b=ring?2*Math.PI:Math.PI
                     c.strokeStyle=track;c.beginPath();c.arc(x,y,r,a,a+b,false);c.stroke()
                     if(f>0){c.strokeStyle=pen;c.beginPath();c.arc(x,y,r,a,a+b*f,false);c.stroke()}
-                    if(!ring){let angle=a+b*f;c.strokeStyle=tile.theme.text;c.lineWidth=Math.max(2,lw*.35);c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(angle)*r*.78,y+Math.sin(angle)*r*.78);c.stroke();c.fillStyle=tile.theme.text;c.beginPath();c.arc(x,y,Math.max(2,lw*.4),0,2*Math.PI);c.fill()}
+                    if(!ring){let angle=a+b*f;c.strokeStyle=tile.theme.text;c.lineWidth=Math.max(2,lw*.35);c.beginPath();c.moveTo(x,y);c.lineTo(x+Math.cos(angle)*r*.78,y+Math.sin(angle)*r*.78);c.stroke();c.fillStyle=tile.theme.text;c.beginPath();c.arc(x,y,pivotR,0,2*Math.PI);c.fill()}
                 }else if(mode==="bar"){
                     let barHeight=Math.min(18,h*.6), y=(h-barHeight)/2
                     c.fillStyle=track;c.fillRect(0,y,w,barHeight);c.fillStyle=pen;c.fillRect(0,y,w*f,barHeight)
