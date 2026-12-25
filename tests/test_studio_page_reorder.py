@@ -316,6 +316,15 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertIn('property bool inspectorAutoCollapse: false', prefs)
         self.assertIn('property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse', win)
 
+        canvas = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertIn('function addCatalogWidget(kind)', canvas)
+        self.assertIn('onClicked:canvasPanel.addCatalogWidget(modelData.kind)', canvas)
+        add_body = canvas[canvas.index('function addCatalogWidget(kind)'):canvas.index('function addCatalogWidget(kind)') + 260]
+        self.assertIn('win.store.addWidget(kind)', add_body)
+        self.assertIn('win.restoreSelectionFocus()', add_body)
+        copy_body = win[win.index('function copySelectedWidget()'):win.index('function selectAllPageWidgets()')]
+        self.assertGreaterEqual(copy_body.count('restoreSelectionFocus()'), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

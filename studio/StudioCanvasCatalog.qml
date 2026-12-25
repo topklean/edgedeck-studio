@@ -90,6 +90,13 @@ ColumnLayout {
         win.restoreSelectionFocus()
     }
 
+    function addCatalogWidget(kind) {
+        const before = win.store.selectedWidget
+        win.store.addWidget(kind)
+        if (win.store.selectedWidget && win.store.selectedWidget !== before)
+            win.restoreSelectionFocus()
+    }
+
     onVisibleChanged: if (!visible) {
         editingPageTitle = false
         preview.resetDragVisual()
@@ -1245,7 +1252,7 @@ ColumnLayout {
                     text:modelData.name+"\n"+modelData.group; font.pixelSize:12
                     hoverEnabled:true
                     Accessible.name:"Ajouter " + modelData.name
-                    onClicked:win.store.addWidget(modelData.kind)
+                    onClicked:canvasPanel.addCatalogWidget(modelData.kind)
                     contentItem:RowLayout {
                         spacing:8
                         Image {
