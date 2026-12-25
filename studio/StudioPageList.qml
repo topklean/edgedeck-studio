@@ -1079,8 +1079,12 @@ StudioSection {
                 ScrollBar.vertical: ScrollBar {
                     id: pagesScrollBar
                     objectName: "pageListScrollBar"
+                    readonly property bool canScroll: pageListContainer.listScrollable && size > 0 && size < 0.999
+                    property bool scrollingRecent: false
+                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
                     policy: pageListContainer.listScrollable ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
-                    visible: pageListContainer.listScrollable && size > 0 && size < 0.999
+                    visible: canScroll
+                    hoverEnabled: true
                     z: 5
                     width: pageListContainer.scrollBarWidth
                     implicitWidth: pageListContainer.scrollBarWidth
@@ -1088,12 +1092,27 @@ StudioSection {
                     topPadding: 2
                     bottomPadding: 2
                     minimumSize: 0.14
+                    onCanScrollChanged: if (!canScroll) { pagesScrollHideTimer.stop(); scrollingRecent = false }
+                    onPositionChanged: if (canScroll) { scrollingRecent = true; pagesScrollHideTimer.restart() }
+                    onActiveChanged: if (active && canScroll) { scrollingRecent = true; pagesScrollHideTimer.restart() }
+                    Timer {
+                        id: pagesScrollHideTimer
+                        interval: 450
+                        repeat: false
+                        onTriggered: pagesScrollBar.scrollingRecent = false
+                    }
                     contentItem: Rectangle {
                         implicitWidth: pageListContainer.scrollBarWidth
                         implicitHeight: 24
                         radius: 2.5
                         color: listPanel.editorColors.muted
-                        opacity: pagesScrollBar.pressed ? 0.95 : pagesScrollBar.hovered ? 0.85 : 0.62
+                        opacity: !pagesScrollBar.shown ? 0.0 : pagesScrollBar.pressed ? 0.95 : pagesScrollBar.hovered ? 0.85 : 0.65
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: pagesScrollBar.shown ? 110 : 240
+                                easing.type: pagesScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                            }
+                        }
                     }
                     background: Rectangle {
                         implicitWidth: pageListContainer.scrollBarWidth

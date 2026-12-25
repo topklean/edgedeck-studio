@@ -1909,6 +1909,9 @@ ColumnLayout {
                             ScrollBar.vertical: ScrollBar {
                                 id: railScrollBar
                                 objectName: "catalogRailScrollBar"
+                                readonly property bool canScroll: size > 0 && size < 0.999
+                                property bool scrollingRecent: false
+                                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
                                 parent: railScroll
                                 x: railScroll.width - width
                                 y: railScroll.topPadding
@@ -1920,14 +1923,30 @@ ColumnLayout {
                                 topPadding: 2
                                 bottomPadding: 2
                                 policy: ScrollBar.AsNeeded
-                                visible: size > 0 && size < 0.999
+                                visible: canScroll
+                                hoverEnabled: true
                                 minimumSize: 0.14
+                                onCanScrollChanged: if (!canScroll) { railScrollHideTimer.stop(); scrollingRecent = false }
+                                onPositionChanged: if (canScroll) { scrollingRecent = true; railScrollHideTimer.restart() }
+                                onActiveChanged: if (active && canScroll) { scrollingRecent = true; railScrollHideTimer.restart() }
+                                Timer {
+                                    id: railScrollHideTimer
+                                    interval: 450
+                                    repeat: false
+                                    onTriggered: railScrollBar.scrollingRecent = false
+                                }
                                 contentItem: Rectangle {
                                     implicitWidth: canvasPanel.railScrollBarWidth
                                     implicitHeight: 24
                                     radius: 2
                                     color: canvasPanel.editorColors.muted
-                                    opacity: railScrollBar.pressed ? 0.95 : railScrollBar.hovered ? 0.85 : 0.62
+                                    opacity: !railScrollBar.shown ? 0.0 : railScrollBar.pressed ? 0.95 : railScrollBar.hovered ? 0.85 : 0.65
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: railScrollBar.shown ? 110 : 240
+                                            easing.type: railScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                                        }
+                                    }
                                 }
                                 background: Rectangle { implicitWidth: canvasPanel.railScrollBarWidth; radius: 2; color: "transparent" }
                             }
@@ -2180,6 +2199,9 @@ ColumnLayout {
                             ScrollBar.vertical: ScrollBar {
                                 id: catalogScrollBar
                                 objectName: "catalogWidgetScrollBar"
+                                readonly property bool canScroll: size > 0 && size < 0.999
+                                property bool scrollingRecent: false
+                                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
                                 parent: catalogScroll
                                 x: catalogScroll.width - width
                                 y: catalogScroll.topPadding
@@ -2191,14 +2213,30 @@ ColumnLayout {
                                 topPadding: 2
                                 bottomPadding: 2
                                 policy: ScrollBar.AsNeeded
-                                visible: size > 0 && size < 0.999
+                                visible: canScroll
+                                hoverEnabled: true
                                 minimumSize: 0.12
+                                onCanScrollChanged: if (!canScroll) { catalogScrollHideTimer.stop(); scrollingRecent = false }
+                                onPositionChanged: if (canScroll) { scrollingRecent = true; catalogScrollHideTimer.restart() }
+                                onActiveChanged: if (active && canScroll) { scrollingRecent = true; catalogScrollHideTimer.restart() }
+                                Timer {
+                                    id: catalogScrollHideTimer
+                                    interval: 450
+                                    repeat: false
+                                    onTriggered: catalogScrollBar.scrollingRecent = false
+                                }
                                 contentItem: Rectangle {
                                     implicitWidth: canvasPanel.catalogScrollBarWidth
                                     implicitHeight: 24
                                     radius: 2.5
                                     color: canvasPanel.editorColors.muted
-                                    opacity: catalogScrollBar.pressed ? 0.95 : catalogScrollBar.hovered ? 0.85 : 0.62
+                                    opacity: !catalogScrollBar.shown ? 0.0 : catalogScrollBar.pressed ? 0.95 : catalogScrollBar.hovered ? 0.85 : 0.65
+                                    Behavior on opacity {
+                                        NumberAnimation {
+                                            duration: catalogScrollBar.shown ? 110 : 240
+                                            easing.type: catalogScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                                        }
+                                    }
                                 }
                                 background: Rectangle { implicitWidth: canvasPanel.catalogScrollBarWidth; radius: 2.5; color: "transparent" }
                             }

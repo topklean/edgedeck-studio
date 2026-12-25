@@ -416,6 +416,9 @@ StudioSection {
             ScrollBar.vertical: ScrollBar {
                 id: multiPropsScrollBar
                 objectName: "multiInspectorScrollBar"
+                readonly property bool canScroll: size > 0 && size < 0.999
+                property bool scrollingRecent: false
+                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
                 parent: multiProps
                 x: multiProps.width - width
                 y: multiProps.topPadding
@@ -427,14 +430,30 @@ StudioSection {
                 topPadding: 2
                 bottomPadding: 2
                 policy: ScrollBar.AsNeeded
-                visible: size > 0 && size < 0.999
+                visible: canScroll
+                hoverEnabled: true
                 minimumSize: 0.14
+                onCanScrollChanged: if (!canScroll) { multiScrollHideTimer.stop(); scrollingRecent = false }
+                onPositionChanged: if (canScroll) { scrollingRecent = true; multiScrollHideTimer.restart() }
+                onActiveChanged: if (active && canScroll) { scrollingRecent = true; multiScrollHideTimer.restart() }
+                Timer {
+                    id: multiScrollHideTimer
+                    interval: 450
+                    repeat: false
+                    onTriggered: multiPropsScrollBar.scrollingRecent = false
+                }
                 contentItem: Rectangle {
                     implicitWidth: propertiesPanel.scrollBarWidth
                     implicitHeight: 24
                     radius: 2.5
                     color: propertiesPanel.editorColors.muted
-                    opacity: multiPropsScrollBar.pressed ? 0.95 : multiPropsScrollBar.hovered ? 0.85 : 0.62
+                    opacity: !multiPropsScrollBar.shown ? 0.0 : multiPropsScrollBar.pressed ? 0.95 : multiPropsScrollBar.hovered ? 0.85 : 0.65
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: multiPropsScrollBar.shown ? 110 : 240
+                            easing.type: multiPropsScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                        }
+                    }
                 }
                 background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
             }
@@ -547,6 +566,9 @@ StudioSection {
             ScrollBar.vertical: ScrollBar {
                 id: propsScrollBar
                 objectName: "inspectorScrollBar"
+                readonly property bool canScroll: size > 0 && size < 0.999
+                property bool scrollingRecent: false
+                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
                 parent: props
                 x: props.width - width
                 y: props.topPadding
@@ -558,14 +580,30 @@ StudioSection {
                 topPadding: 2
                 bottomPadding: 2
                 policy: ScrollBar.AsNeeded
-                visible: size > 0 && size < 0.999
+                visible: canScroll
+                hoverEnabled: true
                 minimumSize: 0.14
+                onCanScrollChanged: if (!canScroll) { propsScrollHideTimer.stop(); scrollingRecent = false }
+                onPositionChanged: if (canScroll) { scrollingRecent = true; propsScrollHideTimer.restart() }
+                onActiveChanged: if (active && canScroll) { scrollingRecent = true; propsScrollHideTimer.restart() }
+                Timer {
+                    id: propsScrollHideTimer
+                    interval: 450
+                    repeat: false
+                    onTriggered: propsScrollBar.scrollingRecent = false
+                }
                 contentItem: Rectangle {
                     implicitWidth: propertiesPanel.scrollBarWidth
                     implicitHeight: 24
                     radius: 2.5
                     color: propertiesPanel.editorColors.muted
-                    opacity: propsScrollBar.pressed ? 0.95 : propsScrollBar.hovered ? 0.85 : 0.62
+                    opacity: !propsScrollBar.shown ? 0.0 : propsScrollBar.pressed ? 0.95 : propsScrollBar.hovered ? 0.85 : 0.65
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: propsScrollBar.shown ? 110 : 240
+                            easing.type: propsScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                        }
+                    }
                 }
                 background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
             }
