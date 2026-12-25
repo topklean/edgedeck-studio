@@ -711,25 +711,6 @@ StudioSection {
                 }
             }
 
-            // Subtle origin edge marker along the reserved empty origin slot during drag.
-            Rectangle {
-                id: originEdgeMarker
-                objectName: "pageOriginMarker"
-                z: 5
-                x: 1
-                width: 3
-                height: listPanel.rowHeight - 12
-                y: pageListContainer.originSlotY + 6
-                radius: 1.5
-                color: listPanel.editorColors.muted
-                opacity: pageListContainer.hasDistinctTarget ? 0.45 : 0.0
-                visible: opacity > 0.01
-                Behavior on opacity {
-                    enabled: !pageListContainer.suppressShiftAnim
-                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
-                }
-            }
-
             ListView {
                 id: pageList
                 z: 2

@@ -37,7 +37,6 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "deletePageButton"',
             'objectName: "pageOriginShadow"',
             'objectName: "pageTargetShadow"',
-            'objectName: "pageOriginMarker"',
             'objectName: "pageDragHandle_" + pageRow.pid',
             'objectName: "pageHoverTimer_" + pageRow.pid',
             'objectName: "pageHoverActions_" + pageRow.pid',
@@ -93,7 +92,8 @@ class StudioPageReorderTest(unittest.TestCase):
         for gui_file in ('studio/GlobalSettings.qml', 'studio/AppearanceSettings.qml', 'studio/StudioThemeSettings.qml'):
             self.assertNotIn('hoverActionsDelayMs', (ROOT / gui_file).read_text(encoding='utf-8'))
 
-        # Old bottom rename field and bottom helper texts must stay removed.
+        # Old bottom rename field, origin cursor marker and bottom helper texts must stay removed.
+        self.assertNotIn('pageOriginMarker', qml)
         self.assertNotIn('Nom de la page', qml)
         self.assertNotIn('id:pageTitle', qml)
         self.assertNotIn('Ajoute une page de monitoring sans remplacer les autres.', qml)
