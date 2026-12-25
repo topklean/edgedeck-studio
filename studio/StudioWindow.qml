@@ -275,19 +275,44 @@ FloatingWindow {
                     font.pixelSize: 11
                 }
                 Rectangle {
-                    visible: win.store.ready
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 12
                     color: editorTheme.colors.border
                 }
-                Text {
-                    objectName: "statusSaveState"
-                    visible: win.store.ready
-                    verticalAlignment: Text.AlignVCenter
-                    textFormat: Text.PlainText
-                    text: win.store.hasUnsavedChanges ? "Non enregistré" : "Enregistré"
-                    color: win.store.hasUnsavedChanges ? editorTheme.colors.accentText : editorTheme.colors.muted
-                    font.pixelSize: 11
+                RowLayout {
+                    objectName: "statusSaveIndicator"
+                    spacing: 5
+                    Rectangle {
+                        objectName: "statusSaveDot"
+                        Layout.preferredWidth: 6
+                        Layout.preferredHeight: 6
+                        radius: 3
+                        color: !win.store.ready || win.store.saveState === "error"
+                            ? editorTheme.colors.danger
+                            : (win.store.saveState === "pending" || win.store.saveState === "saving")
+                                ? editorTheme.colors.accent
+                                : editorTheme.colors.muted
+                    }
+                    Text {
+                        objectName: "statusSaveState"
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: !win.store.ready
+                            ? "Sauvegarde suspendue"
+                            : win.store.saveState === "error"
+                                ? "Échec d’enregistrement"
+                                : win.store.saveState === "pending"
+                                    ? "À enregistrer"
+                                    : win.store.saveState === "saving"
+                                        ? "Enregistrement…"
+                                        : "Enregistré"
+                        color: !win.store.ready || win.store.saveState === "error"
+                            ? editorTheme.colors.danger
+                            : (win.store.saveState === "pending" || win.store.saveState === "saving")
+                                ? editorTheme.colors.accentText
+                                : editorTheme.colors.muted
+                        font.pixelSize: 11
+                    }
                 }
             }
         }

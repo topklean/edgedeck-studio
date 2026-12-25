@@ -50,13 +50,6 @@ Item {
             Layout.fillWidth:true
             Text { text:"Tiroir"; color:panel.editorColors.text; font.pixelSize:24; font.bold:true }
             Item { Layout.fillWidth:true }
-            StudioButton {
-                objectName: "drawerSaveButton"
-                text: "Enregistrer"
-                enabled: panel.store.ready && panel.store.hasUnsavedChanges
-                opacity: enabled ? 1.0 : 0.42
-                onClicked: panel.store.commitSave()
-            }
         }
         Note { text:"Configure le contenu et l’apparence de ton accès rapide. Les modifications sont sauvegardées automatiquement." }
         SplitView {

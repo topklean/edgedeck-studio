@@ -336,20 +336,16 @@ class StudioPageReorderTest(unittest.TestCase):
 
         self.assertNotIn('Édition en direct', pages)
         self.assertNotIn('text:"Pages et widgets"', pages)
-        self.assertNotIn('saveDashboardButton', pages)
-        for src in (page_list, globals_qml, drawer_qml):
-            self.assertIn('hasUnsavedChanges', src)
-            self.assertIn('commitSave()', src)
-            self.assertIn('opacity: enabled ? 1.0 : 0.42', src)
-            self.assertNotIn('highlighted: win.store.hasUnsavedChanges', src)
-            self.assertNotIn('highlighted: panel.store.hasUnsavedChanges', src)
-        self.assertIn('objectName: "saveDashboardButton"', page_list)
+        for src in (pages, page_list, globals_qml, drawer_qml):
+            self.assertNotIn('saveDashboardButton', src)
+            self.assertNotIn('globalSaveButton', src)
+            self.assertNotIn('drawerSaveButton', src)
+            self.assertNotIn('text: "Enregistrer"', src)
+            self.assertNotIn('text:"Enregistrer"', src)
         self.assertIn('objectName: "exportDashboardButton"', page_list)
-        self.assertLess(page_list.index('objectName:"monitoringPageButton"'), page_list.index('objectName: "saveDashboardButton"'))
-        self.assertLess(page_list.index('objectName: "saveDashboardButton"'), page_list.index('objectName: "exportDashboardButton"'))
-        self.assertIn('objectName: "globalSaveButton"', globals_qml)
+        self.assertLess(page_list.index('objectName:"monitoringPageButton"'), page_list.index('objectName: "exportDashboardButton"'))
         self.assertIn('objectName: "globalExportButton"', globals_qml)
-        self.assertIn('text: panel.exporting ? "Export…" : "Exporter"', globals_qml)
+        self.assertIn('Exporter la configuration', globals_qml)
         self.assertIn('signal exportRequested()', globals_qml)
         self.assertIn('onExportRequested: win.exportDashboard()', win_qml)
         self.assertIn('readonly property bool exportingDashboard: exportProc.running', win_qml)
@@ -363,13 +359,19 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "statusSnapState"',
             'objectName: "statusGridState"',
             'objectName: "statusAutoCollapseState"',
+            'objectName: "statusSaveIndicator"',
+            'objectName: "statusSaveDot"',
             'objectName: "statusSaveState"',
+            '"À enregistrer"',
+            '"Enregistrement…"',
+            '"Enregistré"',
             'import QtQuick.Layouts',
         ):
             self.assertIn(token, win_qml)
         self.assertIn('/backend/export_dashboard.py', win_qml)
-        self.assertIn('readonly property bool hasUnsavedChanges: ready && H.needsSave(historyState, savedComparable)', store_qml)
-        self.assertIn('function commitSave()', store_qml)
+        self.assertIn('property string saveState: "saved"', store_qml)
+        self.assertIn('function markPendingSave()', store_qml)
+        self.assertIn('function clearPendingSave()', store_qml)
         self.assertIn('function needsSave(state, savedComparable)', undo_js)
 
         import importlib.util, tempfile, json

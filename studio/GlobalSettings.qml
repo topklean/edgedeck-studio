@@ -147,24 +147,12 @@ Item {
                         }
                     }
                 }
-                RowLayout {
+                StudioButton {
+                    objectName: "globalExportButton"
                     Layout.fillWidth: true
-                    spacing: 6
-                    StudioButton {
-                        objectName: "globalSaveButton"
-                        Layout.fillWidth: true
-                        text: "Enregistrer"
-                        enabled: panel.store.ready && panel.store.hasUnsavedChanges
-                        opacity: enabled ? 1.0 : 0.42
-                        onClicked: panel.store.commitSave()
-                    }
-                    StudioButton {
-                        objectName: "globalExportButton"
-                        Layout.fillWidth: true
-                        text: panel.exporting ? "Export…" : "Exporter"
-                        enabled: panel.store.ready && !panel.exporting
-                        onClicked: panel.exportRequested()
-                    }
+                    text: panel.exporting ? "Export…" : "Exporter la configuration"
+                    enabled: panel.store.ready && !panel.exporting
+                    onClicked: panel.exportRequested()
                 }
                 StudioButton { Layout.fillWidth:true; text:"Tout réinitialiser"; enabled:panel.store.ready; onClicked:resetGlobalsDialog.open() }
             }

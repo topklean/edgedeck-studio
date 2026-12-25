@@ -578,6 +578,8 @@ ColumnLayout {
                     pMap[p.wid] = {gx: p.gx, gy: p.gy}
                 }
                 dragPushedMap = pMap
+                if ((Math.abs(plan.cdx) > 1e-6 || Math.abs(plan.cdy) > 1e-6) && win && win.store && typeof win.store.markPendingSave === "function")
+                    win.store.markPendingSave()
             }
 
             function startDragSettle() {
@@ -600,6 +602,8 @@ ColumnLayout {
                 if (plan && (Math.abs(plan.cdx) > 1e-6 || Math.abs(plan.cdy) > 1e-6 || plan.pushed.length > 0)) {
                     const updates = plan.moving.concat(plan.pushed)
                     win.store.applyWidgetPositions(updates)
+                } else if (win && win.store && typeof win.store.clearPendingSave === "function") {
+                    win.store.clearPendingSave()
                 }
                 resetDragVisual()
                 Qt.callLater(function() { preview.suppressBlockAnim = false })

@@ -125,13 +125,27 @@ Item {
     property int serial: 0
     // Bounded 10-step undo/redo history for Studio editing actions.
     property var historyState: H.create("", H.MAX_STEPS)
-    property string savedComparable: ""
     property bool _applyingHistory: false
+    property string saveState: "saved" // "pending" | "saving" | "saved" | "error"
     readonly property bool canUndo: historyState.past.length > 0
     readonly property bool canRedo: historyState.future.length > 0
     readonly property int undoCount: historyState.past.length
     readonly property int redoCount: historyState.future.length
-    readonly property bool hasUnsavedChanges: ready && H.needsSave(historyState, savedComparable)
+    Timer {
+        id: saveSettleTimer
+        interval: 450
+        repeat: false
+        onTriggered: if (store.saveState === "saving") store.saveState = "saved"
+    }
+    function markPendingSave() {
+        if (!ready) return
+        saveSettleTimer.stop()
+        saveState = "pending"
+    }
+    function clearPendingSave() {
+        if (!ready) return
+        if (saveState === "pending") saveState = "saved"
+    }
     // Ephemeral Studio clipboard for single or multi-widget copy/paste across pages (including M04 settings).
     property var clipboardWidgets: []
     readonly property bool hasClipboardWidget: clipboardWidgets.length > 0
@@ -150,7 +164,11 @@ Item {
         blockLoading: true
         blockWrites: true
         atomicWrites: true
-        onSaveFailed: error => store.status = "Échec de sauvegarde : " + error
+        onSaveFailed: error => {
+            saveSettleTimer.stop()
+            store.saveState = "error"
+            store.status = "Échec de sauvegarde : " + error
+        }
     }
     function uid(prefix) { return prefix + "-" + Date.now() + "-" + (++serial) }
     function pageIndex(id) { for(let i=0;i<pages.count;i++) if(pages.get(i).pid===id) return i; return -1 }
@@ -201,17 +219,12 @@ Item {
                 ? H.replacePresent(historyState, text)
                 : H.push(historyState, text)
         }
-        disk.setText(text)
-        status = hasUnsavedChanges ? "Modifications en attente d’enregistrement" : "Configuration enregistrée localement"
-    }
-    function commitSave() {
-        if (!ready) return false
-        const text = _serializedSnapshot()
-        historyState = H.replacePresent(historyState, text)
-        disk.setText(text)
-        savedComparable = H.comparableSnapshot(text)
+        if (!skipHistory) {
+            saveState = "saving"
+            saveSettleTimer.restart()
+        }
         status = "Configuration enregistrée localement"
-        return true
+        disk.setText(text)
     }
     function _reconcilePages(targetPages) {
         const keep = Object.create(null)
@@ -278,6 +291,8 @@ Item {
             currentPage = d.currentPage
         setWidgetSelection(prevSelection)
         revision++
+        saveState = "saving"
+        saveSettleTimer.restart()
         disk.setText(text)
         _applyingHistory = false
         status = label
@@ -316,7 +331,8 @@ Item {
         ready=!bad
         const initialText = ready ? _serializedSnapshot() : ""
         historyState = ready ? H.create(initialText, H.MAX_STEPS) : H.create("", H.MAX_STEPS)
-        savedComparable = ready ? H.comparableSnapshot(initialText) : ""
+        saveSettleTimer.stop()
+        saveState = ready ? "saved" : "error"
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     Component.onCompleted: load()
@@ -326,7 +342,8 @@ Item {
             ready = true
             const resetText = _serializedSnapshot()
             historyState = H.create(resetText, H.MAX_STEPS)
-            savedComparable = H.comparableSnapshot(resetText)
+            saveState = "saving"
+            saveSettleTimer.restart()
             save(true)
         }
     }
@@ -631,6 +648,7 @@ Item {
                     widgets.set(i, r)
                     revision++
                     if (write) save()
+                    else markPendingSave()
                 }
                 return true
             }
@@ -659,7 +677,7 @@ Item {
                 changed = true
             }
         }
-        if (changed) { revision++; if (write) save() }
+        if (changed) { revision++; if (write) save(); else markPendingSave() }
         return true
     }
     function applyWidgetPositions(updates) {
@@ -779,7 +797,7 @@ Item {
         let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05)
         if(!r||!L.fits(r,items(old.pid),id,old.kind)){status="Placement refusé : chevauchement";return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
-        widgets.set(i,r);revision++;if(write)save();return true
+        widgets.set(i,r);revision++;if(write)save();else markPendingSave();return true
     }
     // Ephemeral Studio feedback: never serialized or written to disk.
     property var twitchToolbarPreview: null
