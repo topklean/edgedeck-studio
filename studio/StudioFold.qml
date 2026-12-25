@@ -48,8 +48,9 @@ ColumnLayout {
                 color: section.expanded ? section.editorColors.accentText : section.editorColors.muted
                 font.pixelSize: 16
                 font.bold: true
-                implicitWidth: 14
-                implicitHeight: 14
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
+                Layout.alignment: Qt.AlignVCenter
                 horizontalAlignment: Text.AlignHCenter
                 verticalAlignment: Text.AlignVCenter
                 rotation: section.expanded ? 90 : 0

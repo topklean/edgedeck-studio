@@ -262,8 +262,12 @@ class StudioPageReorderTest(unittest.TestCase):
             'Font.AllUppercase',
             'default property alias fields: body.data',
             'rotation: section.expanded ? 90 : 0',
+            'Layout.preferredWidth: 14',
+            'Layout.preferredHeight: 14',
         ):
             self.assertIn(token, fold)
+        self.assertNotIn('implicitWidth: 14', fold)
+        self.assertNotIn('implicitHeight: 14', fold)
         self.assertNotIn('StudioPalette.colors', fold)
         self.assertNotIn('store.theme', fold)
 
