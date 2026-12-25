@@ -2027,7 +2027,7 @@ Design.EdgeSurface {
                             text: root.addingTracksMode
                                 ? "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio."
                                 : root.currentPlaylistEditable
-                                    ? "Playlist vide. Clique sur ♪+ pour ajouter des musiques."
+                                    ? "Playlist vide. Clique sur l’icône d’ajout en haut pour choisir des musiques."
                                     : "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…)."
                             textFormat: Text.PlainText
                         }
