@@ -88,19 +88,48 @@ Item {
         boundsBehavior: Flickable.StopAtBounds
         ScrollBar.vertical: ScrollBar {
             id: scroll
+            objectName: "devicesScrollBar"
+            readonly property bool canScroll: size > 0 && size < 0.999
+            property bool scrollingRecent: false
+            readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
             policy: ScrollBar.AsNeeded
-            contentItem: Rectangle {
-                implicitWidth: 8; implicitHeight: 40
-                radius: Tokens.compactRadius
-                color: scroll.pressed || scroll.hovered ? page.colors.accentText : page.colors.muted
+            visible: canScroll
+            hoverEnabled: true
+            z: 5
+            width: 5
+            implicitWidth: 5
+            padding: 0
+            topPadding: 2
+            bottomPadding: 2
+            minimumSize: 0.14
+            onCanScrollChanged: if (!canScroll) { devicesScrollHideTimer.stop(); scrollingRecent = false }
+            onPositionChanged: if (canScroll) { scrollingRecent = true; devicesScrollHideTimer.restart() }
+            onActiveChanged: if (active && canScroll) { scrollingRecent = true; devicesScrollHideTimer.restart() }
+            Timer {
+                id: devicesScrollHideTimer
+                interval: 450
+                repeat: false
+                onTriggered: scroll.scrollingRecent = false
             }
-            background: Rectangle { color: page.colors.panel; radius: Tokens.compactRadius }
+            contentItem: Rectangle {
+                implicitWidth: 5; implicitHeight: 24
+                radius: 2.5
+                color: scroll.pressed ? page.colors.accent : page.colors.muted
+                opacity: !scroll.shown ? 0.0 : scroll.pressed ? 0.68 : scroll.hovered ? 0.50 : 0.30
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: scroll.shown ? 110 : 240
+                        easing.type: scroll.shown ? Easing.OutCubic : Easing.InOutQuad
+                    }
+                }
+            }
+            background: Rectangle { implicitWidth: 5; radius: 2.5; color: "transparent" }
         }
 
         ColumnLayout {
             id: body
             x: 12; y: 12
-            width: Math.max(0, viewport.width - 36)
+            width: Math.max(0, viewport.width - 30)
             spacing: 12
 
             Text {

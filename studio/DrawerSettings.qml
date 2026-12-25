@@ -30,6 +30,8 @@ Item {
     }
     readonly property var overlayChoices: { panel.store.revision; return panel.store.overlayChoices() }
     readonly property bool drawerEnabled: store.globalSettings.overlayWidget !== "off"
+    readonly property int scrollBarWidth: 5
+    readonly property int scrollGutter: 10
 
     component Heading: Text {
         Layout.fillWidth: true
@@ -56,7 +58,7 @@ Item {
             Layout.fillWidth:true; Layout.fillHeight:true; orientation:Qt.Horizontal
             handle: Rectangle { implicitWidth:6; color:SplitHandle.pressed || SplitHandle.hovered ? panel.editorColors.accent : panel.editorColors.bg }
             Rectangle {
-                SplitView.preferredWidth:350; SplitView.minimumWidth:330; SplitView.maximumWidth:470
+                SplitView.preferredWidth:362; SplitView.minimumWidth:340; SplitView.maximumWidth:480
                 color:panel.editorColors.panel; radius:8; border.color:panel.editorColors.border
                 ColumnLayout {
                     anchors.fill:parent; anchors.margins:12; spacing:10
@@ -65,8 +67,52 @@ Item {
                         id: contentScroll
                         Layout.fillWidth:true; Layout.fillHeight:true; contentWidth:availableWidth; clip:true
                         ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
+                        ScrollBar.vertical: ScrollBar {
+                            id: drawerContentScrollBar
+                            objectName: "drawerContentScrollBar"
+                            readonly property bool canScroll: size > 0 && size < 0.999
+                            property bool scrollingRecent: false
+                            readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                            parent: contentScroll
+                            x: contentScroll.width - width
+                            y: contentScroll.topPadding
+                            height: contentScroll.availableHeight
+                            z: 5
+                            width: panel.scrollBarWidth
+                            implicitWidth: panel.scrollBarWidth
+                            padding: 0
+                            topPadding: 2
+                            bottomPadding: 2
+                            policy: ScrollBar.AsNeeded
+                            visible: canScroll
+                            hoverEnabled: true
+                            minimumSize: 0.14
+                            onCanScrollChanged: if (!canScroll) { drawerContentHideTimer.stop(); scrollingRecent = false }
+                            onPositionChanged: if (canScroll) { scrollingRecent = true; drawerContentHideTimer.restart() }
+                            onActiveChanged: if (active && canScroll) { scrollingRecent = true; drawerContentHideTimer.restart() }
+                            Timer {
+                                id: drawerContentHideTimer
+                                interval: 450
+                                repeat: false
+                                onTriggered: drawerContentScrollBar.scrollingRecent = false
+                            }
+                            contentItem: Rectangle {
+                                implicitWidth: panel.scrollBarWidth
+                                implicitHeight: 24
+                                radius: 2.5
+                                color: drawerContentScrollBar.pressed ? panel.editorColors.accent : panel.editorColors.muted
+                                opacity: !drawerContentScrollBar.shown ? 0.0 : drawerContentScrollBar.pressed ? 0.68 : drawerContentScrollBar.hovered ? 0.50 : 0.30
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: drawerContentScrollBar.shown ? 110 : 240
+                                        easing.type: drawerContentScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                                    }
+                                }
+                            }
+                            background: Rectangle { implicitWidth: panel.scrollBarWidth; radius: 2.5; color: "transparent" }
+                        }
                         ColumnLayout {
-                            width:contentScroll.availableWidth; spacing:10
+                            width: Math.max(0, contentScroll.availableWidth - panel.scrollGutter); spacing:10
                             Heading { text: "Widget à afficher" }
                             ComboBox {
                                 Layout.fillWidth: true
@@ -139,8 +185,52 @@ Item {
                 id: appearanceScroll
                 SplitView.fillWidth:true; SplitView.minimumWidth:460; clip:true; contentWidth:availableWidth
                 ScrollBar.horizontal.policy:ScrollBar.AlwaysOff
+                ScrollBar.vertical: ScrollBar {
+                    id: drawerAppearanceScrollBar
+                    objectName: "drawerAppearanceScrollBar"
+                    readonly property bool canScroll: size > 0 && size < 0.999
+                    property bool scrollingRecent: false
+                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                    parent: appearanceScroll
+                    x: appearanceScroll.width - width
+                    y: appearanceScroll.topPadding
+                    height: appearanceScroll.availableHeight
+                    z: 5
+                    width: panel.scrollBarWidth
+                    implicitWidth: panel.scrollBarWidth
+                    padding: 0
+                    topPadding: 2
+                    bottomPadding: 2
+                    policy: ScrollBar.AsNeeded
+                    visible: canScroll
+                    hoverEnabled: true
+                    minimumSize: 0.14
+                    onCanScrollChanged: if (!canScroll) { drawerAppearanceHideTimer.stop(); scrollingRecent = false }
+                    onPositionChanged: if (canScroll) { scrollingRecent = true; drawerAppearanceHideTimer.restart() }
+                    onActiveChanged: if (active && canScroll) { scrollingRecent = true; drawerAppearanceHideTimer.restart() }
+                    Timer {
+                        id: drawerAppearanceHideTimer
+                        interval: 450
+                        repeat: false
+                        onTriggered: drawerAppearanceScrollBar.scrollingRecent = false
+                    }
+                    contentItem: Rectangle {
+                        implicitWidth: panel.scrollBarWidth
+                        implicitHeight: 24
+                        radius: 2.5
+                        color: drawerAppearanceScrollBar.pressed ? panel.editorColors.accent : panel.editorColors.muted
+                        opacity: !drawerAppearanceScrollBar.shown ? 0.0 : drawerAppearanceScrollBar.pressed ? 0.68 : drawerAppearanceScrollBar.hovered ? 0.50 : 0.30
+                        Behavior on opacity {
+                            NumberAnimation {
+                                duration: drawerAppearanceScrollBar.shown ? 110 : 240
+                                easing.type: drawerAppearanceScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                            }
+                        }
+                    }
+                    background: Rectangle { implicitWidth: panel.scrollBarWidth; radius: 2.5; color: "transparent" }
+                }
                 ColumnLayout {
-                    width:appearanceScroll.availableWidth; spacing:14
+                    width: Math.max(0, appearanceScroll.availableWidth - panel.scrollGutter); spacing:14
                     Heading { text:"Aperçu du tiroir" }
                     Note { text:panel.drawerEnabled ? "Coque " + Math.round(panel.previewLogicalWidth) + " × " + Math.round(panel.previewLogicalHeight) + " px logiques · aperçu à échelle adaptée, données audio simulées" : "Le tiroir est désactivé." }
                     Item {

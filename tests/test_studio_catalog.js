@@ -135,12 +135,16 @@ ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(canvasQml), 'font.pixelSize must be in
 const pagesListQml = read('studio/StudioPageList.qml');
 const propsQml = read('studio/StudioWidgetProperties.qml');
 const pagesQml = read('studio/StudioPages.qml');
+const drawerQml = read('studio/DrawerSettings.qml');
+const devicesQml = read('plugins/devices/DevicesView.qml');
 
 for (const [label, src, tokens] of [
     ['StudioPageList', pagesListQml, ['objectName: "pageListScrollBar"', 'id: pagesScrollHideTimer', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 9', 'readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)']],
     ['StudioCanvasCatalog', canvasQml, ['objectName: "catalogRailScrollBar"', 'id: railScrollHideTimer', 'parent: railScroll', 'height: railScroll.availableHeight', 'objectName: "catalogWidgetScrollBar"', 'id: catalogScrollHideTimer', 'parent: catalogScroll', 'height: catalogScroll.availableHeight', 'readonly property int railScrollBarWidth: 4', 'readonly property int railScrollGutter: 8', 'readonly property int catalogScrollBarWidth: 5', 'readonly property int catalogScrollGutter: 10']],
     ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'id: multiScrollHideTimer', 'parent: multiProps', 'height: multiProps.availableHeight', 'objectName: "inspectorScrollBar"', 'id: propsScrollHideTimer', 'parent: props', 'height: props.availableHeight', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
-    ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']]
+    ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']],
+    ['DrawerSettings', drawerQml, ['objectName: "drawerContentScrollBar"', 'id: drawerContentHideTimer', 'parent: contentScroll', 'height: contentScroll.availableHeight', 'objectName: "drawerAppearanceScrollBar"', 'id: drawerAppearanceHideTimer', 'parent: appearanceScroll', 'height: appearanceScroll.availableHeight', 'Math.max(0, contentScroll.availableWidth - panel.scrollGutter)']],
+    ['DevicesView', devicesQml, ['objectName: "devicesScrollBar"', 'id: devicesScrollHideTimer', 'implicitWidth: 5', 'Math.max(0, viewport.width - 30)']]
 ]) {
     for (const token of tokens) ok(src.includes(token), label + ' scrollbar gutter: ' + token);
     ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(src), label + ' integer font.pixelSize');
