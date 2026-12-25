@@ -1172,12 +1172,5 @@ StudioSection {
             }
         }
         StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:"+ Exemple Monitoring"; enabled:win.store.ready; onClicked:listPanel.createPage(true) }
-        StudioButton {
-            objectName: "exportDashboardButton"
-            Layout.fillWidth: true
-            text: win && win.exportingDashboard ? "Export…" : "Exporter la configuration"
-            enabled: win.store.ready && !(win && win.exportingDashboard)
-            onClicked: if (win && typeof win.exportDashboard === "function") win.exportDashboard()
-        }
     }
 }
