@@ -1,5 +1,16 @@
 # État de développement — référence 0.6.10
 
+## Drag des pages, jauge semi-circulaire, simulation Deck et couleurs 3 zones — clôture (2026-12-25)
+
+- Branche dédiée `fix/page-drag-skip-origin` (base `main` `7f09180`, candidat applicatif `74a00a2`, VERSION `0.6.10` conservée), clôturée et fusionnée sans réécriture dans `main` (`--no-ff`) sur accord explicite du mainteneur (« merge les changements actuels et testons l'option b. tu as la dérogation pour les changgements. »). Dérogation locale au gate préalable `0` expirée à la fusion pour ce lot.
+- Périmètre livré :
+  - `studio/PageReorder.js`, `studio/StudioPageList.qml` (`140929c`, `14a7fde`) : conservation de l’emplacement source vide (`targetVisualSlot`, `targetIndexForTopY(..., fromIndex)`, `rowShiftY` faisant sauter l’emplacement source aux voisins, `footer` temporaire `rowStride` en drag), disparition immédiate des ombres à la fin du drag (`completeSettle`) et suppression du marqueur vertical `pageOriginMarker`.
+  - `widgets/MonitorWidget.qml`, `core/DashboardStore.qml`, `shell.qml`, `widgets/WidgetHost.qml`, `studio/MonitorProperties.qml`, `studio/StudioCanvasCatalog.qml`, `studio/StudioWindow.qml` (`0d67dee`) : correction des marges haut/bas de la jauge semi-circulaire (plus de sommet tronqué) et propagation éphémère en mémoire de la simulation (`monitorSimulationPreview`, jamais écrite dans `dashboard.json`) vers le widget du Deck et le canvas Studio, nettoyée à l’arrêt, au changement de sélection/onglet ou à la fermeture de Studio.
+  - `core/MonitorZones.js`, `core/LayoutOptions.js`, `shell.qml`, `widgets/MonitorWidget.qml`, `studio/MonitorProperties.qml` (`74a00a2`) : couleurs et transitions progressives sur 3 zones (**0–70 %**, **70–90 %**, **90–100 %**) pour les styles `ring`, `gauge`, `bar`, `line` et `area`, options schéma 1 rétrocompatibles `monitorWarnColor` et `monitorCriticalColor` et éditeur 3 zones (`ZoneColorEditor`) dans l’inspecteur Studio.
+  - Tests : `tests/test_page_reorder.js`, `tests/test_studio_page_reorder.py`, `tests/qml/tst_StudioPageCreation.qml`, `tests/test_monitor_preset.js`, `tests/test_monitor_options.js`, `tests/test_monitor_gauge_simulation.py`.
+- Validation isolée sur `74a00a2` (Python 3.14.10, Bash, Git ; `node`, `qmllint`, `qmltestrunner`, `quickshell`, `sway` absents) : `./scripts/test.sh` **SKIP (`77`)** — Python **PASS** (`223/223`, dont 5 `SyntaxWarning` Python 3.14 préexistants sur `plugins/devices/device_apply.py`), JavaScript **SKIP** (`node` absent), Bash **PASS**, AST/JSON/`204` SVG **PASS**. Validation visuelle sur machine cible conduite par le mainteneur avant feu vert de fusion ; aucun journal automatisé JS/Qt/Quickshell communiqué, aucun PASS JS/Qt ni gate `0` déduit.
+- Retour arrière : `git revert -m 1` du commit de fusion dans `main`, sans migration ni altération de `dashboard.json` ou `studio.ini`.
+
 ## v0.6.10 — Widgets OBS filtres & objets, cadre de regroupement et alignement texte — clôture et livraison (2026-12-24)
 
 - Branche dédiée `feature/obs-filters-sources` (base `main` `daebc5b`, candidat applicatif `bfa522b`) fusionnée sans réécriture dans `main` (`87341b6`, `--no-ff`) sur accord explicite du mainteneur, avec passage de `VERSION` de `0.6.9` à `0.6.10` (aucun tag créé, branche distante `feature/obs-filters-sources` conservée intacte).
