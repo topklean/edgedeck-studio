@@ -2,12 +2,25 @@
 
 ## Référence et reprise
 
-- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` = `f7b722c`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
+- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` base `9979caf` + fusion `style/catalog-rail-split`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
 - **Régime** : reprise ciblée lot 15 active uniquement pour une extension au périmètre local démontré ; toute modification partagée, incertaine ou hors contrat impose le **régime global**.
 - **Dérogations** : **aucune dérogation active** (toutes les dérogations locales des lots clos ont expiré à leur fusion). Avant tout refactoring QML : gate préalable compatible `0` ou accord explicite limité.
 - **Archives complètes** : [v0.6.10 (pré-compactage)](docs/history/v0.6.10/README.md) · [modularisation 0.6.9](docs/history/modularisation-0.6.9/README.md) · [fiche de reprise active](docs/REPRISE.md) · [roadmap](docs/ROADMAP.md) · [preuves](docs/VALIDATION.txt).
 
-## Dernier lot clos — Multi-comptes Twitch, export JSON et barre d’état Studio (2026-12-25)
+## Dernier lot clos — Catalogue Studio (Option A + C), scrollbars auto-masquées, zoom en barre d’état et icône tray (2026-12-25)
+
+- **Branche** : `style/catalog-rail-split` fusionnée dans `main` (`--no-ff`, base `9979caf`, candidat applicatif `4b51238`, `VERSION` `0.6.10` conservée) sur accord explicite du mainteneur.
+- **Périmètre livré** :
+  - **Catalogue de widgets Option A + Option C** (`studio/StudioCatalog.js`, `studio/StudioCanvasCatalog.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`) : rail gauche en 2 blocs (`Création & Deck` en tête puis `Monitoring` avec fusion visuelle `Synthèse` = `Système` + `Monitoring`, sans modifier `core/LayoutCatalog.js`), rail rétractable `48 px`, recherche multi-termes insensible aux accents avec compteurs dynamiques, cartes `52 px` / liste dense `34 px` (badges gabarit et présence `×N`/`Actif`), `SplitView` vertical redimensionnable avec repli du catalogue en bandeau `38 px`, cadre aperçu `64:18` uniforme à `8 px` sur les 4 côtés, préférences `studio.ini` (`catalogCollapsed`, `catalogRailCollapsed`, `catalogCompactMode`, `catalogCanvasRatio`).
+  - **Scrollbars fines auto-masquées avec gouttière réservée** (`studio/{StudioPages,StudioPageList,StudioCanvasCatalog,StudioWidgetProperties,DrawerSettings}.qml`, `plugins/devices/DevicesView.qml`) : barres fines `4–5 px` sans chevauchement (colonnes Pages `224 px`, Inspecteur `332 px`, Contenu tiroir `362 px`, Rail `178/48 px`), fade-in `110 ms` au défilement/survol, fade-out `240 ms` après `450 ms` d’inactivité, intensité discrète (`muted` `0.30` / survol `0.50` / drag `accent` `0.68`).
+  - **En-tête & barre d’état Studio** (`studio/StudioHeader.qml`, `studio/StudioWindow.qml`, `studio/icons/actions/minimize-tray.svg`, `AGENTS.md`) : facteur de zoom (`Zoom <N> %`, `statusZoomState`) déplacé dans la barre d’état inférieure (tous onglets), bouton texte tray remplacé par l’icône `minimize-tray.svg` (`30×30`, infobulle habillée), règle de commandes Git machine cible ajoutée dans `AGENTS.md` § 5.
+- **Validation** (`4b51238`, Python 3.14.10, Node.js v26.15.1, Bash, Git ; `qmllint`/`qmltestrunner` absents) :
+  - Python **PASS (`232/232`)** ; JS périmètre du lot **PASS** (`test_studio_catalog` `411` assertions, `test_tab_geometry` `3024` cas, `test_studio_minimal`, `test_studio_preferences`, `test_page_reorder`, `test_drawer_audio_selection`, `test_drawer_clean`, `test_devices`, `test_zoom_wheel`) ; `./scripts/test-plugin devices --static` **PASS** ; Bash et AST/JSON/`210` SVG **PASS**.
+  - `./scripts/test.sh` global : **FAIL** uniquement sur les mêmes 10 suites JS préexistantes connues sur `main` (aucune nouvelle régression).
+  - Validation visuelle/runtime sur machine cible conduite par le mainteneur (`./launch.sh`) avant accord de fusion ; aucun journal automatisé Qt/Quickshell communiqué, aucun PASS Qt ni gate `0` déduit.
+- **Retour arrière** : `git revert -m 1 <merge-sha>`, sans migration ni altération de `dashboard.json`.
+
+## Lot précédent clos — Multi-comptes Twitch, export JSON et barre d’état Studio (2026-12-25)
 
 - **Branche** : `feature/twitch-multi-account` fusionnée dans `main` (`f7b722c`, `--no-ff`, base `fe0f69d`, candidat applicatif `d7b7e30`, `VERSION` `0.6.10` conservée) sur accord explicite du mainteneur.
 - **Périmètre livré** :
