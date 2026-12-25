@@ -6,7 +6,7 @@ from datetime import datetime, timezone
 
 from backend_protocol import emit
 from system_io import read_strict as read
-from twitch_transport import CONFIG, load_config as _load_config, request
+from twitch_transport import CONFIG, load_config as _load_config, load_account_logins, request
 
 def cpu():
     vals = list(map(int, read('/proc/stat').splitlines()[0].split()[1:9]))
@@ -72,13 +72,13 @@ def load_config():
     return _load_config(CONFIG)
 
 def twitch_loop():
-    token=None; expiry=0; validated=0; previous=None; stats=Samples(); delay=30
+    token=None; expiry=0; validated=0; previous=None; stats_by_channel={}; delay=30
     while True:
         wait=30
         try:
             cfg=load_config()
             if cfg!=previous:
-                token=None; stats.reset(None); previous=cfg
+                token=None; stats_by_channel.clear(); previous=cfg
             if cfg is None:
                 emit({'status':'unconfigured','message':'Configure twitch.json pour connecter ta chaîne.'})
             else:
@@ -90,12 +90,35 @@ def twitch_loop():
                     obj=request('https://id.twitch.tv/oauth2/validate',headers={'Authorization':'OAuth '+token})
                     if obj['client_id']!=cfg['client_id']: raise ValueError('client id')
                     validated=now
-                data=request('https://api.twitch.tv/helix/streams?'+urllib.parse.urlencode({'user_login':cfg['channel']}),headers={'Client-Id':cfg['client_id'],'Authorization':'Bearer '+token})['data']
-                if not data:
-                    stats.reset(None); emit({'status':'offline','channel':cfg['channel'],'message':'Aucun live en cours.'})
-                else:
-                    s=data[0]; viewers=int(s['viewer_count'])
-                    emit(dict(status='live',channel=s['user_name'],title=s['title'],category=s['game_name'],started=s['started_at'],viewers=viewers,updated=datetime.now(timezone.utc).isoformat(),**stats.add(s['id'],viewers)))
+                primary_login = cfg['channel'].strip().lower()
+                logins = [primary_login]
+                for _uid, login in load_account_logins(CONFIG.with_name('twitch-accounts.json')):
+                    if login not in logins:
+                        logins.append(login)
+                live_by_login = {}
+                headers = {'Client-Id':cfg['client_id'],'Authorization':'Bearer '+token}
+                for i in range(0, len(logins), 100):
+                    batch = logins[i:i+100]
+                    data = request('https://api.twitch.tv/helix/streams?'+urllib.parse.urlencode({'user_login':batch,'first':len(batch)}, doseq=True), headers=headers)['data']
+                    for s in data:
+                        if isinstance(s, dict):
+                            key = s.get('user_login') or s.get('user_name')
+                            if isinstance(key, str) and key:
+                                live_by_login[key.lower()] = s
+                by_channel = {}
+                now_iso = datetime.now(timezone.utc).isoformat()
+                for login in logins:
+                    tracker = stats_by_channel.setdefault(login, Samples())
+                    s = live_by_login.get(login)
+                    if not s:
+                        tracker.reset(None)
+                        by_channel[login] = {'status':'offline','channel':login,'message':'Aucun live en cours.'}
+                    else:
+                        viewers = int(s['viewer_count'])
+                        by_channel[login] = dict(status='live',channel=s['user_name'],title=s['title'],category=s['game_name'],started=s['started_at'],viewers=viewers,updated=now_iso,**tracker.add(s['id'],viewers))
+                primary_payload = dict(by_channel[primary_login])
+                primary_payload['by_channel'] = by_channel
+                emit(primary_payload)
             delay=30
         except urllib.error.HTTPError as e:
             e.close()  # Only the status and retry headers are used below.

@@ -28,7 +28,8 @@ class AccountTests(unittest.TestCase):
         before = self.path.read_bytes()
         with patch.object(chat, 'validate', return_value=self.info):
             info = account.inspect()
-        self.assertEqual(info, {'type':'account','configured':True,'connected':True,'has_token':True,'login':'viewer','user_id':'123','read':True,'write':True,'follows':False,'message':'Compte Twitch vérifié.'})
+        expected_entry = {'connected':True,'has_token':True,'login':'viewer','user_id':'123','read':True,'write':True,'follows':False,'message':'Compte Twitch vérifié.'}
+        self.assertEqual(info, {'type':'account','configured':True,'accounts':[expected_entry],**expected_entry})
         self.assertEqual(self.path.read_bytes(), before)
         self.assertNotIn('private', json.dumps(info))
 

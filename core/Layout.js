@@ -52,6 +52,8 @@ function overlaySource(choice, widgets, audioSelection) {
 function defaultConfig() { return Validation.defaultConfig() }
 function cleanString(v,limit,fallback) { return Options.cleanString(v,limit,fallback) }
 function titleVAlign(value) { return Options.titleVAlign(value) }
+function isTwitchWidget(kind) { return Options.isTwitchWidget(kind) }
+function twitchAccountId(value) { return Options.twitchAccountId(value) }
 function validate(d) { return Validation.validate(d) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 

@@ -92,6 +92,8 @@ FloatingWindow {
             store.clearMonitorSimulationPreview()
         }
         if (deletion) deletion.close()
+    }
+    onAccountsTabChanged: if (!accountsTab) {
         if (favoriteManager) favoriteManager.close()
     }
     Connections { target: win.store; function onSelectedWidgetChanged() { win.store.clearTwitchToolbarPreview(); win.store.clearMonitorSimulationPreview() } }
@@ -178,6 +180,7 @@ FloatingWindow {
                     visible:win.accountsTab; account:win.service.twitchAccount; obsAccount:win.service.obsAccount; obsState:win.service.obs
                     active:win.accountsTab && win.visible
                     onObsReconnectRequested: win.service.reconnectObs()
+                    onManageFavoritesRequested: accountId => win.openFavoriteManager(accountId)
                 }
                 StudioPages {
                     anchors.fill:parent; anchors.margins:12
@@ -208,10 +211,28 @@ FloatingWindow {
             onWheel: function(event) { studioZoom.handleWheel(event) }
         }
     }
-    function openFavoriteManager() { if (visible && pagesTab) favoriteManager.open() }
+    function openFavoriteManager(accountId) {
+        if (!visible || !accountsTab) return
+        favoriteManager.accountId = typeof accountId === "string" ? accountId : ""
+        favoriteManager.open()
+    }
     Dialog {
         id: favoriteManager
         objectName: "studioFavoriteManager"
+        property string accountId: ""
+        readonly property var managedAccount: {
+            if (win.service && win.service.twitchAccount) win.service.twitchAccount.revision
+            if (!win.service || !win.service.twitchAccount) return null
+            if (typeof win.service.twitchAccount.accountById === "function")
+                return win.service.twitchAccount.accountById(accountId)
+            return win.service.twitchAccount.info || null
+        }
+        readonly property var managedFavorites: {
+            if (!win.service || !win.service.twitchFavorites) return null
+            if (accountId && typeof win.service.twitchFavorites.forAccount === "function")
+                return win.service.twitchFavorites.forAccount(accountId)
+            return win.service.twitchFavorites
+        }
         parent: studioRoot
         anchors.centerIn: parent
         width: Math.max(1, Math.min(1150, parent.width - 32))
@@ -219,18 +240,24 @@ FloatingWindow {
         modal: true; focus: true; padding: 12
         popupType: Popup.Item
         background: Rectangle { color: editorTheme.colors.panel; border.color: editorTheme.colors.border; radius: 10 }
-        header: Text { text: "Gestion des favoris Twitch · commune à tous les widgets"; color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight }
+        header: Text {
+            text: favoriteManager.managedAccount && favoriteManager.managedAccount.login
+                ? ("Favoris Twitch · @" + favoriteManager.managedAccount.login)
+                : "Gestion des favoris Twitch"
+            color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight; textFormat: Text.PlainText
+        }
         footer: StudioButton { readonly property var studioThemeScope: editorTheme; text: "Fermer"; onClicked: favoriteManager.close() }
         contentItem: Widgets.TwitchFavoritesWidget {
-            favorites: win.service.twitchFavorites
+            favorites: favoriteManager.managedFavorites
             twitchAccount: win.service.twitchAccount
+            twitchAccountId: favoriteManager.accountId
             theme: editorTheme.colors
             managementMode: true
-            activePage: favoriteManager.visible && win.visible && win.pagesTab
+            activePage: favoriteManager.visible && win.visible && win.accountsTab
             preferencesJson: '{"sort":"manual","fontSize":18}'
             onPreferencesRequested: value => preferencesJson = value
         }
-        onOpened: if (win.service.twitchFavorites) win.service.twitchFavorites.ensureLoaded()
+        onOpened: if (favoriteManager.managedFavorites) favoriteManager.managedFavorites.ensureLoaded()
     }
     function restoreSelectionFocus() { selectionFocus.restore() }
     function requestDeletion(kind, id) {

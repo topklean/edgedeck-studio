@@ -54,16 +54,18 @@ Rectangle {
             }
             DeckButton {
                 page: toolbarDetails.page; Layout.fillWidth: true
+                readonly property var importAccount: page.resolvedAccount !== undefined ? page.resolvedAccount : (page.twitchAccount ? page.twitchAccount.info : null)
                 text: !page.favoritesAvailable ? "Favoris indisponibles" : !page.canUpdateFavorites ? "Favoris : opération en cours" : "Importer les chaînes suivies"
                 enabled: !page.favoritesOpen && page.canUpdateFavorites && !!page.twitchAccount &&
                     !page.twitchAccount.busy && !page.twitchAccount.changing &&
-                    page.twitchAccount.info.connected && page.twitchAccount.info.follows === true
-                onClicked: page.updateState("import", page.twitchAccount.info.user_id)
+                    !!importAccount && importAccount.connected === true && importAccount.follows === true
+                onClicked: if (importAccount && importAccount.user_id) page.updateState("import", importAccount.user_id)
             }
             Text {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 11
                 color: page.shade("#9baec8","muted")
-                visible: !page.twitchAccount || page.twitchAccount.info.follows !== true
+                readonly property var importAccount: page.resolvedAccount !== undefined ? page.resolvedAccount : (page.twitchAccount ? page.twitchAccount.info : null)
+                visible: !importAccount || importAccount.follows !== true
                 text: "Import : autoriser les suivis dans Studio → Comptes."
             }
             RowLayout {

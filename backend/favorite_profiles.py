@@ -5,7 +5,7 @@ import sys
 from urllib.parse import urlencode, urlsplit
 from urllib.error import HTTPError
 from twitch_transport import load_config, request
-from favorites import normalize, HELIX_BATCH_SIZE, CONFIG, transact
+from favorites import normalize, HELIX_BATCH_SIZE, CONFIG, transact, ensure_account_favorites
 
 
 def avatar_url(value):
@@ -103,12 +103,18 @@ def get_profiles(channels, *, include_live=False, diagnostics=None, identities=N
 
 def main(args):
     try:
+        account_id = None
+        if len(args) >= 2 and args[0] == '--account':
+            account_id = args[1]
+            args = args[2:]
+            ensure_account_favorites(account_id, CONFIG)
         diagnostics = {}
         identities = {}
         profiles = get_profiles(args, include_live=True, diagnostics=diagnostics, identities=identities)
         if any(isinstance(v, str) and v.isascii() and v.isdecimal() for v in identities.values()):
             try:
-                transact(CONFIG, 'resolve_ids', identities)
+                target = ensure_account_favorites(account_id, CONFIG) if account_id else CONFIG
+                transact(target, 'resolve_ids', identities)
             except (OSError, ValueError, TypeError, KeyError):
                 diagnostics['identity_error'] = 'Persistance indisponible'
         result = {'ok': True, 'profiles': profiles, **diagnostics}

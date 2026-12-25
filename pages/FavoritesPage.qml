@@ -68,6 +68,22 @@ Item {
     property bool activePage: false
     property var navigation: null
     property var twitchAccount: null
+    property string twitchAccountId: ""
+    property string ownChatAccountId: ""
+    readonly property string resolvedAccountId: {
+        if (twitchAccount) twitchAccount.revision
+        if (!twitchAccount) return ""
+        if (typeof twitchAccount.effectiveAccountId === "function")
+            return twitchAccount.effectiveAccountId(twitchAccountId)
+        return twitchAccount.info && twitchAccount.info.user_id ? twitchAccount.info.user_id : ""
+    }
+    readonly property var resolvedAccount: {
+        if (twitchAccount) twitchAccount.revision
+        if (!twitchAccount) return null
+        if (typeof twitchAccount.effectiveAccount === "function")
+            return twitchAccount.effectiveAccount(twitchAccountId)
+        return twitchAccount.info || null
+    }
     readonly property bool accountChanging: twitchAccount ? twitchAccount.changing : false
     property string ownChatChannel: ""
     property var ownChatModel
@@ -89,6 +105,13 @@ Item {
     function requestLive(channel) {
         return canUpdateFavorites && channels.includes(channel) && profileLive(channel)
             && updateState("select", channel) === true
+    }
+    function requestExternalLive(channel) {
+        if (!channel || typeof channel !== "string" || !/^[a-z0-9_]{1,25}$/.test(channel)) return false
+        quality = "best"
+        qualityBox.currentIndex = 4
+        startPlayback(false, channel)
+        return true
     }
     function updateState(action, value) { return favorites.updateState(action, value) }
 
@@ -395,6 +418,8 @@ Item {
         id: chat
         selected: page.chatChannel
         ownChatChannel: page.ownChatChannel
+        accountId: page.resolvedAccountId
+        ownChatAccountId: page.ownChatAccountId
         activePage: page.activePage
         wantPlayback: page.wantPlayback
         accountChanging: page.accountChanging

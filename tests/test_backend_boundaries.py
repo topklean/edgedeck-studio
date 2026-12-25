@@ -164,7 +164,7 @@ class BackendBoundaryTests(unittest.TestCase):
             ('collector.py', ['invalid'], '', 1, None),
             ('chat.py', ['invalid'], '', 2, None),
             ('twitch_account.py', ['invalid'], '', 2, {'type': 'error', 'message': 'Commande compte invalide.'}),
-            ('twitch_account.py', ['status'], '', 0, {'type': 'account', 'configured': False, 'connected': False, 'has_token': False, 'login': '', 'user_id': '', 'read': False, 'write': False, 'follows': False, 'message': 'Application Twitch à configurer : python3 backend/configure_twitch.py'}),
+            ('twitch_account.py', ['status'], '', 0, {'type': 'account', 'configured': False, 'connected': False, 'has_token': False, 'login': '', 'user_id': '', 'read': False, 'write': False, 'follows': False, 'message': 'Application Twitch à configurer : python3 backend/configure_twitch.py', 'accounts': []}),
             ('chat_send.py', [], '{}\n', 0, {'ok': False, 'message': 'Requête invalide.'}),
             ('favorite_profiles.py', [], '', 0, {'ok': True, 'profiles': {}}),
             ('obs_config.py', ['invalid'], '', 2, {'type': 'error', 'message': 'Commande OBS invalide.'}),

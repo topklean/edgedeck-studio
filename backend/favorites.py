@@ -13,7 +13,58 @@ from urllib.parse import parse_qs, urlsplit, urlencode
 
 CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'edge-deck' / 'favorites.json'
 LOGIN = re.compile(r'[a-z0-9_]{1,25}\Z')
+ACCOUNT_ID = re.compile(r'[0-9]{1,32}\Z')
 HELIX_BATCH_SIZE = 100
+
+
+def favorites_path(account_id=None, base_config=None):
+    """Return the persistent favorites file path for an account, or legacy favorites.json."""
+    base = CONFIG if base_config is None else Path(base_config)
+    if account_id is None or account_id == '':
+        return base
+    if not isinstance(account_id, str) or not ACCOUNT_ID.fullmatch(account_id):
+        raise ValueError('Identifiant de compte Twitch invalide')
+    return base.with_name(f'favorites-{account_id}.json')
+
+
+def _legacy_favorites_owner(directory):
+    """Read optional legacyFavoritesOwner from twitch-accounts.json without importing auth."""
+    accounts_path = directory / 'twitch-accounts.json'
+    if not accounts_path.exists():
+        return ''
+    try:
+        raw = json.loads(accounts_path.read_text(encoding='utf-8'))
+        owner = raw.get('legacyFavoritesOwner', '') if isinstance(raw, dict) else ''
+        return owner if isinstance(owner, str) and ACCOUNT_ID.fullmatch(owner) else ''
+    except (OSError, ValueError):
+        return ''
+
+
+def ensure_account_favorites(account_id, base_config=None):
+    """Resolve an account's favorites file, copying legacy favorites.json once non-destructively."""
+    base = CONFIG if base_config is None else Path(base_config)
+    target = favorites_path(account_id, base)
+    if target == base or target.exists() or not base.exists():
+        return target
+    owner = _legacy_favorites_owner(base.parent)
+    if owner:
+        if owner != account_id:
+            return target
+    else:
+        existing_per_account = [p for p in base.parent.glob('favorites-*.json') if p.name != base.name]
+        if existing_per_account:
+            return target
+    base.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    fd = os.open(target.with_suffix('.lock'), os.O_CREAT | os.O_RDWR, 0o600)
+    with os.fdopen(fd, 'r+') as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        if not target.exists() and base.exists():
+            try:
+                data = read_model(base)
+                save(target, data)
+            except (OSError, ValueError, TypeError):
+                pass
+    return target
 
 
 def normalize(value):

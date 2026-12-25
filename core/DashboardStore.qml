@@ -183,7 +183,7 @@ Item {
     function snapshot() {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
-        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
+        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,twitchAccountId:L.isTwitchWidget(x.kind)?L.twitchAccountId(x.twitchAccountId):"",waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
         return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
             pages:p, widgets:w}, preservedJson)
@@ -410,6 +410,7 @@ Item {
                 fontSize: clip.fontSize,
                 latencyProfile: clip.latencyProfile,
                 audioDeviceId: clip.audioDeviceId,
+                twitchAccountId: clip.twitchAccountId,
                 waveformPrefs: clip.waveformPrefs,
                 favoritePrefs: clip.favoritePrefs,
                 gx: clip.gx,
@@ -453,7 +454,7 @@ Item {
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
-        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",twitchAccountId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectWidget(id);revision++;save()
     }
     function _snapshotClipboardItem(w) {
@@ -475,6 +476,7 @@ Item {
             fontSize: w.fontSize,
             latencyProfile: w.latencyProfile,
             audioDeviceId: w.audioDeviceId,
+            twitchAccountId: L.isTwitchWidget(w.kind) ? L.twitchAccountId(w.twitchAccountId) : "",
             waveformPrefs: w.waveformPrefs,
             favoritePrefs: L.favoritePreferences(w.favoritePrefs),
             preservedData: L.extractWidgetData(preservedJson, w.wid, w.kind)
@@ -576,6 +578,7 @@ Item {
                 fontSize: clip.fontSize,
                 latencyProfile: clip.latencyProfile,
                 audioDeviceId: clip.audioDeviceId,
+                twitchAccountId: clip.twitchAccountId,
                 waveformPrefs: clip.waveformPrefs,
                 favoritePrefs: clip.favoritePrefs
             }, r, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
@@ -795,7 +798,8 @@ Item {
     }
     function setOption(id,key,value) {
         let i=widgetIndex(id);if(i<0)return
-        if(["label","titleVAlign","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(["label","titleVAlign","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","twitchAccountId","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(key==="twitchAccountId"){if(!ready||!L.isTwitchWidget(widgets.get(i).kind))return;value=L.twitchAccountId(value)}
         if(key==="favoritePrefs"){if(!ready||widgets.get(i).kind!=="twitch_favorites")return;value=L.favoritePreferences(value)}
         if(key==="audioOrderJson"){if(!ready||widgets.get(i).kind!=="audio")return;value=L.audioOrder(value)}
         if(key==="twitchToolbarShowBorder"||key==="twitchToolbarOpacity"||key==="twitchToolbarEnabled") {

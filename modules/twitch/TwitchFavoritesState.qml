@@ -8,6 +8,7 @@ QtObject {
     required property var profileWorker
     required property string script
     required property string profileScript
+    property string accountId: ""
     property var activeClients: []
     readonly property bool activePage: activeClients.length > 0
     property bool loaded: false
@@ -55,7 +56,8 @@ QtObject {
         receivedState = false
         requester = client
         stateAction = action
-        stateWorker.command = ["python3", "-u", script, action].concat(action === "load" ? [] : [value])
+        const prefix = (typeof accountId === "string" && accountId) ? ["--account", accountId] : []
+        stateWorker.command = ["python3", "-u", script].concat(prefix, [action], action === "load" ? [] : [value])
         if (action === "import") notice = "Import en cours…"
         operationStarted(action)
         stateWorker.running = true
@@ -65,7 +67,7 @@ QtObject {
         try {
             const data = JSON.parse(line)
             if (!data.ok) { receivedState = true; notice = (stateAction === "import" ? "Import : " : "") + data.message; return }
-            if (stateAction === "select" && data.selected !== stateWorker.command[4])
+            if (stateAction === "select" && data.selected !== stateWorker.command[stateWorker.command.length - 1])
                 throw new Error("Unexpected selection")
             if (data.ok !== true || (data.groups !== undefined && !Array.isArray(data.groups)) ||
                     (data.favorites !== undefined && !Array.isArray(data.favorites)) ||
@@ -161,7 +163,8 @@ QtObject {
         profileRequestRevision = channelsRevision
         lastProfileKey = key; lastProfileAttempt = now
         receivedProfiles = false
-        profileWorker.command = ["python3", "-u", profileScript].concat(channels)
+        const prefix = (typeof accountId === "string" && accountId) ? ["--account", accountId] : []
+        profileWorker.command = ["python3", "-u", profileScript].concat(prefix, channels)
         profileWorker.running = true
     }
     onChannelsChanged: Qt.callLater(refreshProfiles)

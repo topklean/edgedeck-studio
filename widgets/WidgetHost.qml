@@ -1,6 +1,7 @@
 import QtQuick
 import "../pages"
 import "../modules/audio/waveform" as Wave
+import "../modules/twitch" as Twitch
 import "../core/Layout.js" as Layout
 import "../design/Tokens.js" as Tokens
 import "../design" as Design
@@ -34,6 +35,7 @@ Item {
     property int valueSize: 24
     property bool activePage: false
     property string latencyProfile: "low"
+    property string twitchAccountId: ""
     property bool twitchToolbarShowBorder: true
     property int twitchToolbarOpacity: 90
     property bool twitchToolbarEnabled: true
@@ -46,12 +48,41 @@ Item {
     property var monitorOptions: ({})
     property var monitorDemoValue: null
     clip: true
+    readonly property string resolvedTwitchAccountId: {
+        if (service && service.twitchAccount) service.twitchAccount.revision
+        return service && typeof service.twitchAccountIdFor === "function"
+            ? service.twitchAccountIdFor(twitchAccountId)
+            : (service && service.twitchAccount && typeof service.twitchAccount.effectiveAccountId === "function"
+                ? service.twitchAccount.effectiveAccountId(twitchAccountId) : "")
+    }
+    readonly property var resolvedTwitchAccount: {
+        if (service && service.twitchAccount) service.twitchAccount.revision
+        return service && typeof service.twitchAccountInfoFor === "function"
+            ? service.twitchAccountInfoFor(twitchAccountId)
+            : (service && service.twitchAccount && typeof service.twitchAccount.effectiveAccount === "function"
+                ? service.twitchAccount.effectiveAccount(twitchAccountId) : null)
+    }
+    readonly property var resolvedFavorites: {
+        if (service && service.twitchAccount) service.twitchAccount.revision
+        return service && typeof service.favoritesForAccount === "function"
+            ? service.favoritesForAccount(twitchAccountId)
+            : service.twitchFavorites
+    }
+    readonly property var resolvedStream: {
+        if (service && service.twitchAccount) service.twitchAccount.revision
+        return service && typeof service.streamForAccount === "function"
+            ? service.streamForAccount(twitchAccountId)
+            : service.stream
+    }
+    readonly property string primaryChatAccountId: service && typeof service.primaryChatAccountId === "function" ? service.primaryChatAccountId() : ""
+    readonly property bool twitchAccountUnselected: !!service && !!service.twitchAccount && service.twitchAccount.accountCount > 1 && !resolvedTwitchAccount
+    readonly property bool usesSecondaryOwnChat: !twitchAccountUnselected && resolvedTwitchAccountId.length > 0 && resolvedTwitchAccountId !== primaryChatAccountId && !!resolvedTwitchAccount && !!resolvedTwitchAccount.login
     function metric(k,suffix) { let v=service.metrics[k];return v===null||v===undefined?"—":String(v)+(suffix||"") }
-    function streamVal(k) { let v=service.stream[k];return v===null||v===undefined?"—":String(v) }
+    function streamVal(k) { let v=resolvedStream[k];return v===null||v===undefined?"—":String(v) }
     function pct(k) { let v=service.metrics[k];return v===null||v===undefined?-1:v/100 }
     function elapsed(seconds) { if(!Number.isFinite(seconds)||seconds<0)return "—";return Math.floor(seconds/3600)+"h "+String(Math.floor(seconds/60)%60).padStart(2,"0")+"m" }
     function metricData() {
-        let m=service.metrics,s=service.stream,k=kind
+        let m=service.metrics,s=resolvedStream,k=kind
         switch(k){
         case "cpu":return ["CPU",metric(k," %"),"Temp. "+metric("temp"," °C"),pct(k)]
         case "ram":return ["RAM",metric(k," %"),metric("ram_used"," Gio")+" / "+metric("ram_total"," Gio"),pct(k)]
@@ -118,7 +149,26 @@ Item {
         Wave.AudioWaveformWidget { audioNodes:host.service.audioNodes; peakBroker:host.service.audioPeakBroker || null; theme:host.theme; label:host.label; preferencesJson:host.waveformPrefs; activePage:host.activePage }
     }
     Component { id:chatComp
-        ChatWidget { navigation:host.navigation; theme:host.theme; messages:host.service.chatModel; channel:host.service.chatChannel; status:host.service.chatStatus }
+        Item {
+            Twitch.TwitchChatController {
+                id: secondaryChat
+                selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
+                ownChatChannel: ""
+                accountId: host.usesSecondaryOwnChat ? host.resolvedTwitchAccountId : ""
+                activePage: host.activePage && host.usesSecondaryOwnChat
+                wantPlayback: false
+                accountChanging: !!(host.service.twitchAccount && host.service.twitchAccount.changing)
+                fallbackColor: host.theme.secondary
+            }
+            ListModel { id: emptyChatModel }
+            ChatWidget {
+                anchors.fill: parent
+                navigation: host.navigation; theme: host.theme
+                messages: host.twitchAccountUnselected ? emptyChatModel : (host.usesSecondaryOwnChat ? secondaryChat.chatMessages : host.service.chatModel)
+                channel: host.twitchAccountUnselected ? "" : (host.usesSecondaryOwnChat ? secondaryChat.chatFor : host.service.chatChannel)
+                status: host.twitchAccountUnselected ? "Sélectionne un compte Twitch dans Studio." : (host.usesSecondaryOwnChat ? secondaryChat.chatStatus : host.service.chatStatus)
+            }
+        }
     }
     Component { id:streamStatusComp
         StreamStatusWidget { frameless:host.frameless; theme:host.theme; label:host.label; obs:host.service.obs; valueSize:host.valueSize; preview:false }
@@ -153,13 +203,32 @@ Item {
     }
     // Composite legacy widgets retain the original coordinate system and native player.
     Component { id:favoriteListComp
-        TwitchFavoritesWidget { favorites:host.service.twitchFavorites; theme:host.theme; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
+        TwitchFavoritesWidget { favorites:host.resolvedFavorites; theme:host.theme; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; twitchAccountId:host.twitchAccountId; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
     }
     Component { id:favComp
-        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.service.twitchFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
+        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
     }
     Component { id:twitchComp
-        Item { TwitchPage { navigation:host.navigation; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; streamData:host.service.stream; chatModel:host.service.chatModel; chatStatus:host.service.chatStatus; chatChannel:host.service.chatChannel } }
+        Item {
+            Twitch.TwitchChatController {
+                id: secondaryTwitchChat
+                selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
+                ownChatChannel: ""
+                accountId: host.usesSecondaryOwnChat ? host.resolvedTwitchAccountId : ""
+                activePage: host.activePage && host.usesSecondaryOwnChat
+                wantPlayback: false
+                accountChanging: !!(host.service.twitchAccount && host.service.twitchAccount.changing)
+                fallbackColor: host.theme.secondary
+            }
+            ListModel { id: emptyTwitchChatModel }
+            TwitchPage {
+                navigation:host.navigation; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme
+                streamData:host.resolvedStream
+                chatModel:host.twitchAccountUnselected ? emptyTwitchChatModel : (host.usesSecondaryOwnChat ? secondaryTwitchChat.chatMessages : host.service.chatModel)
+                chatStatus:host.twitchAccountUnselected ? "Sélectionne un compte Twitch dans Studio." : (host.usesSecondaryOwnChat ? secondaryTwitchChat.chatStatus : host.service.chatStatus)
+                chatChannel:host.twitchAccountUnselected ? "" : (host.usesSecondaryOwnChat ? secondaryTwitchChat.chatFor : host.service.chatChannel)
+            }
+        }
     }
     Component { id:systemComp
         Item { SystemPage { width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; metrics:host.service.metrics; history:host.service.cpuHistory } }

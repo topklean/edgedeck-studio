@@ -20,6 +20,15 @@ Rectangle {
     property bool managementMode: false
     property var navigation: null
     property var twitchAccount: null
+    property string twitchAccountId: ""
+    readonly property var resolvedAccount: {
+        if (twitchAccount) twitchAccount.revision
+        if (!twitchAccount) return null
+        if (typeof twitchAccount.effectiveAccount === "function")
+            return twitchAccount.effectiveAccount(twitchAccountId)
+        return twitchAccount.info || null
+    }
+    readonly property bool needsAccountSelection: !managementMode && !!twitchAccount && twitchAccount.accountCount > 1 && !resolvedAccount
     property bool initialized: false
     property var registeredService: null
     property bool registeredCollector: false
@@ -105,7 +114,8 @@ Rectangle {
     function profileOffline(channel) { return !!favorites && favorites.profileOffline(channel) }
     function play(channel) {
         if (preview || managementMode || !activePage || !enabled || !favorites || !favorites.profileLive(channel)) return false
-        if (!navigation || !navigation.playFavorite(channel)) {
+        const acctId = resolvedAccount && resolvedAccount.user_id ? resolvedAccount.user_id : ""
+        if (!navigation || !navigation.playFavorite(channel, acctId)) {
             feedback = "Lecteur Twitch absent ou occupé."
             return false
         }
@@ -253,7 +263,8 @@ Rectangle {
         }
         Text {
             Layout.fillWidth: true
-            text: !root.favorites || !root.favorites.stateAvailable ? "Favoris indisponibles" : root.feedback || (!root.favorites.loaded ? (root.preview ? "Cache non chargé" : root.favorites.notice) : root.favorites.channels.length + " favori(s)" + (root.preview ? " · cache" : ""))
+            readonly property string accountPrefix: root.resolvedAccount && root.resolvedAccount.login ? "@" + root.resolvedAccount.login + " · " : ""
+            text: root.needsAccountSelection ? "Sélectionne un compte Twitch dans Studio" : !root.favorites || !root.favorites.stateAvailable ? "Favoris indisponibles" : root.feedback || (!root.favorites.loaded ? (root.preview ? accountPrefix + "Cache non chargé" : root.favorites.notice) : accountPrefix + root.favorites.channels.length + " favori(s)" + (root.preview ? " · cache" : ""))
             color: root.theme.muted; font.pixelSize: Math.max(12, root.detailFont); elide: Text.ElideRight; textFormat: Text.PlainText
         }
         FavoriteButton { visible: root.managementMode && !root.preview && !!root.favorites && !root.favorites.loaded; Layout.fillWidth: true; text: "Charger les favoris locaux"; enabled: !!root.favorites && root.favorites.canUpdate(); onClicked: root.favorites.ensureLoaded() }
@@ -378,7 +389,7 @@ Rectangle {
                     FavoriteLabel { text: "Statut" }
                     FavoriteCombo { id: statusBox; Layout.fillWidth:true; model:["Tous","Direct","Hors ligne","Inconnu"]; currentIndex:["all","live","offline","unknown"].indexOf(root.prefs.filter); enabled:!root.editing; onActivated:root.setPref("filter",["all","live","offline","unknown"][currentIndex]) }
                     FavoriteLabel { visible:root.editing; text:root.canDrag ? "Glisser avec ↕ pour déplacer" : "Tri manuel sans recherche pour glisser" }
-                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Importer les chaînes suivies"; enabled:root.canEdit && !!root.twitchAccount && !root.twitchAccount.busy && !root.twitchAccount.changing && root.twitchAccount.info.connected && root.twitchAccount.info.follows === true; onClicked:root.favorites.updateState(root,"import",root.twitchAccount.info.user_id) }
+                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Importer les chaînes suivies"; enabled:root.canEdit && !!root.twitchAccount && !root.twitchAccount.busy && !root.twitchAccount.changing && !!root.resolvedAccount && root.resolvedAccount.connected === true && root.resolvedAccount.follows === true; onClicked: if (root.resolvedAccount && root.resolvedAccount.user_id) root.favorites.updateState(root,"import",root.resolvedAccount.user_id) }
                     FavoriteField { id: loginInput; visible:root.editing; Layout.fillWidth:true; placeholderText:"Pseudo ou URL Twitch" }
                     FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Ajouter un favori"; enabled:root.canEdit && loginInput.text.trim().length>0; onClicked: { if(root.mutate("add_local",{login:loginInput.text})) loginInput.clear() } }
                     FavoriteCombo { id: groupBox; visible:root.editing; Layout.fillWidth:true; model:root.favorites ? root.favorites.groups : []; textRole:"name"; valueRole:"id"; currentIndex:!root.favorites ? -1 : root.favorites.groups.findIndex(g=>g.id===root.groupTarget); onActivated:root.groupTarget=currentValue }

@@ -158,7 +158,6 @@ ColumnLayout {
         Text { text:"Pages et widgets"; font.pixelSize:24; font.bold:true; color:editorPage.editorColors.text }
         Item { Layout.fillWidth:true }
         Text { text:"Édition en direct"; color:editorPage.editorColors.muted; font.pixelSize:13 }
-        StudioButton { text:"Gérer les favoris Twitch"; onClicked:win.openFavoriteManager() }
         StudioButton { text:"Enregistrer"; onClicked:win.store.save() }
     }
     Item {
