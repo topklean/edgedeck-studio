@@ -12,8 +12,8 @@ ColumnLayout {
     signal resetRequested()
 
     readonly property int collapsedPagesWidth: 38
-    property real expandedPagesWidth: 200
-    property real animatedPagesWidth: 200
+    property real expandedPagesWidth: 214
+    property real animatedPagesWidth: 214
     property bool pagesCollapsed: !!(win && win.pageListCollapsed)
     property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
     property bool pagesAnimating: false
@@ -80,8 +80,8 @@ ColumnLayout {
         flyoutOpenTimer.stop()
         flyoutCloseTimer.stop()
         pagesFlyoutOpen = false
-        if (nextCollapsed && pagesPane.width >= 180)
-            expandedPagesWidth = Math.max(180, Math.min(300, Math.round(pagesPane.width)))
+        if (nextCollapsed && pagesPane.width >= 214)
+            expandedPagesWidth = Math.max(214, Math.min(300, Math.round(pagesPane.width)))
         pagesWidthAnim.stop()
         pagesAnimating = true
         pagesCollapsed = nextCollapsed
@@ -153,14 +153,6 @@ ColumnLayout {
     }
 
     spacing:10
-    RowLayout {
-        Layout.fillWidth:true
-        Text { text:"Pages et widgets"; font.pixelSize:24; font.bold:true; color:editorPage.editorColors.text }
-        Item { Layout.fillWidth:true }
-        Text { text:"Édition en direct"; color:editorPage.editorColors.muted; font.pixelSize:13 }
-        StudioButton { text:"Gérer les favoris Twitch"; onClicked:win.openFavoriteManager() }
-        StudioButton { text:"Enregistrer"; onClicked:win.store.save() }
-    }
     Item {
         id: pagesWorkspace
         Layout.fillWidth: true
@@ -188,7 +180,7 @@ ColumnLayout {
                 onCollapseToggled: editorPage.togglePagesCollapsed()
                 onDeletePageRequested: editorPage.deletePageRequested()
                 SplitView.preferredWidth: editorPage.animatedPagesWidth
-                SplitView.minimumWidth: (editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 180
+                SplitView.minimumWidth: (editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 214
                 SplitView.maximumWidth: (!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 300
             }
             StudioCanvasCatalog {

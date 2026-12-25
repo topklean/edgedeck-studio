@@ -93,8 +93,14 @@ ColumnLayout {
     function addCatalogWidget(kind) {
         const before = win.store.selectedWidget
         win.store.addWidget(kind)
-        if (win.store.selectedWidget && win.store.selectedWidget !== before)
+        if (win.store.selectedWidget && win.store.selectedWidget !== before) {
+            if (LayoutLogic.isTwitchWidget(kind) && win.service && win.service.twitchAccount
+                    && win.service.twitchAccount.accountCount === 1
+                    && win.service.twitchAccount.accounts[0] && win.service.twitchAccount.accounts[0].user_id) {
+                win.store.setOption(win.store.selectedWidget, "twitchAccountId", win.service.twitchAccount.accounts[0].user_id)
+            }
             win.restoreSelectionFocus()
+        }
     }
 
     onVisibleChanged: if (!visible) {
@@ -368,7 +374,6 @@ ColumnLayout {
             }
         }
         Item { Layout.fillWidth: true }
-        Text { text:"2560 × 720 · " + preview.gridCols + " × " + preview.gridRows; color:canvasPanel.editorColors.muted; font.pixelSize:12; textFormat:Text.PlainText }
     }
     // Shortcut toolbar above the canvas preview: undo/redo, delete selection, grid magnet snap and grid size.
     RowLayout {
@@ -469,14 +474,6 @@ ColumnLayout {
         }
 
         Item { Layout.fillWidth: true }
-
-        Text {
-            objectName: "canvasSnapStatus"
-            text: (!win || win.canvasSnapToGrid !== false) ? "Aimant actif" : "Placement libre"
-            color: (!win || win.canvasSnapToGrid !== false) ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
-            font.pixelSize: 11
-            textFormat: Text.PlainText
-        }
     }
     StudioSection { theme: canvasPanel.editorColors;
         id:previewFrame; Layout.fillWidth:true; Layout.preferredHeight:Math.min(width*18/64+16,canvasPanel.viewportHeight*.43)
@@ -581,6 +578,8 @@ ColumnLayout {
                     pMap[p.wid] = {gx: p.gx, gy: p.gy}
                 }
                 dragPushedMap = pMap
+                if ((Math.abs(plan.cdx) > 1e-6 || Math.abs(plan.cdy) > 1e-6) && win && win.store && typeof win.store.markPendingSave === "function")
+                    win.store.markPendingSave()
             }
 
             function startDragSettle() {
@@ -603,6 +602,8 @@ ColumnLayout {
                 if (plan && (Math.abs(plan.cdx) > 1e-6 || Math.abs(plan.cdy) > 1e-6 || plan.pushed.length > 0)) {
                     const updates = plan.moving.concat(plan.pushed)
                     win.store.applyWidgetPositions(updates)
+                } else if (win && win.store && typeof win.store.clearPendingSave === "function") {
+                    win.store.clearPendingSave()
                 }
                 resetDragVisual()
                 Qt.callLater(function() { preview.suppressBlockAnim = false })
@@ -738,6 +739,7 @@ ColumnLayout {
                     id:block
                     required property string wid; required property string pid; required property string kind; required property string label
                     required property string titleVAlign
+                    required property string twitchAccountId
                     required property real gx; required property real gy; required property real gw; required property real gh
                     readonly property bool isSelected: win.store.selectedWidgets.indexOf(wid) >= 0
                     readonly property bool isSingleSelected: win.store.selectedWidgets.length === 1 && win.store.selectedWidget === wid
@@ -830,7 +832,15 @@ ColumnLayout {
                     Component {
                         id:favoritesPreview
                         TwitchFavoritesWidget {
-                            favorites:win.service.twitchFavorites; theme:win.store.theme; label:block.label; preview:true
+                            favorites: {
+                                if (win.service && win.service.twitchAccount) win.service.twitchAccount.revision
+                                return win.service && typeof win.service.favoritesForAccount === "function"
+                                    ? win.service.favoritesForAccount(block.twitchAccountId)
+                                    : win.service.twitchFavorites
+                            }
+                            twitchAccount: win.service.twitchAccount
+                            twitchAccountId: block.twitchAccountId
+                            theme:win.store.theme; label:block.label; preview:true
                             preferencesJson:{win.store.revision;let w=win.store.widget(block.wid);return w?w.favoritePrefs:"{}"}
                         }
                     }

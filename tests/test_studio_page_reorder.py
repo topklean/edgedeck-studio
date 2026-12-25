@@ -319,11 +319,93 @@ class StudioPageReorderTest(unittest.TestCase):
         canvas = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertIn('function addCatalogWidget(kind)', canvas)
         self.assertIn('onClicked:canvasPanel.addCatalogWidget(modelData.kind)', canvas)
-        add_body = canvas[canvas.index('function addCatalogWidget(kind)'):canvas.index('function addCatalogWidget(kind)') + 260]
+        add_body = canvas[canvas.index('function addCatalogWidget(kind)'):canvas.index('onVisibleChanged: if (!visible)')]
         self.assertIn('win.store.addWidget(kind)', add_body)
         self.assertIn('win.restoreSelectionFocus()', add_body)
         copy_body = win[win.index('function copySelectedWidget()'):win.index('function selectAllPageWidgets()')]
         self.assertGreaterEqual(copy_body.count('restoreSelectionFocus()'), 2)
+
+    def test_save_button_dirty_state_no_live_label_and_global_export(self):
+        pages = (ROOT / 'studio/StudioPages.qml').read_text(encoding='utf-8')
+        page_list = (ROOT / 'studio/StudioPageList.qml').read_text(encoding='utf-8')
+        globals_qml = (ROOT / 'studio/GlobalSettings.qml').read_text(encoding='utf-8')
+        drawer_qml = (ROOT / 'studio/DrawerSettings.qml').read_text(encoding='utf-8')
+        win_qml = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
+        store_qml = (ROOT / 'core/DashboardStore.qml').read_text(encoding='utf-8')
+        undo_js = (ROOT / 'core/UndoHistory.js').read_text(encoding='utf-8')
+
+        self.assertNotIn('Édition en direct', pages)
+        self.assertNotIn('text:"Pages et widgets"', pages)
+        for src in (pages, page_list, globals_qml, drawer_qml):
+            self.assertNotIn('saveDashboardButton', src)
+            self.assertNotIn('globalSaveButton', src)
+            self.assertNotIn('drawerSaveButton', src)
+            self.assertNotIn('text: "Enregistrer"', src)
+            self.assertNotIn('text:"Enregistrer"', src)
+        self.assertNotIn('objectName: "exportDashboardButton"', page_list)
+        self.assertIn('objectName: "globalExportButton"', globals_qml)
+        self.assertIn('Exporter la configuration', globals_qml)
+        self.assertIn('signal exportRequested()', globals_qml)
+        self.assertIn('onExportRequested: win.exportDashboard()', win_qml)
+        self.assertIn('readonly property bool exportingDashboard: exportProc.running', win_qml)
+        canvas_qml = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertNotIn('objectName: "canvasSnapStatus"', canvas_qml)
+        self.assertNotIn('text:"2560 × 720 · "', canvas_qml)
+        for token in (
+            'objectName: "studioStatusBar"',
+            'objectName: "studioStatusSeparator"',
+            'objectName: "statusScreenResolution"',
+            'objectName: "statusSnapState"',
+            'objectName: "statusGridState"',
+            'objectName: "statusAutoCollapseState"',
+            'objectName: "statusSaveIndicator"',
+            'objectName: "statusSaveDot"',
+            'objectName: "statusSaveState"',
+            '"À enregistrer"',
+            '"Enregistrement…"',
+            '"Enregistré"',
+            'import QtQuick.Layouts',
+        ):
+            self.assertIn(token, win_qml)
+        self.assertIn('/backend/export_dashboard.py', win_qml)
+        self.assertIn('property string saveState: "saved"', store_qml)
+        self.assertIn('function markPendingSave()', store_qml)
+        self.assertIn('function clearPendingSave()', store_qml)
+        self.assertIn('function needsSave(state, savedComparable)', undo_js)
+
+        import importlib.util, tempfile, json
+        spec = importlib.util.spec_from_file_location('export_dashboard', ROOT / 'backend/export_dashboard.py')
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        with tempfile.TemporaryDirectory() as tmp:
+            state_file = Path(tmp) / 'export-picker.json'
+            target = Path(tmp) / 'my-backup'
+            payload = json.dumps({'schemaVersion': 1, 'pages': [{'pid': 'p1', 'name': 'P1'}], 'widgets': []})
+            res = mod.export_dashboard(
+                payload,
+                start_dir=tmp,
+                state_path=state_file,
+                which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+                runner=lambda cmd: str(target),
+            )
+            self.assertTrue(res['ok'])
+            exported_path = Path(tmp) / 'my-backup.json'
+            self.assertEqual(res['path'], str(exported_path))
+            self.assertEqual(json.loads(exported_path.read_text(encoding='utf-8'))['schemaVersion'], 1)
+            self.assertEqual(mod.load_last_dir(state_path=state_file), tmp)
+            # Cancelled dialog returns cancelled=True cleanly
+            cancelled = mod.export_dashboard(
+                payload,
+                start_dir=tmp,
+                state_path=state_file,
+                which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+                runner=lambda cmd: '',
+            )
+            self.assertFalse(cancelled['ok'])
+            self.assertTrue(cancelled['cancelled'])
+            # Invalid JSON is rejected before touching disk
+            invalid = mod.export_dashboard('{bad json', start_dir=tmp, state_path=state_file)
+            self.assertFalse(invalid['ok'])
 
 
 if __name__ == '__main__':

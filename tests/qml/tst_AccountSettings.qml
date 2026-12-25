@@ -8,6 +8,8 @@ Item {
     QtObject {
         id: fakeAccount
         property var info: ({configured:true, connected:true, has_token:true, login:"fixture", user_id:"1", read:true, write:true, follows:false, message:"Fixture locale"})
+        property var accounts: ([{connected:true, has_token:true, login:"fixture", user_id:"1", read:true, write:true, follows:true, message:"Fixture locale"}, {connected:true, has_token:true, login:"second", user_id:"2", read:true, write:false, follows:true, message:"Second compte"}])
+        property int revision: 0
         property bool changing: false
         property bool busy: false
         property string operation: ""
@@ -15,8 +17,9 @@ Item {
         property string feedback: ""
         property int refreshCount: 0
         property string lastOperation: ""
+        property string lastAccountId: ""
         function refresh() { refreshCount++ }
-        function start(mode) { lastOperation = mode }
+        function start(mode, accountId) { lastOperation = mode; lastAccountId = accountId || "" }
         function cancel() { lastOperation = "cancel" }
     }
     Component {

@@ -47,6 +47,35 @@ ShellRoot {
     property alias chatModel: messages
     property alias twitchAccount: twitchAccountService
     TwitchAccount { id: twitchAccountService }
+    function twitchAccountIdFor(requestedId) {
+        return twitchAccountService ? twitchAccountService.effectiveAccountId(requestedId) : ""
+    }
+    function twitchAccountInfoFor(requestedId) {
+        return twitchAccountService ? twitchAccountService.effectiveAccount(requestedId) : null
+    }
+    function favoritesForAccount(requestedId) {
+        const id = twitchAccountIdFor(requestedId)
+        if (id) return twitchFavoritesService.forAccount(id)
+        if (twitchAccountService && twitchAccountService.accountCount > 1) return null
+        return twitchFavoritesService
+    }
+    function streamForAccount(requestedId) {
+        const acct = twitchAccountInfoFor(requestedId)
+        if (acct && acct.login) {
+            const key = acct.login.toLowerCase()
+            if (collectors.stream && collectors.stream.by_channel && collectors.stream.by_channel[key])
+                return collectors.stream.by_channel[key]
+            if (collectors.stream && (collectors.stream.status === "unconfigured" || collectors.stream.status === "loading" || collectors.stream.status === "error"))
+                return collectors.stream
+            return {status:"offline", channel:acct.login, message:"Aucun live en cours."}
+        }
+        if (twitchAccountService && twitchAccountService.accountCount > 1)
+            return {status:"unselected", channel:"", message:"Sélectionne un compte Twitch dans Studio."}
+        return collectors.stream
+    }
+    function primaryChatAccountId() {
+        return chatProc ? chatProc.accountId : ""
+    }
     property alias obsAccount: obsAccountService
     ObsAccount { id: obsAccountService }
     property alias twitchFavorites: twitchFavoritesService
@@ -94,7 +123,9 @@ ShellRoot {
         obsCollectors: collectors
     }
     Process {
-        id:chatProc; command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]
+        id:chatProc
+        property string accountId: ""
+        command:["python3","-u",Quickshell.shellDir+"/backend/chat.py"]
         stdout:SplitParser { onRead:line=>{
             if(root.twitchAccount.changing)return; try{let d=JSON.parse(line);if(d.type==="status"){root.chatStatus=d.message;if(d.channel&&d.channel!==root.chatChannel){messages.clear();root.chatChannel=d.channel}}
             else if(d.type==="message"){messages.append({messageId:d.message_id||"",replySender:d.reply_sender||"",sender:d.sender,body:d.body,stamp:d.stamp,nameColor:d.color||"#b7a0ff",fragmentsJson:JSON.stringify(d.fragments||[]),badgesJson:JSON.stringify(d.badges||[])});if(messages.count>100)messages.remove(0)}}catch(e){console.warn("EdgeDeck: invalid chat sample")}
@@ -105,10 +136,26 @@ ShellRoot {
     function syncOwnChat() {
         if (!chatProc) return
         if (twitchAccount.changing) { chatProc.running = false; messages.clear(); root.chatStatus = "Changement de compte…" }
-        else chatProc.running = needsChat
+        else {
+            const primaryId = twitchAccount.accounts && twitchAccount.accounts.length > 0 ? twitchAccount.accounts[0].user_id : ""
+            if (chatProc.accountId !== primaryId) {
+                chatProc.running = false
+                messages.clear()
+                root.chatChannel = ""
+                chatProc.accountId = primaryId
+                chatProc.command = primaryId
+                    ? ["python3", "-u", Quickshell.shellDir + "/backend/chat.py", "--account", primaryId]
+                    : ["python3", "-u", Quickshell.shellDir + "/backend/chat.py"]
+            }
+            chatProc.running = needsChat
+        }
     }
     onNeedsChatChanged: syncOwnChat()
-    Connections { target: root.twitchAccount; function onChangingChanged() { root.syncOwnChat() } }
+    Connections {
+        target: root.twitchAccount
+        function onChangingChanged() { root.syncOwnChat() }
+        function onRevisionChanged() { if (!root.twitchAccount.changing) root.syncOwnChat() }
+    }
     Process {
         id:tray; command:["python3","-u",Quickshell.shellDir+"/backend/tray.py"]
         running:true
@@ -202,13 +249,25 @@ ShellRoot {
                         return false
                     }
                     // Explicit request from the separate favorites list; never create a player.
-                    function playFavorite(channel) {
+                    function playFavorite(channel, accountId) {
                         if (inOverview || drawer.shown) return false
                         for (let i=0; i<widgetRepeater.count; i++) {
                             const item = widgetRepeater.itemAt(i)
                             if (item && item.requestFavoritePlayback(channel)) {
                                 dashboard.choosePage(item.pid)
                                 return true
+                            }
+                        }
+                        if (accountId && typeof root.favoritesForAccount === "function") {
+                            const sourceFav = root.favoritesForAccount(accountId)
+                            if (sourceFav && sourceFav.profileLive(channel)) {
+                                for (let i=0; i<widgetRepeater.count; i++) {
+                                    const item = widgetRepeater.itemAt(i)
+                                    if (item && item.requestExternalFavoritePlayback(channel)) {
+                                        dashboard.choosePage(item.pid)
+                                        return true
+                                    }
+                                }
                             }
                         }
                         return false
@@ -473,6 +532,7 @@ ShellRoot {
                             required property real gx; required property real gy; required property real gw; required property real gh
                             required property int fontSize
                             required property string latencyProfile
+                            required property string twitchAccountId
                             required property bool twitchToolbarShowBorder
                             required property int twitchToolbarOpacity
                             required property bool twitchToolbarEnabled
@@ -518,6 +578,10 @@ ShellRoot {
                                 const view = widgetHost.twitchView
                                 return !!view && view.requestLive(channel) === true
                             }
+                            function requestExternalFavoritePlayback(channel) {
+                                const view = widgetHost.twitchView
+                                return !!view && typeof view.requestExternalLive === "function" && view.requestExternalLive(channel) === true
+                            }
                             function ownsFavoriteEdge(point) {
                                 const view = widgetHost.twitchView
                                 if (!visible || !enabled || !view || !view.favoriteDrawer) return false
@@ -553,6 +617,7 @@ ShellRoot {
                                 showInputs:widget.showInputs; showOutputs:widget.showOutputs; showApps:widget.showApps
                                 valueSize:widget.fontSize; activePage:widget.pid===dashboard.currentPage
                                 latencyProfile:widget.latencyProfile
+                                twitchAccountId:widget.twitchAccountId
                                 twitchToolbarShowBorder:widget.twitchToolbarShowBorder
                                 twitchToolbarOpacity:widget.twitchToolbarOpacity
                                 twitchToolbarEnabled:widget.twitchToolbarEnabled

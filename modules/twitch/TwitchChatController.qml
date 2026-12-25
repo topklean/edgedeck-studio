@@ -12,13 +12,18 @@ QtObject {
     required property bool wantPlayback
     required property bool accountChanging
     required property var fallbackColor
+    property string accountId: ""
+    property string ownChatAccountId: ""
 
     property bool visited: false
     onActivePageChanged: if (activePage) visited = true
     Component.onCompleted: if (activePage) visited = true
-    readonly property bool ownChannel: selected.length > 0 && selected === ownChatChannel.toLowerCase()
+    readonly property bool sameChatAccount: !accountId || !ownChatAccountId || accountId === ownChatAccountId
+    readonly property bool ownChannel: sameChatAccount && selected.length > 0 && selected === ownChatChannel.toLowerCase()
     readonly property string desiredChat: (visited || activePage || wantPlayback) && !ownChannel && !accountChanging ? selected : ""
+    readonly property string desiredKey: desiredChat ? (accountId + "|" + desiredChat) : ""
     property string chatFor: ""
+    property string chatForKey: ""
     property string chatStatus: "Sélectionne une chaîne."
     readonly property ListModel chatMessages: ListModel { id: messages }
 
@@ -26,23 +31,28 @@ QtObject {
         messages.clear()
         chatStatus = "Connexion au chat…"
         chatFor = ""
+        chatForKey = ""
         if (chatProc.running) chatProc.running = false
         chatSync.restart()
     }
-    onDesiredChatChanged: changeChannel()
+    onDesiredKeyChanged: changeChannel()
 
     function reconcileChat() {
-        if (chatProc.running && chatFor !== desiredChat) { chatProc.running = false; chatSync.restart(); return }
-        if (!chatProc.running && desiredChat && chatFor !== desiredChat) {
+        if (chatProc.running && chatForKey !== desiredKey) { chatProc.running = false; chatSync.restart(); return }
+        if (!chatProc.running && desiredChat && chatForKey !== desiredKey) {
             chatFor = desiredChat
+            chatForKey = desiredKey
             messages.clear()
             chatStatus = "Connexion au chat…"
-            chatProc.command = ["python3", "-u", Quickshell.shellDir + "/backend/chat.py", "--channel", chatFor]
+            const cmd = ["python3", "-u", Quickshell.shellDir + "/backend/chat.py"]
+            if (accountId) cmd.push("--account", accountId)
+            cmd.push("--channel", chatFor)
+            chatProc.command = cmd
             chatProc.running = true
         }
     }
     function acceptLine(line) {
-        if (chatFor !== desiredChat || !desiredChat) return
+        if (chatForKey !== desiredKey || !desiredChat) return
         try {
             const data = JSON.parse(line)
             if (data.type === "status") chatStatus = data.message
@@ -60,8 +70,8 @@ QtObject {
     }
     function chatExited() {
         // A permanent failure must not trigger an automatic restart loop.
-        if (chatFor === desiredChat && desiredChat) chatStatus += " • Chat arrêté"
-        else { chatFor = ""; chatSync.restart() }
+        if (chatForKey === desiredKey && desiredChat) chatStatus += " • Chat arrêté"
+        else { chatFor = ""; chatForKey = ""; chatSync.restart() }
     }
     readonly property Timer syncTimer: Timer {
         id: chatSync

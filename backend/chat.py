@@ -46,9 +46,9 @@ def welcome(socket):
     return packet['payload']['session']
 
 
-def session(cfg, seen, connect):
-    token, info = token_info(cfg)
-    channel = cfg['channel']
+def session(cfg, seen, connect, account_id=None, explicit_channel=False):
+    token, info = token_info(cfg, account_id=account_id) if account_id else token_info(cfg)
+    channel = cfg['channel'] if explicit_channel or not account_id else (info.get('login') or cfg['channel'])
     h = headers(cfg, token)
     users = http(HELIX + 'users?' + urllib.parse.urlencode({'login': channel}), headers=h)['data']
     if not users: raise AuthRequired('Chaîne Twitch introuvable • vérifier twitch.json')
@@ -83,13 +83,13 @@ def session(cfg, seen, connect):
             elif kind == 'revocation':
                 raise Revoked('Abonnement chat révoqué • vérifier les autorisations Twitch')
             if time.monotonic() - checked >= 1800:
-                token, info = token_info(cfg)
+                token, info = token_info(cfg, account_id=account_id) if account_id else token_info(cfg)
                 checked = time.monotonic()
     finally:
         socket.close()
 
 
-def run(channel_override=None):
+def run(channel_override=None, account_id=None):
     try:
         from websockets.sync.client import connect
     except ImportError:
@@ -99,43 +99,58 @@ def run(channel_override=None):
         try:
             cfg = dict(config())
             if channel_override: cfg['channel'] = channel_override
-            if cfg['channel'] != previous:
-                seen.clear(); previous = cfg['channel']
-            status('Connexion au chat…', cfg['channel'])
-            session(cfg, seen, connect)
+            target_key = (account_id or '', cfg['channel'])
+            if target_key != previous:
+                seen.clear(); previous = target_key
+            status('Connexion au chat…', channel_override or ('' if account_id else cfg['channel']))
+            session(cfg, seen, connect, account_id=account_id, explicit_channel=bool(channel_override))
         except (AuthRequired, Revoked) as e:
-            status(str(e), previous or ''); time.sleep(30); delay = 5
+            status(str(e), channel_override or ''); time.sleep(30); delay = 5
         except urllib.error.HTTPError as e:
             e.close()  # code and headers remain available; the response body is not needed.
             if e.code in (401, 403):
-                status('Accès Twitch refusé • relancer chat.py authorize', previous or '')
+                status('Accès Twitch refusé • relancer chat.py authorize', channel_override or '')
                 time.sleep(60); continue
             reset = e.headers.get('Ratelimit-Reset')
             try: retry = max(0, int(reset) - int(time.time())) if reset else 0
             except ValueError: retry = 0
             wait = max(delay, min(3600, retry)) if e.code == 429 else delay
-            status(f'Twitch HTTP {e.code} • reconnexion dans {wait} s', previous or '')
+            status(f'Twitch HTTP {e.code} • reconnexion dans {wait} s', channel_override or '')
             time.sleep(wait); delay = min(60, delay * 2)
         except Exception as e:
             # Never log exception strings: they may contain request credentials.
-            status(f'Chat indisponible ({type(e).__name__}) • nouvel essai dans {delay} s', previous or '')
+            status(f'Chat indisponible ({type(e).__name__}) • nouvel essai dans {delay} s', channel_override or '')
             time.sleep(delay); delay = min(60, delay * 2)
 
 
 def main():
     args = sys.argv[1:]
     override = None
+    account_id = None
     is_authorize = args in (['authorize'], ['authorize', '--write'])
-    if len(args) == 2 and args[0] == '--channel':
-        override = args[1].lower()
-        if not re.fullmatch(r'[a-z0-9_]{1,25}', override):
-            status('Pseudo Twitch invalide'); return 1
-    elif args and not is_authorize:
-        print('Usage: chat.py [authorize [--write] | --channel LOGIN]', file=sys.stderr); return 2
+    if not is_authorize and args:
+        i = 0
+        while i < len(args):
+            if args[i] == '--channel' and i + 1 < len(args) and override is None:
+                override = args[i + 1].lower()
+                if not re.fullmatch(r'[a-z0-9_]{1,25}', override):
+                    status('Pseudo Twitch invalide'); return 1
+                i += 2
+            elif args[i] == '--account' and i + 1 < len(args) and account_id is None:
+                account_id = args[i + 1]
+                if not auth.valid_account_id(account_id):
+                    status('Compte Twitch invalide'); return 1
+                i += 2
+            else:
+                print('Usage: chat.py [authorize [--write] | [--account ID] [--channel LOGIN]]', file=sys.stderr); return 2
     auth.TOKEN_FILE.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    # Own chat and authorization share the legacy lock. Favorite worker has a
-    # separate lifetime lock, but both use the same refresh lock above.
-    lock_path = auth.TOKEN_FILE.with_suffix('.favorite.lock' if override else '.lock')
+    # Own chat and authorization share the legacy lock. Favorite and per-account
+    # workers use distinct lifetime locks while sharing the refresh lock.
+    if account_id:
+        suffix = f'.favorite-{account_id}.lock' if override else f'.account-{account_id}.lock'
+    else:
+        suffix = '.favorite.lock' if override else '.lock'
+    lock_path = auth.TOKEN_FILE.with_suffix(suffix)
     fd = os.open(lock_path, os.O_CREAT | os.O_RDWR, 0o600)
     with os.fdopen(fd, 'w') as lock:
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -152,7 +167,7 @@ def main():
                     # Fail immediately if an import or account change is running.
                     with auth.account_lock('.account.lock', timeout=0), auth.account_lock('.refresh.lock'):
                         authorize(write='--write' in args)
-            else: run(override)
+            else: run(override, account_id=account_id)
         except KeyboardInterrupt: pass
         except AuthRequired as e: print(str(e), file=sys.stderr); return 1
         except urllib.error.HTTPError as e:

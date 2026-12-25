@@ -5,7 +5,7 @@ import sys
 from urllib.error import HTTPError
 from chat_auth import AuthRequired
 from urllib.parse import urlsplit
-from favorites import CONFIG, transact, normalize, ORGANIZE
+from favorites import CONFIG, transact, normalize, ORGANIZE, ensure_account_favorites
 
 QUALITIES = ('360p', '480p', '720p', '1080p', 'best')
 
@@ -45,8 +45,9 @@ def resolve(channel, quality, relay=False):
     return {'ok': True, 'url': url, 'quality': name}
 
 
-def state(action, channel=''):
-    data = transact(CONFIG, action, channel, detailed=True)
+def state(action, channel='', account_id=None):
+    target = ensure_account_favorites(account_id, CONFIG) if account_id else CONFIG
+    data = transact(target, action, channel, detailed=True)
     return {'ok': True, **data}
 
 
@@ -56,6 +57,11 @@ def emit(message):
 
 def main(args):
     try:
+        account_id = None
+        if len(args) >= 2 and args[0] == '--account':
+            account_id = args[1]
+            args = args[2:]
+            ensure_account_favorites(account_id, CONFIG)
         if len(args) == 3 and args[0] == 'relay':
             from twitch_relay import serve
             result = resolve(args[1], args[2], relay=True)
@@ -65,13 +71,14 @@ def main(args):
             result = resolve(args[1], args[2])
         elif len(args) == 2 and args[0] == 'import':
             from followed_channels import import_followed
-            result = {'ok': True, **import_followed(CONFIG, args[1], detailed=True)}
+            target = ensure_account_favorites(account_id, CONFIG) if account_id else CONFIG
+            result = {'ok': True, **import_followed(target, args[1], detailed=True)}
         elif len(args) == 2 and args[0] in ORGANIZE:
-            result = state(args[0], json.loads(args[1]))
+            result = state(args[0], json.loads(args[1]), account_id=account_id)
         elif args == ['load']:
-            result = state('load')
+            result = state('load', account_id=account_id)
         elif len(args) == 2 and args[0] in ('add', 'select', 'remove'):
-            result = state(*args)
+            result = state(*args, account_id=account_id)
         else:
             result = {'ok': False, 'message': 'Commande invalide.'}
     except AuthRequired:

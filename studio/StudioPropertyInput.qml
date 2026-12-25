@@ -44,10 +44,15 @@ TextField {
         dirty = false
         const id = editingId
         const w = win.store.widget(id)
-        if (!w || id !== win.store.selectedWidget) { restore(); return }
+        if (!w || id !== win.store.selectedWidget) {
+            if (typeof win.store.clearPendingSave === "function") win.store.clearPendingSave()
+            restore()
+            return
+        }
         const value = numeric ? EditLogic.integer(text, low, high) : text
         if (value === null) {
             win.store.status = "Valeur invalide : entier entre " + low + " et " + high
+            if (typeof win.store.clearPendingSave === "function") win.store.clearPendingSave()
             restore()
             return
         }
@@ -56,6 +61,7 @@ TextField {
             r[roleName] = value
             win.store.setGeometry(id, r.gx, r.gy, r.gw, r.gh, true)
         } else win.store.setOption(id, roleName, value)
+        if (typeof win.store.clearPendingSave === "function") win.store.clearPendingSave()
         // Reflect the actual accepted geometry, including clamping or collision refusal.
         restore()
     }
@@ -72,10 +78,12 @@ TextField {
     onTextEdited: {
         editingId = win.store.selectedWidget
         dirty = true
+        if (typeof win.store.markPendingSave === "function") win.store.markPendingSave()
     }
     onEditingFinished: finish()
     Keys.onEscapePressed: {
         dirty = false
+        if (typeof win.store.clearPendingSave === "function") win.store.clearPendingSave()
         restore()
         if (numeric) selectAll()
     }

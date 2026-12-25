@@ -74,6 +74,5 @@ StudioFold {
     }
     StudioButton { Layout.fillWidth: true; text: "Effacer la recherche"; enabled: panel.editable && panel.prefs.search.length > 0; onClicked: panel.setPreference("search", "") }
     StudioButton { Layout.fillWidth: true; text: "Déplier tous les groupes"; enabled: panel.editable && panel.prefs.collapsed.length > 0; onClicked: panel.setPreference("collapsed", []) }
-    StudioSmallText { theme: panel.editorColors; text: "Réglages propres à ce widget. Les directs restent prioritaires en consultation. L'ordre manuel strict est utilisé en édition." }
-    StudioButton { Layout.fillWidth: true; text: "Gérer les favoris Twitch…"; onClicked: panel.win.openFavoriteManager() }
+    StudioSmallText { theme: panel.editorColors; text: "Réglages propres à ce widget. Les directs restent prioritaires en consultation. L'ordre manuel strict est utilisé en édition. Les favoris sont gérés au niveau du compte Twitch affilié (Comptes → Twitch)." }
 }

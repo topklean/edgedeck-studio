@@ -8,9 +8,10 @@ Item {
     required property var page
     readonly property string channel: page.chatChannel
     readonly property var account: page.twitchAccount
+    readonly property var activeAccount: page.resolvedAccount !== undefined ? page.resolvedAccount : (account ? account.info : null)
     readonly property int accountRevision: account ? account.revision : 0
-    readonly property string senderId: account && account.canWrite ? account.info.user_id : ""
-    readonly property string senderLogin: account && !account.changing && account.info.connected ? account.info.login : ""
+    readonly property string senderId: account && !account.changing && activeAccount && activeAccount.connected === true && activeAccount.write === true && activeAccount.user_id ? activeAccount.user_id : ""
+    readonly property string senderLogin: account && !account.changing && activeAccount && activeAccount.connected === true ? (activeAccount.login || "") : ""
     readonly property bool available: senderId.length > 0 && page.activePage && page.chatVisible && channel.length > 0 && !(page.navigation && page.navigation.inOverview)
     property string replyId: ""
     property string replySender: ""
@@ -76,6 +77,7 @@ Item {
     }
     onChannelChanged: resetContext()
     onAccountRevisionChanged: resetContext()
+    onSenderIdChanged: resetContext()
     onAvailableChanged: if (!available) hideKeyboard()
     Process {
         id: senderProc

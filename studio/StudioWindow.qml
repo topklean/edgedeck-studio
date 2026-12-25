@@ -4,6 +4,7 @@ import "StudioTabs.js" as Tabs
 import "../core" as Dashboard
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import "../widgets" as Widgets
 
 FloatingWindow {
@@ -92,6 +93,8 @@ FloatingWindow {
             store.clearMonitorSimulationPreview()
         }
         if (deletion) deletion.close()
+    }
+    onAccountsTabChanged: if (!accountsTab) {
         if (favoriteManager) favoriteManager.close()
     }
     Connections { target: win.store; function onSelectedWidgetChanged() { win.store.clearTwitchToolbarPreview(); win.store.clearMonitorSimulationPreview() } }
@@ -129,7 +132,7 @@ FloatingWindow {
         }
         Flickable {
             id: studioViewport
-            anchors { top: studioHeader.bottom; bottom: studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 4 }
+            anchors { top: studioHeader.bottom; bottom: studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 0 }
             clip: true
             acceptedButtons: Qt.NoButton
             boundsBehavior: Flickable.StopAtBounds
@@ -167,6 +170,8 @@ FloatingWindow {
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
                     canvasGridSize:win.effectiveCanvasGridSize
                     onCanvasGridSizeRequested: size => win.changeCanvasGridSize(size)
+                    exporting: win.exportingDashboard
+                    onExportRequested: win.exportDashboard()
                 }
                 DrawerSettings {
                     id: drawerSettings
@@ -178,6 +183,7 @@ FloatingWindow {
                     visible:win.accountsTab; account:win.service.twitchAccount; obsAccount:win.service.obsAccount; obsState:win.service.obs
                     active:win.accountsTab && win.visible
                     onObsReconnectRequested: win.service.reconnectObs()
+                    onManageFavoritesRequested: accountId => win.openFavoriteManager(accountId)
                 }
                 StudioPages {
                     anchors.fill:parent; anchors.margins:12
@@ -189,11 +195,126 @@ FloatingWindow {
                 }
             }
         }
-        Text {
+        Rectangle {
             id: studioStatus
-            anchors { left:parent.left; right:parent.right; bottom:parent.bottom; leftMargin:14; rightMargin:14; bottomMargin:5 }
-            height:20; verticalAlignment:Text.AlignVCenter; elide:Text.ElideRight; textFormat:Text.PlainText
-            text:win.store.status; color:editorTheme.colors.muted; font.pixelSize:12
+            objectName: "studioStatusBar"
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 28
+            color: editorTheme.colors.panel
+            Rectangle {
+                objectName: "studioStatusSeparator"
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: 1
+                color: editorTheme.colors.border
+            }
+            RowLayout {
+                anchors { fill: parent; leftMargin: 14; rightMargin: 14; topMargin: 1 }
+                spacing: 10
+                Text {
+                    objectName: "studioStatusText"
+                    Layout.fillWidth: true
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: win.store.status
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 12
+                }
+                Text {
+                    objectName: "statusSnapState"
+                    visible: win.pagesTab
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: win.canvasSnapToGrid !== false ? "Aimant actif" : "Placement libre"
+                    color: win.canvasSnapToGrid !== false ? editorTheme.colors.accentText : editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
+                    objectName: "statusScreenResolution"
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: "2560 × 720"
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
+                    objectName: "statusGridState"
+                    visible: win.pagesTab
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: (win.effectiveCanvasGridSize === "double" ? "Grille ×2" : (win.effectiveCanvasGridSize === "normal" ? "Grille 1×" : "Grille ÷2"))
+                        + " (" + Math.round(64 / win.canvasGridStep) + " × " + Math.round(18 / win.canvasGridStep) + ")"
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
+                    objectName: "statusAutoCollapseState"
+                    visible: win.pagesTab
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: win.inspectorAutoCollapse ? "Repli auto : actif" : "Repli auto : inactif"
+                    color: win.inspectorAutoCollapse ? editorTheme.colors.accentText : editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                RowLayout {
+                    objectName: "statusSaveIndicator"
+                    spacing: 5
+                    Rectangle {
+                        objectName: "statusSaveDot"
+                        Layout.preferredWidth: 6
+                        Layout.preferredHeight: 6
+                        radius: 3
+                        color: !win.store.ready || win.store.saveState === "error"
+                            ? editorTheme.colors.danger
+                            : (win.store.saveState === "pending" || win.store.saveState === "saving")
+                                ? editorTheme.colors.accent
+                                : editorTheme.colors.muted
+                    }
+                    Text {
+                        objectName: "statusSaveState"
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: !win.store.ready
+                            ? "Sauvegarde suspendue"
+                            : win.store.saveState === "error"
+                                ? "Échec d’enregistrement"
+                                : win.store.saveState === "pending"
+                                    ? "À enregistrer"
+                                    : win.store.saveState === "saving"
+                                        ? "Enregistrement…"
+                                        : "Enregistré"
+                        color: !win.store.ready || win.store.saveState === "error"
+                            ? editorTheme.colors.danger
+                            : (win.store.saveState === "pending" || win.store.saveState === "saving")
+                                ? editorTheme.colors.accentText
+                                : editorTheme.colors.muted
+                        font.pixelSize: 11
+                    }
+                }
+            }
         }
         // A wheel-only overlay. MouseArea receives the actual QWheelEvent and
         // does not restrict delivery to a particular pointing-device type.
@@ -208,10 +329,60 @@ FloatingWindow {
             onWheel: function(event) { studioZoom.handleWheel(event) }
         }
     }
-    function openFavoriteManager() { if (visible && pagesTab) favoriteManager.open() }
+    readonly property bool exportingDashboard: exportProc.running
+    function exportDashboard() {
+        if (!visible || !store || !store.ready || exportProc.running) return false
+        exportProc.payload = JSON.stringify(store.snapshot()) + "\n"
+        store.status = "Sélection du fichier d’export…"
+        exportProc.running = true
+        return true
+    }
+    Process {
+        id: exportProc
+        property string payload: ""
+        command: ["python3", "-u", Quickshell.shellDir + "/backend/export_dashboard.py"]
+        stdinEnabled: true
+        onStarted: write(payload)
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const res = JSON.parse(text)
+                    if (res && res.ok && typeof res.path === "string") {
+                        win.store.status = "Configuration exportée : " + res.path
+                    } else if (res && res.cancelled) {
+                        win.store.status = "Export annulé"
+                    } else if (res && typeof res.message === "string" && res.message) {
+                        win.store.status = res.message
+                    }
+                } catch (e) {
+                    win.store.status = "Échec de l’export de la configuration."
+                }
+            }
+        }
+        onExited: exportProc.payload = ""
+    }
+    function openFavoriteManager(accountId) {
+        if (!visible || !accountsTab) return
+        favoriteManager.accountId = typeof accountId === "string" ? accountId : ""
+        favoriteManager.open()
+    }
     Dialog {
         id: favoriteManager
         objectName: "studioFavoriteManager"
+        property string accountId: ""
+        readonly property var managedAccount: {
+            if (win.service && win.service.twitchAccount) win.service.twitchAccount.revision
+            if (!win.service || !win.service.twitchAccount) return null
+            if (typeof win.service.twitchAccount.accountById === "function")
+                return win.service.twitchAccount.accountById(accountId)
+            return win.service.twitchAccount.info || null
+        }
+        readonly property var managedFavorites: {
+            if (!win.service || !win.service.twitchFavorites) return null
+            if (accountId && typeof win.service.twitchFavorites.forAccount === "function")
+                return win.service.twitchFavorites.forAccount(accountId)
+            return win.service.twitchFavorites
+        }
         parent: studioRoot
         anchors.centerIn: parent
         width: Math.max(1, Math.min(1150, parent.width - 32))
@@ -219,18 +390,24 @@ FloatingWindow {
         modal: true; focus: true; padding: 12
         popupType: Popup.Item
         background: Rectangle { color: editorTheme.colors.panel; border.color: editorTheme.colors.border; radius: 10 }
-        header: Text { text: "Gestion des favoris Twitch · commune à tous les widgets"; color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight }
+        header: Text {
+            text: favoriteManager.managedAccount && favoriteManager.managedAccount.login
+                ? ("Favoris Twitch · @" + favoriteManager.managedAccount.login)
+                : "Gestion des favoris Twitch"
+            color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight; textFormat: Text.PlainText
+        }
         footer: StudioButton { readonly property var studioThemeScope: editorTheme; text: "Fermer"; onClicked: favoriteManager.close() }
         contentItem: Widgets.TwitchFavoritesWidget {
-            favorites: win.service.twitchFavorites
+            favorites: favoriteManager.managedFavorites
             twitchAccount: win.service.twitchAccount
+            twitchAccountId: favoriteManager.accountId
             theme: editorTheme.colors
             managementMode: true
-            activePage: favoriteManager.visible && win.visible && win.pagesTab
+            activePage: favoriteManager.visible && win.visible && win.accountsTab
             preferencesJson: '{"sort":"manual","fontSize":18}'
             onPreferencesRequested: value => preferencesJson = value
         }
-        onOpened: if (win.service.twitchFavorites) win.service.twitchFavorites.ensureLoaded()
+        onOpened: if (favoriteManager.managedFavorites) favoriteManager.managedFavorites.ensureLoaded()
     }
     function restoreSelectionFocus() { selectionFocus.restore() }
     function requestDeletion(kind, id) {

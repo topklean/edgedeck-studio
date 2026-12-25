@@ -73,7 +73,7 @@ assert.deepEqual(a.events.slice(beforeA),['applied']);assert.equal(c.events.leng
 assert.match(shared.notice,/Import terminé/);
 a.updateState('import','42');shared.acceptState('{"ok":false,"message":"Twitch HTTP 429"}');shared.stateWorker.running=false;shared.stateExited(1);assert.deepEqual([...c.channels],['c','d','imported']);
 assert.match(shared.notice,/429/);
-assert.ok(read('modules/twitch/TwitchSettings.qml').includes('page.updateState("import", page.twitchAccount.info.user_id)'));
+assert.ok(read('modules/twitch/TwitchSettings.qml').includes('page.updateState("import", importAccount.user_id)'));
 // Actual page playback entry point: quality changes keep playing login, even after removal.
 const page=vm.createContext({favorites:{cancelResume(){}},selected:'c',playbackChannel:'d',wantPlayback:true,playback:{startPlayback(){}}});
 const pageSource=read('pages/FavoritesPage.qml');vm.runInContext(pageSource.match(/^    function startPlayback\([^\n]*\) \{[\s\S]*?^    \}/m)[0],page);

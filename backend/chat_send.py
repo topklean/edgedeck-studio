@@ -29,9 +29,11 @@ def send(request):
         return result(False, 'Identifiant de réponse invalide.')
     try:
         cfg = config()
-        token, info = token_info(cfg)
         expected = request.get('expected_user_id')
-        if expected is not None and (not isinstance(expected, str) or not expected or expected != info.get('user_id')):
+        if expected is not None and (not isinstance(expected, str) or not expected):
+            return result(False, 'Compte Twitch modifié : vérifier le compte avant de renvoyer.')
+        token, info = token_info(cfg, account_id=expected) if expected else token_info(cfg)
+        if expected is not None and expected != info.get('user_id'):
             return result(False, 'Compte Twitch modifié : vérifier le compte avant de renvoyer.')
         if WRITE_SCOPE not in info.get('scopes', []):
             return result(False, 'Écriture non autorisée : chat.py authorize --write')

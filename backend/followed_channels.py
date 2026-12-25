@@ -47,7 +47,7 @@ def import_followed(path, expected_user_id, detailed=False):
     # Prevent a concurrent account switch until the local merge is committed.
     with auth.account_lock('.account.lock', exclusive=False):
         cfg = auth.config()
-        token, info = auth.token_info(cfg)
+        token, info = auth.token_info(cfg, account_id=expected_user_id)
         scopes = info.get('scopes')
         if info.get('user_id') != expected_user_id or not isinstance(scopes, list) or auth.FOLLOWS_SCOPE not in scopes:
             raise auth.AuthRequired('Autorise la lecture des suivis dans Studio → Comptes.')

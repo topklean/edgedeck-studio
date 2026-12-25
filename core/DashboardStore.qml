@@ -126,10 +126,26 @@ Item {
     // Bounded 10-step undo/redo history for Studio editing actions.
     property var historyState: H.create("", H.MAX_STEPS)
     property bool _applyingHistory: false
+    property string saveState: "saved" // "pending" | "saving" | "saved" | "error"
     readonly property bool canUndo: historyState.past.length > 0
     readonly property bool canRedo: historyState.future.length > 0
     readonly property int undoCount: historyState.past.length
     readonly property int redoCount: historyState.future.length
+    Timer {
+        id: saveSettleTimer
+        interval: 450
+        repeat: false
+        onTriggered: if (store.saveState === "saving") store.saveState = "saved"
+    }
+    function markPendingSave() {
+        if (!ready) return
+        saveSettleTimer.stop()
+        saveState = "pending"
+    }
+    function clearPendingSave() {
+        if (!ready) return
+        if (saveState === "pending") saveState = "saved"
+    }
     // Ephemeral Studio clipboard for single or multi-widget copy/paste across pages (including M04 settings).
     property var clipboardWidgets: []
     readonly property bool hasClipboardWidget: clipboardWidgets.length > 0
@@ -148,7 +164,11 @@ Item {
         blockLoading: true
         blockWrites: true
         atomicWrites: true
-        onSaveFailed: error => store.status = "Échec de sauvegarde : " + error
+        onSaveFailed: error => {
+            saveSettleTimer.stop()
+            store.saveState = "error"
+            store.status = "Échec de sauvegarde : " + error
+        }
     }
     function uid(prefix) { return prefix + "-" + Date.now() + "-" + (++serial) }
     function pageIndex(id) { for(let i=0;i<pages.count;i++) if(pages.get(i).pid===id) return i; return -1 }
@@ -183,7 +203,7 @@ Item {
     function snapshot() {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
-        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
+        for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,twitchAccountId:L.isTwitchWidget(x.kind)?L.twitchAccountId(x.twitchAccountId):"",waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
         return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
             pages:p, widgets:w}, preservedJson)
@@ -198,6 +218,10 @@ Item {
             historyState = skipHistory
                 ? H.replacePresent(historyState, text)
                 : H.push(historyState, text)
+        }
+        if (!skipHistory) {
+            saveState = "saving"
+            saveSettleTimer.restart()
         }
         status = "Configuration enregistrée localement"
         disk.setText(text)
@@ -267,6 +291,8 @@ Item {
             currentPage = d.currentPage
         setWidgetSelection(prevSelection)
         revision++
+        saveState = "saving"
+        saveSettleTimer.restart()
         disk.setText(text)
         _applyingHistory = false
         status = label
@@ -303,7 +329,10 @@ Item {
         for(let w of d.widgets) widgets.append(w)
         globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
         ready=!bad
-        historyState = ready ? H.create(_serializedSnapshot(), H.MAX_STEPS) : H.create("", H.MAX_STEPS)
+        const initialText = ready ? _serializedSnapshot() : ""
+        historyState = ready ? H.create(initialText, H.MAX_STEPS) : H.create("", H.MAX_STEPS)
+        saveSettleTimer.stop()
+        saveState = ready ? "saved" : "error"
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     Component.onCompleted: load()
@@ -311,7 +340,10 @@ Item {
         if (!ready) {
             preservedJson = L.readDashboard(JSON.stringify(L.defaultConfig())).preserved
             ready = true
-            historyState = H.create(_serializedSnapshot(), H.MAX_STEPS)
+            const resetText = _serializedSnapshot()
+            historyState = H.create(resetText, H.MAX_STEPS)
+            saveState = "saving"
+            saveSettleTimer.restart()
             save(true)
         }
     }
@@ -410,6 +442,7 @@ Item {
                 fontSize: clip.fontSize,
                 latencyProfile: clip.latencyProfile,
                 audioDeviceId: clip.audioDeviceId,
+                twitchAccountId: clip.twitchAccountId,
                 waveformPrefs: clip.waveformPrefs,
                 favoritePrefs: clip.favoritePrefs,
                 gx: clip.gx,
@@ -453,7 +486,7 @@ Item {
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
-        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
+        widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",twitchAccountId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectWidget(id);revision++;save()
     }
     function _snapshotClipboardItem(w) {
@@ -475,6 +508,7 @@ Item {
             fontSize: w.fontSize,
             latencyProfile: w.latencyProfile,
             audioDeviceId: w.audioDeviceId,
+            twitchAccountId: L.isTwitchWidget(w.kind) ? L.twitchAccountId(w.twitchAccountId) : "",
             waveformPrefs: w.waveformPrefs,
             favoritePrefs: L.favoritePreferences(w.favoritePrefs),
             preservedData: L.extractWidgetData(preservedJson, w.wid, w.kind)
@@ -576,6 +610,7 @@ Item {
                 fontSize: clip.fontSize,
                 latencyProfile: clip.latencyProfile,
                 audioDeviceId: clip.audioDeviceId,
+                twitchAccountId: clip.twitchAccountId,
                 waveformPrefs: clip.waveformPrefs,
                 favoritePrefs: clip.favoritePrefs
             }, r, L.monitorOptions(clip), L.twitchToolbarOptions(clip)))
@@ -613,6 +648,7 @@ Item {
                     widgets.set(i, r)
                     revision++
                     if (write) save()
+                    else markPendingSave()
                 }
                 return true
             }
@@ -641,7 +677,7 @@ Item {
                 changed = true
             }
         }
-        if (changed) { revision++; if (write) save() }
+        if (changed) { revision++; if (write) save(); else markPendingSave() }
         return true
     }
     function applyWidgetPositions(updates) {
@@ -761,7 +797,7 @@ Item {
         let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05)
         if(!r||!L.fits(r,items(old.pid),id,old.kind)){status="Placement refusé : chevauchement";return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
-        widgets.set(i,r);revision++;if(write)save();return true
+        widgets.set(i,r);revision++;if(write)save();else markPendingSave();return true
     }
     // Ephemeral Studio feedback: never serialized or written to disk.
     property var twitchToolbarPreview: null
@@ -795,7 +831,8 @@ Item {
     }
     function setOption(id,key,value) {
         let i=widgetIndex(id);if(i<0)return
-        if(["label","titleVAlign","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(["label","titleVAlign","path","hiddenJson","audioOrderJson","showInputs","showOutputs","showApps","fontSize","latencyProfile","twitchAccountId","favoritePrefs","twitchToolbarShowBorder","twitchToolbarOpacity","twitchToolbarEnabled"].indexOf(key)<0) { value=L.monitorOption(key,value); if(value===undefined)return }
+        if(key==="twitchAccountId"){if(!ready||!L.isTwitchWidget(widgets.get(i).kind))return;value=L.twitchAccountId(value)}
         if(key==="favoritePrefs"){if(!ready||widgets.get(i).kind!=="twitch_favorites")return;value=L.favoritePreferences(value)}
         if(key==="audioOrderJson"){if(!ready||widgets.get(i).kind!=="audio")return;value=L.audioOrder(value)}
         if(key==="twitchToolbarShowBorder"||key==="twitchToolbarOpacity"||key==="twitchToolbarEnabled") {

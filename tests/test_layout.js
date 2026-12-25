@@ -76,4 +76,18 @@ eq(gValid.widgets.length, 2);
 eq(gValid.widgets[0].titleVAlign, 'bottom');
 eq(gValid.widgets[1].titleVAlign, 'top');
 throws(()=>L.validate({...gDoc, widgets:gDoc.widgets.concat([{wid:'gf2',pid:'page-1',kind:'group_frame',gx:4,gy:4,gw:12,gh:8}])}));
+// Per-widget Twitch account selection (schema 1 optional scalar role).
+for (const k of ['favorites','twitch_favorites','twitch','chat','viewers','peak','average','duration','streamtitle']) ok(L.isTwitchWidget(k));
+for (const k of ['stream_status','obs_scene','cpu','audio']) ok(!L.isTwitchWidget(k));
+eq(L.twitchAccountId('123456'), '123456');
+eq(L.twitchAccountId('bad'), '');
+eq(L.twitchAccountId(undefined), '');
+const tDoc = L.defaultConfig();
+tDoc.widgets.push({wid:'tf1',pid:'page-1',kind:'twitch_favorites',gx:0,gy:0,gw:18,gh:16,twitchAccountId:'98765'});
+tDoc.widgets.push({wid:'vw1',pid:'page-1',kind:'viewers',gx:20,gy:0,gw:14,gh:6,twitchAccountId:'invalid'});
+tDoc.widgets.push({wid:'cp1',pid:'page-1',kind:'cpu',gx:36,gy:0,gw:14,gh:8,twitchAccountId:'98765'});
+const tValid = L.validate(tDoc);
+eq(tValid.widgets[0].twitchAccountId, '98765');
+eq(tValid.widgets[1].twitchAccountId, '');
+eq(tValid.widgets[2].twitchAccountId, '');
 console.log(`${tests} assertions JS réussies (géométrie, validation JSON, catalogue, filtres audio, copier-coller, multi-sélection).`);
