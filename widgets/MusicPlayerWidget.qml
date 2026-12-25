@@ -71,9 +71,31 @@ Design.EdgeSurface {
     property bool scrubbing: false
     property real scrubRatio: 0
 
-    // Inline playlist creation / deletion confirmation state
+    // Inline playlist creation / deletion confirmation / integrated track picker state
     property bool creatingPlaylist: false
     property string confirmDeleteId: ""
+    property bool addingTracksMode: false
+    property string addSearchQuery: ""
+    property var libraryTracks: []
+    property string lastTargetPlaylistId: ""
+
+    readonly property var managedPlaylists: {
+        if (!Array.isArray(playlists)) return []
+        return playlists.filter(p => p && p.kind === "managed")
+    }
+    readonly property string quickAddPlaylistId: {
+        if (lastTargetPlaylistId && managedPlaylists.some(p => p.id === lastTargetPlaylistId))
+            return lastTargetPlaylistId
+        return managedPlaylists.length > 0 ? managedPlaylists[0].id : ""
+    }
+    readonly property var currentTrackPathsSet: {
+        const s = {}
+        for (let i = 0; i < tracks.length; i++) {
+            if (tracks[i] && tracks[i].path) s[tracks[i].path] = true
+        }
+        return s
+    }
+    readonly property var filteredLibraryTracks: MusicLogic.filterTracks(libraryTracks, addSearchQuery)
 
     // Sync initial preference defaults when not yet overridden in session
     property bool _prefsInitialized: false
@@ -283,6 +305,8 @@ Design.EdgeSurface {
                     root.currentPlaylistId = data.playlistId || root.currentPlaylistId
                     root.currentPlaylistName = data.name || ""
                     root.currentPlaylistEditable = !!data.editable
+                    if (data.editable && root.currentPlaylistId) root.lastTargetPlaylistId = root.currentPlaylistId
+                    if (root.currentPlaylistId === "__folder__") root.libraryTracks = data.tracks
                     root.tracks = data.tracks
                     root.statusMessage = ""
                     const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
@@ -329,6 +353,40 @@ Design.EdgeSurface {
     }
     property string _queuedWavePath: ""
 
+    // Backend process: load folder tracks for the built-in track picker (no external dialog needed)
+    Process {
+        id: folderBrowseProc
+        property string buffer: ""
+        stdout: SplitParser { onRead: line => folderBrowseProc.buffer += line + "\n" }
+        onRunningChanged: if (running) buffer = ""
+        onExited: (code) => {
+            try {
+                const data = JSON.parse(folderBrowseProc.buffer.trim() || "{}")
+                if (data.ok && Array.isArray(data.tracks)) {
+                    root.libraryTracks = data.tracks
+                }
+            } catch (e) {}
+        }
+    }
+
+    function openBuiltInTrackPicker() {
+        if (preview || !currentPlaylistEditable) return
+        addingTracksMode = !addingTracksMode
+        creatingPlaylist = false
+        confirmDeleteId = ""
+        addSearchQuery = ""
+        if (addingTracksMode && libraryTracks.length === 0 && !folderBrowseProc.running) {
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
+            folderBrowseProc.running = true
+        }
+    }
+
+    function addSingleTrackToPlaylist(playlistId, trackPath) {
+        if (preview || !playlistId || !trackPath) return
+        lastTargetPlaylistId = playlistId
+        runMutation("add", ["add-tracks", playlistId, trackPath])
+    }
+
     // Backend process: playlist mutations (create, delete, add-tracks, remove-track, move-track, import)
     Process {
         id: mutateProc
@@ -341,14 +399,22 @@ Design.EdgeSurface {
                 const data = JSON.parse(mutateProc.buffer.trim() || "{}")
                 if (data.ok) {
                     if (mutateProc.actionKind === "create" || mutateProc.actionKind === "import") {
-                        if (data.playlistId) root.currentPlaylistId = data.playlistId
+                        if (data.playlistId) {
+                            root.currentPlaylistId = data.playlistId
+                            root.lastTargetPlaylistId = data.playlistId
+                        }
                         root.refreshLibrary()
                     } else if (mutateProc.actionKind === "delete") {
                         root.confirmDeleteId = ""
+                        root.addingTracksMode = false
                         root.currentPlaylistId = "__folder__"
                         root.refreshLibrary()
                     } else {
-                        root.loadPlaylistById(root.currentPlaylistId, false)
+                        if (mutateProc.actionKind === "add" && data.playlistId === root.currentPlaylistId) {
+                            root.loadPlaylistById(root.currentPlaylistId, false)
+                        } else if (mutateProc.actionKind !== "add") {
+                            root.loadPlaylistById(root.currentPlaylistId, false)
+                        }
                         root.refreshPlaylistCounts()
                     }
                 } else if (data.error) {
@@ -1325,8 +1391,9 @@ Design.EdgeSurface {
                         PlayerBtn {
                             visible: !root.preview && root.currentPlaylistEditable
                             btnSize: 22
+                            activeState: root.addingTracksMode
                             Accessible.name: "Ajouter des pistes"
-                            onClicked: root.openAddFilesPicker()
+                            onClicked: root.openBuiltInTrackPicker()
                             contentItem: Text {
                                 anchors.centerIn: parent
                                 text: "♪+"
@@ -1469,6 +1536,7 @@ Design.EdgeSurface {
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             root.confirmDeleteId = ""
+                                            root.addingTracksMode = false
                                             root.loadPlaylistById(modelData.id, false)
                                             root.activePlaylistSelected(modelData.id)
                                         }
@@ -1478,9 +1546,107 @@ Design.EdgeSurface {
                         }
                     }
 
+                    // Built-in Deck track picker bar (no external OS file dialog required)
+                    ColumnLayout {
+                        id: builtInPickerBar
+                        visible: !root.preview && root.addingTracksMode && root.currentPlaylistEditable
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 4
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Ajouter depuis le dossier (" + root.libraryTracks.length + ")"
+                                color: root.theme.accent
+                                font.pixelSize: 10
+                                font.bold: true
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            PlayerBtn {
+                                btnSize: 22
+                                implicitWidth: 54
+                                onClicked: root.openAddFilesPicker()
+                                contentItem: Text {
+                                    anchors.centerIn: parent
+                                    text: "Fichiers…"
+                                    color: root.theme.text
+                                    font.pixelSize: 9
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                            PlayerBtn {
+                                btnSize: 22
+                                implicitWidth: 46
+                                primary: true
+                                onClicked: root.addingTracksMode = false
+                                contentItem: Text {
+                                    anchors.centerIn: parent
+                                    text: "Terminé"
+                                    color: root.theme.black || "#070a10"
+                                    font.pixelSize: 9
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 24
+                            radius: 4
+                            color: root.theme.panel
+                            border.width: 1
+                            border.color: addSearchInput.activeFocus ? root.theme.accent : root.theme.border
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 6; anchors.rightMargin: 4
+                                spacing: 4
+                                TextInput {
+                                    id: addSearchInput
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: root.theme.text
+                                    font.pixelSize: 11
+                                    clip: true
+                                    maximumLength: 80
+                                    text: root.addSearchQuery
+                                    onTextChanged: root.addSearchQuery = text
+                                    Keys.onEscapePressed: { text = ""; focus = false }
+                                    Text {
+                                        anchors.fill: parent
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: "Chercher un titre à ajouter…"
+                                        color: root.theme.muted
+                                        font.pixelSize: 10
+                                        visible: !addSearchInput.text
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                                Text {
+                                    visible: root.addSearchQuery.length > 0
+                                    text: "×"
+                                    color: root.theme.muted
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: { addSearchInput.text = ""; root.addSearchQuery = "" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     // Quick track filter (shown when playlist has more than 6 tracks)
                     Rectangle {
-                        visible: !root.preview && root.tracks.length > 6 && !root.compactHeight
+                        visible: !root.preview && !root.addingTracksMode && root.tracks.length > 6 && !root.compactHeight
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
                         radius: 4
@@ -1540,7 +1706,7 @@ Design.EdgeSurface {
                             clip: true
                             spacing: 3
                             boundsBehavior: Flickable.StopAtBounds
-                            model: root.filteredTracks
+                            model: root.addingTracksMode ? root.filteredLibraryTracks : root.filteredTracks
                             property bool barEngaged: false
                             Timer {
                                 id: trackBarHide
@@ -1578,7 +1744,8 @@ Design.EdgeSurface {
                                 required property int index
                                 required property var modelData
                                 readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
-                                readonly property bool isCurrent: root.preview ? (index === 0) : (origIdx === root.currentIndex)
+                                readonly property bool isCurrent: root.preview ? (index === 0) : (!root.addingTracksMode && origIdx === root.currentIndex)
+                                readonly property bool alreadyInPlaylist: root.addingTracksMode && !!(modelData && modelData.path && root.currentTrackPathsSet[modelData.path])
                                 width: Math.max(0, trackList.width - 9)
                                 height: 32
                                 radius: 5
@@ -1594,7 +1761,14 @@ Design.EdgeSurface {
                                     enabled: !root.preview
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.playIndex(row.origIdx, true)
+                                    onClicked: {
+                                        if (root.addingTracksMode) {
+                                            if (row.modelData && row.modelData.path)
+                                                root.addSingleTrackToPlaylist(root.currentPlaylistId, row.modelData.path)
+                                        } else {
+                                            root.playIndex(row.origIdx, true)
+                                        }
+                                    }
                                 }
 
                                 RowLayout {
@@ -1680,9 +1854,61 @@ Design.EdgeSurface {
                                         textFormat: Text.PlainText
                                     }
 
+                                    // Built-in picker "+" / "✓" badge
+                                    Rectangle {
+                                        visible: !root.preview && root.addingTracksMode
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        radius: 11
+                                        color: row.alreadyInPlaylist
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
+                                            : root.theme.surface
+                                        border.width: 1
+                                        border.color: row.alreadyInPlaylist ? root.theme.accent : root.theme.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: row.alreadyInPlaylist ? "✓" : "+"
+                                            color: row.alreadyInPlaylist ? root.theme.accent : root.theme.text
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+
+                                    // Quick-add "+" button on folder tracks when at least one custom playlist exists
+                                    Rectangle {
+                                        visible: !root.preview && !root.addingTracksMode && !root.currentPlaylistEditable && root.quickAddPlaylistId.length > 0
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 20
+                                        radius: 10
+                                        color: quickAddArea.containsMouse
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
+                                            : root.theme.surface
+                                        border.width: 1
+                                        border.color: quickAddArea.containsMouse ? root.theme.accent : root.theme.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "+"
+                                            color: quickAddArea.containsMouse ? root.theme.accent : root.theme.muted
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                        MouseArea {
+                                            id: quickAddArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (row.modelData && row.modelData.path)
+                                                    root.addSingleTrackToPlaylist(root.quickAddPlaylistId, row.modelData.path)
+                                            }
+                                        }
+                                    }
+
                                     // Edit controls on managed .m3u8 playlists (move up / move down / remove)
                                     Row {
-                                        visible: !root.preview && root.currentPlaylistEditable && root.searchQuery.length === 0
+                                        visible: !root.preview && !root.addingTracksMode && root.currentPlaylistEditable && root.searchQuery.length === 0
                                         spacing: 2
                                         Text {
                                             text: "↑"
@@ -1726,16 +1952,18 @@ Design.EdgeSurface {
                         }
 
                         Text {
-                            visible: !root.preview && root.filteredTracks.length === 0
+                            visible: !root.preview && (root.addingTracksMode ? root.filteredLibraryTracks.length === 0 : root.filteredTracks.length === 0)
                             anchors.centerIn: parent
                             width: parent.width - 16
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             color: root.theme.muted
                             font.pixelSize: 11
-                            text: root.currentPlaylistEditable
-                                ? "Playlist vide. Clique sur ♪+ pour ajouter des fichiers audio."
-                                : "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…)."
+                            text: root.addingTracksMode
+                                ? "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio."
+                                : root.currentPlaylistEditable
+                                    ? "Playlist vide. Clique sur ♪+ pour ajouter des musiques."
+                                    : "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…)."
                             textFormat: Text.PlainText
                         }
                     }

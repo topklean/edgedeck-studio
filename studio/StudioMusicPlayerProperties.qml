@@ -60,6 +60,7 @@ ColumnLayout {
         id: actionProc
         property string buffer: ""
         property string mode: ""
+        property string targetPlaylistId: ""
         stdout: SplitParser { onRead: line => actionProc.buffer += line + "\n" }
         onRunningChanged: {
             panel.busy = running
@@ -100,6 +101,22 @@ ColumnLayout {
                         panel.refreshPlaylists()
                     } else {
                         panel.pickerMessage = "Création impossible : " + (data.error || "nom invalide")
+                    }
+                } else if (actionProc.mode === "pick-files") {
+                    if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && actionProc.targetPlaylistId) {
+                        actionProc.mode = "add-tracks"
+                        actionProc.command = ["python3", panel.backendScript, "add-tracks", actionProc.targetPlaylistId].concat(data.paths)
+                        actionProc.running = true
+                        return
+                    } else if (data.message) {
+                        panel.pickerMessage = data.message
+                    }
+                } else if (actionProc.mode === "add-tracks") {
+                    if (data.ok) {
+                        panel.pickerMessage = data.added + " piste(s) ajoutée(s) (" + data.count + " au total)."
+                        panel.refreshPlaylists()
+                    } else {
+                        panel.pickerMessage = "Ajout impossible : " + (data.error || "erreur")
                     }
                 } else if (actionProc.mode === "delete") {
                     if (data.ok) {
@@ -209,6 +226,17 @@ ColumnLayout {
                         font.pixelSize: 12
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
+                    }
+                    StudioButton {
+                        text: "+ Pistes"
+                        enabled: panel.editable && !panel.busy
+                        onClicked: {
+                            panel.pickerMessage = ""
+                            actionProc.targetPlaylistId = modelData.id
+                            actionProc.mode = "pick-files"
+                            actionProc.command = ["python3", panel.backendScript, "pick-files", panel.selected ? panel.selected.path : ""]
+                            actionProc.running = true
+                        }
                     }
                     StudioButton {
                         text: "Suppr."

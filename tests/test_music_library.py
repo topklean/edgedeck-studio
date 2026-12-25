@@ -364,11 +364,23 @@ class TestMusicLibrary(unittest.TestCase):
 
         res_files = ml.pick_audio_files(
             str(self.music_dir),
-            runner=lambda cmd: str(t1),
+            runner=lambda cmd: (0, str(t1), ''),
             which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
         )
         self.assertTrue(res_files['ok'])
         self.assertEqual(res_files['paths'], [str(t1)])
+
+        # Multi-selection separated by '|' and clean short filter label for zenity
+        seen_cmds = []
+        res_multi = ml.pick_audio_files(
+            str(self.music_dir),
+            runner=lambda cmd: (seen_cmds.append(cmd) or (0, f'{t1}|{t1}', '')),
+            which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+        )
+        self.assertTrue(res_multi['ok'])
+        self.assertEqual(len(res_multi['paths']), 2)
+        self.assertIn('--separator=|', seen_cmds[0])
+        self.assertTrue(any(arg.startswith('--file-filter=Fichiers audio | ') for arg in seen_cmds[0]))
 
 
 if __name__ == '__main__':

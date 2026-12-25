@@ -1201,10 +1201,20 @@ def extract_waveform(path_str, bar_count=120, cache_dir=None, ffmpeg_bin=None):
 
 
 def _run_picker(cmd):
-    res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-    if res.returncode == 0:
-        return res.stdout.strip()
-    return ''
+    try:
+        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+        return res.returncode, res.stdout.strip(), res.stderr.strip()
+    except Exception as exc:
+        return -1, '', str(exc)
+
+
+def _unpack_picker_result(raw):
+    # Support legacy test mocks returning plain str as well as (rc, stdout, stderr).
+    if isinstance(raw, tuple) and len(raw) == 3:
+        return raw
+    if isinstance(raw, str):
+        return (0 if raw else 1), raw, ''
+    return 1, '', ''
 
 
 def pick_folder(start_dir='', runner=None, which=None):
@@ -1216,13 +1226,27 @@ def pick_folder(start_dir='', runner=None, which=None):
     initial_slash = initial.rstrip('/') + '/'
 
     chosen = ''
-    if find_bin('zenity'):
-        chosen = run_cmd(['zenity', '--file-selection', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}'])
-    elif find_bin('kdialog'):
-        chosen = run_cmd(['kdialog', '--title', 'Choisir un dossier musical', '--getexistingdirectory', initial])
-    elif find_bin('yad'):
-        chosen = run_cmd(['yad', '--file', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}'])
-    else:
+    tried = False
+    cancelled = False
+    last_err = ''
+    for tool, cmd in (
+        ('zenity', ['zenity', '--file-selection', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}']),
+        ('kdialog', ['kdialog', '--title', 'Choisir un dossier musical', '--getexistingdirectory', initial]),
+        ('yad', ['yad', '--file', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}']),
+    ):
+        if not find_bin(tool):
+            continue
+        tried = True
+        rc, out, err = _unpack_picker_result(run_cmd(cmd))
+        if rc == 0 and out:
+            chosen = out
+            break
+        if rc == 1 and not err:
+            cancelled = True
+            break
+        last_err = err or f'{tool} exit {rc}'
+
+    if not chosen and not cancelled and not tried:
         try:
             import tkinter as tk
             from tkinter import filedialog
@@ -1230,14 +1254,18 @@ def pick_folder(start_dir='', runner=None, which=None):
             root.withdraw()
             try:
                 chosen = filedialog.askdirectory(title='Choisir un dossier musical', initialdir=initial) or ''
+                if not chosen:
+                    cancelled = True
             finally:
                 root.destroy()
-        except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': 'Aucun sélecteur graphique disponible.'}
+        except Exception as exc:
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': f'Aucun sélecteur graphique disponible ({exc}).'}
 
     cleaned = clean_path(chosen)
     if not cleaned:
-        return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+        if cancelled:
+            return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or 'Sélecteur de dossier indisponible.'}
     if not os.path.isdir(cleaned):
         return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': 'Dossier invalide.'}
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
@@ -1250,22 +1278,30 @@ def pick_playlist(start_dir='', runner=None, which=None):
     run_cmd = _run_picker if runner is None else runner
     find_bin = shutil.which if which is None else which
     initial_slash = initial.rstrip('/') + '/'
+    pl_patterns = '*.m3u *.m3u8 *.pls *.xspf *.M3U *.M3U8 *.PLS *.XSPF'
 
     chosen = ''
-    if find_bin('zenity'):
-        chosen = run_cmd([
-            'zenity', '--file-selection', '--title=Importer une playlist (.m3u / .m3u8 / .pls / .xspf)',
-            f'--filename={initial_slash}',
-            '--file-filter=Playlists (*.m3u *.m3u8 *.pls *.xspf) | *.m3u *.m3u8 *.pls *.xspf *.M3U *.M3U8 *.PLS *.XSPF',
-        ])
-    elif find_bin('kdialog'):
-        chosen = run_cmd(['kdialog', '--title', 'Importer une playlist', '--getopenfilename', initial, '*.m3u *.m3u8 *.pls *.xspf|Playlists'])
-    elif find_bin('yad'):
-        chosen = run_cmd([
-            'yad', '--file', '--title=Importer une playlist', f'--filename={initial_slash}',
-            '--file-filter=Playlists | *.m3u *.m3u8 *.pls *.xspf *.M3U *.M3U8 *.PLS *.XSPF',
-        ])
-    else:
+    tried = False
+    cancelled = False
+    last_err = ''
+    for tool, cmd in (
+        ('zenity', ['zenity', '--file-selection', '--title=Importer une playlist', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}', '--file-filter=Tous les fichiers | *']),
+        ('kdialog', ['kdialog', '--title', 'Importer une playlist', '--getopenfilename', initial, f'{pl_patterns}|Playlists']),
+        ('yad', ['yad', '--file', '--title=Importer une playlist', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}']),
+    ):
+        if not find_bin(tool):
+            continue
+        tried = True
+        rc, out, err = _unpack_picker_result(run_cmd(cmd))
+        if rc == 0 and out:
+            chosen = out
+            break
+        if rc == 1 and not err:
+            cancelled = True
+            break
+        last_err = err or f'{tool} exit {rc}'
+
+    if not chosen and not cancelled and not tried:
         try:
             import tkinter as tk
             from tkinter import filedialog
@@ -1277,6 +1313,8 @@ def pick_playlist(start_dir='', runner=None, which=None):
                     initialdir=initial,
                     filetypes=[('Playlists standard', '*.m3u *.m3u8 *.pls *.xspf')],
                 ) or ''
+                if not chosen:
+                    cancelled = True
             finally:
                 root.destroy()
         except Exception:
@@ -1284,7 +1322,9 @@ def pick_playlist(start_dir='', runner=None, which=None):
 
     cleaned = clean_path(chosen)
     if not cleaned:
-        return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+        if cancelled:
+            return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or 'Sélecteur de fichier indisponible.'}
     if not os.path.isfile(cleaned) or not is_playlist_file(cleaned):
         return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': 'Format de playlist non supporté.'}
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
@@ -1300,21 +1340,28 @@ def pick_audio_files(start_dir='', runner=None, which=None):
     patterns = ' '.join(f'*{e} *{e.upper()}' for e in sorted(AUDIO_FORMATS.keys()))
 
     chosen_list = []
-    if find_bin('zenity'):
-        out = run_cmd([
-            'zenity', '--file-selection', '--multiple', '--separator=\n',
-            '--title=Ajouter des pistes audio',
-            f'--filename={initial_slash}',
-            f'--file-filter=Audio ({patterns}) | {patterns}',
-        ])
-        chosen_list = [line for line in out.splitlines() if line.strip()]
-    elif find_bin('kdialog'):
-        out = run_cmd(['kdialog', '--title', 'Ajouter des pistes audio', '--multiple', '--separate-output', '--getopenfilename', initial, f'{patterns}|Fichiers audio'])
-        chosen_list = [line for line in out.splitlines() if line.strip()]
-    elif find_bin('yad'):
-        out = run_cmd(['yad', '--file', '--multiple', '--separator=\n', '--title=Ajouter des pistes audio', f'--filename={initial_slash}', f'--file-filter=Audio | {patterns}'])
-        chosen_list = [line for line in out.splitlines() if line.strip()]
-    else:
+    tried = False
+    cancelled = False
+    last_err = ''
+    for tool, sep, cmd in (
+        ('zenity', '|', ['zenity', '--file-selection', '--multiple', '--separator=|', '--title=Ajouter des pistes audio', f'--filename={initial_slash}', f'--file-filter=Fichiers audio | {patterns}', '--file-filter=Tous les fichiers | *']),
+        ('kdialog', '\n', ['kdialog', '--title', 'Ajouter des pistes audio', '--multiple', '--separate-output', '--getopenfilename', initial, f'{patterns}|Fichiers audio']),
+        ('yad', '|', ['yad', '--file', '--multiple', '--separator=|', '--title=Ajouter des pistes audio', f'--filename={initial_slash}', f'--file-filter=Fichiers audio | {patterns}']),
+    ):
+        if not find_bin(tool):
+            continue
+        tried = True
+        rc, out, err = _unpack_picker_result(run_cmd(cmd))
+        if rc == 0 and out:
+            parts = out.split(sep) if sep in out else out.splitlines()
+            chosen_list = [line.strip() for line in parts if line.strip()]
+            break
+        if rc == 1 and not err:
+            cancelled = True
+            break
+        last_err = err or f'{tool} exit {rc}'
+
+    if not chosen_list and not cancelled and not tried:
         try:
             import tkinter as tk
             from tkinter import filedialog
@@ -1326,6 +1373,8 @@ def pick_audio_files(start_dir='', runner=None, which=None):
                     initialdir=initial,
                     filetypes=[('Fichiers audio', patterns)],
                 ) or [])
+                if not chosen_list:
+                    cancelled = True
             finally:
                 root.destroy()
         except Exception:
@@ -1333,7 +1382,9 @@ def pick_audio_files(start_dir='', runner=None, which=None):
 
     valid = [clean_path(p) for p in chosen_list if clean_path(p) and os.path.isfile(clean_path(p)) and is_audio_file(clean_path(p))]
     if not chosen_list:
-        return {'ok': False, 'cancelled': True, 'unavailable': False, 'paths': [], 'message': ''}
+        if cancelled:
+            return {'ok': False, 'cancelled': True, 'unavailable': False, 'paths': [], 'message': ''}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': last_err or 'Sélecteur de fichiers indisponible.'}
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'paths': valid, 'message': ''}
 
 
