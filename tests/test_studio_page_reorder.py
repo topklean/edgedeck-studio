@@ -327,6 +327,7 @@ class StudioPageReorderTest(unittest.TestCase):
 
     def test_save_button_dirty_state_no_live_label_and_global_export(self):
         pages = (ROOT / 'studio/StudioPages.qml').read_text(encoding='utf-8')
+        page_list = (ROOT / 'studio/StudioPageList.qml').read_text(encoding='utf-8')
         globals_qml = (ROOT / 'studio/GlobalSettings.qml').read_text(encoding='utf-8')
         drawer_qml = (ROOT / 'studio/DrawerSettings.qml').read_text(encoding='utf-8')
         win_qml = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
@@ -334,17 +335,24 @@ class StudioPageReorderTest(unittest.TestCase):
         undo_js = (ROOT / 'core/UndoHistory.js').read_text(encoding='utf-8')
 
         self.assertNotIn('Édition en direct', pages)
-        for src in (pages, globals_qml, drawer_qml):
+        self.assertNotIn('text:"Pages et widgets"', pages)
+        self.assertNotIn('saveDashboardButton', pages)
+        for src in (page_list, globals_qml, drawer_qml):
             self.assertIn('hasUnsavedChanges', src)
             self.assertIn('commitSave()', src)
             self.assertIn('opacity: enabled ? 1.0 : 0.42', src)
             self.assertNotIn('highlighted: win.store.hasUnsavedChanges', src)
             self.assertNotIn('highlighted: panel.store.hasUnsavedChanges', src)
+        self.assertIn('objectName: "saveDashboardButton"', page_list)
+        self.assertIn('objectName: "exportDashboardButton"', page_list)
+        self.assertLess(page_list.index('objectName:"monitoringPageButton"'), page_list.index('objectName: "saveDashboardButton"'))
+        self.assertLess(page_list.index('objectName: "saveDashboardButton"'), page_list.index('objectName: "exportDashboardButton"'))
         self.assertIn('objectName: "globalSaveButton"', globals_qml)
         self.assertIn('objectName: "globalExportButton"', globals_qml)
         self.assertIn('text: panel.exporting ? "Export…" : "Exporter"', globals_qml)
         self.assertIn('signal exportRequested()', globals_qml)
         self.assertIn('onExportRequested: win.exportDashboard()', win_qml)
+        self.assertIn('readonly property bool exportingDashboard: exportProc.running', win_qml)
         self.assertIn('/backend/export_dashboard.py', win_qml)
         self.assertIn('readonly property bool hasUnsavedChanges: ready && H.needsSave(historyState, savedComparable)', store_qml)
         self.assertIn('function commitSave()', store_qml)

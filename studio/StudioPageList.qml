@@ -1172,5 +1172,24 @@ StudioSection {
             }
         }
         StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:"+ Exemple Monitoring"; enabled:win.store.ready; onClicked:listPanel.createPage(true) }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            StudioButton {
+                objectName: "saveDashboardButton"
+                Layout.fillWidth: true
+                text: "Enregistrer"
+                enabled: win.store.ready && win.store.hasUnsavedChanges
+                opacity: enabled ? 1.0 : 0.42
+                onClicked: win.store.commitSave()
+            }
+            StudioButton {
+                objectName: "exportDashboardButton"
+                Layout.fillWidth: true
+                text: win && win.exportingDashboard ? "Export…" : "Exporter"
+                enabled: win.store.ready && !(win && win.exportingDashboard)
+                onClicked: if (win && typeof win.exportDashboard === "function") win.exportDashboard()
+            }
+        }
     }
 }

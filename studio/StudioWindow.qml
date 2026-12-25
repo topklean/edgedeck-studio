@@ -169,7 +169,7 @@ FloatingWindow {
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
                     canvasGridSize:win.effectiveCanvasGridSize
                     onCanvasGridSizeRequested: size => win.changeCanvasGridSize(size)
-                    exporting: exportProc.running
+                    exporting: win.exportingDashboard
                     onExportRequested: win.exportDashboard()
                 }
                 DrawerSettings {
@@ -213,6 +213,7 @@ FloatingWindow {
             onWheel: function(event) { studioZoom.handleWheel(event) }
         }
     }
+    readonly property bool exportingDashboard: exportProc.running
     function exportDashboard() {
         if (!visible || !store || !store.ready || exportProc.running) return false
         exportProc.payload = JSON.stringify(store.snapshot()) + "\n"
