@@ -72,6 +72,49 @@ class MonitorGaugeAndSimulationTest(unittest.TestCase):
         self.assertNotIn('monitorSimulationPreview', persist)
         self.assertNotIn('monitorDemoValue', persist)
 
+    def test_three_zone_colors_options_and_rendering_wiring(self):
+        zones = (ROOT / 'core/MonitorZones.js').read_text(encoding='utf-8')
+        opts = (ROOT / 'core/LayoutOptions.js').read_text(encoding='utf-8')
+        shell = (ROOT / 'shell.qml').read_text(encoding='utf-8')
+        mon = (ROOT / 'widgets/MonitorWidget.qml').read_text(encoding='utf-8')
+        props = (ROOT / 'studio/MonitorProperties.qml').read_text(encoding='utf-8')
+
+        for token in (
+            '.pragma library',
+            'var WARN_THRESHOLD = 0.70',
+            'var CRITICAL_THRESHOLD = 0.90',
+            'function colorAt(',
+            'function gradientStops(',
+        ):
+            self.assertIn(token, zones)
+
+        for key in ('monitorWarnColor', 'monitorCriticalColor'):
+            self.assertIn(f'"{key}":""', opts)
+            self.assertIn(f"key==='{key}'", opts)
+            self.assertIn(f'required property string {key}', shell)
+            self.assertIn(f'{key}:widget.{key}', shell)
+            self.assertIn(f'keyName: "{key}"', props)
+
+        for token in (
+            'import "../core/MonitorZones.js" as MonitorZones',
+            'readonly property color zoneLowColor:',
+            'readonly property color zoneWarnColor:',
+            'readonly property color zoneCriticalColor:',
+            'MonitorZones.colorAt(',
+            'MonitorZones.gradientStops(',
+            'createLinearGradient(0,0,w,0)',
+            'createLinearGradient(0,h-2,0,2)',
+        ):
+            self.assertIn(token, mon)
+
+        for token in (
+            'component ZoneColorEditor:',
+            'Zone 0 – 70 %',
+            'Zone 70 – 90 %',
+            'Zone 90 – 100 %',
+        ):
+            self.assertIn(token, props)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -13,7 +13,7 @@ function audioDeviceId(value) {
 }
 function integratedAudio(kind) { return kind==='favorites'||kind==='video'; }
 function latencyProfile(value) { return TwitchPreferences.latencyProfile(value); }
-var monitorDefaults = {"monitorSource":"","monitorStyle":"auto","monitorInterval":1000,"monitorHistory":60,"monitorMin":0,"monitorMax":0,"monitorWarn":0,"monitorCritical":0,"monitorColor":"","monitorBg":"","monitorBorder":"","monitorRadius":7,"monitorBorderWidth":1,"monitorTransparent":false,"monitorUseGlobalDesign":false,"monitorHideTitle":false,"monitorStats":false,"monitorUnit":"","monitorLegend":true};
+var monitorDefaults = {"monitorSource":"","monitorStyle":"auto","monitorInterval":1000,"monitorHistory":60,"monitorMin":0,"monitorMax":0,"monitorWarn":0,"monitorCritical":0,"monitorColor":"","monitorWarnColor":"","monitorCriticalColor":"","monitorBg":"","monitorBorder":"","monitorRadius":7,"monitorBorderWidth":1,"monitorTransparent":false,"monitorUseGlobalDesign":false,"monitorHideTitle":false,"monitorStats":false,"monitorUnit":"","monitorLegend":true};
 function monitorOption(key,value) {
  if(!Object.prototype.hasOwnProperty.call(monitorDefaults,key))return undefined;
  let fallback=monitorDefaults[key];
@@ -22,7 +22,7 @@ function monitorOption(key,value) {
  if(key==='monitorStyle')return ['auto','number','ring','bar','line','area','bars','gauge','table','status'].includes(value)?value:'auto';
  if(key==='monitorInterval')return [1000,2000,5000,10000].includes(value)?value:1000;
  if(key==='monitorHistory')return [30,60,300,900,3600].includes(value)?value:60;
- if(key==='monitorColor'||key==='monitorBg'||key==='monitorBorder')return typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value)?value:'';
+ if(key==='monitorColor'||key==='monitorWarnColor'||key==='monitorCriticalColor'||key==='monitorBg'||key==='monitorBorder')return typeof value==='string'&&/^#[0-9a-fA-F]{6}$/.test(value)?value:'';
  if(typeof fallback==='string')return cleanString(value,key==='monitorSource'?512:32,fallback);
  if(!Number.isFinite(value))return fallback;
  if(key==='monitorRadius')return Geometry.clamp(value,0,40);

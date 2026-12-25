@@ -78,7 +78,7 @@ ColumnLayout {
                 if(!panel.selected||editingId!==panel.selected.wid){reset();return}
                 let v=field.numeric?EditLogic.integer(text,field.low,field.high):text.trim()
                 if(v===null){panel.store.status="Valeur numérique invalide";reset();return}
-                if(["monitorColor","monitorBg","monitorBorder"].includes(field.keyName)&&v!==""&&!/^#[0-9a-fA-F]{6}$/.test(v)){panel.store.status="Couleur attendue : #RRGGBB";reset();return}
+                if(["monitorColor","monitorWarnColor","monitorCriticalColor","monitorBg","monitorBorder"].includes(field.keyName)&&v!==""&&!/^#[0-9a-fA-F]{6}$/.test(v)){panel.store.status="Couleur attendue : #RRGGBB";reset();return}
                 panel.set(field.keyName,v);reset()
             }
             Component.onCompleted:reset()
@@ -140,25 +140,82 @@ ColumnLayout {
             LabelText { Layout.fillWidth:false; text:String(panel.testValue) }
         }
     }
-    StudioFold {
-        title:"Couleur de métrique"; expanded:false
-        LabelText { text:"Palette de couleurs" }
+    component ZoneColorEditor: ColumnLayout {
+        id: zoneEditor
+        property string title
+        property string keyName
+        property color fallbackColor
+        property string resetLabel
+        property var swatches: []
+        readonly property string storedColor: String(panel.value(zoneEditor.keyName) || "")
+        readonly property color effectiveColor: storedColor || fallbackColor
+        Layout.fillWidth: true
+        spacing: 4
+
         RowLayout {
-            Layout.fillWidth:true; spacing:4
+            Layout.fillWidth: true
+            spacing: 6
+            Rectangle {
+                width: 14; height: 14; radius: 3
+                color: zoneEditor.effectiveColor
+                border.width: 1; border.color: panel.editorColors.border
+            }
+            LabelText { text: zoneEditor.title; Layout.fillWidth: true }
+            StudioButton {
+                Layout.fillWidth: false
+                implicitHeight: 24
+                leftPadding: 8; rightPadding: 8
+                text: zoneEditor.resetLabel
+                enabled: zoneEditor.storedColor.length > 0
+                onClicked: panel.set(zoneEditor.keyName, "")
+            }
+        }
+        RowLayout {
+            Layout.fillWidth: true; spacing: 4
             Repeater {
-                model:["#63e6e2","#b7a0ff","#7de1a2","#ffbc74","#ef7777","#88c0d0","#eceff4"]
+                model: zoneEditor.swatches
                 delegate: Rectangle {
-                    id:swatch
+                    id: swatch
                     required property string modelData
-                    Layout.fillWidth:true; Layout.preferredHeight:25; Layout.minimumWidth:16
-                    color:modelData; radius:4
-                    border.width:panel.value("monitorColor")===modelData?3:1
-                    border.color:panel.editorColors.text
-                    MouseArea { anchors.fill:parent; cursorShape:Qt.PointingHandCursor; onClicked:panel.set("monitorColor",swatch.modelData) }
+                    Layout.fillWidth: true; Layout.preferredHeight: 24; Layout.minimumWidth: 16
+                    color: modelData; radius: 4
+                    border.width: zoneEditor.storedColor.toLowerCase() === modelData.toLowerCase() ? 3 : 1
+                    border.color: panel.editorColors.text
+                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.set(zoneEditor.keyName, swatch.modelData) }
                 }
             }
         }
-        StudioButton { Layout.fillWidth:true; text:"Couleur du thème"; onClicked:panel.set("monitorColor","") }
+        Field { title: "Couleur #RRGGBB"; keyName: zoneEditor.keyName; numeric: false }
+    }
+    StudioFold {
+        title: panel.summary ? "Couleur de métrique" : "Couleurs de métrique et zones"; expanded: false
+        ZoneColorEditor {
+            title: panel.summary ? "Couleur principale" : "Zone 0 – 70 % (normale)"
+            keyName: "monitorColor"
+            fallbackColor: panel.store.theme.accent
+            resetLabel: "Thème"
+            swatches: ["#63e6e2","#7de1a2","#b7a0ff","#88c0d0","#ffbc74","#ef7777","#eceff4"]
+        }
+        ZoneColorEditor {
+            visible: !panel.summary
+            title: "Zone 70 – 90 % (élevée)"
+            keyName: "monitorWarnColor"
+            fallbackColor: "#e5a34d"
+            resetLabel: "Défaut"
+            swatches: ["#e5a34d","#ffbc74","#f0c674","#ebcb8b","#d08770","#b7a0ff","#eceff4"]
+        }
+        ZoneColorEditor {
+            visible: !panel.summary
+            title: "Zone 90 – 100 % (critique)"
+            keyName: "monitorCriticalColor"
+            fallbackColor: "#ef7777"
+            resetLabel: "Défaut"
+            swatches: ["#ef7777","#ff6b6b","#e06c75","#bf616a","#ff85a1","#e5a34d","#eceff4"]
+        }
+        LabelText {
+            visible: !panel.summary
+            text: "Transition progressive appliquée aux styles Anneau, Jauge semi-circulaire, Barre et Courbe (0–70 %, 70–90 %, 90–100 %)."
+        }
     }
     StudioFold {
         title:"Historique et seuils"; expanded:false

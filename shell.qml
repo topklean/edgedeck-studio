@@ -487,6 +487,8 @@ ShellRoot {
                             required property int monitorWarn
                             required property int monitorCritical
                             required property string monitorColor
+                            required property string monitorWarnColor
+                            required property string monitorCriticalColor
                             required property string monitorBg
                             required property string monitorBorder
                             required property int monitorRadius
@@ -556,7 +558,7 @@ ShellRoot {
                                 twitchToolbarEnabled:widget.twitchToolbarEnabled
                                 twitchToolbarPreview:dashboard.twitchToolbarPreview && dashboard.twitchToolbarPreview.wid===widget.wid ? dashboard.twitchToolbarPreview.alpha : null
                                 monitorSpec: dashboard.spec(widget.kind)
-                                monitorOptions: ({monitorSource:widget.monitorSource,monitorStyle:widget.monitorStyle,monitorInterval:widget.monitorInterval,monitorHistory:widget.monitorHistory,monitorMin:widget.monitorMin,monitorMax:widget.monitorMax,monitorWarn:widget.monitorWarn,monitorCritical:widget.monitorCritical,monitorColor:widget.monitorColor,monitorBg:widget.monitorBg,monitorBorder:widget.monitorBorder,monitorRadius:widget.monitorRadius,monitorBorderWidth:widget.monitorBorderWidth,monitorTransparent:widget.monitorTransparent,monitorUseGlobalDesign:widget.monitorUseGlobalDesign,monitorHideTitle:widget.monitorHideTitle,monitorStats:widget.monitorStats,monitorUnit:widget.monitorUnit,monitorLegend:widget.monitorLegend})
+                                monitorOptions: ({monitorSource:widget.monitorSource,monitorStyle:widget.monitorStyle,monitorInterval:widget.monitorInterval,monitorHistory:widget.monitorHistory,monitorMin:widget.monitorMin,monitorMax:widget.monitorMax,monitorWarn:widget.monitorWarn,monitorCritical:widget.monitorCritical,monitorColor:widget.monitorColor,monitorWarnColor:widget.monitorWarnColor,monitorCriticalColor:widget.monitorCriticalColor,monitorBg:widget.monitorBg,monitorBorder:widget.monitorBorder,monitorRadius:widget.monitorRadius,monitorBorderWidth:widget.monitorBorderWidth,monitorTransparent:widget.monitorTransparent,monitorUseGlobalDesign:widget.monitorUseGlobalDesign,monitorHideTitle:widget.monitorHideTitle,monitorStats:widget.monitorStats,monitorUnit:widget.monitorUnit,monitorLegend:widget.monitorLegend})
                                 monitorDemoValue: dashboard.monitorSimulationPreview && dashboard.monitorSimulationPreview.wid===widget.wid ? dashboard.monitorSimulationPreview.value : null
                                 navigation: canvas
                             }
