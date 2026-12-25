@@ -458,7 +458,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: catalogCard.spec.name
-                    font.pixelSize: 12.5
+                    font.pixelSize: 13
                     font.bold: true
                     color: canvasPanel.editorColors.text
                     elide: Text.ElideRight
@@ -468,7 +468,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: catalogCard.meta.subtitle
-                    font.pixelSize: 10.5
+                    font.pixelSize: 11
                     color: canvasPanel.editorColors.muted
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
@@ -495,7 +495,7 @@ ColumnLayout {
                 Text {
                     visible: catalogCard.width >= 240 && catalogCard.meta.subtitle.length > 0
                     text: catalogCard.meta.subtitle
-                    font.pixelSize: 10.5
+                    font.pixelSize: 11
                     color: canvasPanel.editorColors.muted
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
@@ -522,7 +522,7 @@ ColumnLayout {
                         text: catalogCard.onPage
                             ? (catalogCard.meta.isSingle ? "Actif" : "×" + catalogCard.pageCount)
                             : catalogCard.meta.tagText
-                        font.pixelSize: 9.5
+                        font.pixelSize: 10
                         font.bold: catalogCard.onPage || catalogCard.meta.isBackdrop || catalogCard.meta.isFullPage
                         color: catalogCard.onPage ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
                         textFormat: Text.PlainText
@@ -560,7 +560,7 @@ ColumnLayout {
                         text: catalogCard.onPage
                             ? (catalogCard.meta.isSingle ? "Actif" : "×" + catalogCard.pageCount)
                             : catalogCard.meta.tagText
-                        font.pixelSize: 9.5
+                        font.pixelSize: 10
                         font.bold: catalogCard.onPage
                         color: catalogCard.onPage ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
                         textFormat: Text.PlainText
@@ -870,11 +870,10 @@ ColumnLayout {
         handle: Rectangle {
             id: splitHandleRect
             objectName: "canvasCatalogSplitHandle"
+            readonly property bool activeHandle: !canvasPanel.catalogCollapsed && (SplitHandle.pressed || SplitHandle.hovered)
             implicitHeight: canvasPanel.catalogCollapsed ? 6 : 8
             enabled: !canvasPanel.catalogCollapsed
-            color: !canvasPanel.catalogCollapsed && (SplitHandle.pressed || SplitHandle.hovered)
-                ? canvasPanel.editorColors.accent
-                : canvasPanel.editorColors.bg
+            color: activeHandle ? canvasPanel.editorColors.accent : canvasPanel.editorColors.bg
 
             Rectangle {
                 visible: !canvasPanel.catalogCollapsed
@@ -882,19 +881,10 @@ ColumnLayout {
                 width: 42
                 height: 2
                 radius: 1
-                color: (splitHandleRect.SplitHandle.pressed || splitHandleRect.SplitHandle.hovered)
+                color: splitHandleRect.activeHandle
                     ? canvasPanel.editorColors.onAccent
                     : canvasPanel.editorColors.border
-                opacity: (splitHandleRect.SplitHandle.pressed || splitHandleRect.SplitHandle.hovered) ? 0.95 : 0.85
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                enabled: !canvasPanel.catalogCollapsed
-                acceptedButtons: Qt.LeftButton
-                propagateComposedEvents: true
-                onPressed: mouse => { mouse.accepted = false }
-                onDoubleClicked: canvasPanel.resetCanvasSplitRatio()
+                opacity: splitHandleRect.activeHandle ? 0.95 : 0.85
             }
         }
 
@@ -1634,7 +1624,7 @@ ColumnLayout {
                                     text: (canvasPanel.catalogSearchActive || canvasPanel.selectedCategoryId.length > 0)
                                         ? (canvasPanel.catalogVisibleCount + " / " + canvasPanel.catalogTotalCount)
                                         : String(canvasPanel.catalogTotalCount)
-                                    font.pixelSize: 10.5
+                                    font.pixelSize: 11
                                     font.bold: true
                                     color: (canvasPanel.catalogSearchActive || canvasPanel.selectedCategoryId.length > 0)
                                         ? canvasPanel.editorColors.accentText
@@ -1682,7 +1672,7 @@ ColumnLayout {
                             id: catalogSearchField
                             objectName: "catalogSearchField"
                             anchors.fill: parent
-                            font.pixelSize: 12.5
+                            font.pixelSize: 13
                             leftPadding: 10
                             rightPadding: clearSearchBtn.visible ? 28 : 10
                             topPadding: 0
@@ -2055,7 +2045,7 @@ ColumnLayout {
                                     Text {
                                         Layout.fillWidth: true
                                         text: "CRÉATION & DECK"
-                                        font.pixelSize: 9.5
+                                        font.pixelSize: 10
                                         font.bold: true
                                         font.letterSpacing: 0.5
                                         color: canvasPanel.editorColors.muted
@@ -2064,7 +2054,7 @@ ColumnLayout {
                                     }
                                     Text {
                                         text: String(canvasPanel.catalogSearchActive ? canvasPanel.railModel.creationMatches : canvasPanel.railModel.creationCount)
-                                        font.pixelSize: 9.5
+                                        font.pixelSize: 10
                                         color: canvasPanel.editorColors.muted
                                         textFormat: Text.PlainText
                                     }
@@ -2100,7 +2090,7 @@ ColumnLayout {
                                     Text {
                                         Layout.fillWidth: true
                                         text: "MONITORING"
-                                        font.pixelSize: 9.5
+                                        font.pixelSize: 10
                                         font.bold: true
                                         font.letterSpacing: 0.5
                                         color: canvasPanel.editorColors.muted
@@ -2109,7 +2099,7 @@ ColumnLayout {
                                     }
                                     Text {
                                         text: String(canvasPanel.catalogSearchActive ? canvasPanel.railModel.monitoringMatches : canvasPanel.railModel.monitoringCount)
-                                        font.pixelSize: 9.5
+                                        font.pixelSize: 10
                                         color: canvasPanel.editorColors.muted
                                         textFormat: Text.PlainText
                                     }
@@ -2229,7 +2219,7 @@ ColumnLayout {
 
                                             Text {
                                                 text: sectionBlock.modelData.title.toUpperCase()
-                                                font.pixelSize: 10.5
+                                                font.pixelSize: 11
                                                 font.bold: true
                                                 font.letterSpacing: 0.5
                                                 color: canvasPanel.editorColors.muted

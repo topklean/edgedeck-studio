@@ -126,6 +126,7 @@ for (const token of [
 ]) ok(canvasQml.includes(token), 'StudioCanvasCatalog wiring: ' + token);
 
 ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(canvasQml), 'no invalid grouped anchors separator');
+ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(canvasQml), 'font.pixelSize must be integer for Qt 6 QML');
 
 for (const pref of ['catalogCollapsed', 'catalogRailCollapsed', 'catalogCompactMode', 'catalogCanvasRatio']) {
     ok(prefsQml.includes('property alias ' + pref + ': settings.' + pref), 'StudioPreferences alias: ' + pref);
