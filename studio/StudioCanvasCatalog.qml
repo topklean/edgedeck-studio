@@ -1939,8 +1939,8 @@ ColumnLayout {
                                     implicitWidth: canvasPanel.railScrollBarWidth
                                     implicitHeight: 24
                                     radius: 2
-                                    color: canvasPanel.editorColors.muted
-                                    opacity: !railScrollBar.shown ? 0.0 : railScrollBar.pressed ? 0.95 : railScrollBar.hovered ? 0.85 : 0.65
+                                    color: railScrollBar.pressed ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                                    opacity: !railScrollBar.shown ? 0.0 : railScrollBar.pressed ? 0.68 : railScrollBar.hovered ? 0.50 : 0.30
                                     Behavior on opacity {
                                         NumberAnimation {
                                             duration: railScrollBar.shown ? 110 : 240
@@ -2229,8 +2229,8 @@ ColumnLayout {
                                     implicitWidth: canvasPanel.catalogScrollBarWidth
                                     implicitHeight: 24
                                     radius: 2.5
-                                    color: canvasPanel.editorColors.muted
-                                    opacity: !catalogScrollBar.shown ? 0.0 : catalogScrollBar.pressed ? 0.95 : catalogScrollBar.hovered ? 0.85 : 0.65
+                                    color: catalogScrollBar.pressed ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                                    opacity: !catalogScrollBar.shown ? 0.0 : catalogScrollBar.pressed ? 0.68 : catalogScrollBar.hovered ? 0.50 : 0.30
                                     Behavior on opacity {
                                         NumberAnimation {
                                             duration: catalogScrollBar.shown ? 110 : 240

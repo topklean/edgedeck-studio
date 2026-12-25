@@ -1105,8 +1105,8 @@ StudioSection {
                         implicitWidth: pageListContainer.scrollBarWidth
                         implicitHeight: 24
                         radius: 2.5
-                        color: listPanel.editorColors.muted
-                        opacity: !pagesScrollBar.shown ? 0.0 : pagesScrollBar.pressed ? 0.95 : pagesScrollBar.hovered ? 0.85 : 0.65
+                        color: pagesScrollBar.pressed ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                        opacity: !pagesScrollBar.shown ? 0.0 : pagesScrollBar.pressed ? 0.68 : pagesScrollBar.hovered ? 0.50 : 0.30
                         Behavior on opacity {
                             NumberAnimation {
                                 duration: pagesScrollBar.shown ? 110 : 240

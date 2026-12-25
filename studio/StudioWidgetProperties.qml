@@ -446,8 +446,8 @@ StudioSection {
                     implicitWidth: propertiesPanel.scrollBarWidth
                     implicitHeight: 24
                     radius: 2.5
-                    color: propertiesPanel.editorColors.muted
-                    opacity: !multiPropsScrollBar.shown ? 0.0 : multiPropsScrollBar.pressed ? 0.95 : multiPropsScrollBar.hovered ? 0.85 : 0.65
+                    color: multiPropsScrollBar.pressed ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.muted
+                    opacity: !multiPropsScrollBar.shown ? 0.0 : multiPropsScrollBar.pressed ? 0.68 : multiPropsScrollBar.hovered ? 0.50 : 0.30
                     Behavior on opacity {
                         NumberAnimation {
                             duration: multiPropsScrollBar.shown ? 110 : 240
@@ -596,8 +596,8 @@ StudioSection {
                     implicitWidth: propertiesPanel.scrollBarWidth
                     implicitHeight: 24
                     radius: 2.5
-                    color: propertiesPanel.editorColors.muted
-                    opacity: !propsScrollBar.shown ? 0.0 : propsScrollBar.pressed ? 0.95 : propsScrollBar.hovered ? 0.85 : 0.65
+                    color: propsScrollBar.pressed ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.muted
+                    opacity: !propsScrollBar.shown ? 0.0 : propsScrollBar.pressed ? 0.68 : propsScrollBar.hovered ? 0.50 : 0.30
                     Behavior on opacity {
                         NumberAnimation {
                             duration: propsScrollBar.shown ? 110 : 240
