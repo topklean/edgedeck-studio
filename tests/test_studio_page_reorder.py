@@ -250,6 +250,23 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertNotIn('StudioPalette.colors', qml)
         self.assertNotIn('store.theme', qml)
 
+    def test_inspector_fold_option_b_pill_and_vertical_guide(self):
+        fold = (ROOT / 'studio/StudioFold.qml').read_text(encoding='utf-8')
+        for token in (
+            'objectName: "foldHeaderButton"',
+            'objectName: "foldAccentBar"',
+            'objectName: "foldVerticalGuide"',
+            'objectName: "foldChevron"',
+            'StudioPalette.forItem(section)',
+            'StudioPalette.controlFill(',
+            'Font.AllUppercase',
+            'default property alias fields: body.data',
+            'rotation: section.expanded ? 90 : 0',
+        ):
+            self.assertIn(token, fold)
+        self.assertNotIn('StudioPalette.colors', fold)
+        self.assertNotIn('store.theme', fold)
+
 
 if __name__ == '__main__':
     unittest.main()
