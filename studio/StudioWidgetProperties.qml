@@ -267,7 +267,9 @@ StudioSection {
         }
     }
     theme: propertiesPanel.editorColors
-    Layout.preferredWidth:310; Layout.fillHeight:true
+    readonly property int scrollBarWidth: 5
+    readonly property int scrollGutter: 10
+    Layout.preferredWidth:332; Layout.fillHeight:true
     ColumnLayout {
         anchors.fill:parent; anchors.margins:10; spacing:7
         RowLayout {
@@ -410,8 +412,27 @@ StudioSection {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 0; Layout.preferredHeight: 200
             visible: propertiesPanel.multiSelected
             clip: true; contentWidth: availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: ScrollBar {
+                id: multiPropsScrollBar
+                objectName: "multiInspectorScrollBar"
+                width: propertiesPanel.scrollBarWidth
+                implicitWidth: propertiesPanel.scrollBarWidth
+                padding: 0
+                topPadding: 2
+                bottomPadding: 2
+                policy: ScrollBar.AsNeeded
+                minimumSize: 0.14
+                contentItem: Rectangle {
+                    implicitWidth: propertiesPanel.scrollBarWidth
+                    radius: 2.5
+                    color: propertiesPanel.editorColors.muted
+                    opacity: multiPropsScrollBar.pressed ? 0.95 : multiPropsScrollBar.hovered ? 0.82 : 0.55
+                }
+                background: Rectangle { radius: 2.5; color: "transparent" }
+            }
             ColumnLayout {
-                width: multiProps.availableWidth
+                width: Math.max(0, multiProps.availableWidth - propertiesPanel.scrollGutter)
                 spacing: 8
                 StudioHeading { theme: propertiesPanel.editorColors; text: win.selectedCount + " widgets sélectionnés" }
                 StudioSmallText {
@@ -515,8 +536,27 @@ StudioSection {
         }
         ScrollView {
             id:props; Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumHeight:0; Layout.preferredHeight:200; visible:propertiesPanel.singleSelected; clip:true; contentWidth:availableWidth
+            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+            ScrollBar.vertical: ScrollBar {
+                id: propsScrollBar
+                objectName: "inspectorScrollBar"
+                width: propertiesPanel.scrollBarWidth
+                implicitWidth: propertiesPanel.scrollBarWidth
+                padding: 0
+                topPadding: 2
+                bottomPadding: 2
+                policy: ScrollBar.AsNeeded
+                minimumSize: 0.14
+                contentItem: Rectangle {
+                    implicitWidth: propertiesPanel.scrollBarWidth
+                    radius: 2.5
+                    color: propertiesPanel.editorColors.muted
+                    opacity: propsScrollBar.pressed ? 0.95 : propsScrollBar.hovered ? 0.82 : 0.55
+                }
+                background: Rectangle { radius: 2.5; color: "transparent" }
+            }
             ColumnLayout {
-                width:props.availableWidth; spacing:7
+                width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:7
                 StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }
                 StudioFold {
                     title:"Général"; expanded:true

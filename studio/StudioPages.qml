@@ -12,8 +12,8 @@ ColumnLayout {
     signal resetRequested()
 
     readonly property int collapsedPagesWidth: 38
-    property real expandedPagesWidth: 214
-    property real animatedPagesWidth: 214
+    property real expandedPagesWidth: 224
+    property real animatedPagesWidth: 224
     property bool pagesCollapsed: !!(win && win.pageListCollapsed)
     property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
     property bool pagesAnimating: false
@@ -80,8 +80,8 @@ ColumnLayout {
         flyoutOpenTimer.stop()
         flyoutCloseTimer.stop()
         pagesFlyoutOpen = false
-        if (nextCollapsed && pagesPane.width >= 214)
-            expandedPagesWidth = Math.max(214, Math.min(300, Math.round(pagesPane.width)))
+        if (nextCollapsed && pagesPane.width >= 224)
+            expandedPagesWidth = Math.max(224, Math.min(310, Math.round(pagesPane.width)))
         pagesWidthAnim.stop()
         pagesAnimating = true
         pagesCollapsed = nextCollapsed
@@ -180,8 +180,8 @@ ColumnLayout {
                 onCollapseToggled: editorPage.togglePagesCollapsed()
                 onDeletePageRequested: editorPage.deletePageRequested()
                 SplitView.preferredWidth: editorPage.animatedPagesWidth
-                SplitView.minimumWidth: (editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 214
-                SplitView.maximumWidth: (!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 300
+                SplitView.minimumWidth: (editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 224
+                SplitView.maximumWidth: (!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 310
             }
             StudioCanvasCatalog {
                 id: canvasPane
@@ -194,7 +194,7 @@ ColumnLayout {
                 win: editorPage.win
                 inspectorOnLeft: editorPage.inspectorOnLeft
                 onToggleSideRequested: editorPage.toggleInspectorSide()
-                SplitView.preferredWidth:320; SplitView.minimumWidth:280; SplitView.maximumWidth:450
+                SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462
                 transform: Translate { id: inspectorShift; x: 0 }
             }
         }
@@ -205,7 +205,7 @@ ColumnLayout {
             objectName: "pagesHoverFlyout"
             z: 50
             anchors { top: parent.top; bottom: parent.bottom }
-            width: Math.max(210, Math.min(300, Math.round(editorPage.expandedPagesWidth)))
+            width: Math.max(224, Math.min(310, Math.round(editorPage.expandedPagesWidth)))
             x: editorPage.pagesFlyoutOpen ? 0 : -width
             opacity: editorPage.pagesFlyoutOpen ? 1.0 : 0.0
             visible: editorPage.pagesCollapsed && opacity > 0.01

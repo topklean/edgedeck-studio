@@ -131,6 +131,22 @@ for (const token of [
 ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(canvasQml), 'no invalid grouped anchors separator');
 ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(canvasQml), 'font.pixelSize must be integer for Qt 6 QML');
 
+// 9. Thin styled scrollbars with dedicated non-overlapping gutters across all editor columns.
+const pagesListQml = read('studio/StudioPageList.qml');
+const propsQml = read('studio/StudioWidgetProperties.qml');
+const pagesQml = read('studio/StudioPages.qml');
+
+for (const [label, src, tokens] of [
+    ['StudioPageList', pagesListQml, ['objectName: "pageListScrollBar"', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 9', 'readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)']],
+    ['StudioCanvasCatalog', canvasQml, ['objectName: "catalogRailScrollBar"', 'objectName: "catalogWidgetScrollBar"', 'readonly property int railScrollBarWidth: 4', 'readonly property int railScrollGutter: 8', 'readonly property int catalogScrollBarWidth: 5', 'readonly property int catalogScrollGutter: 10']],
+    ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'objectName: "inspectorScrollBar"', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
+    ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']]
+]) {
+    for (const token of tokens) ok(src.includes(token), label + ' scrollbar gutter: ' + token);
+    ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(src), label + ' integer font.pixelSize');
+    ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(src), label + ' valid grouped anchors');
+}
+
 for (const pref of ['catalogCollapsed', 'catalogRailCollapsed', 'catalogCompactMode', 'catalogCanvasRatio']) {
     ok(prefsQml.includes('property alias ' + pref + ': settings.' + pref), 'StudioPreferences alias: ' + pref);
     ok(winQml.includes('property alias ' + pref + ': studioPrefs.' + pref), 'StudioWindow alias: ' + pref);

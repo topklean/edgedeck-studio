@@ -30,8 +30,12 @@ ColumnLayout {
     property bool catalogCompactMode: !!(win && win.catalogCompactMode)
     property real canvasSplitRatio: CatalogLogic.clampCanvasRatio(win ? win.catalogCanvasRatio : 0.43)
     readonly property int collapsedCatalogHeight: 38
-    readonly property int expandedRailWidth: 166
-    readonly property int collapsedRailWidth: 42
+    readonly property int expandedRailWidth: 178
+    readonly property int collapsedRailWidth: 48
+    readonly property int railScrollBarWidth: 4
+    readonly property int railScrollGutter: 8
+    readonly property int catalogScrollBarWidth: 5
+    readonly property int catalogScrollGutter: 10
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
     readonly property var railModel: CatalogLogic.buildRailEntries(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], catalogSearchText)
@@ -1903,14 +1907,26 @@ ColumnLayout {
                             contentWidth: availableWidth
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             ScrollBar.vertical: ScrollBar {
-                                width: 6
+                                id: railScrollBar
+                                objectName: "catalogRailScrollBar"
+                                width: canvasPanel.railScrollBarWidth
+                                implicitWidth: canvasPanel.railScrollBarWidth
+                                padding: 0
+                                topPadding: 2
+                                bottomPadding: 2
                                 policy: ScrollBar.AsNeeded
-                                contentItem: Rectangle { implicitWidth: 6; radius: 3; color: canvasPanel.editorColors.muted; opacity: 0.65 }
-                                background: Rectangle { radius: 3; color: "transparent" }
+                                minimumSize: 0.14
+                                contentItem: Rectangle {
+                                    implicitWidth: canvasPanel.railScrollBarWidth
+                                    radius: 2
+                                    color: canvasPanel.editorColors.muted
+                                    opacity: railScrollBar.pressed ? 0.95 : railScrollBar.hovered ? 0.82 : 0.55
+                                }
+                                background: Rectangle { radius: 2; color: "transparent" }
                             }
 
                             ColumnLayout {
-                                width: railScroll.availableWidth
+                                width: Math.max(0, railScroll.availableWidth - canvasPanel.railScrollGutter)
                                 spacing: 2
 
                                 // Rail top row: "Tout" + rail collapse button.
@@ -2155,16 +2171,27 @@ ColumnLayout {
                             contentWidth: availableWidth
                             ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                             ScrollBar.vertical: ScrollBar {
-                                width: 8
+                                id: catalogScrollBar
+                                objectName: "catalogWidgetScrollBar"
+                                width: canvasPanel.catalogScrollBarWidth
+                                implicitWidth: canvasPanel.catalogScrollBarWidth
+                                padding: 0
+                                topPadding: 2
+                                bottomPadding: 2
                                 policy: ScrollBar.AsNeeded
                                 minimumSize: 0.12
-                                contentItem: Rectangle { implicitWidth: 8; radius: 4; color: canvasPanel.editorColors.muted; opacity: 0.7 }
-                                background: Rectangle { radius: 4; color: canvasPanel.editorColors.surface; opacity: 0.5 }
+                                contentItem: Rectangle {
+                                    implicitWidth: canvasPanel.catalogScrollBarWidth
+                                    radius: 2.5
+                                    color: canvasPanel.editorColors.muted
+                                    opacity: catalogScrollBar.pressed ? 0.95 : catalogScrollBar.hovered ? 0.82 : 0.55
+                                }
+                                background: Rectangle { radius: 2.5; color: "transparent" }
                             }
 
                             ColumnLayout {
                                 id: catalogSectionsColumn
-                                width: catalogScroll.availableWidth
+                                width: Math.max(0, catalogScroll.availableWidth - canvasPanel.catalogScrollGutter)
                                 spacing: 10
 
                                 // Empty state with helpful quick-reset actions.
@@ -2262,8 +2289,8 @@ ColumnLayout {
                                         GridLayout {
                                             Layout.fillWidth: true
                                             columns: canvasPanel.catalogCompactMode
-                                                ? (catalogScroll.availableWidth >= 460 ? 2 : 1)
-                                                : Math.max(1, Math.floor((catalogScroll.availableWidth + 6) / 192))
+                                                ? (catalogSectionsColumn.width >= 460 ? 2 : 1)
+                                                : Math.max(1, Math.floor((catalogSectionsColumn.width + 6) / 192))
                                             columnSpacing: 6
                                             rowSpacing: canvasPanel.catalogCompactMode ? 4 : 6
 
