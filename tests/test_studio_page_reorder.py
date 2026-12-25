@@ -295,9 +295,17 @@ class StudioPageReorderTest(unittest.TestCase):
             'objectName: "autoCollapseFoldsButton"',
             'iconFile: "accordion.svg"',
             'Repli automatique',
+            'objectName: "deleteWidgetButton"',
+            'iconFile: "trash.svg"',
+            'destructive: true',
+            'propertiesPanel.editorColors.danger',
+            'onClicked: win.requestSelectionDeletion()',
             'readonly property QtObject inspectorFoldController:',
         ):
             self.assertIn(token, props)
+        self.assertLess(props.index('objectName: "autoCollapseFoldsButton"'), props.index('objectName: "deleteWidgetButton"'))
+        self.assertNotIn('text:"Supprimer le widget"', props)
+        self.assertNotIn('deleteMultiWidgetsButton', props)
 
         for icon in ('copy', 'paste', 'expand-all', 'collapse-all', 'accordion'):
             svg = ROOT / 'studio/icons/actions' / f'{icon}.svg'

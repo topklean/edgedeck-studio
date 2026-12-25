@@ -137,11 +137,14 @@ StudioSection {
         required property string iconFile
         required property string tip
         property bool active: false
+        property bool destructive: false
         property string badgeText: ""
         readonly property color glyphColor: !enabled
             ? propertiesPanel.editorColors.disabled
-            : active ? propertiesPanel.editorColors.accentText
-            : hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.text
+            : (destructive && (hovered || down))
+                ? propertiesPanel.editorColors.danger
+                : active ? propertiesPanel.editorColors.accentText
+                : hovered ? propertiesPanel.editorColors.accent : propertiesPanel.editorColors.text
 
         Layout.fillWidth: true
         implicitWidth: 30
@@ -373,6 +376,25 @@ StudioSection {
                 enabled: win.selectedCount > 0
                 onClicked: foldController.toggleAutoCollapse()
             }
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 18
+                Layout.leftMargin: 2
+                Layout.rightMargin: 2
+                color: propertiesPanel.editorColors.border
+            }
+            InspectorActionButton {
+                objectName: "deleteWidgetButton"
+                iconFile: "trash.svg"
+                destructive: true
+                badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
+                tip: propertiesPanel.multiSelected
+                    ? "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)"
+                    : "Supprimer le widget sélectionné (Suppr)"
+                enabled: win.selectedCount > 0 && win.store.ready
+                onClicked: win.requestSelectionDeletion()
+                Keys.onPressed: event => win.deleteKey(event, propertiesPanel.multiSelected ? "widgets" : "widget", win.store.selectedWidget)
+            }
         }
         StudioSmallText {
             visible: win.store.hasClipboardWidget
@@ -487,13 +509,6 @@ StudioSection {
                         checked: propertiesPanel.selectedRows.length > 0 && propertiesPanel.selectedRows.every(w => w.monitorUseGlobalDesign === true)
                         onToggled: win.store.setOptionMany(win.selectedIds, "monitorUseGlobalDesign", checked)
                     }
-                }
-                StudioButton {
-                    objectName: "deleteMultiWidgetsButton"
-                    Layout.fillWidth: true
-                    text: "Supprimer les " + win.selectedCount + " widgets"
-                    enabled: propertiesPanel.multiSelected && win.store.ready
-                    onClicked: win.requestSelectionDeletion()
                 }
             }
         }
@@ -738,8 +753,6 @@ StudioSection {
                     }
                     StudioButton { Layout.fillWidth:true;text:"Réafficher toutes les pistes";onClicked:if(win.selected)win.store.setOption(win.selected.wid,"hiddenJson","[]") }
                 }
-                StudioButton { Layout.fillWidth:true; text:"Supprimer le widget"; enabled:!!win.selected; onClicked:win.requestDeletion("widget", win.store.selectedWidget)
-                    Keys.onPressed: event => win.deleteKey(event, "widget", win.store.selectedWidget) }
             }
         }
     }

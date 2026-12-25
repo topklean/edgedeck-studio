@@ -901,7 +901,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('objectName: "copyWidgetButton"', props_src)
         self.assertIn('objectName: "pasteWidgetButton"', props_src)
         self.assertIn('objectName: "multiSelectionInspector"', props_src)
-        self.assertIn('objectName: "deleteMultiWidgetsButton"', props_src)
+        self.assertIn('objectName: "deleteWidgetButton"', props_src)
         self.assertIn('objectName: "widgetShowTitleSwitch"', props_src)
 
         catalog_src = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
