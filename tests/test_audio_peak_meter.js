@@ -82,6 +82,13 @@ for(const [channels,peaks,mode,want] of [
  [[3,4],[.9,.2],2,[.9,.2]],[[4,3],[.2,.9],2,[.9,.2]],[[3,4],[0,.8],2,[0,.8]],[[3,4],[.8,0],2,[.8,0]],[[2],[.4],1,[.4]],[[2],[0],1,[0]],
  [[3,4],[.7],2,[]],[[3,4],[.7,.2,.1],2,[]],[[3,4],[NaN,.2],2,[]],[[3,4],[.5,-1],2,[]],[[3,4],[.5,Infinity],2,[]],[[3,4],[".5",.2],2,[]],[[4,3],[.3,.8],1,[]],[[2],[.5],2,[]],[[3,3],[.3,.8],2,[]],[[4096,4097],[.3,.8],2,[]],[[],[],0,[]],[null,null,2,[]]
 ])eq(JSON.stringify(A.peakValues(channels,peaks,mode,2,3,4)),JSON.stringify(want));
+for(const [channels,peaks,mode,vol,want] of [
+ [[3,4],[.8,.4],2,1,[.8,.4]],[[3,4],[.8,.4],2,.5,[.4,.2]],[[3,4],[.8,.4],2,0,[0,0]],[[3,4],[.8,.4],2,1.5,[.8,.4]],[[3,4],[.8,.4],2,-0.2,[0,0]],
+ [[4,3],[.2,.8],2,.5,[.4,.1]],[[2],[.8],1,.25,[.2]],[[2],[.8],1,0,[0]],[[3,4],[.8,.4],2,NaN,[]],[[3,4],[.8,.4],2,Infinity,[]],[[3,4],[.8,.4],2,"0.5",[]]
+])eq(JSON.stringify(A.peakValues(channels,peaks,mode,2,3,4,vol)),JSON.stringify(want));
+has('widgets/AudioMixer.qml','PwAudioChannel.FrontRight, fader.level)');
+has('modules/audio/waveform/AudioWaveformWidget.qml','PwAudioChannel.FrontRight,node.audio.volume)');
+has('studio/StudioAudioPreview.qml','.map(v => v * strip.fraction)');
 for(const [channels,mode] of [[[2],1],[[3,4],2],[[4,3],2],[[4096,4097],0],[[],0]])eq(A.peakMode(channels,2,3,4),mode);
 eq((read('widgets/AudioMixer.qml').match(/PwNodePeakMonitor\s*\{/g)||[]).length,1);
 // Unsupported tracks remain visible and reorderable; the guard is only for capture.

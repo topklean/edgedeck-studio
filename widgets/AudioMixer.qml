@@ -165,7 +165,7 @@ Design.EdgeSurface {
                                     visible: mixer.showPeakMeter
                                     mode: faderGroup.monitorCompatible ? strip.node.audio.channels.length : 0
                                     active: faderGroup.monitorActive
-                                    levels: active && faderGroup.sharedMonitor ? AudioLogic.peakValues(faderGroup.sharedMonitor.channels, faderGroup.sharedMonitor.peaks, mode, PwAudioChannel.Mono, PwAudioChannel.FrontLeft, PwAudioChannel.FrontRight) : []
+                                    levels: active && faderGroup.sharedMonitor ? AudioLogic.peakValues(faderGroup.sharedMonitor.channels, faderGroup.sharedMonitor.peaks, mode, PwAudioChannel.Mono, PwAudioChannel.FrontLeft, PwAudioChannel.FrontRight, fader.level) : []
                                     idleColor: mixer.theme.muted; labelColor: mixer.theme.muted
                                 }
                                 Item {

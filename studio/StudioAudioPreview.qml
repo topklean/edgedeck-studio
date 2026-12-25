@@ -74,7 +74,7 @@ Rectangle {
                                 width:Tokens.audioMeterWidth; height:trackArea.travel
                                 visible:!!sample.theme.audioPeakMeter
                                 mode:2; active:visible && !strip.muted
-                                levels:[[.68,.52],[.92,.74],[0,0],[.4,.62]][strip.index%4]
+                                levels:[[.68,.52],[.92,.74],[0,0],[.4,.62]][strip.index%4].map(v => v * strip.fraction)
                                 idleColor:sample.theme.border; labelColor:sample.theme.muted
                             }
                         }
