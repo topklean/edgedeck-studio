@@ -355,9 +355,11 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertIn('readonly property bool exportingDashboard: exportProc.running', win_qml)
         canvas_qml = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
         self.assertNotIn('objectName: "canvasSnapStatus"', canvas_qml)
+        self.assertNotIn('text:"2560 × 720 · "', canvas_qml)
         for token in (
             'objectName: "studioStatusBar"',
             'objectName: "studioStatusSeparator"',
+            'objectName: "statusScreenResolution"',
             'objectName: "statusSnapState"',
             'objectName: "statusGridState"',
             'objectName: "statusAutoCollapseState"',

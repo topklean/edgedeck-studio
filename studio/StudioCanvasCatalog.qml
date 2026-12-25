@@ -374,7 +374,6 @@ ColumnLayout {
             }
         }
         Item { Layout.fillWidth: true }
-        Text { text:"2560 × 720 · " + preview.gridCols + " × " + preview.gridRows; color:canvasPanel.editorColors.muted; font.pixelSize:12; textFormat:Text.PlainText }
     }
     // Shortcut toolbar above the canvas preview: undo/redo, delete selection, grid magnet snap and grid size.
     RowLayout {

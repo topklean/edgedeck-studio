@@ -236,11 +236,26 @@ FloatingWindow {
                     color: editorTheme.colors.border
                 }
                 Text {
+                    objectName: "statusScreenResolution"
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: "2560 × 720"
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
                     objectName: "statusGridState"
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: win.effectiveCanvasGridSize === "double" ? "Grille ×2" : (win.effectiveCanvasGridSize === "normal" ? "Grille 1×" : "Grille ÷2")
+                    text: (win.effectiveCanvasGridSize === "double" ? "Grille ×2" : (win.effectiveCanvasGridSize === "normal" ? "Grille 1×" : "Grille ÷2"))
+                        + " (" + Math.round(64 / win.canvasGridStep) + " × " + Math.round(18 / win.canvasGridStep) + ")"
                     color: editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -260,7 +275,7 @@ FloatingWindow {
                     font.pixelSize: 11
                 }
                 Rectangle {
-                    visible: win.pagesTab && win.store.ready
+                    visible: win.store.ready
                     Layout.preferredWidth: 1
                     Layout.preferredHeight: 12
                     color: editorTheme.colors.border
