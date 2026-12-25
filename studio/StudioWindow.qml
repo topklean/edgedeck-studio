@@ -283,6 +283,19 @@ FloatingWindow {
                     Layout.preferredHeight: 12
                     color: editorTheme.colors.border
                 }
+                Text {
+                    objectName: "statusZoomState"
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: "Zoom " + win.zoomPercent + " %"
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
                 RowLayout {
                     objectName: "statusSaveIndicator"
                     spacing: 5

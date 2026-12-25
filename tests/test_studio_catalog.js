@@ -151,6 +151,16 @@ for (const [label, src, tokens] of [
     ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(src), label + ' valid grouped anchors');
 }
 
+// 10. Header icon button for minimize-to-tray and zoom factor in status bar.
+const headerQml = read('studio/StudioHeader.qml');
+ok(headerQml.includes('objectName: "hideToTrayButton"'), 'header hide-to-tray icon button');
+ok(headerQml.includes('icons/actions/minimize-tray.svg'), 'header references minimize-tray icon');
+ok(fs.existsSync(path.join(root, 'studio/icons/actions/minimize-tray.svg')), 'minimize-tray.svg exists');
+ok(!headerQml.includes('Masquer dans la tray'), 'old text tray button removed');
+ok(!headerQml.includes('Zoom : '), 'zoom label moved out of header');
+ok(winQml.includes('objectName: "statusZoomState"'), 'zoom label moved to status bar');
+ok(winQml.includes('"Zoom " + win.zoomPercent + " %"'), 'status bar shows current zoom percent');
+
 for (const pref of ['catalogCollapsed', 'catalogRailCollapsed', 'catalogCompactMode', 'catalogCanvasRatio']) {
     ok(prefsQml.includes('property alias ' + pref + ': settings.' + pref), 'StudioPreferences alias: ' + pref);
     ok(winQml.includes('property alias ' + pref + ': studioPrefs.' + pref), 'StudioWindow alias: ' + pref);
