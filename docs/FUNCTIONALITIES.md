@@ -132,8 +132,9 @@ Sources : [monitoring](../modules/monitoring/MODULE_CONTEXT.md), [system](../mod
 | F08.02 | Service et choix du lecteur externe communs aux widgets/tiroir ; respecter capacités MPRIS et états indisponibles ; choix de session non persisté. | Contrôleur multimédia | 0.2.7 · S |
 | F08.03 | Vidéothèque locale Qt Multimedia : liste de fichiers, sélection, lecture/pause, progression, volume. | Catalogue → Vidéothèque locale ; `EDGE_VIDEOS` ou `$HOME/Videos/EdgeDeck` | socle · S |
 | F08.04 | Pause vidéo locale hors page, route audio individuelle persistante ; aperçu passif. | Automatique / inspecteur Sortie audio | 0.5.16 · S |
+| F08.05 | Lecteur de musique local (`music_player`) : lecture multi-formats Qt Multimedia (MP3, WAV, FLAC, ALAC/M4A, OGG, OPUS, AIFF, WavPack, APE, AAC, WMA…), gestion des playlists standard (`.m3u`, `.m3u8`, `.pls`, `.xspf` : découverte, import, création/édition/réordre/suppression `.m3u8` sans jamais supprimer les fichiers audio), waveform interactive scrubbable (WAV natif + FFmpeg avec cache disque) et mode temps réel (`bars` / `mirror` / `line`), transport complet (lecture/pause, précédent/suivant, shuffle, repeat none/all/one, volume/mute), continuité hors page configurable, route audio individuelle persistante (`audioDeviceId`), préférences par widget M04 (`MusicPlayer.js`) et aperçu Studio strictement passif. | Catalogue Multimédia → Lecteur de musique ; `EDGE_MUSIC` ou `$HOME/Music` ; inspecteur dédié + Sortie audio | 0.6.10 · E |
 
-Pas de lecteur musical intégré ni d'intégration YouTube/Netflix active. MPRIS commande les lecteurs externes, il ne crée pas de lecteur intégré. Voir [media](../modules/media/MODULE_CONTEXT.md), [AUDIO_ROUTING](AUDIO_ROUTING.md), `pages/VideoPage.qml`.
+Pas d'intégration YouTube/Netflix active. MPRIS commande les lecteurs externes, il ne crée pas de lecteur intégré. Voir [media](../modules/media/MODULE_CONTEXT.md), [AUDIO_ROUTING](AUDIO_ROUTING.md), `pages/VideoPage.qml`, `widgets/MusicPlayerWidget.qml`, `backend/music_library.py`.
 
 ## 9. Twitch — lecteur et statistiques
 
@@ -481,6 +482,7 @@ Inventaire extrait de `core/LayoutCatalog.js` de la référence 0.6.9. Les dimen
 | `media_controls` | Contrôleur multimédia | — | — | 20×8 / 8×4 |
 | `media_info` | Média en cours · titre / artiste | — | — | 16×4 / 5×3 |
 | `video` | Vidéothèque locale | — | — | 64×18 / 32×10 |
+| `music_player` | Lecteur de musique | — | — | 32×12 / 14×6 |
 
 ### Utilitaires
 

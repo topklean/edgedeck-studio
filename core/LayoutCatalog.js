@@ -123,6 +123,7 @@ var catalog = [
  {kind:'media_controls',name:'Contrôleur multimédia',group:'Multimédia',media:true,w:20,h:8,mw:8,mh:4},
  {kind:'media_info',name:'Média en cours · titre / artiste',group:'Multimédia',media:true,w:16,h:4,mw:5,mh:3},
  {kind:'video',name:'Vidéothèque locale',group:'Multimédia',w:64,h:18,mw:32,mh:10},
+ {kind:'music_player',name:'Lecteur de musique',group:'Multimédia',w:32,h:12,mw:14,mh:6},
  {kind:'clock',name:'Horloge',group:'Utilitaires',w:14,h:6,mw:6,mh:3},
  {kind:'date',name:'Date',group:'Utilitaires',w:18,h:5,mw:8,mh:3},
  {kind:'text',name:'Texte / note',group:'Utilitaires',w:16,h:6,mw:4,mh:3},

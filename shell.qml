@@ -11,6 +11,7 @@ import "widgets/ObsSource.js" as ObsSource
 import "widgets/ObsFilter.js" as ObsFilter
 import "widgets/ObsMacro.js" as ObsMacro
 import "widgets/GroupFrame.js" as GroupFrame
+import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -609,6 +610,8 @@ ShellRoot {
                                 obsFilterPrefs:{ dashboard.revision; return ObsFilter.isFilterKind(widget.kind) ? ObsFilter.effective(dashboard,widget.wid,widget.kind) : "{}" }
                                 obsMacroPrefs:{ dashboard.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(dashboard,widget.wid) : "{}" }
                                 groupFramePrefs:{ dashboard.revision; return widget.kind==="group_frame" ? GroupFrame.effective(dashboard,widget.wid) : "{}" }
+                                musicPlayerPrefs:{ dashboard.revision; return widget.kind==="music_player" ? MusicPlayer.effective(dashboard,widget.wid) : "{}" }
+                                onMusicPlaylistRequested: plId => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, "activePlaylist", plId)
                                 titleVAlign:widget.titleVAlign
                                 showTitle:!widget.monitorHideTitle
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)

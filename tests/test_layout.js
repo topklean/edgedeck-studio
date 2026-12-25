@@ -8,10 +8,12 @@ let tests=0;
 function eq(a,b){assert.deepEqual(plain(a),plain(b));tests++}
 function ok(x){assert.ok(x);tests++}
 function throws(f){assert.throws(f);tests++}
-eq(L.catalog.length,129);eq(L.themes.length,8);
+eq(L.catalog.length,130);eq(L.themes.length,8);
 eq(L.isBackdrop('group_frame'),true);
 eq(L.isBackdrop('obs_scene'),false);
 eq(L.overlayEligible('group_frame'),false);
+eq(L.overlayEligible('music_player'),false);
+eq(L.integratedAudio('music_player'),true);
 eq(L.titleVAlign('top'),'top');eq(L.titleVAlign('center'),'center');eq(L.titleVAlign('bottom'),'bottom');eq(L.titleVAlign('bad'),'');
 eq(L.catalog.filter(c=>c.group==='Twitch').map(c=>c.kind),['favorites','twitch_favorites']);
 eq(L.catalog.filter(c=>c.group==='Streaming').map(c=>c.kind),['twitch','stream_status','chat','viewers','peak','average','duration','streamtitle']);

@@ -74,9 +74,9 @@ function playerInstances(model) {
     if (!model) return result;
     for (let i = 0; i < model.count; i++) {
         const w = model.get(i);
-        const role = w.kind === "favorites" ? "twitch" : w.kind === "video" ? "video" : "";
+        const role = w.kind === "favorites" ? "twitch" : w.kind === "video" ? "video" : w.kind === "music_player" ? "music" : "";
         if (role) result.push({wid: w.wid, target: "widget:" + w.wid, role: role,
-            pageId: w.pid, label: w.label || (role === "twitch" ? "Twitch Favoris" : "Vidéo locale")});
+            pageId: w.pid, label: w.label || (role === "twitch" ? "Twitch Favoris" : role === "video" ? "Vidéo locale" : "Lecteur de musique")});
     }
     return result;
 }
@@ -85,7 +85,7 @@ function resolveTarget(instances, target) {
     const matches = instances.filter(p => explicit ? p.target === target : p.role === target);
     if (matches.length === 1) return {ok: true, wid: matches[0].wid, role: matches[0].role};
     return {ok: false, error: matches.length > 1 ? "ambiguous-role" :
-        explicit ? "unknown-widget" : (target === "twitch" || target === "video") ? "no-instance" : "unknown-role"};
+        explicit ? "unknown-widget" : (target === "twitch" || target === "video" || target === "music") ? "no-instance" : "unknown-role"};
 }
 function requestFor(requests, wid) {
     // Prefix keys so even user-provided widget IDs such as __proto__ are harmless.
@@ -97,7 +97,7 @@ function requestsFromModel(model) {
     if (!model) return result;
     for (let i=0; i<model.count; i++) {
         const w=model.get(i);
-        if ((w.kind === "favorites" || w.kind === "video") && typeof w.audioDeviceId === "string" && w.audioDeviceId)
+        if ((w.kind === "favorites" || w.kind === "video" || w.kind === "music_player") && typeof w.audioDeviceId === "string" && w.audioDeviceId)
             result["widget:" + w.wid] = w.audioDeviceId;
     }
     return result;

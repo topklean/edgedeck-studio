@@ -1,0 +1,1332 @@
+#!/usr/bin/env python3
+"""Local music library, standard playlists (M3U/M3U8/PLS/XSPF) and track waveform extractor.
+
+Prints one JSON object on stdout for each CLI subcommand. No third-party Python
+dependencies are required; ffmpeg is used opportunistically for non-WAV waveforms.
+"""
+import hashlib
+import json
+import math
+import os
+from pathlib import Path
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import urllib.parse
+import wave
+import xml.etree.ElementTree as ET
+
+AUDIO_FORMATS = {
+    '.mp3': ('MP3', False),
+    '.wav': ('WAV', True),
+    '.flac': ('FLAC', True),
+    '.alac': ('ALAC', True),
+    '.m4a': ('M4A', False),
+    '.aac': ('AAC', False),
+    '.ogg': ('OGG', False),
+    '.oga': ('OGG', False),
+    '.opus': ('OPUS', False),
+    '.aiff': ('AIFF', True),
+    '.aif': ('AIFF', True),
+    '.aifc': ('AIFF', True),
+    '.wv': ('WV', True),
+    '.ape': ('APE', True),
+    '.wma': ('WMA', False),
+    '.mpc': ('MPC', False),
+    '.mp2': ('MP2', False),
+    '.dsf': ('DSD', True),
+    '.dff': ('DSD', True),
+    '.caf': ('CAF', True),
+    '.mka': ('MKA', False),
+}
+
+PLAYLIST_EXTS = ('.m3u8', '.m3u', '.pls', '.xspf')
+MAX_TRACKS = 2000
+MAX_SCAN_DEPTH = 6
+
+
+def config_dir():
+    override = os.environ.get('EDGE_STUDIO_CONFIG', '').strip()
+    if override:
+        return Path(override)
+    xdg = os.environ.get('XDG_CONFIG_HOME', '').strip()
+    base = Path(xdg) if xdg else (Path.home() / '.config')
+    return base / 'edge-deck-studio'
+
+
+def playlists_dir(override=None):
+    if override is not None:
+        return Path(override)
+    return config_dir() / 'playlists'
+
+
+def waveform_cache_dir(override=None):
+    if override is not None:
+        return Path(override)
+    xdg = os.environ.get('XDG_CACHE_HOME', '').strip()
+    base = Path(xdg) if xdg else (Path.home() / '.cache')
+    return base / 'edge-deck-studio' / 'waveforms'
+
+
+def default_music_dir():
+    env = os.environ.get('EDGE_MUSIC', '').strip()
+    if env:
+        return env
+    for candidate in (Path.home() / 'Music', Path.home() / 'Musique'):
+        if candidate.is_dir():
+            return str(candidate)
+    return str(Path.home() / 'Music')
+
+
+def clean_path(raw):
+    if not isinstance(raw, str):
+        return ''
+    p = raw.strip()
+    if p.startswith('file://'):
+        parsed = urllib.parse.urlparse(p)
+        p = urllib.parse.unquote(parsed.path)
+    if not p or len(p) > 2048 or any(ord(c) < 32 or ord(c) == 127 for c in p):
+        return ''
+    if p.startswith('~'):
+        p = os.path.expanduser(p)
+    return p
+
+
+def path_to_file_url(path_str):
+    return Path(path_str).resolve().as_uri() if path_str else ''
+
+
+def is_audio_file(path_str):
+    ext = os.path.splitext(str(path_str))[1].lower()
+    return ext in AUDIO_FORMATS
+
+
+def is_playlist_file(path_str):
+    ext = os.path.splitext(str(path_str))[1].lower()
+    return ext in PLAYLIST_EXTS
+
+
+def format_info(path_str):
+    ext = os.path.splitext(str(path_str))[1].lower()
+    label, lossless = AUDIO_FORMATS.get(ext, (ext.lstrip('.').upper() or 'AUDIO', False))
+    return label, lossless
+
+
+def sanitize_playlist_name(name):
+    if not isinstance(name, str):
+        return ''
+    cleaned = re.sub(r'[\\/\x00-\x1f\x7f:*?"<>|]+', ' ', name).strip()
+    cleaned = re.sub(r'\s+', ' ', cleaned)
+    return cleaned[:80].strip('.')
+
+
+def _slug_for_name(name):
+    cleaned = sanitize_playlist_name(name)
+    if not cleaned:
+        return ''
+    # Keep readable Unicode names while avoiding unsafe path characters.
+    return cleaned
+
+
+def _atomic_write_text(path, text):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f'.{path.name}.{os.getpid()}.tmp')
+    tmp.write_text(text, encoding='utf-8')
+    os.replace(tmp, path)
+
+
+def _split_filename_meta(path_str):
+    stem = Path(path_str).stem
+    # Strip common leading track numbers like "01 - ", "01. ", "1_ "
+    cleaned = re.sub(r'^\s*\d{1,3}\s*[-._)]\s+', '', stem).strip() or stem
+    if ' - ' in cleaned:
+        parts = cleaned.split(' - ', 1)
+        artist = parts[0].strip()
+        title = parts[1].strip()
+        if artist and title:
+            return title, artist
+    return cleaned, ''
+
+
+def _read_wav_meta(path_str):
+    try:
+        with wave.open(path_str, 'rb') as wf:
+            frames = wf.getnframes()
+            rate = wf.getframerate()
+            bits = wf.getsampwidth() * 8
+            channels = wf.getnchannels()
+            duration = frames / rate if rate > 0 else 0.0
+            return {
+                'duration': round(duration, 2),
+                'sampleRate': rate,
+                'bitDepth': bits,
+                'channels': channels,
+            }
+    except Exception:
+        return {}
+
+
+def _read_flac_meta(path_str):
+    meta = {}
+    try:
+        with open(path_str, 'rb') as fh:
+            if fh.read(4) != b'fLaC':
+                return meta
+            while True:
+                header = fh.read(4)
+                if len(header) < 4:
+                    break
+                is_last = (header[0] & 0x80) != 0
+                block_type = header[0] & 0x7F
+                length = (header[1] << 16) | (header[2] << 8) | header[3]
+                if block_type == 0 and length >= 18:
+                    data = fh.read(length)
+                    if len(data) >= 18:
+                        val = int.from_bytes(data[10:18], 'big')
+                        sample_rate = (val >> 44) & 0xFFFFF
+                        channels = ((val >> 41) & 0x07) + 1
+                        bit_depth = ((val >> 36) & 0x1F) + 1
+                        total_samples = val & 0xFFFFFFFFF
+                        if sample_rate > 0:
+                            meta['sampleRate'] = sample_rate
+                            meta['channels'] = channels
+                            meta['bitDepth'] = bit_depth
+                            if total_samples > 0:
+                                meta['duration'] = round(total_samples / sample_rate, 2)
+                elif block_type == 4 and length <= 1024 * 1024:
+                    data = fh.read(length)
+                    if len(data) >= 8:
+                        pos = 0
+                        vendor_len = struct.unpack_from('<I', data, pos)[0]
+                        pos += 4 + vendor_len
+                        if pos + 4 <= len(data):
+                            count = struct.unpack_from('<I', data, pos)[0]
+                            pos += 4
+                            for _ in range(min(count, 256)):
+                                if pos + 4 > len(data):
+                                    break
+                                clen = struct.unpack_from('<I', data, pos)[0]
+                                pos += 4
+                                if pos + clen > len(data):
+                                    break
+                                raw_tag = data[pos:pos + clen].decode('utf-8', errors='replace')
+                                pos += clen
+                                if '=' in raw_tag:
+                                    k, v = raw_tag.split('=', 1)
+                                    ku = k.strip().upper()
+                                    v = v.strip()
+                                    if ku == 'TITLE' and v:
+                                        meta['title'] = v
+                                    elif ku == 'ARTIST' and v:
+                                        meta['artist'] = v
+                                    elif ku == 'ALBUM' and v:
+                                        meta['album'] = v
+                else:
+                    fh.seek(length, os.SEEK_CUR)
+                if is_last:
+                    break
+    except Exception:
+        pass
+    return meta
+
+
+def _decode_id3_text(payload):
+    if not payload:
+        return ''
+    enc = payload[0]
+    body = payload[1:]
+    try:
+        if enc == 0:
+            text = body.decode('latin-1', errors='replace')
+        elif enc == 1:
+            text = body.decode('utf-16', errors='replace')
+        elif enc == 2:
+            text = body.decode('utf-16-be', errors='replace')
+        elif enc == 3:
+            text = body.decode('utf-8', errors='replace')
+        else:
+            text = body.decode('utf-8', errors='replace')
+    except Exception:
+        return ''
+    return text.replace('\x00', '').strip()
+
+
+def _read_mp3_meta(path_str):
+    meta = {}
+    try:
+        with open(path_str, 'rb') as fh:
+            head = fh.read(10)
+            if len(head) == 10 and head[:3] == b'ID3':
+                ver_major = head[3]
+                size = ((head[6] & 0x7F) << 21) | ((head[7] & 0x7F) << 14) | ((head[8] & 0x7F) << 7) | (head[9] & 0x7F)
+                tag_data = fh.read(min(size, 512 * 1024))
+                pos = 0
+                if ver_major in (3, 4):
+                    while pos + 10 <= len(tag_data):
+                        fid = tag_data[pos:pos + 4]
+                        if fid == b'\x00\x00\x00\x00':
+                            break
+                        if ver_major == 4:
+                            fsize = ((tag_data[pos + 4] & 0x7F) << 21) | ((tag_data[pos + 5] & 0x7F) << 14) | ((tag_data[pos + 6] & 0x7F) << 7) | (tag_data[pos + 7] & 0x7F)
+                        else:
+                            fsize = struct.unpack_from('>I', tag_data, pos + 4)[0]
+                        pos += 10
+                        if fsize <= 0 or pos + fsize > len(tag_data):
+                            break
+                        payload = tag_data[pos:pos + fsize]
+                        pos += fsize
+                        if fid == b'TIT2':
+                            val = _decode_id3_text(payload)
+                            if val:
+                                meta['title'] = val
+                        elif fid == b'TPE1':
+                            val = _decode_id3_text(payload)
+                            if val:
+                                meta['artist'] = val
+                        elif fid == b'TALB':
+                            val = _decode_id3_text(payload)
+                            if val:
+                                meta['album'] = val
+            if 'title' not in meta or 'artist' not in meta:
+                fh.seek(0, os.SEEK_END)
+                if fh.tell() >= 128:
+                    fh.seek(-128, os.SEEK_END)
+                    tail = fh.read(128)
+                    if tail[:3] == b'TAG':
+                        t = tail[3:33].decode('latin-1', errors='replace').rstrip('\x00 ').strip()
+                        a = tail[33:63].decode('latin-1', errors='replace').rstrip('\x00 ').strip()
+                        al = tail[63:93].decode('latin-1', errors='replace').rstrip('\x00 ').strip()
+                        if t and 'title' not in meta:
+                            meta['title'] = t
+                        if a and 'artist' not in meta:
+                            meta['artist'] = a
+                        if al and 'album' not in meta:
+                            meta['album'] = al
+    except Exception:
+        pass
+    return meta
+
+
+def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1):
+    abs_path = os.path.abspath(path_str)
+    exists = os.path.isfile(abs_path)
+    ext = os.path.splitext(abs_path)[1].lower()
+    fmt, lossless = format_info(abs_path)
+    fallback_title, fallback_artist = _split_filename_meta(abs_path)
+
+    meta = {}
+    if exists:
+        if ext == '.wav':
+            meta = _read_wav_meta(abs_path)
+        elif ext == '.flac':
+            meta = _read_flac_meta(abs_path)
+        elif ext == '.mp3':
+            meta = _read_mp3_meta(abs_path)
+
+    title = meta.get('title') or hint_title or fallback_title
+    artist = meta.get('artist') or hint_artist or fallback_artist
+    album = meta.get('album') or ''
+    duration = meta.get('duration', -1)
+    if (duration is None or duration <= 0) and isinstance(hint_duration, (int, float)) and hint_duration > 0:
+        duration = round(float(hint_duration), 2)
+
+    return {
+        'path': abs_path,
+        'url': path_to_file_url(abs_path) if exists else '',
+        'fileName': os.path.basename(abs_path),
+        'title': title,
+        'artist': artist,
+        'album': album,
+        'duration': duration if isinstance(duration, (int, float)) and duration > 0 else 0,
+        'format': fmt,
+        'lossless': lossless,
+        'sampleRate': meta.get('sampleRate', 0),
+        'bitDepth': meta.get('bitDepth', 0),
+        'exists': exists,
+    }
+
+
+def _resolve_entry_path(raw_entry, base_dir):
+    entry = raw_entry.strip()
+    if not entry:
+        return ''
+    if re.match(r'^https?://', entry, re.IGNORECASE):
+        return ''
+    if entry.lower().startswith('file://'):
+        parsed = urllib.parse.urlparse(entry)
+        entry = urllib.parse.unquote(parsed.path)
+    entry = entry.replace('\\', os.sep) if not os.path.isabs(entry) else entry
+    if os.path.isabs(entry):
+        return os.path.normpath(entry)
+    return os.path.normpath(os.path.join(base_dir, entry))
+
+
+def _read_text_auto(path_str):
+    raw = Path(path_str).read_bytes()
+    for enc in ('utf-8-sig', 'utf-8', 'latin-1'):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode('utf-8', errors='replace')
+
+
+def parse_m3u(path_str):
+    base_dir = os.path.dirname(os.path.abspath(path_str))
+    text = _read_text_auto(path_str)
+    entries = []
+    pending_title = ''
+    pending_artist = ''
+    pending_dur = -1
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith('#'):
+            if line.upper().startswith('#EXTINF:'):
+                body = line[8:]
+                dur_part, _, label_part = body.partition(',')
+                try:
+                    pending_dur = float(dur_part.strip().split()[0])
+                except Exception:
+                    pending_dur = -1
+                label = label_part.strip()
+                if ' - ' in label:
+                    a, t = label.split(' - ', 1)
+                    pending_artist = a.strip()
+                    pending_title = t.strip()
+                else:
+                    pending_title = label
+                    pending_artist = ''
+            continue
+        resolved = _resolve_entry_path(line, base_dir)
+        if resolved:
+            entries.append((resolved, pending_title, pending_artist, pending_dur))
+        pending_title = ''
+        pending_artist = ''
+        pending_dur = -1
+        if len(entries) >= MAX_TRACKS:
+            break
+    return entries
+
+
+def parse_pls(path_str):
+    base_dir = os.path.dirname(os.path.abspath(path_str))
+    text = _read_text_auto(path_str)
+    files = {}
+    titles = {}
+    lengths = {}
+    for raw_line in text.splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith(';') or line.startswith('#') or line.startswith('['):
+            continue
+        if '=' not in line:
+            continue
+        key, value = line.split('=', 1)
+        k = key.strip().lower()
+        v = value.strip()
+        m_file = re.match(r'^file(\d+)$', k)
+        if m_file:
+            files[int(m_file.group(1))] = v
+            continue
+        m_title = re.match(r'^title(\d+)$', k)
+        if m_title:
+            titles[int(m_title.group(1))] = v
+            continue
+        m_len = re.match(r'^length(\d+)$', k)
+        if m_len:
+            try:
+                lengths[int(m_len.group(1))] = float(v)
+            except ValueError:
+                pass
+    entries = []
+    for idx in sorted(files.keys()):
+        resolved = _resolve_entry_path(files[idx], base_dir)
+        if not resolved:
+            continue
+        label = titles.get(idx, '')
+        artist, title = '', label
+        if ' - ' in label:
+            a, t = label.split(' - ', 1)
+            artist, title = a.strip(), t.strip()
+        entries.append((resolved, title, artist, lengths.get(idx, -1)))
+        if len(entries) >= MAX_TRACKS:
+            break
+    return entries
+
+
+def parse_xspf(path_str):
+    base_dir = os.path.dirname(os.path.abspath(path_str))
+    text = _read_text_auto(path_str)
+    entries = []
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return entries
+
+    def _local(tag):
+        return tag.rsplit('}', 1)[-1].lower() if '}' in tag else tag.lower()
+
+    for elem in root.iter():
+        if _local(elem.tag) != 'track':
+            continue
+        location = ''
+        title = ''
+        creator = ''
+        duration_sec = -1
+        for child in elem:
+            name = _local(child.tag)
+            val = (child.text or '').strip()
+            if name == 'location' and val and not location:
+                location = val
+            elif name == 'title' and val:
+                title = val
+            elif name == 'creator' and val:
+                creator = val
+            elif name == 'duration' and val:
+                try:
+                    # XSPF duration is in milliseconds.
+                    duration_sec = float(val) / 1000.0
+                except ValueError:
+                    pass
+        if location:
+            resolved = _resolve_entry_path(location, base_dir)
+            if resolved:
+                entries.append((resolved, title, creator, duration_sec))
+        if len(entries) >= MAX_TRACKS:
+            break
+    return entries
+
+
+def parse_playlist_file(path_str):
+    ext = os.path.splitext(path_str)[1].lower()
+    if ext in ('.m3u', '.m3u8'):
+        return parse_m3u(path_str)
+    if ext == '.pls':
+        return parse_pls(path_str)
+    if ext == '.xspf':
+        return parse_xspf(path_str)
+    return []
+
+
+def format_m3u8(tracks):
+    lines = ['#EXTM3U']
+    for tr in tracks:
+        path = tr.get('path', '')
+        if not path:
+            continue
+        dur = int(round(tr.get('duration') or 0))
+        dur_val = dur if dur > 0 else -1
+        artist = (tr.get('artist') or '').strip()
+        title = (tr.get('title') or Path(path).stem).strip()
+        display = f'{artist} - {title}' if artist else title
+        lines.append(f'#EXTINF:{dur_val},{display}')
+        lines.append(path)
+    return '\n'.join(lines) + '\n'
+
+
+def format_pls(tracks):
+    lines = ['[playlist]']
+    valid = [t for t in tracks if t.get('path')]
+    for idx, tr in enumerate(valid, start=1):
+        path = tr['path']
+        artist = (tr.get('artist') or '').strip()
+        title = (tr.get('title') or Path(path).stem).strip()
+        display = f'{artist} - {title}' if artist else title
+        dur = int(round(tr.get('duration') or 0))
+        lines.append(f'File{idx}={path}')
+        lines.append(f'Title{idx}={display}')
+        lines.append(f'Length{idx}={dur if dur > 0 else -1}')
+    lines.append(f'NumberOfEntries={len(valid)}')
+    lines.append('Version=2')
+    return '\n'.join(lines) + '\n'
+
+
+def format_xspf(tracks, title=''):
+    root = ET.Element('playlist', {'version': '1', 'xmlns': 'http://xspf.org/ns/0/'})
+    if title:
+        t_el = ET.SubElement(root, 'title')
+        t_el.text = title
+    tl = ET.SubElement(root, 'trackList')
+    for tr in tracks:
+        path = tr.get('path', '')
+        if not path:
+            continue
+        t_node = ET.SubElement(tl, 'track')
+        ET.SubElement(t_node, 'location').text = Path(path).as_uri()
+        if tr.get('title'):
+            ET.SubElement(t_node, 'title').text = str(tr['title'])
+        if tr.get('artist'):
+            ET.SubElement(t_node, 'creator').text = str(tr['artist'])
+        if tr.get('album'):
+            ET.SubElement(t_node, 'album').text = str(tr['album'])
+        dur = tr.get('duration') or 0
+        if dur > 0:
+            ET.SubElement(t_node, 'duration').text = str(int(round(dur * 1000)))
+    return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode') + '\n'
+
+
+def scan_audio_folder(folder_path, max_tracks=MAX_TRACKS):
+    folder = clean_path(folder_path)
+    if not folder or not os.path.isdir(folder):
+        return []
+    found = []
+    base_depth = folder.rstrip(os.sep).count(os.sep)
+    for root_dir, dirnames, filenames in os.walk(folder):
+        depth = root_dir.rstrip(os.sep).count(os.sep) - base_depth
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        if depth >= MAX_SCAN_DEPTH:
+            dirnames[:] = []
+        for fname in sorted(filenames, key=lambda s: s.lower()):
+            if fname.startswith('.'):
+                continue
+            full = os.path.join(root_dir, fname)
+            if is_audio_file(full):
+                found.append(full)
+                if len(found) >= max_tracks:
+                    return found
+    return found
+
+
+def scan_folder_playlists(folder_path):
+    folder = clean_path(folder_path)
+    if not folder or not os.path.isdir(folder):
+        return []
+    found = []
+    base_depth = folder.rstrip(os.sep).count(os.sep)
+    for root_dir, dirnames, filenames in os.walk(folder):
+        depth = root_dir.rstrip(os.sep).count(os.sep) - base_depth
+        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        if depth >= 3:
+            dirnames[:] = []
+        for fname in sorted(filenames, key=lambda s: s.lower()):
+            if fname.startswith('.'):
+                continue
+            full = os.path.join(root_dir, fname)
+            if is_playlist_file(full):
+                found.append(full)
+    return found
+
+
+def _managed_playlist_path(playlist_id, pl_dir):
+    if not isinstance(playlist_id, str) or not playlist_id.startswith('managed:'):
+        return None
+    fname = playlist_id[8:]
+    if not fname or '/' in fname or '\\' in fname or fname in ('.', '..') or not fname.endswith('.m3u8'):
+        return None
+    target = (Path(pl_dir) / fname).resolve()
+    root = Path(pl_dir).resolve()
+    try:
+        target.relative_to(root)
+    except ValueError:
+        return None
+    return target
+
+
+def list_playlists(folder_path='', pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    target_path = clean_path(folder_path) if folder_path else default_music_dir()
+    is_single_playlist = bool(target_path and os.path.isfile(target_path) and is_playlist_file(target_path))
+    folder = os.path.dirname(target_path) if is_single_playlist else target_path
+
+    items = []
+    if is_single_playlist:
+        entries = parse_playlist_file(target_path)
+        items.append({
+            'id': 'file:' + os.path.abspath(target_path),
+            'name': Path(target_path).stem,
+            'kind': 'file',
+            'path': os.path.abspath(target_path),
+            'format': Path(target_path).suffix.lstrip('.').upper(),
+            'editable': False,
+            'count': len(entries),
+        })
+
+    folder_files = scan_audio_folder(folder) if folder and os.path.isdir(folder) else []
+    items.append({
+        'id': '__folder__',
+        'name': 'Dossier musical' if not folder else Path(folder).name or 'Dossier musical',
+        'kind': 'folder',
+        'path': folder,
+        'format': 'DIR',
+        'editable': False,
+        'count': len(folder_files),
+    })
+
+    # Managed .m3u8 playlists (created/imported in EdgeDeck)
+    if pdir.is_dir():
+        for entry in sorted(pdir.iterdir(), key=lambda p: p.name.lower()):
+            if entry.is_file() and entry.suffix.lower() == '.m3u8' and not entry.name.startswith('.'):
+                parsed = parse_m3u(str(entry))
+                items.append({
+                    'id': 'managed:' + entry.name,
+                    'name': entry.stem,
+                    'kind': 'managed',
+                    'path': str(entry.resolve()),
+                    'format': 'M3U8',
+                    'editable': True,
+                    'count': len(parsed),
+                })
+
+    # Standard playlists discovered in the configured music folder
+    seen_paths = {it['path'] for it in items if it.get('path')}
+    if folder and os.path.isdir(folder):
+        for pl_file in scan_folder_playlists(folder):
+            abs_pl = os.path.abspath(pl_file)
+            if abs_pl in seen_paths:
+                continue
+            seen_paths.add(abs_pl)
+            parsed = parse_playlist_file(abs_pl)
+            items.append({
+                'id': 'file:' + abs_pl,
+                'name': Path(abs_pl).stem,
+                'kind': 'file',
+                'path': abs_pl,
+                'format': Path(abs_pl).suffix.lstrip('.').upper(),
+                'editable': False,
+                'count': len(parsed),
+            })
+
+    return {
+        'ok': True,
+        'folder': folder,
+        'folderExists': bool(folder and os.path.isdir(folder)),
+        'defaultDir': default_music_dir(),
+        'playlistsDir': str(pdir),
+        'ffmpeg': bool(shutil.which('ffmpeg')),
+        'playlists': items,
+    }
+
+
+def load_playlist(playlist_id, folder_path='', pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    target_path = clean_path(folder_path) if folder_path else default_music_dir()
+    folder = os.path.dirname(target_path) if (target_path and os.path.isfile(target_path)) else target_path
+
+    if not playlist_id or playlist_id == '__folder__':
+        files = scan_audio_folder(folder)
+        tracks = [probe_track(f) for f in files]
+        return {
+            'ok': True,
+            'playlistId': '__folder__',
+            'name': Path(folder).name if folder else 'Dossier musical',
+            'editable': False,
+            'tracks': tracks,
+            'count': len(tracks),
+        }
+
+    if playlist_id.startswith('managed:'):
+        pl_path = _managed_playlist_path(playlist_id, pdir)
+        if pl_path is None or not pl_path.is_file():
+            return {'ok': False, 'error': 'playlist-not-found', 'tracks': []}
+        entries = parse_m3u(str(pl_path))
+        tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+        return {
+            'ok': True,
+            'playlistId': playlist_id,
+            'name': pl_path.stem,
+            'path': str(pl_path),
+            'editable': True,
+            'tracks': tracks,
+            'count': len(tracks),
+        }
+
+    file_path = playlist_id[5:] if playlist_id.startswith('file:') else playlist_id
+    file_path = clean_path(file_path)
+    if not file_path or not os.path.isfile(file_path) or not is_playlist_file(file_path):
+        return {'ok': False, 'error': 'playlist-not-found', 'tracks': []}
+    entries = parse_playlist_file(file_path)
+    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+    return {
+        'ok': True,
+        'playlistId': 'file:' + os.path.abspath(file_path),
+        'name': Path(file_path).stem,
+        'path': os.path.abspath(file_path),
+        'editable': False,
+        'tracks': tracks,
+        'count': len(tracks),
+    }
+
+
+def create_playlist(name, pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    slug = _slug_for_name(name)
+    if not slug:
+        return {'ok': False, 'error': 'invalid-name'}
+    pdir.mkdir(parents=True, exist_ok=True)
+    candidate = pdir / f'{slug}.m3u8'
+    suffix = 2
+    while candidate.exists():
+        candidate = pdir / f'{slug} ({suffix}).m3u8'
+        suffix += 1
+    _atomic_write_text(candidate, '#EXTM3U\n')
+    return {
+        'ok': True,
+        'playlistId': 'managed:' + candidate.name,
+        'name': candidate.stem,
+        'path': str(candidate.resolve()),
+    }
+
+
+def rename_playlist(playlist_id, new_name, pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    src = _managed_playlist_path(playlist_id, pdir)
+    if src is None or not src.is_file():
+        return {'ok': False, 'error': 'playlist-not-found'}
+    slug = _slug_for_name(new_name)
+    if not slug:
+        return {'ok': False, 'error': 'invalid-name'}
+    dst = pdir / f'{slug}.m3u8'
+    if dst.resolve() == src.resolve():
+        return {'ok': True, 'playlistId': playlist_id, 'name': src.stem, 'path': str(src)}
+    if dst.exists():
+        return {'ok': False, 'error': 'already-exists'}
+    os.replace(src, dst)
+    return {
+        'ok': True,
+        'playlistId': 'managed:' + dst.name,
+        'name': dst.stem,
+        'path': str(dst.resolve()),
+    }
+
+
+def delete_playlist(playlist_id, pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    target = _managed_playlist_path(playlist_id, pdir)
+    if target is None or not target.is_file():
+        return {'ok': False, 'error': 'playlist-not-found'}
+    target.unlink()
+    return {'ok': True, 'playlistId': playlist_id}
+
+
+def import_playlist(source_path, name='', pl_dir=None):
+    src = clean_path(source_path)
+    if not src or not os.path.isfile(src) or not is_playlist_file(src):
+        return {'ok': False, 'error': 'invalid-playlist-file'}
+    entries = parse_playlist_file(src)
+    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+    desired_name = name or Path(src).stem
+    created = create_playlist(desired_name, pl_dir=pl_dir)
+    if not created.get('ok'):
+        return created
+    _atomic_write_text(created['path'], format_m3u8(tracks))
+    created['count'] = len(tracks)
+    return created
+
+
+def add_tracks(playlist_id, paths, pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    target = _managed_playlist_path(playlist_id, pdir)
+    if target is None or not target.is_file():
+        return {'ok': False, 'error': 'playlist-not-found'}
+    existing_entries = parse_m3u(str(target))
+    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in existing_entries]
+    added = 0
+    for raw in paths:
+        p = clean_path(raw)
+        if not p:
+            continue
+        if os.path.isdir(p):
+            for f in scan_audio_folder(p, max_tracks=max(0, MAX_TRACKS - len(tracks))):
+                tracks.append(probe_track(f))
+                added += 1
+        elif os.path.isfile(p) and is_audio_file(p):
+            if len(tracks) < MAX_TRACKS:
+                tracks.append(probe_track(p))
+                added += 1
+        elif os.path.isfile(p) and is_playlist_file(p):
+            for (ep, et, ea, ed) in parse_playlist_file(p):
+                if len(tracks) >= MAX_TRACKS:
+                    break
+                tracks.append(probe_track(ep, et, ea, ed))
+                added += 1
+    _atomic_write_text(target, format_m3u8(tracks))
+    return {'ok': True, 'playlistId': playlist_id, 'added': added, 'count': len(tracks)}
+
+
+def remove_track(playlist_id, index, pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    target = _managed_playlist_path(playlist_id, pdir)
+    if target is None or not target.is_file():
+        return {'ok': False, 'error': 'playlist-not-found'}
+    entries = parse_m3u(str(target))
+    if not isinstance(index, int) or index < 0 or index >= len(entries):
+        return {'ok': False, 'error': 'invalid-index'}
+    entries.pop(index)
+    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+    _atomic_write_text(target, format_m3u8(tracks))
+    return {'ok': True, 'playlistId': playlist_id, 'count': len(tracks)}
+
+
+def move_track(playlist_id, from_index, to_index, pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    target = _managed_playlist_path(playlist_id, pdir)
+    if target is None or not target.is_file():
+        return {'ok': False, 'error': 'playlist-not-found'}
+    entries = parse_m3u(str(target))
+    if not isinstance(from_index, int) or not isinstance(to_index, int):
+        return {'ok': False, 'error': 'invalid-index'}
+    if from_index < 0 or from_index >= len(entries) or to_index < 0 or to_index >= len(entries):
+        return {'ok': False, 'error': 'invalid-index'}
+    item = entries.pop(from_index)
+    entries.insert(to_index, item)
+    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+    _atomic_write_text(target, format_m3u8(tracks))
+    return {'ok': True, 'playlistId': playlist_id, 'count': len(tracks)}
+
+
+def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None):
+    dst = clean_path(dest_path)
+    if not dst or not os.path.isabs(dst):
+        return {'ok': False, 'error': 'invalid-destination'}
+    loaded = load_playlist(playlist_id, folder_path=folder_path, pl_dir=pl_dir)
+    if not loaded.get('ok'):
+        return loaded
+    ext = os.path.splitext(dst)[1].lower()
+    if ext == '.pls':
+        content = format_pls(loaded['tracks'])
+    elif ext == '.xspf':
+        content = format_xspf(loaded['tracks'], title=loaded.get('name', ''))
+    else:
+        if ext not in ('.m3u', '.m3u8'):
+            dst += '.m3u8'
+        content = format_m3u8(loaded['tracks'])
+    _atomic_write_text(dst, content)
+    return {'ok': True, 'path': dst, 'count': len(loaded['tracks'])}
+
+
+def _normalize_bars(raw_bars, target_count):
+    if not raw_bars:
+        return [0.08] * target_count
+    # Resample to exact target_count if needed.
+    n = len(raw_bars)
+    if n == target_count:
+        bars = list(raw_bars)
+    else:
+        bars = []
+        for i in range(target_count):
+            lo = int(i * n / target_count)
+            hi = max(lo + 1, int((i + 1) * n / target_count))
+            bars.append(max(raw_bars[lo:hi]))
+    peak = max(bars) if bars else 0.0
+    if peak <= 1e-9:
+        return [0.04] * target_count
+    out = []
+    for v in bars:
+        # Gentle power curve improves visual readability of quiet musical passages.
+        norm = math.pow(max(0.0, min(1.0, v / peak)), 0.78)
+        out.append(round(max(0.04, min(1.0, norm)), 3))
+    return out
+
+
+def _extract_wav_waveform(path_str, bar_count):
+    try:
+        with wave.open(path_str, 'rb') as wf:
+            channels = wf.getnchannels()
+            sampwidth = wf.getsampwidth()
+            framerate = wf.getframerate()
+            total_frames = wf.getnframes()
+            if channels <= 0 or sampwidth not in (1, 2, 3, 4) or total_frames <= 0:
+                return None, 0.0
+            duration = total_frames / framerate if framerate > 0 else 0.0
+            frames_per_bar = max(1, total_frames // bar_count)
+            scale = float((1 << (sampwidth * 8 - 1)) if sampwidth > 1 else 128)
+            raw_bars = []
+            for _ in range(bar_count):
+                raw = wf.readframes(frames_per_bar)
+                if not raw:
+                    break
+                n_frames = len(raw) // (channels * sampwidth)
+                if n_frames <= 0:
+                    raw_bars.append(0.0)
+                    continue
+                # Sample up to 512 frames per bar for bounded O(bar_count) speed even on huge WAVs.
+                step_frames = max(1, n_frames // 512)
+                stride = channels * sampwidth
+                acc_sq = 0.0
+                peak_val = 0.0
+                count = 0
+                for fi in range(0, n_frames, step_frames):
+                    offset = fi * stride
+                    sample = 0.0
+                    if sampwidth == 1:
+                        sample = abs(raw[offset] - 128) / scale
+                    elif sampwidth == 2:
+                        val = struct.unpack_from('<h', raw, offset)[0]
+                        sample = abs(val) / scale
+                    elif sampwidth == 3:
+                        b0, b1, b2 = raw[offset], raw[offset + 1], raw[offset + 2]
+                        val = b0 | (b1 << 8) | (b2 << 16)
+                        if val & 0x800000:
+                            val -= 0x1000000
+                        sample = abs(val) / scale
+                    elif sampwidth == 4:
+                        val = struct.unpack_from('<i', raw, offset)[0]
+                        sample = abs(val) / scale
+                    acc_sq += sample * sample
+                    if sample > peak_val:
+                        peak_val = sample
+                    count += 1
+                rms = math.sqrt(acc_sq / count) if count else 0.0
+                raw_bars.append(0.65 * rms + 0.35 * peak_val)
+            return _normalize_bars(raw_bars, bar_count), round(duration, 2)
+    except Exception:
+        return None, 0.0
+
+
+def _extract_ffmpeg_waveform(path_str, bar_count, ffmpeg_bin=None):
+    ffmpeg = ffmpeg_bin or shutil.which('ffmpeg')
+    if not ffmpeg:
+        return None, 0.0
+    sample_rate = 4000
+    cmd = [
+        ffmpeg, '-v', 'error', '-i', path_str,
+        '-vn', '-ac', '1', '-ar', str(sample_rate), '-f', 's16le', '-',
+    ]
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        chunk_energies = []
+        total_samples = 0
+        remainder = b''
+        # Read 16 KiB chunks (8192 s16le samples = ~2 s of audio per chunk),
+        # computing fine-grained 256-sample buckets (~64 ms) with constant RAM.
+        bucket_size = 256
+        while True:
+            chunk = proc.stdout.read(32768)
+            if not chunk:
+                break
+            data = remainder + chunk
+            even_len = len(data) - (len(data) % 2)
+            remainder = data[even_len:]
+            n_samples = even_len // 2
+            if n_samples <= 0:
+                continue
+            total_samples += n_samples
+            samples = struct.unpack(f'<{n_samples}h', data[:even_len])
+            for start in range(0, n_samples, bucket_size):
+                seg = samples[start:start + bucket_size]
+                if not seg:
+                    continue
+                sq = 0.0
+                pk = 0.0
+                for s in seg:
+                    v = abs(s) / 32768.0
+                    sq += v * v
+                    if v > pk:
+                        pk = v
+                rms = math.sqrt(sq / len(seg))
+                chunk_energies.append(0.65 * rms + 0.35 * pk)
+        proc.wait(timeout=25)
+        if proc.returncode != 0 or not chunk_energies:
+            return None, 0.0
+        duration = round(total_samples / sample_rate, 2)
+        return _normalize_bars(chunk_energies, bar_count), duration
+    except Exception:
+        try:
+            proc.kill()
+        except Exception:
+            pass
+        return None, 0.0
+
+
+def _fallback_waveform(path_str, bar_count):
+    digest = hashlib.sha256(os.path.basename(path_str).encode('utf-8')).digest()
+    seed = int.from_bytes(digest[:4], 'big')
+    bars = []
+    for i in range(bar_count):
+        u = i / max(1, bar_count - 1)
+        envelope = math.sin(math.pi * u) ** 0.45
+        wave_a = 0.5 + 0.5 * math.sin(u * 23.0 + (seed % 97) * 0.1)
+        wave_b = 0.5 + 0.5 * math.cos(u * 53.0 + ((seed >> 8) % 89) * 0.1)
+        val = 0.14 + 0.78 * envelope * (0.62 * wave_a + 0.38 * wave_b)
+        bars.append(round(max(0.06, min(0.95, val)), 3))
+    return bars
+
+
+def extract_waveform(path_str, bar_count=120, cache_dir=None, ffmpeg_bin=None):
+    abs_path = clean_path(path_str)
+    if not abs_path or not os.path.isfile(abs_path):
+        return {'ok': False, 'error': 'file-not-found', 'bars': []}
+    bars_n = max(24, min(256, int(bar_count)))
+    st = os.stat(abs_path)
+    cache_key_raw = f'{abs_path}|{st.st_size}|{st.st_mtime_ns}|{bars_n}'
+    cache_key = hashlib.sha256(cache_key_raw.encode('utf-8')).hexdigest()
+    cdir = waveform_cache_dir(cache_dir)
+    cache_file = cdir / f'{cache_key}.json'
+
+    if cache_file.is_file():
+        try:
+            cached = json.loads(cache_file.read_text(encoding='utf-8'))
+            if isinstance(cached, dict) and isinstance(cached.get('bars'), list) and len(cached['bars']) == bars_n:
+                cached['cached'] = True
+                return cached
+        except Exception:
+            pass
+
+    ext = os.path.splitext(abs_path)[1].lower()
+    fmt, lossless = format_info(abs_path)
+    bars = None
+    duration = 0.0
+    source = 'fallback'
+
+    if ext == '.wav':
+        bars, duration = _extract_wav_waveform(abs_path, bars_n)
+        if bars is not None:
+            source = 'wav'
+
+    if bars is None:
+        bars, duration = _extract_ffmpeg_waveform(abs_path, bars_n, ffmpeg_bin=ffmpeg_bin)
+        if bars is not None:
+            source = 'ffmpeg'
+
+    if bars is None:
+        bars = _fallback_waveform(abs_path, bars_n)
+        source = 'fallback'
+
+    result = {
+        'ok': True,
+        'path': abs_path,
+        'bars': bars,
+        'duration': duration,
+        'source': source,
+        'format': fmt,
+        'lossless': lossless,
+        'cached': False,
+    }
+    if source in ('wav', 'ffmpeg'):
+        try:
+            _atomic_write_text(cache_file, json.dumps(result, ensure_ascii=False))
+        except OSError:
+            pass
+    return result
+
+
+def _run_picker(cmd):
+    res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
+    if res.returncode == 0:
+        return res.stdout.strip()
+    return ''
+
+
+def pick_folder(start_dir='', runner=None, which=None):
+    initial = clean_path(start_dir) if start_dir else default_music_dir()
+    if not initial or not os.path.isdir(initial):
+        initial = os.path.expanduser('~')
+    run_cmd = _run_picker if runner is None else runner
+    find_bin = shutil.which if which is None else which
+    initial_slash = initial.rstrip('/') + '/'
+
+    chosen = ''
+    if find_bin('zenity'):
+        chosen = run_cmd(['zenity', '--file-selection', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}'])
+    elif find_bin('kdialog'):
+        chosen = run_cmd(['kdialog', '--title', 'Choisir un dossier musical', '--getexistingdirectory', initial])
+    elif find_bin('yad'):
+        chosen = run_cmd(['yad', '--file', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}'])
+    else:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                chosen = filedialog.askdirectory(title='Choisir un dossier musical', initialdir=initial) or ''
+            finally:
+                root.destroy()
+        except Exception:
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': 'Aucun sélecteur graphique disponible.'}
+
+    cleaned = clean_path(chosen)
+    if not cleaned:
+        return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+    if not os.path.isdir(cleaned):
+        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': 'Dossier invalide.'}
+    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
+
+
+def pick_playlist(start_dir='', runner=None, which=None):
+    initial = clean_path(start_dir) if start_dir else default_music_dir()
+    if not initial or not os.path.isdir(initial):
+        initial = os.path.expanduser('~')
+    run_cmd = _run_picker if runner is None else runner
+    find_bin = shutil.which if which is None else which
+    initial_slash = initial.rstrip('/') + '/'
+
+    chosen = ''
+    if find_bin('zenity'):
+        chosen = run_cmd([
+            'zenity', '--file-selection', '--title=Importer une playlist (.m3u / .m3u8 / .pls / .xspf)',
+            f'--filename={initial_slash}',
+            '--file-filter=Playlists (*.m3u *.m3u8 *.pls *.xspf) | *.m3u *.m3u8 *.pls *.xspf *.M3U *.M3U8 *.PLS *.XSPF',
+        ])
+    elif find_bin('kdialog'):
+        chosen = run_cmd(['kdialog', '--title', 'Importer une playlist', '--getopenfilename', initial, '*.m3u *.m3u8 *.pls *.xspf|Playlists'])
+    elif find_bin('yad'):
+        chosen = run_cmd([
+            'yad', '--file', '--title=Importer une playlist', f'--filename={initial_slash}',
+            '--file-filter=Playlists | *.m3u *.m3u8 *.pls *.xspf *.M3U *.M3U8 *.PLS *.XSPF',
+        ])
+    else:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                chosen = filedialog.askopenfilename(
+                    title='Importer une playlist',
+                    initialdir=initial,
+                    filetypes=[('Playlists standard', '*.m3u *.m3u8 *.pls *.xspf')],
+                ) or ''
+            finally:
+                root.destroy()
+        except Exception:
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': 'Aucun sélecteur graphique disponible.'}
+
+    cleaned = clean_path(chosen)
+    if not cleaned:
+        return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+    if not os.path.isfile(cleaned) or not is_playlist_file(cleaned):
+        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': 'Format de playlist non supporté.'}
+    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
+
+
+def pick_audio_files(start_dir='', runner=None, which=None):
+    initial = clean_path(start_dir) if start_dir else default_music_dir()
+    if not initial or not os.path.isdir(initial):
+        initial = os.path.expanduser('~')
+    run_cmd = _run_picker if runner is None else runner
+    find_bin = shutil.which if which is None else which
+    initial_slash = initial.rstrip('/') + '/'
+    patterns = ' '.join(f'*{e} *{e.upper()}' for e in sorted(AUDIO_FORMATS.keys()))
+
+    chosen_list = []
+    if find_bin('zenity'):
+        out = run_cmd([
+            'zenity', '--file-selection', '--multiple', '--separator=\n',
+            '--title=Ajouter des pistes audio',
+            f'--filename={initial_slash}',
+            f'--file-filter=Audio ({patterns}) | {patterns}',
+        ])
+        chosen_list = [line for line in out.splitlines() if line.strip()]
+    elif find_bin('kdialog'):
+        out = run_cmd(['kdialog', '--title', 'Ajouter des pistes audio', '--multiple', '--separate-output', '--getopenfilename', initial, f'{patterns}|Fichiers audio'])
+        chosen_list = [line for line in out.splitlines() if line.strip()]
+    elif find_bin('yad'):
+        out = run_cmd(['yad', '--file', '--multiple', '--separator=\n', '--title=Ajouter des pistes audio', f'--filename={initial_slash}', f'--file-filter=Audio | {patterns}'])
+        chosen_list = [line for line in out.splitlines() if line.strip()]
+    else:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                chosen_list = list(filedialog.askopenfilenames(
+                    title='Ajouter des pistes audio',
+                    initialdir=initial,
+                    filetypes=[('Fichiers audio', patterns)],
+                ) or [])
+            finally:
+                root.destroy()
+        except Exception:
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': 'Aucun sélecteur graphique disponible.'}
+
+    valid = [clean_path(p) for p in chosen_list if clean_path(p) and os.path.isfile(clean_path(p)) and is_audio_file(clean_path(p))]
+    if not chosen_list:
+        return {'ok': False, 'cancelled': True, 'unavailable': False, 'paths': [], 'message': ''}
+    return {'ok': True, 'cancelled': False, 'unavailable': False, 'paths': valid, 'message': ''}
+
+
+def main(argv=None):
+    args = list(sys.argv[1:] if argv is None else argv)
+    if not args:
+        print(json.dumps({'ok': False, 'error': 'missing-command'}))
+        return 1
+    cmd = args[0]
+    rest = args[1:]
+
+    if cmd == 'list':
+        folder = rest[0] if rest else ''
+        res = list_playlists(folder)
+    elif cmd == 'load':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-playlist-id'}
+        else:
+            pl_id = rest[0]
+            folder = rest[1] if len(rest) > 1 else ''
+            res = load_playlist(pl_id, folder)
+    elif cmd == 'create':
+        name = rest[0] if rest else ''
+        res = create_playlist(name)
+    elif cmd == 'rename':
+        if len(rest) < 2:
+            res = {'ok': False, 'error': 'missing-args'}
+        else:
+            res = rename_playlist(rest[0], rest[1])
+    elif cmd == 'delete':
+        res = delete_playlist(rest[0]) if rest else {'ok': False, 'error': 'missing-playlist-id'}
+    elif cmd == 'import':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = import_playlist(rest[0], rest[1] if len(rest) > 1 else '')
+    elif cmd == 'add-tracks':
+        if len(rest) < 2:
+            res = {'ok': False, 'error': 'missing-args'}
+        else:
+            res = add_tracks(rest[0], rest[1:])
+    elif cmd == 'remove-track':
+        if len(rest) < 2:
+            res = {'ok': False, 'error': 'missing-args'}
+        else:
+            try:
+                idx = int(rest[1])
+            except ValueError:
+                res = {'ok': False, 'error': 'invalid-index'}
+            else:
+                res = remove_track(rest[0], idx)
+    elif cmd == 'move-track':
+        if len(rest) < 3:
+            res = {'ok': False, 'error': 'missing-args'}
+        else:
+            try:
+                fi, ti = int(rest[1]), int(rest[2])
+            except ValueError:
+                res = {'ok': False, 'error': 'invalid-index'}
+            else:
+                res = move_track(rest[0], fi, ti)
+    elif cmd == 'export':
+        if len(rest) < 2:
+            res = {'ok': False, 'error': 'missing-args'}
+        else:
+            res = export_playlist(rest[0], rest[1], rest[2] if len(rest) > 2 else '')
+    elif cmd == 'waveform':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            bars = 120
+            if len(rest) >= 2:
+                try:
+                    bars = int(rest[1])
+                except ValueError:
+                    bars = 120
+            res = extract_waveform(rest[0], bar_count=bars)
+    elif cmd == 'pick-folder':
+        res = pick_folder(rest[0] if rest else '')
+    elif cmd == 'pick-playlist':
+        res = pick_playlist(rest[0] if rest else '')
+    elif cmd == 'pick-files':
+        res = pick_audio_files(rest[0] if rest else '')
+    else:
+        res = {'ok': False, 'error': 'unknown-command'}
+
+    print(json.dumps(res, ensure_ascii=False))
+    return 0 if res.get('ok', False) or res.get('cancelled', False) else 1
+
+
+if __name__ == '__main__':
+    raise SystemExit(main())

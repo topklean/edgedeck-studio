@@ -1,0 +1,329 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import Quickshell
+import Quickshell.Io
+import "StudioPalette.js" as StudioPalette
+import "../widgets/MusicPlayer.js" as MusicLogic
+
+ColumnLayout {
+    id: panel
+    required property var win
+    readonly property var editorColors: StudioPalette.forItem(panel)
+    readonly property var selected: win ? win.selected : null
+    readonly property bool editable: !!selected && selected.kind === "music_player" && !!win.store && win.store.ready
+    readonly property var prefs: {
+        if (win && win.store) win.store.revision
+        return selected && selected.kind === "music_player"
+            ? JSON.parse(MusicLogic.effective(win.store, selected.wid))
+            : JSON.parse(MusicLogic.preferences("{}"))
+    }
+    readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
+    property string pickerMessage: ""
+    property var managedPlaylists: []
+    property bool busy: false
+
+    Layout.fillWidth: true
+    spacing: 8
+
+    function setSetting(key, value) {
+        if (!editable) return
+        win.store.setPluginSetting(selected.wid, MusicLogic.contract, key, value)
+    }
+
+    function refreshPlaylists() {
+        if (!visible || !editable || plListProc.running) return
+        const folder = selected ? (selected.path || "") : ""
+        plListProc.command = ["python3", backendScript, "list", folder]
+        plListProc.running = true
+    }
+
+    onVisibleChanged: if (visible) refreshPlaylists()
+    onSelectedChanged: if (visible) { pickerMessage = ""; refreshPlaylists() }
+
+    Process {
+        id: plListProc
+        property string buffer: ""
+        stdout: SplitParser { onRead: line => plListProc.buffer += line + "\n" }
+        onRunningChanged: if (running) buffer = ""
+        onExited: (code) => {
+            try {
+                const data = JSON.parse(plListProc.buffer.trim() || "{}")
+                if (data.ok && Array.isArray(data.playlists)) {
+                    panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
+                }
+            } catch (e) {}
+        }
+    }
+
+    Process {
+        id: actionProc
+        property string buffer: ""
+        property string mode: ""
+        stdout: SplitParser { onRead: line => actionProc.buffer += line + "\n" }
+        onRunningChanged: {
+            panel.busy = running
+            if (running) buffer = ""
+        }
+        onExited: (code) => {
+            try {
+                const data = JSON.parse(actionProc.buffer.trim() || "{}")
+                if (actionProc.mode === "pick-folder") {
+                    if (data.ok && data.path && panel.editable) {
+                        panel.win.store.setOption(panel.selected.wid, "path", data.path)
+                        panel.pickerMessage = "Dossier sélectionné : " + data.path
+                        panel.refreshPlaylists()
+                    } else if (data.message) {
+                        panel.pickerMessage = data.message
+                    }
+                } else if (actionProc.mode === "pick-playlist") {
+                    if (data.ok && data.path) {
+                        actionProc.mode = "import"
+                        actionProc.command = ["python3", panel.backendScript, "import", data.path]
+                        actionProc.running = true
+                        return
+                    } else if (data.message) {
+                        panel.pickerMessage = data.message
+                    }
+                } else if (actionProc.mode === "import") {
+                    if (data.ok) {
+                        panel.pickerMessage = "Playlist importée : " + data.name + " (" + data.count + " pistes)"
+                        if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
+                        panel.refreshPlaylists()
+                    } else {
+                        panel.pickerMessage = "Import impossible : " + (data.error || "erreur")
+                    }
+                } else if (actionProc.mode === "create") {
+                    if (data.ok) {
+                        panel.pickerMessage = "Playlist créée : " + data.name + " (.m3u8)"
+                        if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
+                        panel.refreshPlaylists()
+                    } else {
+                        panel.pickerMessage = "Création impossible : " + (data.error || "nom invalide")
+                    }
+                } else if (actionProc.mode === "delete") {
+                    if (data.ok) {
+                        panel.pickerMessage = "Playlist supprimée."
+                        panel.refreshPlaylists()
+                    }
+                }
+            } catch (e) {
+                panel.pickerMessage = "Erreur opération bibliothèque."
+            }
+        }
+    }
+
+    StudioFold {
+        title: "Bibliothèque et playlists"
+        expanded: true
+        Layout.fillWidth: true
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Dossier musical ou fichier playlist (.m3u / .pls / .xspf)" }
+        StudioPropertyInput {
+            win: panel.win
+            Layout.fillWidth: true
+            roleName: "path"
+            maximumLength: 2000
+            placeholderText: "/home/…/Music (vide = dossier Musique par défaut)"
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            StudioButton {
+                Layout.fillWidth: true
+                text: "Choisir un dossier…"
+                enabled: panel.editable && !panel.busy
+                onClicked: {
+                    panel.pickerMessage = ""
+                    actionProc.mode = "pick-folder"
+                    actionProc.command = ["python3", panel.backendScript, "pick-folder", panel.selected ? panel.selected.path : ""]
+                    actionProc.running = true
+                }
+            }
+            StudioButton {
+                Layout.fillWidth: true
+                text: "Importer playlist…"
+                enabled: panel.editable && !panel.busy
+                onClicked: {
+                    panel.pickerMessage = ""
+                    actionProc.mode = "pick-playlist"
+                    actionProc.command = ["python3", panel.backendScript, "pick-playlist", panel.selected ? panel.selected.path : ""]
+                    actionProc.running = true
+                }
+            }
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Créer une playlist standard (.m3u8)" }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: createInput
+                Layout.fillWidth: true
+                implicitHeight: 32
+                color: panel.editorColors.text
+                placeholderTextColor: panel.editorColors.muted
+                font.pixelSize: 12
+                placeholderText: "Nom de la playlist…"
+                maximumLength: 80
+                background: StudioControlBackground {
+                    owner: createInput
+                    ink: panel.editorColors
+                    down: false
+                    focused: createInput.activeFocus
+                    radius: 4
+                }
+                onAccepted: createPlAction.clicked()
+            }
+            StudioButton {
+                id: createPlAction
+                text: "Créer"
+                enabled: panel.editable && !panel.busy && createInput.text.trim().length > 0
+                onClicked: {
+                    const n = createInput.text.trim()
+                    if (!n) return
+                    actionProc.mode = "create"
+                    actionProc.command = ["python3", panel.backendScript, "create", n]
+                    actionProc.running = true
+                    createInput.text = ""
+                }
+            }
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: panel.managedPlaylists.length > 0
+            spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: "Playlists gérées (.m3u8)" }
+            Repeater {
+                model: panel.managedPlaylists
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: modelData.name + " · " + modelData.count + " piste" + (modelData.count > 1 ? "s" : "")
+                        color: panel.editorColors.text
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    StudioButton {
+                        text: "Suppr."
+                        enabled: panel.editable && !panel.busy
+                        onClicked: {
+                            actionProc.mode = "delete"
+                            actionProc.command = ["python3", panel.backendScript, "delete", modelData.id]
+                            actionProc.running = true
+                        }
+                    }
+                }
+            }
+        }
+
+        StudioSmallText {
+            visible: panel.pickerMessage.length > 0
+            theme: panel.editorColors
+            text: panel.pickerMessage
+        }
+        StudioSmallText {
+            theme: panel.editorColors
+            text: "Formats audio : MP3, WAV, FLAC, ALAC/M4A, OGG, OPUS, AIFF, WavPack, APE, AAC, WMA… Playlists standard : M3U, M3U8, PLS, XSPF."
+        }
+    }
+
+    StudioFold {
+        title: "Waveform et lecture"
+        expanded: true
+        Layout.fillWidth: true
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Mode du waveform" }
+        StudioComboBox {
+            id: waveModeCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.WAVEFORM_MODES.map(m => m.label)
+            readonly property var ids: MusicLogic.WAVEFORM_MODES.map(m => m.id)
+            Binding {
+                target: waveModeCombo
+                property: "currentIndex"
+                value: Math.max(0, waveModeCombo.ids.indexOf(panel.prefs.waveformMode))
+            }
+            onActivated: panel.setSetting("waveformMode", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Style visuel du waveform" }
+        StudioComboBox {
+            id: waveStyleCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.WAVEFORM_STYLES.map(s => s.label)
+            readonly property var ids: MusicLogic.WAVEFORM_STYLES.map(s => s.id)
+            Binding {
+                target: waveStyleCombo
+                property: "currentIndex"
+                value: Math.max(0, waveStyleCombo.ids.indexOf(panel.prefs.waveformStyle))
+            }
+            onActivated: panel.setSetting("waveformStyle", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Répétition par défaut" }
+        StudioComboBox {
+            id: repeatCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.REPEAT_MODES.map(r => r.label)
+            readonly property var ids: MusicLogic.REPEAT_MODES.map(r => r.id)
+            Binding {
+                target: repeatCombo
+                property: "currentIndex"
+                value: Math.max(0, repeatCombo.ids.indexOf(panel.prefs.repeatMode))
+            }
+            onActivated: panel.setSetting("repeatMode", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Volume initial : " + panel.prefs.volume + " %" }
+        StudioSlider {
+            Layout.fillWidth: true
+            from: 0; to: 100; stepSize: 1
+            enabled: panel.editable
+            value: panel.prefs.volume
+            onMoved: panel.setSetting("volume", Math.round(value))
+        }
+
+        StudioSwitch {
+            text: "Continuer la lecture hors page"
+            enabled: panel.editable
+            checked: panel.prefs.continueOffPage
+            onToggled: panel.setSetting("continueOffPage", checked)
+        }
+        StudioSwitch {
+            text: "Afficher le panneau playlists (mode large)"
+            enabled: panel.editable
+            checked: panel.prefs.showPlaylist
+            onToggled: panel.setSetting("showPlaylist", checked)
+        }
+        StudioSwitch {
+            text: "Afficher les badges de format (FLAC, WAV, MP3…)"
+            enabled: panel.editable
+            checked: panel.prefs.showFormatBadge
+            onToggled: panel.setSetting("showFormatBadge", checked)
+        }
+        StudioSwitch {
+            text: "Lecture aléatoire par défaut (Shuffle)"
+            enabled: panel.editable
+            checked: panel.prefs.shuffle
+            onToggled: panel.setSetting("shuffle", checked)
+        }
+
+        StudioSmallText {
+            theme: panel.editorColors
+            text: "L’aperçu Studio reste strictement passif : aucune lecture ni analyse audio ne démarre dans l’éditeur."
+        }
+    }
+}
