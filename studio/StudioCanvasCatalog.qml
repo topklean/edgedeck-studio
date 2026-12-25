@@ -475,14 +475,6 @@ ColumnLayout {
         }
 
         Item { Layout.fillWidth: true }
-
-        Text {
-            objectName: "canvasSnapStatus"
-            text: (!win || win.canvasSnapToGrid !== false) ? "Aimant actif" : "Placement libre"
-            color: (!win || win.canvasSnapToGrid !== false) ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
-            font.pixelSize: 11
-            textFormat: Text.PlainText
-        }
     }
     StudioSection { theme: canvasPanel.editorColors;
         id:previewFrame; Layout.fillWidth:true; Layout.preferredHeight:Math.min(width*18/64+16,canvasPanel.viewportHeight*.43)

@@ -4,6 +4,7 @@ import "StudioTabs.js" as Tabs
 import "../core" as Dashboard
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import "../widgets" as Widgets
 
 FloatingWindow {
@@ -131,7 +132,7 @@ FloatingWindow {
         }
         Flickable {
             id: studioViewport
-            anchors { top: studioHeader.bottom; bottom: studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 4 }
+            anchors { top: studioHeader.bottom; bottom: studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 0 }
             clip: true
             acceptedButtons: Qt.NoButton
             boundsBehavior: Flickable.StopAtBounds
@@ -194,11 +195,86 @@ FloatingWindow {
                 }
             }
         }
-        Text {
+        Rectangle {
             id: studioStatus
-            anchors { left:parent.left; right:parent.right; bottom:parent.bottom; leftMargin:14; rightMargin:14; bottomMargin:5 }
-            height:20; verticalAlignment:Text.AlignVCenter; elide:Text.ElideRight; textFormat:Text.PlainText
-            text:win.store.status; color:editorTheme.colors.muted; font.pixelSize:12
+            objectName: "studioStatusBar"
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+            height: 28
+            color: editorTheme.colors.panel
+            Rectangle {
+                objectName: "studioStatusSeparator"
+                anchors { left: parent.left; right: parent.right; top: parent.top }
+                height: 1
+                color: editorTheme.colors.border
+            }
+            RowLayout {
+                anchors { fill: parent; leftMargin: 14; rightMargin: 14; topMargin: 1 }
+                spacing: 10
+                Text {
+                    objectName: "studioStatusText"
+                    Layout.fillWidth: true
+                    verticalAlignment: Text.AlignVCenter
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                    text: win.store.status
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 12
+                }
+                Text {
+                    objectName: "statusSnapState"
+                    visible: win.pagesTab
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: win.canvasSnapToGrid !== false ? "Aimant actif" : "Placement libre"
+                    color: win.canvasSnapToGrid !== false ? editorTheme.colors.accentText : editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
+                    objectName: "statusGridState"
+                    visible: win.pagesTab
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: win.effectiveCanvasGridSize === "double" ? "Grille ×2" : (win.effectiveCanvasGridSize === "normal" ? "Grille 1×" : "Grille ÷2")
+                    color: editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
+                    objectName: "statusAutoCollapseState"
+                    visible: win.pagesTab
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: win.inspectorAutoCollapse ? "Repli auto : actif" : "Repli auto : inactif"
+                    color: win.inspectorAutoCollapse ? editorTheme.colors.accentText : editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+                Rectangle {
+                    visible: win.pagesTab && win.store.ready
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
+                Text {
+                    objectName: "statusSaveState"
+                    visible: win.store.ready
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                    text: win.store.hasUnsavedChanges ? "Non enregistré" : "Enregistré"
+                    color: win.store.hasUnsavedChanges ? editorTheme.colors.accentText : editorTheme.colors.muted
+                    font.pixelSize: 11
+                }
+            }
         }
         // A wheel-only overlay. MouseArea receives the actual QWheelEvent and
         // does not restrict delivery to a particular pointing-device type.

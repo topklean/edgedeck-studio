@@ -353,6 +353,18 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertIn('signal exportRequested()', globals_qml)
         self.assertIn('onExportRequested: win.exportDashboard()', win_qml)
         self.assertIn('readonly property bool exportingDashboard: exportProc.running', win_qml)
+        canvas_qml = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertNotIn('objectName: "canvasSnapStatus"', canvas_qml)
+        for token in (
+            'objectName: "studioStatusBar"',
+            'objectName: "studioStatusSeparator"',
+            'objectName: "statusSnapState"',
+            'objectName: "statusGridState"',
+            'objectName: "statusAutoCollapseState"',
+            'objectName: "statusSaveState"',
+            'import QtQuick.Layouts',
+        ):
+            self.assertIn(token, win_qml)
         self.assertIn('/backend/export_dashboard.py', win_qml)
         self.assertIn('readonly property bool hasUnsavedChanges: ready && H.needsSave(historyState, savedComparable)', store_qml)
         self.assertIn('function commitSave()', store_qml)
