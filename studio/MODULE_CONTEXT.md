@@ -1,41 +1,18 @@
 # Module studio
 
 ## Responsabilité
-Configuration, fenêtre et aperçus.
+Fenêtre de configuration sur écran secondaire, aperçus passifs du thème dashboard, inspecteurs de widgets, gestion des comptes et extensions M03.
 
 ## Points d’entrée
-StudioWindow.qml, StudioHeader.qml, StudioZoomController.qml, StudioPalette.js. Rechercher les symboles dans les sources si nécessaire.
+`StudioWindow.qml`, `StudioHeader.qml`, `StudioPages.qml`, `StudioPageList.qml`, `StudioCanvasCatalog.qml`, `StudioWidgetProperties.qml`, `StudioFold.qml`, `StudioComboBox.qml`, `StudioZoomController.qml`, `StudioPreferences.qml`, `StudioPalette.js`, `GlobalSettings.qml`, `DrawerSettings.qml`, `AccountSettings.qml`, `StudioTabHost.qml`.
 
-## Invariants
-Palette indépendante par défaut ; aperçus store.theme passifs ; quatre onglets natifs, scroll local, zoom 75–200 %, focus et édition clavier.
+## État courant et invariants
 
-## Contrat détaillé
-[Référence v0.6.6](../docs/history/v0.6.6/studio/MODULE_CONTEXT.md) : lire les sections pertinentes avant modification ; les repères historiques ne remplacent pas le code courant.
+- **Navigation & M03** : quatre onglets natifs (`pages`, `global`, `drawer`, `accounts`) + contributions M03 découvertes une fois via `plugin_registry.py` (`StudioTabs.js`, `StudioTabHost.qml` chargement différé et contexte borné). Palette indépendante `StudioPalette.js`, zoom 75–200 % (`StudioZoomController`), scroll local, focus clavier (`StudioSelectionFocus` restauré après ajout/copie/collage).
+- **Pages et widgets** : liste des pages (actions rapides, édition inline, actions de survol différées `hoverActionsDelayMs`, drag & drop animé conservant l’ombre source vide, rail rétractable `38 px` + volet flottant), inspecteur déplaçable gauche/droite, barre de raccourcis canvas (Undo/Redo 10 étapes, suppression, aimant, grille `÷2`/`1×`/`×2`), sélection multiple et drag & drop libre avec poussée en cascade.
+- **Inspecteur** : sections `StudioFold` (Option B : en-tête pilule + liseré d’accent + guide vertical `2 px`), barre d’icônes unifiée (Copier, Coller, Tout déplier, Tout replier, Repli auto persisté `inspectorAutoCollapse`, Supprimer destructif en fin de barre), menus déroulants `StudioComboBox`, inspecteurs spécialisés (Monitoring 3 zones + simulation éphémère Deck, OBS scènes/objets/filtres/macros, `group_frame`, Waveform M04, `StudioTwitchAccountProperties` sur les 9 widgets Twitch, `StudioFavoriteProperties`).
+- **Comptes, export & barre d’état** : `AccountSettings.qml` gère multi-comptes Twitch + gestionnaire explicite de favoris par compte (`studioFavoriteManager`, passif hors action utilisateur) et configuration OBS WebSocket v5 ; bouton **« Exporter la configuration »** dans `GlobalSettings.qml` (`export_dashboard.py`) ; barre d’état séparée en bas de `StudioWindow.qml` (message, résolution `2560 × 720`, grille, aimant, repli auto, statut d’enregistrement temps réel 3 états).
+- **Passivité** : tous les aperçus du canvas utilisent `store.theme` sans jamais démarrer de lecteur, capture audio, worker réseau ou avatar distant.
 
-## Validation
-`./scripts/test-module.sh studio` ; suite complète avant livraison. Recette réelle si impact runtime.
-
-Reprise 0.6.8 : aperçu passif du cache réel de `twitch_favorites` dans StudioCanvasCatalog, sans activation de worker, lecteur ou avatar distant.
-
-
-0.6.9 : StudioCanvasCatalog transmet les préférences du widget à l’aperçu passif, toujours sans worker, lecture ni avatar distant.
-
-Complément 0.6.9 : StudioFavoriteProperties expose les préférences par wid, dont police 12–32 px. StudioWindow héberge un gestionnaire explicitement ouvert, distinct du canvas, avec service commun, lecture interdite et sans inscription au collecteur de profils.
-
-Clôture 0.6.9 : choix de préférence via l'index transmis par activated, pas l'index courant ; limites et isolation par wid testées. Qt/INI PASS rapportés, recette R01–R10 acceptée globalement ; gate 77 (dérogation limitée au lot 1, voir DEV_STATE).
-
-Lot 2 (conception uniquement) : [frontière Studio et aperçus](../docs/contracts/modular-boundaries.md#m03--core--studio--contributions). Quatre onglets et cycle actuels préservés ; contexte borné, onglets par ID et contributions d’inspecteur restent à qualifier dans les lots dédiés.
-
-## Lot 5 — M03 sous dérogation limitée
-
-StudioWindow lance une fois le validateur M01 à la première ouverture. StudioTabs.js ordonne les déclarations acceptées. StudioHeader expose currentId, garde currentIndex pour compatibilité et défile horizontalement en cas de débordement. Les panneaux natifs restent instanciés. Le changement d’ID remet le viewport à zéro. Le retour sur Pages restaure le focus de sélection.
-
-StudioTabHost charge la vue au premier accès visible et la conserve pendant la vie de la fenêtre. La page reçoit uniquement le [contexte Studio](../plugins/README.md). Aucun changement de l’inspecteur, des aperçus ou du store. Voir [recette M03](../docs/QA.md).
-
-Lot 11 — [frontières publiques et périmètre de reprise](../docs/EXTENSION_DEVELOPMENT.md). Pour une contribution autonome, documenter son propre contexte local ; le cycle de fenêtre, le zoom, le focus et les capacités injectées restent des contrats partagés. Depuis le lot 15, les changements Studio partagés restent soumis à la reprise globale.
-
-Lot 13 — [Devices](../plugins/devices/MODULE_CONTEXT.md) : onglet M03 découvert par manifeste sans modification de l’hôte ; lecture des écrans natifs, association simulée M06 et diagnostic d’écran multi-Deck. Aucun accès au store, aucune mutation de la sélection historique. Lot clos sous dérogation limitée (PR #14, gate 77, recette acceptée globalement).
-
-Lot 12 — [Waveform](../modules/audio/waveform/MODULE_CONTEXT.md) : aperçu exemple statique, inspecteur local via M04, lot clos sous dérogation limitée (gate 77).
-
-Lot 16 — les appels historiques LayoutOptions/Layout de l'inspecteur Twitch restent inchangés ; la normalisation pure relève du [module Twitch](../modules/twitch/MODULE_CONTEXT.md). Aucune modification de Studio ou de ses aperçus ; vérifier la compatibilité des préférences au gate et à la recette.
+## Validation et archives
+`./scripts/test-module.sh studio` ; suite complète avant livraison. Historique antérieur : [archive v0.6.10](../docs/history/v0.6.10/studio/MODULE_CONTEXT.md) · [référence v0.6.6](../docs/history/v0.6.6/studio/MODULE_CONTEXT.md).
