@@ -1080,6 +1080,8 @@ StudioSection {
                     id: pagesScrollBar
                     objectName: "pageListScrollBar"
                     policy: pageListContainer.listScrollable ? ScrollBar.AsNeeded : ScrollBar.AlwaysOff
+                    visible: pageListContainer.listScrollable && size > 0 && size < 0.999
+                    z: 5
                     width: pageListContainer.scrollBarWidth
                     implicitWidth: pageListContainer.scrollBarWidth
                     padding: 0
@@ -1088,11 +1090,13 @@ StudioSection {
                     minimumSize: 0.14
                     contentItem: Rectangle {
                         implicitWidth: pageListContainer.scrollBarWidth
+                        implicitHeight: 24
                         radius: 2.5
                         color: listPanel.editorColors.muted
-                        opacity: pagesScrollBar.pressed ? 0.95 : pagesScrollBar.hovered ? 0.82 : 0.55
+                        opacity: pagesScrollBar.pressed ? 0.95 : pagesScrollBar.hovered ? 0.85 : 0.62
                     }
                     background: Rectangle {
+                        implicitWidth: pageListContainer.scrollBarWidth
                         radius: 2.5
                         color: "transparent"
                     }

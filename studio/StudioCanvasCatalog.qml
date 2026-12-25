@@ -1909,20 +1909,27 @@ ColumnLayout {
                             ScrollBar.vertical: ScrollBar {
                                 id: railScrollBar
                                 objectName: "catalogRailScrollBar"
+                                parent: railScroll
+                                x: railScroll.width - width
+                                y: railScroll.topPadding
+                                height: railScroll.availableHeight
+                                z: 5
                                 width: canvasPanel.railScrollBarWidth
                                 implicitWidth: canvasPanel.railScrollBarWidth
                                 padding: 0
                                 topPadding: 2
                                 bottomPadding: 2
                                 policy: ScrollBar.AsNeeded
+                                visible: size > 0 && size < 0.999
                                 minimumSize: 0.14
                                 contentItem: Rectangle {
                                     implicitWidth: canvasPanel.railScrollBarWidth
+                                    implicitHeight: 24
                                     radius: 2
                                     color: canvasPanel.editorColors.muted
-                                    opacity: railScrollBar.pressed ? 0.95 : railScrollBar.hovered ? 0.82 : 0.55
+                                    opacity: railScrollBar.pressed ? 0.95 : railScrollBar.hovered ? 0.85 : 0.62
                                 }
-                                background: Rectangle { radius: 2; color: "transparent" }
+                                background: Rectangle { implicitWidth: canvasPanel.railScrollBarWidth; radius: 2; color: "transparent" }
                             }
 
                             ColumnLayout {
@@ -2173,20 +2180,27 @@ ColumnLayout {
                             ScrollBar.vertical: ScrollBar {
                                 id: catalogScrollBar
                                 objectName: "catalogWidgetScrollBar"
+                                parent: catalogScroll
+                                x: catalogScroll.width - width
+                                y: catalogScroll.topPadding
+                                height: catalogScroll.availableHeight
+                                z: 5
                                 width: canvasPanel.catalogScrollBarWidth
                                 implicitWidth: canvasPanel.catalogScrollBarWidth
                                 padding: 0
                                 topPadding: 2
                                 bottomPadding: 2
                                 policy: ScrollBar.AsNeeded
+                                visible: size > 0 && size < 0.999
                                 minimumSize: 0.12
                                 contentItem: Rectangle {
                                     implicitWidth: canvasPanel.catalogScrollBarWidth
+                                    implicitHeight: 24
                                     radius: 2.5
                                     color: canvasPanel.editorColors.muted
-                                    opacity: catalogScrollBar.pressed ? 0.95 : catalogScrollBar.hovered ? 0.82 : 0.55
+                                    opacity: catalogScrollBar.pressed ? 0.95 : catalogScrollBar.hovered ? 0.85 : 0.62
                                 }
-                                background: Rectangle { radius: 2.5; color: "transparent" }
+                                background: Rectangle { implicitWidth: canvasPanel.catalogScrollBarWidth; radius: 2.5; color: "transparent" }
                             }
 
                             ColumnLayout {

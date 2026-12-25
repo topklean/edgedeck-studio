@@ -416,20 +416,27 @@ StudioSection {
             ScrollBar.vertical: ScrollBar {
                 id: multiPropsScrollBar
                 objectName: "multiInspectorScrollBar"
+                parent: multiProps
+                x: multiProps.width - width
+                y: multiProps.topPadding
+                height: multiProps.availableHeight
+                z: 5
                 width: propertiesPanel.scrollBarWidth
                 implicitWidth: propertiesPanel.scrollBarWidth
                 padding: 0
                 topPadding: 2
                 bottomPadding: 2
                 policy: ScrollBar.AsNeeded
+                visible: size > 0 && size < 0.999
                 minimumSize: 0.14
                 contentItem: Rectangle {
                     implicitWidth: propertiesPanel.scrollBarWidth
+                    implicitHeight: 24
                     radius: 2.5
                     color: propertiesPanel.editorColors.muted
-                    opacity: multiPropsScrollBar.pressed ? 0.95 : multiPropsScrollBar.hovered ? 0.82 : 0.55
+                    opacity: multiPropsScrollBar.pressed ? 0.95 : multiPropsScrollBar.hovered ? 0.85 : 0.62
                 }
-                background: Rectangle { radius: 2.5; color: "transparent" }
+                background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
             }
             ColumnLayout {
                 width: Math.max(0, multiProps.availableWidth - propertiesPanel.scrollGutter)
@@ -540,20 +547,27 @@ StudioSection {
             ScrollBar.vertical: ScrollBar {
                 id: propsScrollBar
                 objectName: "inspectorScrollBar"
+                parent: props
+                x: props.width - width
+                y: props.topPadding
+                height: props.availableHeight
+                z: 5
                 width: propertiesPanel.scrollBarWidth
                 implicitWidth: propertiesPanel.scrollBarWidth
                 padding: 0
                 topPadding: 2
                 bottomPadding: 2
                 policy: ScrollBar.AsNeeded
+                visible: size > 0 && size < 0.999
                 minimumSize: 0.14
                 contentItem: Rectangle {
                     implicitWidth: propertiesPanel.scrollBarWidth
+                    implicitHeight: 24
                     radius: 2.5
                     color: propertiesPanel.editorColors.muted
-                    opacity: propsScrollBar.pressed ? 0.95 : propsScrollBar.hovered ? 0.82 : 0.55
+                    opacity: propsScrollBar.pressed ? 0.95 : propsScrollBar.hovered ? 0.85 : 0.62
                 }
-                background: Rectangle { radius: 2.5; color: "transparent" }
+                background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
             }
             ColumnLayout {
                 width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:7

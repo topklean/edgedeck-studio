@@ -138,8 +138,8 @@ const pagesQml = read('studio/StudioPages.qml');
 
 for (const [label, src, tokens] of [
     ['StudioPageList', pagesListQml, ['objectName: "pageListScrollBar"', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 9', 'readonly property real rowWidth: Math.max(0, pageList.width - scrollGutter)']],
-    ['StudioCanvasCatalog', canvasQml, ['objectName: "catalogRailScrollBar"', 'objectName: "catalogWidgetScrollBar"', 'readonly property int railScrollBarWidth: 4', 'readonly property int railScrollGutter: 8', 'readonly property int catalogScrollBarWidth: 5', 'readonly property int catalogScrollGutter: 10']],
-    ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'objectName: "inspectorScrollBar"', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
+    ['StudioCanvasCatalog', canvasQml, ['objectName: "catalogRailScrollBar"', 'parent: railScroll', 'height: railScroll.availableHeight', 'objectName: "catalogWidgetScrollBar"', 'parent: catalogScroll', 'height: catalogScroll.availableHeight', 'readonly property int railScrollBarWidth: 4', 'readonly property int railScrollGutter: 8', 'readonly property int catalogScrollBarWidth: 5', 'readonly property int catalogScrollGutter: 10']],
+    ['StudioWidgetProperties', propsQml, ['objectName: "multiInspectorScrollBar"', 'parent: multiProps', 'height: multiProps.availableHeight', 'objectName: "inspectorScrollBar"', 'parent: props', 'height: props.availableHeight', 'readonly property int scrollBarWidth: 5', 'readonly property int scrollGutter: 10', 'Math.max(0, props.availableWidth - propertiesPanel.scrollGutter)']],
     ['StudioPages', pagesQml, ['property real expandedPagesWidth: 224', 'SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462']]
 ]) {
     for (const token of tokens) ok(src.includes(token), label + ' scrollbar gutter: ' + token);
