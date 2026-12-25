@@ -334,6 +334,37 @@ class TestMusicLibrary(unittest.TestCase):
         self.assertTrue(t1.is_file())
         self.assertTrue(t2.is_file())
 
+    def test_persistent_order_per_playlist_folder_and_external_file(self):
+        t1 = self.music_dir / '01 - alpha.wav'
+        t2 = self.music_dir / '02 - beta.wav'
+        t3 = self.music_dir / '03 - gamma.wav'
+        for p in (t1, t2, t3):
+            _write_test_wav(p)
+
+        # Folder playlist starts alphabetically
+        loaded0 = ml.load_playlist('__folder__', folder_path=str(self.music_dir), pl_dir=self.pl_dir)
+        self.assertEqual([t['path'] for t in loaded0['tracks']], [str(t1), str(t2), str(t3)])
+
+        # Reorder folder: move index 2 -> 0 (gamma first)
+        mv = ml.move_track('__folder__', 2, 0, folder_path=str(self.music_dir), pl_dir=self.pl_dir)
+        self.assertTrue(mv['ok'])
+        loaded1 = ml.load_playlist('__folder__', folder_path=str(self.music_dir), pl_dir=self.pl_dir)
+        self.assertEqual([t['path'] for t in loaded1['tracks']], [str(t3), str(t1), str(t2)])
+
+        # External .m3u playlist keeps its own independent saved order without modifying the .m3u file
+        ext_m3u = self.music_dir / 'ext.m3u'
+        original_content = '#EXTM3U\n01 - alpha.wav\n02 - beta.wav\n03 - gamma.wav\n'
+        ext_m3u.write_text(original_content, encoding='utf-8')
+        ext_id = 'file:' + str(ext_m3u)
+        self.assertTrue(ml.move_track(ext_id, 0, 2, folder_path=str(self.music_dir), pl_dir=self.pl_dir)['ok'])
+        loaded_ext = ml.load_playlist(ext_id, folder_path=str(self.music_dir), pl_dir=self.pl_dir)
+        self.assertEqual([t['path'] for t in loaded_ext['tracks']], [str(t2), str(t3), str(t1)])
+        # External file itself is untouched
+        self.assertEqual(ext_m3u.read_text(encoding='utf-8'), original_content)
+        # Folder order remains independent
+        loaded_folder_again = ml.load_playlist('__folder__', folder_path=str(self.music_dir), pl_dir=self.pl_dir)
+        self.assertEqual([t['path'] for t in loaded_folder_again['tracks']], [str(t3), str(t1), str(t2)])
+
     def test_import_and_list_playlists(self):
         t1 = self.music_dir / 'song.wav'
         _write_test_wav(t1)

@@ -75,6 +75,48 @@ def playlists_dir(override=None):
     return config_dir() / 'playlists'
 
 
+def orders_file(pl_dir=None):
+    if pl_dir is not None:
+        return Path(pl_dir) / '.playlist-orders.json'
+    return config_dir() / 'playlist-orders.json'
+
+
+def _playlist_order_key(playlist_id, folder=''):
+    if not playlist_id or playlist_id == '__folder__':
+        return 'folder:' + os.path.abspath(clean_path(folder) or default_music_dir())
+    if playlist_id.startswith('file:'):
+        return 'file:' + os.path.abspath(playlist_id[5:])
+    return str(playlist_id)
+
+
+def _load_saved_orders(pl_dir=None):
+    path = orders_file(pl_dir)
+    if not path.is_file():
+        return {}
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if isinstance(data, dict):
+            return {k: v for k, v in data.items() if isinstance(k, str) and isinstance(v, list)}
+    except Exception:
+        pass
+    return {}
+
+
+def _save_playlist_order(key, paths, pl_dir=None):
+    orders = _load_saved_orders(pl_dir)
+    orders[key] = [p for p in paths if isinstance(p, str) and p][:MAX_TRACKS]
+    _atomic_write_text(orders_file(pl_dir), json.dumps(orders, ensure_ascii=False, indent=2) + '\n')
+
+
+def _apply_saved_order(items, key, path_fn, pl_dir=None):
+    orders = _load_saved_orders(pl_dir)
+    saved = orders.get(key)
+    if not saved:
+        return items
+    rank = {p: idx for idx, p in enumerate(saved)}
+    return sorted(items, key=lambda item: (0, rank[path_fn(item)]) if path_fn(item) in rank else (1, 0))
+
+
 def waveform_cache_dir(override=None):
     if override is not None:
         return Path(override)
@@ -804,6 +846,8 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
     cover_cache = {}
     if not playlist_id or playlist_id == '__folder__':
         files = scan_audio_folder(folder)
+        order_key = _playlist_order_key('__folder__', folder)
+        files = _apply_saved_order(files, order_key, lambda p: os.path.abspath(p), pl_dir=pl_dir)
         tracks = [probe_track(f, cover_cache=cover_cache) for f in files]
         return {
             'ok': True,
@@ -835,12 +879,15 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
     if not file_path or not os.path.isfile(file_path) or not is_playlist_file(file_path):
         return {'ok': False, 'error': 'playlist-not-found', 'tracks': []}
     entries = parse_playlist_file(file_path)
+    abs_pl = os.path.abspath(file_path)
+    order_key = _playlist_order_key('file:' + abs_pl, folder)
+    entries = _apply_saved_order(entries, order_key, lambda e: os.path.abspath(e[0]), pl_dir=pl_dir)
     tracks = [probe_track(p, t, a, d, cover_cache=cover_cache) for (p, t, a, d) in entries]
     return {
         'ok': True,
-        'playlistId': 'file:' + os.path.abspath(file_path),
+        'playlistId': 'file:' + abs_pl,
         'name': Path(file_path).stem,
-        'path': os.path.abspath(file_path),
+        'path': abs_pl,
         'editable': False,
         'tracks': tracks,
         'count': len(tracks),
@@ -957,21 +1004,41 @@ def remove_track(playlist_id, index, pl_dir=None):
     return {'ok': True, 'playlistId': playlist_id, 'count': len(tracks)}
 
 
-def move_track(playlist_id, from_index, to_index, pl_dir=None):
-    pdir = playlists_dir(pl_dir)
-    target = _managed_playlist_path(playlist_id, pdir)
-    if target is None or not target.is_file():
-        return {'ok': False, 'error': 'playlist-not-found'}
-    entries = parse_m3u(str(target))
+def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None):
     if not isinstance(from_index, int) or not isinstance(to_index, int):
         return {'ok': False, 'error': 'invalid-index'}
-    if from_index < 0 or from_index >= len(entries) or to_index < 0 or to_index >= len(entries):
+    pdir = playlists_dir(pl_dir)
+
+    if isinstance(playlist_id, str) and playlist_id.startswith('managed:'):
+        target = _managed_playlist_path(playlist_id, pdir)
+        if target is None or not target.is_file():
+            return {'ok': False, 'error': 'playlist-not-found'}
+        entries = parse_m3u(str(target))
+        if from_index < 0 or from_index >= len(entries) or to_index < 0 or to_index >= len(entries):
+            return {'ok': False, 'error': 'invalid-index'}
+        if from_index != to_index:
+            item = entries.pop(from_index)
+            entries.insert(to_index, item)
+            tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
+            _atomic_write_text(target, format_m3u8(tracks))
+        return {'ok': True, 'playlistId': playlist_id, 'count': len(entries)}
+
+    # Folder or external playlist: persist custom order in playlist-orders.json without mutating external files.
+    loaded = load_playlist(playlist_id, folder_path=folder_path, pl_dir=pl_dir)
+    if not loaded.get('ok'):
+        return loaded
+    tracks = list(loaded.get('tracks') or [])
+    if from_index < 0 or from_index >= len(tracks) or to_index < 0 or to_index >= len(tracks):
         return {'ok': False, 'error': 'invalid-index'}
-    item = entries.pop(from_index)
-    entries.insert(to_index, item)
-    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in entries]
-    _atomic_write_text(target, format_m3u8(tracks))
-    return {'ok': True, 'playlistId': playlist_id, 'count': len(tracks)}
+    if from_index != to_index:
+        moved = tracks.pop(from_index)
+        tracks.insert(to_index, moved)
+    resolved_folder = clean_path(folder_path) if folder_path else default_music_dir()
+    if resolved_folder and os.path.isfile(resolved_folder):
+        resolved_folder = os.path.dirname(resolved_folder)
+    key = _playlist_order_key(loaded.get('playlistId') or playlist_id, resolved_folder)
+    _save_playlist_order(key, [t['path'] for t in tracks if t.get('path')], pl_dir=pl_dir)
+    return {'ok': True, 'playlistId': loaded.get('playlistId') or playlist_id, 'count': len(tracks)}
 
 
 def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None):
@@ -1445,7 +1512,8 @@ def main(argv=None):
             except ValueError:
                 res = {'ok': False, 'error': 'invalid-index'}
             else:
-                res = move_track(rest[0], fi, ti)
+                folder = rest[3] if len(rest) > 3 else ''
+                res = move_track(rest[0], fi, ti, folder_path=folder)
     elif cmd == 'export':
         if len(rest) < 2:
             res = {'ok': False, 'error': 'missing-args'}

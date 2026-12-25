@@ -71,13 +71,19 @@ Design.EdgeSurface {
     property bool scrubbing: false
     property real scrubRatio: 0
 
-    // Inline playlist creation / deletion confirmation / integrated track picker state
+    // Inline playlist creation / deletion confirmation / integrated track picker / drag-reorder state
     property bool creatingPlaylist: false
     property string confirmDeleteId: ""
     property bool addingTracksMode: false
     property string addSearchQuery: ""
     property var libraryTracks: []
     property string lastTargetPlaylistId: ""
+    property int dragTrackFrom: -1
+    property int dragTrackTo: -1
+    property real dragPointerY: 0
+    property string dragTrackTitle: ""
+    readonly property bool trackDragActive: dragTrackFrom >= 0
+    readonly property bool canReorderTracks: !preview && !addingTracksMode && searchQuery.length === 0 && tracks.length > 1
 
     readonly property var managedPlaylists: {
         if (!Array.isArray(playlists)) return []
@@ -381,6 +387,17 @@ Design.EdgeSurface {
         }
     }
 
+    function commitTrackReorder(fromIdx, toIdx) {
+        if (preview || fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return
+        const res = MusicLogic.reorderTracks(tracks, fromIdx, toIdx, currentIndex)
+        if (!res.changed) return
+        tracks = res.tracks
+        currentIndex = res.currentIndex
+        if (currentPlaylistId === "__folder__") libraryTracks = res.tracks
+        if (shuffle) rebuildShuffle()
+        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder])
+    }
+
     function addSingleTrackToPlaylist(playlistId, trackPath) {
         if (preview || !playlistId || !trackPath) return
         lastTargetPlaylistId = playlistId
@@ -409,6 +426,8 @@ Design.EdgeSurface {
                         root.addingTracksMode = false
                         root.currentPlaylistId = "__folder__"
                         root.refreshLibrary()
+                    } else if (mutateProc.actionKind === "reorder") {
+                        // Local track order is already updated optimistically without interrupting playback.
                     } else {
                         if (mutateProc.actionKind === "add" && data.playlistId === root.currentPlaylistId) {
                             root.loadPlaylistById(root.currentPlaylistId, false)
@@ -715,6 +734,12 @@ Design.EdgeSurface {
                 c.beginPath(); c.moveTo(7, 18); c.lineTo(7, 11); c.stroke()
                 c.beginPath(); c.moveTo(12, 18); c.lineTo(12, 6); c.stroke()
                 c.beginPath(); c.moveTo(17, 18); c.lineTo(17, 9); c.stroke()
+            } else if (name === "grip") {
+                for (let gx of [9, 15]) {
+                    for (let gy of [6.5, 12, 17.5]) {
+                        c.beginPath(); c.arc(gx, gy, 1.35, 0, Math.PI * 2); c.fill()
+                    }
+                }
             }
             c.restore()
         }
@@ -1753,15 +1778,35 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Tracks list with subtle auto-hiding scrollbar and reserved gutter
+                    // Tracks list with subtle auto-hiding scrollbar, reserved gutter and drag-and-drop reorder
                     Item {
+                        id: trackListContainer
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+
+                        Timer {
+                            id: dragAutoScroll
+                            interval: 30
+                            repeat: true
+                            running: root.trackDragActive && trackList.contentHeight > trackList.height
+                            onTriggered: {
+                                const edge = 28
+                                const maxY = Math.max(0, trackList.contentHeight - trackList.height)
+                                if (root.dragPointerY < edge && trackList.contentY > 0) {
+                                    trackList.contentY = Math.max(0, trackList.contentY - 6)
+                                } else if (root.dragPointerY > trackList.height - edge && trackList.contentY < maxY) {
+                                    trackList.contentY = Math.min(maxY, trackList.contentY + 6)
+                                }
+                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 35, root.tracks.length)
+                            }
+                        }
+
                         ListView {
                             id: trackList
                             anchors.fill: parent
                             clip: true
                             spacing: 3
+                            interactive: !root.trackDragActive
                             boundsBehavior: Flickable.StopAtBounds
                             model: root.addingTracksMode ? root.filteredLibraryTracks : root.filteredTracks
                             property bool barEngaged: false
@@ -1802,15 +1847,17 @@ Design.EdgeSurface {
                                 required property var modelData
                                 readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
                                 readonly property bool isCurrent: root.preview ? (index === 0) : (!root.addingTracksMode && origIdx === root.currentIndex)
+                                readonly property bool isDragSource: root.trackDragActive && root.dragTrackFrom === row.origIdx
                                 readonly property bool alreadyInPlaylist: root.addingTracksMode && !!(modelData && modelData.path && root.currentTrackPathsSet[modelData.path])
                                 width: Math.max(0, trackList.width - 9)
                                 height: 32
                                 radius: 5
+                                opacity: isDragSource ? 0.35 : 1.0
                                 color: isCurrent
                                     ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
                                     : rowMouse.containsMouse ? Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.9) : root.theme.panel
                                 border.width: 1
-                                border.color: isCurrent ? root.theme.accent : "transparent"
+                                border.color: isDragSource ? root.theme.accent : isCurrent ? root.theme.accent : "transparent"
 
                                 MouseArea {
                                     id: rowMouse
@@ -1969,49 +2016,122 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Edit controls on managed .m3u8 playlists (move up / move down / remove)
-                                    Row {
-                                        visible: !root.preview && !root.addingTracksMode && root.currentPlaylistEditable && root.searchQuery.length === 0
-                                        spacing: 2
-                                        Item {
-                                            width: 16; height: 16
-                                            IconGlyph {
-                                                anchors.centerIn: parent; width: 12; height: 12; name: "up"
-                                                ink: row.origIdx > 0 ? root.theme.muted : Qt.rgba(root.mutedCol.r, root.mutedCol.g, root.mutedCol.b, 0.28)
-                                            }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                enabled: row.origIdx > 0
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.runMutation("move", ["move-track", root.currentPlaylistId, String(row.origIdx), String(row.origIdx - 1)])
-                                            }
+                                    // Drag-and-drop reorder handle (works on all playlists & saves order per playlist)
+                                    Item {
+                                        id: dragHandle
+                                        visible: root.canReorderTracks
+                                        Layout.preferredWidth: 18
+                                        Layout.preferredHeight: 24
+                                        IconGlyph {
+                                            anchors.centerIn: parent
+                                            width: 13; height: 13
+                                            name: "grip"
+                                            ink: dragHandleArea.pressed || dragHandleArea.containsMouse ? root.theme.accent : root.theme.muted
+                                            opacity: dragHandleArea.pressed || dragHandleArea.containsMouse ? 0.95 : 0.48
                                         }
-                                        Item {
-                                            width: 16; height: 16
-                                            IconGlyph {
-                                                anchors.centerIn: parent; width: 12; height: 12; name: "down"
-                                                ink: row.origIdx < root.tracks.length - 1 ? root.theme.muted : Qt.rgba(root.mutedCol.r, root.mutedCol.g, root.mutedCol.b, 0.28)
+                                        MouseArea {
+                                            id: dragHandleArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            preventStealing: true
+                                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                                            onPressed: mouse => {
+                                                const pt = mapToItem(trackListContainer, mouse.x, mouse.y)
+                                                root.dragTrackFrom = row.origIdx
+                                                root.dragTrackTo = row.origIdx
+                                                root.dragPointerY = pt.y
+                                                root.dragTrackTitle = row.modelData.title || row.modelData.fileName || "Piste"
                                             }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                enabled: row.origIdx < root.tracks.length - 1
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.runMutation("move", ["move-track", root.currentPlaylistId, String(row.origIdx), String(row.origIdx + 1)])
+                                            onPositionChanged: mouse => {
+                                                if (!root.trackDragActive) return
+                                                const pt = mapToItem(trackListContainer, mouse.x, mouse.y)
+                                                root.dragPointerY = Math.max(0, Math.min(trackListContainer.height, pt.y))
+                                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 35, root.tracks.length)
                                             }
-                                        }
-                                        Item {
-                                            width: 16; height: 16
-                                            IconGlyph {
-                                                anchors.centerIn: parent; width: 12; height: 12; name: "close"
-                                                ink: "#ef7777"
+                                            onReleased: {
+                                                const from = root.dragTrackFrom
+                                                const to = root.dragTrackTo
+                                                root.dragTrackFrom = -1
+                                                root.dragTrackTo = -1
+                                                root.dragTrackTitle = ""
+                                                if (from >= 0 && to >= 0 && from !== to)
+                                                    root.commitTrackReorder(from, to)
                                             }
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: root.runMutation("remove", ["remove-track", root.currentPlaylistId, String(row.origIdx)])
+                                            onCanceled: {
+                                                root.dragTrackFrom = -1
+                                                root.dragTrackTo = -1
+                                                root.dragTrackTitle = ""
                                             }
                                         }
                                     }
+
+                                    // Remove button on managed .m3u8 playlists
+                                    Item {
+                                        visible: !root.preview && !root.addingTracksMode && root.currentPlaylistEditable
+                                        Layout.preferredWidth: 18
+                                        Layout.preferredHeight: 20
+                                        IconGlyph {
+                                            anchors.centerIn: parent; width: 12; height: 12; name: "close"
+                                            ink: removeTrackArea.containsMouse ? "#ef7777" : root.theme.muted
+                                            opacity: removeTrackArea.containsMouse ? 1 : 0.65
+                                        }
+                                        MouseArea {
+                                            id: removeTrackArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.runMutation("remove", ["remove-track", root.currentPlaylistId, String(row.origIdx)])
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Insertion indicator bar during track drag-and-drop
+                        Rectangle {
+                            id: dropIndicator
+                            visible: root.trackDragActive && root.dragTrackTo >= 0 && root.dragTrackTo !== root.dragTrackFrom
+                            x: 2
+                            width: Math.max(0, trackList.width - 13)
+                            height: 2
+                            radius: 1
+                            z: 8
+                            color: root.theme.accent
+                            readonly property real targetY: {
+                                const idx = root.dragTrackTo
+                                const offset = root.dragTrackTo > root.dragTrackFrom ? 33 : -1
+                                return idx * 35 + offset - trackList.contentY
+                            }
+                            y: Math.max(0, Math.min(trackListContainer.height - 2, targetY))
+                            Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; x: -2; color: root.theme.accent }
+                        }
+
+                        // Floating ghost card following pointer during track drag
+                        Rectangle {
+                            id: dragGhost
+                            visible: root.trackDragActive
+                            x: 2
+                            width: Math.max(0, trackList.width - 13)
+                            height: 30
+                            y: Math.max(0, Math.min(trackListContainer.height - height, root.dragPointerY - height / 2))
+                            z: 9
+                            radius: 5
+                            color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.94)
+                            border.width: 1.5
+                            border.color: root.theme.accent
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8; anchors.rightMargin: 8
+                                spacing: 6
+                                IconGlyph { width: 12; height: 12; name: "grip"; ink: root.theme.accent }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.dragTrackTitle
+                                    color: root.theme.accent
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
                                 }
                             }
                         }

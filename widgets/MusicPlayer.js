@@ -239,6 +239,38 @@ function computeSeekPosition(clickX, width, durationMs) {
     return Math.round(ratio * durationMs);
 }
 
+function reorderTracks(tracks, fromIndex, toIndex, currentIndex) {
+    if (!Array.isArray(tracks) || tracks.length === 0) {
+        return { tracks: [], currentIndex: -1, changed: false };
+    }
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)) {
+        return { tracks: tracks.slice(), currentIndex: currentIndex, changed: false };
+    }
+    const last = tracks.length - 1;
+    const from = Math.max(0, Math.min(last, fromIndex));
+    const to = Math.max(0, Math.min(last, toIndex));
+    if (from === to) {
+        return { tracks: tracks.slice(), currentIndex: currentIndex, changed: false };
+    }
+    const next = tracks.slice();
+    const moved = next.splice(from, 1)[0];
+    next.splice(to, 0, moved);
+    let nextCurrent = currentIndex;
+    if (Number.isInteger(currentIndex) && currentIndex >= 0 && currentIndex <= last) {
+        if (currentIndex === from) nextCurrent = to;
+        else if (from < currentIndex && currentIndex <= to) nextCurrent = currentIndex - 1;
+        else if (to <= currentIndex && currentIndex < from) nextCurrent = currentIndex + 1;
+    }
+    return { tracks: next, currentIndex: nextCurrent, changed: true };
+}
+
+function dropIndexForY(yInContent, rowStride, count) {
+    if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(rowStride) || rowStride <= 0) return -1;
+    if (!Number.isFinite(yInContent)) return 0;
+    const idx = Math.floor(yInContent / rowStride);
+    return Math.max(0, Math.min(count - 1, idx));
+}
+
 function isAudioExtension(name) {
     if (typeof name !== "string") return false;
     const dot = name.lastIndexOf(".");

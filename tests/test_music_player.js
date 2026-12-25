@@ -148,6 +148,18 @@ eq(M.computeSeekPosition(50, 200, 120000), 30000);
 eq(M.computeSeekPosition(-10, 200, 120000), 0);
 eq(M.computeSeekPosition(999, 200, 120000), 120000);
 
+// Drag-and-drop reorderTracks keeps playing track index synchronized
+const r1 = M.reorderTracks(['a', 'b', 'c', 'd'], 3, 1, 3);
+eq(r1, { tracks: ['a', 'd', 'b', 'c'], currentIndex: 1, changed: true });
+const r2 = M.reorderTracks(['a', 'b', 'c', 'd'], 0, 2, 1);
+eq(r2, { tracks: ['b', 'c', 'a', 'd'], currentIndex: 0, changed: true });
+const r3 = M.reorderTracks(['a', 'b', 'c', 'd'], 2, 0, 1);
+eq(r3, { tracks: ['c', 'a', 'b', 'd'], currentIndex: 2, changed: true });
+eq(M.reorderTracks(['a', 'b'], 1, 1, 0).changed, false);
+eq(M.dropIndexForY(-10, 35, 5), 0);
+eq(M.dropIndexForY(75, 35, 5), 2);
+eq(M.dropIndexForY(999, 35, 5), 4);
+
 // Extensions helpers
 ok(M.isAudioExtension('song.flac'));
 ok(M.isAudioExtension('SONG.MP3'));
@@ -218,6 +230,7 @@ ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'),
 ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
 ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPicker'), 'Built-in Deck track picker present without requiring external OS dialog');
 ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
+ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
 ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');
