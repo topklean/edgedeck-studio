@@ -895,7 +895,7 @@ Design.EdgeSurface {
                         Text {
                             id: styleChipTxt
                             anchors.centerIn: parent
-                            text: root.activeWaveformStyle
+                            text: MusicLogic.styleShortLabel(root.activeWaveformStyle)
                             color: styleChipArea.containsMouse ? root.theme.accent : root.theme.muted
                             font.pixelSize: 9
                             font.bold: true

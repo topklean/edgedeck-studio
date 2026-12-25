@@ -160,27 +160,37 @@ ok(M.isPlaylistExtension('old.pls'));
 ok(M.isPlaylistExtension('share.xspf'));
 ok(!M.isPlaylistExtension('song.mp3'));
 
-// 4. Canvas waveform drawing across all 3 modes x 7 styles
+// 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
-    let ops = 0;
-    const noop = () => { ops++; };
+    const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
+    const track = k => () => { counts[k] = (counts[k] || 0) + 1; counts.ops++; };
+    const noop = () => { counts.ops++; };
     return {
-        get ops() { return ops; },
+        counts,
+        get ops() { return counts.ops; },
         clearRect: noop, save: noop, restore: noop, beginPath: noop, closePath: noop,
-        moveTo: noop, lineTo: noop, quadraticCurveTo: noop, arc: noop, rect: noop, clip: noop,
-        stroke: noop, fill: noop, fillRect: noop,
+        moveTo: noop, lineTo: noop, quadraticCurveTo: track('quadraticCurveTo'), arc: noop,
+        rect: noop, clip: noop, stroke: track('stroke'), fill: track('fill'), fillRect: track('fillRect'),
         createLinearGradient: () => ({ addColorStop: noop })
     };
 }
 const demoBars = M.demoWaveform(96);
 eq(demoBars.length, 96);
 for (const mode of ['track', 'live', 'both']) {
+    const signatures = new Map();
     for (const style of ['capsule', 'soundwave', 'aurora', 'spectrum', 'bars', 'mirror', 'line']) {
         const ctx = mockCanvasContext();
         M.drawWaveform(ctx, 320, 64, demoBars, 0.42, style, mode, L.themes[0], true, 0.65, 1.5);
         ok(ctx.ops > 10, `drawWaveform renders for ${mode}/${style}`);
+        signatures.set(style, JSON.stringify(ctx.counts));
     }
+    ok(signatures.get('capsule') !== signatures.get('bars'), `${mode}: capsule distinct from bars`);
+    ok(signatures.get('soundwave') !== signatures.get('bars'), `${mode}: soundwave distinct from bars`);
+    ok(signatures.get('spectrum') !== signatures.get('bars'), `${mode}: spectrum distinct from bars`);
+    ok(signatures.get('mirror') !== signatures.get('bars'), `${mode}: mirror distinct from bars`);
+    ok(signatures.get('aurora') !== signatures.get('line'), `${mode}: aurora distinct from line`);
 }
+eq(M.styleShortLabel('spectrum'), 'Spectre LED');
 
 // Live envelope follows volume (0 volume -> 0 energy)
 eq(M.liveEnvelopeAt(demoBars, 0.5, 0, true, 1.0), 0);

@@ -19,14 +19,19 @@ var WAVEFORM_MODES = [
 ];
 
 var WAVEFORM_STYLES = [
-    { id: "capsule", label: "Capsules néon (moderne)" },
-    { id: "soundwave", label: "SoundWave · reflet" },
-    { id: "aurora", label: "Onde Aurore (lisse)" },
-    { id: "spectrum", label: "Spectre LED hi-fi" },
-    { id: "bars", label: "Barres symétriques" },
-    { id: "mirror", label: "Onde miroir" },
-    { id: "line", label: "Courbe oscilloscope" }
+    { id: "capsule", label: "Capsules néon (moderne)", shortLabel: "Capsules" },
+    { id: "soundwave", label: "SoundWave · reflet", shortLabel: "SoundWave" },
+    { id: "aurora", label: "Onde Aurore (lisse)", shortLabel: "Aurore" },
+    { id: "spectrum", label: "Spectre LED hi-fi", shortLabel: "Spectre LED" },
+    { id: "bars", label: "Barres symétriques", shortLabel: "Barres" },
+    { id: "mirror", label: "Onde miroir", shortLabel: "Miroir" },
+    { id: "line", label: "Courbe oscilloscope", shortLabel: "Oscillo" }
 ];
+
+function styleShortLabel(style) {
+    const found = WAVEFORM_STYLES.find(s => s.id === style);
+    return found ? found.shortLabel : (style || "Capsules");
+}
 
 var REPEAT_MODES = [
     { id: "none", label: "Aucune" },
@@ -337,6 +342,37 @@ function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing) {
     }
 }
 
+function buildSampledAmplitudes(srcBars, targetBars, effMode, prog, playing, level, phase) {
+    const sampled = [];
+    if (effMode === "live") {
+        const energy = playing ? Math.max(0.10, level) : 0.08;
+        for (let i = 0; i < targetBars; i++) {
+            const u = i / Math.max(1, targetBars - 1);
+            const win = Math.pow(Math.sin(Math.PI * u), 0.45);
+            const h1 = Math.abs(Math.sin(u * 12.0 + phase * 1.15));
+            const h2 = Math.abs(Math.cos(u * 23.0 - phase * 0.85));
+            const h3 = 0.5 + 0.5 * Math.sin(u * 6.0 + phase * 0.45);
+            const amp = Math.max(0.05, Math.min(1, win * energy * (0.35 + 0.65 * (0.5 * h1 + 0.3 * h2 + 0.2 * h3)) * 1.25));
+            sampled.push(amp);
+        }
+        return sampled;
+    }
+    for (let i = 0; i < targetBars; i++) {
+        const idx = Math.min(srcBars.length - 1, Math.floor(i * srcBars.length / targetBars));
+        let amp = clampNumber(srcBars[idx], 0.05, 1, 0.12);
+        if (effMode === "both" && playing) {
+            const u = i / Math.max(1, targetBars - 1);
+            const dist = Math.abs(u - prog);
+            if (dist < 0.09) {
+                const boost = (1 - dist / 0.09) * (0.10 + 0.26 * level) * (0.68 + 0.32 * Math.sin(phase * 2.2 + i * 0.7));
+                amp = Math.min(1, amp + boost);
+            }
+        }
+        sampled.push(amp);
+    }
+    return sampled;
+}
+
 function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, liveLevel, livePhase) {
     if (!ctx || !Number.isFinite(w) || !Number.isFinite(h) || w <= 2 || h <= 2) return;
     ctx.clearRect(0, 0, w, h);
@@ -358,133 +394,87 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
     const effStyle = normalizeWaveformStyle(style) || "capsule";
     const level = clampNumber(liveLevel, 0, 1, 0);
     const phase = Number.isFinite(livePhase) ? livePhase : 0;
+    const isLiveOnly = effMode === "live";
 
     const playedGrad = ctx.createLinearGradient(0, padY, 0, h - padY);
     playedGrad.addColorStop(0, secondary);
     playedGrad.addColorStop(0.5, accent);
     playedGrad.addColorStop(1, secondary);
 
+    // Distinct density per style so every visual signature is immediately recognizable
+    const densityMap = {
+        capsule: 9.0,
+        soundwave: 4.2,
+        aurora: 4.0,
+        spectrum: 10.5,
+        bars: 3.0,
+        mirror: 3.5,
+        line: 3.2
+    };
+    const pxPerBar = densityMap[effStyle] || 4.5;
+    const maxCount = effStyle === "spectrum" ? 36 : effStyle === "capsule" ? 42 : srcBars.length;
+    const targetBars = Math.max(16, Math.min(maxCount, Math.floor(innerW / pxPerBar)));
+    const sampled = buildSampledAmplitudes(srcBars, targetBars, effMode, prog, playing, level, phase);
+
     ctx.save();
 
-    // Pure live mode: centered reactive modern wave scaled by liveLevel
-    if (effMode === "live") {
-        const count = Math.max(28, Math.min(68, Math.floor(innerW / 5)));
-        const step = innerW / count;
-        const energy = playing ? Math.max(0.08, level) : 0.07;
-        if (effStyle === "line" || effStyle === "aurora") {
-            const pts = [];
-            for (let i = 0; i < count; i++) {
-                const u = i / (count - 1);
-                const win = Math.sin(Math.PI * u);
-                const v = win * energy * (0.62 * Math.sin(u * 16 + phase) + 0.38 * Math.cos(u * 31 - phase * 1.35));
-                pts.push([padX + (i + 0.5) * step, midY + v * innerH * 0.45]);
-            }
-            const strokeCurve = (lw, alpha, col) => {
-                ctx.beginPath();
-                for (let i = 0; i < pts.length; i++) {
-                    if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
-                    else if (typeof ctx.quadraticCurveTo === "function") {
-                        const mx = (pts[i - 1][0] + pts[i][0]) / 2;
-                        const my = (pts[i - 1][1] + pts[i][1]) / 2;
-                        ctx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], mx, my);
-                    } else ctx.lineTo(pts[i][0], pts[i][1]);
-                }
-                ctx.strokeStyle = col;
-                ctx.globalAlpha = alpha;
-                ctx.lineWidth = lw;
-                ctx.lineCap = "round";
-                ctx.stroke();
-            };
-            if (playing) strokeCurve(6, 0.16, secondary);
-            strokeCurve(2.2, playing ? 0.96 : 0.45, accent);
-        } else {
-            for (let i = 0; i < count; i++) {
-                const u = i / (count - 1);
-                const win = Math.pow(Math.sin(Math.PI * u), 0.55);
-                const mod = 0.32 + 0.68 * Math.abs(Math.sin(u * 13.5 + phase * 1.1) * Math.cos(u * 8.2 - phase * 0.7));
-                const amp = Math.max(0.07, Math.min(1, win * energy * mod * 1.18));
-                const bh = Math.max(3, amp * innerH * 0.90);
-                const bw = Math.max(2, step * 0.58);
-                const bx = padX + i * step + (step - bw) / 2;
-                const played = (bx + bw * 0.5) <= splitX;
-                ctx.fillStyle = played ? playedGrad : secondary;
-                ctx.globalAlpha = playing ? (played ? 0.95 : 0.45) : 0.30;
-                drawRoundBar(ctx, bx, midY - bh / 2, bw, bh, bw / 2);
-            }
-        }
-        drawPlayhead(ctx, splitX, padY, h, ink, accent, playing);
-        ctx.restore();
-        return;
-    }
-
-    // Track waveform (mode "track" or "both")
-    const pxPerBar = effStyle === "spectrum" ? 6 : (effStyle === "capsule" || effStyle === "soundwave") ? 4.5 : (effStyle === "bars" ? 3.8 : 2.5);
-    const targetBars = Math.max(24, Math.min(srcBars.length, Math.floor(innerW / pxPerBar)));
-    const sampled = [];
-    for (let i = 0; i < targetBars; i++) {
-        const idx = Math.min(srcBars.length - 1, Math.floor(i * srcBars.length / targetBars));
-        let amp = clampNumber(srcBars[idx], 0.05, 1, 0.12);
-        if (effMode === "both" && playing) {
-            const u = i / Math.max(1, targetBars - 1);
-            const dist = Math.abs(u - prog);
-            if (dist < 0.085) {
-                const boost = (1 - dist / 0.085) * (0.10 + 0.26 * level) * (0.68 + 0.32 * Math.sin(phase * 2.2 + i * 0.7));
-                amp = Math.min(1, amp + boost);
-            }
-        }
-        sampled.push(amp);
-    }
-
     if (effStyle === "capsule") {
-        // Modern rounded pill capsules with vertical gradient accent->secondary
+        // 1. Wide spaced neon pills with soft vertical glow + bright center core
         const step = innerW / sampled.length;
-        const bw = Math.max(2, Math.min(5, step * 0.60));
+        const bw = Math.max(3.2, Math.min(7.5, step * 0.56));
         for (let i = 0; i < sampled.length; i++) {
             const bx = padX + i * step + (step - bw) / 2;
             const center = bx + bw / 2;
-            const bh = Math.max(3, sampled[i] * innerH * 0.92);
-            const isPlayed = center <= splitX;
-            const isHead = Math.abs(center - splitX) <= step * 1.1;
-            ctx.fillStyle = isHead && playing ? secondary : isPlayed ? playedGrad : muted;
-            ctx.globalAlpha = isHead && playing ? 1.0 : isPlayed ? 0.94 : 0.30;
-            drawRoundBar(ctx, bx, midY - bh / 2, bw, bh, bw / 2);
+            const bh = Math.max(bw + 2, sampled[i] * innerH * 0.92);
+            const by = midY - bh / 2;
+            const isPlayed = isLiveOnly ? true : (center <= splitX);
+            const isHead = !isLiveOnly && Math.abs(center - splitX) <= step * 0.9;
+            if ((isPlayed || isHead) && playing) {
+                ctx.fillStyle = isHead ? secondary : accent;
+                ctx.globalAlpha = isHead ? 0.28 : 0.14;
+                drawRoundBar(ctx, bx - 1.5, by - 1.5, bw + 3, bh + 3, (bw + 3) / 2);
+            }
+            ctx.fillStyle = isHead && playing ? ink : isPlayed ? playedGrad : muted;
+            ctx.globalAlpha = isHead && playing ? 1.0 : isPlayed ? 0.94 : 0.26;
+            drawRoundBar(ctx, bx, by, bw, bh, bw / 2);
         }
     } else if (effStyle === "soundwave") {
-        // Modern SoundCloud / DJ Pro: tall upper bars (70%) + subtle mirror reflection below (28%)
-        const horizonY = padY + innerH * 0.70;
-        const upperH = innerH * 0.68;
-        const lowerH = innerH * 0.26;
+        // 2. Asymmetric SoundCloud / DJ Pro: tall upper skyline (72%) + subtle lower reflection (24%)
+        const horizonY = padY + innerH * 0.72;
+        const upperH = innerH * 0.70;
+        const lowerH = innerH * 0.23;
         const step = innerW / sampled.length;
-        const bw = Math.max(1.8, Math.min(4.5, step * 0.66));
+        const bw = Math.max(1.8, Math.min(3.6, step * 0.70));
         const topGrad = ctx.createLinearGradient(0, padY, 0, horizonY);
         topGrad.addColorStop(0, secondary);
+        topGrad.addColorStop(0.55, accent);
         topGrad.addColorStop(1, accent);
 
         for (let i = 0; i < sampled.length; i++) {
             const bx = padX + i * step + (step - bw) / 2;
             const center = bx + bw / 2;
-            const isPlayed = center <= splitX;
-            const isHead = Math.abs(center - splitX) <= step * 1.1;
+            const isPlayed = isLiveOnly ? (center <= splitX || playing) : (center <= splitX);
+            const isHead = !isLiveOnly && Math.abs(center - splitX) <= step * 1.1;
             const uh = Math.max(2, sampled[i] * upperH);
             const lh = Math.max(1.5, sampled[i] * lowerH);
 
             ctx.fillStyle = isHead && playing ? ink : isPlayed ? topGrad : muted;
             ctx.globalAlpha = isHead && playing ? 1.0 : isPlayed ? 0.95 : 0.34;
-            drawRoundBar(ctx, bx, horizonY - uh - 0.5, bw, uh, bw * 0.45);
+            ctx.fillRect(bx, horizonY - uh - 1, bw, uh);
 
             ctx.fillStyle = isPlayed ? accent : muted;
-            ctx.globalAlpha = isPlayed ? 0.32 : 0.14;
-            drawRoundBar(ctx, bx, horizonY + 1.5, bw, lh, bw * 0.4);
+            ctx.globalAlpha = isPlayed ? 0.28 : 0.12;
+            ctx.fillRect(bx, horizonY + 2, bw, lh);
         }
         ctx.beginPath();
         ctx.moveTo(padX, horizonY + 0.5);
         ctx.lineTo(w - padX, horizonY + 0.5);
-        ctx.strokeStyle = muted;
+        ctx.strokeStyle = ink;
         ctx.globalAlpha = 0.22;
         ctx.lineWidth = 1;
         ctx.stroke();
     } else if (effStyle === "aurora") {
-        // Smooth Bezier ribbon with luminous gradient fill + double neon edge
+        // 3. Dual layered smooth Bezier aurora ribbons (zero bars)
         const step = innerW / Math.max(1, sampled.length - 1);
         const drawAuroraPart = (clipLeft, clipRight, isPlayed) => {
             ctx.save();
@@ -493,9 +483,12 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
             ctx.clip();
 
             const upper = sampled.map((v, i) => [padX + i * step, midY - v * innerH * 0.44]);
-            const lower = sampled.map((v, i) => [padX + i * step, midY + v * innerH * 0.44]);
+            const lower = sampled.map((v, i) => [padX + i * step, midY + v * innerH * 0.40]);
+            const wave2 = sampled.map((v, i) => {
+                const u = i / Math.max(1, sampled.length - 1);
+                return [padX + i * step, midY + Math.sin(u * 11 + phase * 0.7) * v * innerH * 0.36];
+            });
 
-            // Filled smooth ribbon
             ctx.beginPath();
             ctx.moveTo(upper[0][0], upper[0][1]);
             for (let i = 1; i < upper.length; i++) {
@@ -517,10 +510,9 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
             fillG.addColorStop(0.5, isPlayed ? accent : muted);
             fillG.addColorStop(1, isPlayed ? secondary : muted);
             ctx.fillStyle = fillG;
-            ctx.globalAlpha = isPlayed ? 0.36 : 0.13;
+            ctx.globalAlpha = isPlayed ? 0.34 : 0.12;
             ctx.fill();
 
-            // Glowing upper & lower contour
             const trace = (pts, lw, alpha, col) => {
                 ctx.beginPath();
                 ctx.moveTo(pts[0][0], pts[0][1]);
@@ -537,113 +529,168 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
                 ctx.stroke();
             };
             if (isPlayed) {
-                trace(upper, 4.5, 0.16, accent);
-                trace(upper, 1.8, 0.96, accent);
-                trace(lower, 1.4, 0.72, secondary);
+                trace(upper, 5.0, 0.16, accent);
+                trace(upper, 1.9, 0.96, accent);
+                trace(lower, 1.4, 0.68, secondary);
+                trace(wave2, 1.5, 0.78, secondary);
             } else {
                 trace(upper, 1.2, 0.36, muted);
-                trace(lower, 1.0, 0.26, muted);
+                trace(lower, 1.0, 0.24, muted);
             }
             ctx.restore();
         };
-        drawAuroraPart(padX, splitX, true);
-        drawAuroraPart(splitX, w - padX, false);
+        if (isLiveOnly) {
+            drawAuroraPart(padX, w - padX, true);
+        } else {
+            drawAuroraPart(padX, splitX, true);
+            drawAuroraPart(splitX, w - padX, false);
+        }
     } else if (effStyle === "spectrum") {
-        // Segmented Hi-Fi LED analyzer bars
+        // 4. Bottom-aligned Hi-Fi LED analyzer blocks with peak caps & 3-band coloring
         const step = innerW / sampled.length;
-        const bw = Math.max(2.4, step * 0.72);
-        const segs = Math.max(5, Math.min(10, Math.floor(innerH / 5)));
+        const bw = Math.max(4, step * 0.72);
+        const segs = Math.max(6, Math.min(10, Math.floor(innerH / 5)));
         const segH = innerH / segs;
         for (let i = 0; i < sampled.length; i++) {
             const bx = padX + i * step + (step - bw) / 2;
             const center = bx + bw / 2;
-            const isPlayed = center <= splitX;
+            const isPlayed = isLiveOnly ? true : (center <= splitX);
             const lit = Math.max(1, Math.round(sampled[i] * segs));
             for (let s = 0; s < segs; s++) {
-                const sy = padY + innerH - (s + 1) * segH + 1;
-                const sh = Math.max(1.5, segH - 2);
+                const sy = padY + innerH - (s + 1) * segH + 1.2;
+                const sh = Math.max(2, segH - 2.4);
                 const on = s < lit;
-                if (!on && !isPlayed) continue;
-                ctx.fillStyle = !on ? muted : (s >= segs - 2 ? secondary : accent);
-                ctx.globalAlpha = !on ? 0.10 : isPlayed ? 0.94 : 0.34;
-                drawRoundBar(ctx, bx, sy, bw, sh, 1.2);
+                ctx.fillStyle = !on ? muted : (s >= segs - 1 ? "#ff8a65" : s >= segs - 3 ? secondary : accent);
+                ctx.globalAlpha = !on ? 0.08 : isPlayed ? 0.95 : 0.28;
+                ctx.fillRect(bx, sy, bw, sh);
             }
-        }
-    } else if (effStyle === "bars") {
-        const step = innerW / sampled.length;
-        const bw = Math.max(1.6, step * 0.66);
-        for (let i = 0; i < sampled.length; i++) {
-            const bx = padX + i * step + (step - bw) / 2;
-            const center = bx + bw / 2;
-            const bh = Math.max(2, sampled[i] * innerH * 0.94);
-            const isPlayed = center <= splitX;
-            const isHead = Math.abs(center - splitX) <= step * 1.1;
-            ctx.fillStyle = isHead && playing ? secondary : isPlayed ? playedGrad : muted;
-            ctx.globalAlpha = isHead && playing ? 1.0 : isPlayed ? 0.92 : 0.34;
-            drawRoundBar(ctx, bx, midY - bh / 2, bw, bh, 1.2);
+            // Bright floating peak cap above the top lit LED
+            const capY = Math.max(padY, padY + innerH - Math.min(segs, lit + 0.35) * segH);
+            ctx.fillStyle = isPlayed ? ink : muted;
+            ctx.globalAlpha = isPlayed ? 0.85 : 0.25;
+            ctx.fillRect(bx, capY, bw, 1.6);
         }
     } else if (effStyle === "mirror") {
+        // 5. Continuous mountain/lake filled polygon silhouette (no discrete bars)
         const step = innerW / Math.max(1, sampled.length - 1);
-        const drawMirrorHalf = (clipLeft, clipRight, color, fillAlpha, strokeAlpha) => {
+        const drawMirrorHalf = (clipLeft, clipRight, isPlayed) => {
             ctx.save();
             ctx.beginPath();
             ctx.rect(clipLeft, 0, Math.max(0, clipRight - clipLeft), h);
             ctx.clip();
+
+            // Upper mountain fill
+            ctx.beginPath();
+            ctx.moveTo(padX, midY);
+            for (let i = 0; i < sampled.length; i++) {
+                ctx.lineTo(padX + i * step, midY - sampled[i] * innerH * 0.46);
+            }
+            ctx.lineTo(w - padX, midY);
+            ctx.closePath();
+            const gTop = ctx.createLinearGradient(0, padY, 0, midY);
+            gTop.addColorStop(0, isPlayed ? accent : muted);
+            gTop.addColorStop(1, isPlayed ? secondary : muted);
+            ctx.fillStyle = gTop;
+            ctx.globalAlpha = isPlayed ? 0.65 : 0.20;
+            ctx.fill();
+
+            // Lower mirror reflection fill
+            ctx.beginPath();
+            ctx.moveTo(padX, midY);
+            for (let i = 0; i < sampled.length; i++) {
+                ctx.lineTo(padX + i * step, midY + sampled[i] * innerH * 0.44);
+            }
+            ctx.lineTo(w - padX, midY);
+            ctx.closePath();
+            ctx.fillStyle = isPlayed ? secondary : muted;
+            ctx.globalAlpha = isPlayed ? 0.30 : 0.11;
+            ctx.fill();
+
+            // Crisp silhouette edges
             ctx.beginPath();
             for (let i = 0; i < sampled.length; i++) {
                 const px = padX + i * step;
                 const py = midY - sampled[i] * innerH * 0.46;
                 if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
             }
-            for (let i = sampled.length - 1; i >= 0; i--) {
-                const px = padX + i * step;
-                const py = midY + sampled[i] * innerH * 0.46;
-                ctx.lineTo(px, py);
-            }
-            ctx.closePath();
-            ctx.fillStyle = color;
-            ctx.globalAlpha = fillAlpha;
-            ctx.fill();
-            ctx.strokeStyle = color;
-            ctx.globalAlpha = strokeAlpha;
-            ctx.lineWidth = 1.3;
+            ctx.strokeStyle = isPlayed ? accent : muted;
+            ctx.globalAlpha = isPlayed ? 0.98 : 0.42;
+            ctx.lineWidth = 1.6;
             ctx.stroke();
+
             ctx.restore();
         };
-        drawMirrorHalf(padX, splitX, accent, 0.34, 0.95);
-        drawMirrorHalf(splitX, w - padX, muted, 0.16, 0.42);
+        if (isLiveOnly) {
+            drawMirrorHalf(padX, w - padX, true);
+        } else {
+            drawMirrorHalf(padX, splitX, true);
+            drawMirrorHalf(splitX, w - padX, false);
+        }
+        ctx.beginPath();
+        ctx.moveTo(padX, midY);
+        ctx.lineTo(w - padX, midY);
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = 0.25;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    } else if (effStyle === "bars") {
+        // 6. Fine crisp classic symmetrical bars
+        const step = innerW / sampled.length;
+        const bw = Math.max(1.2, Math.min(2.2, step * 0.58));
+        for (let i = 0; i < sampled.length; i++) {
+            const bx = padX + i * step + (step - bw) / 2;
+            const center = bx + bw / 2;
+            const bh = Math.max(2, sampled[i] * innerH * 0.92);
+            const isPlayed = isLiveOnly ? true : (center <= splitX);
+            ctx.fillStyle = isPlayed ? accent : muted;
+            ctx.globalAlpha = isPlayed ? 0.90 : 0.32;
+            ctx.fillRect(bx, midY - bh / 2, bw, bh);
+        }
     } else {
-        // "line" continuous oscilloscope envelope
+        // 7. "line": Oscilloscope trace with subtle measurement grid + glowing filament
+        ctx.strokeStyle = muted;
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = 1;
+        for (let gy of [midY - innerH * 0.28, midY, midY + innerH * 0.28]) {
+            ctx.beginPath(); ctx.moveTo(padX, gy); ctx.lineTo(w - padX, gy); ctx.stroke();
+        }
         const step = innerW / Math.max(1, sampled.length - 1);
-        const drawLineRange = (clipLeft, clipRight, color, alpha, fillAlpha) => {
+        const drawOsc = (clipLeft, clipRight, isPlayed) => {
             ctx.save();
             ctx.beginPath();
             ctx.rect(clipLeft, 0, Math.max(0, clipRight - clipLeft), h);
             ctx.clip();
-            ctx.beginPath();
-            for (let i = 0; i < sampled.length; i++) {
-                const px = padX + i * step;
-                const sign = (i % 2 === 0 ? -1 : 1);
-                const py = midY + sign * sampled[i] * innerH * 0.44;
-                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
-            }
-            ctx.strokeStyle = color;
-            ctx.globalAlpha = alpha;
-            ctx.lineWidth = 1.6;
-            ctx.lineJoin = "round";
-            ctx.stroke();
-            if (fillAlpha > 0) {
-                ctx.lineTo(w - padX, midY);
-                ctx.lineTo(padX, midY);
-                ctx.closePath();
-                ctx.fillStyle = color;
-                ctx.globalAlpha = fillAlpha;
-                ctx.fill();
+            const pts = sampled.map((v, i) => {
+                const u = i / Math.max(1, sampled.length - 1);
+                const osc = Math.sin(u * 42 + (isLiveOnly ? phase * 1.4 : 0));
+                return [padX + i * step, midY + osc * v * innerH * 0.45];
+            });
+            const strokePts = (lw, alpha, col) => {
+                ctx.beginPath();
+                for (let i = 0; i < pts.length; i++) {
+                    if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+                    else ctx.lineTo(pts[i][0], pts[i][1]);
+                }
+                ctx.strokeStyle = col;
+                ctx.globalAlpha = alpha;
+                ctx.lineWidth = lw;
+                ctx.lineJoin = "round";
+                ctx.stroke();
+            };
+            if (isPlayed) {
+                strokePts(4.5, 0.16, secondary);
+                strokePts(1.8, 0.96, accent);
+            } else {
+                strokePts(1.3, 0.38, muted);
             }
             ctx.restore();
         };
-        drawLineRange(padX, splitX, accent, 0.95, 0.14);
-        drawLineRange(splitX, w - padX, muted, 0.42, 0);
+        if (isLiveOnly) {
+            drawOsc(padX, w - padX, true);
+        } else {
+            drawOsc(padX, splitX, true);
+            drawOsc(splitX, w - padX, false);
+        }
     }
 
     // Live accent pulse halo near playhead when mode === "both" and playing
@@ -654,7 +701,7 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
         grad.addColorStop(0.5, secondary);
         grad.addColorStop(1, "transparent");
         ctx.fillStyle = grad;
-        ctx.globalAlpha = Math.min(0.30, 0.08 + level * 0.24);
+        ctx.globalAlpha = Math.min(0.28, 0.08 + level * 0.22);
         ctx.fillRect(splitX - glowW, padY, glowW * 2, innerH);
     }
 
