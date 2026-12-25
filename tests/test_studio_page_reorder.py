@@ -250,6 +250,81 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertNotIn('StudioPalette.colors', qml)
         self.assertNotIn('store.theme', qml)
 
+    def test_inspector_fold_option_b_pill_and_vertical_guide(self):
+        fold = (ROOT / 'studio/StudioFold.qml').read_text(encoding='utf-8')
+        props = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
+        prefs = (ROOT / 'studio/StudioPreferences.qml').read_text(encoding='utf-8')
+        win = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
+        for token in (
+            'objectName: "foldHeaderButton"',
+            'objectName: "foldAccentBar"',
+            'objectName: "foldVerticalGuide"',
+            'objectName: "foldChevron"',
+            'StudioPalette.forItem(section)',
+            'StudioPalette.controlFill(',
+            'Font.AllUppercase',
+            'default property alias fields: body.data',
+            'rotation: section.expanded ? 90 : 0',
+            'Layout.preferredWidth: 14',
+            'Layout.preferredHeight: 14',
+            'inspectorFoldController',
+            'onExpandAllRequested()',
+            'onCollapseAllRequested()',
+            'onSectionOpened(source)',
+            'onSingleOpenEnforced(token)',
+        ):
+            self.assertIn(token, fold)
+        self.assertNotIn('implicitWidth: 14', fold)
+        self.assertNotIn('implicitHeight: 14', fold)
+        self.assertNotIn('StudioPalette.colors', fold)
+        self.assertNotIn('store.theme', fold)
+
+        for token in (
+            'objectName: "inspectorActionBar"',
+            'component InspectorActionButton:',
+            'objectName: "copyWidgetButton"',
+            'iconFile: "copy.svg"',
+            'objectName: "pasteWidgetButton"',
+            'iconFile: "paste.svg"',
+            'objectName: "expandAllFoldsButton"',
+            'iconFile: "expand-all.svg"',
+            'tip: "Tout déplier"',
+            'objectName: "collapseAllFoldsButton"',
+            'iconFile: "collapse-all.svg"',
+            'tip: "Tout replier"',
+            'objectName: "autoCollapseFoldsButton"',
+            'iconFile: "accordion.svg"',
+            'Repli automatique',
+            'objectName: "deleteWidgetButton"',
+            'iconFile: "trash.svg"',
+            'destructive: true',
+            'propertiesPanel.editorColors.danger',
+            'onClicked: win.requestSelectionDeletion()',
+            'readonly property QtObject inspectorFoldController:',
+        ):
+            self.assertIn(token, props)
+        self.assertLess(props.index('objectName: "autoCollapseFoldsButton"'), props.index('objectName: "deleteWidgetButton"'))
+        self.assertNotIn('text:"Supprimer le widget"', props)
+        self.assertNotIn('deleteMultiWidgetsButton', props)
+
+        for icon in ('copy', 'paste', 'expand-all', 'collapse-all', 'accordion'):
+            svg = ROOT / 'studio/icons/actions' / f'{icon}.svg'
+            self.assertTrue(svg.is_file(), svg)
+            self.assertIn('<svg', svg.read_text(encoding='utf-8'))
+
+        self.assertIn('property alias inspectorAutoCollapse: settings.inspectorAutoCollapse', prefs)
+        self.assertIn('property bool inspectorAutoCollapse: false', prefs)
+        self.assertIn('property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse', win)
+
+        canvas = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertIn('function addCatalogWidget(kind)', canvas)
+        self.assertIn('onClicked:canvasPanel.addCatalogWidget(modelData.kind)', canvas)
+        add_body = canvas[canvas.index('function addCatalogWidget(kind)'):canvas.index('function addCatalogWidget(kind)') + 260]
+        self.assertIn('win.store.addWidget(kind)', add_body)
+        self.assertIn('win.restoreSelectionFocus()', add_body)
+        copy_body = win[win.index('function copySelectedWidget()'):win.index('function selectAllPageWidgets()')]
+        self.assertGreaterEqual(copy_body.count('restoreSelectionFocus()'), 2)
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -32,6 +32,7 @@ FloatingWindow {
         return Number.isFinite(raw) ? Math.max(0, Math.min(10000, Math.round(raw))) : 2000
     }
     property alias inspectorOnLeft: studioPrefs.inspectorOnLeft
+    property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
     property alias canvasGridSize: studioPrefs.canvasGridSize
     property alias canvasSnapToGrid: studioPrefs.canvasSnapToGrid
@@ -246,13 +247,18 @@ FloatingWindow {
     function copySelectedWidget() {
         if (!visible || !pagesTab || !store.ready) return false
         const ids = store.selectedWidgets
-        if (ids && ids.length > 0) return store.copyWidgets(ids)
-        if (store.selectedWidget) return store.copyWidget(store.selectedWidget)
-        return false
+        let ok = false
+        if (ids && ids.length > 0) ok = store.copyWidgets(ids)
+        else if (store.selectedWidget) ok = store.copyWidget(store.selectedWidget)
+        if (ok) restoreSelectionFocus()
+        return ok
     }
     function pasteWidget() {
-        if (visible && pagesTab && store.ready && store.hasClipboardWidget)
-            return store.pasteWidgets()
+        if (visible && pagesTab && store.ready && store.hasClipboardWidget) {
+            const pasted = store.pasteWidgets()
+            if (pasted && pasted.length > 0) restoreSelectionFocus()
+            return pasted
+        }
         return []
     }
     function selectAllPageWidgets() {

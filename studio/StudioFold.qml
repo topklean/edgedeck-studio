@@ -9,26 +9,131 @@ ColumnLayout {
     property string title: ""
     property bool expanded: true
     default property alias fields: body.data
-    Layout.fillWidth:true; spacing:6
-    Rectangle { Layout.fillWidth:true; height:1; color:section.editorColors.border }
-    Button {
-        id: disclosure
-        Layout.fillWidth:true; implicitHeight:34; hoverEnabled:true
-        text:section.title
-        Accessible.name:section.title + (section.expanded ? " — replier" : " — déplier")
-        onClicked:section.expanded=!section.expanded
-        contentItem:RowLayout {
-            Text { Layout.fillWidth:true; text:section.title; font.pixelSize:13; font.bold:true; color:disclosure.enabled ? section.editorColors.text : section.editorColors.disabled; elide:Text.ElideRight }
-            Text { text:section.expanded?"⌄":"›"; color:section.editorColors.muted; font.pixelSize:17 }
+    property var foldController: null
+    function _findFoldController(item) {
+        for (let p = item ? item.parent : null; p; p = p.parent)
+            if (p.inspectorFoldController) return p.inspectorFoldController
+        return null
+    }
+    Component.onCompleted: foldController = _findFoldController(section)
+    onParentChanged: foldController = _findFoldController(section)
+    Connections {
+        target: section.foldController
+        enabled: !!section.foldController
+        function onExpandAllRequested() { if (section.visible) section.expanded = true }
+        function onCollapseAllRequested() { if (section.visible) section.expanded = false }
+        function onSectionOpened(source) {
+            if (section.visible && source !== section) section.expanded = false
         }
-        background: StudioControlBackground {
-            owner: disclosure
-            ink: section.editorColors
-            flat: true
+        function onSingleOpenEnforced(token) {
+            if (section.visible && section.expanded) {
+                if (!token.kept) token.kept = true
+                else section.expanded = false
+            }
         }
     }
-    ColumnLayout {
-        id: body
-        Layout.fillWidth:true; visible:section.expanded; spacing:7
+    Layout.fillWidth: true
+    Layout.topMargin: 2
+    spacing: 6
+
+    Button {
+        id: disclosure
+        objectName: "foldHeaderButton"
+        Layout.fillWidth: true
+        implicitHeight: 32
+        leftPadding: 13
+        rightPadding: 9
+        topPadding: 0
+        bottomPadding: 0
+        hoverEnabled: true
+        text: section.title
+        Accessible.name: section.title + (section.expanded ? " — replier" : " — déplier")
+        onClicked: {
+            const opening = !section.expanded
+            section.expanded = opening
+            if (opening && section.foldController)
+                section.foldController.notifyOpened(section)
+        }
+
+        contentItem: RowLayout {
+            spacing: 6
+            Text {
+                Layout.fillWidth: true
+                text: section.title
+                font.pixelSize: 12
+                font.bold: true
+                font.letterSpacing: 0.45
+                font.capitalization: Font.AllUppercase
+                color: !disclosure.enabled ? section.editorColors.disabled
+                    : section.expanded ? section.editorColors.accentText
+                    : section.editorColors.text
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            Text {
+                objectName: "foldChevron"
+                text: "›"
+                color: section.expanded ? section.editorColors.accentText : section.editorColors.muted
+                font.pixelSize: 16
+                font.bold: true
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
+                Layout.alignment: Qt.AlignVCenter
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                rotation: section.expanded ? 90 : 0
+                Behavior on rotation { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+            }
+        }
+
+        background: Rectangle {
+            radius: 6
+            color: StudioPalette.controlFill(section.editorColors, disclosure.enabled, disclosure.down, section.expanded, disclosure.hovered, false)
+            border.width: disclosure.enabled && disclosure.visualFocus ? 2 : 1
+            border.color: disclosure.enabled && disclosure.visualFocus ? section.editorColors.focus : section.editorColors.border
+            Behavior on color { ColorAnimation { duration: 110 } }
+
+            Rectangle {
+                id: foldAccentBar
+                objectName: "foldAccentBar"
+                anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 4 }
+                width: 3
+                height: Math.max(8, parent.height - 10)
+                radius: 1.5
+                color: section.editorColors.accent
+                opacity: section.expanded ? 1.0 : 0.0
+                visible: opacity > 0.01
+                Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+            }
+        }
+    }
+
+    RowLayout {
+        id: bodyRow
+        Layout.fillWidth: true
+        Layout.leftMargin: 5
+        Layout.bottomMargin: 4
+        visible: section.expanded
+        spacing: 9
+
+        Rectangle {
+            id: verticalGuide
+            objectName: "foldVerticalGuide"
+            Layout.preferredWidth: 2
+            Layout.minimumWidth: 2
+            Layout.maximumWidth: 2
+            Layout.fillHeight: true
+            Layout.topMargin: 2
+            Layout.bottomMargin: 2
+            radius: 1
+            color: section.editorColors.accent
+            opacity: 0.42
+        }
+
+        ColumnLayout {
+            id: body
+            Layout.fillWidth: true
+            spacing: 7
+        }
     }
 }

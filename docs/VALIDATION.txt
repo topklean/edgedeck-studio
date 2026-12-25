@@ -1,6 +1,9 @@
 Référence 0.6.10 — preuves applicatives conservées (historique antérieur 0.6.9 intact ci-dessous).
 Historique intégral avant PR #19 : history/modularisation-0.6.9/docs/VALIDATION.txt ; voir aussi ../DEV_STATE.md et REPRISE.md.
 
+Inspecteur Studio (Option B, barre d'icônes unifiée, focus clavier) — clôture style/inspector-fold-option-b sur accord du mainteneur (2026-12-25)
+Candidat applicatif 9de11b4 (base main 7130c78), VERSION 0.6.10 conservée. Mainteneur : tests itératifs sur machine cible puis accord explicite de fusion dans main (« merge le schanges dans main ») ; aucun journal automatisé de la machine cible (node, qmllint, qmltestrunner, gate 0) communiqué, aucun PASS JS/Qt individuel ni gate 0 déduit. Dérogation locale au gate préalable 0 expirant à la fusion. Environnement isolé (clôture) : ./scripts/test.sh SKIP (77 ; Python PASS 224/224 dont 5 SyntaxWarning Python 3.14 préexistants sur plugins/devices/device_apply.py ; JavaScript SKIP node absent ; Bash PASS ; AST/JSON/209 SVG PASS), fichiers applicatifs et VERSION 0.6.10 strictement identiques à 9de11b4.
+
 Drag des pages, jauge semi-circulaire, simulation Deck et couleurs 3 zones — clôture fix/page-drag-skip-origin sur accord du mainteneur (2026-12-25)
 Candidat applicatif 74a00a2 (base main 7f09180), VERSION 0.6.10 conservée. Mainteneur : validation itérative sur machine cible puis accord explicite de fusion dans main avec dérogation (« merge les changements actuels et testons l'option b. tu as la dérogation pour les changgements. ») ; aucun journal automatisé de la machine cible (node, qmllint, qmltestrunner, gate 0) communiqué, aucun PASS JS/Qt individuel ni gate 0 déduit. Environnement isolé (clôture) : ./scripts/test.sh SKIP (77 ; Python PASS 223/223 dont 5 SyntaxWarning Python 3.14 préexistants sur plugins/devices/device_apply.py ; JavaScript SKIP node absent ; Bash PASS ; AST/JSON/204 SVG PASS), fichiers applicatifs et VERSION 0.6.10 strictement identiques à 74a00a2.
 
