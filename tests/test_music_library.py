@@ -107,6 +107,18 @@ class TestMusicLibrary(unittest.TestCase):
         self.assertFalse(ml.is_audio_file('cover.jpg'))
         self.assertFalse(ml.is_audio_file('notes.txt'))
 
+    def test_empty_audio_files_are_skipped_in_scan_and_flagged_in_probe(self):
+        empty_mp3 = self.music_dir / '00 - broken.mp3'
+        empty_mp3.write_bytes(b'')
+        good_wav = self.music_dir / '01 - valid.wav'
+        _write_test_wav(good_wav)
+        scanned = ml.scan_audio_folder(str(self.music_dir))
+        self.assertEqual(scanned, [str(good_wav)])
+        probed = ml.probe_track(str(empty_mp3))
+        self.assertTrue(probed['empty'])
+        self.assertFalse(probed['exists'])
+        self.assertEqual(probed['url'], '')
+
     def test_probe_wav_flac_mp3_metadata(self):
         wav_p = self.music_dir / '01 - Acoustic - Intro.wav'
         _write_test_wav(wav_p, duration_sec=0.5, sample_rate=16000, sampwidth=2, channels=2)

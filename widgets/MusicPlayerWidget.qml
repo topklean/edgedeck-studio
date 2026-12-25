@@ -55,6 +55,7 @@ Design.EdgeSurface {
     property bool muted: false
     property string statusMessage: ""
     property bool libraryLoaded: false
+    property int consecutiveErrors: 0
 
     // Waveform state
     property var waveformBars: MusicLogic.demoWaveform(96)
@@ -183,14 +184,37 @@ Design.EdgeSurface {
 
     Connections {
         target: root.engine
-        function onTrackEnded() { root.handleTrackEnded() }
-        function onErrorOccurred(msg) { root.statusMessage = msg }
+        function onTrackEnded() {
+            root.consecutiveErrors = 0
+            root.handleTrackEnded()
+        }
+        function onErrorOccurred(msg) {
+            root.statusMessage = msg
+            root.consecutiveErrors++
+            if (root.tracks.length > 1 && root.consecutiveErrors < Math.min(5, root.tracks.length)) {
+                root.statusMessage = "Piste illisible, passage à la suivante…"
+                skipBrokenTimer.restart()
+            }
+        }
         function onPositionChanged() { waveCanvas.requestPaint() }
-        function onPlayingChanged() { waveCanvas.requestPaint() }
+        function onPlayingChanged() {
+            if (root.isPlaying) {
+                root.consecutiveErrors = 0
+                root.statusMessage = ""
+            }
+            waveCanvas.requestPaint()
+        }
         function onVolumeChanged() {
             if (root.engine && Math.abs(root.engine.volume - root.volumeLevel) > 0.005)
                 root.volumeLevel = root.engine.volume
         }
+    }
+
+    Timer {
+        id: skipBrokenTimer
+        interval: 250
+        repeat: false
+        onTriggered: root.playNext(false)
     }
 
     // Gentle live animation timer, active only during real playback when visible and needed.
@@ -410,9 +434,10 @@ Design.EdgeSurface {
         if (preview || idx < 0 || idx >= tracks.length) return
         const tr = tracks[idx]
         if (!tr || !tr.url) {
-            statusMessage = "Fichier introuvable."
+            statusMessage = tr && tr.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
             return
         }
+        skipBrokenTimer.stop()
         currentIndex = idx
         statusMessage = ""
         if (shuffle && shuffleOrder.length !== tracks.length) rebuildShuffle()

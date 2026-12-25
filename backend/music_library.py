@@ -312,7 +312,14 @@ def _read_mp3_meta(path_str):
 
 def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1):
     abs_path = os.path.abspath(path_str)
-    exists = os.path.isfile(abs_path)
+    is_file = os.path.isfile(abs_path)
+    size = 0
+    if is_file:
+        try:
+            size = os.path.getsize(abs_path)
+        except OSError:
+            size = 0
+    exists = is_file and size > 0
     ext = os.path.splitext(abs_path)[1].lower()
     fmt, lossless = format_info(abs_path)
     fallback_title, fallback_artist = _split_filename_meta(abs_path)
@@ -345,6 +352,8 @@ def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1):
         'lossless': lossless,
         'sampleRate': meta.get('sampleRate', 0),
         'bitDepth': meta.get('bitDepth', 0),
+        'size': size,
+        'empty': is_file and size == 0,
         'exists': exists,
     }
 
@@ -585,6 +594,11 @@ def scan_audio_folder(folder_path, max_tracks=MAX_TRACKS):
                 continue
             full = os.path.join(root_dir, fname)
             if is_audio_file(full):
+                try:
+                    if os.path.getsize(full) <= 0:
+                        continue
+                except OSError:
+                    continue
                 found.append(full)
                 if len(found) >= max_tracks:
                     return found
