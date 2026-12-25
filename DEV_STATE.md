@@ -1,5 +1,16 @@
 # État de développement — référence 0.6.10
 
+## Inspecteur Studio (sections Option B, barre d’icônes unifiée, focus clavier) — clôture (2026-12-25)
+
+- Branche dédiée `style/inspector-fold-option-b` (base `main` `7130c78`, candidat applicatif `9de11b4`, VERSION `0.6.10` conservée), clôturée et fusionnée sans réécriture dans `main` (`--no-ff`) sur accord explicite du mainteneur (« merge le schanges dans main »). Dérogation locale au gate préalable `0` expirée à la fusion.
+- Périmètre livré :
+  - `studio/StudioFold.qml` (`b9c2d5f`, `721f59e`, `a329f6b`) : en-tête pilule `StudioPalette.controlFill` + liseré d’accent gauche `3 px` (`foldAccentBar`) + titre majuscules `12 px` + chevron pivotant (`Layout.preferredWidth`/`Layout.preferredHeight`) + corps indenté avec guide vertical `2 px` (`foldVerticalGuide`), connecté automatiquement à `inspectorFoldController`.
+  - `studio/StudioWidgetProperties.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`, `studio/icons/actions/{copy,paste,expand-all,collapse-all,accordion}.svg` (`a329f6b`, `79551c3`) : barre d’icônes unifiée `inspectorActionBar` (`InspectorActionButton`) regroupant **Copier**, **Coller**, **Tout déplier**, **Tout replier**, **Repli automatique** (mode accordéon persisté `inspectorAutoCollapse` dans `studio.ini`) et **Supprimer** (`trash.svg`, `destructive: true`, `editorColors.danger`, sélection simple et multiple ; retrait des anciens boutons texte en bas).
+  - `studio/StudioCanvasCatalog.qml`, `studio/StudioWindow.qml` (`9de11b4`) : restauration du focus sur `StudioSelectionFocus` (`addCatalogWidget`, `copySelectedWidget`, `pasteWidget`) pour rendre `Suppr`, flèches et raccourcis immédiatement actifs après ajout, copie ou collage.
+  - Tests : `tests/test_studio_page_reorder.py`, `tests/test_obs_stream.py`, `tests/qml/tst_StudioPreferences.qml`.
+- Validation isolée sur `9de11b4` (Python 3.14.10, Bash, Git ; `node`, `qmllint`, `qmltestrunner`, `quickshell`, `sway` absents) : `./scripts/test.sh` **SKIP (`77`)** — Python **PASS** (`224/224`, dont 5 `SyntaxWarning` Python 3.14 préexistants sur `plugins/devices/device_apply.py`), JavaScript **SKIP** (`node` absent), Bash **PASS**, AST/JSON/`209` SVG **PASS**. Validation visuelle/runtime sur machine cible conduite par le mainteneur avant accord de fusion ; aucun journal automatisé JS/Qt/Quickshell communiqué, aucun PASS JS/Qt ni gate `0` déduit.
+- Retour arrière : `git revert -m 1` du commit de fusion dans `main`, sans migration ni altération de `dashboard.json`.
+
 ## Drag des pages, jauge semi-circulaire, simulation Deck et couleurs 3 zones — clôture (2026-12-25)
 
 - Branche dédiée `fix/page-drag-skip-origin` (base `main` `7f09180`, candidat applicatif `74a00a2`, VERSION `0.6.10` conservée), clôturée et fusionnée sans réécriture dans `main` (`--no-ff`) sur accord explicite du mainteneur (« merge les changements actuels et testons l'option b. tu as la dérogation pour les changgements. »). Dérogation locale au gate préalable `0` expirée à la fusion pour ce lot.

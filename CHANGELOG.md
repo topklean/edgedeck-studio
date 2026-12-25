@@ -1,5 +1,11 @@
 # Changelog — EdgeDeck Studio
 
+## Inspecteur Studio : sections pilule + guide vertical, barre d’icônes unifiée et focus clavier (2026-12-25)
+
+- Sections de l’inspecteur (`studio/StudioFold.qml`) : refonte visuelle (Option B) avec en-tête pilule (`StudioPalette.controlFill`, titre majuscules compactes, liseré vertical d’accent `3 px` à gauche quand ouvert, chevron pivotant à `90°`) et corps indenté longé par un guide vertical continu `2 px` (`foldVerticalGuide`).
+- Barre d’icônes unifiée en haut de l’inspecteur (`studio/StudioWidgetProperties.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`, `studio/icons/actions/{copy,paste,expand-all,collapse-all,accordion}.svg`) : remplacement des anciens boutons texte Copier/Coller et Supprimer par une barre d’icônes cohérente (**Copier**, **Coller**, **Tout déplier**, **Tout replier**, **Repli automatique** en mode accordéon persisté `inspectorAutoCollapse` dans `studio.ini`, et **Supprimer** destructif en fin de barre gérant sélection simple et multiple).
+- Focus clavier (`studio/StudioCanvasCatalog.qml`, `studio/StudioWindow.qml`) : restauration automatique du focus sur `StudioSelectionFocus` après ajout d’un widget depuis le catalogue (`addCatalogWidget`), copie ou collage afin que `Suppr`, flèches et raccourcis agissent immédiatement. Clôture et fusion dans `main` sur accord explicite du mainteneur ; VERSION `0.6.10` conservée.
+
 ## Drag des pages sans recouvrement, jauge semi-circulaire, simulation Deck et couleurs 3 zones (2026-12-25)
 
 - Colonne Pages Studio (`studio/PageReorder.js`, `studio/StudioPageList.qml`) : l’emplacement source ombré (`pageOriginShadow`) reste vide pendant toute la durée du glisser-déposer (les boutons voisins sautent cet emplacement au lieu de le remplir), le marqueur vertical clignotant `pageOriginMarker` est supprimé et l’ombre source disparaît nettement dès la fin du drag.
