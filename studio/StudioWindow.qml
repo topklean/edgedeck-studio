@@ -37,6 +37,10 @@ FloatingWindow {
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
     property alias canvasGridSize: studioPrefs.canvasGridSize
     property alias canvasSnapToGrid: studioPrefs.canvasSnapToGrid
+    property alias catalogCollapsed: studioPrefs.catalogCollapsed
+    property alias catalogRailCollapsed: studioPrefs.catalogRailCollapsed
+    property alias catalogCompactMode: studioPrefs.catalogCompactMode
+    property alias catalogCanvasRatio: studioPrefs.catalogCanvasRatio
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
     readonly property real canvasGridStep: effectiveCanvasGridSize === "double" ? 2.0 : (effectiveCanvasGridSize === "normal" ? 1.0 : 0.5)
     readonly property real effectiveSnapStep: canvasSnapToGrid ? canvasGridStep : 0.05

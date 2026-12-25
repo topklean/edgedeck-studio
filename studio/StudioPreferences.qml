@@ -15,6 +15,10 @@ QtObject {
     property alias pageListCollapsed: settings.pageListCollapsed
     property alias canvasGridSize: settings.canvasGridSize
     property alias canvasSnapToGrid: settings.canvasSnapToGrid
+    property alias catalogCollapsed: settings.catalogCollapsed
+    property alias catalogRailCollapsed: settings.catalogRailCollapsed
+    property alias catalogCompactMode: settings.catalogCompactMode
+    property alias catalogCanvasRatio: settings.catalogCanvasRatio
 
     function settingsUrl(path) {
         // The dashboard path is a filesystem path, not an already escaped URL.
@@ -38,5 +42,9 @@ QtObject {
         property bool pageListCollapsed: false
         property string canvasGridSize: "half"
         property bool canvasSnapToGrid: true
+        property bool catalogCollapsed: false
+        property bool catalogRailCollapsed: false
+        property bool catalogCompactMode: false
+        property real catalogCanvasRatio: 0.43
     }
 }
