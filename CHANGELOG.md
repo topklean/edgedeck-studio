@@ -1,5 +1,9 @@
 # Changelog — EdgeDeck Studio
 
+## Jauges de son indexées sur le réglage de volume (2026-12-25)
+
+- Vumètres et Waveform (`core/Audio.js`, `widgets/AudioMixer.qml`, `modules/audio/waveform/AudioWaveformWidget.qml`, `studio/StudioAudioPreview.qml`, `tests/test_audio_peak_meter.js`) : ajout de `scalePeaks(values, volume)` et d’un 7e paramètre optionnel `volume` (borné `[0, 1]`, 100 % rétrocompatible) sur `AudioLogic.peakValues(...)` afin que le niveau affiché par toutes les jauges de son (mixeur Deck, tiroir supérieur, Waveform audio et aperçu Studio) suive en temps réel le réglage de volume de chaque piste (`fader.level` / `node.audio.volume` / `strip.fraction`). Clôture et fusion dans `main` sur accord explicite du mainteneur ; VERSION `0.6.10` conservée.
+
 ## Catalogue de widgets Studio (Option A + C), scrollbars fines auto-masquées, zoom en barre d’état et icône tray (2026-12-25)
 
 - Catalogue de widgets (`studio/StudioCatalog.js`, `studio/StudioCanvasCatalog.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`) : remplacement du menu déroulant linéaire par un **rail de catégories en 2 blocs** (`Création & Deck` en tête puis `Monitoring` avec fusion visuelle `Synthèse` de `Système` + `Monitoring`, sans modifier `core/LayoutCatalog.js`), rétractable en rail icônes `48 px` (`catalogRailCollapsed`), recherche multi-termes insensible aux accents avec compteurs dynamiques, cartes enrichies (`52 px` : pastille icône, sous-titre contextuel style/unité, badge gabarit/présence `×N` ou `Actif`) + bascule **liste dense** (`34 px`, `catalogCompactMode`), **`SplitView` vertical redimensionnable** (`catalogCanvasRatio`) avec repli du catalogue en bandeau `38 px` (`catalogCollapsed`) et cadre aperçu `64:18` uniforme à **`8 px`** sur les 4 côtés.

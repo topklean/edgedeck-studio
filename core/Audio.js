@@ -102,15 +102,24 @@ function peakChannelsSupported(channels, mono, left, right) {
 
 // Actual capture positions from PwNodePeakMonitor.channels, not node order.
 // A mismatch or incomplete/non-finite sample has no valid displayed level.
+// Optional volume scales displayed peaks so meters follow the track's fader setting.
 function peakMode(channels, mono, left, right) {
     return peakChannelsSupported(channels, mono, left, right) ? channels.length : 0;
 }
-function peakValues(channels, peaks, expectedMode, mono, left, right) {
+function scalePeaks(values, volume) {
+    if (!Array.isArray(values) || values.length === 0) return [];
+    const gain = volume === undefined ? 1 : (Number.isFinite(volume) ? Math.min(1, Math.max(0, volume)) : NaN);
+    if (!Number.isFinite(gain)) return [];
+    const scaled = values.map(v => Number.isFinite(v) && v >= 0 ? v * gain : NaN);
+    return scaled.every(Number.isFinite) ? scaled : [];
+}
+function peakValues(channels, peaks, expectedMode, mono, left, right, volume) {
     if (!expectedMode || peakMode(channels, mono, left, right) !== expectedMode || !peaks || peaks.length !== channels.length) return [];
     const sample = position => {
         for (let i=0; i<channels.length; i++) if (channels[i] === position) return peaks[i];
         return NaN;
     };
     const values = expectedMode === 1 ? [sample(mono)] : [sample(left), sample(right)];
-    return values.every(v => Number.isFinite(v) && v >= 0) ? values : [];
+    if (!values.every(v => Number.isFinite(v) && v >= 0)) return [];
+    return volume === undefined ? values : scalePeaks(values, volume);
 }

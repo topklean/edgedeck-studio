@@ -32,7 +32,7 @@ Rectangle {
         const samples=[]
         for (const node of eligibleNodes) {
             const monitor=broker.monitorFor(node)
-            if (monitor && node.audio) samples.push(AudioLogic.peakValues(monitor.channels,monitor.peaks,node.audio.channels.length,PwAudioChannel.Mono,PwAudioChannel.FrontLeft,PwAudioChannel.FrontRight))
+            if (monitor && node.audio) samples.push(AudioLogic.peakValues(monitor.channels,monitor.peaks,node.audio.channels.length,PwAudioChannel.Mono,PwAudioChannel.FrontLeft,PwAudioChannel.FrontRight,node.audio.volume))
         }
         targetSample=Waveform.stereo(samples)
         if (targetSample===null) animationFrame=null

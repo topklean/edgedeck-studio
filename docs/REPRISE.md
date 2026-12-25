@@ -5,7 +5,7 @@
 ## 1. Référence courante
 
 - **Dépôt exclusif** : `https://github.com/topklean/edgedeck-studio` (`git@github.com:topklean/edgedeck-studio.git`)
-- **Branche `main`** : fusion `style/catalog-rail-split` (base `9979caf`, candidat `4b51238`) · **`VERSION`** : `0.6.10` (tag historique `v0.6.9-modularisation.1` `672ea6c` conservé ; aucun tag `0.6.10`, aucune livraison `0.7.0`)
+- **Branche `main`** : fusion `feat/audio-meter-follow-volume` (base `6d3627a`, candidat `e62f4e5`) · **`VERSION`** : `0.6.10` (tag historique `v0.6.9-modularisation.1` `672ea6c` conservé ; aucun tag `0.6.10`, aucune livraison `0.7.0`)
 - **Dérogations actives** : **aucune** (toutes les dérogations locales des lots clos ont expiré à la fusion)
 - **Régime de reprise** : reprise ciblée lot 15 uniquement sur périmètre local démontré ; **régime global** pour tout changement partagé ou nouveau widget natif.
 
@@ -17,9 +17,10 @@
 | 2026-12-25 | `fix/page-drag-skip-origin` | `7130c78` | Drag pages conservant ombre source vide, jauge semi-circulaire non tronquée, simulation éphémère sur le Deck, transitions couleurs 3 zones (`0–70 / 70–90 / 90–100 %`) |
 | 2026-12-25 | `style/inspector-fold-option-b` | `fe0f69d` | Inspecteur Option B (`StudioFold` pilule + guide vertical `2 px`), barre d’icônes unifiée + mode accordéon (`inspectorAutoCollapse`), focus clavier après ajout/copie/collage |
 | 2026-12-25 | `feature/twitch-multi-account` | `f7b722c` | Multi-comptes Twitch (`twitch-accounts.json`), favoris affiliés par compte (`favorites-<uid>.json`) déplacés dans `Comptes → Twitch`, sélecteur compte sur les 9 widgets Twitch, export JSON (`GlobalSettings`), barre d’état séparée (résolution, grille, aimant, repli auto, statut d’enregistrement 3 états) |
-| 2026-12-25 | `style/catalog-rail-split` | fusion `--no-ff` (`4b51238`) | Catalogue widgets Option A (rail 2 blocs rétractable, recherche sans accents, cartes `52 px` / liste dense `34 px`) + Option C (`SplitView` vertical, repli `38 px`, cadre aperçu uniforme `8 px`), scrollbars fines `4–5 px` auto-masquées avec gouttière dédiée (`Pages`, `Catalogue`, `Inspecteur`, `Tiroir`, `Devices`), zoom en barre d’état et icône `minimize-tray.svg` |
+| 2026-12-25 | `style/catalog-rail-split` | `6d3627a` | Catalogue widgets Option A (rail 2 blocs rétractable, recherche sans accents, cartes `52 px` / liste dense `34 px`) + Option C (`SplitView` vertical, repli `38 px`, cadre aperçu uniforme `8 px`), scrollbars fines `4–5 px` auto-masquées avec gouttière dédiée (`Pages`, `Catalogue`, `Inspecteur`, `Tiroir`, `Devices`), zoom en barre d’état et icône `minimize-tray.svg` |
+| 2026-12-25 | `feat/audio-meter-follow-volume` | fusion `--no-ff` (`e62f4e5`) | Pondération temps réel de toutes les jauges de son (`AudioMixer` Deck/tiroir, `AudioWaveformWidget`, `StudioAudioPreview`) par le réglage de volume (`AudioLogic.peakValues(..., volume)` / `scalePeaks`) |
 
-## 3. État des validations (dernier état `4b51238`)
+## 3. État des validations (dernier état `e62f4e5`)
 
 - **Conteneur / environnement isolé** (Python 3.14.10, Node.js v26.15.1, Bash, Git ; `qmllint`, `qmltestrunner`, `sway` absents) :
   - Python : **PASS (`232/232`)** (5 `SyntaxWarning` Python 3.14 préexistants sur `plugins/devices/device_apply.py`).
