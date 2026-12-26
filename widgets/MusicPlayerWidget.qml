@@ -79,6 +79,16 @@ Design.EdgeSurface {
     readonly property bool currentPlaylistIsSmart: liveBound ? musicService.currentPlaylistIsSmart : false
     readonly property real currentPlaylistDuration: liveBound ? musicService.currentPlaylistDuration : 0
     readonly property var tracks: liveBound ? musicService.tracks : []
+    readonly property int totalTracksCount: liveBound ? musicService.totalTracksCount : (preview ? MusicLogic.demoTracks().length : 0)
+    readonly property bool hasMoreTracks: liveBound ? musicService.hasMoreTracks : false
+    readonly property bool loadingMoreTracks: liveBound ? musicService.loadingMoreTracks : false
+    readonly property bool isIndexedPlaylist: liveBound ? musicService.isIndexedPlaylist : false
+    readonly property bool indexing: liveBound ? musicService.indexing : false
+    readonly property var indexedGroups: liveBound ? musicService.indexedGroups : []
+    readonly property int totalGroupsCount: liveBound ? musicService.totalGroupsCount : 0
+    readonly property bool hasMoreGroups: liveBound ? musicService.hasMoreGroups : false
+    readonly property bool loadingMoreGroups: liveBound ? musicService.loadingMoreGroups : false
+    readonly property var indexedGroupTracks: liveBound ? musicService.indexedGroupTracks : []
     readonly property var libraryTracks: liveBound ? musicService.libraryTracks : []
     readonly property var favoritesMap: liveBound ? musicService.favoritesMap : ({})
     readonly property var playQueue: liveBound ? musicService.playQueue : []
@@ -132,17 +142,29 @@ Design.EdgeSurface {
     readonly property var filteredLibraryTracks: MusicLogic.filterTracks(libraryTracks, addSearchQuery)
     readonly property var filteredTracks: {
         if (preview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
+        if (isIndexedPlaylist) return tracks
         return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
     }
     readonly property var groupedCollections: {
-        const src = preview ? MusicLogic.demoTracks() : tracks
-        if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(src, searchQuery)
-        if (viewMode === "folders") return MusicLogic.groupTracksByFolder(src, searchQuery)
+        if (preview) {
+            const src = MusicLogic.demoTracks()
+            if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(src, searchQuery)
+            if (viewMode === "folders") return MusicLogic.groupTracksByFolder(src, searchQuery)
+            return []
+        }
+        if (isIndexedPlaylist && indexedGroups.length > 0) return indexedGroups
+        if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(tracks, searchQuery)
+        if (viewMode === "folders") return MusicLogic.groupTracksByFolder(tracks, searchQuery)
         return []
     }
     readonly property var activeGroup: {
         if (viewMode === "tracks" || !selectedGroupKey) return null
-        return groupedCollections.find(g => g && g.key === selectedGroupKey) || null
+        const g = groupedCollections.find(item => item && item.key === selectedGroupKey) || null
+        if (!g) return null
+        if (isIndexedPlaylist && !g.tracks) {
+            return Object.assign({}, g, { tracks: indexedGroupTracks })
+        }
+        return g
     }
 
     property bool _prefsInitialized: false
@@ -187,7 +209,10 @@ Design.EdgeSurface {
     }
 
     // --- Actions delegated to the profile-shared MusicService ---
-    function refreshLibrary() { if (liveBound) musicService.refreshLibrary() }
+    function refreshLibrary() { if (liveBound) musicService.rescanLibrary() }
+    function loadMoreTracks() { if (liveBound) musicService.loadMoreTracks() }
+    function loadMoreGroups() { if (liveBound) musicService.loadMoreGroups() }
+    onSearchQueryChanged: { if (liveBound) musicService.setSearchQuery(searchQuery) }
     function selectPlaylist(plId) {
         if (!liveBound || !plId) return
         confirmDeleteId = ""
@@ -316,7 +341,14 @@ Design.EdgeSurface {
     function clearQueue() { if (liveBound) musicService.clearQueue() }
     function playQueuedTrack(track, startImmediately) { if (liveBound) musicService.playQueuedTrack(track, startImmediately) }
     function playQueueAtIndex(idx) { if (liveBound) musicService.playQueueAtIndex(idx) }
-    function playGroupTracks(groupTracks) { if (liveBound) musicService.playGroupTracks(groupTracks) }
+    function playGroupTracks(groupTracks, startIndex) { if (liveBound) musicService.playGroupTracks(groupTracks, startIndex) }
+    function playGroupCard(groupObj) {
+        if (!liveBound || !groupObj) return
+        if (Array.isArray(groupObj.tracks) && groupObj.tracks.length > 0)
+            musicService.playGroupTracks(groupObj.tracks, 0)
+        else if (groupObj.key)
+            musicService.playGroupByKey(groupObj.key)
+    }
     function enqueueGroupTracks(groupTracks) { if (liveBound) musicService.enqueueGroupTracks(groupTracks) }
 
     function playIndex(idx, startImmediately) { if (liveBound) musicService.playIndex(idx, startImmediately) }
@@ -1351,7 +1383,7 @@ Design.EdgeSurface {
                                 Layout.fillWidth: true
                                 text: root.preview
                                     ? "PLAYLISTS · 4"
-                                    : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + MusicLogic.formatPlaylistMeta(root.tracks.length, root.currentPlaylistDuration, ""))
+                                    : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + MusicLogic.formatPlaylistMeta(root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length, root.currentPlaylistDuration, ""))
                                 color: root.theme.accent
                                 font.pixelSize: 12
                                 font.bold: true
@@ -1516,10 +1548,10 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Transient non-intrusive feedback banner (favorites, duplicates, batch add, export)
+                    // Transient non-intrusive feedback banner (indexing, favorites, duplicates, batch add, export)
                     Rectangle {
                         id: feedbackBanner
-                        visible: !root.preview && root.feedbackMessage.length > 0
+                        visible: !root.preview && (root.indexing || root.feedbackMessage.length > 0)
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
                         radius: 4
@@ -1530,7 +1562,7 @@ Design.EdgeSurface {
                             anchors.fill: parent
                             anchors.leftMargin: 8; anchors.rightMargin: 8
                             verticalAlignment: Text.AlignVCenter
-                            text: root.feedbackMessage
+                            text: root.indexing ? "Indexation de la bibliothèque en arrière-plan…" : root.feedbackMessage
                             color: root.theme.accent
                             font.pixelSize: 10
                             font.bold: true
@@ -1742,6 +1774,23 @@ Design.EdgeSurface {
                                 if (contentHeight > height + 1) {
                                     barEngaged = true
                                     trackBarHide.restart()
+                                    if (!root.addingTracksMode && root.hasMoreTracks && !root.loadingMoreTracks && (contentY + height) >= (contentHeight - 160)) {
+                                        root.loadMoreTracks()
+                                    }
+                                }
+                            }
+                            footer: Item {
+                                width: trackList.width
+                                height: (!root.addingTracksMode && root.hasMoreTracks) ? 34 : 0
+                                visible: height > 0
+                                PlayerBtn {
+                                    anchors.centerIn: parent
+                                    btnSize: 26
+                                    activeState: true
+                                    caption: root.loadingMoreTracks
+                                        ? "Chargement…"
+                                        : ("Charger plus (" + root.tracks.length + " / " + root.totalTracksCount + ")")
+                                    onClicked: root.loadMoreTracks()
                                 }
                             }
                             ScrollBar.vertical: ScrollBar {
@@ -2176,6 +2225,25 @@ Design.EdgeSurface {
                             cellWidth: Math.max(96, Math.floor((width - 8) / cols))
                             cellHeight: cellWidth + 36
                             model: root.groupedCollections
+                            onContentYChanged: {
+                                if (root.hasMoreGroups && !root.loadingMoreGroups && contentHeight > height + 1 && (contentY + height) >= (contentHeight - 200)) {
+                                    root.loadMoreGroups()
+                                }
+                            }
+                            footer: Item {
+                                width: albumFolderGrid.width
+                                height: root.hasMoreGroups ? 34 : 0
+                                visible: height > 0
+                                PlayerBtn {
+                                    anchors.centerIn: parent
+                                    btnSize: 26
+                                    activeState: true
+                                    caption: root.loadingMoreGroups
+                                        ? "Chargement…"
+                                        : ("Charger plus (" + root.groupedCollections.length + " / " + root.totalGroupsCount + ")")
+                                    onClicked: root.loadMoreGroups()
+                                }
+                            }
                             ScrollBar.vertical: ScrollBar {
                                 id: gridVBar
                                 readonly property bool canScroll: size > 0 && size < 0.999
@@ -2310,7 +2378,7 @@ Design.EdgeSurface {
                                                 MouseArea {
                                                     anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.playGroupTracks(gCell.modelData.tracks)
+                                                    onClicked: root.playGroupCard(gCell.modelData)
                                                 }
                                             }
                                         }
@@ -2462,7 +2530,7 @@ Design.EdgeSurface {
                                     required property int index
                                     required property var modelData
                                     readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
-                                    readonly property bool isCurrent: !root.preview && origIdx === root.currentIndex && !root.activeQueuedTrack
+                                    readonly property bool isCurrent: !root.preview && !!(root.currentTrack && modelData && root.currentTrack.path === modelData.path)
                                     readonly property bool isFavorite: !root.preview && MusicLogic.isFavoriteTrack(root.favoritesMap, modelData)
                                     width: Math.max(0, ListView.view.width - 6)
                                     height: 34
@@ -2482,6 +2550,8 @@ Design.EdgeSurface {
                                         onClicked: mouse => {
                                             if (mouse.button === Qt.RightButton)
                                                 root.openTrackMenu(gTrackRow.modelData, gTrackRow.origIdx)
+                                            else if (root.activeGroup && Array.isArray(root.activeGroup.tracks))
+                                                root.playGroupTracks(root.activeGroup.tracks, gTrackRow.index)
                                             else
                                                 root.playIndex(gTrackRow.origIdx, true)
                                         }

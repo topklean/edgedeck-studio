@@ -57,8 +57,8 @@ COVER_PRIORITY_STEMS = (
 COVER_KEYWORDS = (
     'cover', 'front', 'folder', 'album', 'artwork', 'jacket', 'jaquette', 'pochette',
 )
-MAX_TRACKS = 2000
-MAX_SCAN_DEPTH = 6
+MAX_TRACKS = 100000
+MAX_SCAN_DEPTH = 24
 FAVORITES_NAME = 'Favoris'
 FAVORITES_FILENAME = 'Favoris.m3u8'
 FAVORITES_ID = 'managed:' + FAVORITES_FILENAME
@@ -74,6 +74,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 from profile_paths import studio_config_dir
 import music_metadata
+import music_index
 
 
 def config_dir():
@@ -342,6 +343,7 @@ def load_session_state(pl_dir=None, hydrate_queue=False, meta_cache=None, cache_
         mc = music_metadata.MetadataCache(cache_root=cache_root) if own_cache else meta_cache
         cover_cache = {}
         state['queueTracks'] = [probe_track(p, cover_cache=cover_cache, meta_cache=mc) for p in existing_q]
+        state['track'] = probe_track(state['trackPath'], cover_cache=cover_cache, meta_cache=mc) if state['trackPath'] else None
         if own_cache:
             mc.save()
     return {'ok': True, 'state': state}
@@ -557,6 +559,23 @@ def find_folder_cover(track_path, cache=None):
             cache[directory] = dir_images
 
     if not dir_images:
+        # Fallback: check dedicated artwork subfolder (Covers/, Scans/, Artwork/...) and parent folder(s)
+        found_parent, _src = music_index.find_cover_with_parents(
+            track_path,
+            '',
+            is_cover_image_file,
+            COVER_PRIORITY_STEMS,
+            COVER_KEYWORDS,
+            max_parent_levels=1,
+        )
+        # Only inherit parent cover when inside a disc subfolder (CD1/Disc 2/...) unless source_root bounds it
+        if found_parent:
+            parent_dir = os.path.normpath(os.path.dirname(found_parent))
+            if parent_dir == directory or os.path.dirname(parent_dir) == directory:
+                return found_parent
+            is_disc_sub, _ = music_index._parse_disc_dir(os.path.basename(directory))
+            if is_disc_sub:
+                return found_parent
         return ''
 
     best_path = ''
@@ -1172,16 +1191,144 @@ def _resolve_effective_sources(folder_path='', pl_dir=None, extra_folders=None, 
     return single_pl, src_folders, excl, exposed
 
 
-def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def _effective_cache_root(pl_dir=None, cache_root=None):
+    if cache_root is not None:
+        return cache_root
+    if pl_dir is not None:
+        return Path(pl_dir) / '.cache'
+    return None
+
+
+def sync_library_index(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    res = music_index.sync_index(
+        source_folders,
+        excluded_folders=effective_excluded,
+        is_audio_fn=is_audio_file,
+        format_info_fn=format_info,
+        is_cover_fn=is_cover_image_file,
+        cover_priority_stems=COVER_PRIORITY_STEMS,
+        cover_keywords=COVER_KEYWORDS,
+        cache_root=croot,
+    )
+    res['folders'] = source_folders
+    res['stats'] = music_index.library_stats(cache_root=croot)
+    return res
+
+
+def _ensure_index_ready(source_folders, effective_excluded, pl_dir=None, cache_root=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    expected_sig = music_index._sources_signature(source_folders, effective_excluded)
+    stats = music_index.library_stats(cache_root=croot)
+    if not stats['exists'] or stats['signature'] != expected_sig:
+        music_index.sync_index(
+            source_folders,
+            excluded_folders=effective_excluded,
+            is_audio_fn=is_audio_file,
+            format_info_fn=format_info,
+            is_cover_fn=is_cover_image_file,
+            cover_priority_stems=COVER_PRIORITY_STEMS,
+            cover_keywords=COVER_KEYWORDS,
+            cache_root=croot,
+        )
+        stats = music_index.library_stats(cache_root=croot)
+    return stats
+
+
+def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom', offset=0, limit=300, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    res = music_index.query_tracks(
+        search=search, sort_mode=sort_mode, lossless_only=lossless_only,
+        offset=offset, limit=limit, cache_root=croot,
+    )
+    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    if lossless_only:
+        res['name'] = 'Lossless'
+    elif len(source_folders) > 1:
+        res['name'] = f'Bibliothèque ({len(source_folders)} dossiers)'
+    elif len(source_folders) == 1:
+        res['name'] = Path(source_folders[0]).name or 'Dossier musical'
+    else:
+        res['name'] = 'Bibliothèque (aucun dossier)'
+    res['editable'] = False
+    res['isSmart'] = lossless_only
+    res['favoritesPaths'] = favorites_paths(pl_dir=pl_dir)
+    return res
+
+
+def query_library_groups(playlist_id='__folder__', mode='albums', search='', offset=0, limit=160, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    res = music_index.query_groups(
+        mode=mode, search=search, lossless_only=lossless_only,
+        offset=offset, limit=limit, cache_root=croot,
+    )
+    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    return res
+
+
+def query_library_group_tracks(playlist_id='__folder__', mode='albums', group_key='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    res = music_index.query_group_tracks(
+        mode=mode, group_key=group_key, lossless_only=lossless_only, cache_root=croot,
+    )
+    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    return res
+
+
+def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None, fast=False):
     pdir = playlists_dir(pl_dir)
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     single_playlist, source_folders, effective_excluded, lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
         excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     folder = source_folders[0] if source_folders else ''
 
-    meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
+    meta_cache = music_metadata.MetadataCache(cache_root=croot)
     favs = favorites_paths(pl_dir=pl_dir)
+
+    expected_sig = music_index._sources_signature(source_folders, effective_excluded)
+    idx_stats = music_index.library_stats(cache_root=croot)
+    needs_index_sync = (not idx_stats['exists']) or (idx_stats['signature'] != expected_sig)
+    if needs_index_sync and not fast:
+        if source_folders:
+            music_index.sync_index(
+                source_folders,
+                excluded_folders=effective_excluded,
+                is_audio_fn=is_audio_file,
+                format_info_fn=format_info,
+                is_cover_fn=is_cover_image_file,
+                cover_priority_stems=COVER_PRIORITY_STEMS,
+                cover_keywords=COVER_KEYWORDS,
+                cache_root=croot,
+            )
+            idx_stats = music_index.library_stats(cache_root=croot)
+            needs_index_sync = False
+        else:
+            idx_stats = {'exists': True, 'totalCount': 0, 'totalDuration': 0.0, 'losslessCount': 0, 'losslessDuration': 0.0, 'albumCount': 0, 'folderCount': 0, 'signature': expected_sig}
+            needs_index_sync = False
 
     items = []
     if single_playlist:
@@ -1199,13 +1346,14 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
             'totalDuration': _estimate_entries_duration(entries, meta_cache),
         })
 
-    folder_files = scan_audio_folders(source_folders, excluded_dirs=effective_excluded)
     if len(source_folders) > 1:
         folder_label = f'Bibliothèque ({len(source_folders)} dossiers)'
     elif len(source_folders) == 1:
         folder_label = Path(source_folders[0]).name or 'Dossier musical'
     else:
         folder_label = 'Bibliothèque (aucun dossier)'
+    folder_count = idx_stats['totalCount'] if source_folders else 0
+    folder_dur = idx_stats['totalDuration'] if source_folders else 0.0
     items.append({
         'id': '__folder__',
         'name': folder_label,
@@ -1216,8 +1364,9 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
         'editable': False,
         'isFavorites': False,
         'isSmart': False,
-        'count': len(folder_files),
-        'totalDuration': _estimate_entries_duration(folder_files, meta_cache),
+        'indexed': True,
+        'count': folder_count,
+        'totalDuration': folder_dur,
     })
 
     # Managed .m3u8 playlists (created/imported in EdgeDeck; Favoris pinned first)
@@ -1246,7 +1395,8 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
     recent_paths = _smart_recent_paths(pl_dir=pl_dir)
     most_played_entries = _smart_most_played_entries(pl_dir=pl_dir)
     most_played_paths = [p for (p, _c) in most_played_entries]
-    lossless_paths = _smart_lossless_paths(folder_files, meta_cache=meta_cache)
+    lossless_count = idx_stats['losslessCount'] if source_folders else 0
+    lossless_dur = idx_stats['losslessDuration'] if source_folders else 0.0
     items.extend([
         {
             'id': SMART_RECENT_ID,
@@ -1284,32 +1434,34 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
             'editable': False,
             'isFavorites': False,
             'isSmart': True,
-            'count': len(lossless_paths),
-            'totalDuration': _estimate_entries_duration(lossless_paths, meta_cache),
+            'indexed': True,
+            'count': lossless_count,
+            'totalDuration': lossless_dur,
         },
     ])
 
-    # Standard playlists discovered in the configured music folders
+    # Standard playlists discovered in the configured music folders (skip when --fast on unindexed giant trees)
     seen_paths = {it['path'] for it in items if it.get('path')}
-    for src_dir in source_folders:
-        for pl_file in scan_folder_playlists(src_dir, excluded_dirs=effective_excluded):
-            abs_pl = os.path.abspath(pl_file)
-            if abs_pl in seen_paths:
-                continue
-            seen_paths.add(abs_pl)
-            parsed = parse_playlist_file(abs_pl)
-            items.append({
-                'id': 'file:' + abs_pl,
-                'name': Path(abs_pl).stem,
-                'kind': 'file',
-                'path': abs_pl,
-                'format': Path(abs_pl).suffix.lstrip('.').upper(),
-                'editable': False,
-                'isFavorites': False,
-                'isSmart': False,
-                'count': len(parsed),
-                'totalDuration': _estimate_entries_duration(parsed, meta_cache),
-            })
+    if not (fast and needs_index_sync):
+        for src_dir in source_folders:
+            for pl_file in scan_folder_playlists(src_dir, excluded_dirs=effective_excluded):
+                abs_pl = os.path.abspath(pl_file)
+                if abs_pl in seen_paths:
+                    continue
+                seen_paths.add(abs_pl)
+                parsed = parse_playlist_file(abs_pl)
+                items.append({
+                    'id': 'file:' + abs_pl,
+                    'name': Path(abs_pl).stem,
+                    'kind': 'file',
+                    'path': abs_pl,
+                    'format': Path(abs_pl).suffix.lstrip('.').upper(),
+                    'editable': False,
+                    'isFavorites': False,
+                    'isSmart': False,
+                    'count': len(parsed),
+                    'totalDuration': _estimate_entries_duration(parsed, meta_cache),
+                })
 
     session_res = load_session_state(pl_dir=pl_dir, hydrate_queue=True, meta_cache=meta_cache)
     meta_cache.save()
@@ -1323,6 +1475,8 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
         'ffmpeg': bool(shutil.which('ffmpeg')),
         'favoritesPaths': favs,
         'libraryConfig': lib_cfg,
+        'indexStats': idx_stats,
+        'needsIndexSync': needs_index_sync,
         'session': session_res['state'],
         'playlists': items,
     }
@@ -2219,10 +2373,14 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
 
 
 def _extract_sources_option(args):
-    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None}
+    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None, 'fast': False}
     cleaned = []
     i = 0
     while i < len(args):
+        if args[i] == '--fast':
+            sources['fast'] = True
+            i += 1
+            continue
         if args[i] == '--sources' and i + 1 < len(args):
             try:
                 raw = json.loads(args[i + 1] or '{}')
@@ -2261,7 +2419,46 @@ def main(argv=None):
 
     if cmd == 'list':
         folder = rest[0] if rest else ''
-        res = list_playlists(folder, **src_kw)
+        res = list_playlists(folder, fast=src_opts['fast'], **src_kw)
+    elif cmd == 'scan-index':
+        folder = rest[0] if rest else ''
+        res = sync_library_index(folder, **src_kw)
+    elif cmd == 'query-tracks':
+        pl_id = rest[0] if len(rest) > 0 else '__folder__'
+        try:
+            off = int(rest[1]) if len(rest) > 1 else 0
+            lim = int(rest[2]) if len(rest) > 2 else 300
+        except ValueError:
+            off, lim = 0, 300
+        sort_mode = rest[3] if len(rest) > 3 else 'custom'
+        search = rest[4] if len(rest) > 4 else ''
+        folder = rest[5] if len(rest) > 5 else ''
+        res = query_library_tracks(
+            playlist_id=pl_id, search=search, sort_mode=sort_mode,
+            offset=off, limit=lim, folder_path=folder, **src_kw,
+        )
+    elif cmd == 'query-groups':
+        pl_id = rest[0] if len(rest) > 0 else '__folder__'
+        mode = rest[1] if len(rest) > 1 else 'albums'
+        try:
+            off = int(rest[2]) if len(rest) > 2 else 0
+            lim = int(rest[3]) if len(rest) > 3 else 160
+        except ValueError:
+            off, lim = 0, 160
+        search = rest[4] if len(rest) > 4 else ''
+        folder = rest[5] if len(rest) > 5 else ''
+        res = query_library_groups(
+            playlist_id=pl_id, mode=mode, search=search,
+            offset=off, limit=lim, folder_path=folder, **src_kw,
+        )
+    elif cmd == 'query-group-tracks':
+        pl_id = rest[0] if len(rest) > 0 else '__folder__'
+        mode = rest[1] if len(rest) > 1 else 'albums'
+        gkey = rest[2] if len(rest) > 2 else ''
+        folder = rest[3] if len(rest) > 3 else ''
+        res = query_library_group_tracks(
+            playlist_id=pl_id, mode=mode, group_key=gkey, folder_path=folder, **src_kw,
+        )
     elif cmd == 'get-config':
         cfg = load_library_config()
         res = {'ok': True, 'config': cfg}
