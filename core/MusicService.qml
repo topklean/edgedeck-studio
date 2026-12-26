@@ -1,0 +1,1138 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../widgets/MusicPlayer.js" as MusicLogic
+
+// Single shared music player service per EdgeDeck profile.
+// Guarantees one audio engine, one PipeWire stream, synchronized playback & playlists
+// across all MusicPlayerWidget instances, and full session resume on startup.
+Item {
+    id: svc
+    visible: false
+
+    property var audioRouting: null
+    property bool enabled: false
+    property string activeWidgetId: ""
+    property string fallbackFolderPath: ""
+    property string defaultMusicDir: ""
+    property bool resumeSession: true
+    property bool continueOffPage: true
+    property bool anyWidgetActivePage: false
+    property string externalActivePlaylist: ""
+    property int libraryRevision: 0
+
+    signal libraryChanged()
+    signal waveformFrameTick()
+    signal trackFocusRequested()
+
+    readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
+    readonly property string effectiveFolder: fallbackFolderPath.length > 0 ? fallbackFolderPath : defaultMusicDir
+
+    // Shared library & navigation state
+    property var playlists: []
+    property string currentPlaylistId: ""
+    property string currentPlaylistName: ""
+    property bool currentPlaylistEditable: false
+    property bool currentPlaylistIsSmart: false
+    property real currentPlaylistDuration: 0
+    property var tracks: []
+    property var libraryTracks: []
+    property var favoritesMap: ({})
+    property string viewMode: "tracks"
+    property string selectedGroupKey: ""
+    property string sortMode: "custom"
+
+    // Shared playback & queue state
+    property var playQueue: []
+    property var activeQueuedTrack: null
+    property int currentIndex: -1
+    property bool shuffle: false
+    property string repeatMode: "all"
+    property var shuffleOrder: []
+    property real volumeLevel: 0.75
+    property bool muted: false
+    property string statusMessage: ""
+    property string feedbackMessage: ""
+    property bool libraryLoaded: false
+    property int consecutiveErrors: 0
+
+    // Shared waveform state
+    property var waveformBars: MusicLogic.demoWaveform(96)
+    property string waveformForPath: ""
+    property bool waveformLoading: false
+    property real livePhase: 0
+    property string _queuedWavePath: ""
+
+    // Session resume internal state
+    property bool _sessionRestored: false
+    property string _pendingResumeTrackPath: ""
+    property real _pendingResumePositionMs: 0
+    property real _restoredPreviewPosMs: 0
+    property int _ignoreNextLibraryRevision: 0
+    property string lastTargetPlaylistId: ""
+
+    readonly property var managedPlaylists: {
+        if (!Array.isArray(playlists)) return []
+        return playlists.filter(p => p && p.kind === "managed")
+    }
+    readonly property var currentTrack: {
+        if (activeQueuedTrack && activeQueuedTrack.path) return activeQueuedTrack
+        if (currentIndex >= 0 && currentIndex < tracks.length) return tracks[currentIndex]
+        return null
+    }
+    readonly property var engine: engineLoader.item
+    readonly property bool isPlaying: !!engine && engine.playing
+    readonly property real durationMs: {
+        if (engine && engine.duration > 0) return engine.duration
+        if (currentTrack && currentTrack.duration > 0) return currentTrack.duration * 1000
+        return 0
+    }
+    readonly property real positionMs: {
+        if (engine && engine.position > 0) return engine.position
+        return _restoredPreviewPosMs > 0 ? _restoredPreviewPosMs : 0
+    }
+    readonly property real progressRatio: durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0
+    readonly property string displayTitle: {
+        if (engine && engine.metaTitle) return engine.metaTitle
+        if (currentTrack && currentTrack.title) return currentTrack.title
+        return tracks.length > 0 ? "Sélectionne une piste" : "Aucune piste chargée"
+    }
+    readonly property string displayArtist: {
+        const a = (engine && engine.metaArtist) || (currentTrack ? currentTrack.artist : "")
+        const al = (engine && engine.metaAlbum) || (currentTrack ? currentTrack.album : "")
+        if (a && al) return a + " · " + al
+        if (a) return a
+        if (al) return al
+        return currentPlaylistName || effectiveFolder || "Dossier musical"
+    }
+    readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
+    readonly property string currentCoverUrl: (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
+    readonly property real liveLevel: MusicLogic.liveEnvelopeAt(waveformBars, progressRatio, muted ? 0 : volumeLevel, isPlaying, livePhase)
+    readonly property var upNextInfo: MusicLogic.peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, playQueue)
+    readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
+    readonly property bool currentTrackIsFavorite: MusicLogic.isFavoriteTrack(favoritesMap, currentTrack)
+
+    onEnabledChanged: {
+        if (enabled && !libraryLoaded) refreshLibrary()
+        if (!enabled && engine && engine.playing) engine.pause()
+    }
+    onAnyWidgetActivePageChanged: {
+        if (!anyWidgetActivePage && !continueOffPage && engine && engine.playing)
+            engine.pause()
+    }
+    property string _lastExternalPlaylist: ""
+    onExternalActivePlaylistChanged: {
+        if (!enabled || !_sessionRestored || !libraryLoaded) {
+            _lastExternalPlaylist = externalActivePlaylist
+            return
+        }
+        if (externalActivePlaylist && externalActivePlaylist !== _lastExternalPlaylist && externalActivePlaylist !== currentPlaylistId) {
+            _lastExternalPlaylist = externalActivePlaylist
+            selectPlaylist(externalActivePlaylist)
+        }
+    }
+    onLibraryRevisionChanged: {
+        if (!enabled || !libraryLoaded) return
+        if (_ignoreNextLibraryRevision > 0) {
+            _ignoreNextLibraryRevision--
+            return
+        }
+        refreshLibrary()
+    }
+
+    function notifySharedLibraryChanged() {
+        _ignoreNextLibraryRevision++
+        libraryChanged()
+    }
+
+    function showFeedback(msg) {
+        if (!msg) return
+        feedbackMessage = msg
+        feedbackClearTimer.restart()
+    }
+
+    Timer {
+        id: feedbackClearTimer
+        interval: 2800
+        repeat: false
+        onTriggered: svc.feedbackMessage = ""
+    }
+
+    // Isolated single QtMultimedia playback engine (shared across all widget instances)
+    Loader {
+        id: engineLoader
+        active: svc.enabled && !!svc.audioRouting
+        onActiveChanged: syncEngine()
+        Component.onCompleted: syncEngine()
+        function syncEngine() {
+            if (active) {
+                if (status === Loader.Ready && item) return
+                setSource(Qt.resolvedUrl("../widgets/MusicPlayerEngine.qml"), {
+                    audioRouting: svc.audioRouting,
+                    widgetId: svc.activeWidgetId,
+                    volume: svc.volumeLevel,
+                    userMuted: svc.muted
+                })
+            } else {
+                source = ""
+            }
+        }
+        onLoaded: {
+            item.audioRouting = Qt.binding(() => svc.audioRouting)
+            item.widgetId = Qt.binding(() => svc.activeWidgetId)
+            item.volume = svc.volumeLevel
+            item.userMuted = svc.muted
+            if (svc.currentTrack && svc.currentTrack.url && !item.sourceUrl) {
+                item.loadAtPosition(svc.currentTrack.url, svc._restoredPreviewPosMs, false)
+            }
+        }
+        onStatusChanged: {
+            if (status === Loader.Error) {
+                console.warn("[EdgeDeck music] failed to load MusicPlayerEngine.qml")
+                svc.statusMessage = "Moteur QtMultimedia indisponible."
+            }
+        }
+    }
+
+    Connections {
+        target: svc.engine
+        function onTrackEnded() {
+            svc.consecutiveErrors = 0
+            svc.playNext(true)
+        }
+        function onErrorOccurred(msg) {
+            svc.statusMessage = msg
+            svc.consecutiveErrors++
+            if (svc.tracks.length > 1 && svc.consecutiveErrors < Math.min(5, svc.tracks.length)) {
+                svc.statusMessage = "Piste illisible, passage à la suivante…"
+                skipBrokenTimer.restart()
+            }
+        }
+        function onPositionChanged() { svc.waveformFrameTick() }
+        function onPlayingChanged() {
+            if (svc.isPlaying) {
+                svc.consecutiveErrors = 0
+                svc.statusMessage = ""
+                svc._restoredPreviewPosMs = 0
+            } else {
+                svc.scheduleSaveSession(true)
+            }
+            svc.waveformFrameTick()
+        }
+        function onVolumeChanged() {
+            if (svc.engine && Math.abs(svc.engine.volume - svc.volumeLevel) > 0.005)
+                svc.volumeLevel = svc.engine.volume
+        }
+    }
+
+    Timer {
+        id: skipBrokenTimer
+        interval: 250
+        repeat: false
+        onTriggered: svc.playNext(false)
+    }
+
+    Timer {
+        id: liveTimer
+        interval: 60
+        repeat: true
+        running: svc.enabled && svc.isPlaying
+        onTriggered: {
+            svc.livePhase += 0.28
+            svc.waveformFrameTick()
+        }
+    }
+
+    // Backend process: list playlists + profile libraryConfig + session state
+    Process {
+        id: listProc
+        property string buffer: ""
+        property bool handled: false
+        property bool pendingRefresh: false
+        stdout: SplitParser {
+            onRead: line => {
+                listProc.buffer += line + "\n"
+                listProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            if (data.ok && Array.isArray(data.playlists)) {
+                svc.playlists = data.playlists
+                if (Array.isArray(data.favoritesPaths))
+                    svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+                let sessionPlId = ""
+                if (!svc._sessionRestored && svc.resumeSession && data.session && typeof data.session === "object") {
+                    svc._sessionRestored = true
+                    const st = MusicLogic.normalizeSessionState(data.session)
+                    if (st.playlistId) sessionPlId = st.playlistId
+                    if (st.trackPath) {
+                        svc._pendingResumeTrackPath = st.trackPath
+                        svc._pendingResumePositionMs = st.positionMs
+                    }
+                    svc.viewMode = st.viewMode || "tracks"
+                    svc.selectedGroupKey = st.selectedGroupKey || ""
+                    svc.sortMode = st.sortMode || "custom"
+                    if (Array.isArray(st.queueTracks) && st.queueTracks.length > 0)
+                        svc.playQueue = st.queueTracks
+                    svc.shuffle = st.shuffle
+                    svc.repeatMode = st.repeatMode
+                    svc.muted = st.muted
+                    svc.volumeLevel = Math.max(0, Math.min(1, st.volume / 100.0))
+                    if (svc.engine) {
+                        svc.engine.volume = svc.volumeLevel
+                        svc.engine.userMuted = svc.muted
+                    }
+                } else {
+                    svc._sessionRestored = true
+                }
+                const preferred = svc.currentPlaylistId || sessionPlId
+                const found = data.playlists.find(p => p.id === preferred)
+                const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
+                svc.loadPlaylistById(chosen, false)
+            } else {
+                svc.statusMessage = "Impossible de lire la bibliothèque."
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (!listProc.handled) {
+                try {
+                    const data = JSON.parse(listProc.buffer.trim() || "{}")
+                    listProc.handled = true
+                    listProc.applyResult(data)
+                } catch (e) {
+                    svc.statusMessage = "Erreur bibliothèque audio."
+                }
+            }
+            if (listProc.pendingRefresh) {
+                listProc.pendingRefresh = false
+                svc.refreshLibrary()
+            }
+        })
+    }
+
+    // Backend process: load playlist tracks
+    Process {
+        id: loadProc
+        property string buffer: ""
+        property bool handled: false
+        property bool autoPlayFirst: false
+        stdout: SplitParser {
+            onRead: line => {
+                loadProc.buffer += line + "\n"
+                loadProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            if (data.ok && Array.isArray(data.tracks)) {
+                const prevPath = svc.currentTrack ? svc.currentTrack.path : ""
+                svc.currentPlaylistId = data.playlistId || svc.currentPlaylistId
+                svc.currentPlaylistName = data.name || ""
+                svc.currentPlaylistEditable = !!data.editable
+                svc.currentPlaylistIsSmart = !!data.isSmart || MusicLogic.isSmartPlaylistId(svc.currentPlaylistId)
+                svc.currentPlaylistDuration = Number(data.totalDuration) || 0
+                if (Array.isArray(data.favoritesPaths))
+                    svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+                if (data.editable && svc.currentPlaylistId) svc.lastTargetPlaylistId = svc.currentPlaylistId
+                if (svc.currentPlaylistId === "__folder__") svc.libraryTracks = data.tracks
+                svc.tracks = data.tracks
+                svc.statusMessage = ""
+
+                // Session resume: position on last played track + album/folder group + timestamp (paused)
+                if (svc._pendingResumeTrackPath.length > 0) {
+                    const resumePath = svc._pendingResumeTrackPath
+                    const resumePos = svc._pendingResumePositionMs
+                    svc._pendingResumeTrackPath = ""
+                    svc._pendingResumePositionMs = 0
+                    const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
+                    if (resumedIdx >= 0) {
+                        svc.currentIndex = resumedIdx
+                        svc.activeQueuedTrack = null
+                        svc._restoredPreviewPosMs = resumePos
+                        const tr = data.tracks[resumedIdx]
+                        // Reconcile restored album/folder key if track exists in current view
+                        if (svc.viewMode !== "tracks" && !svc.selectedGroupKey) {
+                            svc.selectedGroupKey = MusicLogic.findGroupKeyForTrack(data.tracks, tr, svc.viewMode)
+                        }
+                        svc.requestWaveformFor(tr)
+                        if (svc.engine && tr && tr.url)
+                            svc.engine.loadAtPosition(tr.url, resumePos, false)
+                        if (svc.shuffle) svc.rebuildShuffle()
+                        svc.waveformFrameTick()
+                        svc.trackFocusRequested()
+                        return
+                    }
+                }
+
+                const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
+                if (kept >= 0) {
+                    svc.currentIndex = kept
+                    svc.trackFocusRequested()
+                } else if (data.tracks.length > 0) {
+                    svc.currentIndex = 0
+                    if (loadProc.autoPlayFirst) svc.playIndex(0, true)
+                    else svc.requestWaveformFor(data.tracks[0])
+                } else {
+                    svc.currentIndex = -1
+                }
+                if (svc.shuffle) svc.rebuildShuffle()
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (loadProc.handled) return
+            try {
+                const data = JSON.parse(loadProc.buffer.trim() || "{}")
+                loadProc.handled = true
+                loadProc.applyResult(data)
+            } catch (e) {
+                svc.statusMessage = "Erreur chargement playlist."
+            }
+        })
+    }
+
+    // Backend process: waveform extraction
+    Process {
+        id: waveProc
+        property string buffer: ""
+        property string pendingPath: ""
+        stdout: SplitParser { onRead: line => waveProc.buffer += line + "\n" }
+        onRunningChanged: if (running) buffer = ""
+        onExited: (code) => {
+            svc.waveformLoading = false
+            try {
+                const data = JSON.parse(waveProc.buffer.trim() || "{}")
+                if (data.ok && Array.isArray(data.bars) && data.bars.length > 0) {
+                    svc.waveformBars = data.bars
+                    svc.waveformForPath = data.path || waveProc.pendingPath
+                    svc.waveformFrameTick()
+                }
+            } catch (e) {}
+            if (svc._queuedWavePath && svc._queuedWavePath !== svc.waveformForPath) {
+                const next = svc._queuedWavePath
+                svc._queuedWavePath = ""
+                svc.startWaveformExtraction(next)
+            }
+        }
+    }
+
+    // Backend process: load folder tracks for built-in track picker
+    Process {
+        id: folderBrowseProc
+        property string buffer: ""
+        stdout: SplitParser { onRead: line => folderBrowseProc.buffer += line + "\n" }
+        onRunningChanged: if (running) buffer = ""
+        onExited: (code) => {
+            try {
+                const data = JSON.parse(folderBrowseProc.buffer.trim() || "{}")
+                if (data.ok && Array.isArray(data.tracks))
+                    svc.libraryTracks = data.tracks
+            } catch (e) {}
+        }
+    }
+
+    // Backend process: playlist & library config mutations
+    Process {
+        id: mutateProc
+        property string buffer: ""
+        property bool handled: false
+        property string actionKind: ""
+        stdout: SplitParser {
+            onRead: line => {
+                mutateProc.buffer += line + "\n"
+                mutateProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    svc.handleMutationResult(mutateProc.actionKind, data)
+                }
+            } catch (e) {}
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (mutateProc.handled) return
+            try {
+                const data = JSON.parse(mutateProc.buffer.trim() || "{}")
+                mutateProc.handled = true
+                svc.handleMutationResult(mutateProc.actionKind, data)
+            } catch (e) {
+                if (mutateProc.actionKind === "delete" || mutateProc.actionKind === "toggle-favorite")
+                    svc.refreshLibrary()
+            }
+        })
+    }
+
+    // Backend process: batch add-tracks over stdin JSON
+    Process {
+        id: batchAddProc
+        stdinEnabled: true
+        property string buffer: ""
+        property bool handled: false
+        property string payloadLine: ""
+        stdout: SplitParser {
+            onRead: line => {
+                batchAddProc.buffer += line + "\n"
+                batchAddProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: {
+            if (running) {
+                buffer = ""
+                handled = false
+                if (payloadLine.length > 0) write(payloadLine)
+            }
+        }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    svc.handleMutationResult("add", data)
+                }
+            } catch (e) {}
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (batchAddProc.handled) return
+            try {
+                const data = JSON.parse(batchAddProc.buffer.trim() || "{}")
+                batchAddProc.handled = true
+                svc.handleMutationResult("add", data)
+            } catch (e) {}
+        })
+    }
+
+    // Backend process: play history recorder
+    Process {
+        id: playRecordProc
+        property string pendingPath: ""
+        onExited: {
+            if (playRecordProc.pendingPath.length > 0) {
+                const next = playRecordProc.pendingPath
+                playRecordProc.pendingPath = ""
+                playRecordProc.command = ["python3", svc.backendScript, "record-play", next]
+                playRecordProc.running = true
+            }
+        }
+    }
+
+    // Backend process: throttled session state persistence per profile
+    Process {
+        id: sessionSaveProc
+        stdinEnabled: true
+        property string payloadLine: ""
+        property bool dirty: false
+        onRunningChanged: {
+            if (running && payloadLine.length > 0) write(payloadLine)
+        }
+        onExited: {
+            if (sessionSaveProc.dirty) {
+                sessionSaveProc.dirty = false
+                svc.flushSessionState()
+            }
+        }
+    }
+
+    // Backend process: OS dialogs (import / add-files / export)
+    Process {
+        id: pickerProc
+        property string buffer: ""
+        property string mode: ""
+        property string exportPlaylistId: ""
+        property string exportFormat: "m3u8"
+        stdout: SplitParser { onRead: line => pickerProc.buffer += line + "\n" }
+        onRunningChanged: if (running) buffer = ""
+        onExited: (code) => {
+            try {
+                const data = JSON.parse(pickerProc.buffer.trim() || "{}")
+                if (!data.ok) {
+                    if (data.message) svc.statusMessage = data.message
+                    return
+                }
+                if (pickerProc.mode === "import-playlist" && data.path) {
+                    svc.runMutation("import", ["import", data.path])
+                } else if (pickerProc.mode === "add-files" && Array.isArray(data.paths) && data.paths.length > 0 && svc.currentPlaylistEditable) {
+                    svc.addTracksToPlaylist(svc.currentPlaylistId, data.paths)
+                } else if (pickerProc.mode === "export-playlist" && data.path && pickerProc.exportPlaylistId) {
+                    svc.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, svc.effectiveFolder])
+                }
+            } catch (e) {}
+        }
+    }
+
+    Timer {
+        id: sessionSaveTimer
+        interval: 4000
+        repeat: true
+        running: svc.enabled && svc.resumeSession && svc.isPlaying
+        onTriggered: svc.flushSessionState()
+    }
+
+    Timer {
+        id: sessionDebounceTimer
+        interval: 500
+        repeat: false
+        onTriggered: svc.flushSessionState()
+    }
+
+    function scheduleSaveSession(immediate) {
+        if (!enabled || !resumeSession || !_sessionRestored) return
+        if (immediate) {
+            sessionDebounceTimer.stop()
+            flushSessionState()
+        } else {
+            sessionDebounceTimer.restart()
+        }
+    }
+
+    function flushSessionState() {
+        if (!resumeSession || !_sessionRestored) return
+        const payload = {
+            playlistId: currentPlaylistId || "",
+            trackPath: (currentTrack && currentTrack.path) ? currentTrack.path : "",
+            positionMs: Math.max(0, Math.round(positionMs || 0)),
+            viewMode: viewMode || "tracks",
+            selectedGroupKey: selectedGroupKey || "",
+            sortMode: sortMode || "custom",
+            volume: Math.round(volumeLevel * 100),
+            muted: !!muted,
+            shuffle: !!shuffle,
+            repeatMode: repeatMode || "all",
+            queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean)
+        }
+        if (sessionSaveProc.running) {
+            sessionSaveProc.dirty = true
+            return
+        }
+        sessionSaveProc.payloadLine = JSON.stringify(payload) + "\n"
+        sessionSaveProc.command = ["python3", backendScript, "save-state", "--stdin"]
+        sessionSaveProc.running = true
+    }
+
+    function reloadForProfile() {
+        if (engine) engine.stop()
+        skipBrokenTimer.stop()
+        sessionDebounceTimer.stop()
+        _sessionRestored = false
+        _pendingResumeTrackPath = ""
+        _pendingResumePositionMs = 0
+        _restoredPreviewPosMs = 0
+        currentPlaylistId = ""
+        currentPlaylistName = ""
+        currentPlaylistEditable = false
+        currentPlaylistIsSmart = false
+        currentPlaylistDuration = 0
+        playlists = []
+        tracks = []
+        libraryTracks = []
+        favoritesMap = ({})
+        playQueue = []
+        activeQueuedTrack = null
+        currentIndex = -1
+        viewMode = "tracks"
+        selectedGroupKey = ""
+        sortMode = "custom"
+        waveformForPath = ""
+        waveformBars = MusicLogic.demoWaveform(96)
+        statusMessage = ""
+        feedbackMessage = ""
+        libraryLoaded = false
+        if (enabled) refreshLibrary()
+    }
+
+    // --- Library & playlist commands ---
+    function refreshLibrary() {
+        if (!enabled) return
+        libraryLoaded = true
+        if (listProc.running) { listProc.pendingRefresh = true; return }
+        listProc.command = ["python3", backendScript, "list", effectiveFolder]
+        listProc.running = true
+    }
+
+    function ensureLibraryTracksLoaded() {
+        if (libraryTracks.length === 0 && !folderBrowseProc.running) {
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
+            folderBrowseProc.running = true
+        }
+    }
+
+    function loadPlaylistById(plId, autoPlay) {
+        if (!plId) return
+        if (loadProc.running) loadProc.running = false
+        loadProc.autoPlayFirst = !!autoPlay
+        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder]
+        loadProc.running = true
+    }
+
+    function selectPlaylist(plId) {
+        if (!plId) return
+        selectedGroupKey = ""
+        loadPlaylistById(plId, false)
+        scheduleSaveSession(false)
+    }
+
+    function runMutation(kind, args) {
+        if (mutateProc.running) return
+        mutateProc.actionKind = kind
+        mutateProc.command = ["python3", backendScript].concat(args)
+        mutateProc.running = true
+    }
+
+    function runBatchAdd(playlistId, paths) {
+        if (batchAddProc.running) return
+        batchAddProc.payloadLine = JSON.stringify({ paths: paths }) + "\n"
+        batchAddProc.command = ["python3", backendScript, "add-tracks", playlistId, "--stdin"]
+        batchAddProc.running = true
+    }
+
+    function handleMutationResult(kind, data) {
+        if (data.ok) {
+            if (kind === "create" || kind === "import" || kind === "duplicate") {
+                if (data.playlistId) {
+                    currentPlaylistId = data.playlistId
+                    lastTargetPlaylistId = data.playlistId
+                    selectedGroupKey = ""
+                }
+                if (kind === "duplicate" && data.name)
+                    showFeedback("Dupliquée : « " + data.name + " »")
+                refreshLibrary()
+                notifySharedLibraryChanged()
+                scheduleSaveSession(false)
+            } else if (kind === "rename") {
+                if (data.playlistId && data.oldPlaylistId === currentPlaylistId) {
+                    currentPlaylistId = data.playlistId
+                    currentPlaylistName = data.name || currentPlaylistName
+                }
+                if (data.name) showFeedback("Renommée : « " + data.name + " »")
+                refreshLibrary()
+                notifySharedLibraryChanged()
+                scheduleSaveSession(false)
+            } else if (kind === "export") {
+                const ext = (data.path && data.path.lastIndexOf(".") >= 0) ? data.path.slice(data.path.lastIndexOf(".")).toLowerCase() : ""
+                showFeedback("Exportée (" + (ext || ".m3u8") + ") · " + (data.count || 0) + " pistes")
+            } else if (kind === "toggle-favorite") {
+                if (Array.isArray(data.favoritesPaths))
+                    favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+                showFeedback(data.favorited ? "Ajoutée aux Favoris" : "Retirée des Favoris")
+                if (currentPlaylistId === data.playlistId)
+                    loadPlaylistById(currentPlaylistId, false)
+                refreshLibrary()
+                notifySharedLibraryChanged()
+            } else if (kind === "exclude-folder") {
+                showFeedback("Dossier masqué (réversible dans Studio)")
+                refreshLibrary()
+                notifySharedLibraryChanged()
+            } else if (kind === "delete") {
+                refreshLibrary()
+                notifySharedLibraryChanged()
+            } else if (kind === "reorder") {
+                notifySharedLibraryChanged()
+            } else if (kind === "add") {
+                const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates)
+                if (msg) showFeedback(msg)
+                if (data.playlistId === currentPlaylistId && (data.added || 0) > 0)
+                    loadPlaylistById(currentPlaylistId, false)
+                if ((data.added || 0) > 0) {
+                    refreshLibrary()
+                    notifySharedLibraryChanged()
+                }
+            } else {
+                loadPlaylistById(currentPlaylistId, false)
+                refreshLibrary()
+                notifySharedLibraryChanged()
+            }
+        } else if (data.error) {
+            if (data.error === "already-exists")
+                showFeedback("Une playlist porte déjà ce nom.")
+            else
+                statusMessage = "Opération playlist : " + data.error
+            if (kind === "delete" || kind === "toggle-favorite") refreshLibrary()
+        }
+    }
+
+    function createPlaylist(name) {
+        const trimmed = (name || "").trim()
+        if (!trimmed) return
+        runMutation("create", ["create", trimmed])
+    }
+
+    function commitRenamePlaylist(playlistId, newName) {
+        const trimmed = (newName || "").trim()
+        if (!playlistId || !trimmed) return
+        runMutation("rename", ["rename", playlistId, trimmed])
+    }
+
+    function duplicatePlaylist(playlistId) {
+        if (!playlistId) return
+        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder])
+    }
+
+    function deleteManagedPlaylist(playlistId) {
+        if (!playlistId) return
+        playlists = (playlists || []).filter(p => p && p.id !== playlistId)
+        if (currentPlaylistId === playlistId) {
+            currentPlaylistId = "__folder__"
+            selectedGroupKey = ""
+        }
+        runMutation("delete", ["delete", playlistId])
+    }
+
+    function addTracksToPlaylist(playlistId, paths) {
+        if (!playlistId || !Array.isArray(paths) || paths.length === 0) return
+        const clean = paths.filter(p => typeof p === "string" && p.length > 0)
+        if (clean.length === 0) return
+        lastTargetPlaylistId = playlistId
+        if (clean.length <= 12) runMutation("add", ["add-tracks", playlistId].concat(clean))
+        else runBatchAdd(playlistId, clean)
+    }
+
+    function removeTrackFromCurrent(origIdx) {
+        if (!currentPlaylistEditable || origIdx < 0) return
+        runMutation("remove", ["remove-track", currentPlaylistId, String(origIdx)])
+    }
+
+    function commitTrackReorder(fromIdx, toIdx) {
+        if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return
+        const res = MusicLogic.reorderTracks(tracks, fromIdx, toIdx, currentIndex)
+        if (!res.changed) return
+        tracks = res.tracks
+        currentIndex = res.currentIndex
+        if (currentPlaylistId === "__folder__") libraryTracks = res.tracks
+        if (shuffle) rebuildShuffle()
+        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder])
+    }
+
+    function toggleFavoriteTrack(trackPath) {
+        if (!trackPath) return
+        const nextMap = Object.assign({}, favoritesMap)
+        if (nextMap[trackPath]) delete nextMap[trackPath]
+        else nextMap[trackPath] = true
+        favoritesMap = nextMap
+        runMutation("toggle-favorite", ["toggle-favorite", trackPath])
+    }
+
+    function excludeFolder(dirPath) {
+        if (!dirPath) return
+        selectedGroupKey = ""
+        runMutation("exclude-folder", ["exclude-folder", dirPath, effectiveFolder])
+    }
+
+    function openImportPlaylistPicker() {
+        if (pickerProc.running) return
+        pickerProc.mode = "import-playlist"
+        pickerProc.command = ["python3", backendScript, "pick-playlist", effectiveFolder]
+        pickerProc.running = true
+    }
+
+    function openAddFilesPicker() {
+        if (pickerProc.running || !currentPlaylistEditable) return
+        pickerProc.mode = "add-files"
+        pickerProc.command = ["python3", backendScript, "pick-files", effectiveFolder]
+        pickerProc.running = true
+    }
+
+    function openExportPlaylistPicker(playlistId, playlistName, fmt) {
+        if (!playlistId || pickerProc.running) return
+        pickerProc.mode = "export-playlist"
+        pickerProc.exportPlaylistId = playlistId
+        pickerProc.exportFormat = fmt || "m3u8"
+        pickerProc.command = ["python3", backendScript, "pick-export", playlistName || "playlist", fmt || "m3u8", effectiveFolder]
+        pickerProc.running = true
+    }
+
+    // --- View / Sort / Group navigation (shared & persisted in session) ---
+    function setSortMode(mode) {
+        const next = MusicLogic.normalizeSortMode(mode) || "custom"
+        if (sortMode === next) return
+        sortMode = next
+        scheduleSaveSession(false)
+    }
+
+    function cycleSortMode() {
+        setSortMode(MusicLogic.cycleSortMode(sortMode))
+    }
+
+    function setViewMode(mode) {
+        const next = MusicLogic.normalizeViewMode(mode) || "tracks"
+        viewMode = next
+        selectedGroupKey = ""
+        scheduleSaveSession(false)
+    }
+
+    function cycleViewMode() {
+        setViewMode(MusicLogic.cycleViewMode(viewMode))
+    }
+
+    function selectGroup(groupKey) {
+        selectedGroupKey = groupKey || ""
+        scheduleSaveSession(false)
+    }
+
+    function jumpToTrackGroup(track, mode) {
+        if (!track || !track.path) return
+        const targetMode = mode === "folders" ? "folders" : "albums"
+        const key = MusicLogic.findGroupKeyForTrack(tracks, track, targetMode)
+        viewMode = targetMode
+        selectedGroupKey = key
+        scheduleSaveSession(false)
+    }
+
+    // --- Queue ("À suivre") ---
+    function enqueueTrackNext(track) {
+        if (!track || !track.path) return
+        playQueue = MusicLogic.enqueueNext(playQueue, track)
+        showFeedback("Jouera juste après : " + (track.title || track.fileName || "piste"))
+        scheduleSaveSession(false)
+    }
+
+    function enqueueTrackLast(track) {
+        if (!track || !track.path) return
+        const res = MusicLogic.enqueueLast(playQueue, track)
+        playQueue = res.queue
+        showFeedback(res.added ? ("Ajoutée à la file (" + playQueue.length + ")") : "Déjà dans la file « À suivre »")
+        scheduleSaveSession(false)
+    }
+
+    function removeQueueAt(idx) {
+        playQueue = MusicLogic.removeFromQueue(playQueue, idx)
+        scheduleSaveSession(false)
+    }
+
+    function moveQueueAt(fromIdx, toIdx) {
+        playQueue = MusicLogic.moveQueueItem(playQueue, fromIdx, toIdx)
+        scheduleSaveSession(false)
+    }
+
+    function clearQueue() {
+        if (playQueue.length === 0) return
+        playQueue = []
+        showFeedback("File « À suivre » vidée")
+        scheduleSaveSession(false)
+    }
+
+    function playGroupTracks(groupTracks) {
+        if (!Array.isArray(groupTracks) || groupTracks.length === 0) return
+        const first = groupTracks[0]
+        if (first && typeof first.originalIndex === "number" && first.originalIndex >= 0 && first.originalIndex < tracks.length)
+            playIndex(first.originalIndex, true)
+        else if (first)
+            playQueuedTrack(first, true)
+        if (groupTracks.length > 1) {
+            playQueue = MusicLogic.enqueueManyNext(playQueue, groupTracks.slice(1))
+            showFeedback("Lecture lancée · " + (groupTracks.length - 1) + " piste(s) à suivre")
+            scheduleSaveSession(false)
+        }
+    }
+
+    function enqueueGroupTracks(groupTracks) {
+        if (!Array.isArray(groupTracks) || groupTracks.length === 0) return
+        const res = MusicLogic.enqueueManyLast(playQueue, groupTracks)
+        playQueue = res.queue
+        showFeedback(res.added > 0 ? (res.added + " piste(s) ajoutée(s) à la file") : "Déjà dans la file « À suivre »")
+        scheduleSaveSession(false)
+    }
+
+    // --- Playback & Waveform ---
+    function recordTrackPlay(trackPath) {
+        if (!trackPath) return
+        if (playRecordProc.running) {
+            playRecordProc.pendingPath = trackPath
+            return
+        }
+        playRecordProc.command = ["python3", backendScript, "record-play", trackPath]
+        playRecordProc.running = true
+    }
+
+    function startWaveformExtraction(trackPath) {
+        if (!trackPath) return
+        if (trackPath === waveformForPath && waveformBars.length > 0) return
+        if (waveProc.running) {
+            _queuedWavePath = trackPath
+            return
+        }
+        waveformLoading = true
+        waveProc.pendingPath = trackPath
+        waveProc.command = ["python3", backendScript, "waveform", trackPath, "120"]
+        waveProc.running = true
+    }
+
+    function requestWaveformFor(track) {
+        if (!track || !track.path) return
+        startWaveformExtraction(track.path)
+    }
+
+    function rebuildShuffle() {
+        shuffleOrder = MusicLogic.buildShuffleOrder(tracks.length, currentIndex)
+    }
+
+    function playQueuedTrack(track, startImmediately) {
+        if (!track || !track.url) {
+            statusMessage = track && track.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
+            return
+        }
+        skipBrokenTimer.stop()
+        activeQueuedTrack = track
+        _restoredPreviewPosMs = 0
+        statusMessage = ""
+        requestWaveformFor(track)
+        if (engine) {
+            engine.loadAndPlay(track.url, startImmediately !== false)
+            if (startImmediately !== false && track.path) recordTrackPlay(track.path)
+        } else {
+            statusMessage = "Moteur audio non initialisé."
+        }
+        scheduleSaveSession(true)
+        waveformFrameTick()
+    }
+
+    function playQueueAtIndex(idx) {
+        if (idx < 0 || idx >= playQueue.length) return
+        const tr = playQueue[idx]
+        playQueue = MusicLogic.removeFromQueue(playQueue, idx)
+        playQueuedTrack(tr, true)
+    }
+
+    function playIndex(idx, startImmediately) {
+        if (idx < 0 || idx >= tracks.length) return
+        const tr = tracks[idx]
+        if (!tr || !tr.url) {
+            statusMessage = tr && tr.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
+            return
+        }
+        skipBrokenTimer.stop()
+        activeQueuedTrack = null
+        _restoredPreviewPosMs = 0
+        currentIndex = idx
+        statusMessage = ""
+        if (shuffle && shuffleOrder.length !== tracks.length) rebuildShuffle()
+        requestWaveformFor(tr)
+        if (engine) {
+            engine.loadAndPlay(tr.url, startImmediately !== false)
+            if (startImmediately !== false && tr.path) recordTrackPlay(tr.path)
+        } else {
+            statusMessage = "Moteur audio non initialisé."
+        }
+        scheduleSaveSession(true)
+        waveformFrameTick()
+        trackFocusRequested()
+    }
+
+    function togglePlayPause() {
+        if (!engine) {
+            statusMessage = "Moteur audio non initialisé."
+            return
+        }
+        if (engine.playing) {
+            engine.pause()
+        } else if (engine.sourceUrl) {
+            engine.play()
+        } else if (tracks.length > 0) {
+            playIndex(currentIndex >= 0 ? currentIndex : 0, true)
+        }
+    }
+
+    function playNext(autoEnd) {
+        if (autoEnd && repeatMode === "one" && engine && (activeQueuedTrack || currentIndex >= 0)) {
+            engine.seek(0)
+            engine.play()
+            return
+        }
+        if (Array.isArray(playQueue) && playQueue.length > 0) {
+            const shifted = MusicLogic.shiftQueue(playQueue)
+            playQueue = shifted.queue
+            if (shifted.track) {
+                playQueuedTrack(shifted.track, true)
+                return
+            }
+        }
+        if (tracks.length === 0) {
+            if (engine) engine.stop()
+            return
+        }
+        const nextIdx = MusicLogic.nextTrackIndex(currentIndex, tracks.length, repeatMode, shuffle, shuffleOrder, !!autoEnd)
+        if (nextIdx >= 0) {
+            playIndex(nextIdx, true)
+        } else if (engine) {
+            activeQueuedTrack = null
+            engine.stop()
+        }
+    }
+
+    function playPrevious() {
+        if (tracks.length === 0) return
+        const act = MusicLogic.previousTrackAction(currentIndex, positionMs, tracks.length, repeatMode, shuffle, shuffleOrder)
+        if (act.restart && engine) {
+            engine.seek(0)
+            if (!engine.playing) engine.play()
+        } else if (act.index >= 0) {
+            playIndex(act.index, true)
+        }
+    }
+
+    function seek(ms) {
+        _restoredPreviewPosMs = Math.max(0, Math.round(ms))
+        if (engine) engine.seek(ms)
+        scheduleSaveSession(false)
+        waveformFrameTick()
+    }
+
+    function setVolume(lvl) {
+        const clamped = Math.max(0, Math.min(1, lvl))
+        volumeLevel = clamped
+        if (muted && clamped > 0) muted = false
+        if (engine) {
+            engine.volume = clamped
+            engine.userMuted = muted
+        }
+        scheduleSaveSession(false)
+    }
+
+    function toggleMute() {
+        muted = !muted
+        if (engine) engine.userMuted = muted
+        scheduleSaveSession(false)
+    }
+
+    function toggleShuffle() {
+        shuffle = !shuffle
+        if (shuffle) rebuildShuffle()
+        scheduleSaveSession(false)
+    }
+
+    function cycleRepeatMode() {
+        repeatMode = MusicLogic.cycleRepeat(repeatMode)
+        scheduleSaveSession(false)
+    }
+
+    Component.onCompleted: {
+        if (enabled) refreshLibrary()
+    }
+    Component.onDestruction: {
+        flushSessionState()
+    }
+}

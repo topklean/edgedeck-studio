@@ -254,6 +254,9 @@ def _default_session_state():
         'playlistId': '',
         'trackPath': '',
         'positionMs': 0,
+        'viewMode': 'tracks',
+        'selectedGroupKey': '',
+        'sortMode': 'custom',
         'volume': 75,
         'muted': False,
         'shuffle': False,
@@ -277,6 +280,15 @@ def _normalize_session_state(raw):
     pos = raw.get('positionMs', 0)
     if isinstance(pos, (int, float)) and not isinstance(pos, bool) and math.isfinite(pos) and pos >= 0:
         base['positionMs'] = int(round(pos))
+    vm = raw.get('viewMode')
+    if vm in ('tracks', 'albums', 'folders'):
+        base['viewMode'] = vm
+    gk = raw.get('selectedGroupKey')
+    if isinstance(gk, str) and len(gk) <= 1024 and not any(ord(ch) < 32 for ch in gk):
+        base['selectedGroupKey'] = gk
+    sm = raw.get('sortMode')
+    if sm in ('custom', 'title', 'artist', 'album', 'duration', 'lossless'):
+        base['sortMode'] = sm
     vol = raw.get('volume', 75)
     if isinstance(vol, (int, float)) and not isinstance(vol, bool) and math.isfinite(vol):
         base['volume'] = int(max(0, min(100, round(vol))))

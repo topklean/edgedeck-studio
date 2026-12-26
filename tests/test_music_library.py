@@ -514,6 +514,9 @@ class TestMusicLibrary(unittest.TestCase):
             'playlistId': '__folder__',
             'trackPath': str(t1),
             'positionMs': 42500,
+            'viewMode': 'albums',
+            'selectedGroupKey': 'alb:master tape',
+            'sortMode': 'lossless',
             'volume': 120,
             'muted': True,
             'shuffle': True,
@@ -522,6 +525,9 @@ class TestMusicLibrary(unittest.TestCase):
         }, pl_dir=self.pl_dir)
         self.assertTrue(saved['ok'])
         self.assertEqual(saved['state']['volume'], 100)
+        self.assertEqual(saved['state']['viewMode'], 'albums')
+        self.assertEqual(saved['state']['selectedGroupKey'], 'alb:master tape')
+        self.assertEqual(saved['state']['sortMode'], 'lossless')
 
         loaded = ml.load_session_state(pl_dir=self.pl_dir, hydrate_queue=True, cache_root=self.cache_dir)
         self.assertTrue(loaded['ok'])
@@ -529,6 +535,9 @@ class TestMusicLibrary(unittest.TestCase):
         self.assertEqual(st['playlistId'], '__folder__')
         self.assertEqual(st['trackPath'], str(t1))
         self.assertEqual(st['positionMs'], 42500)
+        self.assertEqual(st['viewMode'], 'albums')
+        self.assertEqual(st['selectedGroupKey'], 'alb:master tape')
+        self.assertEqual(st['sortMode'], 'lossless')
         self.assertTrue(st['muted'])
         self.assertTrue(st['shuffle'])
         self.assertEqual(st['repeatMode'], 'one')

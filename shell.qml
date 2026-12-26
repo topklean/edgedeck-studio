@@ -105,8 +105,8 @@ ShellRoot {
     ProfileManager {
         id: profileManager
         rootDir: root.configDir
-        onAboutToFlushActiveProfile: dashboard.flushToDisk()
-        onAboutToSwitchProfile: dashboard.flushToDisk()
+        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
+        onAboutToSwitchProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
         onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message)
@@ -145,6 +145,7 @@ ShellRoot {
                 root.chatStatus = "Connexion au chat…"
             }
             twitchFavoritesService.reloadAllForProfile()
+            musicPlayerService.reloadForProfile()
             dashboard.notifyMusicLibraryChanged()
         }
         twitchAccountService.refresh()
@@ -159,6 +160,47 @@ ShellRoot {
     readonly property bool needsMedia: requirements.needsMedia
     property alias mediaService: media
     MediaService { id: media; enabledMedia: root.needsMedia }
+    property alias musicService: musicPlayerService
+    MusicService {
+        id: musicPlayerService
+        readonly property var _activeMeta: {
+            dashboard.revision
+            const curPid = dashboard.currentPage
+            let firstAny = null
+            let onActive = null
+            for (let i = 0; i < dashboard.widgets.count; i++) {
+                const w = dashboard.widgets.get(i)
+                if (!w || w.kind !== "music_player") continue
+                if (!firstAny) firstAny = { wid: w.wid, path: w.path || "" }
+                if (w.pid === curPid && !onActive) onActive = { wid: w.wid, path: w.path || "" }
+            }
+            return onActive || firstAny || { wid: "", path: "" }
+        }
+        readonly property bool _anyOnCurrentPage: {
+            dashboard.revision
+            const curPid = dashboard.currentPage
+            for (let i = 0; i < dashboard.widgets.count; i++) {
+                const w = dashboard.widgets.get(i)
+                if (w && w.kind === "music_player" && w.pid === curPid) return true
+            }
+            return false
+        }
+        readonly property var _activePrefs: {
+            dashboard.revision
+            const wid = _activeMeta.wid
+            return wid ? JSON.parse(MusicPlayer.effective(dashboard, wid)) : JSON.parse(MusicPlayer.preferences("{}"))
+        }
+        audioRouting: audioRoutingService
+        enabled: root.needs(["music_player"])
+        activeWidgetId: _activeMeta.wid
+        fallbackFolderPath: _activeMeta.path
+        resumeSession: _activePrefs.resumeSession
+        continueOffPage: _activePrefs.continueOffPage
+        anyWidgetActivePage: _anyOnCurrentPage
+        externalActivePlaylist: _activePrefs.activePlaylist
+        libraryRevision: dashboard.musicLibraryRevision
+        onLibraryChanged: dashboard.notifyMusicLibraryChanged()
+    }
     readonly property bool needsTwitch: requirements.needsTwitch
     readonly property bool needsObs: requirements.needsObs
     readonly property bool obsActive: needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
@@ -229,7 +271,7 @@ ShellRoot {
         function hide():void { root.studioOpen=false }
         function next():void { dashboard.nextPage(1) }
         function previous():void { dashboard.nextPage(-1) }
-        function quit():void { dashboard.save();Qt.quit() }
+        function quit():void { musicPlayerService.flushSessionState();dashboard.save();Qt.quit() }
         function audioOutputs():string { return audioRoutingService.snapshot() }
         function audioRoute(playerTarget:string, deviceId:string):string { return audioRoutingService.setRoute(playerTarget, deviceId) }
         function audioReset(playerTarget:string):string { return audioRoutingService.setRoute(playerTarget, "") }

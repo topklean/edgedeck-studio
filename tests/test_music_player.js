@@ -271,9 +271,12 @@ eq(M.smartPlaylistIcon('recent'), 'clock');
 eq(M.smartPlaylistIcon('most_played'), 'spark');
 eq(M.smartPlaylistIcon('lossless'), 'hd');
 
-const normSession = M.normalizeSessionState({ playlistId: 'smart:recent', positionMs: 12345.6, volume: 200, repeatMode: 'bad', queuePaths: ['/a.flac', ''] });
+const normSession = M.normalizeSessionState({ playlistId: 'smart:recent', positionMs: 12345.6, viewMode: 'albums', selectedGroupKey: 'alb:neon city', sortMode: 'lossless', volume: 200, repeatMode: 'bad', queuePaths: ['/a.flac', ''] });
 eq(normSession.playlistId, 'smart:recent');
 eq(normSession.positionMs, 12346);
+eq(normSession.viewMode, 'albums');
+eq(normSession.selectedGroupKey, 'alb:neon city');
+eq(normSession.sortMode, 'lossless');
 eq(normSession.volume, 100);
 eq(normSession.repeatMode, 'all');
 eq(normSession.queuePaths, ['/a.flac']);
@@ -369,6 +372,7 @@ eq(M.liveEnvelopeAt(demoBars, 0.5, 1.0, false, 1.0), 0);
 
 // 5. Static wiring & Qt 6.12 int pixelSize guard
 const widgetQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerWidget.qml'), 'utf8');
+const serviceQml = fs.readFileSync(path.join(root, 'core/MusicService.qml'), 'utf8');
 const engineQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerEngine.qml'), 'utf8');
 const propsQml = fs.readFileSync(path.join(root, 'studio/StudioMusicPlayerProperties.qml'), 'utf8');
 const hostQml = fs.readFileSync(path.join(root, 'widgets/WidgetHost.qml'), 'utf8');
@@ -377,13 +381,17 @@ const catalogQml = fs.readFileSync(path.join(root, 'studio/StudioCanvasCatalog.q
 const wpQml = fs.readFileSync(path.join(root, 'studio/StudioWidgetProperties.qml'), 'utf8');
 
 ok(!widgetQml.includes('import QtMultimedia'), 'MusicPlayerWidget isolates QtMultimedia into MusicPlayerEngine');
-ok(widgetQml.includes('active: !root.preview && !!root.audioRouting'), 'Playback engine stays inactive in Studio preview');
-ok(widgetQml.includes('setSource(Qt.resolvedUrl("MusicPlayerEngine.qml")'), 'Loader passes initial properties via setSource');
+ok(!serviceQml.includes('import QtMultimedia'), 'MusicService isolates QtMultimedia behind Loader');
+ok(!widgetQml.includes('id: engineLoader'), 'MusicPlayerWidget never instantiates duplicate playback engines');
+ok(serviceQml.includes('active: svc.enabled && !!svc.audioRouting'), 'Single MusicService engine stays inactive unless enabled');
+ok(serviceQml.includes('setSource(Qt.resolvedUrl("../widgets/MusicPlayerEngine.qml")'), 'MusicService Loader passes initial properties via setSource');
+ok(serviceQml.includes('if (status === Loader.Ready && item) return'), 'MusicService prevents duplicate MusicPlayerEngine instantiation');
 ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
 ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
 ok(engineQml.includes('function reopenOnRouteChange(') && engineQml.includes('Component.onDestruction:'), 'MusicPlayerEngine cleanly closes old stream on route switch and destruction');
-ok(widgetQml.includes('if (status === Loader.Ready && item) return'), 'engineLoader prevents duplicate MusicPlayerEngine instantiation');
 ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
+ok(widgetQml.includes('property var musicService: null') && widgetQml.includes('function scrollToActiveTrack(') && widgetQml.includes('positionViewAtIndex('), 'MusicPlayerWidget binds shared MusicService and auto-scrolls to active track');
+ok(shellQml.includes('MusicService {') && shellQml.includes('musicPlayerService.reloadForProfile()') && hostQml.includes('musicService:host.service.musicService'), 'shell.qml mounts single profile MusicService and injects it into every MusicPlayerWidget');
 ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
 ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
 ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'), 'Twitch-style adjustable column separator present');
@@ -393,20 +401,20 @@ ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
 ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 36'), 'Flush square playlist column and +10% scaled playlist items');
 ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
-ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && widgetQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
+ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
 ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
 ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
 ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && widgetQml.includes('openExportPlaylistPicker'), 'Wave 2 drawer rename, duplicate and export actions present');
 ok(widgetQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
-ok(widgetQml.includes('id: sessionSaveProc') && widgetQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
+ok(serviceQml.includes('id: sessionSaveProc') && serviceQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
 ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');
 ok(widgetQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && widgetQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
 ok(widgetQml.includes('id: albumFolderGrid') && widgetQml.includes('id: groupDetailView') && widgetQml.includes('id: viewModePill'), 'Wave 4 Albums/Folders cover-art GridView and detail view present');
 ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMode combo');
 ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir') && propsQml.includes('runLibraryConfigMutation'), 'Studio manages profile-shared multi-folder sources, 1-click remove and excluded subfolders');
-ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && widgetQml.includes('"exclude-folder"') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
+ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && serviceQml.includes('"exclude-folder"') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
 ok(widgetQml.includes('horizontalAlignment: Text.AlignHCenter') && widgetQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
-ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
+ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
 ok(shellQml.includes('musicLibraryRevision: dashboard.musicLibraryRevision') && shellQml.includes('onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()'), 'shell.qml syncs Deck music library changes with shared store');

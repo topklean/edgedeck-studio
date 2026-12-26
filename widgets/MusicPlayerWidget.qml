@@ -2,7 +2,6 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import Quickshell.Io
 import "../core"
 import "../design" as Design
 import "../design/Tokens.js" as Tokens
@@ -12,6 +11,7 @@ Design.EdgeSurface {
     id: root
     required property var theme
     property var audioRouting: null
+    property var musicService: null
     property string widgetId: ""
     property string label: ""
     property string folderPath: ""
@@ -27,21 +27,7 @@ Design.EdgeSurface {
     signal settingRequested(string key, var value)
     signal libraryChanged()
 
-    property int _ignoreNextLibraryRevision: 0
-    onLibraryRevisionChanged: {
-        if (preview || !libraryLoaded) return
-        if (_ignoreNextLibraryRevision > 0) {
-            _ignoreNextLibraryRevision--
-            return
-        }
-        refreshLibrary()
-    }
-    function notifySharedLibraryChanged() {
-        if (preview) return
-        _ignoreNextLibraryRevision++
-        libraryChanged()
-    }
-
+    readonly property bool liveBound: !preview && !!musicService
     readonly property var playlistDrawer: playlistDrawerItem
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
     readonly property color accentCol: theme.accent
@@ -52,9 +38,8 @@ Design.EdgeSurface {
     readonly property color mutedCol: theme.muted
     readonly property color textCol: theme.text
     readonly property string effectiveFolder: folderPath.length > 0 ? folderPath : defaultMusicDir
-    readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
 
-    // Layout responsiveness & adjustable split (same ergonomics as Twitch FavoritesPage)
+    // Local per-instance layout & transient UI interaction state
     readonly property bool wideLayout: width >= 430
     readonly property bool compactHeight: height < 190
     property real splitRatio: 0.56
@@ -64,48 +49,12 @@ Design.EdgeSurface {
     readonly property bool showOverlayPlaylist: !wideLayout && playlistOpen && userToggledPlaylist
     property string activeWaveformStyle: prefs.waveformStyle
 
-    // Playback & library state
-    property var playlists: []
-    property string currentPlaylistId: ""
-    property string currentPlaylistName: ""
-    property bool currentPlaylistEditable: false
-    property bool currentPlaylistIsSmart: false
-    property real currentPlaylistDuration: 0
-    property var tracks: []
-    property var favoritesMap: ({})
-    property var playQueue: []
-    property var activeQueuedTrack: null
-    property bool queuePanelOpen: false
-    property int currentIndex: -1
     property string searchQuery: ""
-    property string sortMode: prefs.sortMode
-    property string viewMode: prefs.viewMode
-    property string selectedGroupKey: ""
-    property var contextTrack: null
-    property int contextTrackIndex: -1
-    property bool shuffle: prefs.shuffle
-    property string repeatMode: prefs.repeatMode
-    property var shuffleOrder: []
-    property real volumeLevel: prefs.volume / 100.0
-    property bool muted: false
-    property string statusMessage: ""
-    property string feedbackMessage: ""
-    property bool libraryLoaded: false
-    property int consecutiveErrors: 0
-    property bool _sessionRestored: false
-    property string _pendingResumeTrackPath: ""
-    property real _pendingResumePositionMs: 0
-    property real _restoredPreviewPosMs: 0
-
-    // Waveform state
-    property var waveformBars: MusicLogic.demoWaveform(96)
-    property string waveformForPath: ""
-    property bool waveformLoading: false
-    property real livePhase: 0
     property bool scrubbing: false
     property real scrubRatio: 0
-
-    // Inline playlist creation / rename / export / deletion / target picker / drag-reorder state
+    property bool queuePanelOpen: false
+    property var contextTrack: null
+    property int contextTrackIndex: -1
     property bool creatingPlaylist: false
     property string confirmDeleteId: ""
     property string renamingPlaylistId: ""
@@ -115,15 +64,76 @@ Design.EdgeSurface {
     property bool targetPickerOpen: false
     property var pendingAddPaths: []
     property string pendingAddLabel: ""
-    property var libraryTracks: []
-    property string lastTargetPlaylistId: ""
     property int dragTrackFrom: -1
     property int dragTrackTo: -1
     property real dragPointerY: 0
     property string dragTrackTitle: ""
     readonly property bool trackDragActive: dragTrackFrom >= 0
+
+    // Shared synchronized state from profile singleton MusicService (passive demo values in preview)
+    readonly property var playlists: liveBound ? musicService.playlists : []
+    readonly property var managedPlaylists: liveBound ? musicService.managedPlaylists : []
+    readonly property string currentPlaylistId: liveBound ? musicService.currentPlaylistId : ""
+    readonly property string currentPlaylistName: liveBound ? musicService.currentPlaylistName : ""
+    readonly property bool currentPlaylistEditable: liveBound ? musicService.currentPlaylistEditable : false
+    readonly property bool currentPlaylistIsSmart: liveBound ? musicService.currentPlaylistIsSmart : false
+    readonly property real currentPlaylistDuration: liveBound ? musicService.currentPlaylistDuration : 0
+    readonly property var tracks: liveBound ? musicService.tracks : []
+    readonly property var libraryTracks: liveBound ? musicService.libraryTracks : []
+    readonly property var favoritesMap: liveBound ? musicService.favoritesMap : ({})
+    readonly property var playQueue: liveBound ? musicService.playQueue : []
+    readonly property var activeQueuedTrack: liveBound ? musicService.activeQueuedTrack : null
+    readonly property int currentIndex: liveBound ? musicService.currentIndex : -1
+    readonly property string sortMode: liveBound ? musicService.sortMode : prefs.sortMode
+    readonly property string viewMode: liveBound ? musicService.viewMode : prefs.viewMode
+    readonly property string selectedGroupKey: liveBound ? musicService.selectedGroupKey : ""
+    readonly property bool shuffle: liveBound ? musicService.shuffle : prefs.shuffle
+    readonly property string repeatMode: liveBound ? musicService.repeatMode : prefs.repeatMode
+    readonly property var shuffleOrder: liveBound ? musicService.shuffleOrder : []
+    readonly property real volumeLevel: liveBound ? musicService.volumeLevel : (prefs.volume / 100.0)
+    readonly property bool muted: liveBound ? musicService.muted : false
+    readonly property string statusMessage: liveBound ? musicService.statusMessage : ""
+    readonly property string feedbackMessage: liveBound ? musicService.feedbackMessage : ""
+    readonly property var waveformBars: liveBound ? musicService.waveformBars : MusicLogic.demoWaveform(96)
+    readonly property bool waveformLoading: liveBound ? musicService.waveformLoading : false
+    readonly property real livePhase: liveBound ? musicService.livePhase : 0
+    readonly property real liveLevel: liveBound ? musicService.liveLevel : 0
+    readonly property bool isPlaying: liveBound ? musicService.isPlaying : false
+    readonly property real durationMs: preview ? 238000 : (liveBound ? musicService.durationMs : 0)
+    readonly property real positionMs: {
+        if (preview) return 91000
+        if (scrubbing && durationMs > 0) return scrubRatio * durationMs
+        return liveBound ? musicService.positionMs : 0
+    }
+    readonly property real progressRatio: {
+        if (scrubbing) return scrubRatio
+        return durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0
+    }
+    readonly property var currentTrack: preview ? MusicLogic.demoTracks()[0] : (liveBound ? musicService.currentTrack : null)
+    readonly property string displayTitle: preview ? "Midnight Pulse" : (liveBound ? musicService.displayTitle : "Aucune piste chargée")
+    readonly property string displayArtist: preview ? "EdgeDeck Audio · Playlist Studio" : (liveBound ? musicService.displayArtist : "Dossier musical")
+    readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
+    readonly property string currentCoverUrl: preview ? "" : (liveBound ? musicService.currentCoverUrl : "")
+    readonly property bool currentTrackIsFavorite: !preview && liveBound && musicService.currentTrackIsFavorite
+    readonly property var upNextInfo: {
+        if (preview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])
+        return liveBound ? musicService.upNextInfo : null
+    }
+    readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
+
     readonly property bool canReorderTracks: !preview && !addingTracksMode && viewMode === "tracks" && !currentPlaylistIsSmart && searchQuery.length === 0 && sortMode === "custom" && tracks.length > 1
-    readonly property bool currentTrackIsFavorite: !preview && MusicLogic.isFavoriteTrack(favoritesMap, currentTrack)
+    readonly property var currentTrackPathsSet: {
+        const s = {}
+        for (let i = 0; i < tracks.length; i++) {
+            if (tracks[i] && tracks[i].path) s[tracks[i].path] = true
+        }
+        return s
+    }
+    readonly property var filteredLibraryTracks: MusicLogic.filterTracks(libraryTracks, addSearchQuery)
+    readonly property var filteredTracks: {
+        if (preview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
+        return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
+    }
     readonly property var groupedCollections: {
         const src = preview ? MusicLogic.demoTracks() : tracks
         if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(src, searchQuery)
@@ -135,144 +145,17 @@ Design.EdgeSurface {
         return groupedCollections.find(g => g && g.key === selectedGroupKey) || null
     }
 
-    function showFeedback(msg) {
-        if (!msg) return
-        feedbackMessage = msg
-        feedbackClearTimer.restart()
-    }
-
-    Timer {
-        id: feedbackClearTimer
-        interval: 2800
-        repeat: false
-        onTriggered: root.feedbackMessage = ""
-    }
-
-    readonly property var managedPlaylists: {
-        if (!Array.isArray(playlists)) return []
-        return playlists.filter(p => p && p.kind === "managed")
-    }
-    readonly property string quickAddPlaylistId: {
-        if (lastTargetPlaylistId && managedPlaylists.some(p => p.id === lastTargetPlaylistId))
-            return lastTargetPlaylistId
-        return managedPlaylists.length > 0 ? managedPlaylists[0].id : ""
-    }
-    readonly property var currentTrackPathsSet: {
-        const s = {}
-        for (let i = 0; i < tracks.length; i++) {
-            if (tracks[i] && tracks[i].path) s[tracks[i].path] = true
-        }
-        return s
-    }
-    readonly property var filteredLibraryTracks: MusicLogic.filterTracks(libraryTracks, addSearchQuery)
-
-    // Sync initial preference defaults when not yet overridden in session
     property bool _prefsInitialized: false
-    property string _lastPrefsActivePlaylist: ""
     onPrefsChanged: {
         if (!_prefsInitialized) {
-            shuffle = prefs.shuffle
-            repeatMode = prefs.repeatMode
-            volumeLevel = prefs.volume / 100.0
             splitRatio = prefs.splitRatio
-            sortMode = prefs.sortMode
-            viewMode = prefs.viewMode
-            _lastPrefsActivePlaylist = prefs.activePlaylist || ""
-            if (prefs.activePlaylist && !currentPlaylistId) currentPlaylistId = prefs.activePlaylist
             _prefsInitialized = true
-        } else if (!preview && libraryLoaded) {
-            const incomingPl = prefs.activePlaylist || ""
-            if (incomingPl !== _lastPrefsActivePlaylist) {
-                _lastPrefsActivePlaylist = incomingPl
-                if (incomingPl && incomingPl !== currentPlaylistId) {
-                    confirmDeleteId = ""
-                    renamingPlaylistId = ""
-                    exportingPlaylistId = ""
-                    addingTracksMode = false
-                    targetPickerOpen = false
-                    queuePanelOpen = false
-                    selectedGroupKey = ""
-                    contextTrack = null
-                    contextTrackIndex = -1
-                    currentPlaylistId = incomingPl
-                    loadPlaylistById(incomingPl, false)
-                }
-            }
-            if (prefs.sortMode && prefs.sortMode !== sortMode)
-                sortMode = prefs.sortMode
-            if (prefs.viewMode && prefs.viewMode !== viewMode) {
-                viewMode = prefs.viewMode
-                selectedGroupKey = ""
-            }
         }
         activeWaveformStyle = prefs.waveformStyle
         if (preview) {
             splitRatio = prefs.splitRatio
-            sortMode = prefs.sortMode
-            viewMode = prefs.viewMode
             waveCanvas.requestPaint()
         }
-    }
-
-    readonly property var currentTrack: {
-        if (preview) return MusicLogic.demoTracks()[0]
-        if (activeQueuedTrack && activeQueuedTrack.path) return activeQueuedTrack
-        if (currentIndex >= 0 && currentIndex < tracks.length) return tracks[currentIndex]
-        return null
-    }
-    readonly property var upNextInfo: {
-        if (preview) {
-            const d = MusicLogic.demoTracks()
-            return MusicLogic.peekNextTrack(d, 0, "all", false, [], [])
-        }
-        return MusicLogic.peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, playQueue)
-    }
-    readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
-    readonly property var filteredTracks: {
-        if (preview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
-        return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
-    }
-    readonly property var engine: engineLoader.item
-    readonly property bool isPlaying: !preview && !!engine && engine.playing
-    readonly property real durationMs: {
-        if (preview) return 238000
-        if (engine && engine.duration > 0) return engine.duration
-        if (currentTrack && currentTrack.duration > 0) return currentTrack.duration * 1000
-        return 0
-    }
-    readonly property real positionMs: {
-        if (preview) return 91000
-        if (scrubbing && durationMs > 0) return scrubRatio * durationMs
-        if (engine && engine.position > 0) return engine.position
-        return _restoredPreviewPosMs > 0 ? _restoredPreviewPosMs : 0
-    }
-    readonly property real progressRatio: {
-        if (scrubbing) return scrubRatio
-        return durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0
-    }
-    readonly property string displayTitle: {
-        if (preview) return "Midnight Pulse"
-        if (engine && engine.metaTitle) return engine.metaTitle
-        if (currentTrack && currentTrack.title) return currentTrack.title
-        return tracks.length > 0 ? "Sélectionne une piste" : "Aucune piste chargée"
-    }
-    readonly property string displayArtist: {
-        if (preview) return "EdgeDeck Audio · Playlist Studio"
-        const a = (engine && engine.metaArtist) || (currentTrack ? currentTrack.artist : "")
-        const al = (engine && engine.metaAlbum) || (currentTrack ? currentTrack.album : "")
-        if (a && al) return a + " · " + al
-        if (a) return a
-        if (al) return al
-        return currentPlaylistName || effectiveFolder || "Dossier musical"
-    }
-    readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
-    readonly property string currentCoverUrl: {
-        if (preview) return ""
-        return (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
-    }
-    readonly property real liveLevel: {
-        if (preview) return 0
-        return MusicLogic.liveEnvelopeAt(waveformBars, progressRatio, muted ? 0 : volumeLevel, isPlaying, livePhase)
     }
 
     color: frameless ? theme.panel : Tokens.widgetFill(theme, theme.panel, false)
@@ -281,360 +164,69 @@ Design.EdgeSurface {
     radius: frameless ? Tokens.widgetRadius : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height)
     clip: true
 
-    onActivePageChanged: {
-        if (!preview && !activePage && !prefs.continueOffPage && engine && engine.playing)
-            engine.pause()
-    }
-    onEffectiveFolderChanged: {
-        if (!preview && libraryLoaded) refreshLibrary()
-    }
-
-    // Isolated QtMultimedia engine: never instantiated in Studio previews.
-    Loader {
-        id: engineLoader
-        active: !root.preview && !!root.audioRouting
-        onActiveChanged: syncEngine()
-        Component.onCompleted: syncEngine()
-        function syncEngine() {
-            if (active) {
-                if (status === Loader.Ready && item) return
-                setSource(Qt.resolvedUrl("MusicPlayerEngine.qml"), {
-                    audioRouting: root.audioRouting,
-                    widgetId: root.widgetId,
-                    volume: root.volumeLevel,
-                    userMuted: root.muted
-                })
-            } else {
-                source = ""
-            }
-        }
-        onLoaded: {
-            item.audioRouting = Qt.binding(() => root.audioRouting)
-            item.widgetId = Qt.binding(() => root.widgetId)
-            item.volume = root.volumeLevel
-            item.userMuted = root.muted
-            if (root._restoredPreviewPosMs > 0 && root.currentTrack && root.currentTrack.url && !item.sourceUrl) {
-                item.loadAtPosition(root.currentTrack.url, root._restoredPreviewPosMs, false)
-            }
-        }
-        onStatusChanged: {
-            if (status === Loader.Error) {
-                console.warn("[EdgeDeck music] failed to load MusicPlayerEngine.qml")
-                root.statusMessage = "Moteur QtMultimedia indisponible."
-            }
-        }
-    }
-
+    // Synchronize waveform painting & active track scroll across all mounted instances
     Connections {
-        target: root.engine
-        function onTrackEnded() {
-            root.consecutiveErrors = 0
-            root.handleTrackEnded()
-        }
-        function onErrorOccurred(msg) {
-            root.statusMessage = msg
-            root.consecutiveErrors++
-            if (root.tracks.length > 1 && root.consecutiveErrors < Math.min(5, root.tracks.length)) {
-                root.statusMessage = "Piste illisible, passage à la suivante…"
-                skipBrokenTimer.restart()
-            }
-        }
-        function onPositionChanged() { waveCanvas.requestPaint() }
-        function onPlayingChanged() {
-            if (root.isPlaying) {
-                root.consecutiveErrors = 0
-                root.statusMessage = ""
-                root._restoredPreviewPosMs = 0
-            } else {
-                root.scheduleSaveSession(true)
-            }
-            waveCanvas.requestPaint()
-        }
-        function onVolumeChanged() {
-            if (root.engine && Math.abs(root.engine.volume - root.volumeLevel) > 0.005)
-                root.volumeLevel = root.engine.volume
+        target: root.liveBound ? root.musicService : null
+        function onWaveformFrameTick() { waveCanvas.requestPaint() }
+        function onTrackFocusRequested() { Qt.callLater(root.scrollToActiveTrack) }
+        function onCurrentIndexChanged() { Qt.callLater(root.scrollToActiveTrack) }
+        function onSelectedGroupKeyChanged() { Qt.callLater(root.scrollToActiveTrack) }
+    }
+
+    function scrollToActiveTrack() {
+        if (preview || !liveBound) return
+        if (viewMode === "tracks" && !addingTracksMode && filteredTracks.length > 0 && currentIndex >= 0) {
+            const visibleIdx = filteredTracks.findIndex(t => t && t.originalIndex === currentIndex)
+            if (visibleIdx >= 0 && trackList)
+                trackList.positionViewAtIndex(visibleIdx, ListView.Center)
+        } else if (activeGroup && Array.isArray(activeGroup.tracks) && activeGroup.tracks.length > 0 && currentIndex >= 0) {
+            const gIdx = activeGroup.tracks.findIndex(t => t && t.originalIndex === currentIndex)
+            if (gIdx >= 0 && groupDetailTrackList)
+                groupDetailTrackList.positionViewAtIndex(gIdx, ListView.Center)
         }
     }
 
-    Timer {
-        id: skipBrokenTimer
-        interval: 250
-        repeat: false
-        onTriggered: root.playNext(false)
+    // --- Actions delegated to the profile-shared MusicService ---
+    function refreshLibrary() { if (liveBound) musicService.refreshLibrary() }
+    function selectPlaylist(plId) {
+        if (!liveBound || !plId) return
+        confirmDeleteId = ""
+        renamingPlaylistId = ""
+        exportingPlaylistId = ""
+        addingTracksMode = false
+        musicService.selectPlaylist(plId)
+        activePlaylistSelected(plId)
     }
-
-    // Gentle live animation timer, active only during real playback when visible and needed.
-    Timer {
-        id: liveTimer
-        interval: 60
-        repeat: true
-        running: !root.preview && root.visible && root.isPlaying && (root.prefs.waveformMode === "live" || root.prefs.waveformMode === "both")
-        onTriggered: {
-            root.livePhase += 0.28
-            waveCanvas.requestPaint()
-        }
-    }
-
-    // Backend process: list playlists
-    Process {
-        id: listProc
-        property string buffer: ""
-        property bool handled: false
-        property bool pendingRefresh: false
-        stdout: SplitParser {
-            onRead: line => {
-                listProc.buffer += line + "\n"
-                listProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            if (data.ok && Array.isArray(data.playlists)) {
-                root.playlists = data.playlists
-                if (Array.isArray(data.favoritesPaths))
-                    root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                let sessionPlId = ""
-                if (!root._sessionRestored && root.prefs.resumeSession && data.session && typeof data.session === "object") {
-                    root._sessionRestored = true
-                    const st = MusicLogic.normalizeSessionState(data.session)
-                    if (st.playlistId) sessionPlId = st.playlistId
-                    if (st.trackPath) {
-                        root._pendingResumeTrackPath = st.trackPath
-                        root._pendingResumePositionMs = st.positionMs
-                    }
-                    if (Array.isArray(st.queueTracks) && st.queueTracks.length > 0)
-                        root.playQueue = st.queueTracks
-                    root.shuffle = st.shuffle
-                    root.repeatMode = st.repeatMode
-                    root.muted = st.muted
-                    root.setVolume(st.volume / 100.0)
-                } else {
-                    root._sessionRestored = true
-                }
-                const preferred = root.currentPlaylistId || sessionPlId || root.prefs.activePlaylist
-                const found = data.playlists.find(p => p.id === preferred)
-                const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
-                root.loadPlaylistById(chosen, false)
-            } else {
-                root.statusMessage = "Impossible de lire la bibliothèque."
-            }
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (!listProc.handled) {
-                try {
-                    const data = JSON.parse(listProc.buffer.trim() || "{}")
-                    listProc.handled = true
-                    listProc.applyResult(data)
-                } catch (e) {
-                    root.statusMessage = "Erreur bibliothèque audio."
-                }
-            }
-            if (listProc.pendingRefresh) {
-                listProc.pendingRefresh = false
-                root.refreshLibrary()
-            }
-        })
-    }
-
-    // Backend process: load playlist tracks
-    Process {
-        id: loadProc
-        property string buffer: ""
-        property bool handled: false
-        property bool pendingRefresh: false
-        property bool autoPlayFirst: false
-        stdout: SplitParser {
-            onRead: line => {
-                loadProc.buffer += line + "\n"
-                loadProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            if (data.ok && Array.isArray(data.tracks)) {
-                const prevPath = root.currentTrack ? root.currentTrack.path : ""
-                root.currentPlaylistId = data.playlistId || root.currentPlaylistId
-                root.currentPlaylistName = data.name || ""
-                root.currentPlaylistEditable = !!data.editable
-                root.currentPlaylistIsSmart = !!data.isSmart || MusicLogic.isSmartPlaylistId(root.currentPlaylistId)
-                root.currentPlaylistDuration = Number(data.totalDuration) || 0
-                if (Array.isArray(data.favoritesPaths))
-                    root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                if (data.editable && root.currentPlaylistId) root.lastTargetPlaylistId = root.currentPlaylistId
-                if (root.currentPlaylistId === "__folder__") root.libraryTracks = data.tracks
-                root.tracks = data.tracks
-                root.statusMessage = ""
-
-                // Session resume on first load (paused at saved track & timestamp)
-                if (root._pendingResumeTrackPath.length > 0) {
-                    const resumePath = root._pendingResumeTrackPath
-                    const resumePos = root._pendingResumePositionMs
-                    root._pendingResumeTrackPath = ""
-                    root._pendingResumePositionMs = 0
-                    const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
-                    if (resumedIdx >= 0) {
-                        root.currentIndex = resumedIdx
-                        root.activeQueuedTrack = null
-                        root._restoredPreviewPosMs = resumePos
-                        const tr = data.tracks[resumedIdx]
-                        root.requestWaveformFor(tr)
-                        if (root.engine && tr && tr.url)
-                            root.engine.loadAtPosition(tr.url, resumePos, false)
-                        if (root.shuffle) root.rebuildShuffle()
-                        waveCanvas.requestPaint()
-                        return
-                    }
-                }
-
-                const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
-                if (kept >= 0) {
-                    root.currentIndex = kept
-                } else if (data.tracks.length > 0) {
-                    root.currentIndex = 0
-                    if (loadProc.autoPlayFirst) root.playIndex(0, true)
-                    else root.requestWaveformFor(data.tracks[0])
-                } else {
-                    root.currentIndex = -1
-                }
-                if (root.shuffle) root.rebuildShuffle()
-            }
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (loadProc.handled) return
-            try {
-                const data = JSON.parse(loadProc.buffer.trim() || "{}")
-                loadProc.handled = true
-                loadProc.applyResult(data)
-            } catch (e) {
-                root.statusMessage = "Erreur chargement playlist."
-            }
-        })
-    }
-
-    // Backend process: extract waveform for active track
-    Process {
-        id: waveProc
-        property string buffer: ""
-        property string pendingPath: ""
-        stdout: SplitParser { onRead: line => waveProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            root.waveformLoading = false
-            try {
-                const data = JSON.parse(waveProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.bars) && data.bars.length > 0) {
-                    root.waveformBars = data.bars
-                    root.waveformForPath = data.path || waveProc.pendingPath
-                    waveCanvas.requestPaint()
-                }
-            } catch (e) {}
-            if (root._queuedWavePath && root._queuedWavePath !== root.waveformForPath) {
-                const next = root._queuedWavePath
-                root._queuedWavePath = ""
-                root.startWaveformExtraction(next)
-            }
-        }
-    }
-    property string _queuedWavePath: ""
-
-    // Backend process: load folder tracks for the built-in track picker (no external dialog needed)
-    Process {
-        id: folderBrowseProc
-        property string buffer: ""
-        stdout: SplitParser { onRead: line => folderBrowseProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            try {
-                const data = JSON.parse(folderBrowseProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.tracks)) {
-                    root.libraryTracks = data.tracks
-                }
-            } catch (e) {}
-        }
-    }
-
     function openBuiltInTrackPickerFor(plId) {
-        if (preview) return
-        if (plId && plId !== currentPlaylistId) {
-            loadPlaylistById(plId, false)
-            activePlaylistSelected(plId)
-        }
+        if (!liveBound) return
+        if (plId && plId !== currentPlaylistId) selectPlaylist(plId)
         playlistDrawerItem.opened = false
         addingTracksMode = true
         creatingPlaylist = false
         confirmDeleteId = ""
         addSearchQuery = ""
-        if (libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
-            folderBrowseProc.running = true
-        }
+        musicService.ensureLibraryTracksLoaded()
     }
-
     function openBuiltInTrackPicker() {
-        if (preview || !currentPlaylistEditable) return
+        if (!liveBound || !currentPlaylistEditable) return
         addingTracksMode = !addingTracksMode
         creatingPlaylist = false
         confirmDeleteId = ""
         addSearchQuery = ""
-        if (addingTracksMode && libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
-            folderBrowseProc.running = true
-        }
+        if (addingTracksMode) musicService.ensureLibraryTracksLoaded()
     }
-
-    function commitTrackReorder(fromIdx, toIdx) {
-        if (preview || fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return
-        const res = MusicLogic.reorderTracks(tracks, fromIdx, toIdx, currentIndex)
-        if (!res.changed) return
-        tracks = res.tracks
-        currentIndex = res.currentIndex
-        if (currentPlaylistId === "__folder__") libraryTracks = res.tracks
-        if (shuffle) rebuildShuffle()
-        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder])
-    }
-
-    function addSingleTrackToPlaylist(playlistId, trackPath) {
-        if (preview || !playlistId || !trackPath) return
-        addTracksToPlaylist(playlistId, [trackPath])
-    }
-
+    function createPlaylistAction(name) { if (liveBound) musicService.createPlaylist(name) }
+    function commitTrackReorder(fromIdx, toIdx) { if (liveBound) musicService.commitTrackReorder(fromIdx, toIdx) }
+    function addSingleTrackToPlaylist(playlistId, trackPath) { if (liveBound) musicService.addTracksToPlaylist(playlistId, [trackPath]) }
     function addTracksToPlaylist(playlistId, paths) {
-        if (preview || !playlistId || !Array.isArray(paths) || paths.length === 0) return
-        const clean = paths.filter(p => typeof p === "string" && p.length > 0)
-        if (clean.length === 0) return
-        lastTargetPlaylistId = playlistId
+        if (!liveBound) return
         targetPickerOpen = false
         pendingAddPaths = []
         pendingAddLabel = ""
-        if (clean.length <= 12) {
-            runMutation("add", ["add-tracks", playlistId].concat(clean))
-        } else {
-            runBatchAdd(playlistId, clean)
-        }
+        musicService.addTracksToPlaylist(playlistId, paths)
     }
-
     function requestAddTracks(paths, label) {
-        if (preview || !Array.isArray(paths)) return
+        if (!liveBound || !Array.isArray(paths)) return
         const clean = paths.filter(p => typeof p === "string" && p.length > 0)
         if (clean.length === 0) return
         const targets = managedPlaylists
@@ -644,7 +236,7 @@ Design.EdgeSurface {
             confirmDeleteId = ""
             renamingPlaylistId = ""
             exportingPlaylistId = ""
-            showFeedback("Crée une playlist (.m3u8) pour y ajouter des pistes.")
+            musicService.showFeedback("Crée une playlist (.m3u8) pour y ajouter des pistes.")
             return
         }
         if (targets.length === 1) {
@@ -655,646 +247,87 @@ Design.EdgeSurface {
         pendingAddLabel = label || (clean.length === 1 ? "1 piste" : (clean.length + " pistes"))
         targetPickerOpen = true
     }
-
-    function toggleFavoriteTrack(trackPath) {
-        if (preview || !trackPath) return
-        // Optimistic toggle for instant tactile feedback
-        const nextMap = Object.assign({}, favoritesMap)
-        if (nextMap[trackPath]) delete nextMap[trackPath]
-        else nextMap[trackPath] = true
-        favoritesMap = nextMap
-        runMutation("toggle-favorite", ["toggle-favorite", trackPath])
-    }
-
+    function removeTrackFromCurrent(origIdx) { if (liveBound) musicService.removeTrackFromCurrent(origIdx) }
+    function toggleFavoriteTrack(trackPath) { if (liveBound) musicService.toggleFavoriteTrack(trackPath) }
     function commitRenamePlaylist(playlistId, newName) {
-        if (preview || !playlistId) return
-        const trimmed = (newName || "").trim()
         renamingPlaylistId = ""
-        if (!trimmed) return
-        runMutation("rename", ["rename", playlistId, trimmed])
+        if (liveBound) musicService.commitRenamePlaylist(playlistId, newName)
     }
-
     function duplicatePlaylistAction(playlistId) {
-        if (preview || !playlistId) return
         confirmDeleteId = ""
         renamingPlaylistId = ""
         exportingPlaylistId = ""
-        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder])
+        if (liveBound) musicService.duplicatePlaylist(playlistId)
     }
-
-    function excludeFolderAction(dirPath) {
-        if (preview || !dirPath) return
-        selectedGroupKey = ""
-        closeTrackMenu()
-        runMutation("exclude-folder", ["exclude-folder", dirPath, effectiveFolder])
-    }
-
-    function openExportPlaylistPicker(playlistId, playlistName, fmt) {
-        if (preview || !playlistId || pickerProc.running) return
+    function deleteManagedPlaylist(playlistId) {
+        confirmDeleteId = ""
+        renamingPlaylistId = ""
         exportingPlaylistId = ""
-        pickerProc.mode = "export-playlist"
-        pickerProc.exportPlaylistId = playlistId
-        pickerProc.exportFormat = fmt || "m3u8"
-        pickerProc.command = ["python3", backendScript, "pick-export", playlistName || "playlist", fmt || "m3u8", effectiveFolder]
-        pickerProc.running = true
+        addingTracksMode = false
+        if (liveBound) musicService.deleteManagedPlaylist(playlistId)
+    }
+    function excludeFolderAction(dirPath) {
+        closeTrackMenu()
+        if (liveBound) musicService.excludeFolder(dirPath)
+    }
+    function openImportPlaylistPicker() { if (liveBound) musicService.openImportPlaylistPicker() }
+    function openAddFilesPicker() { if (liveBound) musicService.openAddFilesPicker() }
+    function openExportPlaylistPicker(playlistId, playlistName, fmt) {
+        exportingPlaylistId = ""
+        if (liveBound) musicService.openExportPlaylistPicker(playlistId, playlistName, fmt)
     }
 
-    function cycleSortModeAction() {
-        if (preview) return
-        const next = MusicLogic.cycleSortMode(sortMode)
-        sortMode = next
-        settingRequested("sortMode", next)
-    }
-
-    function resetSortModeAction() {
-        if (preview || sortMode === "custom") return
-        sortMode = "custom"
-        settingRequested("sortMode", "custom")
-    }
-
+    function cycleSortModeAction() { if (liveBound) musicService.cycleSortMode() }
+    function resetSortModeAction() { if (liveBound) musicService.setSortMode("custom") }
     function setViewModeAction(mode) {
-        if (preview) return
-        const next = MusicLogic.normalizeViewMode(mode) || "tracks"
-        viewMode = next
-        selectedGroupKey = ""
-        contextTrack = null
-        contextTrackIndex = -1
+        closeTrackMenu()
         queuePanelOpen = false
         targetPickerOpen = false
-        settingRequested("viewMode", next)
+        if (liveBound) musicService.setViewMode(mode)
     }
-
     function cycleViewModeAction() {
-        setViewModeAction(MusicLogic.cycleViewMode(viewMode))
+        closeTrackMenu()
+        queuePanelOpen = false
+        targetPickerOpen = false
+        if (liveBound) musicService.cycleViewMode()
     }
-
+    function selectGroupAction(groupKey) { if (liveBound) musicService.selectGroup(groupKey) }
     function openTrackMenu(track, origIdx) {
-        if (preview || !track || !track.path) return
+        if (!liveBound || !track || !track.path) return
         targetPickerOpen = false
         queuePanelOpen = false
         contextTrack = track
         contextTrackIndex = (typeof origIdx === "number") ? origIdx : -1
     }
-
     function closeTrackMenu() {
         contextTrack = null
         contextTrackIndex = -1
     }
-
     function jumpToTrackGroup(track, mode) {
-        if (preview || !track || !track.path) return
-        const targetMode = mode === "folders" ? "folders" : "albums"
-        const key = MusicLogic.findGroupKeyForTrack(tracks, track, targetMode)
         closeTrackMenu()
         searchQuery = ""
-        viewMode = targetMode
-        selectedGroupKey = key
-        settingRequested("viewMode", targetMode)
+        if (liveBound) musicService.jumpToTrackGroup(track, mode)
     }
 
-    function playGroupTracks(groupTracks) {
-        if (preview || !Array.isArray(groupTracks) || groupTracks.length === 0) return
-        const first = groupTracks[0]
-        if (first && typeof first.originalIndex === "number" && first.originalIndex >= 0 && first.originalIndex < tracks.length) {
-            playIndex(first.originalIndex, true)
-        } else if (first) {
-            playQueuedTrack(first, true)
-        }
-        if (groupTracks.length > 1) {
-            playQueue = MusicLogic.enqueueManyNext(playQueue, groupTracks.slice(1))
-            showFeedback("Lecture lancée · " + (groupTracks.length - 1) + " piste(s) à suivre")
-            scheduleSaveSession(false)
-        }
-    }
+    function enqueueTrackNext(track) { if (liveBound) musicService.enqueueTrackNext(track) }
+    function enqueueTrackLast(track) { if (liveBound) musicService.enqueueTrackLast(track) }
+    function removeQueueAt(idx) { if (liveBound) musicService.removeQueueAt(idx) }
+    function moveQueueAt(fromIdx, toIdx) { if (liveBound) musicService.moveQueueAt(fromIdx, toIdx) }
+    function clearQueue() { if (liveBound) musicService.clearQueue() }
+    function playQueuedTrack(track, startImmediately) { if (liveBound) musicService.playQueuedTrack(track, startImmediately) }
+    function playQueueAtIndex(idx) { if (liveBound) musicService.playQueueAtIndex(idx) }
+    function playGroupTracks(groupTracks) { if (liveBound) musicService.playGroupTracks(groupTracks) }
+    function enqueueGroupTracks(groupTracks) { if (liveBound) musicService.enqueueGroupTracks(groupTracks) }
 
-    function enqueueGroupTracks(groupTracks) {
-        if (preview || !Array.isArray(groupTracks) || groupTracks.length === 0) return
-        const res = MusicLogic.enqueueManyLast(playQueue, groupTracks)
-        playQueue = res.queue
-        showFeedback(res.added > 0
-            ? (res.added + " piste(s) ajoutée(s) à la file")
-            : "Déjà dans la file « À suivre »")
-        scheduleSaveSession(false)
-    }
-
-    function deleteManagedPlaylist(playlistId) {
-        if (preview || !playlistId) return
-        confirmDeleteId = ""
-        renamingPlaylistId = ""
-        exportingPlaylistId = ""
-        addingTracksMode = false
-        // Optimistic UI removal so the drawer updates immediately
-        playlists = (playlists || []).filter(p => p && p.id !== playlistId)
-        if (currentPlaylistId === playlistId) {
-            currentPlaylistId = "__folder__"
-            activePlaylistSelected("__folder__")
-        }
-        runMutation("delete", ["delete", playlistId])
-    }
-
-    function handleMutationResult(kind, data) {
-        if (data.ok) {
-            if (kind === "create" || kind === "import" || kind === "duplicate") {
-                if (data.playlistId) {
-                    root.currentPlaylistId = data.playlistId
-                    root.lastTargetPlaylistId = data.playlistId
-                    root._lastPrefsActivePlaylist = data.playlistId
-                    root.activePlaylistSelected(data.playlistId)
-                }
-                if (kind === "duplicate" && data.name)
-                    root.showFeedback("Dupliquée : « " + data.name + " »")
-                root.refreshLibrary()
-                root.notifySharedLibraryChanged()
-            } else if (kind === "rename") {
-                if (data.playlistId && data.oldPlaylistId === root.currentPlaylistId) {
-                    root.currentPlaylistId = data.playlistId
-                    root.currentPlaylistName = data.name || root.currentPlaylistName
-                    root._lastPrefsActivePlaylist = data.playlistId
-                    root.activePlaylistSelected(data.playlistId)
-                }
-                if (data.name) root.showFeedback("Renommée : « " + data.name + " »")
-                root.refreshLibrary()
-                root.notifySharedLibraryChanged()
-            } else if (kind === "export") {
-                const ext = (data.path && data.path.lastIndexOf(".") >= 0) ? data.path.slice(data.path.lastIndexOf(".")).toLowerCase() : ""
-                root.showFeedback("Exportée (" + (ext || ".m3u8") + ") · " + (data.count || 0) + " pistes")
-            } else if (kind === "toggle-favorite") {
-                if (Array.isArray(data.favoritesPaths))
-                    root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                root.showFeedback(data.favorited ? "Ajoutée aux Favoris" : "Retirée des Favoris")
-                if (root.currentPlaylistId === data.playlistId)
-                    root.loadPlaylistById(root.currentPlaylistId, false)
-                root.refreshPlaylistCounts()
-                root.notifySharedLibraryChanged()
-            } else if (kind === "exclude-folder") {
-                root.showFeedback("Dossier masqué (réversible dans Studio)")
-                root.refreshLibrary()
-                root.notifySharedLibraryChanged()
-            } else if (kind === "delete") {
-                root.confirmDeleteId = ""
-                root.addingTracksMode = false
-                root.refreshLibrary()
-                root.notifySharedLibraryChanged()
-            } else if (kind === "reorder") {
-                root.notifySharedLibraryChanged()
-            } else if (kind === "add") {
-                const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates)
-                if (msg) root.showFeedback(msg)
-                if (data.playlistId === root.currentPlaylistId && (data.added || 0) > 0) {
-                    root.loadPlaylistById(root.currentPlaylistId, false)
-                }
-                if ((data.added || 0) > 0) {
-                    root.refreshPlaylistCounts()
-                    root.notifySharedLibraryChanged()
-                }
-            } else {
-                root.loadPlaylistById(root.currentPlaylistId, false)
-                root.refreshPlaylistCounts()
-                root.notifySharedLibraryChanged()
-            }
-        } else if (data.error) {
-            if (data.error === "already-exists")
-                root.showFeedback("Une playlist porte déjà ce nom.")
-            else
-                root.statusMessage = "Opération playlist : " + data.error
-            if (kind === "delete" || kind === "toggle-favorite") root.refreshLibrary()
-        }
-    }
-
-    // Backend process: playlist mutations (create, rename, duplicate, delete, toggle-favorite, add-tracks, remove-track, move-track, import, export)
-    Process {
-        id: mutateProc
-        property string buffer: ""
-        property bool handled: false
-        property bool pendingRefresh: false
-        property string actionKind: ""
-        stdout: SplitParser {
-            onRead: line => {
-                mutateProc.buffer += line + "\n"
-                mutateProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    root.handleMutationResult(mutateProc.actionKind, data)
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (mutateProc.handled) return
-            try {
-                const data = JSON.parse(mutateProc.buffer.trim() || "{}")
-                mutateProc.handled = true
-                root.handleMutationResult(mutateProc.actionKind, data)
-            } catch (e) {
-                if (mutateProc.actionKind === "delete" || mutateProc.actionKind === "toggle-favorite")
-                    root.refreshLibrary()
-            }
-        })
-    }
-
-    // Backend process: large batch add-tracks over stdin JSON (no CLI arg length limit)
-    Process {
-        id: batchAddProc
-        stdinEnabled: true
-        property string buffer: ""
-        property bool handled: false
-        property string payloadLine: ""
-        stdout: SplitParser {
-            onRead: line => {
-                batchAddProc.buffer += line + "\n"
-                batchAddProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            if (running) {
-                buffer = ""
-                handled = false
-                if (payloadLine.length > 0) write(payloadLine)
-            }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    root.handleMutationResult("add", data)
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (batchAddProc.handled) return
-            try {
-                const data = JSON.parse(batchAddProc.buffer.trim() || "{}")
-                batchAddProc.handled = true
-                root.handleMutationResult("add", data)
-            } catch (e) {}
-        })
-    }
-
-    function runBatchAdd(playlistId, paths) {
-        if (preview || batchAddProc.running) return
-        batchAddProc.payloadLine = JSON.stringify({ paths: paths }) + "\n"
-        batchAddProc.command = ["python3", backendScript, "add-tracks", playlistId, "--stdin"]
-        batchAddProc.running = true
-    }
-
-    // Backend process: record play count & recents for Smart Views (fire-and-forget)
-    Process {
-        id: playRecordProc
-        property string pendingPath: ""
-        onExited: {
-            if (playRecordProc.pendingPath.length > 0) {
-                const next = playRecordProc.pendingPath
-                playRecordProc.pendingPath = ""
-                playRecordProc.command = ["python3", root.backendScript, "record-play", next]
-                playRecordProc.running = true
-            }
-        }
-    }
-
-    function recordTrackPlay(trackPath) {
-        if (preview || !trackPath) return
-        if (playRecordProc.running) {
-            playRecordProc.pendingPath = trackPath
-            return
-        }
-        playRecordProc.command = ["python3", backendScript, "record-play", trackPath]
-        playRecordProc.running = true
-    }
-
-    // Backend process: throttled session state persistence per profile (save-state --stdin)
-    Process {
-        id: sessionSaveProc
-        stdinEnabled: true
-        property string payloadLine: ""
-        property bool dirty: false
-        onRunningChanged: {
-            if (running && payloadLine.length > 0) write(payloadLine)
-        }
-        onExited: {
-            if (sessionSaveProc.dirty) {
-                sessionSaveProc.dirty = false
-                root.flushSessionState()
-            }
-        }
-    }
-
-    Timer {
-        id: sessionSaveTimer
-        interval: 4000
-        repeat: true
-        running: !root.preview && root.prefs.resumeSession && root.isPlaying
-        onTriggered: root.flushSessionState()
-    }
-
-    Timer {
-        id: sessionDebounceTimer
-        interval: 600
-        repeat: false
-        onTriggered: root.flushSessionState()
-    }
-
-    function scheduleSaveSession(immediate) {
-        if (preview || !prefs.resumeSession || !_sessionRestored) return
-        if (immediate) {
-            sessionDebounceTimer.stop()
-            flushSessionState()
-        } else {
-            sessionDebounceTimer.restart()
-        }
-    }
-
-    function flushSessionState() {
-        if (preview || !prefs.resumeSession || !_sessionRestored) return
-        const payload = {
-            playlistId: currentPlaylistId || "",
-            trackPath: (currentTrack && currentTrack.path) ? currentTrack.path : "",
-            positionMs: Math.max(0, Math.round(positionMs || 0)),
-            volume: Math.round(volumeLevel * 100),
-            muted: !!muted,
-            shuffle: !!shuffle,
-            repeatMode: repeatMode || "all",
-            queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean)
-        }
-        if (sessionSaveProc.running) {
-            sessionSaveProc.dirty = true
-            return
-        }
-        sessionSaveProc.payloadLine = JSON.stringify(payload) + "\n"
-        sessionSaveProc.command = ["python3", backendScript, "save-state", "--stdin"]
-        sessionSaveProc.running = true
-    }
-
-    // Play Queue ("À suivre") actions
-    function enqueueTrackNext(track) {
-        if (preview || !track || !track.path) return
-        playQueue = MusicLogic.enqueueNext(playQueue, track)
-        showFeedback("Jouera juste après : " + (track.title || track.fileName || "piste"))
-        scheduleSaveSession(false)
-    }
-
-    function enqueueTrackLast(track) {
-        if (preview || !track || !track.path) return
-        const res = MusicLogic.enqueueLast(playQueue, track)
-        playQueue = res.queue
-        showFeedback(res.added
-            ? ("Ajoutée à la file (" + playQueue.length + ")")
-            : "Déjà dans la file « À suivre »")
-        scheduleSaveSession(false)
-    }
-
-    function removeQueueAt(idx) {
-        if (preview) return
-        playQueue = MusicLogic.removeFromQueue(playQueue, idx)
-        scheduleSaveSession(false)
-    }
-
-    function moveQueueAt(fromIdx, toIdx) {
-        if (preview) return
-        playQueue = MusicLogic.moveQueueItem(playQueue, fromIdx, toIdx)
-        scheduleSaveSession(false)
-    }
-
-    function clearQueue() {
-        if (preview || playQueue.length === 0) return
-        playQueue = []
-        showFeedback("File « À suivre » vidée")
-        scheduleSaveSession(false)
-    }
-
-    function playQueuedTrack(track, startImmediately) {
-        if (preview || !track || !track.url) {
-            statusMessage = track && track.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
-            return
-        }
-        skipBrokenTimer.stop()
-        activeQueuedTrack = track
-        _restoredPreviewPosMs = 0
-        statusMessage = ""
-        requestWaveformFor(track)
-        if (engine) {
-            engine.loadAndPlay(track.url, startImmediately !== false)
-            if (startImmediately !== false && track.path) recordTrackPlay(track.path)
-        } else {
-            statusMessage = "Moteur audio non initialisé."
-        }
-        scheduleSaveSession(false)
-        waveCanvas.requestPaint()
-    }
-
-    function playQueueAtIndex(idx) {
-        if (preview || idx < 0 || idx >= playQueue.length) return
-        const tr = playQueue[idx]
-        playQueue = MusicLogic.removeFromQueue(playQueue, idx)
-        playQueuedTrack(tr, true)
-    }
-
-    // Backend process: pick playlist, audio files or export destination from OS dialog
-    Process {
-        id: pickerProc
-        property string buffer: ""
-        property string mode: ""
-        property string exportPlaylistId: ""
-        property string exportFormat: "m3u8"
-        stdout: SplitParser { onRead: line => pickerProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            try {
-                const data = JSON.parse(pickerProc.buffer.trim() || "{}")
-                if (!data.ok) {
-                    if (data.message) root.statusMessage = data.message
-                    return
-                }
-                if (pickerProc.mode === "import-playlist" && data.path) {
-                    root.runMutation("import", ["import", data.path])
-                } else if (pickerProc.mode === "add-files" && Array.isArray(data.paths) && data.paths.length > 0 && root.currentPlaylistEditable) {
-                    root.addTracksToPlaylist(root.currentPlaylistId, data.paths)
-                } else if (pickerProc.mode === "export-playlist" && data.path && pickerProc.exportPlaylistId) {
-                    root.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, root.effectiveFolder])
-                }
-            } catch (e) {}
-        }
-    }
-
-    function refreshLibrary() {
-        if (preview) return
-        libraryLoaded = true
-        if (listProc.running) { listProc.pendingRefresh = true; return }
-        listProc.command = ["python3", backendScript, "list", effectiveFolder]
-        listProc.running = true
-    }
-
-    function refreshPlaylistCounts() {
-        refreshLibrary()
-    }
-
-    function loadPlaylistById(plId, autoPlay) {
-        if (preview || !plId) return
-        if (loadProc.running) loadProc.running = false
-        loadProc.autoPlayFirst = !!autoPlay
-        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder]
-        loadProc.running = true
-    }
-
-    function runMutation(kind, args) {
-        if (preview || mutateProc.running) return
-        mutateProc.actionKind = kind
-        mutateProc.command = ["python3", backendScript].concat(args)
-        mutateProc.running = true
-    }
-
-    function openImportPlaylistPicker() {
-        if (preview || pickerProc.running) return
-        pickerProc.mode = "import-playlist"
-        pickerProc.command = ["python3", backendScript, "pick-playlist", effectiveFolder]
-        pickerProc.running = true
-    }
-
-    function openAddFilesPicker() {
-        if (preview || pickerProc.running || !currentPlaylistEditable) return
-        pickerProc.mode = "add-files"
-        pickerProc.command = ["python3", backendScript, "pick-files", effectiveFolder]
-        pickerProc.running = true
-    }
-
-    function startWaveformExtraction(trackPath) {
-        if (preview || !trackPath) return
-        if (trackPath === waveformForPath && waveformBars.length > 0) return
-        if (waveProc.running) {
-            _queuedWavePath = trackPath
-            return
-        }
-        waveformLoading = true
-        waveProc.pendingPath = trackPath
-        waveProc.command = ["python3", backendScript, "waveform", trackPath, "120"]
-        waveProc.running = true
-    }
-
-    function requestWaveformFor(track) {
-        if (!track || !track.path) return
-        startWaveformExtraction(track.path)
-    }
-
-    function rebuildShuffle() {
-        shuffleOrder = MusicLogic.buildShuffleOrder(tracks.length, currentIndex)
-    }
-
-    function playIndex(idx, startImmediately) {
-        if (preview || idx < 0 || idx >= tracks.length) return
-        const tr = tracks[idx]
-        if (!tr || !tr.url) {
-            statusMessage = tr && tr.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
-            return
-        }
-        skipBrokenTimer.stop()
-        activeQueuedTrack = null
-        _restoredPreviewPosMs = 0
-        currentIndex = idx
-        statusMessage = ""
-        if (shuffle && shuffleOrder.length !== tracks.length) rebuildShuffle()
-        requestWaveformFor(tr)
-        if (engine) {
-            engine.loadAndPlay(tr.url, startImmediately !== false)
-            if (startImmediately !== false && tr.path) recordTrackPlay(tr.path)
-        } else {
-            statusMessage = "Moteur audio non initialisé."
-        }
-        scheduleSaveSession(false)
-        waveCanvas.requestPaint()
-    }
-
-    function togglePlayPause() {
-        if (preview) return
-        if (!engine) {
-            statusMessage = "Moteur audio non initialisé."
-            return
-        }
-        if (engine.playing) {
-            engine.pause()
-        } else if (engine.sourceUrl) {
-            engine.play()
-        } else if (tracks.length > 0) {
-            playIndex(currentIndex >= 0 ? currentIndex : 0, true)
-        }
-    }
-
-    function playNext(autoEnd) {
-        if (preview) return
-        if (autoEnd && repeatMode === "one" && engine && (activeQueuedTrack || currentIndex >= 0)) {
-            engine.seek(0)
-            engine.play()
-            return
-        }
-        if (Array.isArray(playQueue) && playQueue.length > 0) {
-            const shifted = MusicLogic.shiftQueue(playQueue)
-            playQueue = shifted.queue
-            if (shifted.track) {
-                playQueuedTrack(shifted.track, true)
-                return
-            }
-        }
-        if (tracks.length === 0) {
-            if (engine) engine.stop()
-            return
-        }
-        const nextIdx = MusicLogic.nextTrackIndex(currentIndex, tracks.length, repeatMode, shuffle, shuffleOrder, !!autoEnd)
-        if (nextIdx >= 0) {
-            playIndex(nextIdx, true)
-        } else if (engine) {
-            activeQueuedTrack = null
-            engine.stop()
-        }
-    }
-
-    function playPrevious() {
-        if (preview || tracks.length === 0) return
-        const act = MusicLogic.previousTrackAction(currentIndex, positionMs, tracks.length, repeatMode, shuffle, shuffleOrder)
-        if (act.restart && engine) {
-            engine.seek(0)
-            if (!engine.playing) engine.play()
-        } else if (act.index >= 0) {
-            playIndex(act.index, true)
-        }
-    }
-
-    function handleTrackEnded() {
-        playNext(true)
-    }
-
-    function setVolume(lvl) {
-        const clamped = Math.max(0, Math.min(1, lvl))
-        volumeLevel = clamped
-        if (muted && clamped > 0) muted = false
-        if (engine) {
-            engine.volume = clamped
-            engine.userMuted = muted
-        }
-        scheduleSaveSession(false)
-    }
-
-    function toggleMute() {
-        muted = !muted
-        if (engine) engine.userMuted = muted
-        scheduleSaveSession(false)
-    }
-
-    function toggleShuffle() {
-        shuffle = !shuffle
-        if (shuffle) rebuildShuffle()
-        scheduleSaveSession(false)
-    }
-
-    function cycleRepeatMode() {
-        repeatMode = MusicLogic.cycleRepeat(repeatMode)
-        scheduleSaveSession(false)
-    }
+    function playIndex(idx, startImmediately) { if (liveBound) musicService.playIndex(idx, startImmediately) }
+    function togglePlayPause() { if (liveBound) musicService.togglePlayPause() }
+    function playNext(autoEnd) { if (liveBound) musicService.playNext(autoEnd) }
+    function playPrevious() { if (liveBound) musicService.playPrevious() }
+    function seekTo(ms) { if (liveBound) musicService.seek(ms) }
+    function setVolume(lvl) { if (liveBound) musicService.setVolume(lvl) }
+    function toggleMute() { if (liveBound) musicService.toggleMute() }
+    function toggleShuffle() { if (liveBound) musicService.toggleShuffle() }
+    function cycleRepeatMode() { if (liveBound) musicService.cycleRepeatMode() }
 
     function cycleWaveformStyleAction() {
         if (preview) return
@@ -1305,10 +338,10 @@ Design.EdgeSurface {
     }
 
     Component.onCompleted: {
-        if (!preview) refreshLibrary()
-    }
-    Component.onDestruction: {
-        if (!preview) flushSessionState()
+        if (liveBound) {
+            if (!musicService.libraryLoaded) musicService.refreshLibrary()
+            else Qt.callLater(scrollToActiveTrack)
+        }
     }
 
     // Unified minimalist 24x24 vector icon renderer (consistent 1.8px stroke, round caps/joins)
@@ -1904,7 +937,7 @@ Design.EdgeSurface {
                             updateRatio(mouse.x)
                             const targetMs = MusicLogic.computeSeekPosition(mouse.x, width, root.durationMs)
                             root.scrubbing = false
-                            if (root.engine) root.engine.seek(targetMs)
+                            root.seekTo(targetMs)
                             waveCanvas.requestPaint()
                         }
                         onCanceled: {
@@ -3076,7 +2109,7 @@ Design.EdgeSurface {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.runMutation("remove", ["remove-track", root.currentPlaylistId, String(row.origIdx)])
+                                            onClicked: root.removeTrackFromCurrent(row.origIdx)
                                         }
                                     }
                                 }
@@ -3179,7 +2212,7 @@ Design.EdgeSurface {
                                         enabled: !root.preview
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.selectedGroupKey = gCell.modelData.key
+                                        onClicked: root.selectGroupAction(gCell.modelData.key)
                                     }
 
                                     ColumnLayout {
@@ -3326,7 +2359,7 @@ Design.EdgeSurface {
                                     PlayerBtn {
                                         btnSize: 26
                                         tip: "Retour à la grille"
-                                        onClicked: root.selectedGroupKey = ""
+                                        onClicked: root.selectGroupAction("")
                                         contentItem: Item {
                                             IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "back"; ink: root.theme.text }
                                         }
@@ -3417,6 +2450,7 @@ Design.EdgeSurface {
                             }
 
                             ListView {
+                                id: groupDetailTrackList
                                 Layout.fillWidth: true
                                 Layout.fillHeight: true
                                 clip: true
@@ -3704,7 +2738,7 @@ Design.EdgeSurface {
                                             onTriggered: {
                                                 const idx = root.contextTrackIndex
                                                 root.closeTrackMenu()
-                                                root.runMutation("remove", ["remove-track", root.currentPlaylistId, String(idx)])
+                                                root.removeTrackFromCurrent(idx)
                                             }
                                         }
                                     }
@@ -4174,7 +3208,7 @@ Design.EdgeSurface {
                                     onClicked: {
                                         const name = newPlaylistInput.text.trim()
                                         if (name.length > 0) {
-                                            root.runMutation("create", ["create", name])
+                                            root.createPlaylistAction(name)
                                             newPlaylistInput.text = ""
                                             root.creatingPlaylist = false
                                         }
@@ -4230,12 +3264,7 @@ Design.EdgeSurface {
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
-                                            root.confirmDeleteId = ""
-                                            root.renamingPlaylistId = ""
-                                            root.exportingPlaylistId = ""
-                                            root.addingTracksMode = false
-                                            root.loadPlaylistById(plItem.modelData.id, false)
-                                            root.activePlaylistSelected(plItem.modelData.id)
+                                            root.selectPlaylist(plItem.modelData.id)
                                             playlistDrawerItem.opened = false
                                         }
                                     }

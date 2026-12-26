@@ -593,10 +593,15 @@ function normalizeSessionState(raw) {
     const s = (raw && typeof raw === "object") ? raw : {};
     const vol = normalizeVolume(s.volume);
     const pos = (typeof s.positionMs === "number" && Number.isFinite(s.positionMs) && s.positionMs >= 0) ? Math.round(s.positionMs) : 0;
+    const gk = (typeof s.selectedGroupKey === "string" && s.selectedGroupKey.length <= 1024 && !/[\u0000-\u001f\u007f]/.test(s.selectedGroupKey))
+        ? s.selectedGroupKey : "";
     return {
         playlistId: normalizePlaylistId(s.playlistId) || "",
         trackPath: typeof s.trackPath === "string" ? s.trackPath : "",
         positionMs: pos,
+        viewMode: normalizeViewMode(s.viewMode) || "tracks",
+        selectedGroupKey: gk,
+        sortMode: normalizeSortMode(s.sortMode) || "custom",
         volume: vol !== undefined ? vol : 75,
         muted: typeof s.muted === "boolean" ? s.muted : false,
         shuffle: typeof s.shuffle === "boolean" ? s.shuffle : false,
