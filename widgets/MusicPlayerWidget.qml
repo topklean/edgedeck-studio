@@ -1239,8 +1239,8 @@ Design.EdgeSurface {
                     }
                     Item { Layout.fillWidth: true }
                     Text {
-                        visible: !root.preview && root.tracks.length > 0
-                        text: (root.currentIndex >= 0 ? (root.currentIndex + 1) : 0) + " / " + root.tracks.length
+                        visible: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0)
+                        text: (root.currentIndex >= 0 ? (root.currentIndex + 1) : 0) + " / " + (root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length)
                         color: root.theme.muted
                         font.pixelSize: 10
                         textFormat: Text.PlainText
@@ -1325,7 +1325,7 @@ Design.EdgeSurface {
                         MediaCtrlBtn {
                             variant: "subtle"
                             btnSize: root.compactHeight ? 28 : 32
-                            enabled: !root.preview && root.tracks.length > 0
+                            enabled: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0 || !!root.currentTrack)
                             Accessible.name: "Piste précédente"
                             onClicked: root.playPrevious()
                             contentItem: Item {
@@ -1342,7 +1342,7 @@ Design.EdgeSurface {
                         MediaCtrlBtn {
                             variant: "primary"
                             btnSize: root.compactHeight ? 32 : 38
-                            enabled: !root.preview && root.tracks.length > 0
+                            enabled: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0 || !!root.currentTrack)
                             Accessible.name: root.isPlaying ? "Pause" : "Lecture"
                             onClicked: root.togglePlayPause()
                             contentItem: Item {
@@ -1360,7 +1360,7 @@ Design.EdgeSurface {
                         MediaCtrlBtn {
                             variant: "subtle"
                             btnSize: root.compactHeight ? 28 : 32
-                            enabled: !root.preview && root.tracks.length > 0
+                            enabled: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0 || !!root.currentTrack)
                             Accessible.name: "Piste suivante"
                             onClicked: root.playNext(false)
                             contentItem: Item {
@@ -1667,7 +1667,7 @@ Design.EdgeSurface {
                             // View mode switcher pill: Pistes <-> Albums <-> Dossiers (Wave 4 item 7)
                             Rectangle {
                                 id: viewModePill
-                                visible: !root.addingTracksMode && (root.preview || root.tracks.length > 0)
+                                visible: !root.addingTracksMode && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
                                 Layout.preferredHeight: 24
                                 implicitWidth: viewPillRow.implicitWidth + 10
                                 radius: 12
@@ -1756,7 +1756,7 @@ Design.EdgeSurface {
                             // Reversible quick sort pill (never alters saved drag-and-drop order)
                             Rectangle {
                                 id: sortModePill
-                                visible: !root.addingTracksMode && root.viewMode === "tracks" && (root.preview || root.tracks.length > 1)
+                                visible: !root.addingTracksMode && root.viewMode === "tracks" && (root.preview || root.totalTracksCount > 1 || root.tracks.length > 1 || root.searchQuery.length > 0)
                                 Layout.preferredHeight: 24
                                 implicitWidth: sortPillRow.implicitWidth + 12
                                 radius: 12
@@ -1959,9 +1959,10 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Quick track filter + batch "+ Tout" button (shown when playlist has more than 3 tracks) (+10%)
+                    // Quick search bar + batch "+ Tout" button (always visible even with 0 results so user can edit/clear search)
                     RowLayout {
-                        visible: !root.preview && !root.addingTracksMode && root.tracks.length > 3 && !root.compactHeight
+                        id: trackFilterBar
+                        visible: !root.preview && !root.addingTracksMode && (!root.compactHeight || root.searchQuery.length > 0)
                         Layout.fillWidth: true
                         spacing: 5
                         Rectangle {
@@ -1984,13 +1985,21 @@ Design.EdgeSurface {
                                     font.pixelSize: 12
                                     clip: true
                                     maximumLength: 80
-                                    text: root.searchQuery
-                                    onTextChanged: root.searchQuery = text
-                                    Keys.onEscapePressed: { text = ""; focus = false }
+                                    onTextChanged: if (root.searchQuery !== text) root.searchQuery = text
+                                    Keys.onEscapePressed: { text = ""; root.searchQuery = ""; focus = false }
+                                    Connections {
+                                        target: root
+                                        function onSearchQueryChanged() {
+                                            if (trackFilterInput.text !== root.searchQuery)
+                                                trackFilterInput.text = root.searchQuery
+                                        }
+                                    }
                                     Text {
                                         anchors.fill: parent
                                         verticalAlignment: Text.AlignVCenter
-                                        text: "Filtrer les pistes (titre, artiste, FLAC…)"
+                                        text: root.viewMode === "folders"
+                                            ? "Rechercher un dossier, artiste, style…"
+                                            : (root.viewMode === "albums" ? "Rechercher un album, artiste, style…" : "Filtrer les pistes (titre, artiste, FLAC…)")
                                         color: root.theme.muted
                                         font.pixelSize: 11
                                         visible: !trackFilterInput.text
@@ -2920,6 +2929,35 @@ Design.EdgeSurface {
                             }
                         }
 
+                        // Empty-results message when search returns 0 items (keeps search input visible + 1-tap clear)
+                        ColumnLayout {
+                            id: searchEmptyState
+                            visible: !root.preview && !root.addingTracksMode && !root.viewReloadFrozen && root.searchQuery.length > 0
+                                && ((root.viewMode === "tracks" && root.tracksListCount === 0)
+                                    || (root.viewMode !== "tracks" && !root.activeGroup && root.groupsGridCount === 0))
+                            anchors.centerIn: parent
+                            width: Math.min(parent.width - 24, 260)
+                            spacing: 6
+                            z: 5
+                            Text {
+                                Layout.fillWidth: true
+                                horizontalAlignment: Text.AlignHCenter
+                                text: "Aucun résultat pour « " + root.searchQuery + " »"
+                                color: root.theme.muted
+                                font.pixelSize: 12
+                                font.bold: true
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                            PlayerBtn {
+                                Layout.alignment: Qt.AlignHCenter
+                                btnSize: 26
+                                activeState: true
+                                caption: "Effacer la recherche"
+                                onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
+                            }
+                        }
+
                         // P3: Quick A-Z alphabetical jump rail along the right edge (clickable & touch-draggable)
                         Rectangle {
                             id: azIndexRail
@@ -3236,7 +3274,7 @@ Design.EdgeSurface {
                                             onTriggered: {
                                                 const tr = root.contextTrack; const idx = root.contextTrackIndex
                                                 root.closeTrackMenu()
-                                                if (idx >= 0 && idx < root.tracks.length) root.playIndex(idx, true)
+                                                if (idx >= 0 && idx < root.tracksListCount) root.playIndex(idx, true)
                                                 else if (tr) root.playQueuedTrack(tr, true)
                                             }
                                         }
