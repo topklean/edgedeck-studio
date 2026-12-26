@@ -199,30 +199,36 @@ class TestMusicIndex(unittest.TestCase):
 
         ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
 
-        # Folders sorted by basename with accent folding: 01_Intro, Daft Punk, Électro Pulse, Muse, Radiohead, Zelda OST
+        # Folders sorted by basename with accent folding: 01_Intro(0), Daft Punk(1), Électro Pulse(2), Muse(3), Radiohead(4), Zelda OST(5)
         j_e = mi.query_groups(mode='folders', letter='E', limit=10, cache_root=self.cache)
         self.assertEqual(j_e['letter'], 'E')
-        self.assertTrue(j_e['hasPrev'])
-        self.assertEqual(j_e['offset'], 2)
-        self.assertEqual(j_e['groups'][0]['title'], 'Électro Pulse')
+        self.assertEqual(j_e['jumpIndex'], 2)
+        self.assertEqual(j_e['offset'], 0)  # page-aligned (2 // 10 * 10 = 0), so items before E remain scrollable!
+        self.assertEqual(j_e['groups'][j_e['jumpIndex'] - j_e['offset']]['title'], 'Électro Pulse')
 
         j_m = mi.query_groups(mode='folders', letter='M', limit=2, cache_root=self.cache)
-        self.assertEqual(j_m['offset'], 3)
-        self.assertEqual(j_m['groups'][0]['title'], 'Muse')
+        self.assertEqual(j_m['jumpIndex'], 3)
+        self.assertEqual(j_m['offset'], 2)  # page-aligned (3 // 2 * 2 = 2) -> contains Électro Pulse(2) & Muse(3)
+        self.assertEqual(j_m['groups'][j_m['jumpIndex'] - j_m['offset']]['title'], 'Muse')
+        self.assertTrue(j_m['hasPrev'])
         self.assertTrue(j_m['hasMore'])
-        # Next page continues from offset + len = 5 -> Zelda OST
-        j_next = mi.query_groups(mode='folders', offset=j_m['offset'] + len(j_m['groups']), limit=2, cache_root=self.cache)
-        self.assertEqual(j_next['groups'][0]['title'], 'Zelda OST')
+        # Next page continues cleanly from aligned offset 4 -> Radiohead(4), Zelda OST(5)
+        j_next = mi.query_groups(mode='folders', offset=4, limit=2, cache_root=self.cache)
+        self.assertEqual(j_next['groups'][0]['title'], 'Radiohead')
+        self.assertEqual(j_next['groups'][1]['title'], 'Zelda OST')
         self.assertFalse(j_next['hasMore'])
 
-        # Tracks A-Z jump automatically sorts alphabetically when sort_mode is custom
-        t_p = mi.query_tracks(sort_mode='custom', letter='P', limit=10, cache_root=self.cache)
+        # Tracks A-Z jump automatically sorts alphabetically when sort_mode is custom & returns page-aligned jumpIndex
+        t_p = mi.query_tracks(sort_mode='custom', letter='P', limit=2, cache_root=self.cache)
         self.assertEqual(t_p['sortMode'], 'title')
+        self.assertEqual(t_p['jumpIndex'], 4)
+        self.assertEqual(t_p['offset'], 4)
         self.assertTrue(t_p['hasPrev'])
         self.assertEqual(t_p['tracks'][0]['title'], 'Paranoid')
 
-        # '#' jumps back to offset 0
+        # '#' jumps back to index 0
         t_hash = mi.query_tracks(sort_mode='title', letter='#', limit=10, cache_root=self.cache)
+        self.assertEqual(t_hash['jumpIndex'], 0)
         self.assertEqual(t_hash['offset'], 0)
         self.assertFalse(t_hash['hasPrev'])
 

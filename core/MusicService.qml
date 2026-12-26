@@ -29,6 +29,8 @@ Item {
     signal tracksModelAppended(var newItems)
     signal groupsModelReset()
     signal groupsModelAppended(var newItems)
+    signal jumpTracksToIndex(int targetIndex)
+    signal jumpGroupsToIndex(int targetIndex)
 
     readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
     readonly property string effectiveFolder: fallbackFolderPath.length > 0 ? fallbackFolderPath : defaultMusicDir
@@ -40,14 +42,24 @@ Item {
     property bool currentPlaylistEditable: false
     property bool currentPlaylistIsSmart: false
     property real currentPlaylistDuration: 0
+    readonly property int tracksPageSize: 300
+    readonly property int groupsPageSize: 160
     property var tracks: []
+    property var _tracksPages: ({})
+    property int tracksPagesRev: 0
+    property int loadedTracksCount: 0
     property int totalTracksCount: 0
     property int tracksBaseOffset: 0
     property string tracksActiveLetter: ""
     property bool hasMoreTracks: false
     property bool loadingTracksView: false
     property bool loadingMoreTracks: false
+    property int _wantedTrackPage: -1
+    property int _pendingAutoPlayIndex: -1
     property var indexedGroups: []
+    property var _groupsPages: ({})
+    property int groupsPagesRev: 0
+    property int loadedGroupsCount: 0
     property int totalGroupsCount: 0
     property int groupsBaseOffset: 0
     property string groupsActiveLetter: ""
@@ -55,7 +67,10 @@ Item {
     property bool loadingGroupsView: false
     property bool loadingMoreGroups: false
     property bool loadingGroupDetail: false
+    property int _wantedGroupPage: -1
     property var indexedGroupTracks: []
+    property var selectedGroupMeta: null
+    property var activeTrackObj: null
     property var _groupsViewCache: ({})
     property var _scrollPositions: ({})
     property bool indexing: false
@@ -145,7 +160,11 @@ Item {
     }
     readonly property var currentTrack: {
         if (activeQueuedTrack && activeQueuedTrack.path) return activeQueuedTrack
-        if (currentIndex >= 0 && currentIndex < tracks.length) return tracks[currentIndex]
+        if (activeTrackObj && activeTrackObj.path) return activeTrackObj
+        if (currentIndex >= 0) {
+            const tr = trackAt(currentIndex)
+            if (tr && tr.path) return tr
+        }
         return null
     }
     readonly property var engine: engineLoader.item
@@ -432,17 +451,24 @@ Item {
                 if (data.editable && svc.currentPlaylistId) svc.lastTargetPlaylistId = svc.currentPlaylistId
                 if (svc.currentPlaylistId === "__folder__") svc.libraryTracks = data.tracks
                 svc.tracks = data.tracks
+                svc._tracksPages = ({})
+                svc.loadedTracksCount = data.tracks.length
+                svc.tracksPagesRev++
                 svc.totalTracksCount = data.tracks.length
                 svc.tracksBaseOffset = 0
                 svc.tracksActiveLetter = ""
                 svc.hasMoreTracks = false
                 svc.loadingTracksView = false
                 svc.indexedGroups = []
+                svc._groupsPages = ({})
+                svc.loadedGroupsCount = 0
+                svc.groupsPagesRev++
                 svc.totalGroupsCount = 0
                 svc.groupsBaseOffset = 0
                 svc.groupsActiveLetter = ""
                 svc.hasMoreGroups = false
                 svc.indexedGroupTracks = []
+                svc.selectedGroupMeta = null
                 svc.statusMessage = ""
                 svc.tracksModelReset()
                 svc.groupsModelReset()
@@ -750,12 +776,14 @@ Item {
         })
     }
 
-    // Backend process: paginated SQLite track query (300 tracks per page)
+    // Backend process: sparse paginated SQLite track query (300 tracks per page, bidirectional)
     Process {
         id: queryTracksProc
         property string buffer: ""
         property bool handled: false
         property bool appendMode: false
+        property bool jumpMode: false
+        property int requestedPage: 0
         property bool autoPlayFirst: false
         stdout: SplitParser {
             onRead: line => {
@@ -794,21 +822,45 @@ Item {
                 svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
             svc.statusMessage = ""
 
+            const pageOff = Number(data.offset) || 0
+            const pageIdx = Math.floor(pageOff / svc.tracksPageSize)
+
             if (queryTracksProc.appendMode) {
-                svc.tracks = (svc.tracks || []).concat(data.tracks)
-                if (svc.currentPlaylistId === "__folder__" && !svc.activeSearchQuery && svc.tracksBaseOffset === 0)
-                    svc.libraryTracks = svc.tracks
+                svc._storeTracksPage(pageIdx, data.tracks)
                 svc.tracksModelAppended(data.tracks)
-                if (svc.shuffle) svc.rebuildShuffle()
+                if (svc._pendingAutoPlayIndex >= 0) {
+                    const targetPlay = svc._pendingAutoPlayIndex
+                    const trReady = svc.trackAt(targetPlay)
+                    if (trReady) {
+                        svc._pendingAutoPlayIndex = -1
+                        svc.playIndex(targetPlay, true)
+                    }
+                }
                 return
             }
 
-            svc.tracksBaseOffset = Number(data.offset) || 0
-            svc.tracksActiveLetter = String(data.letter || "")
-            if (data.sortMode && data.sortMode !== svc.sortMode)
-                svc.sortMode = data.sortMode
+            if (queryTracksProc.jumpMode) {
+                const sortChanged = data.sortMode && data.sortMode !== svc.sortMode
+                if (sortChanged) {
+                    svc.sortMode = data.sortMode
+                    svc._tracksPages = ({})
+                    svc.loadedTracksCount = 0
+                }
+                svc.tracksBaseOffset = 0
+                svc.tracksActiveLetter = String(data.letter || "")
+                svc._storeTracksPage(pageIdx, data.tracks)
+                const jIdx = (typeof data.jumpIndex === "number" && data.jumpIndex >= 0) ? data.jumpIndex : pageOff
+                svc.jumpTracksToIndex(jIdx)
+                return
+            }
+
+            svc.tracksBaseOffset = 0
+            svc.tracksActiveLetter = ""
+            svc._tracksPages = ({})
+            svc.loadedTracksCount = 0
+            svc._storeTracksPage(pageIdx, data.tracks)
             svc.tracks = data.tracks
-            if (svc.currentPlaylistId === "__folder__" && !svc.activeSearchQuery && svc.tracksBaseOffset === 0)
+            if (svc.currentPlaylistId === "__folder__" && !svc.activeSearchQuery && pageIdx === 0)
                 svc.libraryTracks = data.tracks
             svc.tracksModelReset()
 
@@ -867,21 +919,42 @@ Item {
         onExited: (code) => Qt.callLater(() => {
             svc.loadingMoreTracks = false
             svc.loadingTracksView = false
-            if (queryTracksProc.handled) return
-            try {
-                const data = JSON.parse(queryTracksProc.buffer.trim() || "{}")
-                queryTracksProc.handled = true
-                queryTracksProc.applyResult(data)
-            } catch (e) {}
+            if (!queryTracksProc.handled) {
+                try {
+                    const data = JSON.parse(queryTracksProc.buffer.trim() || "{}")
+                    queryTracksProc.handled = true
+                    queryTracksProc.applyResult(data)
+                } catch (e) {}
+            }
+            if (svc._wantedTrackPage >= 0 && !svc._tracksPages[svc._wantedTrackPage]) {
+                const nextP = svc._wantedTrackPage
+                svc._wantedTrackPage = -1
+                svc._fetchTracksPageNow(nextP)
+            }
         })
     }
 
-    // Backend process: SQLite aggregated Albums / Folders grid query
+    Timer {
+        id: trackPageFetchTimer
+        interval: 35
+        repeat: false
+        onTriggered: {
+            if (svc._wantedTrackPage >= 0 && !queryTracksProc.running) {
+                const p = svc._wantedTrackPage
+                svc._wantedTrackPage = -1
+                if (!svc._tracksPages[p]) svc._fetchTracksPageNow(p)
+            }
+        }
+    }
+
+    // Backend process: sparse SQLite aggregated Albums / Folders grid query (bidirectional)
     Process {
         id: queryGroupsProc
         property string buffer: ""
         property bool handled: false
         property bool appendMode: false
+        property bool jumpMode: false
+        property int requestedPage: 0
         stdout: SplitParser {
             onRead: line => {
                 queryGroupsProc.buffer += line + "\n"
@@ -909,12 +982,24 @@ Item {
             if (!data.ok || !Array.isArray(data.groups)) return
             svc.totalGroupsCount = Number(data.totalCount) || 0
             svc.hasMoreGroups = !!data.hasMore
+            const pageOff = Number(data.offset) || 0
+            const pageIdx = Math.floor(pageOff / svc.groupsPageSize)
+
             if (queryGroupsProc.appendMode) {
-                svc.indexedGroups = (svc.indexedGroups || []).concat(data.groups)
+                svc._storeGroupsPage(pageIdx, data.groups)
                 svc.groupsModelAppended(data.groups)
-            } else {
-                svc.groupsBaseOffset = Number(data.offset) || 0
+            } else if (queryGroupsProc.jumpMode) {
+                svc.groupsBaseOffset = 0
                 svc.groupsActiveLetter = String(data.letter || "")
+                svc._storeGroupsPage(pageIdx, data.groups)
+                const jIdx = (typeof data.jumpIndex === "number" && data.jumpIndex >= 0) ? data.jumpIndex : pageOff
+                svc.jumpGroupsToIndex(jIdx)
+            } else {
+                svc.groupsBaseOffset = 0
+                svc.groupsActiveLetter = ""
+                svc._groupsPages = ({})
+                svc.loadedGroupsCount = 0
+                svc._storeGroupsPage(pageIdx, data.groups)
                 svc.indexedGroups = data.groups
                 svc.groupsModelReset()
             }
@@ -923,13 +1008,32 @@ Item {
         onExited: (code) => Qt.callLater(() => {
             svc.loadingMoreGroups = false
             svc.loadingGroupsView = false
-            if (queryGroupsProc.handled) return
-            try {
-                const data = JSON.parse(queryGroupsProc.buffer.trim() || "{}")
-                queryGroupsProc.handled = true
-                queryGroupsProc.applyResult(data)
-            } catch (e) {}
+            if (!queryGroupsProc.handled) {
+                try {
+                    const data = JSON.parse(queryGroupsProc.buffer.trim() || "{}")
+                    queryGroupsProc.handled = true
+                    queryGroupsProc.applyResult(data)
+                } catch (e) {}
+            }
+            if (svc._wantedGroupPage >= 0 && !svc._groupsPages[svc._wantedGroupPage]) {
+                const nextP = svc._wantedGroupPage
+                svc._wantedGroupPage = -1
+                svc._fetchGroupsPageNow(nextP)
+            }
         })
+    }
+
+    Timer {
+        id: groupPageFetchTimer
+        interval: 35
+        repeat: false
+        onTriggered: {
+            if (svc._wantedGroupPage >= 0 && !queryGroupsProc.running) {
+                const p = svc._wantedGroupPage
+                svc._wantedGroupPage = -1
+                if (!svc._groupsPages[p]) svc._fetchGroupsPageNow(p)
+            }
+        }
     }
 
     // Backend process: SQLite tracks inside an opened Album / Folder card
@@ -1305,6 +1409,120 @@ Item {
         enrichTrackProc.running = true
     }
 
+    // Sparse bidirectional page cache accessors (O(1) lookup, never resets ListView/GridView)
+    function _storeTracksPage(pageIdx, items) {
+        const next = Object.assign({}, _tracksPages)
+        next[pageIdx] = items || []
+        _tracksPages = next
+        let cnt = 0
+        for (const k in next) {
+            if (Array.isArray(next[k])) cnt += next[k].length
+        }
+        loadedTracksCount = cnt
+        tracksPagesRev++
+    }
+
+    function _storeGroupsPage(pageIdx, items) {
+        const next = Object.assign({}, _groupsPages)
+        next[pageIdx] = items || []
+        _groupsPages = next
+        let cnt = 0
+        for (const k in next) {
+            if (Array.isArray(next[k])) cnt += next[k].length
+        }
+        loadedGroupsCount = cnt
+        groupsPagesRev++
+    }
+
+    function trackAt(idx) {
+        if (idx < 0) return null
+        if (!isIndexedPlaylist) return (Array.isArray(tracks) && idx < tracks.length) ? tracks[idx] : null
+        const p = Math.floor(idx / tracksPageSize)
+        const arr = _tracksPages[p]
+        if (Array.isArray(arr)) {
+            const localIdx = idx - p * tracksPageSize
+            if (localIdx >= 0 && localIdx < arr.length) return arr[localIdx]
+        }
+        if (Array.isArray(tracks) && idx < tracks.length) return tracks[idx]
+        return null
+    }
+
+    function groupAt(idx) {
+        if (idx < 0) return null
+        const p = Math.floor(idx / groupsPageSize)
+        const arr = _groupsPages[p]
+        if (Array.isArray(arr)) {
+            const localIdx = idx - p * groupsPageSize
+            if (localIdx >= 0 && localIdx < arr.length) return arr[localIdx]
+        }
+        if (Array.isArray(indexedGroups) && idx < indexedGroups.length) return indexedGroups[idx]
+        return null
+    }
+
+    function findCachedGroupByKey(key) {
+        if (!key) return null
+        if (selectedGroupMeta && selectedGroupMeta.key === key) return selectedGroupMeta
+        for (const p in _groupsPages) {
+            const arr = _groupsPages[p]
+            if (!Array.isArray(arr)) continue
+            for (let i = 0; i < arr.length; i++) {
+                if (arr[i] && arr[i].key === key) return arr[i]
+            }
+        }
+        if (Array.isArray(indexedGroups)) {
+            const found = indexedGroups.find(item => item && item.key === key)
+            if (found) return found
+        }
+        return null
+    }
+
+    function ensureTrackPage(pageIdx) {
+        if (!enabled || !isIndexedPlaylist || pageIdx < 0) return
+        if (pageIdx * tracksPageSize >= totalTracksCount && totalTracksCount > 0) return
+        if (_tracksPages[pageIdx]) return
+        if (queryTracksProc.running && queryTracksProc.appendMode && queryTracksProc.requestedPage === pageIdx) return
+        _wantedTrackPage = pageIdx
+        if (!queryTracksProc.running && !trackPageFetchTimer.running) trackPageFetchTimer.start()
+    }
+
+    function ensureGroupPage(pageIdx) {
+        if (!enabled || !isIndexedPlaylist || viewMode === "tracks" || pageIdx < 0) return
+        if (pageIdx * groupsPageSize >= totalGroupsCount && totalGroupsCount > 0) return
+        if (_groupsPages[pageIdx]) return
+        if (queryGroupsProc.running && queryGroupsProc.appendMode && queryGroupsProc.requestedPage === pageIdx) return
+        _wantedGroupPage = pageIdx
+        if (!queryGroupsProc.running && !groupPageFetchTimer.running) groupPageFetchTimer.start()
+    }
+
+    function _fetchTracksPageNow(pageIdx) {
+        if (!enabled || !isIndexedPlaylist || pageIdx < 0) return
+        const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
+        const off = pageIdx * tracksPageSize
+        queryTracksProc.appendMode = true
+        queryTracksProc.jumpMode = false
+        queryTracksProc.requestedPage = pageIdx
+        queryTracksProc.autoPlayFirst = false
+        queryTracksProc.command = [
+            "python3", backendScript, "query-tracks",
+            plId, String(off), String(tracksPageSize), sortMode || "custom", activeSearchQuery || "", effectiveFolder
+        ]
+        queryTracksProc.running = true
+    }
+
+    function _fetchGroupsPageNow(pageIdx) {
+        if (!enabled || !isIndexedPlaylist || viewMode === "tracks" || pageIdx < 0) return
+        const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
+        const off = pageIdx * groupsPageSize
+        queryGroupsProc.appendMode = true
+        queryGroupsProc.jumpMode = false
+        queryGroupsProc.requestedPage = pageIdx
+        queryGroupsProc.command = [
+            "python3", backendScript, "query-groups",
+            plId, viewMode, String(off), String(groupsPageSize), activeSearchQuery || "", effectiveFolder
+        ]
+        queryGroupsProc.running = true
+    }
+
     // M1 view cache & scroll position memory across Albums <-> Folders <-> Tracks <-> Detail
     function _groupsCacheKey(mode) {
         return (currentPlaylistId || "__folder__") + "|" + (activeSearchQuery || "") + "|" + (mode || viewMode)
@@ -1322,14 +1540,16 @@ Item {
 
     function _saveCurrentGroupsCache() {
         if (!isIndexedPlaylist || (viewMode !== "albums" && viewMode !== "folders")) return
-        if (!Array.isArray(indexedGroups) || indexedGroups.length === 0) return
+        if (totalGroupsCount <= 0 && loadedGroupsCount <= 0) return
         _groupsViewCache[_groupsCacheKey(viewMode)] = {
+            pages: Object.assign({}, _groupsPages),
             items: indexedGroups.slice(),
             totalCount: totalGroupsCount,
+            loadedCount: loadedGroupsCount,
             hasMore: hasMoreGroups,
-            baseOffset: groupsBaseOffset,
             activeLetter: groupsActiveLetter,
             selectedGroupKey: selectedGroupKey,
+            selectedGroupMeta: selectedGroupMeta,
             groupTracks: Array.isArray(indexedGroupTracks) ? indexedGroupTracks.slice() : []
         }
     }
@@ -1337,14 +1557,18 @@ Item {
     function _restoreGroupsCache(mode) {
         if (!isIndexedPlaylist || (mode !== "albums" && mode !== "folders")) return false
         const entry = _groupsViewCache[_groupsCacheKey(mode)]
-        if (!entry || !Array.isArray(entry.items) || entry.items.length === 0) return false
-        indexedGroups = entry.items
-        totalGroupsCount = entry.totalCount
-        hasMoreGroups = entry.hasMore
-        groupsBaseOffset = entry.baseOffset || 0
+        if (!entry || (entry.totalCount <= 0 && (!entry.items || entry.items.length === 0))) return false
+        _groupsPages = Object.assign({}, entry.pages || ({}))
+        indexedGroups = Array.isArray(entry.items) ? entry.items : []
+        totalGroupsCount = entry.totalCount || indexedGroups.length
+        loadedGroupsCount = entry.loadedCount || indexedGroups.length
+        hasMoreGroups = !!entry.hasMore
+        groupsBaseOffset = 0
         groupsActiveLetter = entry.activeLetter || ""
         selectedGroupKey = entry.selectedGroupKey || ""
+        selectedGroupMeta = entry.selectedGroupMeta || null
         indexedGroupTracks = Array.isArray(entry.groupTracks) ? entry.groupTracks : []
+        groupsPagesRev++
         groupsModelReset()
         return true
     }
@@ -1370,80 +1594,89 @@ Item {
     function loadIndexedTracks(append, autoPlay, letter) {
         if (!enabled) return
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
-        const off = append ? (tracksBaseOffset + (tracks ? tracks.length : 0)) : 0
+        if (append) {
+            const nextPage = Math.floor(loadedTracksCount / tracksPageSize)
+            ensureTrackPage(nextPage)
+            return
+        }
         if (queryTracksProc.running) queryTracksProc.running = false
-        queryTracksProc.appendMode = !!append
+        queryTracksProc.appendMode = false
+        queryTracksProc.jumpMode = !!letter
+        queryTracksProc.requestedPage = 0
         queryTracksProc.autoPlayFirst = !!autoPlay
         let cmd = [
             "python3", backendScript, "query-tracks",
-            plId, String(off), "300", sortMode || "custom", activeSearchQuery || "", effectiveFolder
+            plId, "0", String(tracksPageSize), sortMode || "custom", activeSearchQuery || "", effectiveFolder
         ]
-        if (!append && letter) cmd.push("--letter", String(letter))
+        if (letter) cmd.push("--letter", String(letter))
         queryTracksProc.command = cmd
         queryTracksProc.running = true
     }
 
     function loadMoreTracks() {
-        if (!isIndexedPlaylist || !hasMoreTracks || loadingMoreTracks || loadingTracksView) return
-        loadIndexedTracks(true, false, "")
+        if (!isIndexedPlaylist || loadingMoreTracks || loadingTracksView) return
+        const nextPage = Math.floor(loadedTracksCount / tracksPageSize)
+        ensureTrackPage(nextPage)
     }
 
     function loadIndexedGroups(append, letter) {
         if (!enabled || !isIndexedPlaylist || viewMode === "tracks") return
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
-        const off = append ? (groupsBaseOffset + (indexedGroups ? indexedGroups.length : 0)) : 0
+        if (append) {
+            const nextPage = Math.floor(loadedGroupsCount / groupsPageSize)
+            ensureGroupPage(nextPage)
+            return
+        }
         if (queryGroupsProc.running) queryGroupsProc.running = false
-        queryGroupsProc.appendMode = !!append
+        queryGroupsProc.appendMode = false
+        queryGroupsProc.jumpMode = !!letter
+        queryGroupsProc.requestedPage = 0
         let cmd = [
             "python3", backendScript, "query-groups",
-            plId, viewMode, String(off), "160", activeSearchQuery || "", effectiveFolder
+            plId, viewMode, "0", String(groupsPageSize), activeSearchQuery || "", effectiveFolder
         ]
-        if (!append && letter) cmd.push("--letter", String(letter))
+        if (letter) cmd.push("--letter", String(letter))
         queryGroupsProc.command = cmd
         queryGroupsProc.running = true
     }
 
     function loadMoreGroups() {
-        if (!isIndexedPlaylist || !hasMoreGroups || loadingMoreGroups || loadingGroupsView) return
-        loadIndexedGroups(true, "")
+        if (!isIndexedPlaylist || loadingMoreGroups || loadingGroupsView) return
+        const nextPage = Math.floor(loadedGroupsCount / groupsPageSize)
+        ensureGroupPage(nextPage)
     }
 
+    // P3: Move directly to the first item starting with `letter` WITHOUT filtering (full bidirectional scroll stays active)
     function jumpToLetter(letter) {
         const l = String(letter || "").trim().toUpperCase()
-        if (!l) return
+        if (!l || !isIndexedPlaylist) return
         if (viewMode === "tracks") {
-            if (!isIndexedPlaylist) return
-            if (sortMode !== "title" && sortMode !== "artist" && sortMode !== "album")
+            tracksActiveLetter = l
+            if (l === "#" && (sortMode === "title" || sortMode === "artist" || sortMode === "album") && _tracksPages[0]) {
+                jumpTracksToIndex(0)
+                return
+            }
+            if (sortMode !== "title" && sortMode !== "artist" && sortMode !== "album") {
                 sortMode = "title"
-            saveScrollPosition("tracks|" + (currentPlaylistId || "__folder__") + "|" + (activeSearchQuery || "") + "|" + sortMode, 0)
+                _tracksPages = ({})
+                loadedTracksCount = 0
+            }
             loadIndexedTracks(false, false, l)
         } else {
-            if (!isIndexedPlaylist) return
             selectedGroupKey = ""
+            selectedGroupMeta = null
             indexedGroupTracks = []
-            saveScrollPosition(_groupsCacheKey(viewMode), 0)
-            delete _groupsViewCache[_groupsCacheKey(viewMode)]
+            groupsActiveLetter = l
+            if (l === "#" && _groupsPages[0]) {
+                jumpGroupsToIndex(0)
+                return
+            }
             loadIndexedGroups(false, l)
         }
     }
 
     function resetLetterJump() {
-        if (viewMode === "tracks") {
-            if (!isIndexedPlaylist) return
-            tracksBaseOffset = 0
-            tracksActiveLetter = ""
-            saveScrollPosition("tracks|" + (currentPlaylistId || "__folder__") + "|" + (activeSearchQuery || "") + "|" + sortMode, 0)
-            loadIndexedTracks(false, false, "")
-        } else {
-            if (!isIndexedPlaylist) return
-            groupsBaseOffset = 0
-            groupsActiveLetter = ""
-            selectedGroupKey = ""
-            indexedGroupTracks = []
-            saveScrollPosition(_groupsCacheKey(viewMode), 0)
-            delete _groupsViewCache[_groupsCacheKey(viewMode)]
-            loadIndexedGroups(false, "")
-        }
+        jumpToLetter("#")
     }
 
     function loadIndexedGroupTracks(groupKey, autoPlay) {
@@ -1720,8 +1953,9 @@ Item {
         setViewMode(MusicLogic.cycleViewMode(viewMode))
     }
 
-    function selectGroup(groupKey) {
+    function selectGroup(groupKey, groupMeta) {
         selectedGroupKey = groupKey || ""
+        selectedGroupMeta = selectedGroupKey ? (groupMeta || findCachedGroupByKey(selectedGroupKey)) : null
         _saveCurrentGroupsCache()
         if (isIndexedPlaylist && selectedGroupKey) loadIndexedGroupTracks(selectedGroupKey)
         else indexedGroupTracks = []
@@ -1861,14 +2095,23 @@ Item {
     }
 
     function playIndex(idx, startImmediately) {
-        if (idx < 0 || idx >= tracks.length) return
-        const tr = tracks[idx]
-        if (!tr || !tr.url) {
-            statusMessage = tr && tr.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
+        const limitCount = isIndexedPlaylist ? totalTracksCount : tracks.length
+        if (idx < 0 || idx >= limitCount) return
+        const tr = trackAt(idx)
+        if (!tr) {
+            if (isIndexedPlaylist) {
+                _pendingAutoPlayIndex = idx
+                ensureTrackPage(Math.floor(idx / tracksPageSize))
+            }
+            return
+        }
+        if (!tr.url) {
+            statusMessage = tr.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
             return
         }
         skipBrokenTimer.stop()
         activeQueuedTrack = null
+        activeTrackObj = tr
         _restoredPreviewPosMs = 0
         currentIndex = idx
         statusMessage = ""
@@ -1894,7 +2137,7 @@ Item {
             engine.pause()
         } else if (engine.sourceUrl) {
             engine.play()
-        } else if (tracks.length > 0) {
+        } else if ((isIndexedPlaylist ? totalTracksCount : tracks.length) > 0) {
             playIndex(currentIndex >= 0 ? currentIndex : 0, true)
         }
     }
@@ -1913,22 +2156,25 @@ Item {
                 return
             }
         }
-        if (tracks.length === 0) {
+        const totalCnt = isIndexedPlaylist ? totalTracksCount : tracks.length
+        if (totalCnt === 0) {
             if (engine) engine.stop()
             return
         }
-        const nextIdx = MusicLogic.nextTrackIndex(currentIndex, tracks.length, repeatMode, shuffle, shuffleOrder, !!autoEnd)
+        const nextIdx = MusicLogic.nextTrackIndex(currentIndex, totalCnt, repeatMode, shuffle, shuffleOrder, !!autoEnd)
         if (nextIdx >= 0) {
             playIndex(nextIdx, true)
         } else if (engine) {
             activeQueuedTrack = null
+            activeTrackObj = null
             engine.stop()
         }
     }
 
     function playPrevious() {
-        if (tracks.length === 0) return
-        const act = MusicLogic.previousTrackAction(currentIndex, positionMs, tracks.length, repeatMode, shuffle, shuffleOrder)
+        const totalCnt = isIndexedPlaylist ? totalTracksCount : tracks.length
+        if (totalCnt === 0) return
+        const act = MusicLogic.previousTrackAction(currentIndex, positionMs, totalCnt, repeatMode, shuffle, shuffleOrder)
         if (act.restart && engine) {
             engine.seek(0)
             if (!engine.playing) engine.play()

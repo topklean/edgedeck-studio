@@ -854,17 +854,19 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
         agg = conn.execute(f'SELECT COUNT(*) AS cnt, COALESCE(SUM(duration), 0) AS dur FROM tracks {where}', params).fetchone()
         total_count = int(agg['cnt'] or 0)
         total_dur = round(float(agg['dur'] or 0.0), 1)
+        jump_index = -1
         if jump_letter:
             if jump_letter == '#':
-                off = 0
+                jump_index = 0
             else:
                 col = 'artist' if eff_sort == 'artist' else ('album' if eff_sort == 'album' else 'title')
                 extra = f"norm_sort_key({col}) < ?" if col == 'title' else f"({col} != '' AND norm_sort_key({col}) < ?)"
                 c_where = f"{where} AND {extra}" if where else f"WHERE {extra}"
                 pos_row = conn.execute(f'SELECT COUNT(*) AS cnt FROM tracks {c_where}', params + [jump_letter.lower()]).fetchone()
-                off = int(pos_row['cnt'] or 0)
-                if total_count > 0 and off >= total_count:
-                    off = max(0, total_count - min(lim, total_count))
+                jump_index = int(pos_row['cnt'] or 0)
+                if total_count > 0 and jump_index >= total_count:
+                    jump_index = total_count - 1
+            off = (jump_index // lim) * lim if jump_index >= 0 else 0
         rows = conn.execute(
             f'SELECT * FROM tracks {where} ORDER BY {order_sql} LIMIT ? OFFSET ?',
             params + [lim, off],
@@ -876,6 +878,7 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
             'totalDuration': total_dur,
             'offset': off,
             'limit': lim,
+            'jumpIndex': jump_index,
             'sortMode': eff_sort,
             'letter': jump_letter,
             'hasPrev': off > 0,
@@ -926,17 +929,19 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
             GROUP BY {group_col}
         '''
 
+        jump_index = -1
         if jump_letter:
             if jump_letter == '#':
-                off = 0
+                jump_index = 0
             else:
                 pos_row = conn.execute(
                     f'SELECT COUNT(*) AS cnt FROM ({grouped_cte}) WHERE sort_key < ?',
                     params + [jump_letter.lower()],
                 ).fetchone()
-                off = int(pos_row['cnt'] or 0)
-                if total_count > 0 and off >= total_count:
-                    off = max(0, total_count - min(lim, total_count))
+                jump_index = int(pos_row['cnt'] or 0)
+                if total_count > 0 and jump_index >= total_count:
+                    jump_index = total_count - 1
+            off = (jump_index // lim) * lim if jump_index >= 0 else 0
 
         rows = conn.execute(
             f'''SELECT * FROM ({grouped_cte})
@@ -988,6 +993,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
             'totalCount': total_count,
             'offset': off,
             'limit': lim,
+            'jumpIndex': jump_index,
             'letter': jump_letter,
             'hasPrev': off > 0,
             'hasMore': (off + len(groups)) < total_count,

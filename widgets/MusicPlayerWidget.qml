@@ -80,6 +80,9 @@ Design.EdgeSurface {
     readonly property real currentPlaylistDuration: liveBound ? musicService.currentPlaylistDuration : 0
     readonly property var tracks: liveBound ? musicService.tracks : []
     readonly property int totalTracksCount: liveBound ? musicService.totalTracksCount : (preview ? MusicLogic.demoTracks().length : 0)
+    readonly property int loadedTracksCount: liveBound ? musicService.loadedTracksCount : tracks.length
+    readonly property int tracksPagesRev: liveBound ? musicService.tracksPagesRev : 0
+    readonly property int tracksPageSize: liveBound ? musicService.tracksPageSize : 300
     readonly property int tracksBaseOffset: liveBound ? musicService.tracksBaseOffset : 0
     readonly property string tracksActiveLetter: liveBound ? musicService.tracksActiveLetter : ""
     readonly property bool hasMoreTracks: liveBound ? musicService.hasMoreTracks : false
@@ -91,6 +94,9 @@ Design.EdgeSurface {
     readonly property string indexShortBadge: liveBound ? musicService.indexShortBadge : ""
     readonly property var indexedGroups: liveBound ? musicService.indexedGroups : []
     readonly property int totalGroupsCount: liveBound ? musicService.totalGroupsCount : 0
+    readonly property int loadedGroupsCount: liveBound ? musicService.loadedGroupsCount : indexedGroups.length
+    readonly property int groupsPagesRev: liveBound ? musicService.groupsPagesRev : 0
+    readonly property int groupsPageSize: liveBound ? musicService.groupsPageSize : 160
     readonly property int groupsBaseOffset: liveBound ? musicService.groupsBaseOffset : 0
     readonly property string groupsActiveLetter: liveBound ? musicService.groupsActiveLetter : ""
     readonly property bool hasMoreGroups: liveBound ? musicService.hasMoreGroups : false
@@ -106,7 +112,16 @@ Design.EdgeSurface {
         (viewMode !== "tracks" && (isIndexedPlaylist ? totalGroupsCount > 8 : groupedCollections.length > 8))
         || (viewMode === "tracks" && (isIndexedPlaylist ? totalTracksCount > 20 : filteredTracks.length > 20))
     )
-    readonly property int activeWindowBaseOffset: viewMode === "tracks" ? tracksBaseOffset : groupsBaseOffset
+    readonly property int tracksListCount: {
+        if (preview) return filteredTracks.length
+        if (addingTracksMode) return filteredLibraryTracks.length
+        if (isIndexedPlaylist) return totalTracksCount
+        return filteredTracks.length
+    }
+    readonly property int groupsGridCount: {
+        if (preview || !isIndexedPlaylist) return groupedCollections.length
+        return totalGroupsCount
+    }
     readonly property string activeWindowLetter: viewMode === "tracks" ? tracksActiveLetter : groupsActiveLetter
     property bool _restoringScroll: false
     property string _azDragLetter: ""
@@ -181,8 +196,13 @@ Design.EdgeSurface {
         return []
     }
     readonly property var activeGroup: {
+        void(groupsPagesRev)
         if (viewMode === "tracks" || !selectedGroupKey) return null
-        const g = groupedCollections.find(item => item && item.key === selectedGroupKey) || null
+        let g = null
+        if (isIndexedPlaylist && liveBound) {
+            g = musicService.findCachedGroupByKey(selectedGroupKey)
+        }
+        if (!g) g = groupedCollections.find(item => item && item.key === selectedGroupKey) || null
         if (!g) return null
         if (isIndexedPlaylist && !g.tracks) {
             return Object.assign({}, g, { tracks: indexedGroupTracks })
@@ -209,10 +229,6 @@ Design.EdgeSurface {
     radius: frameless ? Tokens.widgetRadius : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height)
     clip: true
 
-    // Incremental ListModels so pagination append() NEVER resets ListView/GridView contentY to 0
-    ListModel { id: tracksIdxModel }
-    ListModel { id: groupsIdxModel }
-
     function currentTracksScrollKey() {
         return "tracks|" + (currentPlaylistId || "__folder__") + "|" + (searchQuery || "") + "|" + (sortMode || "custom")
     }
@@ -223,48 +239,46 @@ Design.EdgeSurface {
         return "detail|" + (viewMode || "albums") + "|" + (selectedGroupKey || "")
     }
 
-    function syncTracksModel(appendOnly) {
-        const arr = addingTracksMode ? filteredLibraryTracks : filteredTracks
-        const targetLen = Array.isArray(arr) ? arr.length : 0
-        if (appendOnly && targetLen >= tracksIdxModel.count) {
-            for (let i = tracksIdxModel.count; i < targetLen; i++)
-                tracksIdxModel.append({ itemIdx: i })
-            return
-        }
-        _restoringScroll = true
-        tracksIdxModel.clear()
-        for (let i = 0; i < targetLen; i++)
-            tracksIdxModel.append({ itemIdx: i })
-        Qt.callLater(() => {
-            if (liveBound && !addingTracksMode && viewMode === "tracks") {
-                const saved = musicService.getScrollPosition(currentTracksScrollKey())
-                const maxY = Math.max(0, trackList.contentHeight - trackList.height)
-                trackList.contentY = Math.min(saved, maxY)
-            }
-            _restoringScroll = false
-        })
+    function resolveTrackAt(idx) {
+        if (preview) return (idx >= 0 && idx < filteredTracks.length) ? filteredTracks[idx] : ({})
+        if (addingTracksMode) return (idx >= 0 && idx < filteredLibraryTracks.length) ? filteredLibraryTracks[idx] : ({})
+        if (isIndexedPlaylist && liveBound) return musicService.trackAt(idx) || ({})
+        return (idx >= 0 && idx < filteredTracks.length) ? filteredTracks[idx] : ({})
     }
 
-    function syncGroupsModel(appendOnly) {
-        const arr = groupedCollections
-        const targetLen = Array.isArray(arr) ? arr.length : 0
-        if (appendOnly && targetLen >= groupsIdxModel.count) {
-            for (let i = groupsIdxModel.count; i < targetLen; i++)
-                groupsIdxModel.append({ itemIdx: i })
-            return
-        }
-        _restoringScroll = true
-        groupsIdxModel.clear()
-        for (let i = 0; i < targetLen; i++)
-            groupsIdxModel.append({ itemIdx: i })
-        Qt.callLater(() => {
-            if (liveBound && viewMode !== "tracks" && !activeGroup) {
-                const saved = musicService.getScrollPosition(currentGroupsScrollKey())
-                const maxY = Math.max(0, albumFolderGrid.contentHeight - albumFolderGrid.height)
-                albumFolderGrid.contentY = Math.min(saved, maxY)
-            }
-            _restoringScroll = false
-        })
+    function resolveGroupAt(idx) {
+        if (preview || !isIndexedPlaylist) return (idx >= 0 && idx < groupedCollections.length) ? groupedCollections[idx] : ({})
+        if (liveBound) return musicService.groupAt(idx) || ({})
+        return ({})
+    }
+
+    function ensureTrackForIndex(idx) {
+        if (preview || addingTracksMode || !isIndexedPlaylist || !liveBound || idx < 0) return
+        musicService.ensureTrackPage(Math.floor(idx / tracksPageSize))
+    }
+
+    function ensureGroupForIndex(idx) {
+        if (preview || !isIndexedPlaylist || !liveBound || idx < 0) return
+        musicService.ensureGroupPage(Math.floor(idx / groupsPageSize))
+    }
+
+    function ensureVisibleTracksLoaded() {
+        if (preview || addingTracksMode || !isIndexedPlaylist || !liveBound || totalTracksCount <= 0) return
+        const topIdx = Math.max(0, Math.floor(trackList.contentY / 39))
+        const botIdx = Math.min(totalTracksCount - 1, Math.floor((trackList.contentY + trackList.height) / 39) + 12)
+        musicService.ensureTrackPage(Math.floor(topIdx / tracksPageSize))
+        musicService.ensureTrackPage(Math.floor(botIdx / tracksPageSize))
+    }
+
+    function ensureVisibleGroupsLoaded() {
+        if (preview || !isIndexedPlaylist || !liveBound || totalGroupsCount <= 0 || !albumFolderGrid || albumFolderGrid.cellHeight <= 0) return
+        const cols = Math.max(1, albumFolderGrid.cols)
+        const topRow = Math.max(0, Math.floor(albumFolderGrid.contentY / albumFolderGrid.cellHeight))
+        const botRow = Math.floor((albumFolderGrid.contentY + albumFolderGrid.height) / albumFolderGrid.cellHeight) + 2
+        const topIdx = Math.min(totalGroupsCount - 1, topRow * cols)
+        const botIdx = Math.min(totalGroupsCount - 1, botRow * cols)
+        musicService.ensureGroupPage(Math.floor(topIdx / groupsPageSize))
+        musicService.ensureGroupPage(Math.floor(botIdx / groupsPageSize))
     }
 
     function restoreScrollForCurrentView() {
@@ -274,10 +288,12 @@ Design.EdgeSurface {
             const saved = musicService.getScrollPosition(currentTracksScrollKey())
             const maxY = Math.max(0, trackList.contentHeight - trackList.height)
             trackList.contentY = Math.min(saved, maxY)
+            ensureVisibleTracksLoaded()
         } else if (viewMode !== "tracks" && !activeGroup) {
             const saved = musicService.getScrollPosition(currentGroupsScrollKey())
             const maxY = Math.max(0, albumFolderGrid.contentHeight - albumFolderGrid.height)
             albumFolderGrid.contentY = Math.min(saved, maxY)
+            ensureVisibleGroupsLoaded()
         } else if (activeGroup && groupDetailTrackList) {
             const saved = musicService.getScrollPosition(currentDetailScrollKey())
             const maxY = Math.max(0, groupDetailTrackList.contentHeight - groupDetailTrackList.height)
@@ -319,30 +335,43 @@ Design.EdgeSurface {
         }
     }
 
-    function resetLetterJumpAction() {
-        if (liveBound && isIndexedPlaylist) musicService.resetLetterJump()
-    }
-
-    onAddingTracksModeChanged: syncTracksModel(false)
-    onAddSearchQueryChanged: if (addingTracksMode) syncTracksModel(false)
-    onFilteredTracksChanged: if (preview || addingTracksMode || !isIndexedPlaylist) syncTracksModel(false)
-    onGroupedCollectionsChanged: if (preview || !isIndexedPlaylist) syncGroupsModel(false)
-    onViewModeChanged: {
-        if (!isIndexedPlaylist) syncGroupsModel(false)
-        Qt.callLater(restoreScrollForCurrentView)
-    }
+    onViewModeChanged: Qt.callLater(restoreScrollForCurrentView)
     onSelectedGroupKeyChanged: Qt.callLater(restoreScrollForCurrentView)
 
-    // Synchronize waveform painting, incremental models & active track scroll across all mounted instances
+    // Synchronize waveform painting, bidirectional virtual paging, A-Z jumps & active track scroll
     Connections {
         target: root.liveBound ? root.musicService : null
         function onWaveformFrameTick() { waveCanvas.requestPaint() }
         function onTrackFocusRequested() { Qt.callLater(root.scrollToActiveTrack) }
         function onCurrentIndexChanged() { Qt.callLater(root.scrollToActiveTrack) }
-        function onTracksModelReset() { root.syncTracksModel(false) }
-        function onTracksModelAppended(newItems) { root.syncTracksModel(true) }
-        function onGroupsModelReset() { root.syncGroupsModel(false) }
-        function onGroupsModelAppended(newItems) { root.syncGroupsModel(true) }
+        function onTracksModelReset() { Qt.callLater(root.restoreScrollForCurrentView) }
+        function onGroupsModelReset() { Qt.callLater(root.restoreScrollForCurrentView) }
+        function onJumpTracksToIndex(targetIndex) {
+            if (root.viewMode !== "tracks" || root.addingTracksMode || targetIndex < 0) return
+            Qt.callLater(() => {
+                root._restoringScroll = true
+                trackList.positionViewAtIndex(Math.min(targetIndex, Math.max(0, trackList.count - 1)), ListView.Beginning)
+                root.musicService.saveScrollPosition(root.currentTracksScrollKey(), trackList.contentY)
+                root._restoringScroll = false
+                root.ensureVisibleTracksLoaded()
+                // Pre-warm previous page when landing near top of a page so scrolling up is instant
+                const p = Math.floor(targetIndex / root.tracksPageSize)
+                if (p > 0 && (targetIndex % root.tracksPageSize) < 40) root.musicService.ensureTrackPage(p - 1)
+            })
+        }
+        function onJumpGroupsToIndex(targetIndex) {
+            if (root.viewMode === "tracks" || root.activeGroup || targetIndex < 0) return
+            Qt.callLater(() => {
+                root._restoringScroll = true
+                albumFolderGrid.positionViewAtIndex(Math.min(targetIndex, Math.max(0, albumFolderGrid.count - 1)), GridView.Beginning)
+                root.musicService.saveScrollPosition(root.currentGroupsScrollKey(), albumFolderGrid.contentY)
+                root._restoringScroll = false
+                root.ensureVisibleGroupsLoaded()
+                // Pre-warm previous page when landing near top of a page so scrolling up to previous letter is instant
+                const p = Math.floor(targetIndex / root.groupsPageSize)
+                if (p > 0 && (targetIndex % root.groupsPageSize) < 24) root.musicService.ensureGroupPage(p - 1)
+            })
+        }
     }
 
     function scrollToActiveTrack() {
@@ -472,7 +501,7 @@ Design.EdgeSurface {
         targetPickerOpen = false
         if (liveBound) musicService.cycleViewMode()
     }
-    function selectGroupAction(groupKey) { if (liveBound) musicService.selectGroup(groupKey) }
+    function selectGroupAction(groupKey, groupMeta) { if (liveBound) musicService.selectGroup(groupKey, groupMeta) }
     function openTrackMenu(track, origIdx) {
         if (!liveBound || !track || !track.path) return
         targetPickerOpen = false
@@ -526,8 +555,6 @@ Design.EdgeSurface {
     }
 
     Component.onCompleted: {
-        syncTracksModel(false)
-        syncGroupsModel(false)
         if (liveBound) {
             if (!musicService.libraryLoaded) musicService.refreshLibrary()
             else Qt.callLater(scrollToActiveTrack)
@@ -2023,53 +2050,10 @@ Design.EdgeSurface {
                             }
                         }
 
-                        // Return-to-top banner when viewing an A-Z jumped window (offset > 0)
-                        Rectangle {
-                            id: letterWindowBanner
-                            visible: !root.preview && !root.addingTracksMode && !root.activeGroup && root.isIndexedPlaylist && root.activeWindowBaseOffset > 0
-                            anchors.top: parent.top
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            anchors.rightMargin: root.showAzRail ? 20 : 0
-                            height: 24
-                            z: 4
-                            radius: 4
-                            color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.14)
-                            border.width: 1
-                            border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.45)
-                            RowLayout {
-                                anchors.fill: parent
-                                anchors.leftMargin: 8; anchors.rightMargin: 8
-                                spacing: 6
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "↑ Revenir au début · Saut « " + (root.activeWindowLetter || "#") + " » (#" + (root.activeWindowBaseOffset + 1) + ")"
-                                    color: root.theme.accent
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
-                                }
-                                Text {
-                                    text: "Tout afficher"
-                                    color: root.theme.text
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    textFormat: Text.PlainText
-                                }
-                            }
-                            MouseArea {
-                                anchors.fill: parent
-                                cursorShape: Qt.PointingHandCursor
-                                onClicked: root.resetLetterJumpAction()
-                            }
-                        }
-
                         ListView {
                             id: trackList
                             visible: root.addingTracksMode || root.viewMode === "tracks"
                             anchors.fill: parent
-                            anchors.topMargin: letterWindowBanner.visible ? 28 : 0
                             anchors.rightMargin: root.showAzRail ? 20 : 0
                             clip: true
                             spacing: 3
@@ -2077,7 +2061,7 @@ Design.EdgeSurface {
                             opacity: root.viewReloadFrozen ? 0.38 : 1.0
                             Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                             boundsBehavior: Flickable.StopAtBounds
-                            model: tracksIdxModel
+                            model: root.tracksListCount
                             property bool barEngaged: false
                             Timer {
                                 id: trackBarHide
@@ -2092,23 +2076,9 @@ Design.EdgeSurface {
                                 if (contentHeight > height + 1) {
                                     barEngaged = true
                                     trackBarHide.restart()
-                                    if (!root._restoringScroll && !root.addingTracksMode && root.hasMoreTracks && !root.loadingMoreTracks && !root.loadingTracksView && (contentY + height) >= (contentHeight - 160)) {
-                                        root.loadMoreTracks()
+                                    if (!root._restoringScroll && !root.addingTracksMode && root.isIndexedPlaylist && !root.loadingTracksView) {
+                                        root.ensureVisibleTracksLoaded()
                                     }
-                                }
-                            }
-                            footer: Item {
-                                width: trackList.width
-                                height: (!root.addingTracksMode && root.hasMoreTracks) ? 34 : 0
-                                visible: height > 0
-                                PlayerBtn {
-                                    anchors.centerIn: parent
-                                    btnSize: 26
-                                    activeState: true
-                                    caption: root.loadingMoreTracks
-                                        ? "Chargement…"
-                                        : ("Charger plus (" + (root.tracksBaseOffset + root.tracks.length) + " / " + root.totalTracksCount + ")")
-                                    onClicked: root.loadMoreTracks()
                                 }
                             }
                             ScrollBar.vertical: ScrollBar {
@@ -2133,11 +2103,13 @@ Design.EdgeSurface {
                             delegate: Rectangle {
                                 id: row
                                 required property int index
-                                required property int itemIdx
                                 readonly property var modelData: {
-                                    const arr = root.addingTracksMode ? root.filteredLibraryTracks : root.filteredTracks
-                                    return (itemIdx >= 0 && itemIdx < arr.length) ? arr[itemIdx] : ({})
+                                    void(root.tracksPagesRev)
+                                    return root.resolveTrackAt(index)
                                 }
+                                readonly property bool isPlaceholder: !modelData || !modelData.path
+                                onIsPlaceholderChanged: if (isPlaceholder) root.ensureTrackForIndex(index)
+                                Component.onCompleted: if (isPlaceholder) root.ensureTrackForIndex(index)
                                 readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
                                 readonly property bool isCurrent: root.preview ? (index === 0) : (!root.addingTracksMode && origIdx === root.currentIndex)
                                 readonly property bool isDragSource: root.trackDragActive && root.dragTrackFrom === row.origIdx
@@ -2146,17 +2118,17 @@ Design.EdgeSurface {
                                 width: Math.max(0, trackList.width - 9)
                                 height: 36
                                 radius: 5
-                                opacity: isDragSource ? 0.35 : 1.0
+                                opacity: (isDragSource || isPlaceholder) ? 0.35 : 1.0
                                 color: isCurrent
                                     ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                    : rowMouse.containsMouse ? Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.9) : root.theme.panel
+                                    : (!isPlaceholder && rowMouse.containsMouse) ? Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.9) : root.theme.panel
                                 border.width: 1
                                 border.color: isDragSource ? root.theme.accent : isCurrent ? root.theme.accent : "transparent"
 
                                 MouseArea {
                                     id: rowMouse
                                     anchors.fill: parent
-                                    enabled: !root.preview
+                                    enabled: !root.preview && !row.isPlaceholder
                                     hoverEnabled: true
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     cursorShape: Qt.PointingHandCursor
@@ -2536,12 +2508,11 @@ Design.EdgeSurface {
                             }
                         }
 
-                        // Albums / Folders cover-art GridView (incremental ListModel + M1 scroll memory + L3 freeze)
+                        // Albums / Folders cover-art GridView (virtual sparse model: zero-jump bidirectional paging + true A-Z scroll)
                         GridView {
                             id: albumFolderGrid
                             visible: !root.addingTracksMode && root.viewMode !== "tracks" && !root.activeGroup
                             anchors.fill: parent
-                            anchors.topMargin: letterWindowBanner.visible ? 28 : 0
                             anchors.rightMargin: root.showAzRail ? 20 : 0
                             clip: true
                             interactive: !root.viewReloadFrozen
@@ -2551,27 +2522,13 @@ Design.EdgeSurface {
                             readonly property int cols: Math.max(2, Math.floor((width - 8) / 112))
                             cellWidth: Math.max(96, Math.floor((width - 8) / cols))
                             cellHeight: cellWidth + 36
-                            model: groupsIdxModel
+                            model: root.groupsGridCount
                             onContentYChanged: {
                                 if (!root._restoringScroll && root.liveBound && root.viewMode !== "tracks" && !root.activeGroup && contentHeight > 0) {
                                     root.musicService.saveScrollPosition(root.currentGroupsScrollKey(), contentY)
                                 }
-                                if (!root._restoringScroll && root.hasMoreGroups && !root.loadingMoreGroups && !root.loadingGroupsView && contentHeight > height + 1 && (contentY + height) >= (contentHeight - 200)) {
-                                    root.loadMoreGroups()
-                                }
-                            }
-                            footer: Item {
-                                width: albumFolderGrid.width
-                                height: root.hasMoreGroups ? 34 : 0
-                                visible: height > 0
-                                PlayerBtn {
-                                    anchors.centerIn: parent
-                                    btnSize: 26
-                                    activeState: true
-                                    caption: root.loadingMoreGroups
-                                        ? "Chargement…"
-                                        : ("Charger plus (" + (root.groupsBaseOffset + root.groupedCollections.length) + " / " + root.totalGroupsCount + ")")
-                                    onClicked: root.loadMoreGroups()
+                                if (!root._restoringScroll && root.isIndexedPlaylist && !root.loadingGroupsView && contentHeight > height + 1) {
+                                    root.ensureVisibleGroupsLoaded()
                                 }
                             }
                             ScrollBar.vertical: ScrollBar {
@@ -2590,31 +2547,35 @@ Design.EdgeSurface {
                             }
                             delegate: Item {
                                 id: gCell
-                                required property int itemIdx
+                                required property int index
                                 readonly property var modelData: {
-                                    const arr = root.groupedCollections
-                                    return (itemIdx >= 0 && itemIdx < arr.length) ? arr[itemIdx] : ({})
+                                    void(root.groupsPagesRev)
+                                    return root.resolveGroupAt(index)
                                 }
+                                readonly property bool isPlaceholder: !modelData || !modelData.key
+                                onIsPlaceholderChanged: if (isPlaceholder) root.ensureGroupForIndex(index)
+                                Component.onCompleted: if (isPlaceholder) root.ensureGroupForIndex(index)
                                 width: albumFolderGrid.cellWidth
                                 height: albumFolderGrid.cellHeight
+                                opacity: isPlaceholder ? 0.38 : 1.0
 
                                 Rectangle {
                                     anchors.fill: parent
                                     anchors.margins: 3
                                     radius: 6
-                                    color: gCardArea.containsMouse
+                                    color: !gCell.isPlaceholder && gCardArea.containsMouse
                                         ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.14)
                                         : root.theme.panel
                                     border.width: 1
-                                    border.color: gCardArea.containsMouse ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
+                                    border.color: !gCell.isPlaceholder && gCardArea.containsMouse ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
 
                                     MouseArea {
                                         id: gCardArea
                                         anchors.fill: parent
-                                        enabled: !root.preview
+                                        enabled: !root.preview && !gCell.isPlaceholder
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onClicked: root.selectGroupAction(gCell.modelData.key)
+                                        onClicked: root.selectGroupAction(gCell.modelData.key, gCell.modelData)
                                     }
 
                                     ColumnLayout {
@@ -2719,7 +2680,7 @@ Design.EdgeSurface {
 
                                         Text {
                                             Layout.fillWidth: true
-                                            text: gCell.modelData.title
+                                            text: gCell.isPlaceholder ? "…" : (gCell.modelData.title || "")
                                             color: root.theme.text
                                             font.pixelSize: 11
                                             font.bold: true
@@ -2728,7 +2689,7 @@ Design.EdgeSurface {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: (gCell.modelData.subtitle ? (gCell.modelData.subtitle + " · ") : "") + MusicLogic.formatPlaylistMeta(gCell.modelData.count, gCell.modelData.totalDuration, "")
+                                            text: gCell.isPlaceholder ? "" : ((gCell.modelData.subtitle ? (gCell.modelData.subtitle + " · ") : "") + MusicLogic.formatPlaylistMeta(gCell.modelData.count, gCell.modelData.totalDuration, ""))
                                             color: root.theme.muted
                                             font.pixelSize: 9
                                             elide: Text.ElideRight
@@ -3071,8 +3032,8 @@ Design.EdgeSurface {
                                 }
                                 Text {
                                     text: root.viewMode === "tracks"
-                                        ? ("Chargement… " + (root.tracksBaseOffset + root.tracks.length) + " / " + root.totalTracksCount)
-                                        : ("Chargement… " + (root.groupsBaseOffset + root.groupedCollections.length) + " / " + root.totalGroupsCount)
+                                        ? ("Chargement… " + root.loadedTracksCount + " / " + root.totalTracksCount)
+                                        : ("Chargement… " + root.loadedGroupsCount + " / " + root.totalGroupsCount)
                                     color: root.theme.text
                                     font.pixelSize: 10
                                     font.bold: true
