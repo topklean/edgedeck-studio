@@ -234,6 +234,10 @@ ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') &
 ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 36'), 'Flush square playlist column and +10% scaled playlist items');
 ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
 ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
+const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
+ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
+ok(shellQml.includes('musicLibraryRevision: dashboard.musicLibraryRevision') && shellQml.includes('onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()'), 'shell.qml syncs Deck music library changes with shared store');
+ok(propsQml.includes('onMusicLibraryRevisionChanged') && propsQml.includes('notifyDeckLibraryChanged'), 'StudioMusicPlayerProperties syncs playlists in real time with Deck');
 ok(hostQml.includes('playlistDrawer') && shellQml.includes('ownsPlaylistEdge'), 'shell.qml and WidgetHost arbitrate top-edge swipe for music playlist drawer');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');

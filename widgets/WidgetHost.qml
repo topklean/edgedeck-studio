@@ -25,8 +25,10 @@ Item {
     property string obsMacroPrefs: "{}"
     property string groupFramePrefs: "{}"
     property string musicPlayerPrefs: "{}"
+    property int musicLibraryRevision: 0
     signal musicPlaylistRequested(string playlistId)
     signal musicSettingRequested(string key, var value)
+    signal musicLibraryChanged()
     property string titleVAlign: ""
     property bool showTitle: true
     signal favoritePrefsRequested(string value)
@@ -196,9 +198,11 @@ Item {
         MusicPlayerWidget {
             frameless:host.frameless; theme:host.theme; audioRouting:host.service.audioRouting; widgetId:host.widgetId
             label:host.label; folderPath:host.path
-            preferencesJson:host.musicPlayerPrefs; activePage:host.activePage; navigation:host.navigation; preview:false
+            preferencesJson:host.musicPlayerPrefs; libraryRevision:host.musicLibraryRevision
+            activePage:host.activePage; navigation:host.navigation; preview:false
             onActivePlaylistSelected: plId => host.musicPlaylistRequested(plId)
             onSettingRequested: (key, val) => host.musicSettingRequested(key, val)
+            onLibraryChanged: host.musicLibraryChanged()
         }
     }
     Component { id:imageComp

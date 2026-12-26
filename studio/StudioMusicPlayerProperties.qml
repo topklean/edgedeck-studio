@@ -22,6 +22,7 @@ ColumnLayout {
     property string pickerMessage: ""
     property var managedPlaylists: []
     property bool busy: false
+    property int _ignoreNextSync: 0
 
     Layout.fillWidth: true
     spacing: 8
@@ -31,11 +32,30 @@ ColumnLayout {
         win.store.setPluginSetting(selected.wid, MusicLogic.contract, key, value)
     }
 
+    function notifyDeckLibraryChanged() {
+        if (!win || !win.store || typeof win.store.notifyMusicLibraryChanged !== "function") return
+        _ignoreNextSync++
+        win.store.notifyMusicLibraryChanged()
+    }
+
     function refreshPlaylists() {
-        if (!visible || !editable || plListProc.running) return
+        if (!visible || !editable) return
+        if (plListProc.running) { plListProc.pendingRefresh = true; return }
         const folder = selected ? (selected.path || "") : ""
         plListProc.command = ["python3", backendScript, "list", folder]
         plListProc.running = true
+    }
+
+    Connections {
+        target: panel.win ? panel.win.store : null
+        function onMusicLibraryRevisionChanged() {
+            if (panel._ignoreNextSync > 0) {
+                panel._ignoreNextSync--
+                return
+            }
+            if (panel.visible && panel.editable)
+                panel.refreshPlaylists()
+        }
     }
 
     onVisibleChanged: if (visible) refreshPlaylists()
@@ -45,6 +65,7 @@ ColumnLayout {
         id: plListProc
         property string buffer: ""
         property bool handled: false
+        property bool pendingRefresh: false
         stdout: SplitParser {
             onRead: line => {
                 plListProc.buffer += line + "\n"
@@ -63,14 +84,19 @@ ColumnLayout {
             } catch (e) {}
         }
         onExited: (code) => Qt.callLater(() => {
-            if (plListProc.handled) return
-            try {
-                const data = JSON.parse(plListProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.playlists)) {
-                    plListProc.handled = true
-                    panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
-                }
-            } catch (e) {}
+            if (!plListProc.handled) {
+                try {
+                    const data = JSON.parse(plListProc.buffer.trim() || "{}")
+                    if (data.ok && Array.isArray(data.playlists)) {
+                        plListProc.handled = true
+                        panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
+                    }
+                } catch (e) {}
+            }
+            if (plListProc.pendingRefresh) {
+                plListProc.pendingRefresh = false
+                panel.refreshPlaylists()
+            }
         })
     }
 
@@ -123,6 +149,7 @@ ColumnLayout {
                     panel.pickerMessage = "Playlist importée : " + data.name + " (" + data.count + " pistes)"
                     if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
                     panel.refreshPlaylists()
+                    panel.notifyDeckLibraryChanged()
                 } else {
                     panel.pickerMessage = "Import impossible : " + (data.error || "erreur")
                 }
@@ -131,6 +158,7 @@ ColumnLayout {
                     panel.pickerMessage = "Playlist créée : " + data.name + " (.m3u8)"
                     if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
                     panel.refreshPlaylists()
+                    panel.notifyDeckLibraryChanged()
                 } else {
                     panel.pickerMessage = "Création impossible : " + (data.error || "nom invalide")
                 }
@@ -147,6 +175,7 @@ ColumnLayout {
                 if (data.ok) {
                     panel.pickerMessage = data.added + " piste(s) ajoutée(s) (" + data.count + " au total)."
                     panel.refreshPlaylists()
+                    panel.notifyDeckLibraryChanged()
                 } else {
                     panel.pickerMessage = "Ajout impossible : " + (data.error || "erreur")
                 }
@@ -154,7 +183,10 @@ ColumnLayout {
                 if (data.ok) {
                     panel.pickerMessage = "Playlist supprimée."
                     panel.managedPlaylists = panel.managedPlaylists.filter(p => p.id !== data.playlistId)
+                    if (panel.prefs.activePlaylist === data.playlistId)
+                        panel.setSetting("activePlaylist", "__folder__")
                     panel.refreshPlaylists()
+                    panel.notifyDeckLibraryChanged()
                 } else if (data.error) {
                     panel.pickerMessage = "Suppression impossible : " + data.error
                 }
@@ -263,11 +295,19 @@ ColumnLayout {
                     spacing: 6
                     Text {
                         Layout.fillWidth: true
-                        text: modelData.name + " · " + modelData.count + " piste" + (modelData.count > 1 ? "s" : "")
-                        color: panel.editorColors.text
+                        readonly property bool isActive: panel.prefs.activePlaylist === modelData.id
+                        text: (isActive ? "● " : "") + modelData.name + " · " + modelData.count + " piste" + (modelData.count > 1 ? "s" : "")
+                        color: isActive ? panel.editorColors.accent : panel.editorColors.text
                         font.pixelSize: 12
+                        font.bold: isActive
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: panel.editable
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: panel.setSetting("activePlaylist", modelData.id)
+                        }
                     }
                     StudioButton {
                         text: "+ Pistes"

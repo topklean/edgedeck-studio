@@ -119,6 +119,8 @@ Item {
     function clearSelection() { selectWidget("") }
     property string status: ""
     property int revision: 0
+    property int musicLibraryRevision: 0
+    function notifyMusicLibraryChanged() { musicLibraryRevision++ }
     property bool ready: false
     // Opaque JSON is never appended to a ListModel or passed to a view.
     property string preservedJson: "{}"

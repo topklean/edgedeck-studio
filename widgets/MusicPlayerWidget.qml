@@ -21,9 +21,26 @@ Design.EdgeSurface {
     property var navigation: null
     property bool frameless: false
     property bool preview: false
+    property int libraryRevision: 0
 
     signal activePlaylistSelected(string playlistId)
     signal settingRequested(string key, var value)
+    signal libraryChanged()
+
+    property int _ignoreNextLibraryRevision: 0
+    onLibraryRevisionChanged: {
+        if (preview || !libraryLoaded) return
+        if (_ignoreNextLibraryRevision > 0) {
+            _ignoreNextLibraryRevision--
+            return
+        }
+        refreshLibrary()
+    }
+    function notifySharedLibraryChanged() {
+        if (preview) return
+        _ignoreNextLibraryRevision++
+        libraryChanged()
+    }
 
     readonly property var playlistDrawer: playlistDrawerItem
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
@@ -106,14 +123,27 @@ Design.EdgeSurface {
 
     // Sync initial preference defaults when not yet overridden in session
     property bool _prefsInitialized: false
+    property string _lastPrefsActivePlaylist: ""
     onPrefsChanged: {
         if (!_prefsInitialized) {
             shuffle = prefs.shuffle
             repeatMode = prefs.repeatMode
             volumeLevel = prefs.volume / 100.0
             splitRatio = prefs.splitRatio
+            _lastPrefsActivePlaylist = prefs.activePlaylist || ""
             if (prefs.activePlaylist && !currentPlaylistId) currentPlaylistId = prefs.activePlaylist
             _prefsInitialized = true
+        } else if (!preview && libraryLoaded) {
+            const incomingPl = prefs.activePlaylist || ""
+            if (incomingPl !== _lastPrefsActivePlaylist) {
+                _lastPrefsActivePlaylist = incomingPl
+                if (incomingPl && incomingPl !== currentPlaylistId) {
+                    confirmDeleteId = ""
+                    addingTracksMode = false
+                    currentPlaylistId = incomingPl
+                    loadPlaylistById(incomingPl, false)
+                }
+            }
         }
         activeWaveformStyle = prefs.waveformStyle
         if (preview) {
@@ -514,14 +544,18 @@ Design.EdgeSurface {
                     if (data.playlistId) {
                         root.currentPlaylistId = data.playlistId
                         root.lastTargetPlaylistId = data.playlistId
+                        root._lastPrefsActivePlaylist = data.playlistId
+                        root.activePlaylistSelected(data.playlistId)
                     }
                     root.refreshLibrary()
+                    root.notifySharedLibraryChanged()
                 } else if (mutateProc.actionKind === "delete") {
                     root.confirmDeleteId = ""
                     root.addingTracksMode = false
                     root.refreshLibrary()
+                    root.notifySharedLibraryChanged()
                 } else if (mutateProc.actionKind === "reorder") {
-                    // Local track order is already updated optimistically without interrupting playback.
+                    root.notifySharedLibraryChanged()
                 } else {
                     if (mutateProc.actionKind === "add" && data.playlistId === root.currentPlaylistId) {
                         root.loadPlaylistById(root.currentPlaylistId, false)
@@ -529,6 +563,7 @@ Design.EdgeSurface {
                         root.loadPlaylistById(root.currentPlaylistId, false)
                     }
                     root.refreshPlaylistCounts()
+                    root.notifySharedLibraryChanged()
                 }
             } else if (data.error) {
                 root.statusMessage = "Opération playlist : " + data.error
