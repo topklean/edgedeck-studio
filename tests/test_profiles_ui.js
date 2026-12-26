@@ -94,4 +94,36 @@ ok(fs.existsSync(path.join(root, 'studio/icons/actions/profile.svg')), 'profile.
 ok(fs.existsSync(path.join(root, 'backend/profile_paths.py')), 'backend/profile_paths.py exists');
 ok(fs.existsSync(path.join(root, 'backend/profiles.py')), 'backend/profiles.py exists');
 
-console.log(`${count} assertions config profiles (Lot A: M1 migration, H2 header selector, B1 hot-switch, clone/manage) PASS`);
+// 5. Lot B (T1): profile transfer dialog, header entry and page/widget shortcuts.
+ok(header.includes('objectName: "profileMenuTransferAction"'), 'StudioHeader transfer menu action');
+const transferDlg = read('studio/StudioProfileTransferDialog.qml');
+for (const token of [
+    'objectName: "studioProfileTransferDialog"',
+    'function openTransfer(preset)',
+    'function executeTransfer()',
+    'objectName: "transferModeCopyButton"',
+    'objectName: "transferModeMoveButton"',
+    'objectName: "transferSourceCombo"',
+    'objectName: "transferTargetCombo"',
+    'objectName: "transferTargetPageCombo"',
+    'objectName: "transferExecuteButton"',
+    'profileManager.transferElements('
+]) ok(transferDlg.includes(token), 'StudioProfileTransferDialog wiring: ' + token);
+
+ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(transferDlg), 'StudioProfileTransferDialog has integer font.pixelSize only');
+ok(!/\banchors\s*\{[^{}]*\}\s*;/.test(transferDlg), 'StudioProfileTransferDialog has no invalid grouped anchors separator');
+
+const pageList = read('studio/StudioPageList.qml');
+ok(pageList.includes('objectName: "pageRowTransfer_" + pageRow.pid'), 'StudioPageList T1 transfer shortcut');
+ok(pageList.includes('win.openProfileTransfer({ section: "pages", pages: [pid] })'), 'StudioPageList pre-selects page for transfer');
+
+const propsPanel = read('studio/StudioWidgetProperties.qml');
+ok(propsPanel.includes('objectName: "transferWidgetButton"'), 'StudioWidgetProperties T1 transfer shortcut');
+ok(propsPanel.includes('win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })'), 'StudioWidgetProperties pre-selects widgets for transfer');
+
+ok(win.includes('StudioProfileTransferDialog {') && win.includes('function openProfileTransfer(preset)'), 'StudioWindow hosts transfer dialog');
+ok(shell.includes('function applyActiveProfileMutation('), 'shell.qml reloads active profile on mutation');
+ok(fs.existsSync(path.join(root, 'studio/icons/actions/transfer.svg')), 'transfer.svg icon exists');
+ok(fs.existsSync(path.join(root, 'backend/profile_transfer.py')), 'backend/profile_transfer.py exists');
+
+console.log(`${count} assertions config profiles (Lot A + Lot B T1: M1 migration, H2 selector, B1 hot-switch, clone, copy/move transfer) PASS`);

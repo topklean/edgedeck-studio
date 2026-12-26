@@ -200,6 +200,130 @@ class ConfigProfilesTests(unittest.TestCase):
             refused = profiles.action_delete(last_id, root, legacy)
             self.assertFalse(refused["ok"])
 
+    def test_inspect_and_transfer_copy_move_all_element_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "edge-deck-studio"
+            legacy = Path(tmp) / "edge-deck"
+            self._seed_legacy(root, legacy)
+
+            # Enrich legacy dashboard with widgets (including M04 pluginSettings and a single:true widget)
+            dash_path = root / "dashboard.json"
+            dash = json.loads(dash_path.read_text(encoding="utf-8"))
+            dash["widgets"] = [
+                {
+                    "wid": "w-clock", "pid": "page-1", "kind": "clock", "label": "Horloge",
+                    "gx": 0, "gy": 0, "gw": 12, "gh": 6,
+                    "pluginSettings": {"version": 1, "values": {"custom": 42}},
+                },
+                {
+                    "wid": "w-fav", "pid": "page-2", "kind": "favorites", "label": "Twitch",
+                    "gx": 0, "gy": 0, "gw": 64, "gh": 18,
+                },
+                {
+                    "wid": "w-cpu", "pid": "page-2", "kind": "cpu", "label": "CPU",
+                    "gx": 14, "gy": 0, "gw": 10, "gh": 6,
+                },
+            ]
+            dash_path.write_text(json.dumps(dash), encoding="utf-8")
+
+            profiles.ensure_initialized(root, legacy)
+            created = profiles.action_create("Cible", "", False, root, legacy)
+            target_id = created["profileId"]
+
+            # Place an occupying widget at (0,0,12,6) in target page-1 to test auto-placement
+            t_dash_path = root / "profiles" / target_id / "dashboard.json"
+            t_dash = json.loads(t_dash_path.read_text(encoding="utf-8"))
+            t_dash["widgets"] = [
+                {"wid": "w-existing", "pid": "page-1", "kind": "clock", "label": "Déjà là", "gx": 0, "gy": 0, "gw": 12, "gh": 6},
+                {"wid": "w-fav-dst", "pid": "page-1", "kind": "favorites", "label": "Twitch dst", "gx": 0, "gy": 6, "gw": 44, "gh": 12},
+            ]
+            t_dash_path.write_text(json.dumps(t_dash), encoding="utf-8")
+
+            # 1. Inspect source: never leaks secrets
+            ins = profiles.action_inspect("principal", root, legacy)
+            self.assertTrue(ins["ok"])
+            raw_ins = json.dumps(ins)
+            self.assertNotIn("SUPER_SECRET_OAUTH_TOKEN", raw_ins)
+            self.assertNotIn("OBS_SUPER_SECRET_PASSWORD", raw_ins)
+            inv = ins["inventory"]
+            self.assertEqual(len(inv["pages"]), 2)
+            self.assertEqual(len(inv["widgets"]), 3)
+            self.assertEqual(inv["twitchAccounts"][0]["favoriteCount"], 2)
+            self.assertTrue(inv["obs"]["configured"])
+            self.assertEqual(inv["playlists"][0]["filename"], "rock.m3u8")
+
+            # 2. Copy widget w-clock (collides with (0,0) -> auto-placed) + copy settings + copy playlist
+            res_copy = profiles.action_transfer({
+                "sourceId": "principal",
+                "targetId": target_id,
+                "mode": "copy",
+                "widgets": ["w-clock"],
+                "targetPageId": "page-1",
+                "playlists": ["rock.m3u8"],
+                "copySettings": True,
+            }, root, legacy)
+            self.assertTrue(res_copy["ok"])
+            self.assertEqual(res_copy["counts"]["widgets"], 1)
+            self.assertEqual(res_copy["counts"]["playlists"], 1)
+            self.assertEqual(res_copy["counts"]["settings"], 1)
+            t_dash_after = json.loads(t_dash_path.read_text(encoding="utf-8"))
+            self.assertEqual(t_dash_after["themeIndex"], 2)
+            copied_clock = next(w for w in t_dash_after["widgets"] if w.get("label") == "Horloge")
+            self.assertNotEqual((copied_clock["gx"], copied_clock["gy"]), (0, 0))
+            self.assertEqual(copied_clock["pluginSettings"]["values"]["custom"], 42)
+            self.assertTrue((root / "profiles" / target_id / "playlists" / "rock.m3u8").is_file())
+
+            # 3. Move page-2 (has single:true favorites already in target -> skipped with warning, cpu moved)
+            # + move Twitch account 4242 + move OBS + move playlist (collides with rock.m3u8 -> rock-2.m3u8)
+            spec_move = {
+                "sourceId": "principal",
+                "targetId": target_id,
+                "mode": "move",
+                "pages": ["page-2"],
+                "twitchAccounts": ["4242"],
+                "includeObs": True,
+                "playlists": ["rock.m3u8"],
+            }
+            proc = subprocess.run(
+                [sys.executable, str(REPO_ROOT / "backend" / "profiles.py"), "--root", str(root), "--legacy-accounts-dir", str(legacy), "transfer", "--stdin"],
+                input=json.dumps(spec_move) + "\n",
+                capture_output=True,
+                text=True,
+                check=True,
+            )
+            self.assertNotIn("SUPER_SECRET_OAUTH_TOKEN", proc.stdout)
+            self.assertNotIn("OBS_SUPER_SECRET_PASSWORD", proc.stdout)
+            res_move = json.loads(proc.stdout)
+            self.assertTrue(res_move["ok"])
+            self.assertEqual(res_move["counts"]["pages"], 1)
+            self.assertEqual(res_move["counts"]["twitchAccounts"], 1)
+            self.assertEqual(res_move["counts"]["obs"], 1)
+            self.assertEqual(res_move["counts"]["playlists"], 1)
+            self.assertTrue(any("unique" in w.lower() for w in res_move["warnings"]))
+
+            # Verify source updated & target permissions strictly 0600
+            s_dash_after = json.loads((root / "profiles" / "principal" / "dashboard.json").read_text(encoding="utf-8"))
+            self.assertEqual([p["pid"] for p in s_dash_after["pages"]], ["page-1"])
+            self.assertFalse((root / "profiles" / "principal" / "accounts" / "obs.json").exists())
+            self.assertFalse((root / "profiles" / "principal" / "accounts" / "favorites-4242.json").exists())
+            self.assertFalse((root / "profiles" / "principal" / "playlists" / "rock.m3u8").exists())
+
+            t_acct = root / "profiles" / target_id / "accounts"
+            self.assertEqual(stat.S_IMODE((t_acct / "twitch-accounts.json").stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE((t_acct / "obs.json").stat().st_mode), 0o600)
+            self.assertEqual(stat.S_IMODE((t_acct / "favorites-4242.json").stat().st_mode), 0o600)
+            self.assertTrue((root / "profiles" / target_id / "playlists" / "rock-2.m3u8").is_file())
+
+            # 4. Refusing to move the last remaining page out of source
+            res_last = profiles.action_transfer({
+                "sourceId": "principal",
+                "targetId": target_id,
+                "mode": "move",
+                "pages": ["page-1"],
+            }, root, legacy)
+            self.assertFalse(res_last["ok"])
+            self.assertTrue(any("dernière page" in w.lower() for w in res_last["warnings"]))
+
 
 if __name__ == "__main__":
     unittest.main()

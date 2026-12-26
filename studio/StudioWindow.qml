@@ -34,6 +34,9 @@ FloatingWindow {
     function openProfileManage() {
         if (profileDialog) profileDialog.openManage()
     }
+    function openProfileTransfer(preset) {
+        if (profileTransferDialog) profileTransferDialog.openTransfer(preset || ({}))
+    }
     StudioPreferences {
         id: studioPrefs
         configPath: win.store.configPath
@@ -110,6 +113,7 @@ FloatingWindow {
         if (favoriteManager) favoriteManager.close()
         if (pageIconDialog) pageIconDialog.close()
         if (profileDialog) profileDialog.close()
+        if (profileTransferDialog) profileTransferDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
         if (store) {
@@ -490,23 +494,23 @@ FloatingWindow {
         return false
     }
     function redoAction() {
-        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible)
+        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible)
             return store.redo()
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
     Shortcut {
         sequence: "Ctrl+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
         onActivated: win.undoAction()
     }
     Shortcut {
         sequence: "Ctrl+Shift+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
         onActivated: win.redoAction()
     }
     function clipboardKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible) return false
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
         if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier && store.selectedWidgets.length > 0) {
             event.accepted = true
             store.clearSelection()
@@ -544,7 +548,7 @@ FloatingWindow {
         return false
     }
     function nudgeKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible) return false
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
         const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
         if (ids.length === 0) return false
@@ -583,6 +587,10 @@ FloatingWindow {
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         store: win.store
         service: win.service
+    }
+    StudioProfileTransferDialog {
+        id: profileTransferDialog
+        profileManager: win.service && win.service.profiles ? win.service.profiles : null
     }
     Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

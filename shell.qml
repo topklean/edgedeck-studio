@@ -109,6 +109,28 @@ ShellRoot {
         onAboutToSwitchProfile: dashboard.flushToDisk()
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
+        onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message)
+    }
+    function applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message) {
+        if (layoutChanged && profileManager.activeDashboardPath) {
+            dashboard.reloadFromPath(profileManager.activeDashboardPath)
+        }
+        if (accountsChanged) {
+            if (chatProc) {
+                chatProc.running = false
+                chatProc.accountId = ""
+                messages.clear()
+                root.chatChannel = ""
+                root.chatStatus = "Connexion au chat…"
+            }
+            twitchFavoritesService.reloadAllForProfile()
+            twitchAccountService.refresh()
+            obsAccountService.refresh()
+            collectors.restartProfileCollectors()
+            Qt.callLater(root.syncOwnChat)
+        }
+        if (playlistsChanged) dashboard.notifyMusicLibraryChanged()
+        if (message) dashboard.status = message
     }
     function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
         dashboard.reloadFromPath(dashboardPath)

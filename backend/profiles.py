@@ -31,6 +31,7 @@ from profile_paths import (
     studio_root_dir,
     valid_profile_id,
 )
+import profile_transfer
 
 PRIVATE_ACCOUNT_FILES = (
     "twitch-accounts.json",
@@ -610,6 +611,60 @@ def action_delete(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
     return state
 
 
+def action_inspect(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    if not valid_profile_id(profile_id) or profile_id not in index["profiles"]:
+        return {"ok": False, "action": "inspect", "profileId": profile_id, "message": f"Profil introuvable : {profile_id}"}
+    pdir = studio_root / "profiles" / profile_id
+    summary = _summarize_profile(pdir, profile_id, index["activeProfileId"])
+    inventory = profile_transfer.inspect_profile(pdir, profile_id, summary["name"])
+    return {"ok": True, "action": "inspect", "profileId": profile_id, "inventory": inventory}
+
+
+def action_transfer(spec: dict, studio_root: Path, legacy_acct: Path) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    source_id = str(spec.get("sourceId") or "")
+    target_id = str(spec.get("targetId") or "")
+    if not valid_profile_id(source_id) or source_id not in index["profiles"]:
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "transfer", "message": f"Profil source introuvable : {source_id}"})
+        return state
+    if not valid_profile_id(target_id) or target_id not in index["profiles"]:
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "transfer", "message": f"Profil destination introuvable : {target_id}"})
+        return state
+    if source_id == target_id:
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "transfer", "message": "Le profil source et le profil destination doivent être différents."})
+        return state
+
+    profiles_dir = studio_root / "profiles"
+    res = profile_transfer.transfer_elements(
+        profiles_dir / source_id,
+        profiles_dir / target_id,
+        spec,
+        _write_json_atomic,
+        _copy_file_atomic,
+    )
+    state = build_state(studio_root, legacy_acct, index)
+    active_id = index["activeProfileId"]
+    state.update({
+        "ok": bool(res.get("ok")),
+        "action": "transfer",
+        "mode": res.get("mode", "copy"),
+        "sourceId": source_id,
+        "targetId": target_id,
+        "counts": res.get("counts", {}),
+        "warnings": res.get("warnings", []),
+        "affectedActive": active_id in (source_id, target_id),
+        "layoutChanged": bool(res.get("layoutChanged")),
+        "accountsChanged": bool(res.get("accountsChanged")),
+        "playlistsChanged": bool(res.get("playlistsChanged")),
+        "message": res.get("message", ""),
+    })
+    return state
+
+
 def _bool_arg(raw: str) -> bool:
     return str(raw).strip().lower() not in ("0", "false", "no", "off")
 
@@ -649,6 +704,13 @@ def main(argv: list[str] | None = None) -> int:
     p_del = sub.add_parser("delete")
     p_del.add_argument("--id", required=True)
 
+    p_ins = sub.add_parser("inspect")
+    p_ins.add_argument("--id", required=True)
+
+    p_tr = sub.add_parser("transfer")
+    p_tr.add_argument("--stdin", action="store_true", dest="from_stdin")
+    p_tr.add_argument("--spec", default="")
+
     args = parser.parse_args(argv)
     root = studio_root_dir(args.root or None)
     legacy = legacy_accounts_dir(args.legacy_accounts_dir or None)
@@ -680,6 +742,18 @@ def main(argv: list[str] | None = None) -> int:
         result = action_rename(args.id, args.name, args.description, root, legacy)
     elif args.command == "delete":
         result = action_delete(args.id, root, legacy)
+    elif args.command == "inspect":
+        result = action_inspect(args.id, root, legacy)
+    elif args.command == "transfer":
+        raw_spec = sys.stdin.readline() if args.from_stdin else args.spec
+        try:
+            spec_obj = json.loads(raw_spec or "{}")
+            if not isinstance(spec_obj, dict):
+                raise ValueError("Spec invalide")
+        except ValueError:
+            result = {"ok": False, "action": "transfer", "message": "Paramètres de transfert JSON invalides."}
+        else:
+            result = action_transfer(spec_obj, root, legacy)
     else:
         result = {"ok": False, "message": "Commande inconnue"}
 

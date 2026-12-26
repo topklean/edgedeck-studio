@@ -369,6 +369,16 @@ Rectangle {
                     }
                 }
                 ProfileMenuAction {
+                    objectName: "profileMenuTransferAction"
+                    text: "Transférer des éléments…"
+                    enabled: studioHeader.profilesList.length >= 2
+                    opacity: enabled ? 1.0 : 0.45
+                    onClicked: {
+                        profileMenu.close()
+                        if (win && win.openProfileTransfer) win.openProfileTransfer({})
+                    }
+                }
+                ProfileMenuAction {
                     objectName: "profileMenuManageAction"
                     text: "Gérer les profils…"
                     onClicked: {

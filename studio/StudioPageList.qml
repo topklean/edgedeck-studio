@@ -50,6 +50,18 @@ StudioSection {
         quickActionsPid = ""
     }
 
+    readonly property bool hasMultipleProfiles: {
+        if (!win || !win.service || !win.service.profiles) return false
+        win.service.profiles.revision
+        return Array.isArray(win.service.profiles.profiles) && win.service.profiles.profiles.length > 1
+    }
+
+    function openPageTransfer(pid) {
+        clearQuickHoverActions()
+        if (win && win.openProfileTransfer && pid)
+            win.openProfileTransfer({ section: "pages", pages: [pid] })
+    }
+
     function openIconPicker(pid) {
         clearQuickHoverActions()
         if (win && win.openPageIconPicker && pid) win.openPageIconPicker(pid)
@@ -1109,6 +1121,14 @@ StudioSection {
                                     tip: "Choisir l’icône de cette page"
                                     enabled: win.store.ready
                                     onClicked: listPanel.openIconPicker(pageRow.pid)
+                                }
+                                RowOverlayAction {
+                                    objectName: "pageRowTransfer_" + pageRow.pid
+                                    visible: listPanel.hasMultipleProfiles
+                                    iconFile: "transfer.svg"
+                                    tip: "Copier / déplacer cette page vers un autre profil"
+                                    enabled: win.store.ready && listPanel.hasMultipleProfiles
+                                    onClicked: listPanel.openPageTransfer(pageRow.pid)
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowDuplicate_" + pageRow.pid

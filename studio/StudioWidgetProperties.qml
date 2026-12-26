@@ -58,6 +58,11 @@ StudioSection {
         if (foldController.autoCollapse)
             Qt.callLater(function() { foldController.singleOpenEnforced({ kept: false }) })
     }
+    readonly property bool hasMultipleProfiles: {
+        if (!win || !win.service || !win.service.profiles) return false
+        win.service.profiles.revision
+        return Array.isArray(win.service.profiles.profiles) && win.service.profiles.profiles.length > 1
+    }
     readonly property bool multiSelected: win.selectedCount > 1
     readonly property bool singleSelected: win.selectedCount === 1 && !!win.selected
     readonly property var selectedRows: {
@@ -349,6 +354,16 @@ StudioSection {
                 tip: win.store.hasClipboardWidget ? "Coller « " + win.store.clipboardLabel + " » (Ctrl+V)" : "Coller (Ctrl+V)"
                 enabled: win.store.hasClipboardWidget && win.store.ready
                 onClicked: win.pasteWidget()
+            }
+            InspectorActionButton {
+                objectName: "transferWidgetButton"
+                iconFile: "transfer.svg"
+                badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
+                tip: propertiesPanel.hasMultipleProfiles
+                    ? (propertiesPanel.multiSelected ? "Copier / déplacer " + win.selectedCount + " widgets vers un autre profil" : "Copier / déplacer ce widget vers un autre profil")
+                    : "Crée un second profil pour transférer des widgets"
+                enabled: win.selectedCount > 0 && win.store.ready && propertiesPanel.hasMultipleProfiles
+                onClicked: if (win.openProfileTransfer) win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })
             }
             Rectangle {
                 Layout.preferredWidth: 1

@@ -15,6 +15,7 @@ Item {
     property var profiles: []
     property bool ready: false
     property bool busy: worker.running
+    property bool inspecting: inspector.running
     property string busyAction: ""
     property string lastMessage: ""
     property bool lastError: false
@@ -25,10 +26,16 @@ Item {
     signal aboutToFlushActiveProfile()
     signal profileDeleted(string deletedDashboardPath)
     signal profileActivated(string profileId, string profileDir, string dashboardPath, bool initialLoad)
+    signal activeProfileMutated(bool layoutChanged, bool accountsChanged, bool playlistsChanged, string message)
+    signal profileInspected(string profileId, var inventory)
+    signal transferCompleted(bool ok, string message, var warnings, var counts)
     signal operationFinished(string action, bool ok, string message)
 
     property string scriptPath: Quickshell.shellDir + "/backend/profiles.py"
     property var _queued: null
+    property string _pendingStdin: ""
+    property var _inspectQueue: []
+    property string _inspectingId: ""
     property bool _hadInitialActivation: false
 
     function _baseCmd(subArgs) {
@@ -37,14 +44,16 @@ Item {
         return cmd.concat(subArgs)
     }
 
-    function _run(action, subArgs, isSwitchLike, needsFlush) {
+    function _run(action, subArgs, isSwitchLike, needsFlush, stdinLine) {
         if (worker.running) {
-            _queued = { action: action, subArgs: subArgs, isSwitchLike: !!isSwitchLike, needsFlush: !!needsFlush }
+            _queued = { action: action, subArgs: subArgs, isSwitchLike: !!isSwitchLike, needsFlush: !!needsFlush, stdinLine: stdinLine || "" }
             return
         }
         if (needsFlush || isSwitchLike) aboutToFlushActiveProfile()
         if (isSwitchLike) aboutToSwitchProfile()
         busyAction = action
+        _pendingStdin = stdinLine || ""
+        worker.stdinEnabled = _pendingStdin.length > 0
         worker.handled = false
         worker.lastRaw = ""
         worker.command = _baseCmd(subArgs)
@@ -74,6 +83,12 @@ Item {
         if (ready && switched) {
             _hadInitialActivation = true
             profileActivated(activeProfileId, activeProfileDir, activeDashboardPath, isInitial)
+        }
+        if (payload.action === "transfer") {
+            if (payload.ok && payload.affectedActive) {
+                activeProfileMutated(!!payload.layoutChanged, !!payload.accountsChanged, !!payload.playlistsChanged, lastMessage)
+            }
+            transferCompleted(!!payload.ok, lastMessage, Array.isArray(payload.warnings) ? payload.warnings : [], payload.counts || ({}))
         }
         operationFinished(String(payload.action || busyAction || ""), !!payload.ok, lastMessage)
     }
@@ -133,6 +148,31 @@ Item {
         _run("delete", ["delete", "--id", String(profileId)], deletingActive, deletingActive)
     }
 
+    function inspectProfile(profileId) {
+        if (!profileId) return
+        if (profileId === activeProfileId) aboutToFlushActiveProfile()
+        if (inspector.running) {
+            if (_inspectQueue.indexOf(profileId) < 0 && _inspectingId !== profileId)
+                _inspectQueue = _inspectQueue.concat([profileId])
+            return
+        }
+        _startInspect(profileId)
+    }
+
+    function _startInspect(profileId) {
+        _inspectingId = profileId
+        inspector.handled = false
+        inspector.lastRaw = ""
+        inspector.command = _baseCmd(["inspect", "--id", String(profileId)])
+        inspector.running = true
+    }
+
+    function transferElements(spec) {
+        if (!spec || typeof spec !== "object") return
+        const line = JSON.stringify(spec) + "\n"
+        _run("transfer", ["transfer", "--stdin"], false, true, line)
+    }
+
     function profileById(profileId) {
         revision
         if (!Array.isArray(profiles)) return null
@@ -148,6 +188,13 @@ Item {
         id: worker
         property bool handled: false
         property string lastRaw: ""
+
+        onStarted: {
+            if (manager._pendingStdin.length > 0) {
+                write(manager._pendingStdin)
+                manager._pendingStdin = ""
+            }
+        }
 
         function consume(raw) {
             if (handled) return
@@ -176,13 +223,53 @@ Item {
                 if (!worker.handled && code !== 0) {
                     manager.lastError = true
                     manager.lastMessage = "Erreur du gestionnaire de profils (code " + code + ")."
+                    if (manager.busyAction === "transfer")
+                        manager.transferCompleted(false, manager.lastMessage, [], ({}))
                     manager.operationFinished(manager.busyAction, false, manager.lastMessage)
                 }
                 manager.busyAction = ""
+                manager._pendingStdin = ""
                 if (manager._queued) {
                     const next = manager._queued
                     manager._queued = null
-                    manager._run(next.action, next.subArgs, next.isSwitchLike, next.needsFlush)
+                    manager._run(next.action, next.subArgs, next.isSwitchLike, next.needsFlush, next.stdinLine)
+                }
+            })
+        }
+    }
+
+    Process {
+        id: inspector
+        property bool handled: false
+        property string lastRaw: ""
+
+        function consume(raw) {
+            if (handled) return
+            const trimmed = String(raw || "").trim()
+            if (!trimmed) return
+            handled = true
+            try {
+                const payload = JSON.parse(trimmed)
+                if (payload && payload.ok && payload.inventory)
+                    manager.profileInspected(String(payload.profileId || manager._inspectingId), payload.inventory)
+            } catch (e) {}
+        }
+
+        stdout: SplitParser {
+            onRead: data => {
+                inspector.lastRaw = data
+                inspector.consume(data)
+            }
+        }
+
+        onExited: () => {
+            Qt.callLater(function() {
+                if (!inspector.handled && inspector.lastRaw) inspector.consume(inspector.lastRaw)
+                manager._inspectingId = ""
+                if (manager._inspectQueue.length > 0) {
+                    const nextId = manager._inspectQueue[0]
+                    manager._inspectQueue = manager._inspectQueue.slice(1)
+                    manager._startInspect(nextId)
                 }
             })
         }
