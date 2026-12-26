@@ -4,8 +4,12 @@
 
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.10` · **Tag historique** : `v0.6.9-modularisation.1` (`672ea6c`) · **Dérogations actives** : aucune.
-- **`main`** : fusion `feat/config-profiles` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`).
-- **Branche candidate active** : aucune (`main` propre, prêt pour `feat/music-player-v2`).
+- **`main`** : `14af99c` (fusion `feat/config-profiles`, `VERSION` `0.6.10`).
+- **Branche candidate active** : `feat/music-player-v2` (Vague 1 : tags étendus + cache disque + pochettes embarquées).
+
+## Lot en cours — Lecteur musique V2 (`feat/music-player-v2`, Vague 1 : 10 + 8)
+- **Périmètre Vague 1** (`backend/music_metadata.py`, `backend/music_library.py`, `widgets/MusicPlayer.js`, `widgets/MusicPlayerWidget.qml`) : parseur Python pur multi-formats (MP3 ID3v2.2–2.4/ID3v1/MPEG-Xing, FLAC, WAV LIST/INFO, AIFF, OGG Vorbis, OPUS, M4A/MP4/ALAC/AAC + fallback `ffprobe`), détection dynamique ALAC lossless, cache disque `music-meta-cache.json` (clé `mtime_ns`+`size`), extraction & cache SHA-1 dédupliqué des pochettes embarquées (`APIC`, `METADATA_BLOCK_PICTURE`, `covr`) avec priorité embarquée → dossier (`coverSource`), `totalDuration` par playlist, `formatTrackBadge` / `formatTotalDuration` et recherche étendue (`year`, `genre`, `codec`, `albumArtist`).
+- **Validation Vague 1** : Python **PASS (`252/252`)** dont `tests/test_music_metadata.py` ; JS **PASS** (`test_music_player` `170`, `test_media` `68`) ; Quickshell offscreen compile `MusicPlayerWidget.qml` / `StudioMusicPlayerProperties.qml` **PASS** (`MusicPlayerEngine.qml` requiert `QtMultimedia` machine cible). Recette réelle machine cible : **SKIP**.
 
 ## Dernier lot clos — Profils de configuration complets (Lots A + B) + compression doc (2026-12-26)
 - **Branche** : `feat/config-profiles` fusionnée dans `main` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`) sur accord explicite du mainteneur.

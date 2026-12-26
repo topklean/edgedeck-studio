@@ -172,6 +172,17 @@ ok(M.isPlaylistExtension('old.pls'));
 ok(M.isPlaylistExtension('share.xspf'));
 ok(!M.isPlaylistExtension('song.mp3'));
 
+// Wave 1 helpers: formatSampleRate, formatTrackBadge, formatTotalDuration & extended search
+eq(M.formatSampleRate(44100), '44.1k');
+eq(M.formatSampleRate(96000), '96k');
+eq(M.formatTrackBadge({ format: 'FLAC', lossless: true, bitDepth: 24, sampleRate: 96000 }), 'FLAC · 24b/96k');
+eq(M.formatTrackBadge({ format: 'ALAC', lossless: true, bitDepth: 16, sampleRate: 44100 }), 'ALAC · 16b/44.1k');
+eq(M.formatTrackBadge({ format: 'MP3', lossless: false, sampleRate: 44100, bitrateKbps: 320 }), 'MP3 · 320k');
+eq(M.formatTrackBadge({ format: 'OPUS', lossless: false, sampleRate: 48000 }), 'OPUS · 48k');
+eq(M.formatTotalDuration(3840), '1h 04m');
+eq(M.formatTotalDuration(125), '2m 05s');
+eq(M.filterTracks([{ title: 'A', artist: 'B', year: '2025', genre: 'Synthwave', codec: 'ALAC' }], 'synthwave 2025 alac').length, 1);
+
 // 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
     const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };

@@ -161,8 +161,12 @@ function filterTracks(tracks, query) {
         const hay = normalizeSearch(
             (t.title || "") + " " +
             (t.artist || "") + " " +
+            (t.albumArtist || "") + " " +
             (t.album || "") + " " +
+            (t.genre || "") + " " +
+            (t.year || "") + " " +
             (t.format || "") + " " +
+            (t.codec || "") + " " +
             (t.fileName || "")
         );
         let ok = true;
@@ -172,6 +176,38 @@ function filterTracks(tracks, query) {
         if (ok) out.push(Object.assign({ originalIndex: i }, t));
     }
     return out;
+}
+
+function formatSampleRate(hz) {
+    if (!Number.isFinite(hz) || hz <= 0) return "";
+    const khz = hz / 1000;
+    return (Math.abs(khz - Math.round(khz)) < 0.05) ? (Math.round(khz) + "k") : (khz.toFixed(1) + "k");
+}
+
+function formatTrackBadge(track) {
+    if (!track || typeof track !== "object") return "";
+    const fmt = String(track.format || track.codec || "").trim();
+    if (!fmt) return "";
+    const bits = Number(track.bitDepth) || 0;
+    const rate = Number(track.sampleRate) || 0;
+    const br = Number(track.bitrateKbps) || 0;
+    if (bits > 0 && rate > 0) return fmt + " · " + bits + "b/" + formatSampleRate(rate);
+    if (rate > 0 && br > 0 && !track.lossless) return fmt + " · " + br + "k";
+    if (rate > 0) return fmt + " · " + formatSampleRate(rate);
+    if (br > 0) return fmt + " · " + br + "k";
+    if (track.lossless) return fmt + " · LOSSLESS";
+    return fmt;
+}
+
+function formatTotalDuration(totalSeconds) {
+    const secs = Math.max(0, Math.round(Number(totalSeconds) || 0));
+    if (secs <= 0) return "";
+    const h = Math.floor(secs / 3600);
+    const m = Math.floor((secs % 3600) / 60);
+    const s = secs % 60;
+    if (h > 0) return h + "h " + (m < 10 ? "0" : "") + m + "m";
+    if (m > 0) return m + "m " + (s < 10 ? "0" : "") + s + "s";
+    return s + "s";
 }
 
 function cycleRepeat(mode) {

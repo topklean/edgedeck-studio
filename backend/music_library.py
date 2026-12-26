@@ -61,6 +61,7 @@ MAX_SCAN_DEPTH = 6
 
 
 from profile_paths import studio_config_dir
+import music_metadata
 
 
 def config_dir():
@@ -268,211 +269,75 @@ def _split_filename_meta(path_str):
     return cleaned, ''
 
 
-def _read_wav_meta(path_str):
-    try:
-        with wave.open(path_str, 'rb') as wf:
-            frames = wf.getnframes()
-            rate = wf.getframerate()
-            bits = wf.getsampwidth() * 8
-            channels = wf.getnchannels()
-            duration = frames / rate if rate > 0 else 0.0
-            return {
-                'duration': round(duration, 2),
-                'sampleRate': rate,
-                'bitDepth': bits,
-                'channels': channels,
-            }
-    except Exception:
-        return {}
-
-
-def _read_flac_meta(path_str):
-    meta = {}
-    try:
-        with open(path_str, 'rb') as fh:
-            if fh.read(4) != b'fLaC':
-                return meta
-            while True:
-                header = fh.read(4)
-                if len(header) < 4:
-                    break
-                is_last = (header[0] & 0x80) != 0
-                block_type = header[0] & 0x7F
-                length = (header[1] << 16) | (header[2] << 8) | header[3]
-                if block_type == 0 and length >= 18:
-                    data = fh.read(length)
-                    if len(data) >= 18:
-                        val = int.from_bytes(data[10:18], 'big')
-                        sample_rate = (val >> 44) & 0xFFFFF
-                        channels = ((val >> 41) & 0x07) + 1
-                        bit_depth = ((val >> 36) & 0x1F) + 1
-                        total_samples = val & 0xFFFFFFFFF
-                        if sample_rate > 0:
-                            meta['sampleRate'] = sample_rate
-                            meta['channels'] = channels
-                            meta['bitDepth'] = bit_depth
-                            if total_samples > 0:
-                                meta['duration'] = round(total_samples / sample_rate, 2)
-                elif block_type == 4 and length <= 1024 * 1024:
-                    data = fh.read(length)
-                    if len(data) >= 8:
-                        pos = 0
-                        vendor_len = struct.unpack_from('<I', data, pos)[0]
-                        pos += 4 + vendor_len
-                        if pos + 4 <= len(data):
-                            count = struct.unpack_from('<I', data, pos)[0]
-                            pos += 4
-                            for _ in range(min(count, 256)):
-                                if pos + 4 > len(data):
-                                    break
-                                clen = struct.unpack_from('<I', data, pos)[0]
-                                pos += 4
-                                if pos + clen > len(data):
-                                    break
-                                raw_tag = data[pos:pos + clen].decode('utf-8', errors='replace')
-                                pos += clen
-                                if '=' in raw_tag:
-                                    k, v = raw_tag.split('=', 1)
-                                    ku = k.strip().upper()
-                                    v = v.strip()
-                                    if ku == 'TITLE' and v:
-                                        meta['title'] = v
-                                    elif ku == 'ARTIST' and v:
-                                        meta['artist'] = v
-                                    elif ku == 'ALBUM' and v:
-                                        meta['album'] = v
-                else:
-                    fh.seek(length, os.SEEK_CUR)
-                if is_last:
-                    break
-    except Exception:
-        pass
-    return meta
-
-
-def _decode_id3_text(payload):
-    if not payload:
-        return ''
-    enc = payload[0]
-    body = payload[1:]
-    try:
-        if enc == 0:
-            text = body.decode('latin-1', errors='replace')
-        elif enc == 1:
-            text = body.decode('utf-16', errors='replace')
-        elif enc == 2:
-            text = body.decode('utf-16-be', errors='replace')
-        elif enc == 3:
-            text = body.decode('utf-8', errors='replace')
-        else:
-            text = body.decode('utf-8', errors='replace')
-    except Exception:
-        return ''
-    return text.replace('\x00', '').strip()
-
-
-def _read_mp3_meta(path_str):
-    meta = {}
-    try:
-        with open(path_str, 'rb') as fh:
-            head = fh.read(10)
-            if len(head) == 10 and head[:3] == b'ID3':
-                ver_major = head[3]
-                size = ((head[6] & 0x7F) << 21) | ((head[7] & 0x7F) << 14) | ((head[8] & 0x7F) << 7) | (head[9] & 0x7F)
-                tag_data = fh.read(min(size, 512 * 1024))
-                pos = 0
-                if ver_major in (3, 4):
-                    while pos + 10 <= len(tag_data):
-                        fid = tag_data[pos:pos + 4]
-                        if fid == b'\x00\x00\x00\x00':
-                            break
-                        if ver_major == 4:
-                            fsize = ((tag_data[pos + 4] & 0x7F) << 21) | ((tag_data[pos + 5] & 0x7F) << 14) | ((tag_data[pos + 6] & 0x7F) << 7) | (tag_data[pos + 7] & 0x7F)
-                        else:
-                            fsize = struct.unpack_from('>I', tag_data, pos + 4)[0]
-                        pos += 10
-                        if fsize <= 0 or pos + fsize > len(tag_data):
-                            break
-                        payload = tag_data[pos:pos + fsize]
-                        pos += fsize
-                        if fid == b'TIT2':
-                            val = _decode_id3_text(payload)
-                            if val:
-                                meta['title'] = val
-                        elif fid == b'TPE1':
-                            val = _decode_id3_text(payload)
-                            if val:
-                                meta['artist'] = val
-                        elif fid == b'TALB':
-                            val = _decode_id3_text(payload)
-                            if val:
-                                meta['album'] = val
-            if 'title' not in meta or 'artist' not in meta:
-                fh.seek(0, os.SEEK_END)
-                if fh.tell() >= 128:
-                    fh.seek(-128, os.SEEK_END)
-                    tail = fh.read(128)
-                    if tail[:3] == b'TAG':
-                        t = tail[3:33].decode('latin-1', errors='replace').rstrip('\x00 ').strip()
-                        a = tail[33:63].decode('latin-1', errors='replace').rstrip('\x00 ').strip()
-                        al = tail[63:93].decode('latin-1', errors='replace').rstrip('\x00 ').strip()
-                        if t and 'title' not in meta:
-                            meta['title'] = t
-                        if a and 'artist' not in meta:
-                            meta['artist'] = a
-                        if al and 'album' not in meta:
-                            meta['album'] = al
-    except Exception:
-        pass
-    return meta
-
-
-def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1, cover_cache=None):
+def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1, cover_cache=None, meta_cache=None, cache_root=None):
     abs_path = os.path.abspath(path_str)
-    is_file = os.path.isfile(abs_path)
+    st = None
+    is_file = False
     size = 0
-    if is_file:
-        try:
-            size = os.path.getsize(abs_path)
-        except OSError:
-            size = 0
+    try:
+        st = os.stat(abs_path)
+        is_file = os.path.isfile(abs_path)
+        size = st.st_size if is_file else 0
+    except OSError:
+        is_file = False
+        size = 0
     exists = is_file and size > 0
-    ext = os.path.splitext(abs_path)[1].lower()
     fmt, lossless = format_info(abs_path)
     fallback_title, fallback_artist = _split_filename_meta(abs_path)
 
     meta = {}
     if exists:
-        if ext == '.wav':
-            meta = _read_wav_meta(abs_path)
-        elif ext == '.flac':
-            meta = _read_flac_meta(abs_path)
-        elif ext == '.mp3':
-            meta = _read_mp3_meta(abs_path)
+        if meta_cache is not None:
+            meta = meta_cache.get_or_extract(abs_path, st=st)
+        else:
+            meta = music_metadata.extract_file_metadata(abs_path, cache_root=cache_root)
+
+    if meta.get('format'):
+        fmt = meta['format']
+    if 'lossless' in meta and isinstance(meta['lossless'], bool):
+        lossless = meta['lossless']
 
     title = meta.get('title') or hint_title or fallback_title
     artist = meta.get('artist') or hint_artist or fallback_artist
     album = meta.get('album') or ''
+    album_artist = meta.get('albumArtist') or ''
+    track_number = int(meta.get('trackNumber') or 0)
+    year = str(meta.get('year') or '')
+    genre = str(meta.get('genre') or '')
     duration = meta.get('duration', -1)
     if (duration is None or duration <= 0) and isinstance(hint_duration, (int, float)) and hint_duration > 0:
         duration = round(float(hint_duration), 2)
 
-    cover_path = find_folder_cover(abs_path, cache=cover_cache) if is_file else ''
+    embedded_cover = str(meta.get('embeddedCoverPath') or '')
+    if embedded_cover and os.path.isfile(embedded_cover):
+        cover_path = embedded_cover
+        cover_source = 'embedded'
+    else:
+        cover_path = find_folder_cover(abs_path, cache=cover_cache) if is_file else ''
+        cover_source = 'folder' if cover_path else ''
 
     return {
         'path': abs_path,
         'url': path_to_file_url(abs_path) if exists else '',
         'coverPath': cover_path,
         'coverUrl': path_to_file_url(cover_path) if cover_path else '',
+        'coverSource': cover_source,
         'fileName': os.path.basename(abs_path),
         'title': title,
         'artist': artist,
+        'albumArtist': album_artist,
         'album': album,
+        'trackNumber': track_number,
+        'year': year,
+        'genre': genre,
         'duration': duration if isinstance(duration, (int, float)) and duration > 0 else 0,
         'format': fmt,
+        'codec': str(meta.get('codec') or fmt),
         'lossless': lossless,
-        'sampleRate': meta.get('sampleRate', 0),
-        'bitDepth': meta.get('bitDepth', 0),
+        'sampleRate': int(meta.get('sampleRate') or 0),
+        'bitDepth': int(meta.get('bitDepth') or 0),
+        'channels': int(meta.get('channels') or 0),
+        'bitrateKbps': int(meta.get('bitrateKbps') or 0),
         'size': size,
         'empty': is_file and size == 0,
         'exists': exists,
@@ -836,17 +701,19 @@ def list_playlists(folder_path='', pl_dir=None):
     }
 
 
-def load_playlist(playlist_id, folder_path='', pl_dir=None):
+def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
     pdir = playlists_dir(pl_dir)
     target_path = clean_path(folder_path) if folder_path else default_music_dir()
     folder = os.path.dirname(target_path) if (target_path and os.path.isfile(target_path)) else target_path
 
     cover_cache = {}
+    meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
     if not playlist_id or playlist_id == '__folder__':
         files = scan_audio_folder(folder)
         order_key = _playlist_order_key('__folder__', folder)
         files = _apply_saved_order(files, order_key, lambda p: os.path.abspath(p), pl_dir=pl_dir)
-        tracks = [probe_track(f, cover_cache=cover_cache) for f in files]
+        tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in files]
+        meta_cache.save()
         return {
             'ok': True,
             'playlistId': '__folder__',
@@ -854,6 +721,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
             'editable': False,
             'tracks': tracks,
             'count': len(tracks),
+            'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
         }
 
     if playlist_id.startswith('managed:'):
@@ -861,7 +729,8 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
         if pl_path is None or not pl_path.is_file():
             return {'ok': False, 'error': 'playlist-not-found', 'tracks': []}
         entries = parse_m3u(str(pl_path))
-        tracks = [probe_track(p, t, a, d, cover_cache=cover_cache) for (p, t, a, d) in entries]
+        tracks = [probe_track(p, t, a, d, cover_cache=cover_cache, meta_cache=meta_cache) for (p, t, a, d) in entries]
+        meta_cache.save()
         return {
             'ok': True,
             'playlistId': playlist_id,
@@ -870,6 +739,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
             'editable': True,
             'tracks': tracks,
             'count': len(tracks),
+            'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
         }
 
     file_path = playlist_id[5:] if playlist_id.startswith('file:') else playlist_id
@@ -880,7 +750,8 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
     abs_pl = os.path.abspath(file_path)
     order_key = _playlist_order_key('file:' + abs_pl, folder)
     entries = _apply_saved_order(entries, order_key, lambda e: os.path.abspath(e[0]), pl_dir=pl_dir)
-    tracks = [probe_track(p, t, a, d, cover_cache=cover_cache) for (p, t, a, d) in entries]
+    tracks = [probe_track(p, t, a, d, cover_cache=cover_cache, meta_cache=meta_cache) for (p, t, a, d) in entries]
+    meta_cache.save()
     return {
         'ok': True,
         'playlistId': 'file:' + abs_pl,
@@ -889,6 +760,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None):
         'editable': False,
         'tracks': tracks,
         'count': len(tracks),
+        'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
     }
 
 

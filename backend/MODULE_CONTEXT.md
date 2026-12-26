@@ -1,12 +1,12 @@
 # Module `backend`
 
 ## Points d’entrée
-`profile_paths.py`, `profiles.py`, `profile_transfer.py`, `icon_themes.py`, `icon_theme_catalog.json`, `music_library.py`, `backend_protocol.py`, `monitoring.py`, `collector.py`, `system_io.py`, `twitch_transport.py`, `chat_auth.py`, `twitch_account.py`, `chat.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `favorite_profiles.py`, `obs_config.py`, `obs_stream.py`, `pick_image.py`, `export_dashboard.py`, `tray.py`.
+`profile_paths.py`, `profiles.py`, `profile_transfer.py`, `icon_themes.py`, `icon_theme_catalog.json`, `music_library.py`, `music_metadata.py`, `backend_protocol.py`, `monitoring.py`, `collector.py`, `system_io.py`, `twitch_transport.py`, `chat_auth.py`, `twitch_account.py`, `chat.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `favorite_profiles.py`, `obs_config.py`, `obs_stream.py`, `pick_image.py`, `export_dashboard.py`, `tray.py`.
 
 ## État & invariants
 - **Protocole & isolation** : CLI JSON-lines strict (`backend_protocol.emit`), aucun import croisé entre workers, écritures atomiques, fichiers privés `0600` (`accounts/` `0700`), zéro secret dans stdout/logs/`dashboard.json`.
 - **Profils & transfert** : `profile_paths.py` (résolveur lecture seule avec repli historique), `profiles.py` (`init` migration M1 non destructive, `list`, `switch`, `create`, `clone`, `rename`, `delete`, `inspect`, `transfer --stdin`) et `profile_transfer.py` (copie/déplacement atomique pages, widgets grille `64×18`, Twitch/favoris, OBS, playlists, réglages).
-- **Icônes de pages & musique** : `icon_themes.py` (pack `builtin` + Openclipart CC0 avec cache aperçu + import local dossier/ZIP + validation XML sécurisée) ; `music_library.py` (scan multi-formats, playlists `.m3u`/`.m3u8`/`.pls`/`.xspf`, ordre par playlist, jaquettes, waveforms WAV/FFmpeg).
+- **Icônes de pages & musique** : `icon_themes.py` (pack `builtin` + Openclipart CC0 avec cache aperçu + import local dossier/ZIP + validation XML sécurisée) ; `music_metadata.py` + `music_library.py` (tags étendus MP3/FLAC/WAV/AIFF/OGG/OPUS/M4A/ALAC + fallback `ffprobe`, extraction & cache dédupliqué SHA-1 des pochettes embarquées `APIC`/`METADATA_BLOCK_PICTURE`/`covr`, cache disque `music-meta-cache.json`, playlists `.m3u`/`.m3u8`/`.pls`/`.xspf`, ordre par playlist, `totalDuration`, waveforms WAV/FFmpeg).
 - **Twitch & OBS** : multi-comptes `twitch-accounts.json` (`0600`), favoris `favorites-<uid>.json`, EventSub chat + Helix groupé ; OBS WebSocket v5 (`obs.json` `0600`, `obs_stream.py` connexion unique).
 
 ## Validation

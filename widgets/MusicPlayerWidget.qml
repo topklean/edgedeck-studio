@@ -190,17 +190,10 @@ Design.EdgeSurface {
         const al = (engine && engine.metaAlbum) || (currentTrack ? currentTrack.album : "")
         if (a && al) return a + " · " + al
         if (a) return a
+        if (al) return al
         return currentPlaylistName || effectiveFolder || "Dossier musical"
     }
-    readonly property string formatTag: {
-        if (!currentTrack) return ""
-        let t = currentTrack.format || ""
-        if (currentTrack.bitDepth > 0 && currentTrack.sampleRate > 0)
-            t += " · " + currentTrack.bitDepth + "b/" + Math.round(currentTrack.sampleRate / 1000) + "k"
-        else if (currentTrack.lossless)
-            t += " · LOSSLESS"
-        return t
-    }
+    readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: {
         if (preview) return ""
         return (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
