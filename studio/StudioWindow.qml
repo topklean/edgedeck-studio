@@ -251,6 +251,74 @@ FloatingWindow {
                     color: editorTheme.colors.muted
                     font.pixelSize: 12
                 }
+                // S1 global Studio status bar live indicator during music library indexing (+ Stop)
+                Rectangle {
+                    id: statusMusicIndex
+                    objectName: "statusMusicIndex"
+                    readonly property var musicSvc: (win.service && win.service.musicService) ? win.service.musicService : null
+                    readonly property bool active: !!(musicSvc && musicSvc.indexing)
+                    visible: active
+                    Layout.preferredHeight: 20
+                    implicitWidth: statusMusicRow.implicitWidth + 12
+                    radius: 10
+                    color: Qt.rgba(editorTheme.colors.accent.r, editorTheme.colors.accent.g, editorTheme.colors.accent.b, 0.14)
+                    border.width: 1
+                    border.color: editorTheme.colors.accent
+                    RowLayout {
+                        id: statusMusicRow
+                        anchors.centerIn: parent
+                        spacing: 6
+                        Rectangle {
+                            width: 6; height: 6; radius: 3
+                            color: editorTheme.colors.accent
+                            SequentialAnimation on opacity {
+                                running: statusMusicIndex.active
+                                loops: Animation.Infinite
+                                NumberAnimation { from: 1.0; to: 0.25; duration: 600 }
+                                NumberAnimation { from: 0.25; to: 1.0; duration: 600 }
+                            }
+                        }
+                        Text {
+                            verticalAlignment: Text.AlignVCenter
+                            textFormat: Text.PlainText
+                            text: statusMusicIndex.musicSvc
+                                ? ("♫ " + statusMusicIndex.musicSvc.indexStatusText)
+                                : "♫ Indexation…"
+                            color: editorTheme.colors.accentText
+                            font.pixelSize: 11
+                            font.bold: true
+                        }
+                        Rectangle {
+                            width: 34; height: 15; radius: 7
+                            color: statusStopMusicArea.containsMouse ? Qt.rgba(0.94, 0.47, 0.47, 0.28) : Qt.rgba(0.94, 0.47, 0.47, 0.14)
+                            border.width: 1
+                            border.color: "#ef7777"
+                            Text {
+                                anchors.fill: parent
+                                horizontalAlignment: Text.AlignHCenter
+                                verticalAlignment: Text.AlignVCenter
+                                text: "Stop"
+                                color: "#ef7777"
+                                font.pixelSize: 9
+                                font.bold: true
+                                textFormat: Text.PlainText
+                            }
+                            MouseArea {
+                                id: statusStopMusicArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: if (statusMusicIndex.musicSvc) statusMusicIndex.musicSvc.cancelIndexScan()
+                            }
+                        }
+                    }
+                }
+                Rectangle {
+                    visible: statusMusicIndex.visible
+                    Layout.preferredWidth: 1
+                    Layout.preferredHeight: 12
+                    color: editorTheme.colors.border
+                }
                 Text {
                     objectName: "statusSnapState"
                     visible: win.pagesTab

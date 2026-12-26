@@ -414,6 +414,13 @@ ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMo
 ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir') && propsQml.includes('runLibraryConfigMutation'), 'Studio manages profile-shared multi-folder sources, 1-click remove and excluded subfolders');
 ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && serviceQml.includes('"exclude-folder"') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
 ok(widgetQml.includes('horizontalAlignment: Text.AlignHCenter') && widgetQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
+ok(serviceQml.includes('id: scanIndexProc') && serviceQml.includes('id: queryTracksProc') && serviceQml.includes('id: queryGroupsProc') && serviceQml.includes('id: queryGroupTracksProc'), 'SQLite 50K+ background scan and paginated track/group queries wired in MusicService');
+ok(widgetQml.includes('function loadMoreTracks(') && widgetQml.includes('function loadMoreGroups(') && widgetQml.includes('function playGroupCard('), 'MusicPlayerWidget supports paginated loading and SQLite album card quick-play');
+ok(serviceQml.includes('function cancelIndexScan(') && serviceQml.includes('"--progress"') && serviceQml.includes('indexStatusText'), 'MusicService streams --progress and exposes cancelIndexScan');
+ok(widgetQml.includes('id: headerIndexBar') && widgetQml.includes('id: indexBadgePill') && widgetQml.includes('id: deckStopIndexBtn'), 'Deck implements D3 minimal progress bar, percentage badge and Stop');
+ok(propsQml.includes('id: studioIndexProgressCard') && propsQml.includes('id: studioStopIndexBtn') && propsQml.includes('id: studioReindexBtn'), 'Studio inspector implements S1 indexing progress card with Re-index and Stop');
+const studioWinQml = fs.readFileSync(path.join(root, 'studio/StudioWindow.qml'), 'utf8');
+ok(studioWinQml.includes('objectName: "statusMusicIndex"') && studioWinQml.includes('cancelIndexScan()'), 'Studio global status bar exposes live indexing indicator and Stop');
 ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
