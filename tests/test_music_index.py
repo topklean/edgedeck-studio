@@ -232,6 +232,19 @@ class TestMusicIndex(unittest.TestCase):
         self.assertEqual(t_hash['offset'], 0)
         self.assertFalse(t_hash['hasPrev'])
 
+        # query_random_tracks draws across full library, excludes current track, and respects search filter
+        all_tr = mi.query_tracks(limit=20, cache_root=self.cache)['tracks']
+        excl = all_tr[0]['path']
+        rnd = mi.query_random_tracks(limit=5, exclude_path=excl, cache_root=self.cache)
+        self.assertTrue(rnd['ok'])
+        self.assertEqual(rnd['totalCount'], 6)
+        self.assertEqual(len(rnd['tracks']), 5)
+        self.assertNotIn(excl, [t['path'] for t in rnd['tracks']])
+
+        rnd_filtered = mi.query_random_tracks(search='zelda', limit=10, cache_root=self.cache)
+        self.assertEqual(rnd_filtered['totalCount'], 1)
+        self.assertEqual(rnd_filtered['tracks'][0]['title'], 'Zelda')
+
 
 if __name__ == '__main__':
     unittest.main()

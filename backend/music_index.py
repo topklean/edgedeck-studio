@@ -1041,6 +1041,39 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_r
         conn.close()
 
 
+def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='', cache_root=None):
+    """Return a random sample of tracks across the entire SQLite library (50K+ safe)."""
+    db_path = default_index_path(cache_root=cache_root)
+    if not db_path.is_file():
+        return {'ok': True, 'totalCount': 0, 'tracks': []}
+    lim = max(1, min(500, int(limit or 50)))
+    where, params = _build_where(search=search, lossless_only=lossless_only)
+    excl = os.path.normpath(os.path.abspath(exclude_path)) if exclude_path else ''
+    conn = open_db(db_path)
+    try:
+        agg = conn.execute(f'SELECT COUNT(*) AS cnt FROM tracks {where}', params).fetchone()
+        total_count = int(agg['cnt'] or 0)
+        if total_count <= 0:
+            return {'ok': True, 'totalCount': 0, 'tracks': []}
+        q_where = where
+        q_params = list(params)
+        if excl and total_count > 1:
+            q_where = (f'{where} AND path != ?' if where else 'WHERE path != ?')
+            q_params.append(excl)
+        rows = conn.execute(
+            f'SELECT * FROM tracks {q_where} ORDER BY RANDOM() LIMIT ?',
+            q_params + [lim],
+        ).fetchall()
+        tracks = [_row_to_track(r) for r in rows]
+        return {
+            'ok': True,
+            'totalCount': total_count,
+            'tracks': tracks,
+        }
+    finally:
+        conn.close()
+
+
 def find_group_key_for_track(track_path, mode='albums', cache_root=None):
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file() or not track_path:

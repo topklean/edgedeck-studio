@@ -1299,6 +1299,21 @@ def query_library_group_tracks(playlist_id='__folder__', mode='albums', group_ke
     return res
 
 
+def query_library_random_tracks(playlist_id='__folder__', search='', limit=50, exclude_path='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    res = music_index.query_random_tracks(
+        search=search, lossless_only=lossless_only, limit=limit, exclude_path=exclude_path, cache_root=croot,
+    )
+    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    return res
+
+
 def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None, fast=False):
     pdir = playlists_dir(pl_dir)
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
@@ -2512,6 +2527,18 @@ def main(argv=None):
         folder = rest[3] if len(rest) > 3 else ''
         res = query_library_group_tracks(
             playlist_id=pl_id, mode=mode, group_key=gkey, folder_path=folder, **src_kw,
+        )
+    elif cmd == 'query-random':
+        pl_id = rest[0] if len(rest) > 0 else '__folder__'
+        try:
+            lim = int(rest[1]) if len(rest) > 1 else 50
+        except ValueError:
+            lim = 50
+        search = rest[2] if len(rest) > 2 else ''
+        exclude_path = rest[3] if len(rest) > 3 else ''
+        folder = rest[4] if len(rest) > 4 else ''
+        res = query_library_random_tracks(
+            playlist_id=pl_id, search=search, limit=lim, exclude_path=exclude_path, folder_path=folder, **src_kw,
         )
     elif cmd == 'get-config':
         cfg = load_library_config()

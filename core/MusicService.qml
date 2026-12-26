@@ -17,6 +17,8 @@ Item {
     property string defaultMusicDir: ""
     property bool resumeSession: true
     property bool continueOffPage: true
+    property bool defaultShuffle: false
+    property string defaultRepeatMode: "all"
     property bool anyWidgetActivePage: false
     property string externalActivePlaylist: ""
     property int libraryRevision: 0
@@ -131,6 +133,12 @@ Item {
     property bool shuffle: false
     property string repeatMode: "all"
     property var shuffleOrder: []
+    property var _randomBuffer: []
+    property var _randomHistory: []
+    property bool _pendingRandomPlay: false
+    property var _groupContextTracks: []
+    property int _groupContextIndex: -1
+    property var _groupShuffleOrder: []
     property real volumeLevel: 0.75
     property bool muted: false
     property string statusMessage: ""
@@ -195,7 +203,30 @@ Item {
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
     readonly property real liveLevel: MusicLogic.liveEnvelopeAt(waveformBars, progressRatio, muted ? 0 : volumeLevel, isPlaying, livePhase)
-    readonly property var upNextInfo: MusicLogic.peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, playQueue)
+    readonly property var upNextInfo: {
+        void(tracksPagesRev)
+        if (repeatMode === "one" && currentTrack)
+            return { track: currentTrack, index: currentIndex, source: "repeat-one", queueCount: Array.isArray(playQueue) ? playQueue.length : 0 }
+        if (Array.isArray(playQueue) && playQueue.length > 0 && playQueue[0])
+            return { track: playQueue[0], index: -1, source: "queue", queueCount: playQueue.length }
+        if (Array.isArray(_groupContextTracks) && _groupContextTracks.length > 0) {
+            const gNext = MusicLogic.nextTrackIndex(_groupContextIndex, _groupContextTracks.length, repeatMode, shuffle, _groupShuffleOrder, false)
+            if (gNext >= 0 && gNext < _groupContextTracks.length)
+                return { track: _groupContextTracks[gNext], index: gNext, source: "playlist", queueCount: 0 }
+            return null
+        }
+        if (isIndexedPlaylist && shuffle) {
+            if (Array.isArray(_randomBuffer) && _randomBuffer.length > 0 && _randomBuffer[0])
+                return { track: _randomBuffer[0], index: -1, source: "playlist", queueCount: 0 }
+            return null
+        }
+        if (isIndexedPlaylist && !shuffle) {
+            const nIdx = MusicLogic.nextTrackIndex(currentIndex, totalTracksCount, repeatMode, false, [], false)
+            const nTr = nIdx >= 0 ? trackAt(nIdx) : null
+            return nTr ? { track: nTr, index: nIdx, source: "playlist", queueCount: 0 } : null
+        }
+        return MusicLogic.peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, playQueue)
+    }
     readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
     readonly property bool currentTrackIsFavorite: MusicLogic.isFavoriteTrack(favoritesMap, currentTrack)
 
@@ -206,6 +237,17 @@ Item {
     onAnyWidgetActivePageChanged: {
         if (!anyWidgetActivePage && !continueOffPage && engine && engine.playing)
             engine.pause()
+    }
+    onDefaultShuffleChanged: {
+        if (!_sessionRestored) return
+        if (shuffle !== defaultShuffle) {
+            shuffle = defaultShuffle
+            _onShuffleToggled()
+        }
+    }
+    onDefaultRepeatModeChanged: {
+        if (!_sessionRestored || !defaultRepeatMode) return
+        if (repeatMode !== defaultRepeatMode) repeatMode = defaultRepeatMode
     }
     property string _lastExternalPlaylist: ""
     onExternalActivePlaylistChanged: {
@@ -359,7 +401,8 @@ Item {
                 if (Array.isArray(data.favoritesPaths))
                     svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
                 let sessionPlId = ""
-                if (!svc._sessionRestored && svc.resumeSession && data.session && typeof data.session === "object") {
+                const hasSavedSession = !!(data.session && typeof data.session === "object" && Number(data.session.updatedAt || 0) > 0)
+                if (!svc._sessionRestored && svc.resumeSession && hasSavedSession) {
                     svc._sessionRestored = true
                     const st = MusicLogic.normalizeSessionState(data.session)
                     if (st.playlistId) sessionPlId = st.playlistId
@@ -381,8 +424,10 @@ Item {
                         svc.engine.volume = svc.volumeLevel
                         svc.engine.userMuted = svc.muted
                     }
-                } else {
+                } else if (!svc._sessionRestored) {
                     svc._sessionRestored = true
+                    svc.shuffle = !!svc.defaultShuffle
+                    svc.repeatMode = svc.defaultRepeatMode || "all"
                 }
                 const preferred = svc.currentPlaylistId || sessionPlId
                 const found = data.playlists.find(p => p.id === preferred)
@@ -890,6 +935,7 @@ Item {
                     svc._restoredPreviewPosMs = resumePos
                     svc.requestWaveformFor(resumeObj)
                     if (svc.engine) svc.engine.loadAtPosition(resumeObj.url, resumePos, false)
+                    if (svc.shuffle) svc.rebuildShuffle()
                     svc.waveformFrameTick()
                 }
                 if (svc.viewMode !== "tracks") {
@@ -1092,6 +1138,65 @@ Item {
             svc.loadIndexedTracks(false, false)
             if (svc.viewMode !== "tracks") svc.loadIndexedGroups(false)
         }
+    }
+
+    // Backend process: true random batch across the entire SQLite library (50K+ safe)
+    Process {
+        id: randomProc
+        property string buffer: ""
+        property bool handled: false
+        stdout: SplitParser {
+            onRead: line => {
+                randomProc.buffer += line + "\n"
+                randomProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            if (!data.ok || !Array.isArray(data.tracks)) {
+                svc._pendingRandomPlay = false
+                return
+            }
+            const curPath = svc.currentTrack ? svc.currentTrack.path : ""
+            const existing = {}
+            const nextBuf = Array.isArray(svc._randomBuffer) ? svc._randomBuffer.slice() : []
+            for (let i = 0; i < nextBuf.length; i++) {
+                if (nextBuf[i] && nextBuf[i].path) existing[nextBuf[i].path] = true
+            }
+            for (let i = 0; i < data.tracks.length; i++) {
+                const tr = data.tracks[i]
+                if (!tr || !tr.path || !tr.url) continue
+                if (tr.path === curPath && data.tracks.length > 1) continue
+                if (existing[tr.path]) continue
+                existing[tr.path] = true
+                nextBuf.push(tr)
+            }
+            svc._randomBuffer = nextBuf
+            if (svc._pendingRandomPlay) {
+                svc._pendingRandomPlay = false
+                if (svc._randomBuffer.length > 0) svc._playNextFromRandomBuffer()
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (randomProc.handled) return
+            try {
+                const data = JSON.parse(randomProc.buffer.trim() || "{}")
+                randomProc.handled = true
+                randomProc.applyResult(data)
+            } catch (e) {
+                svc._pendingRandomPlay = false
+            }
+        })
     }
 
     // Backend process: waveform extraction
@@ -1300,6 +1405,12 @@ Item {
         _restoredPreviewPosMs = 0
         _groupsViewCache = ({})
         _scrollPositions = ({})
+        _randomBuffer = []
+        _randomHistory = []
+        _pendingRandomPlay = false
+        _groupContextTracks = []
+        _groupContextIndex = -1
+        _groupShuffleOrder = []
         tracksBaseOffset = 0
         tracksActiveLetter = ""
         groupsBaseOffset = 0
@@ -1678,6 +1789,8 @@ Item {
         if (activeSearchQuery === next) return
         activeSearchQuery = next
         _invalidateViewCache()
+        _randomBuffer = []
+        _randomHistory = []
         if (isIndexedPlaylist) searchDebounceTimer.restart()
     }
 
@@ -1705,6 +1818,11 @@ Item {
         if (!plId) return
         _saveCurrentGroupsCache()
         selectedGroupKey = ""
+        _groupContextTracks = []
+        _groupContextIndex = -1
+        _groupShuffleOrder = []
+        _randomBuffer = []
+        _randomHistory = []
         tracksBaseOffset = 0
         tracksActiveLetter = ""
         groupsBaseOffset = 0
@@ -1960,16 +2078,93 @@ Item {
     function playGroupTracks(groupTracks, startIndex) {
         if (!Array.isArray(groupTracks) || groupTracks.length === 0) return
         const idx = (typeof startIndex === "number" && startIndex >= 0 && startIndex < groupTracks.length) ? startIndex : 0
-        const first = groupTracks[idx]
-        if (!isIndexedPlaylist && first && typeof first.originalIndex === "number" && first.originalIndex >= 0 && first.originalIndex < tracks.length && tracks[first.originalIndex] && tracks[first.originalIndex].path === first.path)
-            playIndex(first.originalIndex, true)
-        else if (first)
-            playQueuedTrack(first, true)
-        const rest = groupTracks.slice(idx + 1)
-        if (rest.length > 0) {
-            playQueue = MusicLogic.enqueueManyNext(playQueue, rest)
-            if (idx === 0) showFeedback("Lecture lancée · " + rest.length + " piste(s) à suivre")
-            scheduleSaveSession(false)
+        _groupContextTracks = groupTracks.slice()
+        _groupContextIndex = idx
+        _groupShuffleOrder = shuffle ? MusicLogic.buildShuffleOrder(_groupContextTracks.length, idx) : []
+        const first = _groupContextTracks[idx]
+        if (first) playQueuedTrack(first, true)
+        if (idx === 0 && _groupContextTracks.length > 1) {
+            showFeedback(shuffle
+                ? ("Lecture aléatoire · " + _groupContextTracks.length + " pistes")
+                : ("Lecture lancée · " + (_groupContextTracks.length - 1) + " piste(s) à suivre"))
+        }
+        scheduleSaveSession(false)
+    }
+
+    function _playGroupContextIndex(gIdx) {
+        if (!Array.isArray(_groupContextTracks) || gIdx < 0 || gIdx >= _groupContextTracks.length) return false
+        _groupContextIndex = gIdx
+        const tr = _groupContextTracks[gIdx]
+        if (tr) playQueuedTrack(tr, true)
+        return true
+    }
+
+    function ensureRandomBuffer(playImmediately) {
+        if (!isIndexedPlaylist || !shuffle) return
+        if (playImmediately) _pendingRandomPlay = true
+        if (!enabled) return
+        if (_randomBuffer.length >= 15 && !playImmediately) return
+        if (randomProc.running) return
+        const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
+        const curPath = currentTrack ? (currentTrack.path || "") : ""
+        randomProc.command = [
+            "python3", backendScript, "query-random",
+            plId, "50", activeSearchQuery || "", curPath, effectiveFolder
+        ]
+        randomProc.running = true
+    }
+
+    function _playNextFromRandomBuffer() {
+        if (!Array.isArray(_randomBuffer) || _randomBuffer.length === 0) {
+            ensureRandomBuffer(true)
+            return
+        }
+        const cur = currentTrack
+        if (cur && cur.path) {
+            const hist = Array.isArray(_randomHistory) ? _randomHistory.slice() : []
+            if (hist.length === 0 || hist[hist.length - 1].path !== cur.path) {
+                hist.push(cur)
+                if (hist.length > 100) hist.shift()
+                _randomHistory = hist
+            }
+        }
+        const nextTr = _randomBuffer[0]
+        _randomBuffer = _randomBuffer.slice(1)
+        activeQueuedTrack = null
+        activeTrackObj = nextTr
+        currentIndex = -1
+        playQueuedTrack(nextTr, true)
+        if (_randomBuffer.length < 15) ensureRandomBuffer(false)
+    }
+
+    function _playPreviousFromRandomHistory() {
+        if (!Array.isArray(_randomHistory) || _randomHistory.length === 0) return false
+        const cur = currentTrack
+        if (cur && cur.path) {
+            _randomBuffer = [cur].concat(Array.isArray(_randomBuffer) ? _randomBuffer : [])
+        }
+        const prevTr = _randomHistory[_randomHistory.length - 1]
+        _randomHistory = _randomHistory.slice(0, _randomHistory.length - 1)
+        activeQueuedTrack = null
+        activeTrackObj = prevTr
+        currentIndex = -1
+        playQueuedTrack(prevTr, true)
+        return true
+    }
+
+    function _onShuffleToggled() {
+        if (Array.isArray(_groupContextTracks) && _groupContextTracks.length > 0) {
+            _groupShuffleOrder = shuffle ? MusicLogic.buildShuffleOrder(_groupContextTracks.length, _groupContextIndex) : []
+        }
+        if (shuffle) {
+            if (isIndexedPlaylist) {
+                _randomBuffer = []
+                ensureRandomBuffer(false)
+            } else {
+                rebuildShuffle()
+            }
+        } else {
+            _pendingRandomPlay = false
         }
     }
 
@@ -2011,6 +2206,10 @@ Item {
     }
 
     function rebuildShuffle() {
+        if (isIndexedPlaylist) {
+            if (shuffle) ensureRandomBuffer(false)
+            return
+        }
         shuffleOrder = MusicLogic.buildShuffleOrder(tracks.length, currentIndex)
     }
 
@@ -2057,12 +2256,16 @@ Item {
             return
         }
         skipBrokenTimer.stop()
+        _groupContextTracks = []
+        _groupContextIndex = -1
+        _groupShuffleOrder = []
         activeQueuedTrack = null
         activeTrackObj = tr
         _restoredPreviewPosMs = 0
         currentIndex = idx
         statusMessage = ""
-        if (shuffle && shuffleOrder.length !== tracks.length) rebuildShuffle()
+        if (shuffle && !isIndexedPlaylist && shuffleOrder.length !== tracks.length) rebuildShuffle()
+        if (shuffle && isIndexedPlaylist && _randomBuffer.length < 10) ensureRandomBuffer(false)
         requestWaveformFor(tr)
         if (engine) {
             engine.loadAndPlay(tr.url, startImmediately !== false)
@@ -2090,11 +2293,12 @@ Item {
     }
 
     function playNext(autoEnd) {
-        if (autoEnd && repeatMode === "one" && engine && (activeQueuedTrack || currentIndex >= 0)) {
+        if (autoEnd && repeatMode === "one" && engine && (activeQueuedTrack || activeTrackObj || currentIndex >= 0)) {
             engine.seek(0)
             engine.play()
             return
         }
+        // 1. User-queued manual tracks ("À suivre") always take priority
         if (Array.isArray(playQueue) && playQueue.length > 0) {
             const shifted = MusicLogic.shiftQueue(playQueue)
             playQueue = shifted.queue
@@ -2103,11 +2307,38 @@ Item {
                 return
             }
         }
+        // 2. Active Album / Folder playback context (respects shuffle toggle live!)
+        if (Array.isArray(_groupContextTracks) && _groupContextTracks.length > 0) {
+            if (shuffle && _groupShuffleOrder.length !== _groupContextTracks.length)
+                _groupShuffleOrder = MusicLogic.buildShuffleOrder(_groupContextTracks.length, _groupContextIndex)
+            const gNext = MusicLogic.nextTrackIndex(_groupContextIndex, _groupContextTracks.length, repeatMode, shuffle, _groupShuffleOrder, !!autoEnd)
+            if (gNext >= 0) {
+                _playGroupContextIndex(gNext)
+                return
+            }
+            if (engine) {
+                activeQueuedTrack = null
+                activeTrackObj = null
+                engine.stop()
+            }
+            return
+        }
+        // 3. Indexed SQLite library (50K+ tracks) in shuffle mode -> true random buffer across whole library
+        if (isIndexedPlaylist && shuffle) {
+            if (totalTracksCount === 0) {
+                if (engine) engine.stop()
+                return
+            }
+            _playNextFromRandomBuffer()
+            return
+        }
+        // 4. Sequential indexed library or in-memory playlist (with shuffleOrder for non-indexed playlists)
         const totalCnt = isIndexedPlaylist ? totalTracksCount : tracks.length
         if (totalCnt === 0) {
             if (engine) engine.stop()
             return
         }
+        if (shuffle && !isIndexedPlaylist && shuffleOrder.length !== totalCnt) rebuildShuffle()
         const nextIdx = MusicLogic.nextTrackIndex(currentIndex, totalCnt, repeatMode, shuffle, shuffleOrder, !!autoEnd)
         if (nextIdx >= 0) {
             playIndex(nextIdx, true)
@@ -2119,8 +2350,31 @@ Item {
     }
 
     function playPrevious() {
+        if (positionMs > 3000 && engine && (activeQueuedTrack || activeTrackObj || currentIndex >= 0)) {
+            engine.seek(0)
+            if (!engine.playing) engine.play()
+            return
+        }
+        if (Array.isArray(_groupContextTracks) && _groupContextTracks.length > 0) {
+            if (shuffle && _groupShuffleOrder.length !== _groupContextTracks.length)
+                _groupShuffleOrder = MusicLogic.buildShuffleOrder(_groupContextTracks.length, _groupContextIndex)
+            const gAct = MusicLogic.previousTrackAction(_groupContextIndex, positionMs, _groupContextTracks.length, repeatMode, shuffle, _groupShuffleOrder)
+            if (gAct.restart && engine) {
+                engine.seek(0)
+                if (!engine.playing) engine.play()
+            } else if (gAct.index >= 0) {
+                _playGroupContextIndex(gAct.index)
+            }
+            return
+        }
+        if (isIndexedPlaylist && shuffle) {
+            if (_playPreviousFromRandomHistory()) return
+            if (engine) { engine.seek(0); if (!engine.playing) engine.play() }
+            return
+        }
         const totalCnt = isIndexedPlaylist ? totalTracksCount : tracks.length
         if (totalCnt === 0) return
+        if (shuffle && !isIndexedPlaylist && shuffleOrder.length !== totalCnt) rebuildShuffle()
         const act = MusicLogic.previousTrackAction(currentIndex, positionMs, totalCnt, repeatMode, shuffle, shuffleOrder)
         if (act.restart && engine) {
             engine.seek(0)
@@ -2156,7 +2410,7 @@ Item {
 
     function toggleShuffle() {
         shuffle = !shuffle
-        if (shuffle) rebuildShuffle()
+        _onShuffleToggled()
         scheduleSaveSession(false)
     }
 

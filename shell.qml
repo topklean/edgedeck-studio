@@ -196,6 +196,8 @@ ShellRoot {
         fallbackFolderPath: _activeMeta.path
         resumeSession: _activePrefs.resumeSession
         continueOffPage: _activePrefs.continueOffPage
+        defaultShuffle: _activePrefs.shuffle
+        defaultRepeatMode: _activePrefs.repeatMode
         anyWidgetActivePage: _anyOnCurrentPage
         externalActivePlaylist: _activePrefs.activePlaylist
         libraryRevision: dashboard.musicLibraryRevision
