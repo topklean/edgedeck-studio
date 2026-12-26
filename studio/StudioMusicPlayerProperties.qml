@@ -430,6 +430,13 @@ ColumnLayout {
             onToggled: panel.setSetting("continueOffPage", checked)
         }
         StudioSwitch {
+            id: resumeSessionSwitch
+            text: "Reprendre la session précédente (piste, position, file)"
+            enabled: panel.editable
+            checked: panel.prefs.resumeSession
+            onToggled: panel.setSetting("resumeSession", checked)
+        }
+        StudioSwitch {
             text: "Afficher le panneau playlists (mode large)"
             enabled: panel.editable
             checked: panel.prefs.showPlaylist

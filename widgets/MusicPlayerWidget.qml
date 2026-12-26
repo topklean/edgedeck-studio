@@ -69,9 +69,13 @@ Design.EdgeSurface {
     property string currentPlaylistId: ""
     property string currentPlaylistName: ""
     property bool currentPlaylistEditable: false
+    property bool currentPlaylistIsSmart: false
     property real currentPlaylistDuration: 0
     property var tracks: []
     property var favoritesMap: ({})
+    property var playQueue: []
+    property var activeQueuedTrack: null
+    property bool queuePanelOpen: false
     property int currentIndex: -1
     property string searchQuery: ""
     property string sortMode: prefs.sortMode
@@ -84,6 +88,10 @@ Design.EdgeSurface {
     property string feedbackMessage: ""
     property bool libraryLoaded: false
     property int consecutiveErrors: 0
+    property bool _sessionRestored: false
+    property string _pendingResumeTrackPath: ""
+    property real _pendingResumePositionMs: 0
+    property real _restoredPreviewPosMs: 0
 
     // Waveform state
     property var waveformBars: MusicLogic.demoWaveform(96)
@@ -110,7 +118,7 @@ Design.EdgeSurface {
     property real dragPointerY: 0
     property string dragTrackTitle: ""
     readonly property bool trackDragActive: dragTrackFrom >= 0
-    readonly property bool canReorderTracks: !preview && !addingTracksMode && searchQuery.length === 0 && sortMode === "custom" && tracks.length > 1
+    readonly property bool canReorderTracks: !preview && !addingTracksMode && !currentPlaylistIsSmart && searchQuery.length === 0 && sortMode === "custom" && tracks.length > 1
     readonly property bool currentTrackIsFavorite: !preview && MusicLogic.isFavoriteTrack(favoritesMap, currentTrack)
 
     function showFeedback(msg) {
@@ -184,9 +192,18 @@ Design.EdgeSurface {
 
     readonly property var currentTrack: {
         if (preview) return MusicLogic.demoTracks()[0]
+        if (activeQueuedTrack && activeQueuedTrack.path) return activeQueuedTrack
         if (currentIndex >= 0 && currentIndex < tracks.length) return tracks[currentIndex]
         return null
     }
+    readonly property var upNextInfo: {
+        if (preview) {
+            const d = MusicLogic.demoTracks()
+            return MusicLogic.peekNextTrack(d, 0, "all", false, [], [])
+        }
+        return MusicLogic.peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, playQueue)
+    }
+    readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
     readonly property var filteredTracks: {
         if (preview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
         return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
@@ -202,7 +219,8 @@ Design.EdgeSurface {
     readonly property real positionMs: {
         if (preview) return 91000
         if (scrubbing && durationMs > 0) return scrubRatio * durationMs
-        return engine ? engine.position : 0
+        if (engine && engine.position > 0) return engine.position
+        return _restoredPreviewPosMs > 0 ? _restoredPreviewPosMs : 0
     }
     readonly property real progressRatio: {
         if (scrubbing) return scrubRatio
@@ -271,6 +289,9 @@ Design.EdgeSurface {
             item.widgetId = Qt.binding(() => root.widgetId)
             item.volume = root.volumeLevel
             item.userMuted = root.muted
+            if (root._restoredPreviewPosMs > 0 && root.currentTrack && root.currentTrack.url && !item.sourceUrl) {
+                item.loadAtPosition(root.currentTrack.url, root._restoredPreviewPosMs, false)
+            }
         }
         onStatusChanged: {
             if (status === Loader.Error) {
@@ -299,6 +320,9 @@ Design.EdgeSurface {
             if (root.isPlaying) {
                 root.consecutiveErrors = 0
                 root.statusMessage = ""
+                root._restoredPreviewPosMs = 0
+            } else {
+                root.scheduleSaveSession(true)
             }
             waveCanvas.requestPaint()
         }
@@ -355,7 +379,25 @@ Design.EdgeSurface {
                 root.playlists = data.playlists
                 if (Array.isArray(data.favoritesPaths))
                     root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                const preferred = root.currentPlaylistId || root.prefs.activePlaylist
+                let sessionPlId = ""
+                if (!root._sessionRestored && root.prefs.resumeSession && data.session && typeof data.session === "object") {
+                    root._sessionRestored = true
+                    const st = MusicLogic.normalizeSessionState(data.session)
+                    if (st.playlistId) sessionPlId = st.playlistId
+                    if (st.trackPath) {
+                        root._pendingResumeTrackPath = st.trackPath
+                        root._pendingResumePositionMs = st.positionMs
+                    }
+                    if (Array.isArray(st.queueTracks) && st.queueTracks.length > 0)
+                        root.playQueue = st.queueTracks
+                    root.shuffle = st.shuffle
+                    root.repeatMode = st.repeatMode
+                    root.muted = st.muted
+                    root.setVolume(st.volume / 100.0)
+                } else {
+                    root._sessionRestored = true
+                }
+                const preferred = root.currentPlaylistId || sessionPlId || root.prefs.activePlaylist
                 const found = data.playlists.find(p => p.id === preferred)
                 const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
                 root.loadPlaylistById(chosen, false)
@@ -410,6 +452,7 @@ Design.EdgeSurface {
                 root.currentPlaylistId = data.playlistId || root.currentPlaylistId
                 root.currentPlaylistName = data.name || ""
                 root.currentPlaylistEditable = !!data.editable
+                root.currentPlaylistIsSmart = !!data.isSmart || MusicLogic.isSmartPlaylistId(root.currentPlaylistId)
                 root.currentPlaylistDuration = Number(data.totalDuration) || 0
                 if (Array.isArray(data.favoritesPaths))
                     root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
@@ -417,6 +460,28 @@ Design.EdgeSurface {
                 if (root.currentPlaylistId === "__folder__") root.libraryTracks = data.tracks
                 root.tracks = data.tracks
                 root.statusMessage = ""
+
+                // Session resume on first load (paused at saved track & timestamp)
+                if (root._pendingResumeTrackPath.length > 0) {
+                    const resumePath = root._pendingResumeTrackPath
+                    const resumePos = root._pendingResumePositionMs
+                    root._pendingResumeTrackPath = ""
+                    root._pendingResumePositionMs = 0
+                    const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
+                    if (resumedIdx >= 0) {
+                        root.currentIndex = resumedIdx
+                        root.activeQueuedTrack = null
+                        root._restoredPreviewPosMs = resumePos
+                        const tr = data.tracks[resumedIdx]
+                        root.requestWaveformFor(tr)
+                        if (root.engine && tr && tr.url)
+                            root.engine.loadAtPosition(tr.url, resumePos, false)
+                        if (root.shuffle) root.rebuildShuffle()
+                        waveCanvas.requestPaint()
+                        return
+                    }
+                }
+
                 const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
                 if (kept >= 0) {
                     root.currentIndex = kept
@@ -780,6 +845,157 @@ Design.EdgeSurface {
         batchAddProc.running = true
     }
 
+    // Backend process: record play count & recents for Smart Views (fire-and-forget)
+    Process {
+        id: playRecordProc
+        property string pendingPath: ""
+        onExited: {
+            if (playRecordProc.pendingPath.length > 0) {
+                const next = playRecordProc.pendingPath
+                playRecordProc.pendingPath = ""
+                playRecordProc.command = ["python3", root.backendScript, "record-play", next]
+                playRecordProc.running = true
+            }
+        }
+    }
+
+    function recordTrackPlay(trackPath) {
+        if (preview || !trackPath) return
+        if (playRecordProc.running) {
+            playRecordProc.pendingPath = trackPath
+            return
+        }
+        playRecordProc.command = ["python3", backendScript, "record-play", trackPath]
+        playRecordProc.running = true
+    }
+
+    // Backend process: throttled session state persistence per profile (save-state --stdin)
+    Process {
+        id: sessionSaveProc
+        stdinEnabled: true
+        property string payloadLine: ""
+        property bool dirty: false
+        onRunningChanged: {
+            if (running && payloadLine.length > 0) write(payloadLine)
+        }
+        onExited: {
+            if (sessionSaveProc.dirty) {
+                sessionSaveProc.dirty = false
+                root.flushSessionState()
+            }
+        }
+    }
+
+    Timer {
+        id: sessionSaveTimer
+        interval: 4000
+        repeat: true
+        running: !root.preview && root.prefs.resumeSession && root.isPlaying
+        onTriggered: root.flushSessionState()
+    }
+
+    Timer {
+        id: sessionDebounceTimer
+        interval: 600
+        repeat: false
+        onTriggered: root.flushSessionState()
+    }
+
+    function scheduleSaveSession(immediate) {
+        if (preview || !prefs.resumeSession || !_sessionRestored) return
+        if (immediate) {
+            sessionDebounceTimer.stop()
+            flushSessionState()
+        } else {
+            sessionDebounceTimer.restart()
+        }
+    }
+
+    function flushSessionState() {
+        if (preview || !prefs.resumeSession || !_sessionRestored) return
+        const payload = {
+            playlistId: currentPlaylistId || "",
+            trackPath: (currentTrack && currentTrack.path) ? currentTrack.path : "",
+            positionMs: Math.max(0, Math.round(positionMs || 0)),
+            volume: Math.round(volumeLevel * 100),
+            muted: !!muted,
+            shuffle: !!shuffle,
+            repeatMode: repeatMode || "all",
+            queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean)
+        }
+        if (sessionSaveProc.running) {
+            sessionSaveProc.dirty = true
+            return
+        }
+        sessionSaveProc.payloadLine = JSON.stringify(payload) + "\n"
+        sessionSaveProc.command = ["python3", backendScript, "save-state", "--stdin"]
+        sessionSaveProc.running = true
+    }
+
+    // Play Queue ("À suivre") actions
+    function enqueueTrackNext(track) {
+        if (preview || !track || !track.path) return
+        playQueue = MusicLogic.enqueueNext(playQueue, track)
+        showFeedback("Jouera juste après : " + (track.title || track.fileName || "piste"))
+        scheduleSaveSession(false)
+    }
+
+    function enqueueTrackLast(track) {
+        if (preview || !track || !track.path) return
+        const res = MusicLogic.enqueueLast(playQueue, track)
+        playQueue = res.queue
+        showFeedback(res.added
+            ? ("Ajoutée à la file (" + playQueue.length + ")")
+            : "Déjà dans la file « À suivre »")
+        scheduleSaveSession(false)
+    }
+
+    function removeQueueAt(idx) {
+        if (preview) return
+        playQueue = MusicLogic.removeFromQueue(playQueue, idx)
+        scheduleSaveSession(false)
+    }
+
+    function moveQueueAt(fromIdx, toIdx) {
+        if (preview) return
+        playQueue = MusicLogic.moveQueueItem(playQueue, fromIdx, toIdx)
+        scheduleSaveSession(false)
+    }
+
+    function clearQueue() {
+        if (preview || playQueue.length === 0) return
+        playQueue = []
+        showFeedback("File « À suivre » vidée")
+        scheduleSaveSession(false)
+    }
+
+    function playQueuedTrack(track, startImmediately) {
+        if (preview || !track || !track.url) {
+            statusMessage = track && track.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
+            return
+        }
+        skipBrokenTimer.stop()
+        activeQueuedTrack = track
+        _restoredPreviewPosMs = 0
+        statusMessage = ""
+        requestWaveformFor(track)
+        if (engine) {
+            engine.loadAndPlay(track.url, startImmediately !== false)
+            if (startImmediately !== false && track.path) recordTrackPlay(track.path)
+        } else {
+            statusMessage = "Moteur audio non initialisé."
+        }
+        scheduleSaveSession(false)
+        waveCanvas.requestPaint()
+    }
+
+    function playQueueAtIndex(idx) {
+        if (preview || idx < 0 || idx >= playQueue.length) return
+        const tr = playQueue[idx]
+        playQueue = MusicLogic.removeFromQueue(playQueue, idx)
+        playQueuedTrack(tr, true)
+    }
+
     // Backend process: pick playlist, audio files or export destination from OS dialog
     Process {
         id: pickerProc
@@ -878,15 +1094,19 @@ Design.EdgeSurface {
             return
         }
         skipBrokenTimer.stop()
+        activeQueuedTrack = null
+        _restoredPreviewPosMs = 0
         currentIndex = idx
         statusMessage = ""
         if (shuffle && shuffleOrder.length !== tracks.length) rebuildShuffle()
         requestWaveformFor(tr)
         if (engine) {
             engine.loadAndPlay(tr.url, startImmediately !== false)
+            if (startImmediately !== false && tr.path) recordTrackPlay(tr.path)
         } else {
             statusMessage = "Moteur audio non initialisé."
         }
+        scheduleSaveSession(false)
         waveCanvas.requestPaint()
     }
 
@@ -906,16 +1126,29 @@ Design.EdgeSurface {
     }
 
     function playNext(autoEnd) {
-        if (preview || tracks.length === 0) return
+        if (preview) return
+        if (autoEnd && repeatMode === "one" && engine && (activeQueuedTrack || currentIndex >= 0)) {
+            engine.seek(0)
+            engine.play()
+            return
+        }
+        if (Array.isArray(playQueue) && playQueue.length > 0) {
+            const shifted = MusicLogic.shiftQueue(playQueue)
+            playQueue = shifted.queue
+            if (shifted.track) {
+                playQueuedTrack(shifted.track, true)
+                return
+            }
+        }
+        if (tracks.length === 0) {
+            if (engine) engine.stop()
+            return
+        }
         const nextIdx = MusicLogic.nextTrackIndex(currentIndex, tracks.length, repeatMode, shuffle, shuffleOrder, !!autoEnd)
         if (nextIdx >= 0) {
-            if (autoEnd && repeatMode === "one" && engine) {
-                engine.seek(0)
-                engine.play()
-            } else {
-                playIndex(nextIdx, true)
-            }
+            playIndex(nextIdx, true)
         } else if (engine) {
+            activeQueuedTrack = null
             engine.stop()
         }
     }
@@ -943,20 +1176,24 @@ Design.EdgeSurface {
             engine.volume = clamped
             engine.userMuted = muted
         }
+        scheduleSaveSession(false)
     }
 
     function toggleMute() {
         muted = !muted
         if (engine) engine.userMuted = muted
+        scheduleSaveSession(false)
     }
 
     function toggleShuffle() {
         shuffle = !shuffle
         if (shuffle) rebuildShuffle()
+        scheduleSaveSession(false)
     }
 
     function cycleRepeatMode() {
         repeatMode = MusicLogic.cycleRepeat(repeatMode)
+        scheduleSaveSession(false)
     }
 
     function cycleWaveformStyleAction() {
@@ -969,6 +1206,9 @@ Design.EdgeSurface {
 
     Component.onCompleted: {
         if (!preview) refreshLibrary()
+    }
+    Component.onDestruction: {
+        if (!preview) flushSessionState()
     }
 
     // Unified minimalist 24x24 vector icon renderer (consistent 1.8px stroke, round caps/joins)
@@ -1105,6 +1345,22 @@ Design.EdgeSurface {
                 c.beginPath(); c.moveTo(4.5, 7); c.lineTo(19.5, 7); c.stroke()
                 c.beginPath(); c.moveTo(4.5, 12); c.lineTo(15, 12); c.stroke()
                 c.beginPath(); c.moveTo(4.5, 17); c.lineTo(10.5, 17); c.stroke()
+            } else if (name === "queue") {
+                c.beginPath(); c.moveTo(4.5, 6.5); c.lineTo(18.5, 6.5); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 11.5); c.lineTo(14.5, 11.5); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 16.5); c.lineTo(11.5, 16.5); c.stroke()
+                c.beginPath(); c.moveTo(15.5, 13.5); c.lineTo(20, 16.2); c.lineTo(15.5, 18.9); c.closePath(); c.fill()
+            } else if (name === "clock") {
+                c.beginPath(); c.arc(12, 12, 7.4, 0, Math.PI * 2); c.stroke()
+                c.beginPath(); c.moveTo(12, 7.6); c.lineTo(12, 12); c.lineTo(15.2, 14); c.stroke()
+            } else if (name === "spark") {
+                c.beginPath()
+                c.moveTo(12, 4.5); c.lineTo(14.1, 9.9); c.lineTo(19.5, 12); c.lineTo(14.1, 14.1)
+                c.lineTo(12, 19.5); c.lineTo(9.9, 14.1); c.lineTo(4.5, 12); c.lineTo(9.9, 9.9); c.closePath()
+                c.stroke()
+            } else if (name === "hd") {
+                c.beginPath(); c.moveTo(12, 4.8); c.lineTo(19, 12); c.lineTo(12, 19.2); c.lineTo(5, 12); c.closePath(); c.stroke()
+                c.beginPath(); c.arc(12, 12, 2.2, 0, Math.PI * 2); c.fill()
             }
             c.restore()
         }
@@ -1551,6 +1807,41 @@ Design.EdgeSurface {
                     }
                 }
 
+                // Subtle clickable "À suivre" indicator (Wave 3 item 12)
+                RowLayout {
+                    id: upNextRow
+                    visible: !root.compactHeight && root.upNextText.length > 0
+                    Layout.fillWidth: true
+                    spacing: 5
+                    IconGlyph {
+                        width: 12; height: 12
+                        name: "queue"
+                        ink: (root.upNextInfo && root.upNextInfo.source === "queue") ? root.theme.accent : root.theme.muted
+                        opacity: (root.upNextInfo && root.upNextInfo.source === "queue") ? 0.95 : 0.72
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: root.upNextText
+                        color: (root.upNextInfo && root.upNextInfo.source === "queue") ? root.theme.accent : root.theme.muted
+                        font.pixelSize: 10
+                        font.bold: !!(root.upNextInfo && root.upNextInfo.source === "queue")
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !root.preview
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                if (!root.showSidePlaylist && !root.showOverlayPlaylist) {
+                                    root.userToggledPlaylist = true
+                                    root.playlistOpen = true
+                                }
+                                root.queuePanelOpen = !root.queuePanelOpen
+                            }
+                        }
+                    }
+                }
+
                 // Unified modern media transport + volume bar
                 Rectangle {
                     Layout.fillWidth: true
@@ -1871,6 +2162,50 @@ Design.EdgeSurface {
                                     enabled: !root.preview
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
+                                }
+                            }
+
+                            // Play Queue ("À suivre") toggle button with live counter badge
+                            Rectangle {
+                                id: queueToggleBtn
+                                visible: !root.preview && !root.addingTracksMode
+                                Layout.preferredHeight: 24
+                                implicitWidth: queueBtnRow.implicitWidth + 10
+                                radius: 12
+                                color: (root.queuePanelOpen || root.playQueue.length > 0)
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, root.queuePanelOpen ? 0.24 : 0.14)
+                                    : (queueBtnArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
+                                border.width: 1
+                                border.color: (root.queuePanelOpen || root.playQueue.length > 0)
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
+                                RowLayout {
+                                    id: queueBtnRow
+                                    anchors.centerIn: parent
+                                    spacing: 3
+                                    IconGlyph {
+                                        width: 12; height: 12
+                                        name: "queue"
+                                        ink: (root.queuePanelOpen || root.playQueue.length > 0) ? root.theme.accent : root.theme.muted
+                                    }
+                                    Text {
+                                        visible: root.playQueue.length > 0
+                                        text: String(root.playQueue.length)
+                                        color: root.theme.accent
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                                MouseArea {
+                                    id: queueBtnArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        root.targetPickerOpen = false
+                                        root.queuePanelOpen = !root.queuePanelOpen
+                                    }
                                 }
                             }
 
@@ -2324,6 +2659,15 @@ Design.EdgeSurface {
                                     }
 
                                     Text {
+                                        visible: (row.modelData.playCount || 0) > 0
+                                        text: "×" + row.modelData.playCount
+                                        color: root.theme.accent
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    Text {
                                         visible: root.prefs.showFormatBadge && !!(row.modelData.format)
                                         text: row.modelData.format || ""
                                         color: row.modelData.lossless ? root.theme.accent : root.theme.muted
@@ -2356,6 +2700,38 @@ Design.EdgeSurface {
                                             width: 14; height: 14
                                             name: row.alreadyInPlaylist ? "check" : "plus"
                                             ink: row.alreadyInPlaylist ? root.theme.accent : root.theme.text
+                                        }
+                                    }
+
+                                    // Queue button on track row: left-click = add to end of queue, right-click = play next
+                                    Rectangle {
+                                        visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        radius: 11
+                                        color: queueRowArea.containsMouse
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                            : "transparent"
+                                        IconGlyph {
+                                            anchors.centerIn: parent
+                                            width: 13; height: 13
+                                            name: "queue"
+                                            ink: queueRowArea.containsMouse ? root.theme.accent : root.theme.muted
+                                            opacity: queueRowArea.containsMouse || rowMouse.containsMouse ? 0.9 : 0.42
+                                        }
+                                        MouseArea {
+                                            id: queueRowArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: mouse => {
+                                                if (!row.modelData || !row.modelData.path) return
+                                                if (mouse.button === Qt.RightButton)
+                                                    root.enqueueTrackNext(row.modelData)
+                                                else
+                                                    root.enqueueTrackLast(row.modelData)
+                                            }
                                         }
                                     }
 
@@ -2538,6 +2914,164 @@ Design.EdgeSurface {
                             }
                         }
 
+                        // Play Queue ("À suivre") overlay panel over track list (Wave 3 item 1)
+                        Rectangle {
+                            id: queuePanel
+                            visible: !root.preview && root.queuePanelOpen
+                            anchors.fill: parent
+                            z: 9
+                            radius: 6
+                            color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.96)
+                            border.width: 1
+                            border.color: root.theme.accent
+                            MouseArea { anchors.fill: parent }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    IconGlyph { width: 14; height: 14; name: "queue"; ink: root.theme.accent }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "FILE « À SUIVRE » · " + root.playQueue.length
+                                        color: root.theme.accent
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    PlayerBtn {
+                                        visible: root.playQueue.length > 0
+                                        btnSize: 24
+                                        implicitWidth: 46
+                                        danger: true
+                                        tip: "Vider la file d'attente"
+                                        onClicked: root.clearQueue()
+                                        contentItem: Text {
+                                            anchors.centerIn: parent
+                                            text: "Vider"
+                                            color: "#ef7777"
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                    PlayerBtn {
+                                        btnSize: 24
+                                        tip: "Fermer la file"
+                                        onClicked: root.queuePanelOpen = false
+                                        contentItem: Item {
+                                            IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
+                                        }
+                                    }
+                                }
+
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: 4
+                                    model: root.playQueue
+                                    delegate: Rectangle {
+                                        id: qRow
+                                        required property int index
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        height: 36
+                                        radius: 5
+                                        color: qRowArea.containsMouse
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                                            : root.theme.surface
+                                        border.width: 1
+                                        border.color: qRowArea.containsMouse ? root.theme.accent : root.theme.border
+                                        MouseArea {
+                                            id: qRowArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.playQueueAtIndex(qRow.index)
+                                        }
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 8; anchors.rightMargin: 6
+                                            spacing: 5
+                                            Text {
+                                                text: String(qRow.index + 1)
+                                                color: root.theme.accent
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                                textFormat: Text.PlainText
+                                            }
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 0
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: qRow.modelData.title || qRow.modelData.fileName || "Piste"
+                                                    color: root.theme.text
+                                                    font.pixelSize: 12
+                                                    elide: Text.ElideRight
+                                                    textFormat: Text.PlainText
+                                                }
+                                                Text {
+                                                    visible: !!(qRow.modelData.artist)
+                                                    Layout.fillWidth: true
+                                                    text: qRow.modelData.artist || ""
+                                                    color: root.theme.muted
+                                                    font.pixelSize: 10
+                                                    elide: Text.ElideRight
+                                                    textFormat: Text.PlainText
+                                                }
+                                            }
+                                            PlayerBtn {
+                                                visible: qRow.index > 0
+                                                btnSize: 22
+                                                tip: "Monter dans la file"
+                                                onClicked: root.moveQueueAt(qRow.index, qRow.index - 1)
+                                                contentItem: Item {
+                                                    IconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "up"; ink: root.theme.muted }
+                                                }
+                                            }
+                                            PlayerBtn {
+                                                visible: qRow.index + 1 < root.playQueue.length
+                                                btnSize: 22
+                                                tip: "Descendre dans la file"
+                                                onClicked: root.moveQueueAt(qRow.index, qRow.index + 1)
+                                                contentItem: Item {
+                                                    IconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "down"; ink: root.theme.muted }
+                                                }
+                                            }
+                                            PlayerBtn {
+                                                btnSize: 22
+                                                tip: "Retirer de la file"
+                                                onClicked: root.removeQueueAt(qRow.index)
+                                                contentItem: Item {
+                                                    IconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "close"; ink: "#ef7777" }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Text {
+                                    visible: root.playQueue.length === 0
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    verticalAlignment: Text.AlignVCenter
+                                    wrapMode: Text.Wrap
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    text: "File vide.\nClic sur l’icône file d’une piste pour l’ajouter à la suite (clic droit : jouer juste après)."
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
                         // Compact target-playlist picker overlay when adding to one of multiple playlists
                         Rectangle {
                             id: targetPlaylistPicker
@@ -2652,7 +3186,7 @@ Design.EdgeSurface {
                         }
 
                         Text {
-                            visible: !root.preview && !root.targetPickerOpen && (root.addingTracksMode ? root.filteredLibraryTracks.length === 0 : root.filteredTracks.length === 0)
+                            visible: !root.preview && !root.targetPickerOpen && !root.queuePanelOpen && (root.addingTracksMode ? root.filteredLibraryTracks.length === 0 : root.filteredTracks.length === 0)
                             anchors.centerIn: parent
                             width: parent.width - 16
                             horizontalAlignment: Text.AlignHCenter
@@ -3031,8 +3565,10 @@ Design.EdgeSurface {
 
                                         IconGlyph {
                                             width: 15; height: 15
-                                            name: plItem.isFavorites ? "heartFilled" : "playlist"
-                                            ink: (plItem.active || plItem.isFavorites) ? root.theme.accent : root.theme.muted
+                                            name: plItem.isFavorites
+                                                ? "heartFilled"
+                                                : (plItem.modelData.isSmart ? MusicLogic.smartPlaylistIcon(plItem.modelData.smartKind || "") : "playlist")
+                                            ink: (plItem.active || plItem.isFavorites || plItem.modelData.isSmart) ? root.theme.accent : root.theme.muted
                                         }
 
                                         ColumnLayout {

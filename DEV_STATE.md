@@ -5,17 +5,18 @@
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.10` · **Tag historique** : `v0.6.9-modularisation.1` (`672ea6c`) · **Dérogations actives** : aucune.
 - **`main`** : `14af99c` (fusion `feat/config-profiles`, `VERSION` `0.6.10`).
-- **Branche candidate active** : `feat/music-player-v2` (Vagues 1 + 2 complétées).
+- **Branche candidate active** : `feat/music-player-v2` (Vagues 1 + 2 + 3 complétées).
 
-## Lot en cours — Lecteur musique V2 (`feat/music-player-v2`, Vagues 1 + 2)
+## Lot en cours — Lecteur musique V2 (`feat/music-player-v2`, Vagues 1 à 3)
 - **Vague 1 (`e055731`, items 10 + 8)** : `backend/music_metadata.py` + `backend/music_library.py` — parseur Python pur multi-formats (MP3 ID3v2.2–2.4/ID3v1/MPEG-Xing, FLAC, WAV LIST/INFO, AIFF, OGG Vorbis, OPUS, M4A/MP4/ALAC/AAC + fallback `ffprobe`), détection dynamique ALAC lossless, cache disque `music-meta-cache.json` (`mtime_ns`+`size`), extraction & cache SHA-1 dédupliqué des pochettes embarquées (`APIC`, `METADATA_BLOCK_PICTURE`, `covr`) avec priorité embarquée → dossier (`coverSource`), `totalDuration`, `formatTrackBadge` / `formatTotalDuration`, recherche étendue.
-- **Vague 2 (items 3 + 2 + 4 + 5)** :
-  - **Ajout explicite, lots & anti-doublon (3)** : `add_tracks(..., dedup=True)` + `skippedDuplicates` + CLI `add-tracks <id> --stdin`, overlay `targetPlaylistPicker` lorsque > 1 playlist gérée, boutons `+ Tout (N)` (recherche pistes + mode ajout depuis dossier) avec bandeau feedback non intrusif.
-  - **Favoris en 1 tap (2)** : `toggle_favorite` → `Favoris.m3u8` épinglée en tête des playlists gérées, `favoritesPaths` dans `list`/`load`, cœur `♥` optimiste sur piste en cours et chaque ligne.
-  - **Édition complète tiroir (4)** : renommage inline (`rename` + `oldPlaylistId`), duplication toute source (`duplicate`), export `.m3u8`/`.pls`/`.xspf` (`pick-export` + `export`), durée totale (`18 pistes · 1h 04m`) dans Deck et Studio.
-  - **Tri rapide réversible (5)** : 6 modes (`custom`, `title`, `artist`, `album`, `duration`, `lossless`) persistés dans M04 `sortMode` (`MusicPlayer.js`, pilule Deck + combo Studio) sans altérer l’ordre drag & drop.
-- **Validation Vague 2** : Python **PASS (`255/255`)** dont `test_music_library.py` (14) et `test_music_metadata.py` (2) ; JS **PASS** (`test_music_player` `197`, `test_media` `68`) ; CLI `--stdin`/`toggle-favorite`/`duplicate` **PASS** ; Quickshell offscreen compile `MusicPlayerWidget.qml` / `StudioMusicPlayerProperties.qml` **PASS** (`WAVE2_QML_COMPILE_OK`). Recette réelle machine cible : **SKIP**.
-- **Suite prévue** : Vague 3 (`1` File « À suivre » + `12` indicateur + `11` reprise session + `6` vues intelligentes) puis Vague 4 (`9` menu piste + `7` vue Albums/Dossiers).
+- **Vague 2 (`8a1749a`, items 3 + 2 + 4 + 5)** : ajout explicite (`targetPlaylistPicker`) + lots (`add-tracks --stdin`) + anti-doublon (`skippedDuplicates`), Favoris 1-tap `♥` (`Favoris.m3u8` épinglée en tête), édition complète dans le tiroir (renommage inline, duplication toute source, export `.m3u8`/`.pls`/`.xspf`, durée totale), tri rapide réversible M04 (`sortMode`, 6 modes) sans altérer le drag & drop.
+- **Vague 3 (items 1 + 12 + 11 + 6)** :
+  - **File d’attente « À suivre » (1)** : `playQueue` + `activeQueuedTrack` (`enqueueNext`/`enqueueLast`/`moveQueueItem`/`removeFromQueue`/`shiftQueue`), bouton file par piste (clic gauche fin de file, clic droit jouer juste après), panneau `queuePanel` (jouer, monter/descendre, retirer, vider), consommation prioritaire dans `playNext`.
+  - **Indicateur « À suivre : … » (12)** : `peekNextTrack` / `formatUpNext`, ligne discrète cliquable sous les temps (`upNextRow`) affichant la tête de file ou la piste suivante.
+  - **Reprise de session (11)** : persistance throttled par profil (`music-state.json` via `save-state --stdin` / `load-state`, `resumeSession` M04 défaut `true`) restaurant playlist, piste en pause à la position exacte (`MusicPlayerEngine.loadAtPosition`), volume, mute, shuffle, repeat et file `queueTracks` hydratée.
+  - **Vues intelligentes (6)** : historique local (`music-history.json`, `record-play`) alimentant `smart:recent` (*Récemment écoutés*), `smart:most_played` (*Les plus joués* avec compteur `×N`) et `smart:lossless` (*Lossless*, ALAC inclus).
+- **Validation Vague 3** : Python **PASS (`257/257`)** dont `test_music_library.py` (16) et `test_music_metadata.py` (2) ; JS **PASS** (`test_music_player` `229`, `test_media` `68`) ; CLI `record-play`/`save-state`/`load-state`/`smart:*` **PASS** ; Quickshell offscreen compile `MusicPlayerWidget.qml` / `StudioMusicPlayerProperties.qml` **PASS** (`WAVE3_QML_COMPILE_OK`). Recette réelle machine cible : **SKIP**.
+- **Suite prévue** : Vague 4 (`9` menu contextuel par piste `⋯` / appui long + `7` vue Albums / Dossiers par jaquettes).
 
 ## Dernier lot clos — Profils de configuration complets (Lots A + B) + compression doc (2026-12-26)
 - **Branche** : `feat/config-profiles` fusionnée dans `main` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`) sur accord explicite du mainteneur.

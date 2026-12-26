@@ -15,7 +15,9 @@ Item {
     readonly property bool playing: player.playbackState === MediaPlayer.PlayingState
     readonly property bool paused: player.playbackState === MediaPlayer.PausedState
     readonly property int playbackState: player.playbackState
-    readonly property real position: player.position
+    property real _pendingSeekMs: -1
+    property bool _pendingAutoPlay: false
+    readonly property real position: (_pendingSeekMs >= 0 && player.position <= 0) ? _pendingSeekMs : player.position
     readonly property real duration: player.duration
     readonly property bool seekable: player.seekable
     readonly property bool routeBlocked: routedAudio.routeBlocked
@@ -39,6 +41,8 @@ Item {
 
     function loadAndPlay(url, autoPlay) {
         if (!url) return
+        _pendingSeekMs = -1
+        _pendingAutoPlay = false
         if (sourceUrl === url && String(player.source) === url) {
             player.position = 0
         } else {
@@ -47,7 +51,28 @@ Item {
         }
         if (autoPlay !== false) player.play()
     }
-    function play() { if (sourceUrl || String(player.source)) player.play() }
+    function loadAtPosition(url, positionMs, autoPlay) {
+        if (!url) return
+        const target = (Number.isFinite(positionMs) && positionMs > 0) ? Math.round(positionMs) : 0
+        _pendingSeekMs = target > 0 ? target : -1
+        _pendingAutoPlay = autoPlay === true
+        sourceUrl = url
+        player.source = url
+        if (_pendingAutoPlay) player.play()
+        else if (target > 0 && (player.seekable || player.duration > 0)) {
+            player.position = Math.min(player.duration > 0 ? player.duration : target, target)
+            _pendingSeekMs = -1
+        }
+    }
+    function play() {
+        if (!sourceUrl && !String(player.source)) return
+        const savedSeek = _pendingSeekMs
+        player.play()
+        if (savedSeek > 0 && (player.seekable || player.duration > 0)) {
+            player.position = Math.min(player.duration > 0 ? player.duration : savedSeek, savedSeek)
+            _pendingSeekMs = -1
+        }
+    }
     function pause() { player.pause() }
     function stop() { player.stop() }
     function seek(ms) {
@@ -102,7 +127,25 @@ Item {
                     engine.reopenOnRouteChange(route.selectedId)
             }
         }
+        onDurationChanged: {
+            if (engine._pendingSeekMs > 0 && player.duration > 0) {
+                const target = Math.min(player.duration, engine._pendingSeekMs)
+                if (player.seekable || player.playbackState !== MediaPlayer.StoppedState) {
+                    player.position = target
+                    engine._pendingSeekMs = -1
+                }
+            }
+        }
         onMediaStatusChanged: {
+            if ((mediaStatus === MediaPlayer.LoadedMedia || mediaStatus === MediaPlayer.BufferedMedia) && engine._pendingSeekMs > 0) {
+                const target = player.duration > 0 ? Math.min(player.duration, engine._pendingSeekMs) : engine._pendingSeekMs
+                player.position = target
+                engine._pendingSeekMs = -1
+                if (engine._pendingAutoPlay) {
+                    engine._pendingAutoPlay = false
+                    player.play()
+                }
+            }
             if (mediaStatus === MediaPlayer.EndOfMedia)
                 engine.trackEnded()
         }

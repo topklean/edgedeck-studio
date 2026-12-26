@@ -70,6 +70,7 @@ eq(defaults.volume, 75);
 eq(defaults.splitRatio, 0.56);
 eq(defaults.activePlaylist, '');
 eq(defaults.sortMode, 'custom');
+eq(defaults.resumeSession, true);
 
 const custom = JSON.parse(M.preferences(JSON.stringify({
     continueOffPage: false,
@@ -80,7 +81,8 @@ const custom = JSON.parse(M.preferences(JSON.stringify({
     volume: 140,
     splitRatio: 0.68,
     activePlaylist: 'managed:Chill.m3u8',
-    sortMode: 'lossless'
+    sortMode: 'lossless',
+    resumeSession: false
 })));
 eq(custom.continueOffPage, false);
 eq(custom.waveformMode, 'track');
@@ -91,6 +93,7 @@ eq(custom.volume, 100);
 eq(custom.splitRatio, 0.68);
 eq(custom.activePlaylist, 'managed:Chill.m3u8');
 eq(custom.sortMode, 'lossless');
+eq(custom.resumeSession, false);
 
 // Invalid M04 values rejected cleanly
 eq(M.contract.kind, 'music_player');
@@ -219,6 +222,56 @@ eq(M.sortTracks(sortInput, 'duration').map(t => t.title), ['Ambient', 'Écho', '
 eq(M.sortTracks(sortInput, 'lossless').map(t => t.title), ['Alpha', 'Écho', 'Zeta', 'Ambient']);
 eq(JSON.stringify(sortInput), snapBefore, 'sortTracks never mutates input order');
 
+// Wave 3 helpers: play queue ("À suivre"), peekNextTrack, formatUpNext, smart views & session state
+const qt1 = { path: '/m/1.flac', title: 'First', artist: 'A1' };
+const qt2 = { path: '/m/2.flac', title: 'Second', artist: 'A2' };
+const qt3 = { path: '/m/3.mp3', title: 'Third', artist: 'A3' };
+let q = [];
+let qRes = M.enqueueLast(q, qt1);
+eq(qRes.added, true); q = qRes.queue;
+qRes = M.enqueueLast(q, qt2);
+eq(qRes.added, true); q = qRes.queue;
+eq(M.enqueueLast(q, qt1).added, false);
+q = M.enqueueNext(q, qt3);
+eq(q.map(t => t.title), ['Third', 'First', 'Second']);
+// enqueueNext deduplicates by moving existing track to front
+q = M.enqueueNext(q, qt2);
+eq(q.map(t => t.title), ['Second', 'Third', 'First']);
+q = M.moveQueueItem(q, 2, 0);
+eq(q.map(t => t.title), ['First', 'Second', 'Third']);
+q = M.removeFromQueue(q, 1);
+eq(q.map(t => t.title), ['First', 'Third']);
+const shifted = M.shiftQueue(q);
+eq(shifted.track.title, 'First');
+eq(shifted.queue.map(t => t.title), ['Third']);
+
+const peekQ = M.peekNextTrack(sampleTracks, 0, 'all', false, [], [qt2, qt3]);
+eq(peekQ.source, 'queue');
+eq(peekQ.queueCount, 2);
+eq(M.formatUpNext(peekQ), 'À suivre (file · 2) : Second — A2');
+
+const peekPl = M.peekNextTrack(sampleTracks, 0, 'all', false, [], []);
+eq(peekPl.source, 'playlist');
+eq(peekPl.index, 1);
+eq(M.formatUpNext(peekPl), 'À suivre : Warm Tape Loop — Studio Sessions');
+
+const peekOne = M.peekNextTrack(sampleTracks, 0, 'one', false, [], []);
+eq(peekOne.source, 'repeat-one');
+eq(M.formatUpNext(peekOne), 'En boucle : Midnight Pulse — EdgeDeck Audio');
+
+eq(M.isSmartPlaylistId('smart:lossless'), true);
+eq(M.isSmartPlaylistId('managed:Mix.m3u8'), false);
+eq(M.smartPlaylistIcon('recent'), 'clock');
+eq(M.smartPlaylistIcon('most_played'), 'spark');
+eq(M.smartPlaylistIcon('lossless'), 'hd');
+
+const normSession = M.normalizeSessionState({ playlistId: 'smart:recent', positionMs: 12345.6, volume: 200, repeatMode: 'bad', queuePaths: ['/a.flac', ''] });
+eq(normSession.playlistId, 'smart:recent');
+eq(normSession.positionMs, 12346);
+eq(normSession.volume, 100);
+eq(normSession.repeatMode, 'all');
+eq(normSession.queuePaths, ['/a.flac']);
+
 // 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
     const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
@@ -286,6 +339,9 @@ ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: bat
 ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
 ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
 ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && widgetQml.includes('openExportPlaylistPicker'), 'Wave 2 drawer rename, duplicate and export actions present');
+ok(widgetQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
+ok(widgetQml.includes('id: sessionSaveProc') && widgetQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
+ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');
 ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');

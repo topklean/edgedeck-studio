@@ -503,6 +503,77 @@ class TestMusicLibrary(unittest.TestCase):
         self.assertNotEqual(dup2['playlistId'], ren['playlistId'])
         self.assertEqual(dup2['count'], 2)
 
+    def test_wave3_session_state_save_load_and_stale_cleanup(self):
+        t1 = self.music_dir / 's1.wav'
+        t2 = self.music_dir / 's2.flac'
+        _write_test_wav(t1, duration_sec=0.5)
+        _write_minimal_flac(t2, sample_rate=48000, total_samples=480000)
+        ghost = self.music_dir / 'deleted.mp3'
+
+        saved = ml.save_session_state({
+            'playlistId': '__folder__',
+            'trackPath': str(t1),
+            'positionMs': 42500,
+            'volume': 120,
+            'muted': True,
+            'shuffle': True,
+            'repeatMode': 'one',
+            'queuePaths': [str(t2), str(ghost), str(t2)],
+        }, pl_dir=self.pl_dir)
+        self.assertTrue(saved['ok'])
+        self.assertEqual(saved['state']['volume'], 100)
+
+        loaded = ml.load_session_state(pl_dir=self.pl_dir, hydrate_queue=True, cache_root=self.cache_dir)
+        self.assertTrue(loaded['ok'])
+        st = loaded['state']
+        self.assertEqual(st['playlistId'], '__folder__')
+        self.assertEqual(st['trackPath'], str(t1))
+        self.assertEqual(st['positionMs'], 42500)
+        self.assertTrue(st['muted'])
+        self.assertTrue(st['shuffle'])
+        self.assertEqual(st['repeatMode'], 'one')
+        # Ghost missing file stripped and duplicate removed; queueTracks hydrated
+        self.assertEqual(st['queuePaths'], [str(t2)])
+        self.assertEqual(len(st['queueTracks']), 1)
+        self.assertEqual(st['queueTracks'][0]['title'], 'Lossless Song')
+
+    def test_wave3_history_and_smart_views(self):
+        mp3 = self.music_dir / 'pop.mp3'
+        flac = self.music_dir / 'hi.flac'
+        wav = self.music_dir / 'raw.wav'
+        _write_minimal_mp3_id3v2(mp3, title='Pop Hit', artist='DJ')
+        _write_minimal_flac(flac, title='HiRes', artist='Audiophile')
+        _write_test_wav(wav, duration_sec=0.4)
+
+        # Record plays: flac x3, mp3 x1 (mp3 most recent)
+        self.assertEqual(ml.record_play(str(flac), pl_dir=self.pl_dir, now=100)['playCount'], 1)
+        self.assertEqual(ml.record_play(str(flac), pl_dir=self.pl_dir, now=110)['playCount'], 2)
+        self.assertEqual(ml.record_play(str(flac), pl_dir=self.pl_dir, now=120)['playCount'], 3)
+        self.assertEqual(ml.record_play(str(mp3), pl_dir=self.pl_dir, now=130)['playCount'], 1)
+
+        listed = ml.list_playlists(str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        by_id = {p['id']: p for p in listed['playlists']}
+        self.assertIn(ml.SMART_RECENT_ID, by_id)
+        self.assertIn(ml.SMART_MOST_PLAYED_ID, by_id)
+        self.assertIn(ml.SMART_LOSSLESS_ID, by_id)
+        self.assertEqual(by_id[ml.SMART_RECENT_ID]['count'], 2)
+        self.assertEqual(by_id[ml.SMART_MOST_PLAYED_ID]['count'], 2)
+        self.assertEqual(by_id[ml.SMART_LOSSLESS_ID]['count'], 2)  # flac + wav (excludes mp3)
+
+        recent = ml.load_playlist(ml.SMART_RECENT_ID, folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual([t['path'] for t in recent['tracks']], [str(mp3), str(flac)])
+
+        most = ml.load_playlist(ml.SMART_MOST_PLAYED_ID, folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual([t['path'] for t in most['tracks']], [str(flac), str(mp3)])
+        self.assertEqual(most['tracks'][0]['playCount'], 3)
+        self.assertEqual(most['tracks'][1]['playCount'], 1)
+
+        lossless = ml.load_playlist(ml.SMART_LOSSLESS_ID, folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(set(t['path'] for t in lossless['tracks']), {str(flac), str(wav)})
+
+        # Smart playlists reject drag-and-drop move_track cleanly
+        self.assertFalse(ml.move_track(ml.SMART_RECENT_ID, 0, 1, pl_dir=self.pl_dir)['ok'])
+
 
 if __name__ == '__main__':
     unittest.main()

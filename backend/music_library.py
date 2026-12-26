@@ -14,6 +14,7 @@ import shutil
 import struct
 import subprocess
 import sys
+import time
 import urllib.parse
 import wave
 import xml.etree.ElementTree as ET
@@ -61,6 +62,11 @@ MAX_SCAN_DEPTH = 6
 FAVORITES_NAME = 'Favoris'
 FAVORITES_FILENAME = 'Favoris.m3u8'
 FAVORITES_ID = 'managed:' + FAVORITES_FILENAME
+SMART_RECENT_ID = 'smart:recent'
+SMART_MOST_PLAYED_ID = 'smart:most_played'
+SMART_LOSSLESS_ID = 'smart:lossless'
+MAX_HISTORY_RECENT = 100
+MAX_QUEUE_PATHS = 200
 
 
 _BACKEND_DIR = str(Path(__file__).resolve().parent)
@@ -84,6 +90,191 @@ def orders_file(pl_dir=None):
     if pl_dir is not None:
         return Path(pl_dir) / '.playlist-orders.json'
     return config_dir() / 'playlist-orders.json'
+
+
+def state_file(pl_dir=None):
+    if pl_dir is not None:
+        return Path(pl_dir) / '.music-state.json'
+    return config_dir() / 'music-state.json'
+
+
+def history_file(pl_dir=None):
+    if pl_dir is not None:
+        return Path(pl_dir) / '.music-history.json'
+    return config_dir() / 'music-history.json'
+
+
+def _default_session_state():
+    return {
+        'playlistId': '',
+        'trackPath': '',
+        'positionMs': 0,
+        'volume': 75,
+        'muted': False,
+        'shuffle': False,
+        'repeatMode': 'all',
+        'queuePaths': [],
+        'updatedAt': 0,
+    }
+
+
+def _normalize_session_state(raw):
+    base = _default_session_state()
+    if not isinstance(raw, dict):
+        return base
+    pl_id = raw.get('playlistId')
+    if isinstance(pl_id, str) and len(pl_id) <= 512:
+        base['playlistId'] = pl_id
+    tp = raw.get('trackPath')
+    if isinstance(tp, str) and len(tp) <= 4096:
+        cleaned = clean_path(tp)
+        base['trackPath'] = os.path.abspath(cleaned) if cleaned else ''
+    pos = raw.get('positionMs', 0)
+    if isinstance(pos, (int, float)) and not isinstance(pos, bool) and math.isfinite(pos) and pos >= 0:
+        base['positionMs'] = int(round(pos))
+    vol = raw.get('volume', 75)
+    if isinstance(vol, (int, float)) and not isinstance(vol, bool) and math.isfinite(vol):
+        base['volume'] = int(max(0, min(100, round(vol))))
+    if isinstance(raw.get('muted'), bool):
+        base['muted'] = raw['muted']
+    if isinstance(raw.get('shuffle'), bool):
+        base['shuffle'] = raw['shuffle']
+    rep = raw.get('repeatMode')
+    if rep in ('none', 'all', 'one'):
+        base['repeatMode'] = rep
+    qraw = raw.get('queuePaths')
+    if isinstance(qraw, list):
+        cleaned_q = []
+        seen_q = set()
+        for item in qraw:
+            if not isinstance(item, str):
+                continue
+            cp = clean_path(item)
+            if not cp:
+                continue
+            ap = os.path.abspath(cp)
+            if ap not in seen_q:
+                seen_q.add(ap)
+                cleaned_q.append(ap)
+            if len(cleaned_q) >= MAX_QUEUE_PATHS:
+                break
+        base['queuePaths'] = cleaned_q
+    upd = raw.get('updatedAt', 0)
+    if isinstance(upd, (int, float)) and not isinstance(upd, bool) and upd >= 0:
+        base['updatedAt'] = int(upd)
+    return base
+
+
+def load_session_state(pl_dir=None, hydrate_queue=False, meta_cache=None, cache_root=None):
+    path = state_file(pl_dir)
+    state = _default_session_state()
+    if path.is_file():
+        try:
+            data = json.loads(path.read_text(encoding='utf-8'))
+            state = _normalize_session_state(data)
+        except (OSError, json.JSONDecodeError):
+            state = _default_session_state()
+    # Drop missing files from restored queuePaths so stale entries never break playback
+    existing_q = [p for p in state['queuePaths'] if os.path.isfile(p) and is_audio_file(p)]
+    state['queuePaths'] = existing_q
+    if state['trackPath'] and not (os.path.isfile(state['trackPath']) and is_audio_file(state['trackPath'])):
+        state['trackPath'] = ''
+        state['positionMs'] = 0
+    if hydrate_queue:
+        own_cache = meta_cache is None
+        mc = music_metadata.MetadataCache(cache_root=cache_root) if own_cache else meta_cache
+        cover_cache = {}
+        state['queueTracks'] = [probe_track(p, cover_cache=cover_cache, meta_cache=mc) for p in existing_q]
+        if own_cache:
+            mc.save()
+    return {'ok': True, 'state': state}
+
+
+def save_session_state(payload, pl_dir=None):
+    if not isinstance(payload, dict):
+        return {'ok': False, 'error': 'invalid-state'}
+    state = _normalize_session_state(payload)
+    state['updatedAt'] = int(time.time())
+    try:
+        _atomic_write_text(state_file(pl_dir), json.dumps(state, ensure_ascii=False, indent=2) + '\n')
+    except OSError as exc:
+        return {'ok': False, 'error': str(exc)}
+    return {'ok': True, 'state': state}
+
+
+def _load_history(pl_dir=None):
+    path = history_file(pl_dir)
+    if not path.is_file():
+        return {'version': 1, 'recent': [], 'counts': {}}
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        if not isinstance(data, dict):
+            return {'version': 1, 'recent': [], 'counts': {}}
+        recent = [p for p in (data.get('recent') or []) if isinstance(p, str)]
+        counts = data.get('counts') if isinstance(data.get('counts'), dict) else {}
+        return {'version': 1, 'recent': recent[:MAX_HISTORY_RECENT], 'counts': counts}
+    except (OSError, json.JSONDecodeError):
+        return {'version': 1, 'recent': [], 'counts': {}}
+
+
+def record_play(track_path, pl_dir=None, now=None):
+    p = clean_path(track_path)
+    if not p:
+        return {'ok': False, 'error': 'invalid-track'}
+    abs_p = os.path.abspath(p)
+    if not os.path.isfile(abs_p) or not is_audio_file(abs_p):
+        return {'ok': False, 'error': 'invalid-track'}
+    hist = _load_history(pl_dir=pl_dir)
+    ts = int(time.time()) if now is None else int(now)
+    recent = [x for x in hist['recent'] if x != abs_p]
+    recent.insert(0, abs_p)
+    hist['recent'] = recent[:MAX_HISTORY_RECENT]
+    entry = hist['counts'].get(abs_p)
+    prev_count = int(entry.get('count', 0)) if isinstance(entry, dict) else 0
+    new_count = prev_count + 1
+    hist['counts'][abs_p] = {'count': new_count, 'lastPlayed': ts}
+    try:
+        _atomic_write_text(history_file(pl_dir), json.dumps(hist, ensure_ascii=False, indent=2) + '\n')
+    except OSError as exc:
+        return {'ok': False, 'error': str(exc)}
+    return {'ok': True, 'path': abs_p, 'playCount': new_count, 'recentCount': len(hist['recent'])}
+
+
+def _smart_recent_paths(pl_dir=None):
+    hist = _load_history(pl_dir=pl_dir)
+    return [p for p in hist['recent'] if os.path.isfile(p) and is_audio_file(p)]
+
+
+def _smart_most_played_entries(pl_dir=None):
+    hist = _load_history(pl_dir=pl_dir)
+    rows = []
+    for p, meta in hist['counts'].items():
+        if not isinstance(meta, dict):
+            continue
+        cnt = int(meta.get('count', 0))
+        lp = int(meta.get('lastPlayed', 0))
+        if cnt > 0 and os.path.isfile(p) and is_audio_file(p):
+            rows.append((p, cnt, lp))
+    rows.sort(key=lambda r: (-r[1], -r[2], r[0].lower()))
+    return [(r[0], r[1]) for r in rows[:MAX_HISTORY_RECENT]]
+
+
+def _is_track_lossless(path_str, meta_cache=None):
+    _fmt, static_lossless = format_info(path_str)
+    if static_lossless:
+        return True
+    ext = os.path.splitext(path_str)[1].lower()
+    if ext in ('.m4a', '.mp4', '.mka'):
+        cached = meta_cache.get(path_str) if meta_cache is not None else None
+        if cached is not None:
+            return bool(cached.get('lossless'))
+        meta = music_metadata.extract_metadata(path_str, meta_cache=meta_cache)
+        return bool(meta.get('lossless'))
+    return False
+
+
+def _smart_lossless_paths(folder_files, meta_cache=None):
+    return [p for p in folder_files if _is_track_lossless(p, meta_cache=meta_cache)]
 
 
 def _playlist_order_key(playlist_id, folder=''):
@@ -709,6 +900,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
         'format': 'DIR',
         'editable': False,
         'isFavorites': False,
+        'isSmart': False,
         'count': len(folder_files),
         'totalDuration': _estimate_entries_duration(folder_files, meta_cache),
     })
@@ -730,9 +922,57 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
                 'format': 'M3U8',
                 'editable': True,
                 'isFavorites': entry.name == FAVORITES_FILENAME,
+                'isSmart': False,
                 'count': len(parsed),
                 'totalDuration': _estimate_entries_duration(parsed, meta_cache),
             })
+
+    # Smart dynamic views (recent, most played, lossless)
+    recent_paths = _smart_recent_paths(pl_dir=pl_dir)
+    most_played_entries = _smart_most_played_entries(pl_dir=pl_dir)
+    most_played_paths = [p for (p, _c) in most_played_entries]
+    lossless_paths = _smart_lossless_paths(folder_files, meta_cache=meta_cache)
+    items.extend([
+        {
+            'id': SMART_RECENT_ID,
+            'name': 'Récemment écoutés',
+            'kind': 'smart',
+            'smartKind': 'recent',
+            'path': '',
+            'format': 'SMART',
+            'editable': False,
+            'isFavorites': False,
+            'isSmart': True,
+            'count': len(recent_paths),
+            'totalDuration': _estimate_entries_duration(recent_paths, meta_cache),
+        },
+        {
+            'id': SMART_MOST_PLAYED_ID,
+            'name': 'Les plus joués',
+            'kind': 'smart',
+            'smartKind': 'most_played',
+            'path': '',
+            'format': 'SMART',
+            'editable': False,
+            'isFavorites': False,
+            'isSmart': True,
+            'count': len(most_played_paths),
+            'totalDuration': _estimate_entries_duration(most_played_paths, meta_cache),
+        },
+        {
+            'id': SMART_LOSSLESS_ID,
+            'name': 'Lossless',
+            'kind': 'smart',
+            'smartKind': 'lossless',
+            'path': folder,
+            'format': 'HD',
+            'editable': False,
+            'isFavorites': False,
+            'isSmart': True,
+            'count': len(lossless_paths),
+            'totalDuration': _estimate_entries_duration(lossless_paths, meta_cache),
+        },
+    ])
 
     # Standard playlists discovered in the configured music folder
     seen_paths = {it['path'] for it in items if it.get('path')}
@@ -751,10 +991,12 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
                 'format': Path(abs_pl).suffix.lstrip('.').upper(),
                 'editable': False,
                 'isFavorites': False,
+                'isSmart': False,
                 'count': len(parsed),
                 'totalDuration': _estimate_entries_duration(parsed, meta_cache),
             })
 
+    session_res = load_session_state(pl_dir=pl_dir, hydrate_queue=True, meta_cache=meta_cache)
     meta_cache.save()
     return {
         'ok': True,
@@ -764,6 +1006,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
         'playlistsDir': str(pdir),
         'ffmpeg': bool(shutil.which('ffmpeg')),
         'favoritesPaths': favs,
+        'session': session_res['state'],
         'playlists': items,
     }
 
@@ -776,6 +1019,62 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
     cover_cache = {}
     meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
     favs = favorites_paths(pl_dir=pl_dir)
+    if playlist_id == SMART_RECENT_ID:
+        paths = _smart_recent_paths(pl_dir=pl_dir)
+        tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in paths]
+        meta_cache.save()
+        return {
+            'ok': True,
+            'playlistId': SMART_RECENT_ID,
+            'name': 'Récemment écoutés',
+            'editable': False,
+            'isSmart': True,
+            'smartKind': 'recent',
+            'tracks': tracks,
+            'count': len(tracks),
+            'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+            'favoritesPaths': favs,
+        }
+
+    if playlist_id == SMART_MOST_PLAYED_ID:
+        entries = _smart_most_played_entries(pl_dir=pl_dir)
+        tracks = []
+        for (f, cnt) in entries:
+            tr = probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache)
+            tr['playCount'] = cnt
+            tracks.append(tr)
+        meta_cache.save()
+        return {
+            'ok': True,
+            'playlistId': SMART_MOST_PLAYED_ID,
+            'name': 'Les plus joués',
+            'editable': False,
+            'isSmart': True,
+            'smartKind': 'most_played',
+            'tracks': tracks,
+            'count': len(tracks),
+            'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+            'favoritesPaths': favs,
+        }
+
+    if playlist_id == SMART_LOSSLESS_ID:
+        folder_files = scan_audio_folder(folder) if folder and os.path.isdir(folder) else []
+        paths = _smart_lossless_paths(folder_files, meta_cache=meta_cache)
+        tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in paths]
+        meta_cache.save()
+        return {
+            'ok': True,
+            'playlistId': SMART_LOSSLESS_ID,
+            'name': 'Lossless',
+            'editable': False,
+            'isSmart': True,
+            'smartKind': 'lossless',
+            'tracks': tracks,
+            'count': len(tracks),
+            'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+            'favoritesPaths': favs,
+        }
+
     if not playlist_id or playlist_id == '__folder__':
         files = scan_audio_folder(folder)
         order_key = _playlist_order_key('__folder__', folder)
@@ -1050,6 +1349,8 @@ def remove_track(playlist_id, index, pl_dir=None):
 def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None):
     if not isinstance(from_index, int) or not isinstance(to_index, int):
         return {'ok': False, 'error': 'invalid-index'}
+    if isinstance(playlist_id, str) and playlist_id.startswith('smart:'):
+        return {'ok': False, 'error': 'smart-playlist-read-only'}
     pdir = playlists_dir(pl_dir)
 
     if isinstance(playlist_id, str) and playlist_id.startswith('managed:'):
@@ -1618,6 +1919,27 @@ def main(argv=None):
             res = {'ok': False, 'error': 'missing-path'}
         else:
             res = toggle_favorite(rest[0])
+    elif cmd == 'record-play':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = record_play(rest[0])
+    elif cmd == 'load-state':
+        res = load_session_state(hydrate_queue=True)
+    elif cmd == 'save-state':
+        raw_line = ''
+        if rest and rest[0] == '--stdin':
+            raw_line = sys.stdin.readline()
+        elif rest:
+            raw_line = rest[0]
+        else:
+            raw_line = sys.stdin.readline()
+        try:
+            payload = json.loads(raw_line or '{}')
+        except json.JSONDecodeError:
+            res = {'ok': False, 'error': 'invalid-json'}
+        else:
+            res = save_session_state(payload)
     elif cmd == 'delete':
         res = delete_playlist(rest[0]) if rest else {'ok': False, 'error': 'missing-playlist-id'}
     elif cmd == 'import':

@@ -123,7 +123,8 @@ function preferences(value) {
         volume: normalizeVolume(p.volume) !== undefined ? normalizeVolume(p.volume) : 75,
         splitRatio: normalizeSplitRatio(p.splitRatio) !== undefined ? normalizeSplitRatio(p.splitRatio) : 0.56,
         activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : "",
-        sortMode: normalizeSortMode(p.sortMode) || "custom"
+        sortMode: normalizeSortMode(p.sortMode) || "custom",
+        resumeSession: typeof p.resumeSession === "boolean" ? p.resumeSession : true
     });
 }
 
@@ -141,7 +142,8 @@ var contract = {
         volume: v => normalizeVolume(v),
         splitRatio: v => normalizeSplitRatio(v),
         activePlaylist: v => normalizePlaylistId(v),
-        sortMode: v => normalizeSortMode(v)
+        sortMode: v => normalizeSortMode(v),
+        resumeSession: v => typeof v === "boolean" ? v : undefined
     }
 };
 
@@ -414,6 +416,109 @@ function previousTrackAction(currentIndex, positionMs, count, repeatMode, shuffl
     if (currentIndex > 0) return { index: currentIndex - 1, restart: false };
     if (repeatMode === "all") return { index: count - 1, restart: false };
     return { index: 0, restart: true };
+}
+
+// --- Wave 3: Play Queue ("À suivre"), Up Next indicator, Smart Views & Session state ---
+
+function isSmartPlaylistId(id) {
+    return typeof id === "string" && id.indexOf("smart:") === 0;
+}
+
+function smartPlaylistIcon(smartKind) {
+    if (smartKind === "recent") return "clock";
+    if (smartKind === "most_played") return "spark";
+    if (smartKind === "lossless") return "hd";
+    return "playlist";
+}
+
+function enqueueNext(queue, track) {
+    const list = Array.isArray(queue) ? queue.slice() : [];
+    if (!track || typeof track !== "object" || !track.path) return list;
+    const filtered = list.filter(item => item && item.path !== track.path);
+    filtered.unshift(track);
+    return filtered;
+}
+
+function enqueueLast(queue, track) {
+    const list = Array.isArray(queue) ? queue.slice() : [];
+    if (!track || typeof track !== "object" || !track.path) return { queue: list, added: false };
+    if (list.some(item => item && item.path === track.path)) {
+        return { queue: list, added: false };
+    }
+    list.push(track);
+    return { queue: list, added: true };
+}
+
+function removeFromQueue(queue, index) {
+    if (!Array.isArray(queue) || !Number.isInteger(index) || index < 0 || index >= queue.length)
+        return Array.isArray(queue) ? queue.slice() : [];
+    const next = queue.slice();
+    next.splice(index, 1);
+    return next;
+}
+
+function moveQueueItem(queue, fromIndex, toIndex) {
+    if (!Array.isArray(queue) || queue.length < 2) return Array.isArray(queue) ? queue.slice() : [];
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)) return queue.slice();
+    const last = queue.length - 1;
+    const f = Math.max(0, Math.min(last, fromIndex));
+    const t = Math.max(0, Math.min(last, toIndex));
+    if (f === t) return queue.slice();
+    const next = queue.slice();
+    const moved = next.splice(f, 1)[0];
+    next.splice(t, 0, moved);
+    return next;
+}
+
+function shiftQueue(queue) {
+    if (!Array.isArray(queue) || queue.length === 0) return { track: null, queue: [] };
+    return { track: queue[0], queue: queue.slice(1) };
+}
+
+function peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, queue) {
+    if (Array.isArray(queue) && queue.length > 0 && queue[0]) {
+        return { source: "queue", track: queue[0], index: -1, queueCount: queue.length };
+    }
+    if (!Array.isArray(tracks) || tracks.length === 0) return null;
+    if (repeatMode === "one" && currentIndex >= 0 && currentIndex < tracks.length) {
+        return { source: "repeat-one", track: tracks[currentIndex], index: currentIndex, queueCount: 0 };
+    }
+    const idx = nextTrackIndex(currentIndex, tracks.length, repeatMode, shuffle, shuffleOrder, true);
+    if (idx >= 0 && idx < tracks.length && tracks[idx]) {
+        return { source: "playlist", track: tracks[idx], index: idx, queueCount: 0 };
+    }
+    return null;
+}
+
+function formatUpNext(peek) {
+    if (!peek || !peek.track) return "";
+    const title = peek.track.title || peek.track.fileName || "Piste";
+    const artist = peek.track.artist ? (" — " + peek.track.artist) : "";
+    if (peek.source === "queue") {
+        const badge = peek.queueCount > 1 ? (" (file · " + peek.queueCount + ")") : " (file)";
+        return "À suivre" + badge + " : " + title + artist;
+    }
+    if (peek.source === "repeat-one") {
+        return "En boucle : " + title + artist;
+    }
+    return "À suivre : " + title + artist;
+}
+
+function normalizeSessionState(raw) {
+    const s = (raw && typeof raw === "object") ? raw : {};
+    const vol = normalizeVolume(s.volume);
+    const pos = (typeof s.positionMs === "number" && Number.isFinite(s.positionMs) && s.positionMs >= 0) ? Math.round(s.positionMs) : 0;
+    return {
+        playlistId: normalizePlaylistId(s.playlistId) || "",
+        trackPath: typeof s.trackPath === "string" ? s.trackPath : "",
+        positionMs: pos,
+        volume: vol !== undefined ? vol : 75,
+        muted: typeof s.muted === "boolean" ? s.muted : false,
+        shuffle: typeof s.shuffle === "boolean" ? s.shuffle : false,
+        repeatMode: normalizeRepeatMode(s.repeatMode) || "all",
+        queuePaths: Array.isArray(s.queuePaths) ? s.queuePaths.filter(p => typeof p === "string" && p.length > 0) : [],
+        queueTracks: Array.isArray(s.queueTracks) ? s.queueTracks.filter(t => t && typeof t === "object" && t.path) : []
+    };
 }
 
 function computeSeekPosition(clickX, width, durationMs) {
