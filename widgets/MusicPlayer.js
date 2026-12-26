@@ -1,0 +1,743 @@
+// Pure M04 contract, playback/playlist helpers and Canvas waveform renderer for music_player.
+
+var AUDIO_EXTENSIONS = [
+    ".mp3", ".wav", ".flac", ".alac", ".m4a", ".aac", ".ogg", ".oga",
+    ".opus", ".aiff", ".aif", ".aifc", ".wv", ".ape", ".wma", ".mpc",
+    ".mp2", ".dsf", ".dff", ".caf", ".mka"
+];
+
+var LOSSLESS_EXTENSIONS = [
+    ".wav", ".flac", ".alac", ".aiff", ".aif", ".aifc", ".wv", ".ape", ".dsf", ".dff", ".caf"
+];
+
+var PLAYLIST_EXTENSIONS = [".m3u8", ".m3u", ".pls", ".xspf"];
+
+var WAVEFORM_MODES = [
+    { id: "track", label: "Waveform de la piste" },
+    { id: "live", label: "Temps réel (lecture)" },
+    { id: "both", label: "Piste + temps réel" }
+];
+
+var WAVEFORM_STYLES = [
+    { id: "capsule", label: "Capsules néon (moderne)", shortLabel: "Capsules" },
+    { id: "soundwave", label: "SoundWave · reflet", shortLabel: "SoundWave" },
+    { id: "aurora", label: "Onde Aurore (lisse)", shortLabel: "Aurore" },
+    { id: "spectrum", label: "Spectre LED hi-fi", shortLabel: "Spectre LED" },
+    { id: "bars", label: "Barres symétriques", shortLabel: "Barres" },
+    { id: "mirror", label: "Onde miroir", shortLabel: "Miroir" },
+    { id: "line", label: "Courbe oscilloscope", shortLabel: "Oscillo" }
+];
+
+function styleShortLabel(style) {
+    const found = WAVEFORM_STYLES.find(s => s.id === style);
+    return found ? found.shortLabel : (style || "Capsules");
+}
+
+var REPEAT_MODES = [
+    { id: "none", label: "Aucune" },
+    { id: "all", label: "Playlist" },
+    { id: "one", label: "Piste" }
+];
+
+function clampNumber(v, min, max, fallback) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return fallback;
+    return Math.max(min, Math.min(max, v));
+}
+
+function normalizeVolume(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    return Math.round(Math.max(0, Math.min(100, v)));
+}
+
+function normalizeWaveformMode(v) {
+    return (v === "track" || v === "live" || v === "both") ? v : undefined;
+}
+
+function normalizeWaveformStyle(v) {
+    return ["capsule", "soundwave", "aurora", "spectrum", "bars", "mirror", "line"].indexOf(v) >= 0 ? v : undefined;
+}
+
+function cycleWaveformStyle(style) {
+    const ids = WAVEFORM_STYLES.map(s => s.id);
+    const idx = ids.indexOf(style);
+    return ids[(idx + 1) % ids.length];
+}
+
+function normalizeSplitRatio(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    return Math.round(Math.max(0.28, Math.min(0.78, v)) * 1000) / 1000;
+}
+
+function normalizeRepeatMode(v) {
+    return (v === "none" || v === "all" || v === "one") ? v : undefined;
+}
+
+function normalizePlaylistId(v) {
+    if (typeof v !== "string" || v.length > 512) return undefined;
+    if (/[\u0000-\u001f\u007f]/.test(v)) return undefined;
+    return v;
+}
+
+function preferences(value) {
+    let p = {};
+    try {
+        if (typeof value === "string" && value.length <= 8192) p = JSON.parse(value) || {};
+    } catch (e) {}
+    return JSON.stringify({
+        continueOffPage: typeof p.continueOffPage === "boolean" ? p.continueOffPage : true,
+        showPlaylist: typeof p.showPlaylist === "boolean" ? p.showPlaylist : true,
+        showFormatBadge: typeof p.showFormatBadge === "boolean" ? p.showFormatBadge : true,
+        waveformMode: normalizeWaveformMode(p.waveformMode) || "both",
+        waveformStyle: normalizeWaveformStyle(p.waveformStyle) || "capsule",
+        repeatMode: normalizeRepeatMode(p.repeatMode) || "all",
+        shuffle: typeof p.shuffle === "boolean" ? p.shuffle : false,
+        volume: normalizeVolume(p.volume) !== undefined ? normalizeVolume(p.volume) : 75,
+        splitRatio: normalizeSplitRatio(p.splitRatio) !== undefined ? normalizeSplitRatio(p.splitRatio) : 0.56,
+        activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : ""
+    });
+}
+
+var contract = {
+    kind: "music_player",
+    version: 1,
+    rules: {
+        continueOffPage: v => typeof v === "boolean" ? v : undefined,
+        showPlaylist: v => typeof v === "boolean" ? v : undefined,
+        showFormatBadge: v => typeof v === "boolean" ? v : undefined,
+        waveformMode: v => normalizeWaveformMode(v),
+        waveformStyle: v => normalizeWaveformStyle(v),
+        repeatMode: v => normalizeRepeatMode(v),
+        shuffle: v => typeof v === "boolean" ? v : undefined,
+        volume: v => normalizeVolume(v),
+        splitRatio: v => normalizeSplitRatio(v),
+        activePlaylist: v => normalizePlaylistId(v)
+    }
+};
+
+function effective(store, wid) {
+    const p = JSON.parse(preferences("{}"));
+    if (store && wid) {
+        for (const key of Object.keys(contract.rules)) {
+            const value = store.pluginSetting(wid, contract, key);
+            if (value !== undefined) p[key] = value;
+        }
+    }
+    return JSON.stringify(p);
+}
+
+function formatTime(ms) {
+    if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "0:00";
+    const totalSec = Math.floor(ms / 1000);
+    const hours = Math.floor(totalSec / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    const ss = secs < 10 ? ("0" + secs) : String(secs);
+    if (hours > 0) {
+        const mm = mins < 10 ? ("0" + mins) : String(mins);
+        return hours + ":" + mm + ":" + ss;
+    }
+    return mins + ":" + ss;
+}
+
+function normalizeSearch(value) {
+    if (!value) return "";
+    let s = String(value).trim().toLowerCase();
+    if (typeof s.normalize === "function")
+        s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    return s;
+}
+
+function filterTracks(tracks, query) {
+    if (!Array.isArray(tracks)) return [];
+    const q = normalizeSearch(query);
+    if (!q) {
+        return tracks.map((t, i) => Object.assign({ originalIndex: i }, t));
+    }
+    const terms = q.split(/\s+/).filter(Boolean);
+    const out = [];
+    for (let i = 0; i < tracks.length; i++) {
+        const t = tracks[i];
+        if (!t) continue;
+        const hay = normalizeSearch(
+            (t.title || "") + " " +
+            (t.artist || "") + " " +
+            (t.album || "") + " " +
+            (t.format || "") + " " +
+            (t.fileName || "")
+        );
+        let ok = true;
+        for (let k = 0; k < terms.length; k++) {
+            if (hay.indexOf(terms[k]) < 0) { ok = false; break; }
+        }
+        if (ok) out.push(Object.assign({ originalIndex: i }, t));
+    }
+    return out;
+}
+
+function cycleRepeat(mode) {
+    if (mode === "none") return "all";
+    if (mode === "all") return "one";
+    return "none";
+}
+
+function buildShuffleOrder(count, currentIndex, randomFn) {
+    if (!Number.isInteger(count) || count <= 0) return [];
+    const rnd = typeof randomFn === "function" ? randomFn : Math.random;
+    const pool = [];
+    for (let i = 0; i < count; i++) {
+        if (i !== currentIndex) pool.push(i);
+    }
+    for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const tmp = pool[i];
+        pool[i] = pool[j];
+        pool[j] = tmp;
+    }
+    if (Number.isInteger(currentIndex) && currentIndex >= 0 && currentIndex < count) {
+        return [currentIndex].concat(pool);
+    }
+    return pool;
+}
+
+function nextTrackIndex(currentIndex, count, repeatMode, shuffle, shuffleOrder, autoEnd) {
+    if (!Number.isInteger(count) || count <= 0) return -1;
+    if (autoEnd && repeatMode === "one" && currentIndex >= 0 && currentIndex < count) {
+        return currentIndex;
+    }
+    if (shuffle && Array.isArray(shuffleOrder) && shuffleOrder.length === count) {
+        const pos = shuffleOrder.indexOf(currentIndex);
+        if (pos >= 0 && pos + 1 < count) return shuffleOrder[pos + 1];
+        if (repeatMode === "all" || !autoEnd) return shuffleOrder[0];
+        return -1;
+    }
+    if (currentIndex < 0) return 0;
+    if (currentIndex + 1 < count) return currentIndex + 1;
+    if (repeatMode === "all") return 0;
+    return autoEnd ? -1 : 0;
+}
+
+function previousTrackAction(currentIndex, positionMs, count, repeatMode, shuffle, shuffleOrder) {
+    if (!Number.isInteger(count) || count <= 0) return { index: -1, restart: false };
+    if (Number.isFinite(positionMs) && positionMs > 3000 && currentIndex >= 0 && currentIndex < count) {
+        return { index: currentIndex, restart: true };
+    }
+    if (shuffle && Array.isArray(shuffleOrder) && shuffleOrder.length === count) {
+        const pos = shuffleOrder.indexOf(currentIndex);
+        if (pos > 0) return { index: shuffleOrder[pos - 1], restart: false };
+        if (repeatMode === "all") return { index: shuffleOrder[count - 1], restart: false };
+        return { index: shuffleOrder[0], restart: true };
+    }
+    if (currentIndex > 0) return { index: currentIndex - 1, restart: false };
+    if (repeatMode === "all") return { index: count - 1, restart: false };
+    return { index: 0, restart: true };
+}
+
+function computeSeekPosition(clickX, width, durationMs) {
+    if (!Number.isFinite(clickX) || !Number.isFinite(width) || width <= 0 || !Number.isFinite(durationMs) || durationMs <= 0)
+        return 0;
+    const ratio = Math.max(0, Math.min(1, clickX / width));
+    return Math.round(ratio * durationMs);
+}
+
+function reorderTracks(tracks, fromIndex, toIndex, currentIndex) {
+    if (!Array.isArray(tracks) || tracks.length === 0) {
+        return { tracks: [], currentIndex: -1, changed: false };
+    }
+    if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex)) {
+        return { tracks: tracks.slice(), currentIndex: currentIndex, changed: false };
+    }
+    const last = tracks.length - 1;
+    const from = Math.max(0, Math.min(last, fromIndex));
+    const to = Math.max(0, Math.min(last, toIndex));
+    if (from === to) {
+        return { tracks: tracks.slice(), currentIndex: currentIndex, changed: false };
+    }
+    const next = tracks.slice();
+    const moved = next.splice(from, 1)[0];
+    next.splice(to, 0, moved);
+    let nextCurrent = currentIndex;
+    if (Number.isInteger(currentIndex) && currentIndex >= 0 && currentIndex <= last) {
+        if (currentIndex === from) nextCurrent = to;
+        else if (from < currentIndex && currentIndex <= to) nextCurrent = currentIndex - 1;
+        else if (to <= currentIndex && currentIndex < from) nextCurrent = currentIndex + 1;
+    }
+    return { tracks: next, currentIndex: nextCurrent, changed: true };
+}
+
+function dropIndexForY(yInContent, rowStride, count) {
+    if (!Number.isInteger(count) || count <= 0 || !Number.isFinite(rowStride) || rowStride <= 0) return -1;
+    if (!Number.isFinite(yInContent)) return 0;
+    const idx = Math.floor(yInContent / rowStride);
+    return Math.max(0, Math.min(count - 1, idx));
+}
+
+function isAudioExtension(name) {
+    if (typeof name !== "string") return false;
+    const dot = name.lastIndexOf(".");
+    if (dot < 0) return false;
+    return AUDIO_EXTENSIONS.indexOf(name.slice(dot).toLowerCase()) >= 0;
+}
+
+function isLosslessExtension(name) {
+    if (typeof name !== "string") return false;
+    const dot = name.lastIndexOf(".");
+    if (dot < 0) return false;
+    return LOSSLESS_EXTENSIONS.indexOf(name.slice(dot).toLowerCase()) >= 0;
+}
+
+function isPlaylistExtension(name) {
+    if (typeof name !== "string") return false;
+    const dot = name.lastIndexOf(".");
+    if (dot < 0) return false;
+    return PLAYLIST_EXTENSIONS.indexOf(name.slice(dot).toLowerCase()) >= 0;
+}
+
+function demoWaveform(barCount) {
+    const n = Number.isInteger(barCount) && barCount >= 16 ? barCount : 96;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+        const u = i / (n - 1);
+        const env = Math.pow(Math.sin(Math.PI * u), 0.35);
+        const phrase = 0.52 + 0.48 * Math.abs(Math.sin(u * 14.5 + 0.4) * Math.cos(u * 7.2 - 0.3));
+        const detail = 0.65 + 0.35 * Math.sin(u * 41.0 + 1.2);
+        const v = Math.max(0.08, Math.min(0.98, 0.14 + 0.84 * env * phrase * detail));
+        out.push(Math.round(v * 1000) / 1000);
+    }
+    return out;
+}
+
+function demoTracks() {
+    return [
+        { title: "Midnight Pulse", artist: "EdgeDeck Audio", format: "FLAC", lossless: true, duration: 238, bitDepth: 24, sampleRate: 96000 },
+        { title: "Warm Tape Loop", artist: "Studio Sessions", format: "WAV", lossless: true, duration: 194, bitDepth: 24, sampleRate: 48000 },
+        { title: "Night Drive", artist: "Synthwave Archive", format: "MP3", lossless: false, duration: 261, bitDepth: 0, sampleRate: 44100 },
+        { title: "Deep Focus", artist: "Ambient Labs", format: "OPUS", lossless: false, duration: 312, bitDepth: 0, sampleRate: 48000 }
+    ];
+}
+
+function liveEnvelopeAt(bars, progress, volume, playing, phase) {
+    if (!playing) return 0;
+    const vol = clampNumber(volume, 0, 1, 0.75);
+    if (vol <= 0) return 0;
+    let base = 0.45;
+    if (Array.isArray(bars) && bars.length > 0) {
+        const idx = Math.max(0, Math.min(bars.length - 1, Math.floor(clampNumber(progress, 0, 1, 0) * (bars.length - 1))));
+        base = clampNumber(bars[idx], 0.08, 1, 0.45);
+    }
+    const pulse = 0.82 + 0.18 * Math.sin((phase || 0) * 1.9);
+    return Math.max(0.02, Math.min(1, base * vol * pulse));
+}
+
+function drawRoundBar(ctx, x, y, w, h, r) {
+    const rr = Math.max(0, Math.min(r, w / 2, h / 2));
+    if (rr <= 0.3 || typeof ctx.quadraticCurveTo !== "function") {
+        ctx.fillRect(x, y, w, h);
+        return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.lineTo(x + w - rr, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rr);
+    ctx.lineTo(x + w, y + h - rr);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rr, y + h);
+    ctx.lineTo(x + rr, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rr);
+    ctx.lineTo(x, y + rr);
+    ctx.quadraticCurveTo(x, y, x + rr, y);
+    ctx.closePath();
+    ctx.fill();
+}
+
+function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing) {
+    if (playing) {
+        ctx.beginPath();
+        ctx.moveTo(splitX, padY);
+        ctx.lineTo(splitX, h - padY);
+        ctx.strokeStyle = accent;
+        ctx.globalAlpha = 0.28;
+        ctx.lineWidth = 5;
+        ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(splitX, padY);
+    ctx.lineTo(splitX, h - padY);
+    ctx.strokeStyle = ink;
+    ctx.globalAlpha = 0.92;
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    if (typeof ctx.arc === "function") {
+        ctx.beginPath();
+        ctx.arc(splitX, padY + 1.5, 2.2, 0, Math.PI * 2);
+        ctx.fillStyle = playing ? accent : ink;
+        ctx.globalAlpha = 0.95;
+        ctx.fill();
+    }
+}
+
+function buildSampledAmplitudes(srcBars, targetBars, effMode, prog, playing, level, phase) {
+    const sampled = [];
+    if (effMode === "live") {
+        const energy = playing ? Math.max(0.10, level) : 0.08;
+        for (let i = 0; i < targetBars; i++) {
+            const u = i / Math.max(1, targetBars - 1);
+            const win = Math.pow(Math.sin(Math.PI * u), 0.45);
+            const h1 = Math.abs(Math.sin(u * 12.0 + phase * 1.15));
+            const h2 = Math.abs(Math.cos(u * 23.0 - phase * 0.85));
+            const h3 = 0.5 + 0.5 * Math.sin(u * 6.0 + phase * 0.45);
+            const amp = Math.max(0.05, Math.min(1, win * energy * (0.35 + 0.65 * (0.5 * h1 + 0.3 * h2 + 0.2 * h3)) * 1.25));
+            sampled.push(amp);
+        }
+        return sampled;
+    }
+    for (let i = 0; i < targetBars; i++) {
+        const idx = Math.min(srcBars.length - 1, Math.floor(i * srcBars.length / targetBars));
+        let amp = clampNumber(srcBars[idx], 0.05, 1, 0.12);
+        if (effMode === "both" && playing) {
+            const u = i / Math.max(1, targetBars - 1);
+            const dist = Math.abs(u - prog);
+            if (dist < 0.09) {
+                const boost = (1 - dist / 0.09) * (0.10 + 0.26 * level) * (0.68 + 0.32 * Math.sin(phase * 2.2 + i * 0.7));
+                amp = Math.min(1, amp + boost);
+            }
+        }
+        sampled.push(amp);
+    }
+    return sampled;
+}
+
+function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, liveLevel, livePhase) {
+    if (!ctx || !Number.isFinite(w) || !Number.isFinite(h) || w <= 2 || h <= 2) return;
+    ctx.clearRect(0, 0, w, h);
+
+    const accent = (theme && theme.accent) || "#63e6e2";
+    const secondary = (theme && theme.secondary) || "#b7a0ff";
+    const muted = (theme && theme.muted) || "#9baec8";
+    const ink = (theme && theme.text) || "#e2edf9";
+    const prog = clampNumber(progress, 0, 1, 0);
+    const padX = 5;
+    const padY = Math.max(4, Math.min(7, h * 0.09));
+    const innerW = Math.max(1, w - 2 * padX);
+    const innerH = Math.max(2, h - 2 * padY);
+    const midY = h / 2;
+    const splitX = padX + prog * innerW;
+
+    const srcBars = (Array.isArray(bars) && bars.length > 0) ? bars : demoWaveform(96);
+    const effMode = normalizeWaveformMode(mode) || "both";
+    const effStyle = normalizeWaveformStyle(style) || "capsule";
+    const level = clampNumber(liveLevel, 0, 1, 0);
+    const phase = Number.isFinite(livePhase) ? livePhase : 0;
+    const isLiveOnly = effMode === "live";
+
+    const playedGrad = ctx.createLinearGradient(0, padY, 0, h - padY);
+    playedGrad.addColorStop(0, secondary);
+    playedGrad.addColorStop(0.5, accent);
+    playedGrad.addColorStop(1, secondary);
+
+    // Distinct density per style so every visual signature is immediately recognizable
+    const densityMap = {
+        capsule: 9.0,
+        soundwave: 4.2,
+        aurora: 4.0,
+        spectrum: 10.5,
+        bars: 3.0,
+        mirror: 3.5,
+        line: 3.2
+    };
+    const pxPerBar = densityMap[effStyle] || 4.5;
+    const maxCount = effStyle === "spectrum" ? 36 : effStyle === "capsule" ? 42 : srcBars.length;
+    const targetBars = Math.max(16, Math.min(maxCount, Math.floor(innerW / pxPerBar)));
+    const sampled = buildSampledAmplitudes(srcBars, targetBars, effMode, prog, playing, level, phase);
+
+    ctx.save();
+
+    if (effStyle === "capsule") {
+        // 1. Wide spaced neon pills with soft vertical glow + bright center core
+        const step = innerW / sampled.length;
+        const bw = Math.max(3.2, Math.min(7.5, step * 0.56));
+        for (let i = 0; i < sampled.length; i++) {
+            const bx = padX + i * step + (step - bw) / 2;
+            const center = bx + bw / 2;
+            const bh = Math.max(bw + 2, sampled[i] * innerH * 0.92);
+            const by = midY - bh / 2;
+            const isPlayed = isLiveOnly ? true : (center <= splitX);
+            const isHead = !isLiveOnly && Math.abs(center - splitX) <= step * 0.9;
+            if ((isPlayed || isHead) && playing) {
+                ctx.fillStyle = isHead ? secondary : accent;
+                ctx.globalAlpha = isHead ? 0.28 : 0.14;
+                drawRoundBar(ctx, bx - 1.5, by - 1.5, bw + 3, bh + 3, (bw + 3) / 2);
+            }
+            ctx.fillStyle = isHead && playing ? ink : isPlayed ? playedGrad : muted;
+            ctx.globalAlpha = isHead && playing ? 1.0 : isPlayed ? 0.94 : 0.26;
+            drawRoundBar(ctx, bx, by, bw, bh, bw / 2);
+        }
+    } else if (effStyle === "soundwave") {
+        // 2. Asymmetric SoundCloud / DJ Pro: tall upper skyline (72%) + subtle lower reflection (24%)
+        const horizonY = padY + innerH * 0.72;
+        const upperH = innerH * 0.70;
+        const lowerH = innerH * 0.23;
+        const step = innerW / sampled.length;
+        const bw = Math.max(1.8, Math.min(3.6, step * 0.70));
+        const topGrad = ctx.createLinearGradient(0, padY, 0, horizonY);
+        topGrad.addColorStop(0, secondary);
+        topGrad.addColorStop(0.55, accent);
+        topGrad.addColorStop(1, accent);
+
+        for (let i = 0; i < sampled.length; i++) {
+            const bx = padX + i * step + (step - bw) / 2;
+            const center = bx + bw / 2;
+            const isPlayed = isLiveOnly ? (center <= splitX || playing) : (center <= splitX);
+            const isHead = !isLiveOnly && Math.abs(center - splitX) <= step * 1.1;
+            const uh = Math.max(2, sampled[i] * upperH);
+            const lh = Math.max(1.5, sampled[i] * lowerH);
+
+            ctx.fillStyle = isHead && playing ? ink : isPlayed ? topGrad : muted;
+            ctx.globalAlpha = isHead && playing ? 1.0 : isPlayed ? 0.95 : 0.34;
+            ctx.fillRect(bx, horizonY - uh - 1, bw, uh);
+
+            ctx.fillStyle = isPlayed ? accent : muted;
+            ctx.globalAlpha = isPlayed ? 0.28 : 0.12;
+            ctx.fillRect(bx, horizonY + 2, bw, lh);
+        }
+        ctx.beginPath();
+        ctx.moveTo(padX, horizonY + 0.5);
+        ctx.lineTo(w - padX, horizonY + 0.5);
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    } else if (effStyle === "aurora") {
+        // 3. Dual layered smooth Bezier aurora ribbons (zero bars)
+        const step = innerW / Math.max(1, sampled.length - 1);
+        const drawAuroraPart = (clipLeft, clipRight, isPlayed) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(clipLeft, 0, Math.max(0, clipRight - clipLeft), h);
+            ctx.clip();
+
+            const upper = sampled.map((v, i) => [padX + i * step, midY - v * innerH * 0.44]);
+            const lower = sampled.map((v, i) => [padX + i * step, midY + v * innerH * 0.40]);
+            const wave2 = sampled.map((v, i) => {
+                const u = i / Math.max(1, sampled.length - 1);
+                return [padX + i * step, midY + Math.sin(u * 11 + phase * 0.7) * v * innerH * 0.36];
+            });
+
+            ctx.beginPath();
+            ctx.moveTo(upper[0][0], upper[0][1]);
+            for (let i = 1; i < upper.length; i++) {
+                const mx = (upper[i - 1][0] + upper[i][0]) / 2;
+                const my = (upper[i - 1][1] + upper[i][1]) / 2;
+                if (typeof ctx.quadraticCurveTo === "function") ctx.quadraticCurveTo(upper[i - 1][0], upper[i - 1][1], mx, my);
+                else ctx.lineTo(upper[i][0], upper[i][1]);
+            }
+            ctx.lineTo(upper[upper.length - 1][0], upper[upper.length - 1][1]);
+            for (let i = lower.length - 1; i >= 1; i--) {
+                const mx = (lower[i][0] + lower[i - 1][0]) / 2;
+                const my = (lower[i][1] + lower[i - 1][1]) / 2;
+                if (typeof ctx.quadraticCurveTo === "function") ctx.quadraticCurveTo(lower[i][0], lower[i][1], mx, my);
+                else ctx.lineTo(lower[i - 1][0], lower[i - 1][1]);
+            }
+            ctx.closePath();
+            const fillG = ctx.createLinearGradient(0, padY, 0, h - padY);
+            fillG.addColorStop(0, isPlayed ? secondary : muted);
+            fillG.addColorStop(0.5, isPlayed ? accent : muted);
+            fillG.addColorStop(1, isPlayed ? secondary : muted);
+            ctx.fillStyle = fillG;
+            ctx.globalAlpha = isPlayed ? 0.34 : 0.12;
+            ctx.fill();
+
+            const trace = (pts, lw, alpha, col) => {
+                ctx.beginPath();
+                ctx.moveTo(pts[0][0], pts[0][1]);
+                for (let i = 1; i < pts.length; i++) {
+                    const mx = (pts[i - 1][0] + pts[i][0]) / 2;
+                    const my = (pts[i - 1][1] + pts[i][1]) / 2;
+                    if (typeof ctx.quadraticCurveTo === "function") ctx.quadraticCurveTo(pts[i - 1][0], pts[i - 1][1], mx, my);
+                    else ctx.lineTo(pts[i][0], pts[i][1]);
+                }
+                ctx.strokeStyle = col;
+                ctx.globalAlpha = alpha;
+                ctx.lineWidth = lw;
+                ctx.lineCap = "round";
+                ctx.stroke();
+            };
+            if (isPlayed) {
+                trace(upper, 5.0, 0.16, accent);
+                trace(upper, 1.9, 0.96, accent);
+                trace(lower, 1.4, 0.68, secondary);
+                trace(wave2, 1.5, 0.78, secondary);
+            } else {
+                trace(upper, 1.2, 0.36, muted);
+                trace(lower, 1.0, 0.24, muted);
+            }
+            ctx.restore();
+        };
+        if (isLiveOnly) {
+            drawAuroraPart(padX, w - padX, true);
+        } else {
+            drawAuroraPart(padX, splitX, true);
+            drawAuroraPart(splitX, w - padX, false);
+        }
+    } else if (effStyle === "spectrum") {
+        // 4. Bottom-aligned Hi-Fi LED analyzer blocks with peak caps & 3-band coloring
+        const step = innerW / sampled.length;
+        const bw = Math.max(4, step * 0.72);
+        const segs = Math.max(6, Math.min(10, Math.floor(innerH / 5)));
+        const segH = innerH / segs;
+        for (let i = 0; i < sampled.length; i++) {
+            const bx = padX + i * step + (step - bw) / 2;
+            const center = bx + bw / 2;
+            const isPlayed = isLiveOnly ? true : (center <= splitX);
+            const lit = Math.max(1, Math.round(sampled[i] * segs));
+            for (let s = 0; s < segs; s++) {
+                const sy = padY + innerH - (s + 1) * segH + 1.2;
+                const sh = Math.max(2, segH - 2.4);
+                const on = s < lit;
+                ctx.fillStyle = !on ? muted : (s >= segs - 1 ? "#ff8a65" : s >= segs - 3 ? secondary : accent);
+                ctx.globalAlpha = !on ? 0.08 : isPlayed ? 0.95 : 0.28;
+                ctx.fillRect(bx, sy, bw, sh);
+            }
+            // Bright floating peak cap above the top lit LED
+            const capY = Math.max(padY, padY + innerH - Math.min(segs, lit + 0.35) * segH);
+            ctx.fillStyle = isPlayed ? ink : muted;
+            ctx.globalAlpha = isPlayed ? 0.85 : 0.25;
+            ctx.fillRect(bx, capY, bw, 1.6);
+        }
+    } else if (effStyle === "mirror") {
+        // 5. Continuous mountain/lake filled polygon silhouette (no discrete bars)
+        const step = innerW / Math.max(1, sampled.length - 1);
+        const drawMirrorHalf = (clipLeft, clipRight, isPlayed) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(clipLeft, 0, Math.max(0, clipRight - clipLeft), h);
+            ctx.clip();
+
+            // Upper mountain fill
+            ctx.beginPath();
+            ctx.moveTo(padX, midY);
+            for (let i = 0; i < sampled.length; i++) {
+                ctx.lineTo(padX + i * step, midY - sampled[i] * innerH * 0.46);
+            }
+            ctx.lineTo(w - padX, midY);
+            ctx.closePath();
+            const gTop = ctx.createLinearGradient(0, padY, 0, midY);
+            gTop.addColorStop(0, isPlayed ? accent : muted);
+            gTop.addColorStop(1, isPlayed ? secondary : muted);
+            ctx.fillStyle = gTop;
+            ctx.globalAlpha = isPlayed ? 0.65 : 0.20;
+            ctx.fill();
+
+            // Lower mirror reflection fill
+            ctx.beginPath();
+            ctx.moveTo(padX, midY);
+            for (let i = 0; i < sampled.length; i++) {
+                ctx.lineTo(padX + i * step, midY + sampled[i] * innerH * 0.44);
+            }
+            ctx.lineTo(w - padX, midY);
+            ctx.closePath();
+            ctx.fillStyle = isPlayed ? secondary : muted;
+            ctx.globalAlpha = isPlayed ? 0.30 : 0.11;
+            ctx.fill();
+
+            // Crisp silhouette edges
+            ctx.beginPath();
+            for (let i = 0; i < sampled.length; i++) {
+                const px = padX + i * step;
+                const py = midY - sampled[i] * innerH * 0.46;
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.strokeStyle = isPlayed ? accent : muted;
+            ctx.globalAlpha = isPlayed ? 0.98 : 0.42;
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            ctx.restore();
+        };
+        if (isLiveOnly) {
+            drawMirrorHalf(padX, w - padX, true);
+        } else {
+            drawMirrorHalf(padX, splitX, true);
+            drawMirrorHalf(splitX, w - padX, false);
+        }
+        ctx.beginPath();
+        ctx.moveTo(padX, midY);
+        ctx.lineTo(w - padX, midY);
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = 0.25;
+        ctx.lineWidth = 1;
+        ctx.stroke();
+    } else if (effStyle === "bars") {
+        // 6. Fine crisp classic symmetrical bars
+        const step = innerW / sampled.length;
+        const bw = Math.max(1.2, Math.min(2.2, step * 0.58));
+        for (let i = 0; i < sampled.length; i++) {
+            const bx = padX + i * step + (step - bw) / 2;
+            const center = bx + bw / 2;
+            const bh = Math.max(2, sampled[i] * innerH * 0.92);
+            const isPlayed = isLiveOnly ? true : (center <= splitX);
+            ctx.fillStyle = isPlayed ? accent : muted;
+            ctx.globalAlpha = isPlayed ? 0.90 : 0.32;
+            ctx.fillRect(bx, midY - bh / 2, bw, bh);
+        }
+    } else {
+        // 7. "line": Oscilloscope trace with subtle measurement grid + glowing filament
+        ctx.strokeStyle = muted;
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = 1;
+        for (let gy of [midY - innerH * 0.28, midY, midY + innerH * 0.28]) {
+            ctx.beginPath(); ctx.moveTo(padX, gy); ctx.lineTo(w - padX, gy); ctx.stroke();
+        }
+        const step = innerW / Math.max(1, sampled.length - 1);
+        const drawOsc = (clipLeft, clipRight, isPlayed) => {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(clipLeft, 0, Math.max(0, clipRight - clipLeft), h);
+            ctx.clip();
+            const pts = sampled.map((v, i) => {
+                const u = i / Math.max(1, sampled.length - 1);
+                const osc = Math.sin(u * 42 + (isLiveOnly ? phase * 1.4 : 0));
+                return [padX + i * step, midY + osc * v * innerH * 0.45];
+            });
+            const strokePts = (lw, alpha, col) => {
+                ctx.beginPath();
+                for (let i = 0; i < pts.length; i++) {
+                    if (i === 0) ctx.moveTo(pts[i][0], pts[i][1]);
+                    else ctx.lineTo(pts[i][0], pts[i][1]);
+                }
+                ctx.strokeStyle = col;
+                ctx.globalAlpha = alpha;
+                ctx.lineWidth = lw;
+                ctx.lineJoin = "round";
+                ctx.stroke();
+            };
+            if (isPlayed) {
+                strokePts(4.5, 0.16, secondary);
+                strokePts(1.8, 0.96, accent);
+            } else {
+                strokePts(1.3, 0.38, muted);
+            }
+            ctx.restore();
+        };
+        if (isLiveOnly) {
+            drawOsc(padX, w - padX, true);
+        } else {
+            drawOsc(padX, splitX, true);
+            drawOsc(splitX, w - padX, false);
+        }
+    }
+
+    // Live accent pulse halo near playhead when mode === "both" and playing
+    if (effMode === "both" && playing && level > 0.02) {
+        const glowW = Math.max(10, innerW * 0.055);
+        const grad = ctx.createLinearGradient(splitX - glowW, 0, splitX + glowW, 0);
+        grad.addColorStop(0, "transparent");
+        grad.addColorStop(0.5, secondary);
+        grad.addColorStop(1, "transparent");
+        ctx.fillStyle = grad;
+        ctx.globalAlpha = Math.min(0.28, 0.08 + level * 0.22);
+        ctx.fillRect(splitX - glowW, padY, glowW * 2, innerH);
+    }
+
+    drawPlayhead(ctx, splitX, padY, h, ink, accent, playing);
+
+    ctx.restore();
+}

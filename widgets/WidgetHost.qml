@@ -24,6 +24,11 @@ Item {
     property string obsFilterPrefs: "{}"
     property string obsMacroPrefs: "{}"
     property string groupFramePrefs: "{}"
+    property string musicPlayerPrefs: "{}"
+    property int musicLibraryRevision: 0
+    signal musicPlaylistRequested(string playlistId)
+    signal musicSettingRequested(string key, var value)
+    signal musicLibraryChanged()
     property string titleVAlign: ""
     property bool showTitle: true
     signal favoritePrefsRequested(string value)
@@ -41,6 +46,7 @@ Item {
     property bool twitchToolbarEnabled: true
     property var twitchToolbarPreview: null
     readonly property var twitchView: kind === "favorites" && loader.item ? loader.item.twitchView : null
+    readonly property var playlistDrawer: kind === "music_player" && loader.item ? loader.item.playlistDrawer : null
     property var navigation: null
     property bool coqueStyle: false
     property bool frameless: false
@@ -128,7 +134,7 @@ Item {
         id: loader;
         active: host.nativeKind; anchors.fill:parent
         anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
-        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="obs_source_show"||host.kind==="obs_source_hide"||host.kind==="obs_source"?obsSourceComp:host.kind==="obs_filter_show"||host.kind==="obs_filter_hide"||host.kind==="obs_filter_toggle"?obsFilterComp:host.kind==="obs_macro"?obsMacroComp:host.kind==="group_frame"?groupFrameComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
+        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="obs_source_show"||host.kind==="obs_source_hide"||host.kind==="obs_source"?obsSourceComp:host.kind==="obs_filter_show"||host.kind==="obs_filter_hide"||host.kind==="obs_filter_toggle"?obsFilterComp:host.kind==="obs_macro"?obsMacroComp:host.kind==="group_frame"?groupFrameComp:host.kind==="music_player"?musicPlayerComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
     }
     Component { id:mediaComp
         MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
@@ -187,6 +193,17 @@ Item {
     }
     Component { id:groupFrameComp
         GroupFrameWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.groupFramePrefs; titleVAlign:host.titleVAlign; valueSize:host.valueSize; preview:false }
+    }
+    Component { id:musicPlayerComp
+        MusicPlayerWidget {
+            frameless:host.frameless; theme:host.theme; audioRouting:host.service.audioRouting; widgetId:host.widgetId
+            label:host.label; folderPath:host.path
+            preferencesJson:host.musicPlayerPrefs; libraryRevision:host.musicLibraryRevision
+            activePage:host.activePage; navigation:host.navigation; preview:false
+            onActivePlaylistSelected: plId => host.musicPlaylistRequested(plId)
+            onSettingRequested: (key, val) => host.musicSettingRequested(key, val)
+            onLibraryChanged: host.musicLibraryChanged()
+        }
     }
     Component { id:imageComp
         Rectangle {

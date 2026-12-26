@@ -11,6 +11,7 @@ import "widgets/ObsSource.js" as ObsSource
 import "widgets/ObsFilter.js" as ObsFilter
 import "widgets/ObsMacro.js" as ObsMacro
 import "widgets/GroupFrame.js" as GroupFrame
+import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
 import "core/Swipe.js" as SwipeLogic
 import "core/Overview.js" as OverviewLogic
@@ -590,6 +591,13 @@ ShellRoot {
                                 return area.available && p.x >= 0 && p.x < area.width &&
                                        p.y >= 0 && p.y < (area.opened ? area.height : area.edgeHeight)
                             }
+                            function ownsPlaylistEdge(point) {
+                                const area = widgetHost.playlistDrawer
+                                if (!visible || !enabled || !area) return false
+                                const p = area.mapFromItem(canvas, point.x, point.y)
+                                return area.available && p.x >= 0 && p.x < area.width &&
+                                       p.y >= 0 && p.y < (area.opened ? area.height : area.edgeHeight)
+                            }
                             readonly property var dockedToolbarRect: {
                                 const view = widgetHost.twitchView
                                 if (!visible || !enabled || !view || !view.toolbarShown || !view.toolbarPinned) return null
@@ -609,6 +617,11 @@ ShellRoot {
                                 obsFilterPrefs:{ dashboard.revision; return ObsFilter.isFilterKind(widget.kind) ? ObsFilter.effective(dashboard,widget.wid,widget.kind) : "{}" }
                                 obsMacroPrefs:{ dashboard.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(dashboard,widget.wid) : "{}" }
                                 groupFramePrefs:{ dashboard.revision; return widget.kind==="group_frame" ? GroupFrame.effective(dashboard,widget.wid) : "{}" }
+                                musicPlayerPrefs:{ dashboard.revision; return widget.kind==="music_player" ? MusicPlayer.effective(dashboard,widget.wid) : "{}" }
+                                musicLibraryRevision: dashboard.musicLibraryRevision
+                                onMusicPlaylistRequested: plId => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, "activePlaylist", plId)
+                                onMusicSettingRequested: (key, val) => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, key, val)
+                                onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()
                                 titleVAlign:widget.titleVAlign
                                 showTitle:!widget.monitorHideTitle
                                 onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
@@ -641,6 +654,7 @@ ShellRoot {
                                 for (let i=0; i<widgetRepeater.count; i++) {
                                     const item = widgetRepeater.itemAt(i)
                                     if (item && item.ownsFavoriteEdge(point)) return false
+                                    if (item && item.ownsPlaylistEdge(point)) return false
                                 }
                                 return DrawerLogic.topGestureAllows(point, canvas.width, canvas.topGestureStripHeight, canvas.topDockRects)
                             }

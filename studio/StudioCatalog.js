@@ -94,6 +94,7 @@ function styleLabel(spec) {
     if (spec.group === "OBS") return "Action OBS";
     if (spec.kind === "audio") return "Mixeur";
     if (spec.kind === "audio_waveform") return "Visualiseur";
+    if (spec.kind === "music_player") return "Lecteur audio";
     if (spec.kind === "twitch_favorites") return "Liste favoris";
     if (spec.kind === "stream_status") return "Statut live";
     if (spec.kind === "chat") return "Chat live";

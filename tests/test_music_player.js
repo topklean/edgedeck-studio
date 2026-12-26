@@ -1,0 +1,255 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.join(__dirname, '..');
+const L = require('./helpers/layout')();
+
+function loadModule(relPath) {
+    const src = fs.readFileSync(path.join(root, relPath), 'utf8').replace(/^\.pragma library\s*/m, '');
+    const ctx = vm.createContext({ Math, Number, String, Array, Object, JSON, RegExp });
+    vm.runInContext(src, ctx);
+    return ctx;
+}
+
+const M = loadModule('widgets/MusicPlayer.js');
+const R = loadModule('modules/audio/AudioRouting.js');
+const SC = loadModule('studio/StudioCatalog.js');
+
+let checks = 0;
+const norm = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+function eq(a, b, msg) { assert.deepEqual(norm(a), norm(b), msg); checks++; }
+function ok(v, msg) { assert.ok(v, msg); checks++; }
+
+// 1. Catalogue, overlay & audio routing integration
+const spec = L.spec('music_player');
+ok(spec, 'music_player exists in LayoutCatalog');
+eq(spec.group, 'Multimédia');
+eq(spec.name, 'Lecteur de musique');
+eq(L.integratedAudio('music_player'), true, 'music_player supports integrated audio routing');
+eq(L.overlayEligible('music_player'), false, 'music_player excluded from overlay drawer');
+eq(SC.styleLabel(spec), 'Lecteur audio');
+
+// Routing instances recognize music_player
+const fakeModel = {
+    rows: [
+        { wid: 'w1', pid: 'p1', kind: 'music_player', label: 'Ma Musique', audioDeviceId: 'text:alsa_out' },
+        { wid: 'w2', pid: 'p1', kind: 'clock', label: 'Horloge', audioDeviceId: 'text:ignored' }
+    ],
+    get count() { return this.rows.length; },
+    get(i) { return this.rows[i]; }
+};
+const instances = R.playerInstances(fakeModel);
+eq(instances.length, 1);
+eq(instances[0].role, 'music');
+eq(instances[0].wid, 'w1');
+eq(R.resolveTarget(instances, 'music'), { ok: true, wid: 'w1', role: 'music' });
+eq(R.resolveTarget([], 'music'), { ok: false, error: 'no-instance' });
+eq(R.requestsFromModel(fakeModel)['widget:w1'], 'text:alsa_out');
+
+// Schema-1 validation preserves audioDeviceId on music_player
+const cfg = L.defaultConfig();
+cfg.widgets.push(Object.assign({ wid: 'mp1', pid: 'page-1', kind: 'music_player', path: '/home/user/Music', audioDeviceId: 'text:sink-1' }, L.findFree('music_player', [])));
+const validated = L.validate(cfg);
+eq(validated.widgets[0].kind, 'music_player');
+eq(validated.widgets[0].audioDeviceId, 'text:sink-1');
+eq(validated.widgets[0].path, '/home/user/Music');
+
+// 2. M04 contract & preferences normalization
+const defaults = JSON.parse(M.preferences('{}'));
+eq(defaults.continueOffPage, true);
+eq(defaults.showPlaylist, true);
+eq(defaults.showFormatBadge, true);
+eq(defaults.waveformMode, 'both');
+eq(defaults.waveformStyle, 'capsule');
+eq(defaults.repeatMode, 'all');
+eq(defaults.shuffle, false);
+eq(defaults.volume, 75);
+eq(defaults.splitRatio, 0.56);
+eq(defaults.activePlaylist, '');
+
+const custom = JSON.parse(M.preferences(JSON.stringify({
+    continueOffPage: false,
+    waveformMode: 'track',
+    waveformStyle: 'aurora',
+    repeatMode: 'one',
+    shuffle: true,
+    volume: 140,
+    splitRatio: 0.68,
+    activePlaylist: 'managed:Chill.m3u8'
+})));
+eq(custom.continueOffPage, false);
+eq(custom.waveformMode, 'track');
+eq(custom.waveformStyle, 'aurora');
+eq(custom.repeatMode, 'one');
+eq(custom.shuffle, true);
+eq(custom.volume, 100);
+eq(custom.splitRatio, 0.68);
+eq(custom.activePlaylist, 'managed:Chill.m3u8');
+
+// Invalid M04 values rejected cleanly
+eq(M.contract.kind, 'music_player');
+eq(M.contract.rules.waveformMode('invalid'), undefined);
+eq(M.contract.rules.waveformStyle('sparkle'), undefined);
+eq(M.contract.rules.repeatMode('forever'), undefined);
+eq(M.contract.rules.volume(NaN), undefined);
+eq(M.contract.rules.splitRatio(NaN), undefined);
+eq(M.contract.rules.splitRatio(0.95), 0.78);
+eq(M.contract.rules.splitRatio(0.10), 0.28);
+eq(M.contract.rules.activePlaylist('bad\x00name'), undefined);
+eq(M.contract.rules.volume(42.6), 43);
+eq(M.cycleWaveformStyle('capsule'), 'soundwave');
+eq(M.cycleWaveformStyle('line'), 'capsule');
+
+// M04 roundtrip via Layout.pluginSetting / changePluginSetting
+const preserved0 = L.readDashboard(JSON.stringify(validated)).preserved;
+const preserved1 = L.changePluginSetting(preserved0, 'mp1', 'music_player', M.contract, 'waveformStyle', 'line');
+eq(L.pluginSetting(preserved1, 'mp1', 'music_player', M.contract, 'waveformStyle'), 'line');
+
+// 3. Playback helpers: formatTime, filterTracks, shuffle, next/previous, seek
+eq(M.formatTime(0), '0:00');
+eq(M.formatTime(65000), '1:05');
+eq(M.formatTime(3661000), '1:01:01');
+eq(M.formatTime(-5), '0:00');
+
+const sampleTracks = M.demoTracks();
+eq(M.filterTracks(sampleTracks, '').length, 4);
+eq(M.filterTracks(sampleTracks, 'flac').length, 1);
+eq(M.filterTracks(sampleTracks, 'WAV studio').length, 1);
+eq(M.filterTracks(sampleTracks, 'zzz-none').length, 0);
+
+eq(M.cycleRepeat('none'), 'all');
+eq(M.cycleRepeat('all'), 'one');
+eq(M.cycleRepeat('one'), 'none');
+
+const order = M.buildShuffleOrder(5, 2, () => 0.4);
+eq(order.length, 5);
+eq(order[0], 2);
+eq(new Set(order).size, 5);
+
+// Next track logic
+eq(M.nextTrackIndex(0, 4, 'none', false, [], true), 1);
+eq(M.nextTrackIndex(3, 4, 'none', false, [], true), -1);
+eq(M.nextTrackIndex(3, 4, 'all', false, [], true), 0);
+eq(M.nextTrackIndex(2, 4, 'one', false, [], true), 2);
+eq(M.nextTrackIndex(2, 4, 'one', false, [], false), 3);
+eq(M.nextTrackIndex(2, 5, 'all', true, [2, 4, 0, 3, 1], true), 4);
+
+// Previous track logic (standard >3s restarts current track)
+eq(M.previousTrackAction(2, 4500, 4, 'all', false, []), { index: 2, restart: true });
+eq(M.previousTrackAction(2, 1200, 4, 'all', false, []), { index: 1, restart: false });
+eq(M.previousTrackAction(0, 500, 4, 'all', false, []), { index: 3, restart: false });
+eq(M.previousTrackAction(0, 500, 4, 'none', false, []), { index: 0, restart: true });
+
+// Seek computation
+eq(M.computeSeekPosition(50, 200, 120000), 30000);
+eq(M.computeSeekPosition(-10, 200, 120000), 0);
+eq(M.computeSeekPosition(999, 200, 120000), 120000);
+
+// Drag-and-drop reorderTracks keeps playing track index synchronized
+const r1 = M.reorderTracks(['a', 'b', 'c', 'd'], 3, 1, 3);
+eq(r1, { tracks: ['a', 'd', 'b', 'c'], currentIndex: 1, changed: true });
+const r2 = M.reorderTracks(['a', 'b', 'c', 'd'], 0, 2, 1);
+eq(r2, { tracks: ['b', 'c', 'a', 'd'], currentIndex: 0, changed: true });
+const r3 = M.reorderTracks(['a', 'b', 'c', 'd'], 2, 0, 1);
+eq(r3, { tracks: ['c', 'a', 'b', 'd'], currentIndex: 2, changed: true });
+eq(M.reorderTracks(['a', 'b'], 1, 1, 0).changed, false);
+eq(M.dropIndexForY(-10, 35, 5), 0);
+eq(M.dropIndexForY(75, 35, 5), 2);
+eq(M.dropIndexForY(999, 35, 5), 4);
+
+// Extensions helpers
+ok(M.isAudioExtension('song.flac'));
+ok(M.isAudioExtension('SONG.MP3'));
+ok(M.isAudioExtension('track.opus'));
+ok(M.isLosslessExtension('master.wav'));
+ok(M.isLosslessExtension('album.alac'));
+ok(!M.isLosslessExtension('clip.mp3'));
+ok(M.isPlaylistExtension('mix.m3u8'));
+ok(M.isPlaylistExtension('old.pls'));
+ok(M.isPlaylistExtension('share.xspf'));
+ok(!M.isPlaylistExtension('song.mp3'));
+
+// 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
+function mockCanvasContext() {
+    const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
+    const track = k => () => { counts[k] = (counts[k] || 0) + 1; counts.ops++; };
+    const noop = () => { counts.ops++; };
+    return {
+        counts,
+        get ops() { return counts.ops; },
+        clearRect: noop, save: noop, restore: noop, beginPath: noop, closePath: noop,
+        moveTo: noop, lineTo: noop, quadraticCurveTo: track('quadraticCurveTo'), arc: noop,
+        rect: noop, clip: noop, stroke: track('stroke'), fill: track('fill'), fillRect: track('fillRect'),
+        createLinearGradient: () => ({ addColorStop: noop })
+    };
+}
+const demoBars = M.demoWaveform(96);
+eq(demoBars.length, 96);
+for (const mode of ['track', 'live', 'both']) {
+    const signatures = new Map();
+    for (const style of ['capsule', 'soundwave', 'aurora', 'spectrum', 'bars', 'mirror', 'line']) {
+        const ctx = mockCanvasContext();
+        M.drawWaveform(ctx, 320, 64, demoBars, 0.42, style, mode, L.themes[0], true, 0.65, 1.5);
+        ok(ctx.ops > 10, `drawWaveform renders for ${mode}/${style}`);
+        signatures.set(style, JSON.stringify(ctx.counts));
+    }
+    ok(signatures.get('capsule') !== signatures.get('bars'), `${mode}: capsule distinct from bars`);
+    ok(signatures.get('soundwave') !== signatures.get('bars'), `${mode}: soundwave distinct from bars`);
+    ok(signatures.get('spectrum') !== signatures.get('bars'), `${mode}: spectrum distinct from bars`);
+    ok(signatures.get('mirror') !== signatures.get('bars'), `${mode}: mirror distinct from bars`);
+    ok(signatures.get('aurora') !== signatures.get('line'), `${mode}: aurora distinct from line`);
+}
+eq(M.styleShortLabel('spectrum'), 'Spectre LED');
+
+// Live envelope follows volume (0 volume -> 0 energy)
+eq(M.liveEnvelopeAt(demoBars, 0.5, 0, true, 1.0), 0);
+ok(M.liveEnvelopeAt(demoBars, 0.5, 1.0, true, 1.0) > M.liveEnvelopeAt(demoBars, 0.5, 0.3, true, 1.0));
+eq(M.liveEnvelopeAt(demoBars, 0.5, 1.0, false, 1.0), 0);
+
+// 5. Static wiring & Qt 6.12 int pixelSize guard
+const widgetQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerWidget.qml'), 'utf8');
+const engineQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerEngine.qml'), 'utf8');
+const propsQml = fs.readFileSync(path.join(root, 'studio/StudioMusicPlayerProperties.qml'), 'utf8');
+const hostQml = fs.readFileSync(path.join(root, 'widgets/WidgetHost.qml'), 'utf8');
+const shellQml = fs.readFileSync(path.join(root, 'shell.qml'), 'utf8');
+const catalogQml = fs.readFileSync(path.join(root, 'studio/StudioCanvasCatalog.qml'), 'utf8');
+const wpQml = fs.readFileSync(path.join(root, 'studio/StudioWidgetProperties.qml'), 'utf8');
+
+ok(!widgetQml.includes('import QtMultimedia'), 'MusicPlayerWidget isolates QtMultimedia into MusicPlayerEngine');
+ok(widgetQml.includes('active: !root.preview && !!root.audioRouting'), 'Playback engine stays inactive in Studio preview');
+ok(widgetQml.includes('setSource(Qt.resolvedUrl("MusicPlayerEngine.qml")'), 'Loader passes initial properties via setSource');
+ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
+ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
+ok(engineQml.includes('function reopenOnRouteChange(') && engineQml.includes('Component.onDestruction:'), 'MusicPlayerEngine cleanly closes old stream on route switch and destruction');
+ok(widgetQml.includes('if (status === Loader.Ready && item) return'), 'engineLoader prevents duplicate MusicPlayerEngine instantiation');
+ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
+ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
+ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
+ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'), 'Twitch-style adjustable column separator present');
+ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
+ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPicker'), 'Built-in Deck track picker present without requiring external OS dialog');
+ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
+ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
+ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 36'), 'Flush square playlist column and +10% scaled playlist items');
+ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
+ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
+const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
+ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
+ok(shellQml.includes('musicLibraryRevision: dashboard.musicLibraryRevision') && shellQml.includes('onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()'), 'shell.qml syncs Deck music library changes with shared store');
+ok(propsQml.includes('onMusicLibraryRevisionChanged') && propsQml.includes('notifyDeckLibraryChanged'), 'StudioMusicPlayerProperties syncs playlists in real time with Deck');
+ok(hostQml.includes('playlistDrawer') && shellQml.includes('ownsPlaylistEdge'), 'shell.qml and WidgetHost arbitrate top-edge swipe for music playlist drawer');
+ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
+ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
+ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');
+ok(catalogQml.includes('musicPlayerPreview') && catalogQml.includes('preview:true'), 'StudioCanvasCatalog mounts passive musicPlayerPreview');
+ok(wpQml.includes('StudioMusicPlayerProperties') && wpQml.includes('"music_player"'), 'StudioWidgetProperties exposes inspector & audio route');
+
+for (const [name, content] of [['MusicPlayerWidget.qml', widgetQml], ['MusicPlayerEngine.qml', engineQml], ['StudioMusicPlayerProperties.qml', propsQml]]) {
+    const decimalFont = content.match(/font\.pixelSize\s*:\s*\d+\.\d+/g);
+    eq(decimalFont, null, `${name} must use integer font.pixelSize`);
+}
+
+console.log(`music player ok (${checks} assertions)`);

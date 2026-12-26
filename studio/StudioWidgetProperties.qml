@@ -73,7 +73,7 @@ StudioSection {
     readonly property bool allSelectedObs: multiSelected && selectedRows.length > 1 && selectedRows.every(w => w.kind === "obs_scene" || ObsSource.isSourceKind(w.kind) || ObsFilter.isFilterKind(w.kind) || w.kind === "obs_macro")
     readonly property bool allSelectedMonitor: multiSelected && selectedRows.length > 1 && selectedRows.every(w => win.store.isMonitor(w.kind) || win.store.isSummary(w.kind))
     readonly property var fontEditableIds: {
-        const excluded = ["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","chat","image"]
+        const excluded = ["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"]
         return selectedRows.filter(w => excluded.indexOf(w.kind) < 0).map(w => w.wid)
     }
     function obsContractFor(kind) {
@@ -670,7 +670,7 @@ StudioSection {
                     StudioGeoField { win: propertiesPanel.win; caption:"Hauteur"; roleName:"gh"; low:1; high:18 }
                     StudioSmallText { theme: propertiesPanel.editorColors; text:"Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille." }
                     StudioGeoField { win: propertiesPanel.win;
-                        visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","chat","image"].includes(win.selected.kind)
+                        visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"].includes(win.selected.kind)
                         caption:"Police (px logiques)"; roleName:"fontSize"; low:10; high:80
                     }
                 }
@@ -680,13 +680,14 @@ StudioSection {
                 StudioObsFilterProperties { win: propertiesPanel.win; visible: !!win.selected && ObsFilter.isFilterKind(win.selected.kind) }
                 StudioObsMacroProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_macro" }
                 StudioGroupFrameProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "group_frame" }
+                StudioMusicPlayerProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "music_player" }
                 StudioTwitchAccountProperties { win: propertiesPanel.win; visible: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
                 MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
                 StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:"Chemin absolu du fichier / dossier" }
                 StudioPropertyInput { win: propertiesPanel.win; visible:!!win.selected && ["image","video"].includes(win.selected.kind); Layout.fillWidth:true; roleName:"path"; maximumLength:2000; placeholderText:"/home/…" }
                 StudioAudioRoute {
-                    visible: !!win.selected && ["favorites","video"].includes(win.selected.kind)
+                    visible: !!win.selected && ["favorites","video","music_player"].includes(win.selected.kind)
                     routing: propertiesPanel.win.service.audioRouting
                     popupZoom: propertiesPanel.win.uiScale
                     widgetId: visible ? propertiesPanel.win.selected.wid : ""

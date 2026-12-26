@@ -11,7 +11,7 @@ function audioDeviceId(value) {
  if((value.startsWith('hex:')&&value.length>4&&value.length%2===0&&!/[^0-9a-f]/.test(value.slice(4)))||(value.startsWith('text:')&&value.length>5&&value.indexOf('\u0000')<0))return value;
  return undefined;
 }
-function integratedAudio(kind) { return kind==='favorites'||kind==='video'; }
+function integratedAudio(kind) { return kind==='favorites'||kind==='video'||kind==='music_player'; }
 function latencyProfile(value) { return TwitchPreferences.latencyProfile(value); }
 var monitorDefaults = {"monitorSource":"","monitorStyle":"auto","monitorInterval":1000,"monitorHistory":60,"monitorMin":0,"monitorMax":0,"monitorWarn":0,"monitorCritical":0,"monitorColor":"","monitorWarnColor":"","monitorCriticalColor":"","monitorBg":"","monitorBorder":"","monitorRadius":7,"monitorBorderWidth":1,"monitorTransparent":false,"monitorUseGlobalDesign":false,"monitorHideTitle":false,"monitorStats":false,"monitorUnit":"","monitorLegend":true};
 function monitorOption(key,value) {
