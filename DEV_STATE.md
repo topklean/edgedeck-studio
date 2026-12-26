@@ -2,12 +2,25 @@
 
 ## Référence et reprise
 
-- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` base `6d3627a` + fusion `feat/audio-meter-follow-volume`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
+- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` base `ee0f418` + fusion `feat/music-player-widget`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
 - **Régime** : reprise ciblée lot 15 active uniquement pour une extension au périmètre local démontré ; toute modification partagée, incertaine ou hors contrat impose le **régime global**.
 - **Dérogations** : **aucune dérogation active** (toutes les dérogations locales des lots clos ont expiré à leur fusion). Avant tout refactoring QML : gate préalable compatible `0` ou accord explicite limité.
 - **Archives complètes** : [v0.6.10 (pré-compactage)](docs/history/v0.6.10/README.md) · [modularisation 0.6.9](docs/history/modularisation-0.6.9/README.md) · [fiche de reprise active](docs/REPRISE.md) · [roadmap](docs/ROADMAP.md) · [preuves](docs/VALIDATION.txt).
 
-## Dernier lot clos — Jauges de son indexées sur le réglage de volume (2026-12-25)
+## Dernier lot clos — Widget Lecteur de musique local, playlists standard, tiroir et waveforms modernes (2026-12-26)
+
+- **Branche** : `feat/music-player-widget` fusionnée dans `main` (`--no-ff`, base `ee0f418`, candidat applicatif `7d05e52`, `VERSION` `0.6.10` conservée) sur accord explicite du mainteneur.
+- **Périmètre livré** :
+  - **Catalogue, routage et persistance** (`core/{LayoutCatalog,LayoutOptions,Layout}.js`, `core/DashboardStore.qml`, `modules/audio/AudioRouting.js`, `shell.qml`, `widgets/WidgetHost.qml`) : ajout du widget natif `music_player` (« Lecteur de musique », catégorie `Multimédia`, `32×12`, min `14×6`, exclu du tiroir global, routage audio individuel `audioDeviceId` + `StudioAudioRoute`, préférences M04 `MusicPlayer.contract`, bus réactif `musicLibraryRevision` en mémoire pour synchronisation temps réel Deck ↔ Studio, arbitrage `ownsPlaylistEdge` du geste haut→bas).
+  - **Moteur audio, backend playlists & waveforms** (`backend/music_library.py`, `widgets/{MusicPlayer.js,MusicPlayerEngine.qml,MusicPlayerWidget.qml}`) : lecture multi-formats lossy/lossless via `QtMultimedia` isolé dans `MusicPlayerEngine.qml` (MP3, WAV, FLAC, ALAC/M4A, OGG, OPUS, AIFF, WavPack, APE, AAC, WMA, DSD, CAF, MKA ; réouverture propre au changement de sortie audio ; saut automatique des fichiers vides/corrompus), playlists standard (`.m3u`, `.m3u8`, `.pls`, `.xspf` ; création/import/édition/suppression `.m3u8`, sélecteur de pistes intégré au Deck + sélecteur système corrigé), drag & drop des pistes avec ordre sauvegardé par playlist (`.m3u8` + `playlist-orders.json`), jaquettes de répertoire (15 formats d’images courants), 7 styles de waveforms modernes (`capsule`, `soundwave`, `aurora`, `spectrum`, `bars`, `mirror`, `line`) actifs dans les 3 modes (`track`, `live`, `both`) avec scrub tactile/souris + extraction WAV native et FFmpeg avec cache disque, colonne playlist bord à bord sans arrondi (+10 %) avec tiroir de gestion haut→bas calqué sur Twitch, séparateur de colonnes Twitch ajustable (`splitRatio`), contrôles de lecture/volume unifiés et jeu d’icônes vectorielles minimalistes `IconGlyph`.
+  - **Studio & tests** (`studio/{StudioMusicPlayerProperties.qml,StudioCanvasCatalog.qml,StudioCatalog.js,StudioWidgetProperties.qml}`, `tests/{test_music_library.py,test_music_player.js,test_layout.js,test_monitor_options.js,test_plugin_registry.py}`, `scripts/test-module.sh`) : aperçu Studio strictement passif (aucun `MediaPlayer` ni `Process`), inspecteur dédié synchronisé en temps réel avec le Deck.
+- **Validation** (`7d05e52`, Python 3.14.10, Node.js v26.15.1, Quickshell Qt 6.12.1 offscreen, Bash ; `qmllint`/`qmltestrunner` absents) :
+  - Python **PASS (`243/243`)**, dont `test_music_library.py` ; JS périmètre **PASS** (`test_music_player` `161` assertions, `test_layout`, `test_monitor_options`, `test_studio_catalog`, `test_studio_minimal`, `test_favorites_view`, `test_widget_drawer`, `test_media`, `test_design_system`, `test_waveform`, `test_audio_peak_meter`, `./scripts/test-plugin devices --static`, `bash -n`).
+  - Vérification Quickshell offscreen **PASS** (zéro warning sur `MusicPlayerWidget` et `StudioMusicPlayerProperties`, plus test live end-to-end création/suppression `.m3u8`).
+  - Validation réelle sur machine cible (lecture audio multi-formats, jaquettes, waveforms, tiroir playlists, drag & drop, suppression, sync Deck↔Studio, séparation PipeWire Twitch `medias` / Musique `music`) conduite par le mainteneur avant accord de fusion ; aucun gate `0` automatisé déduit.
+- **Retour arrière** : `git revert -m 1 <merge-sha>`, sans migration ni altération de `dashboard.json` (conserver une copie de `dashboard.json` si un widget `music_player` y est placé avant retour à un catalogue antérieur).
+
+## Lot précédent clos — Jauges de son indexées sur le réglage de volume (2026-12-25)
 
 - **Branche** : `feat/audio-meter-follow-volume` fusionnée dans `main` (`--no-ff`, base `6d3627a`, candidat applicatif `e62f4e5`, `VERSION` `0.6.10` conservée) sur accord explicite du mainteneur.
 - **Périmètre livré** :
