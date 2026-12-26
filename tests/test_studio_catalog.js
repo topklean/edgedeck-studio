@@ -166,4 +166,8 @@ for (const pref of ['catalogCollapsed', 'catalogRailCollapsed', 'catalogCompactM
     ok(winQml.includes('property alias ' + pref + ': studioPrefs.' + pref), 'StudioWindow alias: ' + pref);
 }
 
+ok(canvasQml.includes('id: railTip') && canvasQml.includes('border.color: canvasPanel.editorColors.accent') && canvasQml.includes('font.pixelSize: 12'), 'Catalog collapsed rail tooltips use high-visibility styling');
+ok(fs.existsSync(path.join(root, 'studio/icons/actions/page.svg')), 'generic page.svg icon exists');
+ok(pagesListQml.includes('component PageRailButton') && pagesListQml.includes('icons/actions/page.svg') && pagesListQml.includes('border.color: listPanel.editorColors.accent'), 'Collapsed pages rail uses generic page icon and high-visibility tooltips');
+
 console.log(`${count} assertions Studio catalog (Option A rail + Option C vertical split, metadata, search, persistence) PASS`);
