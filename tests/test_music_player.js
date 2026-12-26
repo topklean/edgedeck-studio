@@ -232,6 +232,8 @@ ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltIn
 ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
 ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 36'), 'Flush square playlist column and +10% scaled playlist items');
+ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
+ok(hostQml.includes('playlistDrawer') && shellQml.includes('ownsPlaylistEdge'), 'shell.qml and WidgetHost arbitrate top-edge swipe for music playlist drawer');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
 ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');

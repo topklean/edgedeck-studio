@@ -25,6 +25,7 @@ Design.EdgeSurface {
     signal activePlaylistSelected(string playlistId)
     signal settingRequested(string key, var value)
 
+    readonly property var playlistDrawer: playlistDrawerItem
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
     readonly property color accentCol: theme.accent
     readonly property color secondaryCol: theme.secondary || theme.accent
@@ -372,6 +373,23 @@ Design.EdgeSurface {
                     root.libraryTracks = data.tracks
                 }
             } catch (e) {}
+        }
+    }
+
+    function openBuiltInTrackPickerFor(plId) {
+        if (preview) return
+        if (plId && plId !== currentPlaylistId) {
+            loadPlaylistById(plId, false)
+            activePlaylistSelected(plId)
+        }
+        playlistDrawerItem.opened = false
+        addingTracksMode = true
+        creatingPlaylist = false
+        confirmDeleteId = ""
+        addSearchQuery = ""
+        if (libraryTracks.length === 0 && !folderBrowseProc.running) {
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
+            folderBrowseProc.running = true
         }
     }
 
@@ -1437,198 +1455,70 @@ Design.EdgeSurface {
                     anchors.margins: 7
                     spacing: 6
 
-                    // Playlist header + actions (+10%)
-                    RowLayout {
+                    // Minimalist playlist header: top-down swipe hint pill + active playlist title
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: 3
 
-                        PlayerBtn {
-                            visible: root.showOverlayPlaylist
-                            btnSize: 27
-                            tip: "Retour au lecteur"
-                            onClicked: root.playlistOpen = false
-                            contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "back"; ink: root.theme.text }
-                            }
-                        }
-
-                        Text {
+                        // Subtle pull-down handle bar (matches Twitch top-drawer affordance)
+                        Item {
                             Layout.fillWidth: true
-                            text: root.preview ? "PLAYLISTS · 4" : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + root.tracks.length)
-                            color: root.theme.accent
-                            font.pixelSize: 12
-                            font.bold: true
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                        }
-
-                        PlayerBtn {
-                            btnSize: 27
-                            enabled: !root.preview
-                            activeState: root.creatingPlaylist
-                            tip: "Nouvelle playlist"
-                            onClicked: {
-                                root.creatingPlaylist = !root.creatingPlaylist
-                                root.confirmDeleteId = ""
-                                if (root.creatingPlaylist) newPlaylistInput.forceActiveFocus()
-                            }
-                            contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "plus"; ink: root.creatingPlaylist ? root.theme.accent : root.theme.text }
-                            }
-                        }
-
-                        PlayerBtn {
-                            btnSize: 27
-                            enabled: !root.preview
-                            tip: "Importer une playlist (.m3u / .pls / .xspf)"
-                            onClicked: root.openImportPlaylistPicker()
-                            contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "import"; ink: root.theme.muted }
-                            }
-                        }
-
-                        PlayerBtn {
-                            visible: !root.preview && root.currentPlaylistEditable
-                            btnSize: 27
-                            activeState: root.addingTracksMode
-                            tip: "Ajouter des pistes"
-                            onClicked: root.openBuiltInTrackPicker()
-                            contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "addTracks"; ink: root.theme.accent }
-                            }
-                        }
-
-                        PlayerBtn {
-                            visible: !root.preview && root.currentPlaylistEditable
-                            btnSize: 27
-                            danger: root.confirmDeleteId === root.currentPlaylistId
-                            tip: root.confirmDeleteId === root.currentPlaylistId ? "Cliquer pour confirmer la suppression" : "Supprimer la playlist"
-                            onClicked: {
-                                if (root.confirmDeleteId === root.currentPlaylistId) {
-                                    root.runMutation("delete", ["delete", root.currentPlaylistId])
-                                } else {
-                                    root.confirmDeleteId = root.currentPlaylistId
-                                }
-                            }
-                            contentItem: Item {
-                                IconGlyph {
-                                    anchors.centerIn: parent; width: 16; height: 16
-                                    name: root.confirmDeleteId === root.currentPlaylistId ? "check" : "trash"
-                                    ink: root.confirmDeleteId === root.currentPlaylistId ? "#ef7777" : root.theme.muted
-                                }
-                            }
-                        }
-
-                        PlayerBtn {
-                            btnSize: 27
-                            enabled: !root.preview
-                            tip: "Actualiser la bibliothèque"
-                            onClicked: root.refreshLibrary()
-                            contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "refresh"; ink: root.theme.muted }
-                            }
-                        }
-                    }
-
-                    // Inline new playlist form (.m3u8) (+10%)
-                    RowLayout {
-                        visible: !root.preview && root.creatingPlaylist
-                        Layout.fillWidth: true
-                        spacing: 5
-                        Rectangle {
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 27
-                            radius: 4
-                            color: root.theme.panel
-                            border.width: 1
-                            border.color: newPlaylistInput.activeFocus ? root.theme.accent : root.theme.border
-                            TextInput {
-                                id: newPlaylistInput
-                                anchors.fill: parent
-                                anchors.leftMargin: 7; anchors.rightMargin: 7
-                                verticalAlignment: TextInput.AlignVCenter
-                                color: root.theme.text
-                                font.pixelSize: 12
-                                clip: true
-                                maximumLength: 80
-                                Keys.onReturnPressed: createPlBtn.clicked()
-                                Keys.onEscapePressed: { text = ""; root.creatingPlaylist = false }
-                                Text {
-                                    anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: "Nom playlist (.m3u8)…"
-                                    color: root.theme.muted
-                                    font.pixelSize: 12
-                                    visible: !newPlaylistInput.text
-                                    textFormat: Text.PlainText
-                                }
-                            }
-                        }
-                        PlayerBtn {
-                            id: createPlBtn
-                            btnSize: 27
-                            primary: true
-                            onClicked: {
-                                const name = newPlaylistInput.text.trim()
-                                if (name.length > 0) {
-                                    root.runMutation("create", ["create", name])
-                                    newPlaylistInput.text = ""
-                                    root.creatingPlaylist = false
-                                }
-                            }
-                            contentItem: Text {
+                            Layout.preferredHeight: 8
+                            Rectangle {
                                 anchors.centerIn: parent
-                                text: "OK"
-                                color: root.theme.black || "#070a10"
-                                font.pixelSize: 11
-                                font.bold: true
-                                textFormat: Text.PlainText
+                                width: 32; height: 3; radius: 2
+                                color: playlistDrawerItem.opened ? root.theme.accent : root.theme.muted
+                                opacity: playlistDrawerItem.opened ? 0.9 : 0.42
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                enabled: !root.preview
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
                             }
                         }
-                    }
 
-                    // Horizontal playlists selector strip (+10%)
-                    Flickable {
-                        Layout.fillWidth: true
-                        Layout.preferredHeight: 27
-                        visible: root.preview || root.playlists.length > 1
-                        contentWidth: playlistRow.implicitWidth
-                        contentHeight: 27
-                        clip: true
-                        boundsBehavior: Flickable.StopAtBounds
-                        Row {
-                            id: playlistRow
+                        RowLayout {
+                            Layout.fillWidth: true
                             spacing: 5
-                            Repeater {
-                                model: root.preview ? [{ id: "__folder__", name: "Dossier", format: "DIR", count: 4 }, { id: "managed:Favoris.m3u8", name: "Favoris", format: "M3U8", count: 12 }] : root.playlists
-                                delegate: Rectangle {
-                                    required property var modelData
-                                    readonly property bool active: root.preview ? (modelData.id === "__folder__") : (modelData.id === root.currentPlaylistId)
-                                    height: 25
-                                    width: plChipText.implicitWidth + 16
-                                    radius: 12
-                                    color: active ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22) : root.theme.panel
-                                    border.width: 1
-                                    border.color: active ? root.theme.accent : root.theme.border
-                                    Text {
-                                        id: plChipText
-                                        anchors.centerIn: parent
-                                        text: modelData.name + " (" + modelData.count + ")"
-                                        color: active ? root.theme.accent : root.theme.text
-                                        font.pixelSize: 11
-                                        font.bold: active
-                                        textFormat: Text.PlainText
-                                    }
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        enabled: !root.preview
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.confirmDeleteId = ""
-                                            root.addingTracksMode = false
-                                            root.loadPlaylistById(modelData.id, false)
-                                            root.activePlaylistSelected(modelData.id)
-                                        }
+
+                            PlayerBtn {
+                                visible: root.showOverlayPlaylist
+                                btnSize: 27
+                                tip: "Retour au lecteur"
+                                onClicked: root.playlistOpen = false
+                                contentItem: Item {
+                                    IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "back"; ink: root.theme.text }
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.preview ? "PLAYLISTS · 4" : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + root.tracks.length)
+                                color: root.theme.accent
+                                font.pixelSize: 12
+                                font.bold: true
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                                MouseArea {
+                                    anchors.fill: parent
+                                    enabled: !root.preview
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
+                                }
+                            }
+
+                            PlayerBtn {
+                                btnSize: 27
+                                enabled: !root.preview
+                                activeState: playlistDrawerItem.opened
+                                tip: "Ouvrir le tiroir des playlists (glisser vers le bas)"
+                                onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
+                                contentItem: Item {
+                                    IconGlyph {
+                                        anchors.centerIn: parent; width: 15; height: 15
+                                        name: playlistDrawerItem.opened ? "up" : "down"
+                                        ink: playlistDrawerItem.opened ? root.theme.accent : root.theme.muted
                                     }
                                 }
                             }
@@ -2154,9 +2044,352 @@ Design.EdgeSurface {
                             text: root.addingTracksMode
                                 ? "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio."
                                 : root.currentPlaylistEditable
-                                    ? "Playlist vide. Clique sur l’icône d’ajout en haut pour choisir des musiques."
+                                    ? "Playlist vide. Glisse vers le bas en haut de cette colonne pour ouvrir le tiroir des playlists et ajouter des musiques."
                                     : "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…)."
                             textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+
+            // TOP-DOWN PLAYLIST MANAGEMENT DRAWER (same gesture & feel as TwitchFavoriteDrawer over chat)
+            Item {
+                id: playlistDrawerItem
+                anchors.fill: playlistPane
+                z: 10
+                property bool opened: false
+                readonly property real edgeHeight: Math.min(36, height)
+                property real distance: 0
+                readonly property bool available: !root.preview && root.activePage && playlistPane.visible
+                    && !(root.navigation && root.navigation.inOverview)
+                visible: available
+                enabled: available
+                clip: true
+                onAvailableChanged: if (!available) { opened = false; distance = 0 }
+                Keys.onEscapePressed: event => { event.accepted = opened; opened = false }
+
+                // Close passively when tapping/clicking outside the drawer
+                Item {
+                    parent: playlistDrawerItem.Window.window ? playlistDrawerItem.Window.window.contentItem : null
+                    anchors.fill: parent
+                    z: 10000
+                    visible: playlistDrawerItem.opened && playlistDrawerItem.available
+                    PointHandler {
+                        onActiveChanged: if (active) {
+                            const p = playlistDrawerItem.mapFromItem(parent, point.position.x, point.position.y)
+                            if (p.x < 0 || p.y < 0 || p.x >= playlistDrawerItem.width || p.y >= playlistDrawerItem.height)
+                                playlistDrawerItem.opened = false
+                        }
+                    }
+                }
+
+                // Top-edge downward drag trigger over the track list
+                Item {
+                    width: parent.width
+                    height: playlistDrawerItem.edgeHeight
+                    enabled: !playlistDrawerItem.opened
+                    DragHandler {
+                        id: playlistPull
+                        target: null
+                        xAxis.enabled: false
+                        yAxis.minimum: 0
+                        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.ApprovesCancellation
+                        onActiveTranslationChanged: {
+                            if (active) playlistDrawerItem.distance = Math.max(0, Math.min(playlistDrawerItem.height, activeTranslation.y))
+                        }
+                        onCanceled: playlistDrawerItem.distance = 0
+                        onActiveChanged: if (!active) {
+                            if (playlistDrawerItem.available && playlistDrawerItem.distance >= Math.min(38, playlistDrawerItem.height / 4))
+                                playlistDrawerItem.opened = true
+                            playlistDrawerItem.distance = 0
+                        }
+                    }
+                }
+
+                // Sliding sheet containing all playlists and playlist management controls
+                Item {
+                    id: playlistSheet
+                    objectName: "musicPlaylistSheet"
+                    width: playlistDrawerItem.width
+                    height: playlistDrawerItem.height
+                    y: playlistDrawerItem.opened ? 0 : playlistDrawerItem.distance - height
+                    Behavior on y {
+                        enabled: !playlistPull.active && playlistDrawerItem.available
+                        NumberAnimation { duration: 155; easing.type: Easing.OutCubic }
+                    }
+
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 0
+                        color: root.theme.panel
+                        border.width: 1
+                        border.color: root.theme.border
+                        MouseArea { anchors.fill: parent }
+
+                        ColumnLayout {
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 6
+                            visible: playlistSheet.y > -playlistSheet.height
+                            enabled: playlistDrawerItem.opened
+
+                            // Drawer management toolbar
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 4
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "PLAYLISTS · " + root.playlists.length
+                                    color: root.theme.accent
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+
+                                PlayerBtn {
+                                    btnSize: 27
+                                    activeState: root.creatingPlaylist
+                                    tip: "Nouvelle playlist (.m3u8)"
+                                    onClicked: {
+                                        root.creatingPlaylist = !root.creatingPlaylist
+                                        root.confirmDeleteId = ""
+                                        if (root.creatingPlaylist) newPlaylistInput.forceActiveFocus()
+                                    }
+                                    contentItem: Item {
+                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "plus"; ink: root.creatingPlaylist ? root.theme.accent : root.theme.text }
+                                    }
+                                }
+
+                                PlayerBtn {
+                                    btnSize: 27
+                                    tip: "Importer une playlist (.m3u / .pls / .xspf)"
+                                    onClicked: root.openImportPlaylistPicker()
+                                    contentItem: Item {
+                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "import"; ink: root.theme.muted }
+                                    }
+                                }
+
+                                PlayerBtn {
+                                    btnSize: 27
+                                    tip: "Actualiser la bibliothèque"
+                                    onClicked: root.refreshLibrary()
+                                    contentItem: Item {
+                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "refresh"; ink: root.theme.muted }
+                                    }
+                                }
+
+                                PlayerBtn {
+                                    btnSize: 27
+                                    tip: "Fermer le tiroir"
+                                    onClicked: playlistDrawerItem.opened = false
+                                    contentItem: Item {
+                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "up"; ink: root.theme.text }
+                                    }
+                                }
+                            }
+
+                            // Inline new playlist form (.m3u8) inside drawer
+                            RowLayout {
+                                visible: root.creatingPlaylist
+                                Layout.fillWidth: true
+                                spacing: 5
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.preferredHeight: 28
+                                    radius: 4
+                                    color: root.theme.surface
+                                    border.width: 1
+                                    border.color: newPlaylistInput.activeFocus ? root.theme.accent : root.theme.border
+                                    TextInput {
+                                        id: newPlaylistInput
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 7; anchors.rightMargin: 7
+                                        verticalAlignment: TextInput.AlignVCenter
+                                        color: root.theme.text
+                                        font.pixelSize: 12
+                                        clip: true
+                                        maximumLength: 80
+                                        Keys.onReturnPressed: createPlBtn.clicked()
+                                        Keys.onEscapePressed: { text = ""; root.creatingPlaylist = false }
+                                        Text {
+                                            anchors.fill: parent
+                                            verticalAlignment: Text.AlignVCenter
+                                            text: "Nom de la playlist (.m3u8)…"
+                                            color: root.theme.muted
+                                            font.pixelSize: 12
+                                            visible: !newPlaylistInput.text
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                                PlayerBtn {
+                                    id: createPlBtn
+                                    btnSize: 28
+                                    primary: true
+                                    onClicked: {
+                                        const name = newPlaylistInput.text.trim()
+                                        if (name.length > 0) {
+                                            root.runMutation("create", ["create", name])
+                                            newPlaylistInput.text = ""
+                                            root.creatingPlaylist = false
+                                        }
+                                    }
+                                    contentItem: Text {
+                                        anchors.centerIn: parent
+                                        text: "OK"
+                                        color: root.theme.black || "#070a10"
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
+
+                            // Scrollable playlists list inside drawer (+10%)
+                            ListView {
+                                id: drawerPlaylistList
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+                                clip: true
+                                spacing: 4
+                                boundsBehavior: Flickable.StopAtBounds
+                                model: root.playlists
+                                ScrollBar.vertical: ScrollBar {
+                                    id: drawerPlVBar
+                                    readonly property bool canScroll: size > 0 && size < 0.999
+                                    visible: canScroll
+                                    width: 5
+                                    padding: 0
+                                    policy: ScrollBar.AsNeeded
+                                    contentItem: Rectangle {
+                                        implicitWidth: 4; implicitHeight: 24; radius: 2
+                                        color: drawerPlVBar.pressed ? root.theme.accent : root.theme.muted
+                                        opacity: drawerPlVBar.pressed ? 0.68 : 0.34
+                                    }
+                                    background: Item {}
+                                }
+                                delegate: Rectangle {
+                                    id: plItem
+                                    required property var modelData
+                                    readonly property bool active: modelData.id === root.currentPlaylistId
+                                    readonly property bool isManaged: modelData.kind === "managed"
+                                    readonly property bool confirmingDelete: root.confirmDeleteId === modelData.id
+                                    width: Math.max(0, drawerPlaylistList.width - 9)
+                                    height: 36
+                                    radius: 5
+                                    color: active
+                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                        : plItemMouse.containsMouse ? root.theme.surface : Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
+                                    border.width: 1
+                                    border.color: active ? root.theme.accent : "transparent"
+
+                                    MouseArea {
+                                        id: plItemMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: {
+                                            root.confirmDeleteId = ""
+                                            root.addingTracksMode = false
+                                            root.loadPlaylistById(plItem.modelData.id, false)
+                                            root.activePlaylistSelected(plItem.modelData.id)
+                                            playlistDrawerItem.opened = false
+                                        }
+                                    }
+
+                                    RowLayout {
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8; anchors.rightMargin: 6
+                                        spacing: 6
+
+                                        IconGlyph {
+                                            width: 15; height: 15
+                                            name: "playlist"
+                                            ink: plItem.active ? root.theme.accent : root.theme.muted
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 0
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: plItem.modelData.name
+                                                color: plItem.active ? root.theme.accent : root.theme.text
+                                                font.pixelSize: 12
+                                                font.bold: plItem.active
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: plItem.modelData.count + " piste" + (plItem.modelData.count > 1 ? "s" : "") + " · " + (plItem.modelData.format || "")
+                                                color: root.theme.muted
+                                                font.pixelSize: 10
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                            }
+                                        }
+
+                                        // Add tracks directly to this custom playlist
+                                        PlayerBtn {
+                                            visible: plItem.isManaged
+                                            btnSize: 26
+                                            tip: "Ajouter des pistes à cette playlist"
+                                            onClicked: root.openBuiltInTrackPickerFor(plItem.modelData.id)
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "addTracks"; ink: root.theme.accent }
+                                            }
+                                        }
+
+                                        // Delete this custom playlist (2-click confirm, never touches audio files)
+                                        PlayerBtn {
+                                            visible: plItem.isManaged
+                                            btnSize: 26
+                                            danger: plItem.confirmingDelete
+                                            tip: plItem.confirmingDelete ? "Confirmer la suppression" : "Supprimer la playlist"
+                                            onClicked: {
+                                                if (plItem.confirmingDelete) {
+                                                    root.runMutation("delete", ["delete", plItem.modelData.id])
+                                                } else {
+                                                    root.confirmDeleteId = plItem.modelData.id
+                                                }
+                                            }
+                                            contentItem: Item {
+                                                IconGlyph {
+                                                    anchors.centerIn: parent; width: 15; height: 15
+                                                    name: plItem.confirmingDelete ? "check" : "trash"
+                                                    ink: plItem.confirmingDelete ? "#ef7777" : root.theme.muted
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Bottom close pull bar
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: 10
+                                Rectangle {
+                                    anchors.centerIn: parent
+                                    width: 36; height: 3; radius: 2
+                                    color: root.theme.muted
+                                    opacity: 0.45
+                                }
+                                DragHandler {
+                                    target: null
+                                    xAxis.enabled: false
+                                    yAxis.maximum: 0
+                                    onActiveChanged: if (!active && activeTranslation.y <= -18) playlistDrawerItem.opened = false
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: playlistDrawerItem.opened = false
+                                }
+                            }
                         }
                     }
                 }

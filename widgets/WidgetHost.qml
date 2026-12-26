@@ -44,6 +44,7 @@ Item {
     property bool twitchToolbarEnabled: true
     property var twitchToolbarPreview: null
     readonly property var twitchView: kind === "favorites" && loader.item ? loader.item.twitchView : null
+    readonly property var playlistDrawer: kind === "music_player" && loader.item ? loader.item.playlistDrawer : null
     property var navigation: null
     property bool coqueStyle: false
     property bool frameless: false

@@ -591,6 +591,13 @@ ShellRoot {
                                 return area.available && p.x >= 0 && p.x < area.width &&
                                        p.y >= 0 && p.y < (area.opened ? area.height : area.edgeHeight)
                             }
+                            function ownsPlaylistEdge(point) {
+                                const area = widgetHost.playlistDrawer
+                                if (!visible || !enabled || !area) return false
+                                const p = area.mapFromItem(canvas, point.x, point.y)
+                                return area.available && p.x >= 0 && p.x < area.width &&
+                                       p.y >= 0 && p.y < (area.opened ? area.height : area.edgeHeight)
+                            }
                             readonly property var dockedToolbarRect: {
                                 const view = widgetHost.twitchView
                                 if (!visible || !enabled || !view || !view.toolbarShown || !view.toolbarPinned) return null
@@ -645,6 +652,7 @@ ShellRoot {
                                 for (let i=0; i<widgetRepeater.count; i++) {
                                     const item = widgetRepeater.itemAt(i)
                                     if (item && item.ownsFavoriteEdge(point)) return false
+                                    if (item && item.ownsPlaylistEdge(point)) return false
                                 }
                                 return DrawerLogic.topGestureAllows(point, canvas.width, canvas.topGestureStripHeight, canvas.topDockRects)
                             }
