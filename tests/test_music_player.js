@@ -404,7 +404,7 @@ ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playl
 ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
 ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
 ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
-ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && widgetQml.includes('openExportPlaylistPicker'), 'Wave 2 drawer rename, duplicate and export actions present');
+ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && !widgetQml.includes('openImportPlaylistPicker') && !widgetQml.includes('openExportPlaylistPicker') && !serviceQml.includes('id: pickerProc'), 'Drawer rename & duplicate present; dead OS file-picker buttons/process cleaned from Deck');
 ok(widgetQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
 ok(serviceQml.includes('id: sessionSaveProc') && serviceQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
 ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');

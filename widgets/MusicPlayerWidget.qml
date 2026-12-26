@@ -58,7 +58,6 @@ Design.EdgeSurface {
     property bool creatingPlaylist: false
     property string confirmDeleteId: ""
     property string renamingPlaylistId: ""
-    property string exportingPlaylistId: ""
     property bool addingTracksMode: false
     property string addSearchQuery: ""
     property bool targetPickerOpen: false
@@ -402,7 +401,6 @@ Design.EdgeSurface {
         if (!liveBound || !plId) return
         confirmDeleteId = ""
         renamingPlaylistId = ""
-        exportingPlaylistId = ""
         addingTracksMode = false
         musicService.selectPlaylist(plId)
         activePlaylistSelected(plId)
@@ -445,7 +443,6 @@ Design.EdgeSurface {
             creatingPlaylist = true
             confirmDeleteId = ""
             renamingPlaylistId = ""
-            exportingPlaylistId = ""
             musicService.showFeedback("Crée une playlist (.m3u8) pour y ajouter des pistes.")
             return
         }
@@ -466,25 +463,17 @@ Design.EdgeSurface {
     function duplicatePlaylistAction(playlistId) {
         confirmDeleteId = ""
         renamingPlaylistId = ""
-        exportingPlaylistId = ""
         if (liveBound) musicService.duplicatePlaylist(playlistId)
     }
     function deleteManagedPlaylist(playlistId) {
         confirmDeleteId = ""
         renamingPlaylistId = ""
-        exportingPlaylistId = ""
         addingTracksMode = false
         if (liveBound) musicService.deleteManagedPlaylist(playlistId)
     }
     function excludeFolderAction(dirPath) {
         closeTrackMenu()
         if (liveBound) musicService.excludeFolder(dirPath)
-    }
-    function openImportPlaylistPicker() { if (liveBound) musicService.openImportPlaylistPicker() }
-    function openAddFilesPicker() { if (liveBound) musicService.openAddFilesPicker() }
-    function openExportPlaylistPicker(playlistId, playlistName, fmt) {
-        exportingPlaylistId = ""
-        if (liveBound) musicService.openExportPlaylistPicker(playlistId, playlistName, fmt)
     }
 
     function cycleSortModeAction() { if (liveBound) musicService.cycleSortMode() }
@@ -633,10 +622,6 @@ Design.EdgeSurface {
                 c.beginPath(); c.moveTo(4.5, 17); c.lineTo(13.5, 17); c.stroke()
             } else if (name === "plus") {
                 c.beginPath(); c.moveTo(12, 5.5); c.lineTo(12, 18.5); c.moveTo(5.5, 12); c.lineTo(18.5, 12); c.stroke()
-            } else if (name === "import") {
-                c.beginPath(); c.moveTo(12, 4.5); c.lineTo(12, 14); c.stroke()
-                c.beginPath(); c.moveTo(8.5, 10.8); c.lineTo(12, 14.2); c.lineTo(15.5, 10.8); c.stroke()
-                c.beginPath(); c.moveTo(5, 15); c.lineTo(5, 17.5); c.quadraticCurveTo(5, 19, 6.5, 19); c.lineTo(17.5, 19); c.quadraticCurveTo(19, 19, 19, 17.5); c.lineTo(19, 15); c.stroke()
             } else if (name === "addTracks") {
                 c.beginPath(); c.moveTo(4.5, 7); c.lineTo(15.5, 7); c.stroke()
                 c.beginPath(); c.moveTo(4.5, 12); c.lineTo(12.5, 12); c.stroke()
@@ -687,10 +672,6 @@ Design.EdgeSurface {
             } else if (name === "copy") {
                 c.beginPath(); c.rect(9, 8.5, 10, 11); c.stroke()
                 c.beginPath(); c.moveTo(6.5, 15.5); c.lineTo(5, 15.5); c.lineTo(5, 4.5); c.lineTo(15, 4.5); c.lineTo(15, 6.2); c.stroke()
-            } else if (name === "export") {
-                c.beginPath(); c.moveTo(12, 14); c.lineTo(12, 4.8); c.stroke()
-                c.beginPath(); c.moveTo(8.5, 8.2); c.lineTo(12, 4.6); c.lineTo(15.5, 8.2); c.stroke()
-                c.beginPath(); c.moveTo(5, 14.5); c.lineTo(5, 17.5); c.quadraticCurveTo(5, 19, 6.5, 19); c.lineTo(17.5, 19); c.quadraticCurveTo(19, 19, 19, 17.5); c.lineTo(19, 14.5); c.stroke()
             } else if (name === "sort") {
                 c.beginPath(); c.moveTo(4.5, 7); c.lineTo(19.5, 7); c.stroke()
                 c.beginPath(); c.moveTo(4.5, 12); c.lineTo(15, 12); c.stroke()
@@ -1893,12 +1874,6 @@ Design.EdgeSurface {
                                 caption: "+ Tout (" + root.filteredLibraryTracks.length + ")"
                                 tip: "Ajouter toutes les pistes affichées (anti-doublon)"
                                 onClicked: root.addTracksToPlaylist(root.currentPlaylistId, root.filteredLibraryTracks.map(t => t.path))
-                            }
-                            PlayerBtn {
-                                btnSize: 25
-                                caption: "Fichiers…"
-                                tip: "Parcourir des fichiers audio sur le disque"
-                                onClicked: root.openAddFilesPicker()
                             }
                             PlayerBtn {
                                 btnSize: 25
@@ -3637,7 +3612,6 @@ Design.EdgeSurface {
                 onOpenedChanged: if (!opened) {
                     root.confirmDeleteId = ""
                     root.renamingPlaylistId = ""
-                    root.exportingPlaylistId = ""
                     root.creatingPlaylist = false
                 }
                 onAvailableChanged: if (!available) { opened = false; distance = 0 }
@@ -3734,13 +3708,6 @@ Design.EdgeSurface {
                                         root.confirmDeleteId = ""
                                         if (root.creatingPlaylist) newPlaylistInput.forceActiveFocus()
                                     }
-                                }
-
-                                PlayerBtn {
-                                    btnSize: 26
-                                    glyph: "import"; glyphSize: 14
-                                    tip: "Importer une playlist (.m3u / .pls / .xspf)"
-                                    onClicked: root.openImportPlaylistPicker()
                                 }
 
                                 PlayerBtn {
@@ -3843,7 +3810,6 @@ Design.EdgeSurface {
                                     readonly property bool isFavorites: !!modelData.isFavorites
                                     readonly property bool confirmingDelete: root.confirmDeleteId === modelData.id
                                     readonly property bool isRenaming: root.renamingPlaylistId === modelData.id
-                                    readonly property bool isExporting: root.exportingPlaylistId === modelData.id
                                     width: Math.max(0, drawerPlaylistList.width - 9)
                                     height: 38
                                     radius: 5
@@ -3851,12 +3817,12 @@ Design.EdgeSurface {
                                         ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
                                         : plItemMouse.containsMouse ? root.theme.surface : Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
                                     border.width: 1
-                                    border.color: (active || isRenaming || isExporting) ? root.theme.accent : "transparent"
+                                    border.color: (active || isRenaming) ? root.theme.accent : "transparent"
 
                                     MouseArea {
                                         id: plItemMouse
                                         anchors.fill: parent
-                                        enabled: !plItem.isRenaming && !plItem.isExporting
+                                        enabled: !plItem.isRenaming
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
@@ -3910,45 +3876,9 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Inline export format selector (.m3u8 / .pls / .xspf)
-                                    RowLayout {
-                                        visible: !plItem.isRenaming && plItem.isExporting
-                                        anchors.fill: parent
-                                        anchors.leftMargin: 8; anchors.rightMargin: 6
-                                        spacing: 4
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: "Exporter « " + plItem.modelData.name + " » :"
-                                            color: root.theme.accent
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            elide: Text.ElideRight
-                                            textFormat: Text.PlainText
-                                        }
-                                        Repeater {
-                                            model: ["m3u8", "pls", "xspf"]
-                                            delegate: PlayerBtn {
-                                                required property string modelData
-                                                btnSize: 24
-                                                implicitWidth: 44
-                                                activeState: true
-                                                caption: "." + modelData
-                                                captionSize: 10
-                                                tip: "Exporter au format ." + modelData
-                                                onClicked: root.openExportPlaylistPicker(plItem.modelData.id, plItem.modelData.name, modelData)
-                                            }
-                                        }
-                                        PlayerBtn {
-                                            btnSize: 24
-                                            glyph: "close"; glyphSize: 13
-                                            tip: "Annuler"
-                                            onClicked: root.exportingPlaylistId = ""
-                                        }
-                                    }
-
                                     // Standard playlist card row
                                     RowLayout {
-                                        visible: !plItem.isRenaming && !plItem.isExporting
+                                        visible: !plItem.isRenaming
                                         anchors.fill: parent
                                         anchors.leftMargin: 8; anchors.rightMargin: 6
                                         spacing: 4
@@ -4000,7 +3930,6 @@ Design.EdgeSurface {
                                             tip: "Renommer la playlist"
                                             onClicked: {
                                                 root.confirmDeleteId = ""
-                                                root.exportingPlaylistId = ""
                                                 root.renamingPlaylistId = plItem.modelData.id
                                             }
                                         }
@@ -4012,19 +3941,6 @@ Design.EdgeSurface {
                                             glyph: "copy"; glyphSize: 13
                                             tip: "Dupliquer en playlist .m3u8"
                                             onClicked: root.duplicatePlaylistAction(plItem.modelData.id)
-                                        }
-
-                                        // Export playlist (.m3u8 / .pls / .xspf)
-                                        PlayerBtn {
-                                            visible: !plItem.confirmingDelete
-                                            btnSize: 24
-                                            glyph: "export"; glyphSize: 13
-                                            tip: "Exporter (.m3u8, .pls, .xspf)"
-                                            onClicked: {
-                                                root.confirmDeleteId = ""
-                                                root.renamingPlaylistId = ""
-                                                root.exportingPlaylistId = plItem.modelData.id
-                                            }
                                         }
 
                                         // Delete this custom playlist (clear 2-step pill confirmation, never touches audio files)
@@ -4043,7 +3959,6 @@ Design.EdgeSurface {
                                                     root.deleteManagedPlaylist(plItem.modelData.id)
                                                 } else {
                                                     root.renamingPlaylistId = ""
-                                                    root.exportingPlaylistId = ""
                                                     root.confirmDeleteId = plItem.modelData.id
                                                 }
                                             }

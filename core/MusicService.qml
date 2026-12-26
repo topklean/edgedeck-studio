@@ -1241,33 +1241,6 @@ Item {
         }
     }
 
-    // Backend process: OS dialogs (import / add-files / export)
-    Process {
-        id: pickerProc
-        property string buffer: ""
-        property string mode: ""
-        property string exportPlaylistId: ""
-        property string exportFormat: "m3u8"
-        stdout: SplitParser { onRead: line => pickerProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            try {
-                const data = JSON.parse(pickerProc.buffer.trim() || "{}")
-                if (!data.ok) {
-                    if (data.message) svc.statusMessage = data.message
-                    return
-                }
-                if (pickerProc.mode === "import-playlist" && data.path) {
-                    svc.runMutation("import", ["import", data.path])
-                } else if (pickerProc.mode === "add-files" && Array.isArray(data.paths) && data.paths.length > 0 && svc.currentPlaylistEditable) {
-                    svc.addTracksToPlaylist(svc.currentPlaylistId, data.paths)
-                } else if (pickerProc.mode === "export-playlist" && data.path && pickerProc.exportPlaylistId) {
-                    svc.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, svc.effectiveFolder])
-                }
-            } catch (e) {}
-        }
-    }
-
     Timer {
         id: sessionSaveTimer
         interval: 4000
@@ -1756,7 +1729,7 @@ Item {
 
     function handleMutationResult(kind, data) {
         if (data.ok) {
-            if (kind === "create" || kind === "import" || kind === "duplicate") {
+            if (kind === "create" || kind === "duplicate") {
                 if (data.playlistId) {
                     currentPlaylistId = data.playlistId
                     lastTargetPlaylistId = data.playlistId
@@ -1776,9 +1749,6 @@ Item {
                 refreshLibrary()
                 notifySharedLibraryChanged()
                 scheduleSaveSession(false)
-            } else if (kind === "export") {
-                const ext = (data.path && data.path.lastIndexOf(".") >= 0) ? data.path.slice(data.path.lastIndexOf(".")).toLowerCase() : ""
-                showFeedback("Exportée (" + (ext || ".m3u8") + ") · " + (data.count || 0) + " pistes")
             } else if (kind === "toggle-favorite") {
                 if (Array.isArray(data.favoritesPaths))
                     favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
@@ -1884,29 +1854,6 @@ Item {
         if (!dirPath) return
         selectedGroupKey = ""
         runMutation("exclude-folder", ["exclude-folder", dirPath, effectiveFolder])
-    }
-
-    function openImportPlaylistPicker() {
-        if (pickerProc.running) return
-        pickerProc.mode = "import-playlist"
-        pickerProc.command = ["python3", backendScript, "pick-playlist", effectiveFolder]
-        pickerProc.running = true
-    }
-
-    function openAddFilesPicker() {
-        if (pickerProc.running || !currentPlaylistEditable) return
-        pickerProc.mode = "add-files"
-        pickerProc.command = ["python3", backendScript, "pick-files", effectiveFolder]
-        pickerProc.running = true
-    }
-
-    function openExportPlaylistPicker(playlistId, playlistName, fmt) {
-        if (!playlistId || pickerProc.running) return
-        pickerProc.mode = "export-playlist"
-        pickerProc.exportPlaylistId = playlistId
-        pickerProc.exportFormat = fmt || "m3u8"
-        pickerProc.command = ["python3", backendScript, "pick-export", playlistName || "playlist", fmt || "m3u8", effectiveFolder]
-        pickerProc.running = true
     }
 
     // --- View / Sort / Group navigation (shared & persisted in session + M1 cache) ---
