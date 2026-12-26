@@ -44,90 +44,132 @@ ColumnLayout {
     Process {
         id: plListProc
         property string buffer: ""
-        stdout: SplitParser { onRead: line => plListProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
+        property bool handled: false
+        stdout: SplitParser {
+            onRead: line => {
+                plListProc.buffer += line + "\n"
+                plListProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
             try {
-                const data = JSON.parse(plListProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.playlists)) {
+                const data = JSON.parse(line.trim())
+                if (data && data.ok && Array.isArray(data.playlists)) {
+                    handled = true
                     panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
                 }
             } catch (e) {}
         }
+        onExited: (code) => Qt.callLater(() => {
+            if (plListProc.handled) return
+            try {
+                const data = JSON.parse(plListProc.buffer.trim() || "{}")
+                if (data.ok && Array.isArray(data.playlists)) {
+                    plListProc.handled = true
+                    panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
+                }
+            } catch (e) {}
+        })
     }
 
     Process {
         id: actionProc
         property string buffer: ""
+        property bool handled: false
         property string mode: ""
         property string targetPlaylistId: ""
-        stdout: SplitParser { onRead: line => actionProc.buffer += line + "\n" }
+        stdout: SplitParser {
+            onRead: line => {
+                actionProc.buffer += line + "\n"
+                actionProc.tryConsume(line)
+            }
+        }
         onRunningChanged: {
             panel.busy = running
-            if (running) buffer = ""
+            if (running) { buffer = ""; handled = false }
         }
-        onExited: (code) => {
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && ("ok" in data || "cancelled" in data)) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            if (actionProc.mode === "pick-folder") {
+                if (data.ok && data.path && panel.editable) {
+                    panel.win.store.setOption(panel.selected.wid, "path", data.path)
+                    panel.pickerMessage = "Dossier sélectionné : " + data.path
+                    panel.refreshPlaylists()
+                } else if (data.message) {
+                    panel.pickerMessage = data.message
+                }
+            } else if (actionProc.mode === "pick-playlist") {
+                if (data.ok && data.path) {
+                    actionProc.mode = "import"
+                    actionProc.command = ["python3", panel.backendScript, "import", data.path]
+                    actionProc.running = true
+                    return
+                } else if (data.message) {
+                    panel.pickerMessage = data.message
+                }
+            } else if (actionProc.mode === "import") {
+                if (data.ok) {
+                    panel.pickerMessage = "Playlist importée : " + data.name + " (" + data.count + " pistes)"
+                    if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
+                    panel.refreshPlaylists()
+                } else {
+                    panel.pickerMessage = "Import impossible : " + (data.error || "erreur")
+                }
+            } else if (actionProc.mode === "create") {
+                if (data.ok) {
+                    panel.pickerMessage = "Playlist créée : " + data.name + " (.m3u8)"
+                    if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
+                    panel.refreshPlaylists()
+                } else {
+                    panel.pickerMessage = "Création impossible : " + (data.error || "nom invalide")
+                }
+            } else if (actionProc.mode === "pick-files") {
+                if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && actionProc.targetPlaylistId) {
+                    actionProc.mode = "add-tracks"
+                    actionProc.command = ["python3", panel.backendScript, "add-tracks", actionProc.targetPlaylistId].concat(data.paths)
+                    actionProc.running = true
+                    return
+                } else if (data.message) {
+                    panel.pickerMessage = data.message
+                }
+            } else if (actionProc.mode === "add-tracks") {
+                if (data.ok) {
+                    panel.pickerMessage = data.added + " piste(s) ajoutée(s) (" + data.count + " au total)."
+                    panel.refreshPlaylists()
+                } else {
+                    panel.pickerMessage = "Ajout impossible : " + (data.error || "erreur")
+                }
+            } else if (actionProc.mode === "delete") {
+                if (data.ok) {
+                    panel.pickerMessage = "Playlist supprimée."
+                    panel.managedPlaylists = panel.managedPlaylists.filter(p => p.id !== data.playlistId)
+                    panel.refreshPlaylists()
+                } else if (data.error) {
+                    panel.pickerMessage = "Suppression impossible : " + data.error
+                }
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (actionProc.handled) return
             try {
                 const data = JSON.parse(actionProc.buffer.trim() || "{}")
-                if (actionProc.mode === "pick-folder") {
-                    if (data.ok && data.path && panel.editable) {
-                        panel.win.store.setOption(panel.selected.wid, "path", data.path)
-                        panel.pickerMessage = "Dossier sélectionné : " + data.path
-                        panel.refreshPlaylists()
-                    } else if (data.message) {
-                        panel.pickerMessage = data.message
-                    }
-                } else if (actionProc.mode === "pick-playlist") {
-                    if (data.ok && data.path) {
-                        actionProc.mode = "import"
-                        actionProc.command = ["python3", panel.backendScript, "import", data.path]
-                        actionProc.running = true
-                        return
-                    } else if (data.message) {
-                        panel.pickerMessage = data.message
-                    }
-                } else if (actionProc.mode === "import") {
-                    if (data.ok) {
-                        panel.pickerMessage = "Playlist importée : " + data.name + " (" + data.count + " pistes)"
-                        if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
-                        panel.refreshPlaylists()
-                    } else {
-                        panel.pickerMessage = "Import impossible : " + (data.error || "erreur")
-                    }
-                } else if (actionProc.mode === "create") {
-                    if (data.ok) {
-                        panel.pickerMessage = "Playlist créée : " + data.name + " (.m3u8)"
-                        if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
-                        panel.refreshPlaylists()
-                    } else {
-                        panel.pickerMessage = "Création impossible : " + (data.error || "nom invalide")
-                    }
-                } else if (actionProc.mode === "pick-files") {
-                    if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && actionProc.targetPlaylistId) {
-                        actionProc.mode = "add-tracks"
-                        actionProc.command = ["python3", panel.backendScript, "add-tracks", actionProc.targetPlaylistId].concat(data.paths)
-                        actionProc.running = true
-                        return
-                    } else if (data.message) {
-                        panel.pickerMessage = data.message
-                    }
-                } else if (actionProc.mode === "add-tracks") {
-                    if (data.ok) {
-                        panel.pickerMessage = data.added + " piste(s) ajoutée(s) (" + data.count + " au total)."
-                        panel.refreshPlaylists()
-                    } else {
-                        panel.pickerMessage = "Ajout impossible : " + (data.error || "erreur")
-                    }
-                } else if (actionProc.mode === "delete") {
-                    if (data.ok) {
-                        panel.pickerMessage = "Playlist supprimée."
-                        panel.refreshPlaylists()
-                    }
-                }
+                actionProc.handled = true
+                actionProc.applyResult(data)
             } catch (e) {
                 panel.pickerMessage = "Erreur opération bibliothèque."
             }
-        }
+        })
     }
 
     StudioFold {

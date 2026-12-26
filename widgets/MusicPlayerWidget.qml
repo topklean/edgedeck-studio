@@ -277,61 +277,110 @@ Design.EdgeSurface {
     Process {
         id: listProc
         property string buffer: ""
-        stdout: SplitParser { onRead: line => listProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            try {
-                const data = JSON.parse(listProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.playlists)) {
-                    root.playlists = data.playlists
-                    const preferred = root.currentPlaylistId || root.prefs.activePlaylist
-                    const found = data.playlists.find(p => p.id === preferred)
-                    const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
-                    root.loadPlaylistById(chosen, false)
-                } else {
-                    root.statusMessage = "Impossible de lire la bibliothèque."
-                }
-            } catch (e) {
-                root.statusMessage = "Erreur bibliothèque audio."
+        property bool handled: false
+        property bool pendingRefresh: false
+        stdout: SplitParser {
+            onRead: line => {
+                listProc.buffer += line + "\n"
+                listProc.tryConsume(line)
             }
         }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            if (data.ok && Array.isArray(data.playlists)) {
+                root.playlists = data.playlists
+                const preferred = root.currentPlaylistId || root.prefs.activePlaylist
+                const found = data.playlists.find(p => p.id === preferred)
+                const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
+                root.loadPlaylistById(chosen, false)
+            } else {
+                root.statusMessage = "Impossible de lire la bibliothèque."
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (!listProc.handled) {
+                try {
+                    const data = JSON.parse(listProc.buffer.trim() || "{}")
+                    listProc.handled = true
+                    listProc.applyResult(data)
+                } catch (e) {
+                    root.statusMessage = "Erreur bibliothèque audio."
+                }
+            }
+            if (listProc.pendingRefresh) {
+                listProc.pendingRefresh = false
+                root.refreshLibrary()
+            }
+        })
     }
 
     // Backend process: load playlist tracks
     Process {
         id: loadProc
         property string buffer: ""
+        property bool handled: false
+        property bool pendingRefresh: false
         property bool autoPlayFirst: false
-        stdout: SplitParser { onRead: line => loadProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
+        stdout: SplitParser {
+            onRead: line => {
+                loadProc.buffer += line + "\n"
+                loadProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            if (data.ok && Array.isArray(data.tracks)) {
+                const prevPath = root.currentTrack ? root.currentTrack.path : ""
+                root.currentPlaylistId = data.playlistId || root.currentPlaylistId
+                root.currentPlaylistName = data.name || ""
+                root.currentPlaylistEditable = !!data.editable
+                if (data.editable && root.currentPlaylistId) root.lastTargetPlaylistId = root.currentPlaylistId
+                if (root.currentPlaylistId === "__folder__") root.libraryTracks = data.tracks
+                root.tracks = data.tracks
+                root.statusMessage = ""
+                const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
+                if (kept >= 0) {
+                    root.currentIndex = kept
+                } else if (data.tracks.length > 0) {
+                    root.currentIndex = 0
+                    if (loadProc.autoPlayFirst) root.playIndex(0, true)
+                    else root.requestWaveformFor(data.tracks[0])
+                } else {
+                    root.currentIndex = -1
+                }
+                if (root.shuffle) root.rebuildShuffle()
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (loadProc.handled) return
             try {
                 const data = JSON.parse(loadProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.tracks)) {
-                    const prevPath = root.currentTrack ? root.currentTrack.path : ""
-                    root.currentPlaylistId = data.playlistId || root.currentPlaylistId
-                    root.currentPlaylistName = data.name || ""
-                    root.currentPlaylistEditable = !!data.editable
-                    if (data.editable && root.currentPlaylistId) root.lastTargetPlaylistId = root.currentPlaylistId
-                    if (root.currentPlaylistId === "__folder__") root.libraryTracks = data.tracks
-                    root.tracks = data.tracks
-                    root.statusMessage = ""
-                    const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
-                    if (kept >= 0) {
-                        root.currentIndex = kept
-                    } else if (data.tracks.length > 0) {
-                        root.currentIndex = 0
-                        if (loadProc.autoPlayFirst) root.playIndex(0, true)
-                        else root.requestWaveformFor(data.tracks[0])
-                    } else {
-                        root.currentIndex = -1
-                    }
-                    if (root.shuffle) root.rebuildShuffle()
-                }
+                loadProc.handled = true
+                loadProc.applyResult(data)
             } catch (e) {
                 root.statusMessage = "Erreur chargement playlist."
             }
-        }
+        })
     }
 
     // Backend process: extract waveform for active track
@@ -422,43 +471,80 @@ Design.EdgeSurface {
         runMutation("add", ["add-tracks", playlistId, trackPath])
     }
 
+    function deleteManagedPlaylist(playlistId) {
+        if (preview || !playlistId) return
+        confirmDeleteId = ""
+        addingTracksMode = false
+        // Optimistic UI removal so the drawer updates immediately
+        playlists = (playlists || []).filter(p => p && p.id !== playlistId)
+        if (currentPlaylistId === playlistId) {
+            currentPlaylistId = "__folder__"
+            activePlaylistSelected("__folder__")
+        }
+        runMutation("delete", ["delete", playlistId])
+    }
+
     // Backend process: playlist mutations (create, delete, add-tracks, remove-track, move-track, import)
     Process {
         id: mutateProc
         property string buffer: ""
+        property bool handled: false
+        property bool pendingRefresh: false
         property string actionKind: ""
-        stdout: SplitParser { onRead: line => mutateProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
+        stdout: SplitParser {
+            onRead: line => {
+                mutateProc.buffer += line + "\n"
+                mutateProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
             try {
-                const data = JSON.parse(mutateProc.buffer.trim() || "{}")
-                if (data.ok) {
-                    if (mutateProc.actionKind === "create" || mutateProc.actionKind === "import") {
-                        if (data.playlistId) {
-                            root.currentPlaylistId = data.playlistId
-                            root.lastTargetPlaylistId = data.playlistId
-                        }
-                        root.refreshLibrary()
-                    } else if (mutateProc.actionKind === "delete") {
-                        root.confirmDeleteId = ""
-                        root.addingTracksMode = false
-                        root.currentPlaylistId = "__folder__"
-                        root.refreshLibrary()
-                    } else if (mutateProc.actionKind === "reorder") {
-                        // Local track order is already updated optimistically without interrupting playback.
-                    } else {
-                        if (mutateProc.actionKind === "add" && data.playlistId === root.currentPlaylistId) {
-                            root.loadPlaylistById(root.currentPlaylistId, false)
-                        } else if (mutateProc.actionKind !== "add") {
-                            root.loadPlaylistById(root.currentPlaylistId, false)
-                        }
-                        root.refreshPlaylistCounts()
-                    }
-                } else if (data.error) {
-                    root.statusMessage = "Opération playlist : " + data.error
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
                 }
             } catch (e) {}
         }
+        function applyResult(data) {
+            if (data.ok) {
+                if (mutateProc.actionKind === "create" || mutateProc.actionKind === "import") {
+                    if (data.playlistId) {
+                        root.currentPlaylistId = data.playlistId
+                        root.lastTargetPlaylistId = data.playlistId
+                    }
+                    root.refreshLibrary()
+                } else if (mutateProc.actionKind === "delete") {
+                    root.confirmDeleteId = ""
+                    root.addingTracksMode = false
+                    root.refreshLibrary()
+                } else if (mutateProc.actionKind === "reorder") {
+                    // Local track order is already updated optimistically without interrupting playback.
+                } else {
+                    if (mutateProc.actionKind === "add" && data.playlistId === root.currentPlaylistId) {
+                        root.loadPlaylistById(root.currentPlaylistId, false)
+                    } else if (mutateProc.actionKind !== "add") {
+                        root.loadPlaylistById(root.currentPlaylistId, false)
+                    }
+                    root.refreshPlaylistCounts()
+                }
+            } else if (data.error) {
+                root.statusMessage = "Opération playlist : " + data.error
+                if (mutateProc.actionKind === "delete") root.refreshLibrary()
+            }
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (mutateProc.handled) return
+            try {
+                const data = JSON.parse(mutateProc.buffer.trim() || "{}")
+                mutateProc.handled = true
+                mutateProc.applyResult(data)
+            } catch (e) {
+                if (mutateProc.actionKind === "delete") root.refreshLibrary()
+            }
+        })
     }
 
     // Backend process: pick playlist or audio files from OS dialog
@@ -485,16 +571,15 @@ Design.EdgeSurface {
     }
 
     function refreshLibrary() {
-        if (preview || listProc.running) return
+        if (preview) return
         libraryLoaded = true
+        if (listProc.running) { listProc.pendingRefresh = true; return }
         listProc.command = ["python3", backendScript, "list", effectiveFolder]
         listProc.running = true
     }
 
     function refreshPlaylistCounts() {
-        if (preview || listProc.running) return
-        listProc.command = ["python3", backendScript, "list", effectiveFolder]
-        listProc.running = true
+        refreshLibrary()
     }
 
     function loadPlaylistById(plId, autoPlay) {
@@ -2343,24 +2428,35 @@ Design.EdgeSurface {
                                             }
                                         }
 
-                                        // Delete this custom playlist (2-click confirm, never touches audio files)
+                                        // Delete this custom playlist (clear 2-step pill confirmation, never touches audio files)
                                         PlayerBtn {
                                             visible: plItem.isManaged
                                             btnSize: 26
+                                            implicitWidth: plItem.confirmingDelete ? 58 : 26
                                             danger: plItem.confirmingDelete
-                                            tip: plItem.confirmingDelete ? "Confirmer la suppression" : "Supprimer la playlist"
+                                            tip: plItem.confirmingDelete ? "Cliquer pour supprimer la playlist" : "Supprimer la playlist"
                                             onClicked: {
                                                 if (plItem.confirmingDelete) {
-                                                    root.runMutation("delete", ["delete", plItem.modelData.id])
+                                                    root.deleteManagedPlaylist(plItem.modelData.id)
                                                 } else {
                                                     root.confirmDeleteId = plItem.modelData.id
                                                 }
                                             }
                                             contentItem: Item {
                                                 IconGlyph {
+                                                    visible: !plItem.confirmingDelete
                                                     anchors.centerIn: parent; width: 15; height: 15
-                                                    name: plItem.confirmingDelete ? "check" : "trash"
-                                                    ink: plItem.confirmingDelete ? "#ef7777" : root.theme.muted
+                                                    name: "trash"
+                                                    ink: root.theme.muted
+                                                }
+                                                Text {
+                                                    visible: plItem.confirmingDelete
+                                                    anchors.centerIn: parent
+                                                    text: "Suppr. ?"
+                                                    color: "#ef7777"
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    textFormat: Text.PlainText
                                                 }
                                             }
                                         }
