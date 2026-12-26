@@ -6,8 +6,9 @@ import stat
 import urllib.parse
 import urllib.request
 from pathlib import Path
+from profile_paths import accounts_config_dir
 
-CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home()/'.config'))) / 'edge-deck' / 'twitch.json'
+CONFIG = accounts_config_dir() / 'twitch.json'
 ACCOUNTS_FILE = CONFIG.with_name('twitch-accounts.json')
 _ACCOUNT_ID_RE = re.compile(r'[0-9]{1,32}\Z')
 _LOGIN_RE = re.compile(r'[a-z0-9_]{1,25}\Z')

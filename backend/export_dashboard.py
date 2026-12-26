@@ -11,9 +11,11 @@ import tempfile
 DEFAULT_FILENAME = 'edgedeck-dashboard.json'
 
 
+from profile_paths import studio_config_dir
+
+
 def state_file_path():
-    base = Path(os.environ.get('XDG_CONFIG_HOME') or (Path.home() / '.config'))
-    return base / 'edge-deck-studio' / 'export-picker.json'
+    return studio_config_dir() / 'export-picker.json'
 
 
 def load_last_dir(state_path=None):

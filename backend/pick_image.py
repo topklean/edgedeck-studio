@@ -10,9 +10,11 @@ import sys
 VALID_EXTS = ('.jpg', '.jpeg', '.png')
 
 
+from profile_paths import studio_config_dir
+
+
 def state_file_path():
-    base = Path(os.environ.get('XDG_CONFIG_HOME') or (Path.home() / '.config'))
-    return base / 'edge-deck-studio' / 'image-picker.json'
+    return studio_config_dir() / 'image-picker.json'
 
 
 def load_last_dir(state_path=None):

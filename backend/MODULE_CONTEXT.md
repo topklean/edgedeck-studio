@@ -1,21 +1,13 @@
-# Module backend
-
-## Responsabilité
-Workers Python isolés, transport HTTP/WebSocket, authentification locale privée, collecte système/Twitch/OBS et sélecteurs locaux.
+# Module `backend`
 
 ## Points d’entrée
-`collector.py`, `monitoring.py`, `system_io.py`, `backend_protocol.py`, `twitch_transport.py`, `chat_auth.py`, `twitch_account.py`, `chat.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `favorite_profiles.py`, `obs_config.py`, `obs_stream.py`, `pick_image.py`, `export_dashboard.py`, `music_library.py`, `icon_themes.py`, `icon_theme_catalog.json`.
+`profile_paths.py`, `profiles.py`, `profile_transfer.py`, `icon_themes.py`, `icon_theme_catalog.json`, `music_library.py`, `backend_protocol.py`, `monitoring.py`, `collector.py`, `system_io.py`, `twitch_transport.py`, `chat_auth.py`, `twitch_account.py`, `chat.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `favorite_profiles.py`, `obs_config.py`, `obs_stream.py`, `pick_image.py`, `export_dashboard.py`, `tray.py`.
 
-## État courant et invariants
+## État & invariants
+- **Protocole & isolation** : CLI JSON-lines strict (`backend_protocol.emit`), aucun import croisé entre workers, écritures atomiques, fichiers privés `0600` (`accounts/` `0700`), zéro secret dans stdout/logs/`dashboard.json`.
+- **Profils & transfert** : `profile_paths.py` (résolveur lecture seule avec repli historique), `profiles.py` (`init` migration M1 non destructive, `list`, `switch`, `create`, `clone`, `rename`, `delete`, `inspect`, `transfer --stdin`) et `profile_transfer.py` (copie/déplacement atomique pages, widgets grille `64×18`, Twitch/favoris, OBS, playlists, réglages).
+- **Icônes de pages & musique** : `icon_themes.py` (pack `builtin` + Openclipart CC0 avec cache aperçu + import local dossier/ZIP + validation XML sécurisée) ; `music_library.py` (scan multi-formats, playlists `.m3u`/`.m3u8`/`.pls`/`.xspf`, ordre par playlist, jaquettes, waveforms WAV/FFmpeg).
+- **Twitch & OBS** : multi-comptes `twitch-accounts.json` (`0600`), favoris `favorites-<uid>.json`, EventSub chat + Helix groupé ; OBS WebSocket v5 (`obs.json` `0600`, `obs_stream.py` connexion unique).
 
-- **Protocole & isolation** : CLI et JSON-lines stricts (`backend_protocol.emit` refuse les flottants non finis) ; workers non importés comme services croisés ; verrous fichier et fichiers privés en mode `0600` (aucun secret dans logs, stdout ou `dashboard.json`).
-- **Twitch multi-comptes et favoris par compte** :
-  - `chat_auth.py` / `twitch_account.py` : stockage multi-comptes privé `twitch-accounts.json` (`chmod 600`, reprise non destructive de `chat-token.json`), opérations `status`, `add`, `authorize [user_id]`, `disconnect [user_id]`.
-  - `favorites.py` / `native_favorites.py` / `followed_channels.py` / `favorite_profiles.py` : fichiers isolés `favorites-<user_id>.json` (`--account <user_id>`), recopie non destructive de `favorites.json` pour le seul compte historique, import Helix paginé atomique avec exclusions par ID, organisation transactionnelle (`organize()`) et profils par lots de 100.
-  - `chat.py` / `chat_send.py` / `collector.py` : chat EventSub `--account <user_id>`, envoi ciblé par `expected_user_id`, collecte Helix groupée multi-comptes (`by_channel`).
-- **OBS WebSocket v5** : `obs_config.py` (`obs.json` `chmod 600`, `auto_reconnect`, `reconnect_attempts` `0–99`) et `obs_stream.py` (connexion persistante unique, polling scènes/objets/filtres/stream + commandes `set_scene`, `set_scene_item`, `toggle_scene_item`, `set_source_filter`, `toggle_source_filter`, `reconnect` via `stdin`).
-- **Sélecteurs locaux Studio** : `pick_image.py` (images `.jpg`/`.jpeg`/`.png`, mémoire dans `image-picker.json`) et `export_dashboard.py` (export JSON schéma 1 atomique via `stdin` sans secrets, mémoire dans `export-picker.json`).
-- **Thèmes d’icônes de pages** : `icon_themes.py` + `icon_theme_catalog.json` — catalogue des 24 clés sémantiques, thème intégré `builtin` (`studio/icons/pages/*.svg`), premier pack téléchargeable `openclipart-classic` (24 SVG CC0 sur `openclipart.org`, prévisualisation mise en cache dans `$XDG_CACHE_HOME/edgedeck-studio/icon-theme-previews`, installation atomique dans `$XDG_DATA_HOME/edgedeck-studio/icon-themes`), import local de dossiers/archives `.zip` SVG avec validation XML/sécurité stricte (rejet `<script>`, `<foreignObject>`, `<!ENTITY`, `on*`, `javascript:`, path traversal).
-
-## Validation et archives
-`./scripts/test-module.sh system` et `./scripts/test-module.sh twitch` ; suite complète avant livraison. Historique antérieur : [archive v0.6.10](../docs/history/v0.6.10/backend/MODULE_CONTEXT.md) · [référence v0.6.6](../docs/history/v0.6.6/backend/MODULE_CONTEXT.md).
+## Validation
+`python3 -m unittest discover -s tests` · archive : [backup 0.6.10](../docs/history/v0.6.10-full-2026-12-26/backend/MODULE_CONTEXT.md).

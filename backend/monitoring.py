@@ -209,7 +209,8 @@ def valid_target(value):
     return all(re.fullmatch(r'[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?',x) for x in value.rstrip('.').split('.'))
 
 def selected_requests():
-    root=Path(os.environ.get('EDGE_STUDIO_CONFIG',str(Path(os.environ.get('XDG_CONFIG_HOME',str(Path.home()/'.config')))/'edge-deck-studio')))
+    from profile_paths import studio_config_dir
+    root=studio_config_dir()
     try:
         raw=json.loads(read(root/'dashboard.json')); widgets=raw.get('widgets',[])
         if not isinstance(widgets,list):return set(),set(),set()

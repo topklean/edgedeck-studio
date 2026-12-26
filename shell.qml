@@ -101,7 +101,58 @@ ShellRoot {
     }
     property alias audioRouting: audioRoutingService
     function audioKey(node) { return audioService.audioKey(node) }
-    DashboardStore { id: dashboard; configPath:root.configDir+"/dashboard.json" }
+    property alias profiles: profileManager
+    ProfileManager {
+        id: profileManager
+        rootDir: root.configDir
+        onAboutToFlushActiveProfile: dashboard.flushToDisk()
+        onAboutToSwitchProfile: dashboard.flushToDisk()
+        onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
+        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
+        onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message)
+    }
+    function applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message) {
+        if (layoutChanged && profileManager.activeDashboardPath) {
+            dashboard.reloadFromPath(profileManager.activeDashboardPath)
+        }
+        if (accountsChanged) {
+            if (chatProc) {
+                chatProc.running = false
+                chatProc.accountId = ""
+                messages.clear()
+                root.chatChannel = ""
+                root.chatStatus = "Connexion au chat…"
+            }
+            twitchFavoritesService.reloadAllForProfile()
+            twitchAccountService.refresh()
+            obsAccountService.refresh()
+            collectors.restartProfileCollectors()
+            Qt.callLater(root.syncOwnChat)
+        }
+        if (playlistsChanged) dashboard.notifyMusicLibraryChanged()
+        if (message) dashboard.status = message
+    }
+    function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
+        dashboard.reloadFromPath(dashboardPath)
+        if (profileManager.lastMessage) dashboard.status = profileManager.lastMessage
+        if (!initialLoad) {
+            root.overviewOpen = false
+            if (chatProc) {
+                chatProc.running = false
+                chatProc.accountId = ""
+                messages.clear()
+                root.chatChannel = ""
+                root.chatStatus = "Connexion au chat…"
+            }
+            twitchFavoritesService.reloadAllForProfile()
+            dashboard.notifyMusicLibraryChanged()
+        }
+        twitchAccountService.refresh()
+        obsAccountService.refresh()
+        collectors.restartProfileCollectors()
+        Qt.callLater(root.syncOwnChat)
+    }
+    DashboardStore { id: dashboard; configPath: "" }
     DashboardRequirements { id: requirements; store: dashboard }
     function needs(kinds) { return requirements.needs(kinds) }
     readonly property bool needsSystem: requirements.needsSystem

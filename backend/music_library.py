@@ -60,13 +60,11 @@ MAX_TRACKS = 2000
 MAX_SCAN_DEPTH = 6
 
 
+from profile_paths import studio_config_dir
+
+
 def config_dir():
-    override = os.environ.get('EDGE_STUDIO_CONFIG', '').strip()
-    if override:
-        return Path(override)
-    xdg = os.environ.get('XDG_CONFIG_HOME', '').strip()
-    base = Path(xdg) if xdg else (Path.home() / '.config')
-    return base / 'edge-deck-studio'
+    return studio_config_dir()
 
 
 def playlists_dir(override=None):

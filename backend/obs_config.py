@@ -10,13 +10,14 @@ import tempfile
 from pathlib import Path
 
 from backend_protocol import emit
+from profile_paths import accounts_config_dir
 
 DEFAULT_HOST = '127.0.0.1'
 DEFAULT_PORT = 4455
 DEFAULT_AUTO_RECONNECT = True
 DEFAULT_RECONNECT_ATTEMPTS = 5
 MAX_RECONNECT_ATTEMPTS = 99
-CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'edge-deck' / 'obs.json'
+CONFIG = accounts_config_dir() / 'obs.json'
 
 _HOST_RE = re.compile(r'^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$')
 

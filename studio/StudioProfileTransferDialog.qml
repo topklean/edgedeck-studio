@@ -1,0 +1,748 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "StudioPalette.js" as StudioPalette
+
+Popup {
+    id: dlg
+    objectName: "studioProfileTransferDialog"
+    readonly property var editorColors: StudioPalette.forItem(dlg)
+    property var profileManager: null
+
+    property string mode: "copy" // "copy" | "move"
+    property string activeSection: "pages" // "pages" | "widgets" | "accounts" | "playlists" | "settings"
+    property string sourceId: ""
+    property string targetId: ""
+    property string widgetSourcePageFilter: ""
+    property string targetPageId: ""
+
+    property var sourceInventory: null
+    property var targetInventory: null
+
+    property var selectedPages: []
+    property var selectedWidgets: []
+    property var selectedTwitch: []
+    property bool includeObs: false
+    property var selectedPlaylists: []
+    property bool copySettings: false
+
+    property string feedbackText: ""
+    property bool feedbackError: false
+    property var feedbackWarnings: []
+
+    modal: true
+    focus: true
+    closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
+    anchors.centerIn: Overlay.overlay
+    width: Math.min(720, Math.max(500, (Overlay.overlay ? Overlay.overlay.width : 720) - 48))
+    height: Math.min(600, Math.max(440, (Overlay.overlay ? Overlay.overlay.height : 600) - 48))
+    padding: 0
+
+    readonly property var profilesList: {
+        if (!profileManager) return []
+        profileManager.revision
+        return profileManager.profiles || []
+    }
+    readonly property var targetProfilesList: profilesList.filter(p => p && p.id !== sourceId)
+    readonly property int totalSelectedCount: selectedPages.length + selectedWidgets.length + selectedTwitch.length + (includeObs ? 1 : 0) + selectedPlaylists.length + (copySettings ? 1 : 0)
+    readonly property string targetName: {
+        for (let i = 0; i < profilesList.length; ++i) {
+            if (profilesList[i] && profilesList[i].id === targetId) return profilesList[i].name
+        }
+        return ""
+    }
+    readonly property var filteredSourceWidgets: {
+        const list = sourceInventory && Array.isArray(sourceInventory.widgets) ? sourceInventory.widgets : []
+        if (!widgetSourcePageFilter) return list
+        return list.filter(w => w && w.pid === widgetSourcePageFilter)
+    }
+    readonly property bool moveLeavesNoPages: {
+        if (mode !== "move" || !sourceInventory || !Array.isArray(sourceInventory.pages)) return false
+        return sourceInventory.pages.length > 0 && selectedPages.length >= sourceInventory.pages.length
+    }
+
+    function _toggleInArray(arr, val) {
+        const copy = arr ? arr.slice() : []
+        const idx = copy.indexOf(val)
+        if (idx >= 0) copy.splice(idx, 1)
+        else copy.push(val)
+        return copy
+    }
+
+    function _clearSelections() {
+        selectedPages = []
+        selectedWidgets = []
+        selectedTwitch = []
+        includeObs = false
+        selectedPlaylists = []
+        copySettings = false
+        widgetSourcePageFilter = ""
+        feedbackText = ""
+        feedbackError = false
+        feedbackWarnings = []
+    }
+
+    function _ensureDistinctTarget() {
+        if (targetId && targetId !== sourceId && profilesList.some(p => p.id === targetId)) return
+        for (let i = 0; i < profilesList.length; ++i) {
+            if (profilesList[i].id !== sourceId) {
+                targetId = profilesList[i].id
+                return
+            }
+        }
+        targetId = ""
+    }
+
+    function _requestInventories() {
+        if (!profileManager) return
+        sourceInventory = null
+        targetInventory = null
+        if (sourceId) profileManager.inspectProfile(sourceId)
+        if (targetId && targetId !== sourceId) profileManager.inspectProfile(targetId)
+    }
+
+    // preset: { section?, sourceId?, pages?, widgets?, mode? }
+    function openTransfer(preset) {
+        const opts = preset || ({})
+        _clearSelections()
+        mode = opts.mode === "move" ? "move" : "copy"
+        activeSection = opts.section || "pages"
+        sourceId = opts.sourceId || (profileManager ? profileManager.activeProfileId : "")
+        if (!sourceId && profilesList.length > 0) sourceId = profilesList[0].id
+        _ensureDistinctTarget()
+        if (Array.isArray(opts.pages)) selectedPages = opts.pages.slice()
+        if (Array.isArray(opts.widgets)) selectedWidgets = opts.widgets.slice()
+        targetPageId = ""
+        open()
+        _requestInventories()
+    }
+
+    function swapProfiles() {
+        if (!sourceId || !targetId || sourceId === targetId) return
+        const oldSrc = sourceId
+        sourceId = targetId
+        targetId = oldSrc
+        _clearSelections()
+        targetPageId = ""
+        _requestInventories()
+    }
+
+    function executeTransfer() {
+        if (!profileManager || !sourceId || !targetId || sourceId === targetId || totalSelectedCount === 0) return
+        feedbackText = mode === "move" ? "Déplacement en cours…" : "Copie en cours…"
+        feedbackError = false
+        feedbackWarnings = []
+        profileManager.transferElements({
+            sourceId: sourceId,
+            targetId: targetId,
+            mode: mode,
+            pages: selectedPages,
+            widgets: selectedWidgets,
+            targetPageId: targetPageId,
+            twitchAccounts: selectedTwitch,
+            includeObs: includeObs,
+            playlists: selectedPlaylists,
+            copySettings: copySettings
+        })
+    }
+
+    Connections {
+        target: dlg.profileManager
+        enabled: !!dlg.profileManager
+        function onProfileInspected(pid, inv) {
+            if (pid === dlg.sourceId) {
+                dlg.sourceInventory = inv
+            }
+            if (pid === dlg.targetId) {
+                dlg.targetInventory = inv
+                const tpages = inv && Array.isArray(inv.pages) ? inv.pages : []
+                if (!tpages.some(p => p.pid === dlg.targetPageId)) {
+                    dlg.targetPageId = tpages.length > 0 ? tpages[0].pid : ""
+                }
+            }
+        }
+        function onTransferCompleted(ok, message, warnings, counts) {
+            dlg.feedbackError = !ok
+            dlg.feedbackText = message || (ok ? "Transfert terminé." : "Échec du transfert.")
+            dlg.feedbackWarnings = Array.isArray(warnings) ? warnings : []
+            if (ok) {
+                dlg.selectedPages = []
+                dlg.selectedWidgets = []
+                dlg.selectedTwitch = []
+                dlg.includeObs = false
+                dlg.selectedPlaylists = []
+                dlg.copySettings = false
+                dlg._requestInventories()
+            }
+        }
+    }
+
+    // Styled checkbox row reused across all tabs.
+    component TransferRow: Rectangle {
+        id: rowCard
+        property bool checked: false
+        property string title: ""
+        property string subtitle: ""
+        property string badge: ""
+        property bool disabledRow: false
+        signal toggled()
+
+        Layout.fillWidth: true
+        implicitHeight: 42
+        radius: 6
+        color: rowCard.checked ? dlg.editorColors.selected
+            : rowMa.containsMouse && !rowCard.disabledRow ? dlg.editorColors.hover : dlg.editorColors.surface
+        border.width: rowCard.checked ? 1.5 : 1
+        border.color: rowCard.checked ? dlg.editorColors.accent : dlg.editorColors.border
+        opacity: rowCard.disabledRow ? 0.5 : 1.0
+
+        MouseArea {
+            id: rowMa
+            anchors.fill: parent
+            hoverEnabled: true
+            enabled: !rowCard.disabledRow
+            cursorShape: Qt.PointingHandCursor
+            onClicked: rowCard.toggled()
+        }
+
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 10
+            anchors.rightMargin: 10
+            spacing: 10
+
+            Rectangle {
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                radius: 4
+                color: rowCard.checked ? dlg.editorColors.accent : dlg.editorColors.bg
+                border.width: 1
+                border.color: rowCard.checked ? dlg.editorColors.accent : dlg.editorColors.border
+                Text {
+                    anchors.centerIn: parent
+                    visible: rowCard.checked
+                    text: "✓"
+                    color: dlg.editorColors.onAccent
+                    font.pixelSize: 11
+                    font.bold: true
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 1
+                Text {
+                    Layout.fillWidth: true
+                    text: rowCard.title
+                    color: rowCard.checked ? dlg.editorColors.accentText : dlg.editorColors.text
+                    font.pixelSize: 13
+                    font.bold: rowCard.checked
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    Layout.fillWidth: true
+                    visible: rowCard.subtitle.length > 0
+                    text: rowCard.subtitle
+                    color: dlg.editorColors.muted
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+
+            Rectangle {
+                visible: rowCard.badge.length > 0
+                implicitWidth: bTxt.implicitWidth + 10
+                implicitHeight: 20
+                radius: 10
+                color: dlg.editorColors.bg
+                border.width: 1
+                border.color: dlg.editorColors.border
+                Text {
+                    id: bTxt
+                    anchors.centerIn: parent
+                    text: rowCard.badge
+                    color: dlg.editorColors.muted
+                    font.pixelSize: 10
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+
+    Overlay.modal: Rectangle { color: "#80000000" }
+
+    background: Rectangle {
+        radius: 10
+        color: dlg.editorColors.panel
+        border.width: 1
+        border.color: dlg.editorColors.border
+    }
+
+    contentItem: ColumnLayout {
+        anchors.fill: parent
+        anchors.margins: 16
+        spacing: 10
+
+        // Header + mode Copy / Move toggle
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 10
+            Text {
+                Layout.fillWidth: true
+                text: "Transférer des éléments entre profils"
+                color: dlg.editorColors.text
+                font.pixelSize: 17
+                font.bold: true
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            RowLayout {
+                spacing: 4
+                StudioButton {
+                    objectName: "transferModeCopyButton"
+                    text: "Copier"
+                    highlighted: dlg.mode === "copy"
+                    onClicked: dlg.mode = "copy"
+                }
+                StudioButton {
+                    objectName: "transferModeMoveButton"
+                    text: "Déplacer"
+                    highlighted: dlg.mode === "move"
+                    onClicked: dlg.mode = "move"
+                }
+            }
+        }
+
+        // Source -> Destination selectors
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: routeRow.implicitHeight + 14
+            radius: 7
+            color: dlg.editorColors.bg
+            border.width: 1
+            border.color: dlg.editorColors.border
+
+            RowLayout {
+                id: routeRow
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
+                spacing: 8
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text { text: "PROFIL SOURCE"; color: dlg.editorColors.muted; font.pixelSize: 10; font.bold: true }
+                    StudioComboBox {
+                        id: srcCombo
+                        objectName: "transferSourceCombo"
+                        Layout.fillWidth: true
+                        model: dlg.profilesList
+                        textRole: "name"
+                        valueRole: "id"
+                        currentIndex: {
+                            for (let i = 0; i < dlg.profilesList.length; ++i)
+                                if (dlg.profilesList[i].id === dlg.sourceId) return i
+                            return 0
+                        }
+                        onActivated: idx => {
+                            if (idx >= 0 && idx < dlg.profilesList.length) {
+                                dlg.sourceId = dlg.profilesList[idx].id
+                                dlg._clearSelections()
+                                dlg._ensureDistinctTarget()
+                                dlg._requestInventories()
+                            }
+                        }
+                    }
+                }
+
+                StudioButton {
+                    objectName: "transferSwapButton"
+                    Layout.alignment: Qt.AlignBottom
+                    text: "⇄"
+                    enabled: dlg.profilesList.length >= 2
+                    onClicked: dlg.swapProfiles()
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 2
+                    Text { text: "PROFIL DESTINATION"; color: dlg.editorColors.muted; font.pixelSize: 10; font.bold: true }
+                    StudioComboBox {
+                        id: dstCombo
+                        objectName: "transferTargetCombo"
+                        Layout.fillWidth: true
+                        model: dlg.targetProfilesList
+                        textRole: "name"
+                        valueRole: "id"
+                        enabled: dlg.targetProfilesList.length > 0
+                        currentIndex: {
+                            for (let i = 0; i < dlg.targetProfilesList.length; ++i)
+                                if (dlg.targetProfilesList[i].id === dlg.targetId) return i
+                            return 0
+                        }
+                        onActivated: idx => {
+                            if (idx >= 0 && idx < dlg.targetProfilesList.length) {
+                                dlg.targetId = dlg.targetProfilesList[idx].id
+                                dlg.targetPageId = ""
+                                if (dlg.profileManager) dlg.profileManager.inspectProfile(dlg.targetId)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Section tabs with selection counters
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 5
+            Repeater {
+                model: [
+                    { key: "pages", label: "Pages", count: dlg.selectedPages.length },
+                    { key: "widgets", label: "Widgets", count: dlg.selectedWidgets.length },
+                    { key: "accounts", label: "Comptes", count: dlg.selectedTwitch.length + (dlg.includeObs ? 1 : 0) },
+                    { key: "playlists", label: "Playlists", count: dlg.selectedPlaylists.length },
+                    { key: "settings", label: "Réglages", count: dlg.copySettings ? 1 : 0 }
+                ]
+                delegate: Button {
+                    id: secBtn
+                    required property var modelData
+                    readonly property bool chosen: dlg.activeSection === modelData.key
+                    objectName: "transferTab_" + modelData.key
+                    Layout.fillWidth: true
+                    implicitHeight: 30
+                    hoverEnabled: true
+                    focusPolicy: Qt.NoFocus
+                    onClicked: dlg.activeSection = modelData.key
+                    background: Rectangle {
+                        radius: 6
+                        color: secBtn.chosen ? dlg.editorColors.accent
+                            : secBtn.hovered ? dlg.editorColors.hover : dlg.editorColors.surface
+                        border.width: secBtn.chosen ? 0 : 1
+                        border.color: dlg.editorColors.border
+                    }
+                    contentItem: Text {
+                        text: secBtn.modelData.label + (secBtn.modelData.count > 0 ? " (" + secBtn.modelData.count + ")" : "")
+                        color: secBtn.chosen ? dlg.editorColors.onAccent : dlg.editorColors.text
+                        font.pixelSize: 12
+                        font.bold: secBtn.chosen || secBtn.modelData.count > 0
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+
+        // Main section body
+        Rectangle {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            radius: 8
+            color: dlg.editorColors.bg
+            border.width: 1
+            border.color: dlg.editorColors.border
+
+            // Empty state when fewer than 2 profiles exist
+            Text {
+                anchors.centerIn: parent
+                width: parent.width - 40
+                visible: dlg.profilesList.length < 2
+                text: "Crée au moins un second profil pour pouvoir copier ou déplacer des éléments entre profils."
+                color: dlg.editorColors.muted
+                font.pixelSize: 13
+                wrapMode: Text.WordWrap
+                horizontalAlignment: Text.AlignHCenter
+            }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+                visible: dlg.profilesList.length >= 2
+
+                // Extra bar for Widgets tab: filter by source page + choose destination page
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: dlg.activeSection === "widgets"
+                    spacing: 8
+
+                    Text { text: "Page source :"; color: dlg.editorColors.muted; font.pixelSize: 12 }
+                    StudioComboBox {
+                        Layout.fillWidth: true
+                        model: {
+                            const base = [{ pid: "", name: "Toutes les pages" }]
+                            const sp = dlg.sourceInventory && Array.isArray(dlg.sourceInventory.pages) ? dlg.sourceInventory.pages : []
+                            return base.concat(sp)
+                        }
+                        textRole: "name"
+                        valueRole: "pid"
+                        currentIndex: {
+                            const sp = dlg.sourceInventory && Array.isArray(dlg.sourceInventory.pages) ? dlg.sourceInventory.pages : []
+                            for (let i = 0; i < sp.length; ++i)
+                                if (sp[i].pid === dlg.widgetSourcePageFilter) return i + 1
+                            return 0
+                        }
+                        onActivated: idx => {
+                            const sp = dlg.sourceInventory && Array.isArray(dlg.sourceInventory.pages) ? dlg.sourceInventory.pages : []
+                            dlg.widgetSourcePageFilter = idx > 0 && idx - 1 < sp.length ? sp[idx - 1].pid : ""
+                        }
+                    }
+
+                    Text { text: "Vers page cible :"; color: dlg.editorColors.muted; font.pixelSize: 12 }
+                    StudioComboBox {
+                        objectName: "transferTargetPageCombo"
+                        Layout.fillWidth: true
+                        model: dlg.targetInventory && Array.isArray(dlg.targetInventory.pages) ? dlg.targetInventory.pages : []
+                        textRole: "name"
+                        valueRole: "pid"
+                        currentIndex: {
+                            const tp = dlg.targetInventory && Array.isArray(dlg.targetInventory.pages) ? dlg.targetInventory.pages : []
+                            for (let i = 0; i < tp.length; ++i)
+                                if (tp[i].pid === dlg.targetPageId) return i
+                            return 0
+                        }
+                        onActivated: idx => {
+                            const tp = dlg.targetInventory && Array.isArray(dlg.targetInventory.pages) ? dlg.targetInventory.pages : []
+                            if (idx >= 0 && idx < tp.length) dlg.targetPageId = tp[idx].pid
+                        }
+                    }
+                }
+
+                // Warning when trying to move all pages out of source
+                Text {
+                    Layout.fillWidth: true
+                    visible: dlg.activeSection === "pages" && dlg.moveLeavesNoPages
+                    text: "Attention : le profil source doit conserver au moins une page. La dernière page sélectionnée restera dans la source."
+                    color: dlg.editorColors.danger
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+
+                ScrollView {
+                    id: itemsScroll
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    clip: true
+                    contentWidth: availableWidth
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    ScrollBar.vertical: ScrollBar {
+                        id: itemsBar
+                        readonly property bool canScroll: size > 0 && size < 0.999
+                        property bool scrollingRecent: false
+                        readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                        parent: itemsScroll
+                        x: itemsScroll.width - width
+                        y: itemsScroll.topPadding
+                        height: itemsScroll.availableHeight
+                        z: 5
+                        visible: canScroll
+                        padding: 0
+                        policy: ScrollBar.AsNeeded
+                        width: 5
+                        minimumSize: 0.14
+                        Timer {
+                            id: itemsHideTimer
+                            interval: 450
+                            repeat: false
+                            onTriggered: itemsBar.scrollingRecent = false
+                        }
+                        onPositionChanged: {
+                            if (canScroll) {
+                                scrollingRecent = true
+                                itemsHideTimer.restart()
+                            }
+                        }
+                        contentItem: Rectangle {
+                            implicitWidth: 5
+                            implicitHeight: 24
+                            radius: 2
+                            color: itemsBar.pressed ? dlg.editorColors.accent : dlg.editorColors.muted
+                            opacity: !itemsBar.shown ? 0.0 : itemsBar.pressed ? 0.68 : itemsBar.hovered ? 0.50 : 0.30
+                            Behavior on opacity { NumberAnimation { duration: itemsBar.shown ? 110 : 240; easing.type: Easing.OutCubic } }
+                        }
+                        background: Item {}
+                    }
+
+                    ColumnLayout {
+                        width: Math.max(0, itemsScroll.availableWidth - (itemsBar.canScroll ? 10 : 0))
+                        spacing: 6
+
+                        // TAB: PAGES
+                        Repeater {
+                            model: dlg.activeSection === "pages" && dlg.sourceInventory ? (dlg.sourceInventory.pages || []) : []
+                            delegate: TransferRow {
+                                required property var modelData
+                                objectName: "transferPageRow_" + modelData.pid
+                                checked: dlg.selectedPages.indexOf(modelData.pid) >= 0
+                                title: modelData.name
+                                subtitle: (modelData.widgetCount || 0) + ((modelData.widgetCount || 0) > 1 ? " widgets" : " widget")
+                                    + (modelData.icon ? " · icône : " + modelData.icon : "")
+                                badge: dlg.mode === "move" ? "Déplacer" : "Copier"
+                                onToggled: dlg.selectedPages = dlg._toggleInArray(dlg.selectedPages, modelData.pid)
+                            }
+                        }
+
+                        // TAB: WIDGETS
+                        Repeater {
+                            model: dlg.activeSection === "widgets" ? dlg.filteredSourceWidgets : []
+                            delegate: TransferRow {
+                                required property var modelData
+                                objectName: "transferWidgetRow_" + modelData.wid
+                                checked: dlg.selectedWidgets.indexOf(modelData.wid) >= 0
+                                title: (modelData.label && modelData.label.length > 0 ? modelData.label : modelData.kind)
+                                subtitle: "Page « " + modelData.pageName + " » · " + modelData.kind + " (" + modelData.gw + "×" + modelData.gh + ")"
+                                badge: modelData.single ? "Unique" : ""
+                                onToggled: dlg.selectedWidgets = dlg._toggleInArray(dlg.selectedWidgets, modelData.wid)
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: dlg.activeSection === "widgets" && dlg.filteredSourceWidgets.length === 0
+                            text: "Aucun widget dans cette sélection."
+                            color: dlg.editorColors.muted
+                            font.pixelSize: 12
+                        }
+
+                        // TAB: ACCOUNTS (Twitch + OBS)
+                        Repeater {
+                            model: dlg.activeSection === "accounts" && dlg.sourceInventory ? (dlg.sourceInventory.twitchAccounts || []) : []
+                            delegate: TransferRow {
+                                required property var modelData
+                                objectName: "transferTwitchRow_" + modelData.user_id
+                                checked: dlg.selectedTwitch.indexOf(modelData.user_id) >= 0
+                                title: "Twitch · " + modelData.login
+                                subtitle: modelData.hasFavorites
+                                    ? ("Inclut " + modelData.favoriteCount + " favori(s) affilié(s) · permissions privées 600")
+                                    : "Compte Twitch · permissions privées 600"
+                                badge: "Twitch"
+                                onToggled: dlg.selectedTwitch = dlg._toggleInArray(dlg.selectedTwitch, modelData.user_id)
+                            }
+                        }
+                        TransferRow {
+                            objectName: "transferObsRow"
+                            visible: dlg.activeSection === "accounts" && !!(dlg.sourceInventory && dlg.sourceInventory.obs && dlg.sourceInventory.obs.configured)
+                            checked: dlg.includeObs
+                            title: "OBS WebSocket"
+                            subtitle: dlg.sourceInventory && dlg.sourceInventory.obs
+                                ? (dlg.sourceInventory.obs.host + ":" + dlg.sourceInventory.obs.port + " · mot de passe conservé en chmod 600")
+                                : ""
+                            badge: "OBS"
+                            onToggled: dlg.includeObs = !dlg.includeObs
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: dlg.activeSection === "accounts"
+                                && (!dlg.sourceInventory
+                                    || ((dlg.sourceInventory.twitchAccounts || []).length === 0
+                                        && !(dlg.sourceInventory.obs && dlg.sourceInventory.obs.configured)))
+                            text: "Aucun compte Twitch ou OBS configuré dans le profil source."
+                            color: dlg.editorColors.muted
+                            font.pixelSize: 12
+                        }
+
+                        // TAB: PLAYLISTS
+                        Repeater {
+                            model: dlg.activeSection === "playlists" && dlg.sourceInventory ? (dlg.sourceInventory.playlists || []) : []
+                            delegate: TransferRow {
+                                required property var modelData
+                                objectName: "transferPlaylistRow_" + modelData.filename
+                                checked: dlg.selectedPlaylists.indexOf(modelData.filename) >= 0
+                                title: modelData.name
+                                subtitle: modelData.filename + " · " + (modelData.trackCount || 0) + " piste(s)"
+                                badge: "Playlist"
+                                onToggled: dlg.selectedPlaylists = dlg._toggleInArray(dlg.selectedPlaylists, modelData.filename)
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: dlg.activeSection === "playlists" && (!dlg.sourceInventory || (dlg.sourceInventory.playlists || []).length === 0)
+                            text: "Aucune playlist musicale gérée dans le profil source."
+                            color: dlg.editorColors.muted
+                            font.pixelSize: 12
+                        }
+
+                        // TAB: SETTINGS (copy only)
+                        TransferRow {
+                            objectName: "transferSettingsRow"
+                            visible: dlg.activeSection === "settings"
+                            checked: dlg.copySettings
+                            title: "Apparence et réglages globaux"
+                            subtitle: "Copie le thème du dashboard, le design boutons/widgets/icônes/audio, le tiroir et le thème d’icônes de pages (toujours en copie, jamais retiré de la source)."
+                            badge: "Copie seule"
+                            onToggled: dlg.copySettings = !dlg.copySettings
+                        }
+                    }
+                }
+            }
+        }
+
+        // Result / warnings banner
+        Rectangle {
+            Layout.fillWidth: true
+            visible: dlg.feedbackText.length > 0
+            implicitHeight: fbCol.implicitHeight + 12
+            radius: 6
+            color: dlg.editorColors.surface
+            border.width: 1
+            border.color: dlg.feedbackError ? dlg.editorColors.danger : dlg.editorColors.accent
+            ColumnLayout {
+                id: fbCol
+                anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
+                spacing: 3
+                Text {
+                    Layout.fillWidth: true
+                    text: dlg.feedbackText
+                    color: dlg.feedbackError ? dlg.editorColors.danger : dlg.editorColors.accentText
+                    font.pixelSize: 12
+                    font.bold: true
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+                Repeater {
+                    model: dlg.feedbackWarnings
+                    delegate: Text {
+                        required property string modelData
+                        Layout.fillWidth: true
+                        text: "• " + modelData
+                        color: dlg.editorColors.muted
+                        font.pixelSize: 11
+                        wrapMode: Text.WordWrap
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+
+        // Footer actions
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            Text {
+                Layout.fillWidth: true
+                text: dlg.totalSelectedCount > 0
+                    ? (dlg.totalSelectedCount + " élément(s) sélectionné(s)" + (dlg.mode === "move" ? " · retirés de la source après transfert" : ""))
+                    : "Sélectionne un ou plusieurs éléments dans les onglets ci-dessus."
+                color: dlg.editorColors.muted
+                font.pixelSize: 12
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+            StudioButton {
+                objectName: "transferCloseButton"
+                text: "Fermer"
+                onClicked: dlg.close()
+            }
+            StudioButton {
+                objectName: "transferExecuteButton"
+                highlighted: true
+                text: (dlg.mode === "move" ? "Déplacer vers « " : "Copier vers « ") + (dlg.targetName || "…") + " »"
+                enabled: !!dlg.profileManager && !dlg.profileManager.busy && dlg.profilesList.length >= 2 && dlg.targetId.length > 0 && dlg.totalSelectedCount > 0
+                onClicked: dlg.executeTransfer()
+            }
+        }
+    }
+}

@@ -242,6 +242,16 @@ QtObject {
     onNeedsTwitchChanged: if (twitchProc) twitchProc.running = needsTwitch
     onNeedsObsChanged: if (obsProc) obsProc.running = needsObs
 
+    function restartProfileCollectors() {
+        if (twitchProc && twitchProc.running) twitchProc.running = false
+        if (obsProc && obsProc.running) obsProc.running = false
+        obsBusy = false
+        obsCommandError = ""
+        stream = ({status:"loading", message:"Connexion au collecteur…"})
+        obs = ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
+        Qt.callLater(checkCollectors)
+    }
+
     // Called at shell startup and periodically. Chat has a separate retry policy.
     function checkCollectors() {
         if (needsSystem && !sysProc.running) sysProc.running = true

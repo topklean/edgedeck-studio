@@ -23,6 +23,19 @@ TwitchFavoritesState {
         accountServices[id] = instance
         return instance
     }
+    function reloadAllForProfile() {
+        const keys = Object.keys(accountServices || ({}))
+        for (let i = 0; i < keys.length; ++i) {
+            const inst = accountServices[keys[i]]
+            if (inst && typeof inst.destroy === "function") inst.destroy()
+        }
+        accountServices = ({})
+        loaded = false
+        channels = []
+        profiles = ({})
+        profileStatusValid = false
+        if (typeof ensureLoaded === "function") ensureLoaded()
+    }
     stateWorker: Process {
         stdout: SplitParser { onRead: line => service.acceptState(line) }
         onExited: (code, status) => service.stateExited(code)
