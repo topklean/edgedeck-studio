@@ -104,6 +104,151 @@ def history_file(pl_dir=None):
     return config_dir() / 'music-history.json'
 
 
+def library_config_file(pl_dir=None):
+    if pl_dir is not None:
+        return Path(pl_dir) / '.music-library.json'
+    return config_dir() / 'music-library.json'
+
+
+def _normalize_folder_list(raw_list, limit=64):
+    if not isinstance(raw_list, (list, tuple)):
+        return []
+    seen = set()
+    out = []
+    for item in raw_list:
+        if not isinstance(item, str):
+            continue
+        p = clean_path(item)
+        if not p:
+            continue
+        ap = os.path.normpath(os.path.abspath(p))
+        if ap in seen:
+            continue
+        seen.add(ap)
+        out.append(ap)
+        if len(out) >= limit:
+            break
+    return out
+
+
+def _default_library_config():
+    return {
+        'version': 1,
+        'folders': [],
+        'excludedFolders': [],
+        'useDefaultMusicDir': True,
+    }
+
+
+def load_library_config(pl_dir=None):
+    path = library_config_file(pl_dir)
+    if not path.is_file():
+        return {'exists': False, **_default_library_config()}
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+    except (OSError, json.JSONDecodeError):
+        return {'exists': False, **_default_library_config()}
+    if not isinstance(data, dict):
+        return {'exists': False, **_default_library_config()}
+    return {
+        'exists': True,
+        'version': 1,
+        'folders': _normalize_folder_list(data.get('folders'), limit=32),
+        'excludedFolders': _normalize_folder_list(data.get('excludedFolders'), limit=128),
+        'useDefaultMusicDir': bool(data.get('useDefaultMusicDir', True)),
+    }
+
+
+def _seed_library_config_if_missing(pl_dir=None, seed_folder=''):
+    cfg = load_library_config(pl_dir=pl_dir)
+    if cfg['exists']:
+        return {
+            'version': 1,
+            'folders': list(cfg['folders']),
+            'excludedFolders': list(cfg['excludedFolders']),
+            'useDefaultMusicDir': bool(cfg['useDefaultMusicDir']),
+        }
+    seeded = _default_library_config()
+    if seed_folder:
+        sp = clean_path(seed_folder)
+        if sp:
+            seeded['folders'] = _normalize_folder_list([sp], limit=32)
+    return seeded
+
+
+def save_library_config(payload, pl_dir=None):
+    if not isinstance(payload, dict):
+        return {'ok': False, 'error': 'invalid-config'}
+    cfg = {
+        'version': 1,
+        'folders': _normalize_folder_list(payload.get('folders'), limit=32),
+        'excludedFolders': _normalize_folder_list(payload.get('excludedFolders'), limit=128),
+        'useDefaultMusicDir': bool(payload.get('useDefaultMusicDir', True)),
+    }
+    try:
+        _atomic_write_text(library_config_file(pl_dir), json.dumps(cfg, ensure_ascii=False, indent=2) + '\n')
+    except OSError as exc:
+        return {'ok': False, 'error': str(exc)}
+    return {'ok': True, 'config': cfg}
+
+
+def add_source_folder(path_str, pl_dir=None, seed_folder=''):
+    cleaned = clean_path(path_str)
+    if not cleaned:
+        return {'ok': False, 'error': 'invalid-path'}
+    ap = os.path.normpath(os.path.abspath(cleaned))
+    cfg = _seed_library_config_if_missing(pl_dir=pl_dir, seed_folder=seed_folder)
+    if ap not in cfg['folders'] and len(cfg['folders']) < 32:
+        cfg['folders'].append(ap)
+    cfg['excludedFolders'] = [p for p in cfg['excludedFolders'] if p != ap]
+    return save_library_config(cfg, pl_dir=pl_dir)
+
+
+def remove_source_folder(path_str, pl_dir=None, seed_folder=''):
+    cleaned = clean_path(path_str)
+    if not cleaned:
+        return {'ok': False, 'error': 'invalid-path'}
+    ap = os.path.normpath(os.path.abspath(cleaned))
+    cfg = _seed_library_config_if_missing(pl_dir=pl_dir, seed_folder=seed_folder)
+    cfg['folders'] = [p for p in cfg['folders'] if p != ap]
+    if not cfg['folders']:
+        cfg['useDefaultMusicDir'] = False
+    return save_library_config(cfg, pl_dir=pl_dir)
+
+
+def set_use_default_dir(enabled, pl_dir=None, seed_folder=''):
+    cfg = _seed_library_config_if_missing(pl_dir=pl_dir, seed_folder=seed_folder)
+    cfg['useDefaultMusicDir'] = bool(enabled)
+    return save_library_config(cfg, pl_dir=pl_dir)
+
+
+def exclude_folder(path_str, pl_dir=None, seed_folder=''):
+    cleaned = clean_path(path_str)
+    if not cleaned:
+        return {'ok': False, 'error': 'invalid-path'}
+    ap = os.path.normpath(os.path.abspath(cleaned))
+    cfg = _seed_library_config_if_missing(pl_dir=pl_dir, seed_folder=seed_folder)
+    if ap not in cfg['excludedFolders'] and len(cfg['excludedFolders']) < 128:
+        cfg['excludedFolders'].append(ap)
+    return save_library_config(cfg, pl_dir=pl_dir)
+
+
+def restore_excluded_folder(path_str, pl_dir=None):
+    cleaned = clean_path(path_str)
+    if not cleaned:
+        return {'ok': False, 'error': 'invalid-path'}
+    ap = os.path.normpath(os.path.abspath(cleaned))
+    cfg = _seed_library_config_if_missing(pl_dir=pl_dir)
+    cfg['excludedFolders'] = [p for p in cfg['excludedFolders'] if p != ap]
+    return save_library_config(cfg, pl_dir=pl_dir)
+
+
+def clear_excluded_folders(pl_dir=None):
+    cfg = _seed_library_config_if_missing(pl_dir=pl_dir)
+    cfg['excludedFolders'] = []
+    return save_library_config(cfg, pl_dir=pl_dir)
+
+
 def _default_session_state():
     return {
         'playlistId': '',
@@ -967,10 +1112,59 @@ def _estimate_entries_duration(entries, meta_cache):
     return round(total, 1)
 
 
-def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
+def _resolve_effective_sources(folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    """Resolve active source folders, exclusions and exposed profile libraryConfig.
+
+    Profile-level music-library.json is the shared authority across all music_player
+    widgets in the active profile (persisted even if widgets are deleted).
+    Explicit Python/CLI overrides remain honored when no profile file overrides them.
+    """
+    explicit_override = (
+        extra_folders is not None
+        or excluded_folders is not None
+        or use_default_dir is not None
+    )
+    cfg = load_library_config(pl_dir=pl_dir)
+    if cfg['exists'] and not explicit_override:
+        folders_in = list(cfg['folders'])
+        primary = folders_in[0] if folders_in else ''
+        extras = folders_in[1:] if len(folders_in) > 1 else []
+        excl = list(cfg['excludedFolders'])
+        use_def = bool(cfg['useDefaultMusicDir'])
+        single_pl, src_folders = _resolve_source_folders(primary, extra_folders=extras, use_default_dir=use_def)
+        exposed = {
+            'folders': folders_in,
+            'excludedFolders': excl,
+            'useDefaultMusicDir': use_def,
+            'persisted': True,
+        }
+        return single_pl, src_folders, excl, exposed
+
+    use_def = True if use_default_dir is None else bool(use_default_dir)
+    excl = _normalize_folder_list(excluded_folders or [], limit=128)
+    single_pl, src_folders = _resolve_source_folders(folder_path, extra_folders=extra_folders, use_default_dir=use_def)
+    raw_folders = []
+    if folder_path:
+        cp = clean_path(folder_path)
+        if cp:
+            raw_folders.append(os.path.normpath(os.path.abspath(cp)))
+    for ef in _normalize_folder_list(extra_folders or [], limit=32):
+        if ef not in raw_folders:
+            raw_folders.append(ef)
+    exposed = {
+        'folders': raw_folders,
+        'excludedFolders': excl,
+        'useDefaultMusicDir': use_def,
+        'persisted': bool(cfg['exists']),
+    }
+    return single_pl, src_folders, excl, exposed
+
+
+def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     pdir = playlists_dir(pl_dir)
-    single_playlist, source_folders = _resolve_source_folders(
-        folder_path, extra_folders=extra_folders, use_default_dir=use_default_dir
+    single_playlist, source_folders, effective_excluded, lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     folder = source_folders[0] if source_folders else ''
 
@@ -993,7 +1187,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
             'totalDuration': _estimate_entries_duration(entries, meta_cache),
         })
 
-    folder_files = scan_audio_folders(source_folders, excluded_dirs=excluded_folders)
+    folder_files = scan_audio_folders(source_folders, excluded_dirs=effective_excluded)
     if len(source_folders) > 1:
         folder_label = f'Bibliothèque ({len(source_folders)} dossiers)'
     elif len(source_folders) == 1:
@@ -1086,7 +1280,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
     # Standard playlists discovered in the configured music folders
     seen_paths = {it['path'] for it in items if it.get('path')}
     for src_dir in source_folders:
-        for pl_file in scan_folder_playlists(src_dir, excluded_dirs=excluded_folders):
+        for pl_file in scan_folder_playlists(src_dir, excluded_dirs=effective_excluded):
             abs_pl = os.path.abspath(pl_file)
             if abs_pl in seen_paths:
                 continue
@@ -1116,15 +1310,17 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
         'playlistsDir': str(pdir),
         'ffmpeg': bool(shutil.which('ffmpeg')),
         'favoritesPaths': favs,
+        'libraryConfig': lib_cfg,
         'session': session_res['state'],
         'playlists': items,
     }
 
 
-def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
+def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     pdir = playlists_dir(pl_dir)
-    _single_pl, source_folders = _resolve_source_folders(
-        folder_path, extra_folders=extra_folders, use_default_dir=use_default_dir
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     folder = source_folders[0] if source_folders else ''
 
@@ -1170,7 +1366,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, ext
         }
 
     if playlist_id == SMART_LOSSLESS_ID:
-        folder_files = scan_audio_folders(source_folders, excluded_dirs=excluded_folders)
+        folder_files = scan_audio_folders(source_folders, excluded_dirs=effective_excluded)
         paths = _smart_lossless_paths(folder_files, meta_cache=meta_cache)
         tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in paths]
         meta_cache.save()
@@ -1188,7 +1384,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, ext
         }
 
     if not playlist_id or playlist_id == '__folder__':
-        files = scan_audio_folders(source_folders, excluded_dirs=excluded_folders)
+        files = scan_audio_folders(source_folders, excluded_dirs=effective_excluded)
         order_key = _playlist_order_key('__folder__', '|'.join(source_folders) if len(source_folders) > 1 else folder)
         files = _apply_saved_order(files, order_key, lambda p: os.path.abspath(p), pl_dir=pl_dir)
         tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in files]
@@ -1304,7 +1500,7 @@ def rename_playlist(playlist_id, new_name, pl_dir=None):
     }
 
 
-def duplicate_playlist(playlist_id, new_name='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
+def duplicate_playlist(playlist_id, new_name='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     loaded = load_playlist(
         playlist_id, folder_path=folder_path, pl_dir=pl_dir, cache_root=cache_root,
         extra_folders=extra_folders, excluded_folders=excluded_folders, use_default_dir=use_default_dir,
@@ -1467,7 +1663,7 @@ def remove_track(playlist_id, index, pl_dir=None):
     return {'ok': True, 'playlistId': playlist_id, 'count': len(tracks)}
 
 
-def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
+def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     if not isinstance(from_index, int) or not isinstance(to_index, int):
         return {'ok': False, 'error': 'invalid-index'}
     if isinstance(playlist_id, str) and playlist_id.startswith('smart:'):
@@ -1501,14 +1697,17 @@ def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None, e
     if from_index != to_index:
         moved = tracks.pop(from_index)
         tracks.insert(to_index, moved)
-    _sp, source_folders = _resolve_source_folders(folder_path, extra_folders=extra_folders, use_default_dir=use_default_dir)
+    _sp, source_folders, _excl, _cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
     order_folder = '|'.join(source_folders) if len(source_folders) > 1 else (source_folders[0] if source_folders else '')
     key = _playlist_order_key(loaded.get('playlistId') or playlist_id, order_folder)
     _save_playlist_order(key, [t['path'] for t in tracks if t.get('path')], pl_dir=pl_dir)
     return {'ok': True, 'playlistId': loaded.get('playlistId') or playlist_id, 'count': len(tracks)}
 
 
-def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
+def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     dst = clean_path(dest_path)
     if not dst or not os.path.isabs(dst):
         return {'ok': False, 'error': 'invalid-destination'}
@@ -2008,7 +2207,7 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
 
 
 def _extract_sources_option(args):
-    sources = {'extra': [], 'excluded': [], 'useDefaultDir': True}
+    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None}
     cleaned = []
     i = 0
     while i < len(args):
@@ -2016,6 +2215,7 @@ def _extract_sources_option(args):
             try:
                 raw = json.loads(args[i + 1] or '{}')
                 if isinstance(raw, dict):
+                    sources['provided'] = True
                     if isinstance(raw.get('extra'), list):
                         sources['extra'] = [p for p in raw['extra'] if isinstance(p, str)]
                     if isinstance(raw.get('excluded'), list):
@@ -2039,15 +2239,56 @@ def main(argv=None):
         return 1
     cmd = args[0]
     rest = args[1:]
-    src_kw = {
-        'extra_folders': src_opts['extra'],
-        'excluded_folders': src_opts['excluded'],
-        'use_default_dir': src_opts['useDefaultDir'],
-    }
+    src_kw = {}
+    if src_opts['provided']:
+        src_kw = {
+            'extra_folders': src_opts['extra'],
+            'excluded_folders': src_opts['excluded'],
+            'use_default_dir': src_opts['useDefaultDir'],
+        }
 
     if cmd == 'list':
         folder = rest[0] if rest else ''
         res = list_playlists(folder, **src_kw)
+    elif cmd == 'get-config':
+        cfg = load_library_config()
+        res = {'ok': True, 'config': cfg}
+    elif cmd == 'save-config':
+        raw_line = sys.stdin.readline() if (not rest or rest[0] == '--stdin') else rest[0]
+        try:
+            payload = json.loads(raw_line or '{}')
+        except json.JSONDecodeError:
+            res = {'ok': False, 'error': 'invalid-json'}
+        else:
+            res = save_library_config(payload)
+    elif cmd == 'add-folder':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = add_source_folder(rest[0], seed_folder=rest[1] if len(rest) > 1 else '')
+    elif cmd == 'remove-folder':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = remove_source_folder(rest[0], seed_folder=rest[1] if len(rest) > 1 else '')
+    elif cmd == 'set-default-dir':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-arg'}
+        else:
+            val = rest[0].strip().lower() in ('1', 'true', 'yes', 'on')
+            res = set_use_default_dir(val, seed_folder=rest[1] if len(rest) > 1 else '')
+    elif cmd == 'exclude-folder':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = exclude_folder(rest[0], seed_folder=rest[1] if len(rest) > 1 else '')
+    elif cmd == 'restore-excluded':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = restore_excluded_folder(rest[0])
+    elif cmd == 'clear-excluded':
+        res = clear_excluded_folders()
     elif cmd == 'load':
         if not rest:
             res = {'ok': False, 'error': 'missing-playlist-id'}

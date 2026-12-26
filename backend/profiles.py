@@ -147,10 +147,11 @@ def _copy_playlists_dir(src_playlists: Path, dest_playlists: Path) -> int:
             if item.suffix.lower() in (".m3u", ".m3u8", ".pls", ".xspf") or item.name in ("playlist-orders.json", ".playlist-orders.json"):
                 _copy_file_atomic(item, dest_playlists / item.name)
                 copied += 1
-    root_orders = src_playlists.parent / "playlist-orders.json"
-    if root_orders.is_file() and not root_orders.is_symlink():
-        _copy_file_atomic(root_orders, dest_playlists.parent / "playlist-orders.json")
-        copied += 1
+    for music_json in ("playlist-orders.json", "music-library.json", "music-state.json", "music-history.json"):
+        src_file = src_playlists.parent / music_json
+        if src_file.is_file() and not src_file.is_symlink():
+            _copy_file_atomic(src_file, dest_playlists.parent / music_json)
+            copied += 1
     return copied
 
 

@@ -52,7 +52,6 @@ Design.EdgeSurface {
     readonly property color mutedCol: theme.muted
     readonly property color textCol: theme.text
     readonly property string effectiveFolder: folderPath.length > 0 ? folderPath : defaultMusicDir
-    readonly property string sourcesJson: MusicLogic.buildSourcesJson(prefs.extraFolders, prefs.excludedFolders, prefs.useDefaultMusicDir)
     readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
 
     // Layout responsiveness & adjustable split (same ergonomics as Twitch FavoritesPage)
@@ -287,9 +286,6 @@ Design.EdgeSurface {
             engine.pause()
     }
     onEffectiveFolderChanged: {
-        if (!preview && libraryLoaded) refreshLibrary()
-    }
-    onSourcesJsonChanged: {
         if (!preview && libraryLoaded) refreshLibrary()
     }
 
@@ -589,7 +585,7 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         addSearchQuery = ""
         if (libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder, "--sources", sourcesJson]
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
             folderBrowseProc.running = true
         }
     }
@@ -601,7 +597,7 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         addSearchQuery = ""
         if (addingTracksMode && libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder, "--sources", sourcesJson]
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
             folderBrowseProc.running = true
         }
     }
@@ -614,7 +610,7 @@ Design.EdgeSurface {
         currentIndex = res.currentIndex
         if (currentPlaylistId === "__folder__") libraryTracks = res.tracks
         if (shuffle) rebuildShuffle()
-        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder, "--sources", sourcesJson])
+        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder])
     }
 
     function addSingleTrackToPlaylist(playlistId, trackPath) {
@@ -683,16 +679,14 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         renamingPlaylistId = ""
         exportingPlaylistId = ""
-        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder, "--sources", sourcesJson])
+        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder])
     }
 
     function excludeFolderAction(dirPath) {
         if (preview || !dirPath) return
-        const next = MusicLogic.addFolderUnique(prefs.excludedFolders, dirPath, 128)
         selectedGroupKey = ""
         closeTrackMenu()
-        settingRequested("excludedFoldersJson", JSON.stringify(next))
-        showFeedback("Dossier masqué (réversible dans Studio)")
+        runMutation("exclude-folder", ["exclude-folder", dirPath, effectiveFolder])
     }
 
     function openExportPlaylistPicker(playlistId, playlistName, fmt) {
@@ -831,6 +825,10 @@ Design.EdgeSurface {
                 if (root.currentPlaylistId === data.playlistId)
                     root.loadPlaylistById(root.currentPlaylistId, false)
                 root.refreshPlaylistCounts()
+                root.notifySharedLibraryChanged()
+            } else if (kind === "exclude-folder") {
+                root.showFeedback("Dossier masqué (réversible dans Studio)")
+                root.refreshLibrary()
                 root.notifySharedLibraryChanged()
             } else if (kind === "delete") {
                 root.confirmDeleteId = ""
@@ -1119,7 +1117,7 @@ Design.EdgeSurface {
                 } else if (pickerProc.mode === "add-files" && Array.isArray(data.paths) && data.paths.length > 0 && root.currentPlaylistEditable) {
                     root.addTracksToPlaylist(root.currentPlaylistId, data.paths)
                 } else if (pickerProc.mode === "export-playlist" && data.path && pickerProc.exportPlaylistId) {
-                    root.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, root.effectiveFolder, "--sources", root.sourcesJson])
+                    root.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, root.effectiveFolder])
                 }
             } catch (e) {}
         }
@@ -1129,7 +1127,7 @@ Design.EdgeSurface {
         if (preview) return
         libraryLoaded = true
         if (listProc.running) { listProc.pendingRefresh = true; return }
-        listProc.command = ["python3", backendScript, "list", effectiveFolder, "--sources", sourcesJson]
+        listProc.command = ["python3", backendScript, "list", effectiveFolder]
         listProc.running = true
     }
 
@@ -1141,7 +1139,7 @@ Design.EdgeSurface {
         if (preview || !plId) return
         if (loadProc.running) loadProc.running = false
         loadProc.autoPlayFirst = !!autoPlay
-        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder, "--sources", sourcesJson]
+        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder]
         loadProc.running = true
     }
 

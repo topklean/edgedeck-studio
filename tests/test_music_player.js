@@ -403,8 +403,8 @@ ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSe
 ok(widgetQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && widgetQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
 ok(widgetQml.includes('id: albumFolderGrid') && widgetQml.includes('id: groupDetailView') && widgetQml.includes('id: viewModePill'), 'Wave 4 Albums/Folders cover-art GridView and detail view present');
 ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMode combo');
-ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir'), 'Studio exposes multi-folder sources, 1-click remove and excluded subfolders');
-ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive folder exclusion');
+ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir') && propsQml.includes('runLibraryConfigMutation'), 'Studio manages profile-shared multi-folder sources, 1-click remove and excluded subfolders');
+ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && widgetQml.includes('"exclude-folder"') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
 ok(widgetQml.includes('horizontalAlignment: Text.AlignHCenter') && widgetQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
 ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');

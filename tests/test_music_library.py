@@ -623,6 +623,52 @@ class TestMusicLibrary(unittest.TestCase):
         empty_folder = [p for p in empty_list['playlists'] if p['id'] == '__folder__'][0]
         self.assertEqual(empty_folder['count'], 0)
 
+    def test_profile_shared_library_config_survives_widget_deletion(self):
+        dir_a = self.root / 'prof_a'
+        dir_b = self.root / 'prof_b'
+        sub_hide = dir_a / 'hidden_sub'
+        dir_a.mkdir()
+        dir_b.mkdir()
+        sub_hide.mkdir()
+        t1 = dir_a / 'one.wav'
+        t2 = sub_hide / 'two.wav'
+        t3 = dir_b / 'three.flac'
+        _write_test_wav(t1, duration_sec=0.4)
+        _write_test_wav(t2, duration_sec=0.4)
+        _write_minimal_flac(t3, title='Shared Track')
+
+        # Add folders and exclusion to profile-level music-library.json
+        r1 = ml.add_source_folder(str(dir_a), pl_dir=self.pl_dir)
+        self.assertTrue(r1['ok'])
+        r2 = ml.add_source_folder(str(dir_b), pl_dir=self.pl_dir)
+        self.assertTrue(r2['ok'])
+        r3 = ml.exclude_folder(str(sub_hide), pl_dir=self.pl_dir)
+        self.assertTrue(r3['ok'])
+
+        # Brand new widget with empty folder_path='' still gets the full shared profile library
+        listed = ml.list_playlists('', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(listed['ok'])
+        self.assertEqual(listed['libraryConfig']['folders'], [str(dir_a), str(dir_b)])
+        self.assertEqual(listed['libraryConfig']['excludedFolders'], [str(sub_hide)])
+        self.assertTrue(listed['libraryConfig']['persisted'])
+
+        loaded = ml.load_playlist('__folder__', '', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(set(t['path'] for t in loaded['tracks']), {str(t1), str(t3)})
+
+        # Restoring excluded folder immediately brings t2 back; local files were never touched
+        ml.restore_excluded_folder(str(sub_hide), pl_dir=self.pl_dir)
+        loaded2 = ml.load_playlist('__folder__', '', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(set(t['path'] for t in loaded2['tracks']), {str(t1), str(t2), str(t3)})
+
+        # Removing both folders sets useDefaultMusicDir=False so ~/Music does not reappear
+        ml.remove_source_folder(str(dir_a), pl_dir=self.pl_dir)
+        res_last = ml.remove_source_folder(str(dir_b), pl_dir=self.pl_dir)
+        self.assertEqual(res_last['config']['folders'], [])
+        self.assertFalse(res_last['config']['useDefaultMusicDir'])
+        listed_empty = ml.list_playlists('', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(listed_empty['folders'], [])
+        self.assertTrue(t1.is_file() and t2.is_file() and t3.is_file())
+
 
 if __name__ == '__main__':
     unittest.main()
