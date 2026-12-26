@@ -127,12 +127,9 @@ class StudioPageReorderTest(unittest.TestCase):
             'id: inspectorFlipAnim',
             'SplitView.preferredWidth: editorPage.animatedPagesWidth',
             'collapsed: editorPage.pagesCollapsed',
+            'readonly property int collapsedPagesWidth: 48',
             'inspectorOnLeft: editorPage.inspectorOnLeft',
             'onToggleSideRequested: editorPage.toggleInspectorSide()',
-            'objectName: "pagesHoverFlyout"',
-            'objectName: "pagesFlyoutList"',
-            'flyoutPageList.interactionBusy',
-            'pagesPane.railHovered',
             'readonly property bool isPagesHandle:',
             'readonly property bool lockHandle:',
             'implicitWidth: 6',
@@ -140,15 +137,18 @@ class StudioPageReorderTest(unittest.TestCase):
         ):
             self.assertIn(token, pages_qml)
 
+        self.assertNotIn('pagesHoverFlyout', pages_qml)
+
         for token in (
             'objectName: "collapsePagesButton"',
             'objectName: "expandPagesButton"',
             'objectName: "collapsedPagesRail"',
-            'objectName: "collapsedPagesHighlight"',
-            'objectName: "collapsedPagesClickArea"',
+            'objectName: "collapsedPagesScroll"',
+            'component PageRailButton: Button',
+            'icons/actions/page.svg',
+            'border.color: listPanel.editorColors.accent',
             'property bool overlayMode: false',
             'readonly property bool interactionBusy:',
-            'readonly property bool railHovered: railHoverHandler.hovered',
         ):
             self.assertIn(token, qml)
 

@@ -12,7 +12,8 @@ StudioSection {
     property bool collapsed: false
     property bool overlayMode: false
     readonly property bool interactionBusy: editingPid.length > 0 || pageListContainer.dragActive || pageListContainer.settling
-    readonly property bool railHovered: railHoverHandler.hovered
+    readonly property int railScrollBarWidth: 4
+    readonly property int railScrollGutter: 8
     theme: listPanel.editorColors
     clip: true
     signal deletePageRequested()
@@ -223,29 +224,100 @@ StudioSection {
 
     Layout.preferredWidth:224; Layout.fillHeight:true
 
-    // Hover highlight overlay across the entire collapsed rail.
-    Rectangle {
-        id: collapsedRailHighlight
-        objectName: "collapsedPagesHighlight"
-        anchors.fill: parent
-        radius: listPanel.radius
-        color: listPanel.editorColors.accent
-        opacity: listPanel.collapsed && listPanel.railHovered ? 0.14 : 0.0
-        visible: opacity > 0.005
-        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-    }
-    Rectangle {
-        anchors.fill: parent
-        radius: listPanel.radius
-        color: "transparent"
-        border.width: 1.5
-        border.color: listPanel.editorColors.accent
-        opacity: listPanel.collapsed && listPanel.railHovered ? 0.85 : 0.0
-        visible: opacity > 0.005
-        Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+    // Compact icon rail shown when the page column is collapsed (matches collapsed catalog rail).
+    component PageRailButton: Button {
+        id: pageRailBtn
+        required property string pid
+        required property string name
+        property int widgetCount: 0
+        property bool selected: false
+        readonly property color glyphColor: selected ? listPanel.editorColors.accentText
+            : hovered ? listPanel.editorColors.text
+            : listPanel.editorColors.muted
+
+        objectName: "pageRailItem_" + pid
+        Layout.fillWidth: true
+        implicitHeight: 30
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: name + " (" + widgetCount + ")"
+        onClicked: {
+            if (listPanel.win && listPanel.win.store && listPanel.win.store.choosePage) {
+                listPanel.win.store.choosePage(pid)
+                if (listPanel.win.restoreSelectionFocus) listPanel.win.restoreSelectionFocus()
+            }
+        }
+
+        background: StudioControlBackground {
+            owner: pageRailBtn
+            ink: listPanel.editorColors
+            flat: true
+            selected: pageRailBtn.selected
+
+            Rectangle {
+                visible: pageRailBtn.selected
+                width: 3
+                height: Math.max(8, parent.height - 10)
+                radius: 2
+                anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
+                color: listPanel.editorColors.accent
+            }
+        }
+
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 16
+                height: 16
+                source: Qt.resolvedUrl("icons/actions/page.svg")
+                sourceSize: Qt.size(32, 32)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                opacity: pageRailBtn.selected ? 1.0 : 0.92
+                layer.enabled: pageRailBtn.visible
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: pageRailBtn.glyphColor
+                    autoPaddingEnabled: false
+                }
+            }
+        }
+
+        ToolTip {
+            id: pageRailTip
+            visible: pageRailBtn.hovered
+            delay: 120
+            x: pageRailBtn.width + 6
+            y: Math.round((pageRailBtn.height - height) / 2)
+            padding: 0
+            text: pageRailBtn.name + "  ·  " + pageRailBtn.widgetCount + (pageRailBtn.widgetCount > 1 ? " widgets" : " widget")
+            background: Rectangle {
+                color: listPanel.editorColors.surface
+                border.width: 2
+                border.color: listPanel.editorColors.accent
+                radius: 6
+                Rectangle {
+                    width: 3
+                    anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
+                    radius: 2
+                    color: listPanel.editorColors.accent
+                }
+            }
+            contentItem: Text {
+                leftPadding: 13
+                rightPadding: 10
+                topPadding: 6
+                bottomPadding: 6
+                text: pageRailTip.text
+                color: listPanel.editorColors.text
+                font.pixelSize: 12
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+        }
     }
 
-    // Compact rail shown when the page column is collapsed.
     Item {
         id: collapsedPagesRail
         objectName: "collapsedPagesRail"
@@ -255,40 +327,26 @@ StudioSection {
         enabled: listPanel.collapsed
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
 
-        HoverHandler {
-            id: railHoverHandler
-            enabled: listPanel.collapsed
-        }
-
-        // Clicking anywhere on the collapsed rail expands the pages column.
-        MouseArea {
-            id: railClickArea
-            objectName: "collapsedPagesClickArea"
-            anchors.fill: parent
-            enabled: listPanel.collapsed
-            acceptedButtons: Qt.LeftButton
-            cursorShape: Qt.PointingHandCursor
-            onClicked: listPanel.collapseToggled()
-        }
-
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 4
-            spacing: 8
+            spacing: 5
 
             Button {
                 id: expandPagesBtn
                 objectName: "expandPagesButton"
                 Layout.alignment: Qt.AlignHCenter
-                width: 28
-                height: 28
+                implicitWidth: 30
+                implicitHeight: 28
                 padding: 0
                 hoverEnabled: true
+                focusPolicy: Qt.NoFocus
                 Accessible.name: "Afficher la colonne des pages"
                 onClicked: listPanel.collapseToggled()
                 background: StudioControlBackground {
                     owner: expandPagesBtn
                     ink: listPanel.editorColors
+                    flat: true
                 }
                 contentItem: Item {
                     Image {
@@ -302,7 +360,7 @@ StudioSection {
                         layer.enabled: expandPagesBtn.visible
                         layer.effect: MultiEffect {
                             colorization: 1
-                            colorizationColor: (expandPagesBtn.hovered || listPanel.railHovered) ? listPanel.editorColors.accent : listPanel.editorColors.text
+                            colorizationColor: expandPagesBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.text
                             autoPaddingEnabled: false
                         }
                     }
@@ -310,44 +368,108 @@ StudioSection {
                 ToolTip {
                     id: expandTip
                     visible: expandPagesBtn.hovered
-                    delay: 300
+                    delay: 120
+                    x: expandPagesBtn.width + 6
+                    y: Math.round((expandPagesBtn.height - height) / 2)
+                    padding: 0
                     text: "Afficher la colonne des pages"
                     background: Rectangle {
-                        color: listPanel.editorColors.panel
-                        border.width: 1
-                        border.color: listPanel.editorColors.border
-                        radius: 5
+                        color: listPanel.editorColors.surface
+                        border.width: 2
+                        border.color: listPanel.editorColors.accent
+                        radius: 6
+                        Rectangle {
+                            width: 3
+                            anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
+                            radius: 2
+                            color: listPanel.editorColors.accent
+                        }
                     }
                     contentItem: Text {
+                        leftPadding: 13
+                        rightPadding: 10
+                        topPadding: 6
+                        bottomPadding: 6
                         text: expandTip.text
                         color: listPanel.editorColors.text
-                        font.pixelSize: 11
+                        font.pixelSize: 12
+                        font.bold: true
                         textFormat: Text.PlainText
                     }
                 }
             }
 
-            Text {
-                Layout.alignment: Qt.AlignHCenter
-                text: (listPanel.currentPageIndex >= 0 ? (listPanel.currentPageIndex + 1) : 1) + "/" + Math.max(1, win.store.pages.count)
-                color: listPanel.railHovered ? listPanel.editorColors.accent : listPanel.editorColors.accentText
-                font.pixelSize: 10
-                font.bold: true
-                textFormat: Text.PlainText
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.leftMargin: 4
+                Layout.rightMargin: 4
+                height: 1
+                color: listPanel.editorColors.border
+                opacity: 0.55
             }
 
-            Item {
+            ScrollView {
+                id: collapsedPagesScroll
+                objectName: "collapsedPagesScroll"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Text {
-                    anchors.centerIn: parent
-                    rotation: -90
-                    text: "PAGES"
-                    color: listPanel.railHovered ? listPanel.editorColors.text : listPanel.editorColors.muted
-                    font.pixelSize: 11
-                    font.bold: true
-                    font.letterSpacing: 1.4
-                    textFormat: Text.PlainText
+                clip: true
+                contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical: ScrollBar {
+                    id: collapsedRailBar
+                    objectName: "collapsedPagesRailScrollBar"
+                    readonly property bool canScroll: size > 0 && size < 0.999
+                    property bool scrollingRecent: false
+                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                    parent: collapsedPagesScroll
+                    x: collapsedPagesScroll.width - width
+                    y: collapsedPagesScroll.topPadding
+                    height: collapsedPagesScroll.availableHeight
+                    z: 5
+                    visible: canScroll
+                    padding: 0
+                    policy: ScrollBar.AsNeeded
+                    width: listPanel.railScrollBarWidth
+                    minimumSize: 0.14
+                    Timer {
+                        id: collapsedRailFade
+                        interval: 450
+                        repeat: false
+                        onTriggered: collapsedRailBar.scrollingRecent = false
+                    }
+                    onPositionChanged: {
+                        if (canScroll) {
+                            scrollingRecent = true
+                            collapsedRailFade.restart()
+                        }
+                    }
+                    contentItem: Rectangle {
+                        implicitWidth: listPanel.railScrollBarWidth
+                        implicitHeight: 24
+                        radius: 2
+                        color: collapsedRailBar.pressed ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                        opacity: !collapsedRailBar.shown ? 0.0 : collapsedRailBar.pressed ? 0.68 : collapsedRailBar.hovered ? 0.50 : 0.30
+                        Behavior on opacity { NumberAnimation { duration: collapsedRailBar.shown ? 110 : 240; easing.type: Easing.OutCubic } }
+                    }
+                    background: Item {}
+                }
+
+                ColumnLayout {
+                    width: Math.max(0, collapsedPagesScroll.availableWidth - (collapsedRailBar.canScroll ? listPanel.railScrollGutter : 0))
+                    spacing: 3
+
+                    Repeater {
+                        id: collapsedPagesRepeater
+                        model: win.store.pages
+                        delegate: PageRailButton {
+                            selected: pid === win.store.currentPage
+                            widgetCount: {
+                                win.store.revision
+                                return win.store.items ? win.store.items(pid).length : 0
+                            }
+                        }
+                    }
                 }
             }
         }

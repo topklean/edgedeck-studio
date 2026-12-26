@@ -11,15 +11,13 @@ ColumnLayout {
     signal deletePageRequested()
     signal resetRequested()
 
-    readonly property int collapsedPagesWidth: 38
+    readonly property int collapsedPagesWidth: 48
     property real expandedPagesWidth: 224
     property real animatedPagesWidth: 224
     property bool pagesCollapsed: !!(win && win.pageListCollapsed)
     property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
     property bool pagesAnimating: false
     property bool inspectorMovedToLeft: false
-    property bool pagesFlyoutOpen: false
-    readonly property bool flyoutShouldStayOpen: pagesCollapsed && !pagesAnimating && (pagesPane.railHovered || flyoutHover.hovered || flyoutPageList.interactionBusy)
 
     Component.onCompleted: {
         animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
@@ -29,57 +27,8 @@ ColumnLayout {
         }
     }
 
-    onVisibleChanged: {
-        if (!visible) {
-            flyoutOpenTimer.stop()
-            flyoutCloseTimer.stop()
-            pagesFlyoutOpen = false
-        }
-    }
-
-    onPagesCollapsedChanged: {
-        if (!pagesCollapsed) {
-            flyoutOpenTimer.stop()
-            flyoutCloseTimer.stop()
-            pagesFlyoutOpen = false
-        }
-    }
-
-    onFlyoutShouldStayOpenChanged: {
-        if (!pagesCollapsed || pagesAnimating) {
-            flyoutOpenTimer.stop()
-            flyoutCloseTimer.stop()
-            pagesFlyoutOpen = false
-            return
-        }
-        if (flyoutShouldStayOpen) {
-            flyoutCloseTimer.stop()
-            if (!pagesFlyoutOpen) flyoutOpenTimer.restart()
-        } else {
-            flyoutOpenTimer.stop()
-            if (pagesFlyoutOpen) flyoutCloseTimer.restart()
-        }
-    }
-
-    Timer {
-        id: flyoutOpenTimer
-        interval: 180
-        repeat: false
-        onTriggered: if (editorPage.flyoutShouldStayOpen) editorPage.pagesFlyoutOpen = true
-    }
-
-    Timer {
-        id: flyoutCloseTimer
-        interval: 160
-        repeat: false
-        onTriggered: if (!editorPage.flyoutShouldStayOpen) editorPage.pagesFlyoutOpen = false
-    }
-
     function togglePagesCollapsed() {
         const nextCollapsed = !pagesCollapsed
-        flyoutOpenTimer.stop()
-        flyoutCloseTimer.stop()
-        pagesFlyoutOpen = false
         if (nextCollapsed && pagesPane.width >= 224)
             expandedPagesWidth = Math.max(224, Math.min(310, Math.round(pagesPane.width)))
         pagesWidthAnim.stop()
@@ -152,7 +101,7 @@ ColumnLayout {
         }
     }
 
-    spacing:10
+    spacing: 10
     Item {
         id: pagesWorkspace
         Layout.fillWidth: true
@@ -163,7 +112,7 @@ ColumnLayout {
             id: pagesSplit
             objectName: "studioPagesSplit"
             anchors.fill: parent
-            orientation:Qt.Horizontal
+            orientation: Qt.Horizontal
             handle: Rectangle {
                 readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
                 readonly property bool lockHandle: (editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle
@@ -186,7 +135,7 @@ ColumnLayout {
             StudioCanvasCatalog {
                 id: canvasPane
                 win: editorPage.win; viewportHeight: editorPage.viewportHeight
-                SplitView.fillWidth:true; SplitView.minimumWidth:400
+                SplitView.fillWidth: true; SplitView.minimumWidth: 400
                 transform: Translate { id: canvasShift; x: 0 }
             }
             StudioWidgetProperties {
@@ -198,61 +147,5 @@ ColumnLayout {
                 transform: Translate { id: inspectorShift; x: 0 }
             }
         }
-
-        // Hover-activated flyout overlay when the page column is collapsed.
-        Item {
-            id: pagesFlyout
-            objectName: "pagesHoverFlyout"
-            z: 50
-            anchors { top: parent.top; bottom: parent.bottom }
-            width: Math.max(224, Math.min(310, Math.round(editorPage.expandedPagesWidth)))
-            x: editorPage.pagesFlyoutOpen ? 0 : -width
-            opacity: editorPage.pagesFlyoutOpen ? 1.0 : 0.0
-            visible: editorPage.pagesCollapsed && opacity > 0.01
-            enabled: editorPage.pagesCollapsed && editorPage.pagesFlyoutOpen
-
-            Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-            Behavior on opacity { NumberAnimation { duration: 160; easing.type: Easing.OutCubic } }
-
-            HoverHandler {
-                id: flyoutHover
-                enabled: editorPage.pagesCollapsed && editorPage.pagesFlyoutOpen
-            }
-
-            // Absorb clicks on empty areas of the flyout so they never leak to the canvas beneath.
-            MouseArea {
-                anchors.fill: parent
-                acceptedButtons: Qt.AllButtons
-                hoverEnabled: false
-            }
-
-            StudioPageList {
-                id: flyoutPageList
-                objectName: "pagesFlyoutList"
-                anchors.fill: parent
-                win: editorPage.win
-                collapsed: false
-                overlayMode: true
-                onCollapseToggled: editorPage.togglePagesCollapsed()
-                onDeletePageRequested: editorPage.deletePageRequested()
-            }
-
-            // Soft right drop shadow separating the floating overlay from underlying panels.
-            Rectangle {
-                anchors { top: parent.top; bottom: parent.bottom; left: parent.right }
-                width: 12
-                visible: editorPage.pagesFlyoutOpen
-                gradient: Gradient {
-                    orientation: Gradient.Horizontal
-                    GradientStop { position: 0.0; color: "#45000000" }
-                    GradientStop { position: 1.0; color: "#00000000" }
-                }
-            }
-        }
-    }
-    RowLayout {
-        Layout.fillWidth:true; visible:!win.store.ready
-        Item { Layout.fillWidth:true }
-        StudioButton { visible:!win.store.ready; text:"Réinitialiser la configuration"; onClicked:editorPage.resetRequested() }
     }
 }

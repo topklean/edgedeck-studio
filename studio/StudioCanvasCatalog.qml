@@ -378,18 +378,32 @@ ColumnLayout {
         ToolTip {
             id: railTip
             visible: railBtn.hovered && railBtn.iconOnly
-            delay: 250
-            text: railBtn.entry.label + " (" + railBtn.displayCount + ")"
+            delay: 120
+            x: railBtn.width + 6
+            y: Math.round((railBtn.height - height) / 2)
+            padding: 0
+            text: railBtn.entry.label + "  ·  " + railBtn.displayCount
             background: Rectangle {
-                color: canvasPanel.editorColors.panel
-                border.width: 1
-                border.color: canvasPanel.editorColors.border
-                radius: 5
+                color: canvasPanel.editorColors.surface
+                border.width: 2
+                border.color: canvasPanel.editorColors.accent
+                radius: 6
+                Rectangle {
+                    width: 3
+                    anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
+                    radius: 2
+                    color: canvasPanel.editorColors.accent
+                }
             }
             contentItem: Text {
+                leftPadding: 13
+                rightPadding: 10
+                topPadding: 6
+                bottomPadding: 6
                 text: railTip.text
                 color: canvasPanel.editorColors.text
-                font.pixelSize: 11
+                font.pixelSize: 12
+                font.bold: true
                 textFormat: Text.PlainText
             }
         }
@@ -2068,18 +2082,32 @@ ColumnLayout {
                                     ToolTip {
                                         id: expandRailTip
                                         visible: expandRailBtn.hovered
-                                        delay: 250
+                                        delay: 120
+                                        x: expandRailBtn.width + 6
+                                        y: Math.round((expandRailBtn.height - height) / 2)
+                                        padding: 0
                                         text: "Déplier le rail des catégories"
                                         background: Rectangle {
-                                            color: canvasPanel.editorColors.panel
-                                            border.width: 1
-                                            border.color: canvasPanel.editorColors.border
-                                            radius: 5
+                                            color: canvasPanel.editorColors.surface
+                                            border.width: 2
+                                            border.color: canvasPanel.editorColors.accent
+                                            radius: 6
+                                            Rectangle {
+                                                width: 3
+                                                anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
+                                                radius: 2
+                                                color: canvasPanel.editorColors.accent
+                                            }
                                         }
                                         contentItem: Text {
+                                            leftPadding: 13
+                                            rightPadding: 10
+                                            topPadding: 6
+                                            bottomPadding: 6
                                             text: expandRailTip.text
                                             color: canvasPanel.editorColors.text
-                                            font.pixelSize: 11
+                                            font.pixelSize: 12
+                                            font.bold: true
                                             textFormat: Text.PlainText
                                         }
                                     }
