@@ -55,7 +55,14 @@ for (const token of [
 
 const store = read('core/DashboardStore.qml');
 ok(store.includes('function reloadFromPath(newPath)'), 'DashboardStore reloadFromPath');
+ok(store.includes('disk.waitForJob()'), 'DashboardStore waits synchronously for FileView reload on profile switch');
+ok(store.includes('function flushToDisk()'), 'DashboardStore flushes pending disk writes before clone/switch');
+ok(store.includes('property var _historyByPath: ({})'), 'DashboardStore preserves Undo/Redo history per profile path');
+ok(store.includes('function forgetHistoryForPath(path)'), 'DashboardStore purges history for deleted profiles');
 ok(store.includes('Component.onCompleted: if (configPath) load()'), 'DashboardStore waits for active profile path when empty');
+
+const prefs = read('studio/StudioPreferences.qml');
+ok(prefs.includes('if (!path || typeof path !== "string") return ""'), 'StudioPreferences handles empty initial configPath safely');
 
 const collectors = read('core/DashboardCollectors.qml');
 ok(collectors.includes('function restartProfileCollectors()'), 'DashboardCollectors restartProfileCollectors');

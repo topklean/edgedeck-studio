@@ -22,6 +22,8 @@ Item {
     property int revision: 0
 
     signal aboutToSwitchProfile()
+    signal aboutToFlushActiveProfile()
+    signal profileDeleted(string deletedDashboardPath)
     signal profileActivated(string profileId, string profileDir, string dashboardPath, bool initialLoad)
     signal operationFinished(string action, bool ok, string message)
 
@@ -35,11 +37,12 @@ Item {
         return cmd.concat(subArgs)
     }
 
-    function _run(action, subArgs, isSwitchLike) {
+    function _run(action, subArgs, isSwitchLike, needsFlush) {
         if (worker.running) {
-            _queued = { action: action, subArgs: subArgs, isSwitchLike: !!isSwitchLike }
+            _queued = { action: action, subArgs: subArgs, isSwitchLike: !!isSwitchLike, needsFlush: !!needsFlush }
             return
         }
+        if (needsFlush || isSwitchLike) aboutToFlushActiveProfile()
         if (isSwitchLike) aboutToSwitchProfile()
         busyAction = action
         worker.handled = false
@@ -76,16 +79,16 @@ Item {
     }
 
     function init() {
-        _run("init", ["init"], false)
+        _run("init", ["init"], false, false)
     }
 
     function refresh() {
-        _run("list", ["list"], false)
+        _run("list", ["list"], false, true)
     }
 
     function switchProfile(profileId) {
         if (!profileId || profileId === activeProfileId) return
-        _run("switch", ["switch", "--id", String(profileId)], true)
+        _run("switch", ["switch", "--id", String(profileId)], true, true)
     }
 
     function createProfile(name, description, switchNow) {
@@ -95,7 +98,7 @@ Item {
         if (description !== undefined && description !== null && String(description).trim().length > 0)
             args.push("--description", String(description).trim())
         if (switchNow) args.push("--switch")
-        _run("create", args, !!switchNow)
+        _run("create", args, !!switchNow, !!switchNow)
     }
 
     function cloneProfile(sourceId, name, description, options, switchNow) {
@@ -111,7 +114,7 @@ Item {
         args.push("--include-obs", opts.obs === false ? "0" : "1")
         args.push("--include-playlists", opts.playlists === false ? "0" : "1")
         if (switchNow) args.push("--switch")
-        _run("clone", args, !!switchNow)
+        _run("clone", args, !!switchNow, true)
     }
 
     function renameProfile(profileId, name, description) {
@@ -119,13 +122,15 @@ Item {
         const args = ["rename", "--id", String(profileId), "--name", String(name).trim()]
         if (description !== undefined && description !== null)
             args.push("--description", String(description).trim())
-        _run("rename", args, false)
+        _run("rename", args, false, false)
     }
 
     function deleteProfile(profileId) {
         if (!profileId) return
+        const target = profileById(profileId)
+        if (target && target.dashboardPath) profileDeleted(target.dashboardPath)
         const deletingActive = (profileId === activeProfileId)
-        _run("delete", ["delete", "--id", String(profileId)], deletingActive)
+        _run("delete", ["delete", "--id", String(profileId)], deletingActive, deletingActive)
     }
 
     function profileById(profileId) {
@@ -177,7 +182,7 @@ Item {
                 if (manager._queued) {
                     const next = manager._queued
                     manager._queued = null
-                    manager._run(next.action, next.subArgs, next.isSwitchLike)
+                    manager._run(next.action, next.subArgs, next.isSwitchLike, next.needsFlush)
                 }
             })
         }

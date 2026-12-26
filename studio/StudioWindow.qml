@@ -581,6 +581,8 @@ FloatingWindow {
     StudioProfileDialog {
         id: profileDialog
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
+        store: win.store
+        service: win.service
     }
     Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

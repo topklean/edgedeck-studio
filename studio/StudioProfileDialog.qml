@@ -8,6 +8,8 @@ Popup {
     objectName: "studioProfileDialog"
     readonly property var editorColors: StudioPalette.forItem(dlg)
     property var profileManager: null
+    property var store: null
+    property var service: null
 
     // "create" | "clone" | "manage"
     property string mode: "manage"
@@ -71,11 +73,25 @@ Popup {
 
     function _profileSummary(entry) {
         if (!entry) return ""
+        const isCurrent = entry.id === activeProfileId
+        let pCount = entry.pageCount || 0
+        let wCount = entry.widgetCount || 0
+        let tCount = entry.twitchAccountCount || 0
+        let obsOn = !!entry.obsConfigured
+        if (isCurrent && store) {
+            store.revision
+            if (store.pages) pCount = store.pages.count
+            if (store.widgets) wCount = store.widgets.count
+        }
+        if (isCurrent && service) {
+            if (service.twitchAccount) tCount = service.twitchAccount.accountCount
+            if (service.obsAccount && service.obsAccount.info) obsOn = !!service.obsAccount.info.configured
+        }
         const parts = []
-        parts.push((entry.pageCount || 0) + ((entry.pageCount || 0) > 1 ? " pages" : " page"))
-        parts.push((entry.widgetCount || 0) + ((entry.widgetCount || 0) > 1 ? " widgets" : " widget"))
-        if (entry.twitchAccountCount > 0) parts.push("Twitch (" + entry.twitchAccountCount + ")")
-        if (entry.obsConfigured) parts.push("OBS")
+        parts.push(pCount + (pCount > 1 ? " pages" : " page"))
+        parts.push(wCount + (wCount > 1 ? " widgets" : " widget"))
+        if (tCount > 0) parts.push("Twitch (" + tCount + ")")
+        if (obsOn) parts.push("OBS")
         if (entry.playlistCount > 0) parts.push(entry.playlistCount + " playlist" + (entry.playlistCount > 1 ? "s" : ""))
         return parts.join(" · ")
     }

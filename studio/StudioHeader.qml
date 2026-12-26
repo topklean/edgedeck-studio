@@ -288,9 +288,20 @@ Rectangle {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: (profRowBtn.modelData.pageCount || 0) + " p."
-                                                + (profRowBtn.modelData.twitchAccountCount > 0 ? " · Twitch (" + profRowBtn.modelData.twitchAccountCount + ")" : "")
-                                                + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
+                                            text: {
+                                                if (profRowBtn.isCurrent && win && win.store) {
+                                                    win.store.revision
+                                                    const pCount = win.store.pages ? win.store.pages.count : (profRowBtn.modelData.pageCount || 0)
+                                                    const tCount = win.service && win.service.twitchAccount ? win.service.twitchAccount.accountCount : (profRowBtn.modelData.twitchAccountCount || 0)
+                                                    const obsOn = win.service && win.service.obsAccount && win.service.obsAccount.info ? !!win.service.obsAccount.info.configured : !!profRowBtn.modelData.obsConfigured
+                                                    return pCount + " p."
+                                                        + (tCount > 0 ? " · Twitch (" + tCount + ")" : "")
+                                                        + (obsOn ? " · OBS" : "")
+                                                }
+                                                return (profRowBtn.modelData.pageCount || 0) + " p."
+                                                    + (profRowBtn.modelData.twitchAccountCount > 0 ? " · Twitch (" + profRowBtn.modelData.twitchAccountCount + ")" : "")
+                                                    + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
+                                            }
                                             color: colors.muted
                                             font.pixelSize: 11
                                             elide: Text.ElideRight

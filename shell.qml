@@ -105,9 +105,9 @@ ShellRoot {
     ProfileManager {
         id: profileManager
         rootDir: root.configDir
-        onAboutToSwitchProfile: {
-            if (dashboard.ready && dashboard.saveState === "pending") dashboard.save(true)
-        }
+        onAboutToFlushActiveProfile: dashboard.flushToDisk()
+        onAboutToSwitchProfile: dashboard.flushToDisk()
+        onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
     }
     function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {

@@ -125,8 +125,9 @@ Item {
     // Opaque JSON is never appended to a ListModel or passed to a view.
     property string preservedJson: "{}"
     property int serial: 0
-    // Bounded 10-step undo/redo history for Studio editing actions.
+    // Bounded 10-step undo/redo history for Studio editing actions (preserved per profile path).
     property var historyState: H.create("", H.MAX_STEPS)
+    property var _historyByPath: ({})
     property bool _applyingHistory: false
     property string saveState: "saved" // "pending" | "saving" | "saved" | "error"
     readonly property bool canUndo: historyState.past.length > 0
@@ -220,6 +221,7 @@ Item {
             historyState = skipHistory
                 ? H.replacePresent(historyState, text)
                 : H.push(historyState, text)
+            if (configPath) _historyByPath[configPath] = historyState
         }
         if (!skipHistory) {
             saveState = "saving"
@@ -227,6 +229,19 @@ Item {
         }
         status = "Configuration enregistrée localement"
         disk.setText(text)
+    }
+    function flushToDisk() {
+        if (!ready) return
+        if (saveState === "pending") save(true)
+        if (typeof disk.waitForJob === "function") disk.waitForJob()
+    }
+    function forgetHistoryForPath(path) {
+        if (!path || !_historyByPath) return
+        if (Object.prototype.hasOwnProperty.call(_historyByPath, path)) {
+            const next = Object.assign({}, _historyByPath)
+            delete next[path]
+            _historyByPath = next
+        }
     }
     function _reconcilePages(targetPages) {
         const keep = Object.create(null)
@@ -307,6 +322,7 @@ Item {
         const step = H.undo(historyState)
         if (!step) return false
         historyState = step.state
+        if (configPath) _historyByPath[configPath] = historyState
         return _applyHistorySnapshot(step.snapshot, "Action annulée")
     }
     function redo() {
@@ -314,6 +330,7 @@ Item {
         const step = H.redo(historyState)
         if (!step) return false
         historyState = step.state
+        if (configPath) _historyByPath[configPath] = historyState
         return _applyHistorySnapshot(step.snapshot, "Action rétablie")
     }
     function load() {
@@ -334,19 +351,35 @@ Item {
         globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
         ready=!bad
         const initialText = ready ? _serializedSnapshot() : ""
-        historyState = ready ? H.create(initialText, H.MAX_STEPS) : H.create("", H.MAX_STEPS)
+        if (ready) {
+            const cached = (configPath && _historyByPath && Object.prototype.hasOwnProperty.call(_historyByPath, configPath))
+                ? _historyByPath[configPath]
+                : null
+            if (cached && cached.present === initialText) {
+                historyState = cached
+            } else {
+                historyState = H.create(initialText, H.MAX_STEPS)
+                if (configPath) _historyByPath[configPath] = historyState
+            }
+        } else {
+            historyState = H.create("", H.MAX_STEPS)
+        }
         saveSettleTimer.stop()
         saveState = ready ? "saved" : "error"
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
     function reloadFromPath(newPath) {
         if (typeof newPath !== "string" || !newPath) return
+        if (configPath && ready) {
+            _historyByPath[configPath] = historyState
+        }
         clearSelection()
         clipboardWidgets = []
         if (typeof clearTwitchToolbarPreview === "function") clearTwitchToolbarPreview()
         if (typeof clearMonitorSimulationPreview === "function") clearMonitorSimulationPreview()
         if (configPath !== newPath) configPath = newPath
         disk.reload()
+        if (typeof disk.waitForJob === "function") disk.waitForJob()
         load()
     }
     Component.onCompleted: if (configPath) load()

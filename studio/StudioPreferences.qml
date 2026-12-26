@@ -21,6 +21,7 @@ QtObject {
     property alias catalogCanvasRatio: settings.catalogCanvasRatio
 
     function settingsUrl(path) {
+        if (!path || typeof path !== "string") return ""
         // The dashboard path is a filesystem path, not an already escaped URL.
         const ini = path.replace(/dashboard\.json$/, "studio.ini")
         const encoded = ini.split("/").map(part => encodeURIComponent(part)).join("/")
