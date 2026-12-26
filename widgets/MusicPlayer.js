@@ -48,6 +48,27 @@ var SORT_MODES = [
     { id: "lossless", label: "Lossless d'abord", shortLabel: "Lossless" }
 ];
 
+var VIEW_MODES = [
+    { id: "tracks", label: "Liste des pistes", shortLabel: "Pistes" },
+    { id: "albums", label: "Albums (jaquettes)", shortLabel: "Albums" },
+    { id: "folders", label: "Dossiers (jaquettes)", shortLabel: "Dossiers" }
+];
+
+function normalizeViewMode(v) {
+    return (v === "tracks" || v === "albums" || v === "folders") ? v : undefined;
+}
+
+function viewModeShortLabel(mode) {
+    const found = VIEW_MODES.find(m => m.id === mode);
+    return found ? found.shortLabel : "Pistes";
+}
+
+function cycleViewMode(mode) {
+    const ids = VIEW_MODES.map(m => m.id);
+    const idx = ids.indexOf(mode);
+    return ids[(idx + 1) % ids.length];
+}
+
 function normalizeSortMode(v) {
     return ["custom", "title", "artist", "album", "duration", "lossless"].indexOf(v) >= 0 ? v : undefined;
 }
@@ -124,6 +145,7 @@ function preferences(value) {
         splitRatio: normalizeSplitRatio(p.splitRatio) !== undefined ? normalizeSplitRatio(p.splitRatio) : 0.56,
         activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : "",
         sortMode: normalizeSortMode(p.sortMode) || "custom",
+        viewMode: normalizeViewMode(p.viewMode) || "tracks",
         resumeSession: typeof p.resumeSession === "boolean" ? p.resumeSession : true
     });
 }
@@ -143,6 +165,7 @@ var contract = {
         splitRatio: v => normalizeSplitRatio(v),
         activePlaylist: v => normalizePlaylistId(v),
         sortMode: v => normalizeSortMode(v),
+        viewMode: v => normalizeViewMode(v),
         resumeSession: v => typeof v === "boolean" ? v : undefined
     }
 };
@@ -519,6 +542,203 @@ function normalizeSessionState(raw) {
         queuePaths: Array.isArray(s.queuePaths) ? s.queuePaths.filter(p => typeof p === "string" && p.length > 0) : [],
         queueTracks: Array.isArray(s.queueTracks) ? s.queueTracks.filter(t => t && typeof t === "object" && t.path) : []
     };
+}
+
+// --- Wave 4: Track technical summary, Album / Folder grouping & batch enqueue ---
+
+function parentFolderPath(trackPath) {
+    if (typeof trackPath !== "string" || !trackPath) return "";
+    const normalized = trackPath.replace(/\\/g, "/").replace(/\/+$/, "");
+    const slash = normalized.lastIndexOf("/");
+    return slash > 0 ? normalized.slice(0, slash) : (slash === 0 ? "/" : "");
+}
+
+function folderBaseName(dirPath) {
+    if (typeof dirPath !== "string" || !dirPath) return "Dossier";
+    const normalized = dirPath.replace(/\\/g, "/").replace(/\/+$/, "");
+    const slash = normalized.lastIndexOf("/");
+    return slash >= 0 ? (normalized.slice(slash + 1) || "/") : normalized;
+}
+
+function trackTechnicalSummary(track) {
+    if (!track || typeof track !== "object") return "";
+    const parts = [];
+    const badge = formatTrackBadge(track);
+    if (badge) parts.push(badge);
+    if (Number(track.channels) === 1) parts.push("Mono");
+    else if (Number(track.channels) === 2) parts.push("Stéréo");
+    else if (Number(track.channels) > 2) parts.push(track.channels + " ch");
+    if (track.year) parts.push(String(track.year));
+    if (track.genre) parts.push(String(track.genre));
+    if (Number(track.duration) > 0) parts.push(formatTime(Number(track.duration) * 1000));
+    return parts.join(" · ");
+}
+
+function enqueueManyLast(queue, tracksToAdd) {
+    let list = Array.isArray(queue) ? queue.slice() : [];
+    let added = 0;
+    if (!Array.isArray(tracksToAdd)) return { queue: list, added: 0 };
+    const seen = {};
+    for (let i = 0; i < list.length; i++) {
+        if (list[i] && list[i].path) seen[list[i].path] = true;
+    }
+    for (let i = 0; i < tracksToAdd.length; i++) {
+        const t = tracksToAdd[i];
+        if (!t || typeof t !== "object" || !t.path || seen[t.path]) continue;
+        seen[t.path] = true;
+        list.push(t);
+        added++;
+    }
+    return { queue: list, added: added };
+}
+
+function enqueueManyNext(queue, tracksToAdd) {
+    let list = Array.isArray(queue) ? queue.slice() : [];
+    if (!Array.isArray(tracksToAdd) || tracksToAdd.length === 0) return list;
+    const incoming = [];
+    const incomingSet = {};
+    for (let i = 0; i < tracksToAdd.length; i++) {
+        const t = tracksToAdd[i];
+        if (!t || typeof t !== "object" || !t.path || incomingSet[t.path]) continue;
+        incomingSet[t.path] = true;
+        incoming.push(t);
+    }
+    const rest = list.filter(item => item && item.path && !incomingSet[item.path]);
+    return incoming.concat(rest);
+}
+
+function _buildGroups(tracks, mode, query) {
+    if (!Array.isArray(tracks) || tracks.length === 0) return [];
+    const q = normalizeSearch(query);
+    const terms = q ? q.split(/\s+/).filter(Boolean) : [];
+    const map = {};
+    const order = [];
+
+    for (let i = 0; i < tracks.length; i++) {
+        const raw = tracks[i];
+        if (!raw) continue;
+        const origIdx = raw.originalIndex !== undefined ? raw.originalIndex : i;
+        const t = raw.originalIndex !== undefined ? raw : Object.assign({ originalIndex: origIdx }, raw);
+
+        let key = "";
+        let title = "";
+        let folderPath = parentFolderPath(t.path || "");
+        if (mode === "folders") {
+            key = "dir:" + (folderPath || "root").toLowerCase();
+            title = folderPath ? folderBaseName(folderPath) : "Dossier racine";
+        } else {
+            const albumName = String(t.album || "").trim();
+            if (albumName) {
+                key = "alb:" + normalizeSearch(albumName);
+                title = albumName;
+            } else if (folderPath) {
+                key = "albdir:" + folderPath.toLowerCase();
+                title = folderBaseName(folderPath);
+            } else {
+                key = "alb:__singles__";
+                title = "Singles / Sans album";
+            }
+        }
+
+        let g = map[key];
+        if (!g) {
+            g = {
+                key: key,
+                mode: mode,
+                title: title,
+                folderPath: folderPath,
+                coverUrl: "",
+                year: "",
+                artists: {},
+                artistList: [],
+                tracks: [],
+                totalDuration: 0,
+                losslessCount: 0
+            };
+            map[key] = g;
+            order.push(g);
+        }
+        g.tracks.push(t);
+        if (!g.coverUrl && t.coverUrl) g.coverUrl = t.coverUrl;
+        if (!g.year && t.year) g.year = String(t.year);
+        if (Number(t.duration) > 0) g.totalDuration += Number(t.duration);
+        if (t.lossless) g.losslessCount++;
+        const art = String(t.albumArtist || t.artist || "").trim();
+        if (art) {
+            const ak = normalizeSearch(art);
+            if (!g.artists[ak]) {
+                g.artists[ak] = art;
+                g.artistList.push(art);
+            }
+        }
+    }
+
+    const out = [];
+    for (let i = 0; i < order.length; i++) {
+        const g = order[i];
+        g.tracks.sort((a, b) => (_trackNumVal(a) - _trackNumVal(b))
+            || _cmpText(_trackTitleKey(a), _trackTitleKey(b))
+            || (a.originalIndex - b.originalIndex));
+        let subtitle = "";
+        if (mode === "folders") {
+            subtitle = g.artistList.length === 1 ? g.artistList[0] : (g.folderPath || "");
+        } else if (g.artistList.length === 1) {
+            subtitle = g.artistList[0] + (g.year ? (" · " + g.year) : "");
+        } else if (g.artistList.length > 1) {
+            subtitle = "Divers artistes" + (g.year ? (" · " + g.year) : "");
+        } else if (g.year) {
+            subtitle = g.year;
+        }
+
+        const item = {
+            key: g.key,
+            mode: mode,
+            title: g.title,
+            subtitle: subtitle,
+            folderPath: g.folderPath,
+            coverUrl: g.coverUrl,
+            year: g.year,
+            count: g.tracks.length,
+            totalDuration: Math.round(g.totalDuration * 10) / 10,
+            allLossless: g.tracks.length > 0 && g.losslessCount === g.tracks.length,
+            hasLossless: g.losslessCount > 0,
+            tracks: g.tracks
+        };
+
+        if (terms.length > 0) {
+            const hay = normalizeSearch(
+                item.title + " " + item.subtitle + " " + item.folderPath + " " +
+                g.tracks.map(t => (t.title || "") + " " + (t.artist || "") + " " + (t.format || "")).join(" ")
+            );
+            let matched = true;
+            for (let k = 0; k < terms.length; k++) {
+                if (hay.indexOf(terms[k]) < 0) { matched = false; break; }
+            }
+            if (!matched) continue;
+        }
+        out.push(item);
+    }
+
+    out.sort((a, b) => _cmpText(a.title, b.title));
+    return out;
+}
+
+function groupTracksByAlbum(tracks, query) {
+    return _buildGroups(tracks, "albums", query);
+}
+
+function groupTracksByFolder(tracks, query) {
+    return _buildGroups(tracks, "folders", query);
+}
+
+function findGroupKeyForTrack(tracks, track, mode) {
+    if (!track || !track.path) return "";
+    const groups = _buildGroups(tracks, mode === "folders" ? "folders" : "albums", "");
+    for (let i = 0; i < groups.length; i++) {
+        if (groups[i].tracks.some(t => t && t.path === track.path))
+            return groups[i].key;
+    }
+    return "";
 }
 
 function computeSeekPosition(clickX, width, durationMs) {

@@ -382,6 +382,22 @@ ColumnLayout {
             onActivated: panel.setSetting("waveformStyle", ids[currentIndex])
         }
 
+        StudioFieldLabel { theme: panel.editorColors; text: "Affichage par défaut" }
+        StudioComboBox {
+            id: viewModeCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.VIEW_MODES.map(m => m.label)
+            readonly property var ids: MusicLogic.VIEW_MODES.map(m => m.id)
+            Binding {
+                target: viewModeCombo
+                property: "currentIndex"
+                value: Math.max(0, viewModeCombo.ids.indexOf(panel.prefs.viewMode))
+            }
+            onActivated: panel.setSetting("viewMode", ids[currentIndex])
+        }
+
         StudioFieldLabel { theme: panel.editorColors; text: "Tri des pistes (réversible)" }
         StudioComboBox {
             id: sortModeCombo

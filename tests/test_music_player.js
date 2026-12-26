@@ -70,6 +70,7 @@ eq(defaults.volume, 75);
 eq(defaults.splitRatio, 0.56);
 eq(defaults.activePlaylist, '');
 eq(defaults.sortMode, 'custom');
+eq(defaults.viewMode, 'tracks');
 eq(defaults.resumeSession, true);
 
 const custom = JSON.parse(M.preferences(JSON.stringify({
@@ -82,6 +83,7 @@ const custom = JSON.parse(M.preferences(JSON.stringify({
     splitRatio: 0.68,
     activePlaylist: 'managed:Chill.m3u8',
     sortMode: 'lossless',
+    viewMode: 'albums',
     resumeSession: false
 })));
 eq(custom.continueOffPage, false);
@@ -93,6 +95,7 @@ eq(custom.volume, 100);
 eq(custom.splitRatio, 0.68);
 eq(custom.activePlaylist, 'managed:Chill.m3u8');
 eq(custom.sortMode, 'lossless');
+eq(custom.viewMode, 'albums');
 eq(custom.resumeSession, false);
 
 // Invalid M04 values rejected cleanly
@@ -272,6 +275,44 @@ eq(normSession.volume, 100);
 eq(normSession.repeatMode, 'all');
 eq(normSession.queuePaths, ['/a.flac']);
 
+// Wave 4 helpers: viewMode, album/folder grouping, batch enqueue, technical summary
+eq(M.contract.rules.viewMode('invalid'), undefined);
+eq(M.contract.rules.viewMode('folders'), 'folders');
+eq(M.cycleViewMode('tracks'), 'albums');
+eq(M.cycleViewMode('albums'), 'folders');
+eq(M.cycleViewMode('folders'), 'tracks');
+eq(M.viewModeShortLabel('albums'), 'Albums');
+
+const tech = M.trackTechnicalSummary({ format: 'FLAC', lossless: true, bitDepth: 24, sampleRate: 96000, channels: 2, year: '2025', genre: 'Ambient', duration: 245 });
+ok(tech.includes('FLAC · 24b/96k') && tech.includes('Stéréo') && tech.includes('2025') && tech.includes('Ambient') && tech.includes('4:05'), 'trackTechnicalSummary formats all fields');
+
+const groupTracks = [
+    { path: '/music/Synth/02.flac', title: 'Track Two', artist: 'A1', album: 'Neon City', trackNumber: 2, duration: 200, lossless: true, coverUrl: 'file:///c1.jpg', year: '2024' },
+    { path: '/music/Synth/01.flac', title: 'Track One', artist: 'A1', album: 'Neon City', trackNumber: 1, duration: 180, lossless: true, coverUrl: '', year: '2024' },
+    { path: '/music/LoFi/chill.mp3', title: 'Rain', artist: 'B1', album: '', trackNumber: 0, duration: 150, lossless: false, coverUrl: 'file:///c2.png' }
+];
+const albums = M.groupTracksByAlbum(groupTracks, '');
+eq(albums.length, 2);
+const neon = albums.find(a => a.title === 'Neon City');
+ok(neon, 'Neon City album grouped');
+eq(neon.count, 2);
+eq(neon.allLossless, true);
+eq(neon.coverUrl, 'file:///c1.jpg');
+eq(neon.tracks.map(t => t.title), ['Track One', 'Track Two'], 'Album tracks sorted by trackNumber');
+eq(neon.subtitle, 'A1 · 2024');
+
+const folders = M.groupTracksByFolder(groupTracks, '');
+eq(folders.length, 2);
+eq(folders.map(f => f.title), ['LoFi', 'Synth']);
+eq(M.groupTracksByAlbum(groupTracks, 'rain').length, 1);
+eq(M.findGroupKeyForTrack(groupTracks, groupTracks[0], 'albums'), neon.key);
+
+const manyLast = M.enqueueManyLast([qt1], [qt1, qt2, qt3]);
+eq(manyLast.added, 2);
+eq(manyLast.queue.map(t => t.title), ['First', 'Second', 'Third']);
+const manyNext = M.enqueueManyNext([qt1, qt3], [qt2, qt3]);
+eq(manyNext.map(t => t.title), ['Second', 'Third', 'First']);
+
 // 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
     const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
@@ -342,6 +383,9 @@ ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('f
 ok(widgetQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
 ok(widgetQml.includes('id: sessionSaveProc') && widgetQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
 ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');
+ok(widgetQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && widgetQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
+ok(widgetQml.includes('id: albumFolderGrid') && widgetQml.includes('id: groupDetailView') && widgetQml.includes('id: viewModePill'), 'Wave 4 Albums/Folders cover-art GridView and detail view present');
+ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMode combo');
 ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
