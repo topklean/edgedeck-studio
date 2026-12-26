@@ -2,10 +2,23 @@
 
 ## Référence et reprise
 
-- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` = fusion `feat/page-icons-themes`, base `3f5f3ce`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
+- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` `48ec533` = fusion `feat/page-icons-themes`, branche candidate en cours `feat/config-profiles` Lot A, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
 - **Régime** : reprise ciblée lot 15 active uniquement pour une extension au périmètre local démontré ; toute modification partagée, incertaine ou hors contrat impose le **régime global**.
 - **Dérogations** : **aucune dérogation active** (toutes les dérogations locales des lots clos ont expiré à leur fusion). Avant tout refactoring QML : gate préalable compatible `0` ou accord explicite limité.
 - **Archives complètes** : [v0.6.10 (pré-compactage)](docs/history/v0.6.10/README.md) · [modularisation 0.6.9](docs/history/modularisation-0.6.9/README.md) · [fiche de reprise active](docs/REPRISE.md) · [roadmap](docs/ROADMAP.md) · [preuves](docs/VALIDATION.txt).
+
+## Lot en cours (branche candidate) — Profils de configuration complets — Lot A (2026-12-26)
+
+- **Branche** : `feat/config-profiles` (issue de `main` `48ec533`, `VERSION` `0.6.10` conservée, Lot A livré pour essai réel avant Lot B copie/déplacement d’éléments).
+- **Périmètre livré (M1 / H2 / B1 — Lot A)** :
+  - **Stockage isolé & migration M1** (`backend/profile_paths.py`, `backend/profiles.py`, routage de `twitch_transport.py`, `obs_config.py`, `favorites.py`, `music_library.py`, `monitoring.py`, `pick_image.py`, `export_dashboard.py`) : chaque profil vit sous `~/.config/edge-deck-studio/profiles/<id>/` (`profile.json`, `dashboard.json`, `studio.ini`, `playlists/`, `playlist-orders.json`, `accounts/` en `chmod 700` avec secrets en `chmod 600`) ; migration non destructive au premier lancement vers « Principal » (fichiers historiques intacts) ; aucun secret émis sur stdout ; commandes `init`, `list`, `switch`, `create`, `clone` sélectif, `rename`, `delete`.
+  - **Bascule à chaud B1** (`core/ProfileManager.qml`, `core/DashboardStore.qml`, `core/DashboardCollectors.qml`, `modules/twitch/TwitchFavoritesService.qml`, `shell.qml`) : sauvegarde pendante avant bascule, rechargement atomique `dashboard.json` + `studio.ini`, redémarrage propre des services Twitch / Favoris / Chat / OBS / Collecteurs / Musique sans redémarrer Quickshell.
+  - **En-tête H2 & gestion Studio** (`studio/StudioHeader.qml`, `studio/StudioProfileDialog.qml`, `studio/StudioWindow.qml`, `studio/icons/actions/profile.svg`) : remplacement de `"EdgeDeck Studio"` à gauche des onglets par le sélecteur du profil actif (nom complet `>= 1050 px`, icône compacte `< 1050 px`) + menu déroulant habillé (bascule directe en 1 clic, `+ Nouveau profil…`, `Cloner le profil actif…`, `Gérer les profils…`) et dialogue modal 3 modes (*Profils* / *+ Nouveau* / *Cloner* sélectif).
+- **Validation Lot A** (Python 3.14.10, Node.js v26.15.1, Quickshell Qt 6.12.1 offscreen, Bash ; `qmllint`/`qmltestrunner` absents) :
+  - Python **PASS (`249/249`)**, dont `tests/test_profiles.py` et `tests/test_shell_contracts.py`.
+  - JS périmètre **PASS** (`test_profiles_ui` `48`, `test_tab_geometry` `3024`, `test_page_icons` `65`, `test_global_settings`, `test_studio_minimal`, `test_studio_catalog`, `test_layout`, `test_layout_persistence`, `test_monitor_preset`, `test_page_reorder`, `test_studio_preferences`, `test_undo_history`).
+  - Quickshell offscreen live **PASS** (`PM_OP init migrated=true` → `create Gaming` → `clone Secours`, `ALL_READY: true` sur les 7 QML, `wideCompact: false`, `narrowCompact: true`, `modes: true`, zéro `WARN scene`).
+  - Recette réelle machine cible : **SKIP** (ouverte avant Lot B).
 
 ## Dernier lot clos — Icônes de pages éditables, clic droit rapide et thèmes d’icônes téléchargeables (2026-12-26)
 

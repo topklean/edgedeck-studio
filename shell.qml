@@ -101,7 +101,36 @@ ShellRoot {
     }
     property alias audioRouting: audioRoutingService
     function audioKey(node) { return audioService.audioKey(node) }
-    DashboardStore { id: dashboard; configPath:root.configDir+"/dashboard.json" }
+    property alias profiles: profileManager
+    ProfileManager {
+        id: profileManager
+        rootDir: root.configDir
+        onAboutToSwitchProfile: {
+            if (dashboard.ready && dashboard.saveState === "pending") dashboard.save(true)
+        }
+        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
+    }
+    function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
+        dashboard.reloadFromPath(dashboardPath)
+        if (profileManager.lastMessage) dashboard.status = profileManager.lastMessage
+        if (!initialLoad) {
+            root.overviewOpen = false
+            if (chatProc) {
+                chatProc.running = false
+                chatProc.accountId = ""
+                messages.clear()
+                root.chatChannel = ""
+                root.chatStatus = "Connexion au chat…"
+            }
+            twitchFavoritesService.reloadAllForProfile()
+            dashboard.notifyMusicLibraryChanged()
+        }
+        twitchAccountService.refresh()
+        obsAccountService.refresh()
+        collectors.restartProfileCollectors()
+        Qt.callLater(root.syncOwnChat)
+    }
+    DashboardStore { id: dashboard; configPath: "" }
     DashboardRequirements { id: requirements; store: dashboard }
     function needs(kinds) { return requirements.needs(kinds) }
     readonly property bool needsSystem: requirements.needsSystem

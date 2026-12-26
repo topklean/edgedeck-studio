@@ -12,6 +12,22 @@ Rectangle {
     readonly property alias currentIndex: studioTabs.currentIndex
     property var contributions: []
     readonly property string currentId: studioTabs.currentItem ? studioTabs.currentItem.tabId : "pages"
+    readonly property var profileManager: win && win.service && win.service.profiles ? win.service.profiles : null
+    readonly property string activeProfileName: {
+        if (profileManager) {
+            profileManager.revision
+            if (profileManager.activeProfileName) return profileManager.activeProfileName
+        }
+        return "Principal"
+    }
+    readonly property var profilesList: {
+        if (profileManager) {
+            profileManager.revision
+            return profileManager.profiles || []
+        }
+        return []
+    }
+    readonly property bool compactProfileSelector: studioHeader.width < 1050 || win.uiScale > 1.5
     signal pagesClicked()
 
     component StudioTab: T.TabButton {
@@ -70,22 +86,292 @@ Rectangle {
         height: 1
         color: colors.border
     }
-    Row {
-        id: studioBrand
-        anchors { left:parent.left; verticalCenter:parent.verticalCenter; leftMargin:14 }
-        visible:studioHeader.width >= 1250 && win.uiScale <= 1.5
-        spacing:8
-        Rectangle {
-            width:26; height:26; radius:6; color:colors.accent
-            Rectangle { anchors.centerIn:parent; width:15; height:13; radius:2; color:"transparent"; border.color:colors.bg; border.width:2 }
-            Rectangle { x:10; y:8; width:2; height:10; color:colors.bg }
+    // Profile selector (H2): replaces the static brand on the left of the tabs; compact icon-only under 1050 px.
+    Button {
+        id: profileSelector
+        objectName: "studioProfileSelector"
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 10 }
+        height: Math.max(28, Math.round(30 * win.uiScale))
+        implicitWidth: studioHeader.compactProfileSelector
+            ? Math.max(46, Math.round(48 * win.uiScale))
+            : Math.min(210, Math.max(120, Math.round(profileLabelText.implicitWidth + 56)))
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: "Profil actif : " + studioHeader.activeProfileName
+        onClicked: {
+            if (profileMenu.opened) {
+                profileMenu.close()
+            } else {
+                if (studioHeader.profileManager && studioHeader.profileManager.refresh)
+                    studioHeader.profileManager.refresh()
+                profileMenu.open()
+            }
         }
-        Text { text:"EdgeDeck Studio"; color:colors.text; font.bold:true; font.pixelSize:15; anchors.verticalCenter:parent.verticalCenter }
+
+        background: Rectangle {
+            radius: 6
+            color: profileMenu.opened ? colors.selected
+                : profileSelector.down ? colors.pressed
+                : profileSelector.hovered ? colors.hover : colors.surface
+            border.width: 1
+            border.color: (profileMenu.opened || profileSelector.hovered) ? colors.accent : colors.border
+        }
+
+        contentItem: RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 8
+            anchors.rightMargin: 8
+            spacing: 6
+
+            Rectangle {
+                Layout.preferredWidth: 20
+                Layout.preferredHeight: 20
+                radius: 5
+                color: colors.accent
+                Image {
+                    anchors.centerIn: parent
+                    width: 13
+                    height: 13
+                    source: Qt.resolvedUrl("icons/actions/profile.svg")
+                    sourceSize: Qt.size(26, 26)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: colors.bg
+                        autoPaddingEnabled: false
+                    }
+                }
+            }
+
+            Text {
+                id: profileLabelText
+                visible: !studioHeader.compactProfileSelector
+                Layout.fillWidth: true
+                text: studioHeader.activeProfileName
+                color: colors.text
+                font.bold: true
+                font.pixelSize: 13
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+
+            Text {
+                text: profileMenu.opened ? "▴" : "▾"
+                color: profileMenu.opened || profileSelector.hovered ? colors.accentText : colors.muted
+                font.pixelSize: 12
+                font.bold: true
+            }
+        }
+
+        ToolTip {
+            id: profileSelectorTip
+            visible: profileSelector.hovered && !profileMenu.opened
+            delay: 250
+            y: profileSelector.height + 6
+            padding: 0
+            text: "Profil actif : " + studioHeader.activeProfileName
+            background: Rectangle {
+                color: colors.surface
+                border.width: 2
+                border.color: colors.accent
+                radius: 6
+            }
+            contentItem: Text {
+                leftPadding: 10; rightPadding: 10; topPadding: 5; bottomPadding: 5
+                text: profileSelectorTip.text
+                color: colors.text
+                font.pixelSize: 12
+                font.bold: true
+                textFormat: Text.PlainText
+            }
+        }
+
+        Popup {
+            id: profileMenu
+            objectName: "studioProfileMenu"
+            x: 0
+            y: profileSelector.height + 5
+            width: 288
+            padding: 8
+            focus: true
+            closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
+
+            background: Rectangle {
+                radius: 8
+                color: colors.panel
+                border.width: 1
+                border.color: colors.accent
+            }
+
+            contentItem: ColumnLayout {
+                spacing: 4
+
+                Text {
+                    Layout.fillWidth: true
+                    Layout.leftMargin: 6
+                    Layout.bottomMargin: 2
+                    text: "PROFILS DE CONFIGURATION"
+                    color: colors.muted
+                    font.pixelSize: 11
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+
+                // Scrollable profile list (direct one-click hot switch - B1)
+                ScrollView {
+                    id: profileMenuScroll
+                    Layout.fillWidth: true
+                    Layout.maximumHeight: 240
+                    Layout.preferredHeight: Math.min(240, profileMenuCol.implicitHeight)
+                    clip: true
+                    contentWidth: availableWidth
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                    ColumnLayout {
+                        id: profileMenuCol
+                        width: profileMenuScroll.availableWidth
+                        spacing: 3
+
+                        Repeater {
+                            model: studioHeader.profilesList
+                            delegate: Button {
+                                id: profRowBtn
+                                required property var modelData
+                                readonly property bool isCurrent: !!modelData.active
+                                objectName: "profileMenuItem_" + modelData.id
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                padding: 0
+                                hoverEnabled: true
+                                focusPolicy: Qt.NoFocus
+                                enabled: !studioHeader.profileManager || !studioHeader.profileManager.busy
+                                onClicked: {
+                                    profileMenu.close()
+                                    if (!profRowBtn.isCurrent && studioHeader.profileManager)
+                                        studioHeader.profileManager.switchProfile(profRowBtn.modelData.id)
+                                }
+
+                                background: Rectangle {
+                                    radius: 6
+                                    color: profRowBtn.isCurrent ? colors.selected
+                                        : profRowBtn.down ? colors.pressed
+                                        : profRowBtn.hovered ? colors.hover : "transparent"
+                                    Rectangle {
+                                        visible: profRowBtn.isCurrent
+                                        width: 3
+                                        height: Math.max(10, parent.height - 12)
+                                        radius: 2
+                                        anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
+                                        color: colors.accent
+                                    }
+                                }
+
+                                contentItem: RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 10
+                                    spacing: 6
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 1
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: profRowBtn.modelData.name
+                                            color: profRowBtn.isCurrent ? colors.accentText : colors.text
+                                            font.pixelSize: 13
+                                            font.bold: profRowBtn.isCurrent
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: (profRowBtn.modelData.pageCount || 0) + " p."
+                                                + (profRowBtn.modelData.twitchAccountCount > 0 ? " · Twitch (" + profRowBtn.modelData.twitchAccountCount + ")" : "")
+                                                + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
+                                            color: colors.muted
+                                            font.pixelSize: 11
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                    Text {
+                                        visible: profRowBtn.isCurrent
+                                        text: "✓"
+                                        color: colors.accent
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.topMargin: 3
+                    Layout.bottomMargin: 3
+                    height: 1
+                    color: colors.border
+                    opacity: 0.75
+                }
+
+                // Quick actions
+                component ProfileMenuAction: Button {
+                    id: actBtn
+                    Layout.fillWidth: true
+                    implicitHeight: 32
+                    leftPadding: 10
+                    rightPadding: 10
+                    hoverEnabled: true
+                    focusPolicy: Qt.NoFocus
+                    background: Rectangle {
+                        radius: 5
+                        color: actBtn.down ? colors.pressed : actBtn.hovered ? colors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: actBtn.text
+                        color: actBtn.hovered ? colors.accentText : colors.text
+                        font.pixelSize: 13
+                        verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                ProfileMenuAction {
+                    objectName: "profileMenuCreateAction"
+                    text: "+ Nouveau profil…"
+                    onClicked: {
+                        profileMenu.close()
+                        if (win && win.openProfileCreate) win.openProfileCreate()
+                    }
+                }
+                ProfileMenuAction {
+                    objectName: "profileMenuCloneAction"
+                    text: "Cloner le profil actif…"
+                    onClicked: {
+                        profileMenu.close()
+                        if (win && win.openProfileClone) win.openProfileClone()
+                    }
+                }
+                ProfileMenuAction {
+                    objectName: "profileMenuManageAction"
+                    text: "Gérer les profils…"
+                    onClicked: {
+                        profileMenu.close()
+                        if (win && win.openProfileManage) win.openProfileManage()
+                    }
+                }
+            }
+        }
     }
     // Fixed client-area gap, independent of the content zoom.
     T.TabBar {
         id: studioTabs
-        anchors { top: parent.top; bottom: parent.bottom; left: studioBrand.visible ? studioBrand.right : parent.left; topMargin: 2; bottomMargin: 1; leftMargin: 4 }
+        anchors { top: parent.top; bottom: parent.bottom; left: profileSelector.right; topMargin: 2; bottomMargin: 1; leftMargin: 4 }
         width: Math.max(0, Math.min(Math.round(680 * win.uiScale + extraSpace), headerActions.x - x - 12))
         position: T.TabBar.Header
         currentIndex: 0

@@ -339,7 +339,17 @@ Item {
         saveState = ready ? "saved" : "error"
         status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
     }
-    Component.onCompleted: load()
+    function reloadFromPath(newPath) {
+        if (typeof newPath !== "string" || !newPath) return
+        clearSelection()
+        clipboardWidgets = []
+        if (typeof clearTwitchToolbarPreview === "function") clearTwitchToolbarPreview()
+        if (typeof clearMonitorSimulationPreview === "function") clearMonitorSimulationPreview()
+        if (configPath !== newPath) configPath = newPath
+        disk.reload()
+        load()
+    }
+    Component.onCompleted: if (configPath) load()
     function resetBroken() {
         if (!ready) {
             preservedJson = L.readDashboard(JSON.stringify(L.defaultConfig())).preserved

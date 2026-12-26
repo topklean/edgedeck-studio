@@ -10,8 +10,9 @@ import tempfile
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlencode
+from profile_paths import accounts_config_dir
 
-CONFIG = Path(os.environ.get('XDG_CONFIG_HOME', str(Path.home() / '.config'))) / 'edge-deck' / 'favorites.json'
+CONFIG = accounts_config_dir() / 'favorites.json'
 LOGIN = re.compile(r'[a-z0-9_]{1,25}\Z')
 ACCOUNT_ID = re.compile(r'[0-9]{1,32}\Z')
 HELIX_BATCH_SIZE = 100

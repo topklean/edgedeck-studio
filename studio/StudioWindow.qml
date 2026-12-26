@@ -25,6 +25,15 @@ FloatingWindow {
         studioHeader.currentId = "global"
         if (globalSettingsView) globalSettingsView.category = "pageIcons"
     }
+    function openProfileCreate() {
+        if (profileDialog) profileDialog.openCreate()
+    }
+    function openProfileClone(sourceId) {
+        if (profileDialog) profileDialog.openClone(sourceId || "")
+    }
+    function openProfileManage() {
+        if (profileDialog) profileDialog.openManage()
+    }
     StudioPreferences {
         id: studioPrefs
         configPath: win.store.configPath
@@ -100,6 +109,7 @@ FloatingWindow {
         if (deletion) deletion.close()
         if (favoriteManager) favoriteManager.close()
         if (pageIconDialog) pageIconDialog.close()
+        if (profileDialog) profileDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
         if (store) {
@@ -480,23 +490,23 @@ FloatingWindow {
         return false
     }
     function redoAction() {
-        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible)
+        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible)
             return store.redo()
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
     Shortcut {
         sequence: "Ctrl+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible
         onActivated: win.undoAction()
     }
     Shortcut {
         sequence: "Ctrl+Shift+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible
         onActivated: win.redoAction()
     }
     function clipboardKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible) return false
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible) return false
         if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier && store.selectedWidgets.length > 0) {
             event.accepted = true
             store.clearSelection()
@@ -534,7 +544,7 @@ FloatingWindow {
         return false
     }
     function nudgeKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible) return false
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible) return false
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
         const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
         if (ids.length === 0) return false
@@ -567,6 +577,10 @@ FloatingWindow {
         store: win.store
         iconThemes: pageIconThemes
         onManageThemesRequested: win.openIconThemesSettings()
+    }
+    StudioProfileDialog {
+        id: profileDialog
+        profileManager: win.service && win.service.profiles ? win.service.profiles : null
     }
     Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

@@ -13,7 +13,7 @@ class ShellContracts(unittest.TestCase):
         names = re.findall(r'^    (?:readonly )?property \w+ (\w+):', SHELL, re.M)
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
             studioOpen metrics stream obs obsBusy obsCommandError obsMacro cpuHistory now chatStatus chatChannel chatModel
-            twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting needsSystem
+            twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting profiles needsSystem
             needsMedia mediaService needsTwitch needsObs obsActive needsChat""".split())
         for name in ('metrics', 'stream', 'obs', 'obsBusy', 'obsCommandError', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
@@ -26,7 +26,7 @@ class ShellContracts(unittest.TestCase):
         self.assertIn('return requirements.needs(kinds)', SHELL)
 
     def test_ownership(self):
-        for kind in ('DashboardStore', 'TwitchAccount', 'ObsAccount', 'Audio.AudioService',
+        for kind in ('ProfileManager', 'DashboardStore', 'TwitchAccount', 'ObsAccount', 'Audio.AudioService',
                      'Audio.AudioRoutingService', 'MediaService', 'DashboardRequirements',
                      'DashboardCollectors', 'ObsMacroRunner', 'Twitch.TwitchFavoritesService'):
             self.assertEqual(SHELL.count(kind + ' {'), 1)

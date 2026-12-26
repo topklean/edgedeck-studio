@@ -1,0 +1,185 @@
+import QtQuick
+import Quickshell
+import Quickshell.Io
+
+Item {
+    id: manager
+    visible: false
+    property string rootDir: ""
+
+    property string activeProfileId: ""
+    property string activeProfileName: "Principal"
+    property string activeProfileDir: ""
+    property string activeDashboardPath: ""
+    property string activeAccountsDir: ""
+    property var profiles: []
+    property bool ready: false
+    property bool busy: worker.running
+    property string busyAction: ""
+    property string lastMessage: ""
+    property bool lastError: false
+    property bool migratedOnStartup: false
+    property int revision: 0
+
+    signal aboutToSwitchProfile()
+    signal profileActivated(string profileId, string profileDir, string dashboardPath, bool initialLoad)
+    signal operationFinished(string action, bool ok, string message)
+
+    property string scriptPath: Quickshell.shellDir + "/backend/profiles.py"
+    property var _queued: null
+    property bool _hadInitialActivation: false
+
+    function _baseCmd(subArgs) {
+        const cmd = ["python3", scriptPath]
+        if (rootDir && rootDir.length > 0) cmd.push("--root", rootDir)
+        return cmd.concat(subArgs)
+    }
+
+    function _run(action, subArgs, isSwitchLike) {
+        if (worker.running) {
+            _queued = { action: action, subArgs: subArgs, isSwitchLike: !!isSwitchLike }
+            return
+        }
+        if (isSwitchLike) aboutToSwitchProfile()
+        busyAction = action
+        worker.handled = false
+        worker.lastRaw = ""
+        worker.command = _baseCmd(subArgs)
+        worker.running = true
+    }
+
+    function _applyPayload(payload) {
+        if (!payload || typeof payload !== "object") return
+        const prevPath = activeDashboardPath
+        const prevId = activeProfileId
+        const isInitial = !_hadInitialActivation
+
+        if (Array.isArray(payload.profiles)) profiles = payload.profiles
+        if (typeof payload.activeProfileId === "string" && payload.activeProfileId) activeProfileId = payload.activeProfileId
+        if (typeof payload.activeProfileName === "string" && payload.activeProfileName) activeProfileName = payload.activeProfileName
+        if (typeof payload.activeProfileDir === "string" && payload.activeProfileDir) activeProfileDir = payload.activeProfileDir
+        if (typeof payload.activeDashboardPath === "string" && payload.activeDashboardPath) activeDashboardPath = payload.activeDashboardPath
+        if (typeof payload.activeAccountsDir === "string") activeAccountsDir = payload.activeAccountsDir
+        if (payload.migrated === true) migratedOnStartup = true
+
+        ready = activeDashboardPath.length > 0
+        lastError = !payload.ok
+        lastMessage = typeof payload.message === "string" ? payload.message : ""
+        revision++
+
+        const switched = isInitial || (activeDashboardPath !== prevPath) || (activeProfileId !== prevId)
+        if (ready && switched) {
+            _hadInitialActivation = true
+            profileActivated(activeProfileId, activeProfileDir, activeDashboardPath, isInitial)
+        }
+        operationFinished(String(payload.action || busyAction || ""), !!payload.ok, lastMessage)
+    }
+
+    function init() {
+        _run("init", ["init"], false)
+    }
+
+    function refresh() {
+        _run("list", ["list"], false)
+    }
+
+    function switchProfile(profileId) {
+        if (!profileId || profileId === activeProfileId) return
+        _run("switch", ["switch", "--id", String(profileId)], true)
+    }
+
+    function createProfile(name, description, switchNow) {
+        const clean = String(name || "").trim()
+        if (!clean) return
+        const args = ["create", "--name", clean]
+        if (description !== undefined && description !== null && String(description).trim().length > 0)
+            args.push("--description", String(description).trim())
+        if (switchNow) args.push("--switch")
+        _run("create", args, !!switchNow)
+    }
+
+    function cloneProfile(sourceId, name, description, options, switchNow) {
+        if (!sourceId) return
+        const opts = options || ({})
+        const args = ["clone", "--source", String(sourceId)]
+        if (name !== undefined && name !== null && String(name).trim().length > 0)
+            args.push("--name", String(name).trim())
+        if (description !== undefined && description !== null && String(description).trim().length > 0)
+            args.push("--description", String(description).trim())
+        args.push("--include-layout", opts.layout === false ? "0" : "1")
+        args.push("--include-twitch", opts.twitch === false ? "0" : "1")
+        args.push("--include-obs", opts.obs === false ? "0" : "1")
+        args.push("--include-playlists", opts.playlists === false ? "0" : "1")
+        if (switchNow) args.push("--switch")
+        _run("clone", args, !!switchNow)
+    }
+
+    function renameProfile(profileId, name, description) {
+        if (!profileId || !String(name || "").trim()) return
+        const args = ["rename", "--id", String(profileId), "--name", String(name).trim()]
+        if (description !== undefined && description !== null)
+            args.push("--description", String(description).trim())
+        _run("rename", args, false)
+    }
+
+    function deleteProfile(profileId) {
+        if (!profileId) return
+        const deletingActive = (profileId === activeProfileId)
+        _run("delete", ["delete", "--id", String(profileId)], deletingActive)
+    }
+
+    function profileById(profileId) {
+        revision
+        if (!Array.isArray(profiles)) return null
+        for (let i = 0; i < profiles.length; ++i) {
+            if (profiles[i] && profiles[i].id === profileId) return profiles[i]
+        }
+        return null
+    }
+
+    Component.onCompleted: init()
+
+    Process {
+        id: worker
+        property bool handled: false
+        property string lastRaw: ""
+
+        function consume(raw) {
+            if (handled) return
+            const trimmed = String(raw || "").trim()
+            if (!trimmed) return
+            handled = true
+            try {
+                manager._applyPayload(JSON.parse(trimmed))
+            } catch (e) {
+                manager.lastError = true
+                manager.lastMessage = "Réponse invalide du gestionnaire de profils."
+                manager.operationFinished(manager.busyAction, false, manager.lastMessage)
+            }
+        }
+
+        stdout: SplitParser {
+            onRead: data => {
+                worker.lastRaw = data
+                worker.consume(data)
+            }
+        }
+
+        onExited: (code, status) => {
+            Qt.callLater(function() {
+                if (!worker.handled && worker.lastRaw) worker.consume(worker.lastRaw)
+                if (!worker.handled && code !== 0) {
+                    manager.lastError = true
+                    manager.lastMessage = "Erreur du gestionnaire de profils (code " + code + ")."
+                    manager.operationFinished(manager.busyAction, false, manager.lastMessage)
+                }
+                manager.busyAction = ""
+                if (manager._queued) {
+                    const next = manager._queued
+                    manager._queued = null
+                    manager._run(next.action, next.subArgs, next.isSwitchLike)
+                }
+            })
+        }
+    }
+}
