@@ -69,6 +69,12 @@ eq(defaults.shuffle, false);
 eq(defaults.volume, 75);
 eq(defaults.splitRatio, 0.56);
 eq(defaults.activePlaylist, '');
+eq(defaults.sortMode, 'custom');
+eq(defaults.viewMode, 'tracks');
+eq(defaults.resumeSession, true);
+eq(defaults.extraFolders, []);
+eq(defaults.excludedFolders, []);
+eq(defaults.useDefaultMusicDir, true);
 
 const custom = JSON.parse(M.preferences(JSON.stringify({
     continueOffPage: false,
@@ -78,7 +84,10 @@ const custom = JSON.parse(M.preferences(JSON.stringify({
     shuffle: true,
     volume: 140,
     splitRatio: 0.68,
-    activePlaylist: 'managed:Chill.m3u8'
+    activePlaylist: 'managed:Chill.m3u8',
+    sortMode: 'lossless',
+    viewMode: 'albums',
+    resumeSession: false
 })));
 eq(custom.continueOffPage, false);
 eq(custom.waveformMode, 'track');
@@ -88,12 +97,20 @@ eq(custom.shuffle, true);
 eq(custom.volume, 100);
 eq(custom.splitRatio, 0.68);
 eq(custom.activePlaylist, 'managed:Chill.m3u8');
+eq(custom.sortMode, 'lossless');
+eq(custom.viewMode, 'albums');
+eq(custom.resumeSession, false);
 
 // Invalid M04 values rejected cleanly
 eq(M.contract.kind, 'music_player');
 eq(M.contract.rules.waveformMode('invalid'), undefined);
 eq(M.contract.rules.waveformStyle('sparkle'), undefined);
 eq(M.contract.rules.repeatMode('forever'), undefined);
+eq(M.contract.rules.sortMode('random_bad'), undefined);
+eq(M.contract.rules.sortMode('artist'), 'artist');
+eq(M.cycleSortMode('custom'), 'title');
+eq(M.cycleSortMode('lossless'), 'custom');
+eq(M.sortModeShortLabel('lossless'), 'Lossless');
 eq(M.contract.rules.volume(NaN), undefined);
 eq(M.contract.rules.splitRatio(NaN), undefined);
 eq(M.contract.rules.splitRatio(0.95), 0.78);
@@ -172,6 +189,150 @@ ok(M.isPlaylistExtension('old.pls'));
 ok(M.isPlaylistExtension('share.xspf'));
 ok(!M.isPlaylistExtension('song.mp3'));
 
+// Wave 1 helpers: formatSampleRate, formatTrackBadge, formatTotalDuration & extended search
+eq(M.formatSampleRate(44100), '44.1k');
+eq(M.formatSampleRate(96000), '96k');
+eq(M.formatTrackBadge({ format: 'FLAC', lossless: true, bitDepth: 24, sampleRate: 96000 }), 'FLAC · 24b/96k');
+eq(M.formatTrackBadge({ format: 'ALAC', lossless: true, bitDepth: 16, sampleRate: 44100 }), 'ALAC · 16b/44.1k');
+eq(M.formatTrackBadge({ format: 'MP3', lossless: false, sampleRate: 44100, bitrateKbps: 320 }), 'MP3 · 320k');
+eq(M.formatTrackBadge({ format: 'OPUS', lossless: false, sampleRate: 48000 }), 'OPUS · 48k');
+eq(M.formatTotalDuration(3840), '1h 04m');
+eq(M.formatTotalDuration(125), '2m 05s');
+eq(M.filterTracks([{ title: 'A', artist: 'B', year: '2025', genre: 'Synthwave', codec: 'ALAC' }], 'synthwave 2025 alac').length, 1);
+
+// Wave 2 helpers: reversible sortTracks, formatPlaylistMeta, favoritesMap, add feedback
+eq(M.formatPlaylistMeta(18, 3840, 'M3U8'), '18 pistes · 1h 04m');
+eq(M.formatPlaylistMeta(1, 0, 'DIR'), '1 piste · DIR');
+eq(M.formatPlaylistMeta(0, 0, ''), '0 piste');
+
+const favMap = M.buildFavoritesMap(['/m/a.flac', '/m/b.mp3']);
+eq(M.isFavoriteTrack(favMap, { path: '/m/a.flac' }), true);
+eq(M.isFavoriteTrack(favMap, { path: '/m/c.wav' }), false);
+eq(M.formatAddFeedback('Chill', 1, 0), 'Ajoutée à « Chill »');
+eq(M.formatAddFeedback('Chill', 0, 1), 'Déjà présente dans « Chill »');
+eq(M.formatAddFeedback('Chill', 3, 2), '3 ajoutées · 2 doublons ignorés');
+
+const sortInput = [
+    { title: 'Zeta', artist: 'Beta', album: 'B-Alb', trackNumber: 2, duration: 240, lossless: false, bitrateKbps: 320 },
+    { title: 'Écho', artist: 'Alpha', album: 'A-Alb', trackNumber: 1, duration: 180, lossless: true, bitDepth: 16, sampleRate: 44100 },
+    { title: 'Alpha', artist: 'Alpha', album: 'A-Alb', trackNumber: 3, duration: 300, lossless: true, bitDepth: 24, sampleRate: 96000 },
+    { title: 'Ambient', artist: '', album: '', trackNumber: 0, duration: 120, lossless: false, bitrateKbps: 192 }
+];
+const snapBefore = JSON.stringify(sortInput);
+eq(M.sortTracks(sortInput, 'custom').map(t => t.title), ['Zeta', 'Écho', 'Alpha', 'Ambient']);
+eq(M.sortTracks(sortInput, 'title').map(t => t.title), ['Alpha', 'Ambient', 'Écho', 'Zeta']);
+eq(M.sortTracks(sortInput, 'title').map(t => t.originalIndex), [2, 3, 1, 0]);
+eq(M.sortTracks(sortInput, 'artist').map(t => t.title), ['Écho', 'Alpha', 'Zeta', 'Ambient']);
+eq(M.sortTracks(sortInput, 'album').map(t => t.title), ['Écho', 'Alpha', 'Zeta', 'Ambient']);
+eq(M.sortTracks(sortInput, 'duration').map(t => t.title), ['Ambient', 'Écho', 'Zeta', 'Alpha']);
+eq(M.sortTracks(sortInput, 'lossless').map(t => t.title), ['Alpha', 'Écho', 'Zeta', 'Ambient']);
+eq(JSON.stringify(sortInput), snapBefore, 'sortTracks never mutates input order');
+
+// Wave 3 helpers: play queue ("À suivre"), peekNextTrack, formatUpNext, smart views & session state
+const qt1 = { path: '/m/1.flac', title: 'First', artist: 'A1' };
+const qt2 = { path: '/m/2.flac', title: 'Second', artist: 'A2' };
+const qt3 = { path: '/m/3.mp3', title: 'Third', artist: 'A3' };
+let q = [];
+let qRes = M.enqueueLast(q, qt1);
+eq(qRes.added, true); q = qRes.queue;
+qRes = M.enqueueLast(q, qt2);
+eq(qRes.added, true); q = qRes.queue;
+eq(M.enqueueLast(q, qt1).added, false);
+q = M.enqueueNext(q, qt3);
+eq(q.map(t => t.title), ['Third', 'First', 'Second']);
+// enqueueNext deduplicates by moving existing track to front
+q = M.enqueueNext(q, qt2);
+eq(q.map(t => t.title), ['Second', 'Third', 'First']);
+q = M.moveQueueItem(q, 2, 0);
+eq(q.map(t => t.title), ['First', 'Second', 'Third']);
+q = M.removeFromQueue(q, 1);
+eq(q.map(t => t.title), ['First', 'Third']);
+const shifted = M.shiftQueue(q);
+eq(shifted.track.title, 'First');
+eq(shifted.queue.map(t => t.title), ['Third']);
+
+const peekQ = M.peekNextTrack(sampleTracks, 0, 'all', false, [], [qt2, qt3]);
+eq(peekQ.source, 'queue');
+eq(peekQ.queueCount, 2);
+eq(M.formatUpNext(peekQ), 'À suivre (file · 2) : Second — A2');
+
+const peekPl = M.peekNextTrack(sampleTracks, 0, 'all', false, [], []);
+eq(peekPl.source, 'playlist');
+eq(peekPl.index, 1);
+eq(M.formatUpNext(peekPl), 'À suivre : Warm Tape Loop — Studio Sessions');
+
+const peekOne = M.peekNextTrack(sampleTracks, 0, 'one', false, [], []);
+eq(peekOne.source, 'repeat-one');
+eq(M.formatUpNext(peekOne), 'En boucle : Midnight Pulse — EdgeDeck Audio');
+
+eq(M.isSmartPlaylistId('smart:lossless'), true);
+eq(M.isSmartPlaylistId('managed:Mix.m3u8'), false);
+eq(M.smartPlaylistIcon('recent'), 'clock');
+eq(M.smartPlaylistIcon('most_played'), 'spark');
+eq(M.smartPlaylistIcon('lossless'), 'hd');
+
+const normSession = M.normalizeSessionState({ playlistId: 'smart:recent', positionMs: 12345.6, viewMode: 'albums', selectedGroupKey: 'alb:neon city', sortMode: 'lossless', volume: 200, repeatMode: 'bad', queuePaths: ['/a.flac', ''] });
+eq(normSession.playlistId, 'smart:recent');
+eq(normSession.positionMs, 12346);
+eq(normSession.viewMode, 'albums');
+eq(normSession.selectedGroupKey, 'alb:neon city');
+eq(normSession.sortMode, 'lossless');
+eq(normSession.volume, 100);
+eq(normSession.repeatMode, 'all');
+eq(normSession.queuePaths, ['/a.flac']);
+
+// Wave 4 helpers: viewMode, album/folder grouping, batch enqueue, technical summary
+eq(M.contract.rules.viewMode('invalid'), undefined);
+eq(M.contract.rules.viewMode('folders'), 'folders');
+eq(M.cycleViewMode('tracks'), 'albums');
+eq(M.cycleViewMode('albums'), 'folders');
+eq(M.cycleViewMode('folders'), 'tracks');
+eq(M.viewModeShortLabel('albums'), 'Albums');
+
+const tech = M.trackTechnicalSummary({ format: 'FLAC', lossless: true, bitDepth: 24, sampleRate: 96000, channels: 2, year: '2025', genre: 'Ambient', duration: 245 });
+ok(tech.includes('FLAC · 24b/96k') && tech.includes('Stéréo') && tech.includes('2025') && tech.includes('Ambient') && tech.includes('4:05'), 'trackTechnicalSummary formats all fields');
+
+const groupTracks = [
+    { path: '/music/Synth/02.flac', title: 'Track Two', artist: 'A1', album: 'Neon City', trackNumber: 2, duration: 200, lossless: true, coverUrl: 'file:///c1.jpg', year: '2024' },
+    { path: '/music/Synth/01.flac', title: 'Track One', artist: 'A1', album: 'Neon City', trackNumber: 1, duration: 180, lossless: true, coverUrl: '', year: '2024' },
+    { path: '/music/LoFi/chill.mp3', title: 'Rain', artist: 'B1', album: '', trackNumber: 0, duration: 150, lossless: false, coverUrl: 'file:///c2.png' }
+];
+const albums = M.groupTracksByAlbum(groupTracks, '');
+eq(albums.length, 2);
+const neon = albums.find(a => a.title === 'Neon City');
+ok(neon, 'Neon City album grouped');
+eq(neon.count, 2);
+eq(neon.allLossless, true);
+eq(neon.coverUrl, 'file:///c1.jpg');
+eq(neon.tracks.map(t => t.title), ['Track One', 'Track Two'], 'Album tracks sorted by trackNumber');
+eq(neon.subtitle, 'A1 · 2024');
+
+const folders = M.groupTracksByFolder(groupTracks, '');
+eq(folders.length, 2);
+eq(folders.map(f => f.title), ['LoFi', 'Synth']);
+eq(M.groupTracksByAlbum(groupTracks, 'rain').length, 1);
+eq(M.findGroupKeyForTrack(groupTracks, groupTracks[0], 'albums'), neon.key);
+
+const manyLast = M.enqueueManyLast([qt1], [qt1, qt2, qt3]);
+eq(manyLast.added, 2);
+eq(manyLast.queue.map(t => t.title), ['First', 'Second', 'Third']);
+const manyNext = M.enqueueManyNext([qt1, qt3], [qt2, qt3]);
+eq(manyNext.map(t => t.title), ['Second', 'Third', 'First']);
+
+// Multi-folder sources & excluded subfolders (M04 scalar JSON roundtrip)
+const extras = M.addFolderUnique(['/a/music/'], '/b/music/', 32);
+eq(extras, ['/a/music', '/b/music']);
+eq(M.addFolderUnique(extras, '/a/music', 32), ['/a/music', '/b/music']);
+eq(M.removeFolderEntry(extras, '/a/music/'), ['/b/music']);
+eq(JSON.parse(M.buildSourcesJson(['/b'], ['/a/sfx'], false)), { extra: ['/b'], excluded: ['/a/sfx'], useDefaultDir: false });
+
+const preservedExtra = L.changePluginSetting(preserved1, 'mp1', 'music_player', M.contract, 'extraFoldersJson', JSON.stringify(['/x/one', '/y/two']));
+eq(L.pluginSetting(preservedExtra, 'mp1', 'music_player', M.contract, 'extraFoldersJson'), '["/x/one","/y/two"]');
+const preservedExcl = L.changePluginSetting(preservedExtra, 'mp1', 'music_player', M.contract, 'excludedFoldersJson', JSON.stringify(['/x/one/skip']));
+eq(L.pluginSetting(preservedExcl, 'mp1', 'music_player', M.contract, 'excludedFoldersJson'), '["/x/one/skip"]');
+const preservedDefOff = L.changePluginSetting(preservedExcl, 'mp1', 'music_player', M.contract, 'useDefaultMusicDir', false);
+eq(L.pluginSetting(preservedDefOff, 'mp1', 'music_player', M.contract, 'useDefaultMusicDir'), false);
+
 // 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
     const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
@@ -211,6 +372,7 @@ eq(M.liveEnvelopeAt(demoBars, 0.5, 1.0, false, 1.0), 0);
 
 // 5. Static wiring & Qt 6.12 int pixelSize guard
 const widgetQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerWidget.qml'), 'utf8');
+const serviceQml = fs.readFileSync(path.join(root, 'core/MusicService.qml'), 'utf8');
 const engineQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerEngine.qml'), 'utf8');
 const propsQml = fs.readFileSync(path.join(root, 'studio/StudioMusicPlayerProperties.qml'), 'utf8');
 const hostQml = fs.readFileSync(path.join(root, 'widgets/WidgetHost.qml'), 'utf8');
@@ -219,13 +381,17 @@ const catalogQml = fs.readFileSync(path.join(root, 'studio/StudioCanvasCatalog.q
 const wpQml = fs.readFileSync(path.join(root, 'studio/StudioWidgetProperties.qml'), 'utf8');
 
 ok(!widgetQml.includes('import QtMultimedia'), 'MusicPlayerWidget isolates QtMultimedia into MusicPlayerEngine');
-ok(widgetQml.includes('active: !root.preview && !!root.audioRouting'), 'Playback engine stays inactive in Studio preview');
-ok(widgetQml.includes('setSource(Qt.resolvedUrl("MusicPlayerEngine.qml")'), 'Loader passes initial properties via setSource');
+ok(!serviceQml.includes('import QtMultimedia'), 'MusicService isolates QtMultimedia behind Loader');
+ok(!widgetQml.includes('id: engineLoader'), 'MusicPlayerWidget never instantiates duplicate playback engines');
+ok(serviceQml.includes('active: svc.enabled && !!svc.audioRouting'), 'Single MusicService engine stays inactive unless enabled');
+ok(serviceQml.includes('setSource(Qt.resolvedUrl("../widgets/MusicPlayerEngine.qml")'), 'MusicService Loader passes initial properties via setSource');
+ok(serviceQml.includes('if (status === Loader.Ready && item) return'), 'MusicService prevents duplicate MusicPlayerEngine instantiation');
 ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
 ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
 ok(engineQml.includes('function reopenOnRouteChange(') && engineQml.includes('Component.onDestruction:'), 'MusicPlayerEngine cleanly closes old stream on route switch and destruction');
-ok(widgetQml.includes('if (status === Loader.Ready && item) return'), 'engineLoader prevents duplicate MusicPlayerEngine instantiation');
 ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
+ok(widgetQml.includes('property var musicService: null') && widgetQml.includes('function scrollToActiveTrack(') && widgetQml.includes('positionViewAtIndex('), 'MusicPlayerWidget binds shared MusicService and auto-scrolls to active track');
+ok(shellQml.includes('MusicService {') && shellQml.includes('musicPlayerService.reloadForProfile()') && hostQml.includes('musicService:host.service.musicService'), 'shell.qml mounts single profile MusicService and injects it into every MusicPlayerWidget');
 ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
 ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
 ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'), 'Twitch-style adjustable column separator present');
@@ -235,7 +401,20 @@ ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
 ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 36'), 'Flush square playlist column and +10% scaled playlist items');
 ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
-ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
+ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
+ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
+ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
+ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && widgetQml.includes('openExportPlaylistPicker'), 'Wave 2 drawer rename, duplicate and export actions present');
+ok(widgetQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
+ok(serviceQml.includes('id: sessionSaveProc') && serviceQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
+ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');
+ok(widgetQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && widgetQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
+ok(widgetQml.includes('id: albumFolderGrid') && widgetQml.includes('id: groupDetailView') && widgetQml.includes('id: viewModePill'), 'Wave 4 Albums/Folders cover-art GridView and detail view present');
+ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMode combo');
+ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir') && propsQml.includes('runLibraryConfigMutation'), 'Studio manages profile-shared multi-folder sources, 1-click remove and excluded subfolders');
+ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && serviceQml.includes('"exclude-folder"') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
+ok(widgetQml.includes('horizontalAlignment: Text.AlignHCenter') && widgetQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
+ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
 ok(shellQml.includes('musicLibraryRevision: dashboard.musicLibraryRevision') && shellQml.includes('onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()'), 'shell.qml syncs Deck music library changes with shared store');

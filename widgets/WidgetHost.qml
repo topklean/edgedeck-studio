@@ -197,6 +197,7 @@ Item {
     Component { id:musicPlayerComp
         MusicPlayerWidget {
             frameless:host.frameless; theme:host.theme; audioRouting:host.service.audioRouting; widgetId:host.widgetId
+            musicService:host.service.musicService
             label:host.label; folderPath:host.path
             preferencesJson:host.musicPlayerPrefs; libraryRevision:host.musicLibraryRevision
             activePage:host.activePage; navigation:host.navigation; preview:false

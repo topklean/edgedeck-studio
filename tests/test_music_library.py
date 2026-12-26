@@ -413,6 +413,271 @@ class TestMusicLibrary(unittest.TestCase):
         self.assertIn('--separator=|', seen_cmds[0])
         self.assertTrue(any(arg.startswith('--file-filter=Fichiers audio | ') for arg in seen_cmds[0]))
 
+        # Export picker appends format extension when omitted
+        exp_target = self.root / 'exported_mix'
+        res_exp = ml.pick_export_path(
+            'Mon Mix', fmt='xspf', start_dir=str(self.music_dir),
+            runner=lambda cmd: (0, str(exp_target), ''),
+            which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+        )
+        self.assertTrue(res_exp['ok'])
+        self.assertEqual(res_exp['path'], str(exp_target) + '.xspf')
+
+    def test_wave2_dedup_add_tracks_and_stdin_batch(self):
+        t1 = self.music_dir / 'a.wav'
+        t2 = self.music_dir / 'b.flac'
+        _write_test_wav(t1, duration_sec=0.5)
+        _write_minimal_flac(t2, sample_rate=48000, total_samples=480000)
+
+        created = ml.create_playlist('Batch Mix', pl_dir=self.pl_dir)
+        pl_id = created['playlistId']
+        # First add: 2 tracks + 1 duplicate inside same batch
+        res1 = ml.add_tracks(pl_id, [str(t1), str(t2), str(t1)], pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(res1['ok'])
+        self.assertEqual(res1['added'], 2)
+        self.assertEqual(res1['skippedDuplicates'], 1)
+        self.assertEqual(res1['count'], 2)
+        self.assertGreater(res1['totalDuration'], 10.0)
+
+        # Second add of identical paths: 0 added, 2 duplicates skipped
+        res2 = ml.add_tracks(pl_id, [str(t1), str(t2)], pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(res2['ok'])
+        self.assertEqual(res2['added'], 0)
+        self.assertEqual(res2['skippedDuplicates'], 2)
+        self.assertEqual(res2['count'], 2)
+
+    def test_wave2_favorites_toggle_and_pinning(self):
+        t1 = self.music_dir / 'fav1.wav'
+        t2 = self.music_dir / 'fav2.flac'
+        _write_test_wav(t1, duration_sec=0.6)
+        _write_minimal_flac(t2, sample_rate=48000, total_samples=480000)
+
+        # Create another playlist starting with 'A' to verify Favoris is still pinned first
+        ml.create_playlist('Alpha Mix', pl_dir=self.pl_dir)
+
+        fav_on = ml.toggle_favorite(str(t1), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(fav_on['ok'])
+        self.assertTrue(fav_on['favorited'])
+        self.assertEqual(fav_on['playlistId'], ml.FAVORITES_ID)
+        self.assertEqual(fav_on['favoritesPaths'], [str(t1)])
+
+        ml.toggle_favorite(str(t2), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        listed = ml.list_playlists(str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(listed['ok'])
+        self.assertEqual(set(listed['favoritesPaths']), {str(t1), str(t2)})
+        managed = [p for p in listed['playlists'] if p['kind'] == 'managed']
+        self.assertEqual(managed[0]['id'], ml.FAVORITES_ID)
+        self.assertTrue(managed[0]['isFavorites'])
+        self.assertEqual(managed[0]['count'], 2)
+        self.assertGreater(managed[0]['totalDuration'], 10.0)
+
+        # Toggle off removes from Favoris without touching audio file
+        fav_off = ml.toggle_favorite(str(t1), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(fav_off['ok'])
+        self.assertFalse(fav_off['favorited'])
+        self.assertEqual(fav_off['favoritesPaths'], [str(t2)])
+        self.assertTrue(t1.is_file())
+
+    def test_wave2_duplicate_and_rename_playlist(self):
+        t1 = self.music_dir / 'x.wav'
+        t2 = self.music_dir / 'y.flac'
+        _write_test_wav(t1, duration_sec=0.5)
+        _write_minimal_flac(t2, sample_rate=48000, total_samples=240000)
+
+        # Duplicate folder into a managed editable playlist
+        dup_folder = ml.duplicate_playlist('__folder__', folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(dup_folder['ok'])
+        self.assertTrue(dup_folder['playlistId'].startswith('managed:'))
+        self.assertEqual(dup_folder['count'], 2)
+        self.assertGreater(dup_folder['totalDuration'], 5.0)
+
+        # Rename returns oldPlaylistId and updates file
+        ren = ml.rename_playlist(dup_folder['playlistId'], 'Ma Copie Finale', pl_dir=self.pl_dir)
+        self.assertTrue(ren['ok'])
+        self.assertEqual(ren['oldPlaylistId'], dup_folder['playlistId'])
+        self.assertEqual(ren['name'], 'Ma Copie Finale')
+
+        # Duplicate managed playlist
+        dup2 = ml.duplicate_playlist(ren['playlistId'], pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(dup2['ok'])
+        self.assertNotEqual(dup2['playlistId'], ren['playlistId'])
+        self.assertEqual(dup2['count'], 2)
+
+    def test_wave3_session_state_save_load_and_stale_cleanup(self):
+        t1 = self.music_dir / 's1.wav'
+        t2 = self.music_dir / 's2.flac'
+        _write_test_wav(t1, duration_sec=0.5)
+        _write_minimal_flac(t2, sample_rate=48000, total_samples=480000)
+        ghost = self.music_dir / 'deleted.mp3'
+
+        saved = ml.save_session_state({
+            'playlistId': '__folder__',
+            'trackPath': str(t1),
+            'positionMs': 42500,
+            'viewMode': 'albums',
+            'selectedGroupKey': 'alb:master tape',
+            'sortMode': 'lossless',
+            'volume': 120,
+            'muted': True,
+            'shuffle': True,
+            'repeatMode': 'one',
+            'queuePaths': [str(t2), str(ghost), str(t2)],
+        }, pl_dir=self.pl_dir)
+        self.assertTrue(saved['ok'])
+        self.assertEqual(saved['state']['volume'], 100)
+        self.assertEqual(saved['state']['viewMode'], 'albums')
+        self.assertEqual(saved['state']['selectedGroupKey'], 'alb:master tape')
+        self.assertEqual(saved['state']['sortMode'], 'lossless')
+
+        loaded = ml.load_session_state(pl_dir=self.pl_dir, hydrate_queue=True, cache_root=self.cache_dir)
+        self.assertTrue(loaded['ok'])
+        st = loaded['state']
+        self.assertEqual(st['playlistId'], '__folder__')
+        self.assertEqual(st['trackPath'], str(t1))
+        self.assertEqual(st['positionMs'], 42500)
+        self.assertEqual(st['viewMode'], 'albums')
+        self.assertEqual(st['selectedGroupKey'], 'alb:master tape')
+        self.assertEqual(st['sortMode'], 'lossless')
+        self.assertTrue(st['muted'])
+        self.assertTrue(st['shuffle'])
+        self.assertEqual(st['repeatMode'], 'one')
+        # Ghost missing file stripped and duplicate removed; queueTracks hydrated
+        self.assertEqual(st['queuePaths'], [str(t2)])
+        self.assertEqual(len(st['queueTracks']), 1)
+        self.assertEqual(st['queueTracks'][0]['title'], 'Lossless Song')
+
+    def test_wave3_history_and_smart_views(self):
+        mp3 = self.music_dir / 'pop.mp3'
+        flac = self.music_dir / 'hi.flac'
+        wav = self.music_dir / 'raw.wav'
+        _write_minimal_mp3_id3v2(mp3, title='Pop Hit', artist='DJ')
+        _write_minimal_flac(flac, title='HiRes', artist='Audiophile')
+        _write_test_wav(wav, duration_sec=0.4)
+
+        # Record plays: flac x3, mp3 x1 (mp3 most recent)
+        self.assertEqual(ml.record_play(str(flac), pl_dir=self.pl_dir, now=100)['playCount'], 1)
+        self.assertEqual(ml.record_play(str(flac), pl_dir=self.pl_dir, now=110)['playCount'], 2)
+        self.assertEqual(ml.record_play(str(flac), pl_dir=self.pl_dir, now=120)['playCount'], 3)
+        self.assertEqual(ml.record_play(str(mp3), pl_dir=self.pl_dir, now=130)['playCount'], 1)
+
+        listed = ml.list_playlists(str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        by_id = {p['id']: p for p in listed['playlists']}
+        self.assertIn(ml.SMART_RECENT_ID, by_id)
+        self.assertIn(ml.SMART_MOST_PLAYED_ID, by_id)
+        self.assertIn(ml.SMART_LOSSLESS_ID, by_id)
+        self.assertEqual(by_id[ml.SMART_RECENT_ID]['count'], 2)
+        self.assertEqual(by_id[ml.SMART_MOST_PLAYED_ID]['count'], 2)
+        self.assertEqual(by_id[ml.SMART_LOSSLESS_ID]['count'], 2)  # flac + wav (excludes mp3)
+
+        recent = ml.load_playlist(ml.SMART_RECENT_ID, folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual([t['path'] for t in recent['tracks']], [str(mp3), str(flac)])
+
+        most = ml.load_playlist(ml.SMART_MOST_PLAYED_ID, folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual([t['path'] for t in most['tracks']], [str(flac), str(mp3)])
+        self.assertEqual(most['tracks'][0]['playCount'], 3)
+        self.assertEqual(most['tracks'][1]['playCount'], 1)
+
+        lossless = ml.load_playlist(ml.SMART_LOSSLESS_ID, folder_path=str(self.music_dir), pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(set(t['path'] for t in lossless['tracks']), {str(flac), str(wav)})
+
+        # Smart playlists reject drag-and-drop move_track cleanly
+        self.assertFalse(ml.move_track(ml.SMART_RECENT_ID, 0, 1, pl_dir=self.pl_dir)['ok'])
+
+    def test_multi_source_folders_exclusions_and_no_default_dir(self):
+        dir_a = self.root / 'src_a'
+        dir_b = self.root / 'src_b'
+        hidden_sub = dir_a / 'sfx_skip'
+        dir_a.mkdir()
+        dir_b.mkdir()
+        hidden_sub.mkdir()
+        t_a = dir_a / 'keep_a.wav'
+        t_skip = hidden_sub / 'ignored.wav'
+        t_b = dir_b / 'keep_b.flac'
+        _write_test_wav(t_a, duration_sec=0.4)
+        _write_test_wav(t_skip, duration_sec=0.4)
+        _write_minimal_flac(t_b, title='Extra Folder Track')
+
+        # Multi-folder scan merges dir_a + dir_b while excluding hidden_sub (never deletes files on disk)
+        listed = ml.list_playlists(
+            str(dir_a),
+            pl_dir=self.pl_dir,
+            cache_root=self.cache_dir,
+            extra_folders=[str(dir_b), str(dir_a)],
+            excluded_folders=[str(hidden_sub)],
+            use_default_dir=False,
+        )
+        self.assertTrue(listed['ok'])
+        self.assertEqual(listed['folders'], [str(dir_a), str(dir_b)])
+        folder_item = [p for p in listed['playlists'] if p['id'] == '__folder__'][0]
+        self.assertEqual(folder_item['count'], 2)
+        self.assertIn('2 dossiers', folder_item['name'])
+
+        loaded = ml.load_playlist(
+            '__folder__',
+            folder_path=str(dir_a),
+            pl_dir=self.pl_dir,
+            cache_root=self.cache_dir,
+            extra_folders=[str(dir_b)],
+            excluded_folders=[str(hidden_sub)],
+            use_default_dir=False,
+        )
+        self.assertEqual(set(t['path'] for t in loaded['tracks']), {str(t_a), str(t_b)})
+        # Excluded local file remains intact on disk
+        self.assertTrue(t_skip.is_file())
+
+        # Explicitly disabling all folders + default music dir yields 0 folder tracks cleanly
+        empty_list = ml.list_playlists('', pl_dir=self.pl_dir, cache_root=self.cache_dir, use_default_dir=False)
+        self.assertTrue(empty_list['ok'])
+        self.assertEqual(empty_list['folders'], [])
+        empty_folder = [p for p in empty_list['playlists'] if p['id'] == '__folder__'][0]
+        self.assertEqual(empty_folder['count'], 0)
+
+    def test_profile_shared_library_config_survives_widget_deletion(self):
+        dir_a = self.root / 'prof_a'
+        dir_b = self.root / 'prof_b'
+        sub_hide = dir_a / 'hidden_sub'
+        dir_a.mkdir()
+        dir_b.mkdir()
+        sub_hide.mkdir()
+        t1 = dir_a / 'one.wav'
+        t2 = sub_hide / 'two.wav'
+        t3 = dir_b / 'three.flac'
+        _write_test_wav(t1, duration_sec=0.4)
+        _write_test_wav(t2, duration_sec=0.4)
+        _write_minimal_flac(t3, title='Shared Track')
+
+        # Add folders and exclusion to profile-level music-library.json
+        r1 = ml.add_source_folder(str(dir_a), pl_dir=self.pl_dir)
+        self.assertTrue(r1['ok'])
+        r2 = ml.add_source_folder(str(dir_b), pl_dir=self.pl_dir)
+        self.assertTrue(r2['ok'])
+        r3 = ml.exclude_folder(str(sub_hide), pl_dir=self.pl_dir)
+        self.assertTrue(r3['ok'])
+
+        # Brand new widget with empty folder_path='' still gets the full shared profile library
+        listed = ml.list_playlists('', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertTrue(listed['ok'])
+        self.assertEqual(listed['libraryConfig']['folders'], [str(dir_a), str(dir_b)])
+        self.assertEqual(listed['libraryConfig']['excludedFolders'], [str(sub_hide)])
+        self.assertTrue(listed['libraryConfig']['persisted'])
+
+        loaded = ml.load_playlist('__folder__', '', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(set(t['path'] for t in loaded['tracks']), {str(t1), str(t3)})
+
+        # Restoring excluded folder immediately brings t2 back; local files were never touched
+        ml.restore_excluded_folder(str(sub_hide), pl_dir=self.pl_dir)
+        loaded2 = ml.load_playlist('__folder__', '', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(set(t['path'] for t in loaded2['tracks']), {str(t1), str(t2), str(t3)})
+
+        # Removing both folders sets useDefaultMusicDir=False so ~/Music does not reappear
+        ml.remove_source_folder(str(dir_a), pl_dir=self.pl_dir)
+        res_last = ml.remove_source_folder(str(dir_b), pl_dir=self.pl_dir)
+        self.assertEqual(res_last['config']['folders'], [])
+        self.assertFalse(res_last['config']['useDefaultMusicDir'])
+        listed_empty = ml.list_playlists('', pl_dir=self.pl_dir, cache_root=self.cache_dir)
+        self.assertEqual(listed_empty['folders'], [])
+        self.assertTrue(t1.is_file() and t2.is_file() and t3.is_file())
+
 
 if __name__ == '__main__':
     unittest.main()

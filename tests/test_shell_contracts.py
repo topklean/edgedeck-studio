@@ -14,7 +14,7 @@ class ShellContracts(unittest.TestCase):
         self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
             studioOpen metrics stream obs obsBusy obsCommandError obsMacro cpuHistory now chatStatus chatChannel chatModel
             twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting profiles needsSystem
-            needsMedia mediaService needsTwitch needsObs obsActive needsChat""".split())
+            needsMedia mediaService musicService needsTwitch needsObs obsActive needsChat""".split())
         for name in ('metrics', 'stream', 'obs', 'obsBusy', 'obsCommandError', 'cpuHistory'):
             self.assertIn(f'property alias {name}: collectors.{name}', SHELL)
         self.assertIn('property alias obsMacro: obsMacroRunner.state', SHELL)
@@ -27,7 +27,7 @@ class ShellContracts(unittest.TestCase):
 
     def test_ownership(self):
         for kind in ('ProfileManager', 'DashboardStore', 'TwitchAccount', 'ObsAccount', 'Audio.AudioService',
-                     'Audio.AudioRoutingService', 'MediaService', 'DashboardRequirements',
+                     'Audio.AudioRoutingService', 'MediaService', 'MusicService', 'DashboardRequirements',
                      'DashboardCollectors', 'ObsMacroRunner', 'Twitch.TwitchFavoritesService'):
             self.assertEqual(SHELL.count(kind + ' {'), 1)
             self.assertLess(SHELL.index(kind + ' {'), SHELL.index('Variants {'))

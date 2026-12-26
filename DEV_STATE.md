@@ -4,8 +4,21 @@
 
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.10` · **Tag historique** : `v0.6.9-modularisation.1` (`672ea6c`) · **Dérogations actives** : aucune.
-- **`main`** : fusion `feat/config-profiles` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`).
-- **Branche candidate active** : aucune (`main` propre, prêt pour `feat/music-player-v2`).
+- **`main`** : `14af99c` (fusion `feat/config-profiles`, `VERSION` `0.6.10`).
+- **Branche candidate active** : `feat/music-player-v2` (Vagues 1 à 4 complétées — prête pour test machine cible).
+
+## Lot en cours — Lecteur musique V2 (`feat/music-player-v2`, Vagues 1 à 4 complètes)
+- **Vague 1 (`e055731`, items 10 + 8)** : `backend/music_metadata.py` + `backend/music_library.py` — parseur Python pur multi-formats (MP3 ID3v2.2–2.4/ID3v1/MPEG-Xing, FLAC, WAV LIST/INFO, AIFF, OGG Vorbis, OPUS, M4A/MP4/ALAC/AAC + fallback `ffprobe`), détection dynamique ALAC lossless, cache disque `music-meta-cache.json` (`mtime_ns`+`size`), extraction & cache SHA-1 dédupliqué des pochettes embarquées (`APIC`, `METADATA_BLOCK_PICTURE`, `covr`) avec priorité embarquée → dossier (`coverSource`), `totalDuration`, `formatTrackBadge` / `formatTotalDuration`, recherche étendue.
+- **Vague 2 (`8a1749a`, items 3 + 2 + 4 + 5)** : ajout explicite (`targetPlaylistPicker`) + lots (`add-tracks --stdin`) + anti-doublon (`skippedDuplicates`), Favoris 1-tap `♥` (`Favoris.m3u8` épinglée en tête), édition complète dans le tiroir (renommage inline, duplication toute source, export `.m3u8`/`.pls`/`.xspf`, durée totale), tri rapide réversible M04 (`sortMode`, 6 modes) sans altérer le drag & drop.
+- **Vague 3 (`e5a68b6`, items 1 + 12 + 11 + 6)** : file d’attente « À suivre » (`playQueue`, `activeQueuedTrack`, `queuePanel`), indicateur cliquable « À suivre : … » (`upNextRow`), reprise de session par profil (`music-state.json`, `resumeSession` M04, `loadAtPosition` en pause au bon timestamp), historique (`music-history.json`) + 3 vues intelligentes (`smart:recent`, `smart:most_played` avec `×N`, `smart:lossless`).
+- **Vague 4 (items 9 + 7)** :
+  - **Menu contextuel par piste (9)** : feuille tactile `trackContextMenu` ouverte via bouton `⋯`, clic droit ou appui long (`onPressAndHold`) : Lire, Jouer juste après, Ajouter à la file, Favoris, Ajouter à une playlist, Voir l’album / le dossier, Retirer de la playlist (gérée), et résumé technique complet (`trackTechnicalSummary`).
+  - **Vue Albums / Dossiers par jaquettes (7)** : bascule `viewModePill` (*Pistes* ↔ *Albums* ↔ *Dossiers*, persistée via M04 `viewMode` + combo Studio `viewModeCombo`), grille responsive `albumFolderGrid` (jaquettes, badge `HD` lossless, bouton lecture rapide) et vue détail `groupDetailView` (Lire tout, + File, + Playlist, pistes ordonnées par `trackNumber`).
+- **Multi-dossiers partagés par profil, service lecteur unique & reprise complète** :
+  - Configuration bibliothèque (`music-library.json`), playlists, ordres, historique et session (`music-state.json` incluant `viewMode`, `selectedGroupKey`, `sortMode`, `playlistId`, `trackPath`, `positionMs`, `queuePaths`) persistés au niveau du profil actif (conservés même si le widget est supprimé, clonés par `profiles.py`).
+  - Service partagé unique `core/MusicService.qml` monté dans `shell.qml` (1 seul `MusicPlayerEngine.qml` / flux PipeWire, zéro duplication) : toutes les instances `MusicPlayerWidget` partagent exactement la même lecture, le même waveform, la même playlist et le même album/dossier ouvert ; reprise automatique à l’ouverture sur le dernier album/playlist + dernière piste (avec auto-scroll `scrollToActiveTrack`) ; rechargement propre sur bascule de profil (`reloadForProfile`).
+  - Harmonisation complète de `PlayerBtn` (centrage H+V natif sur tous les boutons texte et gabarits d’icônes unifiés dans le tiroir).
+- **Validation (cumul 4 vagues + service partagé unique)** : Python **PASS (`259/259`, dont `test_shell_contracts`)** ; JS **PASS** (`test_music_player` `275` assertions, `test_media` `68`) ; Quickshell offscreen dual-instance `MusicService` + `2× MusicPlayerWidget` + `StudioMusicPlayerProperties` **PASS** (0 `WARN scene`, `SHARED_MUSIC_SERVICE_SYNC_OK`). Recette réelle machine cible : **SKIP**.
 
 ## Dernier lot clos — Profils de configuration complets (Lots A + B) + compression doc (2026-12-26)
 - **Branche** : `feat/config-profiles` fusionnée dans `main` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`) sur accord explicite du mainteneur.
