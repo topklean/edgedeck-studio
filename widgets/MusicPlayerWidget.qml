@@ -861,12 +861,12 @@ Design.EdgeSurface {
         Item {
             id: splitHost
             anchors.fill: parent
-            anchors.margins: root.compactHeight ? 6 : 8
 
+            readonly property int pad: root.compactHeight ? 6 : 8
             readonly property real dividerWidth: Math.min(width, 20)
             readonly property real splitSpace: Math.max(0, width - dividerWidth)
             readonly property real minPlayerWidth: Math.min(240, splitSpace * 0.40)
-            readonly property real minPlaylistWidth: Math.min(165, splitSpace * 0.42)
+            readonly property real minPlaylistWidth: Math.min(180, splitSpace * 0.42)
             readonly property real maxPlayerWidth: Math.max(minPlayerWidth, splitSpace - minPlaylistWidth)
             readonly property real splitPlayerWidth: Math.max(minPlayerWidth, Math.min(maxPlayerWidth, Math.round(root.splitRatio * splitSpace)))
             readonly property real playerPaneWidth: root.showSidePlaylist ? splitPlayerWidth : Math.max(0, width)
@@ -878,13 +878,20 @@ Design.EdgeSurface {
             }
 
             // LEFT COLUMN: Main Player (Metadata + Waveform + Modern Transport & Volume)
-            ColumnLayout {
+            Item {
                 id: playerColumn
                 visible: !root.showOverlayPlaylist
                 x: 0; y: 0
                 width: splitHost.playerPaneWidth
                 height: splitHost.height
-                spacing: root.compactHeight ? 4 : 6
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: splitHost.pad
+                    anchors.topMargin: splitHost.pad
+                    anchors.bottomMargin: splitHost.pad
+                    anchors.rightMargin: root.showSidePlaylist ? 0 : splitHost.pad
+                    spacing: root.compactHeight ? 4 : 6
 
                 // Track info row (Artwork/Disc + Title + Artist + Format badge + Playlist toggle)
                 RowLayout {
@@ -1348,6 +1355,7 @@ Design.EdgeSurface {
                         }
                     }
                 }
+                }
             }
 
             // ADJUSTABLE SEPARATOR — identical design & feel to Twitch FavoritesPage divider
@@ -1411,7 +1419,7 @@ Design.EdgeSurface {
                 }
             }
 
-            // RIGHT COLUMN (or Overlay in compact mode): Standard Playlists + Tracks
+            // RIGHT COLUMN (full-height flush column, no rounding, +10% scaled playlist items)
             Rectangle {
                 id: playlistPane
                 visible: root.showSidePlaylist || root.showOverlayPlaylist
@@ -1419,29 +1427,28 @@ Design.EdgeSurface {
                 y: 0
                 width: splitHost.playlistPaneWidth
                 height: splitHost.height
-                radius: 6
+                radius: 0
                 color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.55)
-                border.width: 1
-                border.color: root.theme.border
+                border.width: 0
                 clip: true
 
                 ColumnLayout {
                     anchors.fill: parent
-                    anchors.margins: 6
-                    spacing: 5
+                    anchors.margins: 7
+                    spacing: 6
 
-                    // Playlist header + actions
+                    // Playlist header + actions (+10%)
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 4
 
                         PlayerBtn {
                             visible: root.showOverlayPlaylist
-                            btnSize: 24
+                            btnSize: 27
                             tip: "Retour au lecteur"
                             onClicked: root.playlistOpen = false
                             contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "back"; ink: root.theme.text }
+                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "back"; ink: root.theme.text }
                             }
                         }
 
@@ -1449,14 +1456,14 @@ Design.EdgeSurface {
                             Layout.fillWidth: true
                             text: root.preview ? "PLAYLISTS · 4" : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + root.tracks.length)
                             color: root.theme.accent
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                         }
 
                         PlayerBtn {
-                            btnSize: 24
+                            btnSize: 27
                             enabled: !root.preview
                             activeState: root.creatingPlaylist
                             tip: "Nouvelle playlist"
@@ -1466,34 +1473,34 @@ Design.EdgeSurface {
                                 if (root.creatingPlaylist) newPlaylistInput.forceActiveFocus()
                             }
                             contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "plus"; ink: root.creatingPlaylist ? root.theme.accent : root.theme.text }
+                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "plus"; ink: root.creatingPlaylist ? root.theme.accent : root.theme.text }
                             }
                         }
 
                         PlayerBtn {
-                            btnSize: 24
+                            btnSize: 27
                             enabled: !root.preview
                             tip: "Importer une playlist (.m3u / .pls / .xspf)"
                             onClicked: root.openImportPlaylistPicker()
                             contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "import"; ink: root.theme.muted }
+                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "import"; ink: root.theme.muted }
                             }
                         }
 
                         PlayerBtn {
                             visible: !root.preview && root.currentPlaylistEditable
-                            btnSize: 24
+                            btnSize: 27
                             activeState: root.addingTracksMode
                             tip: "Ajouter des pistes"
                             onClicked: root.openBuiltInTrackPicker()
                             contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "addTracks"; ink: root.theme.accent }
+                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "addTracks"; ink: root.theme.accent }
                             }
                         }
 
                         PlayerBtn {
                             visible: !root.preview && root.currentPlaylistEditable
-                            btnSize: 24
+                            btnSize: 27
                             danger: root.confirmDeleteId === root.currentPlaylistId
                             tip: root.confirmDeleteId === root.currentPlaylistId ? "Cliquer pour confirmer la suppression" : "Supprimer la playlist"
                             onClicked: {
@@ -1505,7 +1512,7 @@ Design.EdgeSurface {
                             }
                             contentItem: Item {
                                 IconGlyph {
-                                    anchors.centerIn: parent; width: 14; height: 14
+                                    anchors.centerIn: parent; width: 16; height: 16
                                     name: root.confirmDeleteId === root.currentPlaylistId ? "check" : "trash"
                                     ink: root.confirmDeleteId === root.currentPlaylistId ? "#ef7777" : root.theme.muted
                                 }
@@ -1513,24 +1520,24 @@ Design.EdgeSurface {
                         }
 
                         PlayerBtn {
-                            btnSize: 24
+                            btnSize: 27
                             enabled: !root.preview
                             tip: "Actualiser la bibliothèque"
                             onClicked: root.refreshLibrary()
                             contentItem: Item {
-                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "refresh"; ink: root.theme.muted }
+                                IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "refresh"; ink: root.theme.muted }
                             }
                         }
                     }
 
-                    // Inline new playlist form (.m3u8)
+                    // Inline new playlist form (.m3u8) (+10%)
                     RowLayout {
                         visible: !root.preview && root.creatingPlaylist
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: 5
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 24
+                            Layout.preferredHeight: 27
                             radius: 4
                             color: root.theme.panel
                             border.width: 1
@@ -1538,10 +1545,10 @@ Design.EdgeSurface {
                             TextInput {
                                 id: newPlaylistInput
                                 anchors.fill: parent
-                                anchors.leftMargin: 6; anchors.rightMargin: 6
+                                anchors.leftMargin: 7; anchors.rightMargin: 7
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: root.theme.text
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 clip: true
                                 maximumLength: 80
                                 Keys.onReturnPressed: createPlBtn.clicked()
@@ -1551,7 +1558,7 @@ Design.EdgeSurface {
                                     verticalAlignment: Text.AlignVCenter
                                     text: "Nom playlist (.m3u8)…"
                                     color: root.theme.muted
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     visible: !newPlaylistInput.text
                                     textFormat: Text.PlainText
                                 }
@@ -1559,7 +1566,7 @@ Design.EdgeSurface {
                         }
                         PlayerBtn {
                             id: createPlBtn
-                            btnSize: 24
+                            btnSize: 27
                             primary: true
                             onClicked: {
                                 const name = newPlaylistInput.text.trim()
@@ -1573,33 +1580,33 @@ Design.EdgeSurface {
                                 anchors.centerIn: parent
                                 text: "OK"
                                 color: root.theme.black || "#070a10"
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                                 textFormat: Text.PlainText
                             }
                         }
                     }
 
-                    // Horizontal playlists selector strip
+                    // Horizontal playlists selector strip (+10%)
                     Flickable {
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 24
+                        Layout.preferredHeight: 27
                         visible: root.preview || root.playlists.length > 1
                         contentWidth: playlistRow.implicitWidth
-                        contentHeight: 24
+                        contentHeight: 27
                         clip: true
                         boundsBehavior: Flickable.StopAtBounds
                         Row {
                             id: playlistRow
-                            spacing: 4
+                            spacing: 5
                             Repeater {
                                 model: root.preview ? [{ id: "__folder__", name: "Dossier", format: "DIR", count: 4 }, { id: "managed:Favoris.m3u8", name: "Favoris", format: "M3U8", count: 12 }] : root.playlists
                                 delegate: Rectangle {
                                     required property var modelData
                                     readonly property bool active: root.preview ? (modelData.id === "__folder__") : (modelData.id === root.currentPlaylistId)
-                                    height: 22
-                                    width: plChipText.implicitWidth + 14
-                                    radius: 11
+                                    height: 25
+                                    width: plChipText.implicitWidth + 16
+                                    radius: 12
                                     color: active ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22) : root.theme.panel
                                     border.width: 1
                                     border.color: active ? root.theme.accent : root.theme.border
@@ -1608,7 +1615,7 @@ Design.EdgeSurface {
                                         anchors.centerIn: parent
                                         text: modelData.name + " (" + modelData.count + ")"
                                         color: active ? root.theme.accent : root.theme.text
-                                        font.pixelSize: 10
+                                        font.pixelSize: 11
                                         font.bold: active
                                         textFormat: Text.PlainText
                                     }
@@ -1628,47 +1635,47 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Built-in Deck track picker bar (no external OS file dialog required)
+                    // Built-in Deck track picker bar (+10%)
                     ColumnLayout {
                         id: builtInPickerBar
                         visible: !root.preview && root.addingTracksMode && root.currentPlaylistEditable
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: 5
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 4
+                            spacing: 5
                             Text {
                                 Layout.fillWidth: true
                                 text: "Ajouter depuis le dossier (" + root.libraryTracks.length + ")"
                                 color: root.theme.accent
-                                font.pixelSize: 10
+                                font.pixelSize: 11
                                 font.bold: true
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
                             }
                             PlayerBtn {
-                                btnSize: 22
-                                implicitWidth: 54
+                                btnSize: 25
+                                implicitWidth: 60
                                 onClicked: root.openAddFilesPicker()
                                 contentItem: Text {
                                     anchors.centerIn: parent
                                     text: "Fichiers…"
                                     color: root.theme.text
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     textFormat: Text.PlainText
                                 }
                             }
                             PlayerBtn {
-                                btnSize: 22
-                                implicitWidth: 46
+                                btnSize: 25
+                                implicitWidth: 52
                                 primary: true
                                 onClicked: root.addingTracksMode = false
                                 contentItem: Text {
                                     anchors.centerIn: parent
                                     text: "Terminé"
                                     color: root.theme.black || "#070a10"
-                                    font.pixelSize: 9
+                                    font.pixelSize: 10
                                     font.bold: true
                                     textFormat: Text.PlainText
                                 }
@@ -1677,14 +1684,14 @@ Design.EdgeSurface {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 24
+                            Layout.preferredHeight: 27
                             radius: 4
                             color: root.theme.panel
                             border.width: 1
                             border.color: addSearchInput.activeFocus ? root.theme.accent : root.theme.border
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 6; anchors.rightMargin: 4
+                                anchors.leftMargin: 7; anchors.rightMargin: 5
                                 spacing: 4
                                 TextInput {
                                     id: addSearchInput
@@ -1692,7 +1699,7 @@ Design.EdgeSurface {
                                     Layout.fillHeight: true
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: root.theme.text
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     clip: true
                                     maximumLength: 80
                                     text: root.addSearchQuery
@@ -1703,7 +1710,7 @@ Design.EdgeSurface {
                                         verticalAlignment: Text.AlignVCenter
                                         text: "Chercher un titre à ajouter…"
                                         color: root.theme.muted
-                                        font.pixelSize: 10
+                                        font.pixelSize: 11
                                         visible: !addSearchInput.text
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
@@ -1713,7 +1720,7 @@ Design.EdgeSurface {
                                     visible: root.addSearchQuery.length > 0
                                     text: "×"
                                     color: root.theme.muted
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     font.bold: true
                                     textFormat: Text.PlainText
                                     MouseArea {
@@ -1726,18 +1733,18 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Quick track filter (shown when playlist has more than 6 tracks)
+                    // Quick track filter (shown when playlist has more than 6 tracks) (+10%)
                     Rectangle {
                         visible: !root.preview && !root.addingTracksMode && root.tracks.length > 6 && !root.compactHeight
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 24
+                        Layout.preferredHeight: 27
                         radius: 4
                         color: root.theme.panel
                         border.width: 1
                         border.color: trackFilterInput.activeFocus ? root.theme.accent : root.theme.border
                         RowLayout {
                             anchors.fill: parent
-                            anchors.leftMargin: 6; anchors.rightMargin: 4
+                            anchors.leftMargin: 7; anchors.rightMargin: 5
                             spacing: 4
                             TextInput {
                                 id: trackFilterInput
@@ -1745,7 +1752,7 @@ Design.EdgeSurface {
                                 Layout.fillHeight: true
                                 verticalAlignment: TextInput.AlignVCenter
                                 color: root.theme.text
-                                font.pixelSize: 11
+                                font.pixelSize: 12
                                 clip: true
                                 maximumLength: 80
                                 text: root.searchQuery
@@ -1756,7 +1763,7 @@ Design.EdgeSurface {
                                     verticalAlignment: Text.AlignVCenter
                                     text: "Filtrer les pistes (titre, artiste, FLAC…)"
                                     color: root.theme.muted
-                                    font.pixelSize: 10
+                                    font.pixelSize: 11
                                     visible: !trackFilterInput.text
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
@@ -1766,7 +1773,7 @@ Design.EdgeSurface {
                                 visible: root.searchQuery.length > 0
                                 text: "×"
                                 color: root.theme.muted
-                                font.pixelSize: 12
+                                font.pixelSize: 13
                                 font.bold: true
                                 textFormat: Text.PlainText
                                 MouseArea {
@@ -1778,7 +1785,7 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Tracks list with subtle auto-hiding scrollbar, reserved gutter and drag-and-drop reorder
+                    // Tracks list with subtle auto-hiding scrollbar, reserved gutter and drag-and-drop reorder (+10%)
                     Item {
                         id: trackListContainer
                         Layout.fillWidth: true
@@ -1790,14 +1797,14 @@ Design.EdgeSurface {
                             repeat: true
                             running: root.trackDragActive && trackList.contentHeight > trackList.height
                             onTriggered: {
-                                const edge = 28
+                                const edge = 30
                                 const maxY = Math.max(0, trackList.contentHeight - trackList.height)
                                 if (root.dragPointerY < edge && trackList.contentY > 0) {
                                     trackList.contentY = Math.max(0, trackList.contentY - 6)
                                 } else if (root.dragPointerY > trackList.height - edge && trackList.contentY < maxY) {
                                     trackList.contentY = Math.min(maxY, trackList.contentY + 6)
                                 }
-                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 35, root.tracks.length)
+                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 39, root.tracks.length)
                             }
                         }
 
@@ -1850,7 +1857,7 @@ Design.EdgeSurface {
                                 readonly property bool isDragSource: root.trackDragActive && root.dragTrackFrom === row.origIdx
                                 readonly property bool alreadyInPlaylist: root.addingTracksMode && !!(modelData && modelData.path && root.currentTrackPathsSet[modelData.path])
                                 width: Math.max(0, trackList.width - 9)
-                                height: 32
+                                height: 36
                                 radius: 5
                                 opacity: isDragSource ? 0.35 : 1.0
                                 color: isCurrent
@@ -1877,15 +1884,15 @@ Design.EdgeSurface {
 
                                 RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 7
-                                    anchors.rightMargin: 6
-                                    spacing: 5
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 7
+                                    spacing: 6
 
                                     Rectangle {
                                         id: rowThumbBox
                                         visible: !root.preview && !!(row.modelData.coverUrl) && rowThumbImg.status === Image.Ready
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
+                                        Layout.preferredWidth: 25
+                                        Layout.preferredHeight: 25
                                         radius: 4
                                         color: root.theme.surface
                                         border.width: row.isCurrent ? 1 : 0
@@ -1909,12 +1916,12 @@ Design.EdgeSurface {
 
                                     Item {
                                         visible: !rowThumbBox.visible
-                                        Layout.preferredWidth: 16
-                                        Layout.preferredHeight: 16
+                                        Layout.preferredWidth: 18
+                                        Layout.preferredHeight: 18
                                         IconGlyph {
                                             visible: row.isCurrent
                                             anchors.centerIn: parent
-                                            width: 12; height: 12
+                                            width: 14; height: 14
                                             name: root.isPlaying ? "eq" : "play"
                                             ink: root.theme.accent
                                         }
@@ -1923,7 +1930,7 @@ Design.EdgeSurface {
                                             anchors.centerIn: parent
                                             text: String(row.origIdx + 1)
                                             color: root.theme.muted
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             textFormat: Text.PlainText
                                         }
                                     }
@@ -1935,7 +1942,7 @@ Design.EdgeSurface {
                                             Layout.fillWidth: true
                                             text: row.modelData.title || row.modelData.fileName || "Piste"
                                             color: row.isCurrent ? root.theme.accent : root.theme.text
-                                            font.pixelSize: 11
+                                            font.pixelSize: 12
                                             font.bold: row.isCurrent
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
@@ -1945,7 +1952,7 @@ Design.EdgeSurface {
                                             Layout.fillWidth: true
                                             text: row.modelData.artist || ""
                                             color: root.theme.muted
-                                            font.pixelSize: 9
+                                            font.pixelSize: 10
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
                                         }
@@ -1955,7 +1962,7 @@ Design.EdgeSurface {
                                         visible: root.prefs.showFormatBadge && !!(row.modelData.format)
                                         text: row.modelData.format || ""
                                         color: row.modelData.lossless ? root.theme.accent : root.theme.muted
-                                        font.pixelSize: 9
+                                        font.pixelSize: 10
                                         font.bold: !!row.modelData.lossless
                                         textFormat: Text.PlainText
                                     }
@@ -1964,16 +1971,16 @@ Design.EdgeSurface {
                                         visible: (row.modelData.duration || 0) > 0
                                         text: MusicLogic.formatTime((row.modelData.duration || 0) * 1000)
                                         color: root.theme.muted
-                                        font.pixelSize: 10
+                                        font.pixelSize: 11
                                         textFormat: Text.PlainText
                                     }
 
-                                    // Built-in picker "+" / "✓" badge
+                                    // Built-in picker "+" / "✓" badge (+10%)
                                     Rectangle {
                                         visible: !root.preview && root.addingTracksMode
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
-                                        radius: 11
+                                        Layout.preferredWidth: 24
+                                        Layout.preferredHeight: 24
+                                        radius: 12
                                         color: row.alreadyInPlaylist
                                             ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.22)
                                             : "transparent"
@@ -1981,18 +1988,18 @@ Design.EdgeSurface {
                                         border.color: row.alreadyInPlaylist ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 12; height: 12
+                                            width: 14; height: 14
                                             name: row.alreadyInPlaylist ? "check" : "plus"
                                             ink: row.alreadyInPlaylist ? root.theme.accent : root.theme.text
                                         }
                                     }
 
-                                    // Quick-add "+" button on folder tracks when at least one custom playlist exists
+                                    // Quick-add "+" button on folder tracks when at least one custom playlist exists (+10%)
                                     Rectangle {
                                         visible: !root.preview && !root.addingTracksMode && !root.currentPlaylistEditable && root.quickAddPlaylistId.length > 0
-                                        Layout.preferredWidth: 20
-                                        Layout.preferredHeight: 20
-                                        radius: 10
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        radius: 11
                                         color: quickAddArea.containsMouse
                                             ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.20)
                                             : "transparent"
@@ -2000,7 +2007,7 @@ Design.EdgeSurface {
                                         border.color: root.theme.accent
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 12; height: 12
+                                            width: 14; height: 14
                                             name: "plus"
                                             ink: quickAddArea.containsMouse ? root.theme.accent : root.theme.muted
                                         }
@@ -2016,15 +2023,15 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Drag-and-drop reorder handle (works on all playlists & saves order per playlist)
+                                    // Drag-and-drop reorder handle (+10%)
                                     Item {
                                         id: dragHandle
                                         visible: root.canReorderTracks
-                                        Layout.preferredWidth: 18
-                                        Layout.preferredHeight: 24
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 26
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 13; height: 13
+                                            width: 15; height: 15
                                             name: "grip"
                                             ink: dragHandleArea.pressed || dragHandleArea.containsMouse ? root.theme.accent : root.theme.muted
                                             opacity: dragHandleArea.pressed || dragHandleArea.containsMouse ? 0.95 : 0.48
@@ -2046,7 +2053,7 @@ Design.EdgeSurface {
                                                 if (!root.trackDragActive) return
                                                 const pt = mapToItem(trackListContainer, mouse.x, mouse.y)
                                                 root.dragPointerY = Math.max(0, Math.min(trackListContainer.height, pt.y))
-                                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 35, root.tracks.length)
+                                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 39, root.tracks.length)
                                             }
                                             onReleased: {
                                                 const from = root.dragTrackFrom
@@ -2065,13 +2072,13 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Remove button on managed .m3u8 playlists
+                                    // Remove button on managed .m3u8 playlists (+10%)
                                     Item {
                                         visible: !root.preview && !root.addingTracksMode && root.currentPlaylistEditable
-                                        Layout.preferredWidth: 18
-                                        Layout.preferredHeight: 20
+                                        Layout.preferredWidth: 20
+                                        Layout.preferredHeight: 22
                                         IconGlyph {
-                                            anchors.centerIn: parent; width: 12; height: 12; name: "close"
+                                            anchors.centerIn: parent; width: 14; height: 14; name: "close"
                                             ink: removeTrackArea.containsMouse ? "#ef7777" : root.theme.muted
                                             opacity: removeTrackArea.containsMouse ? 1 : 0.65
                                         }
@@ -2099,20 +2106,20 @@ Design.EdgeSurface {
                             color: root.theme.accent
                             readonly property real targetY: {
                                 const idx = root.dragTrackTo
-                                const offset = root.dragTrackTo > root.dragTrackFrom ? 33 : -1
-                                return idx * 35 + offset - trackList.contentY
+                                const offset = root.dragTrackTo > root.dragTrackFrom ? 37 : -1
+                                return idx * 39 + offset - trackList.contentY
                             }
                             y: Math.max(0, Math.min(trackListContainer.height - 2, targetY))
                             Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; x: -2; color: root.theme.accent }
                         }
 
-                        // Floating ghost card following pointer during track drag
+                        // Floating ghost card following pointer during track drag (+10%)
                         Rectangle {
                             id: dragGhost
                             visible: root.trackDragActive
                             x: 2
                             width: Math.max(0, trackList.width - 13)
-                            height: 30
+                            height: 34
                             y: Math.max(0, Math.min(trackListContainer.height - height, root.dragPointerY - height / 2))
                             z: 9
                             radius: 5
@@ -2123,12 +2130,12 @@ Design.EdgeSurface {
                                 anchors.fill: parent
                                 anchors.leftMargin: 8; anchors.rightMargin: 8
                                 spacing: 6
-                                IconGlyph { width: 12; height: 12; name: "grip"; ink: root.theme.accent }
+                                IconGlyph { width: 14; height: 14; name: "grip"; ink: root.theme.accent }
                                 Text {
                                     Layout.fillWidth: true
                                     text: root.dragTrackTitle
                                     color: root.theme.accent
-                                    font.pixelSize: 11
+                                    font.pixelSize: 12
                                     font.bold: true
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
@@ -2143,7 +2150,7 @@ Design.EdgeSurface {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             color: root.theme.muted
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             text: root.addingTracksMode
                                 ? "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio."
                                 : root.currentPlaylistEditable
