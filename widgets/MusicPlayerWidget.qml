@@ -83,8 +83,8 @@ Design.EdgeSurface {
     readonly property bool hasMoreTracks: liveBound ? musicService.hasMoreTracks : false
     readonly property bool loadingMoreTracks: liveBound ? musicService.loadingMoreTracks : false
     readonly property bool isIndexedPlaylist: liveBound ? musicService.isIndexedPlaylist : false
-    readonly property bool indexing: liveBound ? musicService.indexing : false
-    readonly property int indexPercent: liveBound ? musicService.indexPercent : -1
+    readonly property bool indexing: liveBound ? (musicService.indexing || musicService.enriching) : false
+    readonly property int indexPercent: liveBound ? musicService.backgroundPercent : -1
     readonly property string indexShortBadge: liveBound ? musicService.indexShortBadge : ""
     readonly property var indexedGroups: liveBound ? musicService.indexedGroups : []
     readonly property int totalGroupsCount: liveBound ? musicService.totalGroupsCount : 0
@@ -212,7 +212,12 @@ Design.EdgeSurface {
 
     // --- Actions delegated to the profile-shared MusicService ---
     function refreshLibrary() { if (liveBound) musicService.rescanLibrary() }
-    function cancelIndexScan() { if (liveBound) musicService.cancelIndexScan() }
+    function cancelIndexScan() { if (liveBound) musicService.cancelBackgroundWork() }
+    function enrichTrackAction(trackPath, useFingerprint) {
+        if (!liveBound || !trackPath) return
+        closeTrackMenu()
+        musicService.enrichSingleTrack(trackPath, !!useFingerprint)
+    }
     function loadMoreTracks() { if (liveBound) musicService.loadMoreTracks() }
     function loadMoreGroups() { if (liveBound) musicService.loadMoreGroups() }
     onSearchQueryChanged: { if (liveBound) musicService.setSearchQuery(searchQuery) }
@@ -2907,6 +2912,16 @@ Design.EdgeSurface {
                                             visible: !!(root.contextTrack && root.contextTrack.path)
                                             iconName: "folder"; label: "Voir le dossier"
                                             onTriggered: root.jumpToTrackGroup(root.contextTrack, "folders")
+                                        }
+                                        CtxActionRow {
+                                            visible: !!(root.contextTrack && root.contextTrack.path)
+                                            iconName: "spark"; label: "Rechercher jaquette & genre en ligne"
+                                            onTriggered: if (root.contextTrack && root.contextTrack.path) root.enrichTrackAction(root.contextTrack.path, false)
+                                        }
+                                        CtxActionRow {
+                                            visible: !!(root.contextTrack && root.contextTrack.path)
+                                            iconName: "eq"; label: "Identifier par empreinte audio (AcoustID)"
+                                            onTriggered: if (root.contextTrack && root.contextTrack.path) root.enrichTrackAction(root.contextTrack.path, true)
                                         }
                                         CtxActionRow {
                                             visible: !!(root.contextTrack && root.contextTrack.path && MusicLogic.parentFolderPath(root.contextTrack.path))

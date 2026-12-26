@@ -99,6 +99,27 @@ def open_db(db_path):
         CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title COLLATE NOCASE);
         CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
         CREATE INDEX IF NOT EXISTS idx_tracks_duration ON tracks(duration);
+        CREATE TABLE IF NOT EXISTS enrich_overrides (
+            path TEXT PRIMARY KEY,
+            title TEXT NOT NULL DEFAULT '',
+            artist TEXT NOT NULL DEFAULT '',
+            album_artist TEXT NOT NULL DEFAULT '',
+            album TEXT NOT NULL DEFAULT '',
+            year TEXT NOT NULL DEFAULT '',
+            genre TEXT NOT NULL DEFAULT '',
+            cover_path TEXT NOT NULL DEFAULT '',
+            mbid TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            override_tags INTEGER NOT NULL DEFAULT 0,
+            updated_at INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS enrich_cache (
+            cache_key TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            payload TEXT NOT NULL DEFAULT '',
+            attempted_at INTEGER NOT NULL DEFAULT 0
+        );
     ''')
     return conn
 
@@ -476,6 +497,10 @@ def sync_index(
     for row in conn.execute('SELECT path, mtime_ns, size, source_root, cover_path FROM tracks'):
         existing[row['path']] = (row['mtime_ns'], row['size'], row['source_root'], row['cover_path'])
 
+    overrides = {}
+    for row in conn.execute('SELECT * FROM enrich_overrides'):
+        overrides[row['path']] = dict(row)
+
     total_discovered = len(discovered)
     if progress_cb is not None:
         progress_cb({
@@ -570,13 +595,41 @@ def sync_index(
 
         file_name = os.path.basename(fpath)
         genre = (raw_meta.get('genre') or '').strip()
+        title_val = inferred['title']
+        artist_val = inferred['artist']
+        album_artist_val = inferred['album_artist']
+        album_val = inferred['album']
+        album_key_val = inferred['album_key']
+        year_val = inferred['year']
+
+        ov = overrides.get(fpath)
+        if ov:
+            force_tags = bool(ov.get('override_tags'))
+            if ov.get('title') and (force_tags or not (raw_meta.get('title') or '').strip()):
+                title_val = ov['title']
+            if ov.get('artist') and (force_tags or not artist_val):
+                artist_val = ov['artist']
+            if ov.get('album_artist') and (force_tags or not album_artist_val):
+                album_artist_val = ov['album_artist']
+            if ov.get('album') and (force_tags or not album_val):
+                album_val = ov['album']
+                album_key_val = 'alb:' + normalize_search_text(album_val)
+            if ov.get('year') and (force_tags or not year_val):
+                year_val = ov['year']
+            if ov.get('genre') and (force_tags or not genre):
+                genre = ov['genre']
+            ov_cov = ov.get('cover_path') or ''
+            if ov_cov and not cover_path and os.path.isfile(ov_cov):
+                cover_path = ov_cov
+                cover_source = 'online'
+
         search_blob = normalize_search_text(' '.join((
-            inferred['title'],
-            inferred['artist'],
-            inferred['album_artist'],
-            inferred['album'],
+            title_val,
+            artist_val,
+            album_artist_val,
+            album_val,
             genre,
-            inferred['year'],
+            year_val,
             fmt,
             codec,
             file_name,
@@ -591,14 +644,14 @@ def sync_index(
             file_name,
             mtime_ns,
             size,
-            inferred['title'],
-            inferred['artist'],
-            inferred['album_artist'],
-            inferred['album'],
-            inferred['album_key'],
+            title_val,
+            artist_val,
+            album_artist_val,
+            album_val,
+            album_key_val,
             inferred['disc_number'],
             inferred['track_number'],
-            inferred['year'],
+            year_val,
             genre,
             round(float(raw_meta.get('duration') or 0.0), 2),
             fmt,

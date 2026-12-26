@@ -75,6 +75,7 @@ if _BACKEND_DIR not in sys.path:
 from profile_paths import studio_config_dir
 import music_metadata
 import music_index
+import music_enrich
 
 
 def config_dir():
@@ -2374,7 +2375,11 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
 
 
 def _extract_sources_option(args):
-    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None, 'fast': False, 'progress': False}
+    sources = {
+        'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None,
+        'fast': False, 'progress': False, 'force': False, 'fingerprint': False,
+        'clearOverrides': False, 'limit': 200,
+    }
     cleaned = []
     i = 0
     while i < len(args):
@@ -2385,6 +2390,25 @@ def _extract_sources_option(args):
         if args[i] == '--progress':
             sources['progress'] = True
             i += 1
+            continue
+        if args[i] == '--force':
+            sources['force'] = True
+            i += 1
+            continue
+        if args[i] == '--fingerprint':
+            sources['fingerprint'] = True
+            i += 1
+            continue
+        if args[i] == '--clear-overrides':
+            sources['clearOverrides'] = True
+            i += 1
+            continue
+        if args[i] == '--limit' and i + 1 < len(args):
+            try:
+                sources['limit'] = max(1, min(5000, int(args[i + 1])))
+            except ValueError:
+                pass
+            i += 2
             continue
         if args[i] == '--sources' and i + 1 < len(args):
             try:
@@ -2429,6 +2453,26 @@ def main(argv=None):
         folder = rest[0] if rest else ''
         cb = (lambda ev: print(json.dumps(ev, ensure_ascii=False), flush=True)) if src_opts['progress'] else None
         res = sync_library_index(folder, progress_cb=cb, **src_kw)
+    elif cmd == 'enrich-status':
+        res = music_enrich.enrich_status()
+    elif cmd == 'enrich-save-config':
+        raw_line = sys.stdin.readline() if (not rest or rest[0] == '--stdin') else rest[0]
+        try:
+            payload = json.loads(raw_line or '{}')
+        except json.JSONDecodeError:
+            res = {'ok': False, 'error': 'invalid-json'}
+        else:
+            res = music_enrich.save_config(payload)
+    elif cmd == 'enrich-batch':
+        cb = (lambda ev: print(json.dumps(ev, ensure_ascii=False), flush=True)) if src_opts['progress'] else None
+        res = music_enrich.enrich_batch(limit=src_opts['limit'], force=src_opts['force'], progress_cb=cb)
+    elif cmd == 'enrich-track':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = music_enrich.enrich_single_track(rest[0], use_fingerprint=src_opts['fingerprint'])
+    elif cmd == 'enrich-reset-cache':
+        res = music_enrich.reset_enrich_cache(clear_overrides=src_opts['clearOverrides'])
     elif cmd == 'query-tracks':
         pl_id = rest[0] if len(rest) > 0 else '__folder__'
         try:

@@ -24,6 +24,7 @@ Item {
     signal libraryChanged()
     signal waveformFrameTick()
     signal trackFocusRequested()
+    signal enrichFinished()
 
     readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
     readonly property string effectiveFolder: fallbackFolderPath.length > 0 ? fallbackFolderPath : defaultMusicDir
@@ -51,21 +52,43 @@ Item {
     property int indexTotal: 0
     property int indexPercent: -1
     property string indexCurrentFolder: ""
+    property bool enriching: false
+    property int enrichProcessed: 0
+    property int enrichTotal: 0
+    property int enrichPercent: -1
+    property int enrichCoversAdded: 0
+    property string enrichCurrentItem: ""
+    property bool enrichingSingleTrack: false
     property string activeSearchQuery: ""
     readonly property string indexShortBadge: {
-        if (!indexing) return ""
-        if (indexPhase === "discovering") return indexDiscovered > 0 ? (indexDiscovered + "…") : "…"
-        if (indexPercent >= 0) return indexPercent + " %"
-        return "…"
+        if (indexing) {
+            if (indexPhase === "discovering") return indexDiscovered > 0 ? (indexDiscovered + "…") : "…"
+            if (indexPercent >= 0) return indexPercent + " %"
+            return "…"
+        }
+        if (enriching) {
+            if (enrichPercent >= 0) return "✦ " + enrichPercent + " %"
+            return "✦ …"
+        }
+        return ""
     }
     readonly property string indexStatusText: {
-        if (!indexing) return ""
-        if (indexPhase === "discovering")
-            return indexDiscovered > 0 ? ("Découverte · " + indexDiscovered + " fichiers…") : "Découverte des dossiers…"
-        if (indexTotal > 0)
-            return "Indexation · " + indexProcessed + " / " + indexTotal + " (" + Math.max(0, indexPercent) + " %)"
-        return "Indexation en cours…"
+        if (indexing) {
+            if (indexPhase === "discovering")
+                return indexDiscovered > 0 ? ("Découverte · " + indexDiscovered + " fichiers…") : "Découverte des dossiers…"
+            if (indexTotal > 0)
+                return "Indexation · " + indexProcessed + " / " + indexTotal + " (" + Math.max(0, indexPercent) + " %)"
+            return "Indexation en cours…"
+        }
+        if (enriching) {
+            if (enrichTotal > 0)
+                return "Enrichissement · " + enrichProcessed + " / " + enrichTotal + " (" + Math.max(0, enrichPercent) + " %)"
+            return "Enrichissement en ligne…"
+        }
+        return ""
     }
+    readonly property bool backgroundBusy: indexing || enriching
+    readonly property int backgroundPercent: indexing ? indexPercent : (enriching ? enrichPercent : -1)
     property var libraryTracks: []
     property var favoritesMap: ({})
     property string viewMode: "tracks"
@@ -544,6 +567,162 @@ Item {
                 } catch (e) {}
             }
             scanIndexProc.resetProgress()
+        })
+    }
+
+    // Backend process: opt-in background online enrichment (1 request per album, streaming --progress + Stop)
+    Process {
+        id: enrichProc
+        property string buffer: ""
+        property bool handled: false
+        property bool cancelled: false
+        stdout: SplitParser {
+            onRead: line => {
+                enrichProc.buffer += line + "\n"
+                enrichProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: {
+            svc.enriching = running
+            if (running) {
+                buffer = ""
+                handled = false
+                cancelled = false
+                svc.enrichProcessed = 0
+                svc.enrichTotal = 0
+                svc.enrichPercent = -1
+                svc.enrichCoversAdded = 0
+                svc.enrichCurrentItem = ""
+            }
+        }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (!data || typeof data !== "object") return
+                if (data.event === "progress") {
+                    svc.enrichProcessed = Number(data.processed) || 0
+                    svc.enrichTotal = Number(data.total) || 0
+                    svc.enrichPercent = (typeof data.percent === "number") ? Math.round(data.percent) : -1
+                    svc.enrichCoversAdded = Number(data.coversAdded) || 0
+                    svc.enrichCurrentItem = data.currentItem || ""
+                    return
+                }
+                if ("ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function resetProgress() {
+            svc.enriching = false
+            svc.enrichPercent = -1
+            svc.enrichCurrentItem = ""
+        }
+        function applyResult(data) {
+            resetProgress()
+            if (enrichProc.cancelled) return
+            if (data.ok) {
+                const alb = Number(data.enrichedAlbums) || 0
+                const cov = Number(data.coversAdded) || 0
+                if (alb > 0)
+                    svc.showFeedback("Enrichi : " + alb + " album(s)" + (cov > 0 ? (" · " + cov + " jaquette(s)") : ""))
+                else if ((Number(data.total) || 0) === 0)
+                    svc.showFeedback("Bibliothèque déjà enrichie.")
+                else
+                    svc.showFeedback("Aucune nouvelle info trouvée en ligne.")
+                svc.refreshLibrary()
+                svc.notifySharedLibraryChanged()
+            } else if (data.error === "enrichment-disabled") {
+                svc.showFeedback("Enrichissement en ligne désactivé (activer dans Studio).")
+            } else if (data.error) {
+                svc.showFeedback("Enrichissement : " + data.error)
+            }
+            svc.enrichFinished()
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (enrichProc.cancelled) {
+                enrichProc.cancelled = false
+                enrichProc.resetProgress()
+                svc.enrichFinished()
+                return
+            }
+            if (enrichProc.handled) return
+            const lines = enrichProc.buffer.trim().split("\n")
+            for (let i = lines.length - 1; i >= 0; i--) {
+                const l = lines[i].trim()
+                if (!l.startsWith("{")) continue
+                try {
+                    const data = JSON.parse(l)
+                    if (data && typeof data === "object" && "ok" in data) {
+                        enrichProc.handled = true
+                        enrichProc.applyResult(data)
+                        return
+                    }
+                } catch (e) {}
+            }
+            enrichProc.resetProgress()
+            svc.enrichFinished()
+        })
+    }
+
+    // Backend process: on-demand single-track enrichment or AcoustID fingerprint lookup
+    Process {
+        id: enrichTrackProc
+        property string buffer: ""
+        property bool handled: false
+        property bool usedFingerprint: false
+        stdout: SplitParser {
+            onRead: line => {
+                enrichTrackProc.buffer += line + "\n"
+                enrichTrackProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: {
+            svc.enrichingSingleTrack = running
+            if (running) { buffer = ""; handled = false }
+        }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    applyResult(data)
+                }
+            } catch (e) {}
+        }
+        function applyResult(data) {
+            svc.enrichingSingleTrack = false
+            if (data.ok) {
+                if (data.matched) {
+                    const src = data.source ? (" (" + data.source + ")") : ""
+                    const label = [data.artist || "", data.title || ""].filter(Boolean).join(" — ")
+                    svc.showFeedback("Piste enrichie" + src + (label ? (" : " + label) : ""))
+                    svc.refreshLibrary()
+                    svc.notifySharedLibraryChanged()
+                } else {
+                    svc.showFeedback(enrichTrackProc.usedFingerprint ? "Empreinte non reconnue sur AcoustID." : "Aucune correspondance en ligne.")
+                }
+            } else if (data.error === "missing-acoustid-key") {
+                svc.showFeedback("Clé API AcoustID requise (Studio → Enrichissement en ligne).")
+            } else if (data.error === "fpcalc-unavailable") {
+                svc.showFeedback("Outil fpcalc absent (installer chromaprint).")
+            } else if (data.error) {
+                svc.showFeedback("Enrichissement impossible : " + data.error)
+            }
+            svc.enrichFinished()
+        }
+        onExited: (code) => Qt.callLater(() => {
+            svc.enrichingSingleTrack = false
+            if (enrichTrackProc.handled) return
+            try {
+                const data = JSON.parse(enrichTrackProc.buffer.trim() || "{}")
+                enrichTrackProc.handled = true
+                enrichTrackProc.applyResult(data)
+            } catch (e) {
+                svc.showFeedback("Erreur enrichissement piste.")
+            }
         })
     }
 
@@ -1033,6 +1212,42 @@ Item {
         indexCurrentFolder = ""
         showFeedback("Indexation interrompue")
         refreshLibrary()
+    }
+
+    function startBatchEnrich(limit, force) {
+        if (enrichProc.running || scanIndexProc.running) return
+        const lim = (typeof limit === "number" && limit > 0) ? Math.round(limit) : 200
+        let cmd = ["python3", "-u", backendScript, "enrich-batch", "--progress", "--limit", String(lim)]
+        if (force) cmd.push("--force")
+        enrichProc.command = cmd
+        enrichProc.running = true
+    }
+
+    function cancelEnrich() {
+        if (!enrichProc.running) return
+        enrichProc.cancelled = true
+        enrichProc.running = false
+        enriching = false
+        enrichPercent = -1
+        enrichCurrentItem = ""
+        showFeedback("Enrichissement interrompu")
+        refreshLibrary()
+        enrichFinished()
+    }
+
+    function cancelBackgroundWork() {
+        if (indexing) cancelIndexScan()
+        else if (enriching) cancelEnrich()
+    }
+
+    function enrichSingleTrack(trackPath, useFingerprint) {
+        if (!trackPath || enrichTrackProc.running) return
+        enrichTrackProc.usedFingerprint = !!useFingerprint
+        showFeedback(useFingerprint ? "Analyse empreinte audio (fpcalc / AcoustID)…" : "Recherche en ligne (jaquette & genre)…")
+        let cmd = ["python3", backendScript, "enrich-track", trackPath]
+        if (useFingerprint) cmd.push("--fingerprint")
+        enrichTrackProc.command = cmd
+        enrichTrackProc.running = true
     }
 
     function refreshLibrary() {

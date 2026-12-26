@@ -420,7 +420,10 @@ ok(serviceQml.includes('function cancelIndexScan(') && serviceQml.includes('"--p
 ok(widgetQml.includes('id: headerIndexBar') && widgetQml.includes('id: indexBadgePill') && widgetQml.includes('id: deckStopIndexBtn'), 'Deck implements D3 minimal progress bar, percentage badge and Stop');
 ok(propsQml.includes('id: studioIndexProgressCard') && propsQml.includes('id: studioStopIndexBtn') && propsQml.includes('id: studioReindexBtn'), 'Studio inspector implements S1 indexing progress card with Re-index and Stop');
 const studioWinQml = fs.readFileSync(path.join(root, 'studio/StudioWindow.qml'), 'utf8');
-ok(studioWinQml.includes('objectName: "statusMusicIndex"') && studioWinQml.includes('cancelIndexScan()'), 'Studio global status bar exposes live indexing indicator and Stop');
+ok(studioWinQml.includes('objectName: "statusMusicIndex"') && studioWinQml.includes('cancelBackgroundWork()'), 'Studio global status bar exposes live indexing/enrichment indicator and Stop');
+ok(serviceQml.includes('id: enrichProc') && serviceQml.includes('id: enrichTrackProc') && serviceQml.includes('function startBatchEnrich(') && serviceQml.includes('function cancelEnrich(') && serviceQml.includes('function enrichSingleTrack('), 'MusicService wires batch online enrichment, Stop and on-demand AcoustID single-track lookup');
+ok(propsQml.includes('id: enrichFold') && propsQml.includes('id: studioEnrichCard') && propsQml.includes('id: enrichEnabledSwitch') && propsQml.includes('echoMode: TextInput.Password') && propsQml.includes('enrich-save-config'), 'Studio inspector exposes opt-in online enrichment, sources, 0600 secret inputs and progress card');
+ok(widgetQml.includes('function enrichTrackAction(') && widgetQml.includes('Identifier par empreinte audio (AcoustID)'), 'Deck track context menu exposes online lookup and AcoustID fingerprint identification');
 ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
