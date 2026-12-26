@@ -1199,7 +1199,7 @@ def _effective_cache_root(pl_dir=None, cache_root=None):
     return None
 
 
-def sync_library_index(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def sync_library_index(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None, progress_cb=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
@@ -1214,6 +1214,7 @@ def sync_library_index(folder_path='', pl_dir=None, cache_root=None, extra_folde
         cover_priority_stems=COVER_PRIORITY_STEMS,
         cover_keywords=COVER_KEYWORDS,
         cache_root=croot,
+        progress_cb=progress_cb,
     )
     res['folders'] = source_folders
     res['stats'] = music_index.library_stats(cache_root=croot)
@@ -2373,12 +2374,16 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
 
 
 def _extract_sources_option(args):
-    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None, 'fast': False}
+    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None, 'fast': False, 'progress': False}
     cleaned = []
     i = 0
     while i < len(args):
         if args[i] == '--fast':
             sources['fast'] = True
+            i += 1
+            continue
+        if args[i] == '--progress':
+            sources['progress'] = True
             i += 1
             continue
         if args[i] == '--sources' and i + 1 < len(args):
@@ -2422,7 +2427,8 @@ def main(argv=None):
         res = list_playlists(folder, fast=src_opts['fast'], **src_kw)
     elif cmd == 'scan-index':
         folder = rest[0] if rest else ''
-        res = sync_library_index(folder, **src_kw)
+        cb = (lambda ev: print(json.dumps(ev, ensure_ascii=False), flush=True)) if src_opts['progress'] else None
+        res = sync_library_index(folder, progress_cb=cb, **src_kw)
     elif cmd == 'query-tracks':
         pl_id = rest[0] if len(rest) > 0 else '__folder__'
         try:

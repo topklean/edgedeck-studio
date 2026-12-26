@@ -11,6 +11,8 @@ ColumnLayout {
     required property var win
     readonly property var editorColors: StudioPalette.forItem(panel)
     readonly property var selected: win ? win.selected : null
+    readonly property var musicSvc: (win && win.service && win.service.musicService) ? win.service.musicService : null
+    readonly property bool musicIndexing: !!(musicSvc && musicSvc.indexing)
     readonly property bool editable: !!selected && selected.kind === "music_player" && !!win.store && win.store.ready
     readonly property var prefs: {
         if (win && win.store) win.store.revision
@@ -89,7 +91,7 @@ ColumnLayout {
     function refreshPlaylists() {
         if (!visible || !editable) return
         if (plListProc.running) { plListProc.pendingRefresh = true; return }
-        plListProc.command = ["python3", backendScript, "list", primaryPath]
+        plListProc.command = ["python3", backendScript, "list", primaryPath, "--fast"]
         plListProc.running = true
     }
 
@@ -294,6 +296,107 @@ ColumnLayout {
         StudioSmallText {
             theme: panel.editorColors
             text: "Partagés par tous les lecteurs de musique de ce profil et conservés même si tu supprimes le widget."
+        }
+
+        // S1: Live library indexing progress card + Re-index / Stop controls
+        Rectangle {
+            id: studioIndexProgressCard
+            Layout.fillWidth: true
+            implicitHeight: idxCardCol.implicitHeight + 14
+            radius: 6
+            color: panel.musicIndexing
+                ? Qt.rgba(panel.editorColors.accent.r, panel.editorColors.accent.g, panel.editorColors.accent.b, 0.10)
+                : panel.editorColors.surface
+            border.width: 1
+            border.color: panel.musicIndexing ? panel.editorColors.accent : panel.editorColors.border
+
+            ColumnLayout {
+                id: idxCardCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 7
+                spacing: 5
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Rectangle {
+                        visible: panel.musicIndexing
+                        width: 7; height: 7; radius: 4
+                        color: panel.editorColors.accent
+                        SequentialAnimation on opacity {
+                            running: panel.musicIndexing
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1.0; to: 0.25; duration: 600 }
+                            NumberAnimation { from: 0.25; to: 1.0; duration: 600 }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: panel.musicIndexing
+                            ? (panel.musicSvc ? panel.musicSvc.indexStatusText : "Indexation en cours…")
+                            : ("Index SQLite prêt" + (panel.musicSvc && panel.musicSvc.totalTracksCount > 0 ? (" · " + panel.musicSvc.totalTracksCount + " pistes") : ""))
+                        color: panel.musicIndexing ? panel.editorColors.accent : panel.editorColors.text
+                        font.pixelSize: 11
+                        font.bold: panel.musicIndexing
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    StudioButton {
+                        id: studioReindexBtn
+                        visible: !panel.musicIndexing
+                        text: "Ré-indexer"
+                        enabled: panel.editable && !!panel.musicSvc
+                        onClicked: if (panel.musicSvc) panel.musicSvc.rescanLibrary()
+                    }
+                    StudioButton {
+                        id: studioStopIndexBtn
+                        visible: panel.musicIndexing
+                        text: "Stop"
+                        enabled: !!panel.musicSvc
+                        onClicked: if (panel.musicSvc) panel.musicSvc.cancelIndexScan()
+                    }
+                }
+
+                Item {
+                    visible: panel.musicIndexing
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 5
+                    clip: true
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: panel.editorColors.border
+                    }
+                    Rectangle {
+                        id: studioIdxFill
+                        height: parent.height
+                        radius: 3
+                        readonly property int pct: panel.musicSvc ? panel.musicSvc.indexPercent : -1
+                        width: pct >= 0 ? Math.max(8, parent.width * (pct / 100.0)) : Math.max(36, parent.width * 0.26)
+                        x: pct >= 0 ? 0 : indetStudioX
+                        color: panel.editorColors.accent
+                        property real indetStudioX: 0
+                        SequentialAnimation on indetStudioX {
+                            running: panel.musicIndexing && studioIdxFill.pct < 0
+                            loops: Animation.Infinite
+                            NumberAnimation { from: -studioIdxFill.width; to: studioIdxFill.parent.width; duration: 1100; easing.type: Easing.InOutQuad }
+                        }
+                        Behavior on width { enabled: studioIdxFill.pct >= 0; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+                }
+
+                Text {
+                    visible: panel.musicIndexing && !!(panel.musicSvc && panel.musicSvc.indexCurrentFolder)
+                    Layout.fillWidth: true
+                    text: "Dossier : " + (panel.musicSvc ? panel.musicSvc.indexCurrentFolder : "")
+                    color: panel.editorColors.muted
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
         }
 
         // Active profile source folders with 1-click remove

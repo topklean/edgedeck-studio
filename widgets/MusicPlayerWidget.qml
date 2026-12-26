@@ -84,6 +84,8 @@ Design.EdgeSurface {
     readonly property bool loadingMoreTracks: liveBound ? musicService.loadingMoreTracks : false
     readonly property bool isIndexedPlaylist: liveBound ? musicService.isIndexedPlaylist : false
     readonly property bool indexing: liveBound ? musicService.indexing : false
+    readonly property int indexPercent: liveBound ? musicService.indexPercent : -1
+    readonly property string indexShortBadge: liveBound ? musicService.indexShortBadge : ""
     readonly property var indexedGroups: liveBound ? musicService.indexedGroups : []
     readonly property int totalGroupsCount: liveBound ? musicService.totalGroupsCount : 0
     readonly property bool hasMoreGroups: liveBound ? musicService.hasMoreGroups : false
@@ -210,6 +212,7 @@ Design.EdgeSurface {
 
     // --- Actions delegated to the profile-shared MusicService ---
     function refreshLibrary() { if (liveBound) musicService.rescanLibrary() }
+    function cancelIndexScan() { if (liveBound) musicService.cancelIndexScan() }
     function loadMoreTracks() { if (liveBound) musicService.loadMoreTracks() }
     function loadMoreGroups() { if (liveBound) musicService.loadMoreGroups() }
     onSearchQueryChanged: { if (liveBound) musicService.setSearchQuery(searchQuery) }
@@ -714,6 +717,36 @@ Design.EdgeSurface {
         Item {
             id: splitHost
             anchors.fill: parent
+
+            // D3 top hairline progress bar (visible even when playlist column is hidden)
+            Item {
+                id: topIndexBar
+                visible: !root.preview && root.indexing
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                height: 2
+                z: 20
+                clip: true
+                Rectangle {
+                    anchors.fill: parent
+                    color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                }
+                Rectangle {
+                    id: topIndexFill
+                    height: parent.height
+                    width: root.indexPercent >= 0 ? Math.max(8, parent.width * (root.indexPercent / 100.0)) : Math.max(36, parent.width * 0.24)
+                    x: root.indexPercent >= 0 ? 0 : indeterminateX
+                    color: root.theme.accent
+                    property real indeterminateX: 0
+                    SequentialAnimation on indeterminateX {
+                        running: topIndexBar.visible && root.indexPercent < 0
+                        loops: Animation.Infinite
+                        NumberAnimation { from: -topIndexFill.width; to: topIndexBar.width; duration: 1100; easing.type: Easing.InOutQuad }
+                    }
+                    Behavior on width { enabled: root.indexPercent >= 0; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                }
+            }
 
             readonly property int pad: root.compactHeight ? 6 : 8
             readonly property real dividerWidth: Math.min(width, 20)
@@ -1397,6 +1430,58 @@ Design.EdgeSurface {
                                 }
                             }
 
+                            // D3 compact indexing badge ("24 %") + Stop button right next to playlist title
+                            Rectangle {
+                                id: indexBadgePill
+                                visible: !root.preview && root.indexing
+                                Layout.preferredHeight: 22
+                                implicitWidth: indexBadgeRow.implicitWidth + 10
+                                radius: 11
+                                color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                                border.width: 1
+                                border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                RowLayout {
+                                    id: indexBadgeRow
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    Rectangle {
+                                        width: 6; height: 6; radius: 3
+                                        color: root.theme.accent
+                                        SequentialAnimation on opacity {
+                                            running: indexBadgePill.visible
+                                            loops: Animation.Infinite
+                                            NumberAnimation { from: 1.0; to: 0.25; duration: 600 }
+                                            NumberAnimation { from: 0.25; to: 1.0; duration: 600 }
+                                        }
+                                    }
+                                    Text {
+                                        text: root.indexShortBadge
+                                        color: root.theme.accent
+                                        font.pixelSize: 10
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                    Rectangle {
+                                        id: deckStopIndexBtn
+                                        width: 16; height: 16; radius: 8
+                                        color: stopIdxDeckArea.containsMouse ? Qt.rgba(0.94, 0.47, 0.47, 0.25) : "transparent"
+                                        IconGlyph {
+                                            anchors.centerIn: parent
+                                            width: 10; height: 10
+                                            name: "close"
+                                            ink: stopIdxDeckArea.containsMouse ? "#ef7777" : root.theme.muted
+                                        }
+                                        MouseArea {
+                                            id: stopIdxDeckArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.cancelIndexScan()
+                                        }
+                                    }
+                                }
+                            }
+
                             // View mode switcher pill: Pistes <-> Albums <-> Dossiers (Wave 4 item 7)
                             Rectangle {
                                 id: viewModePill
@@ -1546,12 +1631,41 @@ Design.EdgeSurface {
                                 }
                             }
                         }
+
+                        // D3 thin progress bar right under playlist header
+                        Item {
+                            id: headerIndexBar
+                            visible: !root.preview && root.indexing
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 3
+                            clip: true
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 2
+                                color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                            }
+                            Rectangle {
+                                id: headerIndexFill
+                                height: parent.height
+                                radius: 2
+                                width: root.indexPercent >= 0 ? Math.max(8, parent.width * (root.indexPercent / 100.0)) : Math.max(32, parent.width * 0.28)
+                                x: root.indexPercent >= 0 ? 0 : indetX
+                                color: root.theme.accent
+                                property real indetX: 0
+                                SequentialAnimation on indetX {
+                                    running: headerIndexBar.visible && root.indexPercent < 0
+                                    loops: Animation.Infinite
+                                    NumberAnimation { from: -headerIndexFill.width; to: headerIndexBar.width; duration: 1050; easing.type: Easing.InOutQuad }
+                                }
+                                Behavior on width { enabled: root.indexPercent >= 0; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                            }
+                        }
                     }
 
-                    // Transient non-intrusive feedback banner (indexing, favorites, duplicates, batch add, export)
+                    // Transient non-intrusive feedback banner (favorites, duplicates, batch add, export)
                     Rectangle {
                         id: feedbackBanner
-                        visible: !root.preview && (root.indexing || root.feedbackMessage.length > 0)
+                        visible: !root.preview && root.feedbackMessage.length > 0
                         Layout.fillWidth: true
                         Layout.preferredHeight: 24
                         radius: 4
@@ -1562,7 +1676,7 @@ Design.EdgeSurface {
                             anchors.fill: parent
                             anchors.leftMargin: 8; anchors.rightMargin: 8
                             verticalAlignment: Text.AlignVCenter
-                            text: root.indexing ? "Indexation de la bibliothèque en arrière-plan…" : root.feedbackMessage
+                            text: root.feedbackMessage
                             color: root.theme.accent
                             font.pixelSize: 10
                             font.bold: true

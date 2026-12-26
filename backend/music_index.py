@@ -330,11 +330,12 @@ def find_cover_with_parents(track_path, source_root, is_cover_fn, cover_priority
     return '', ''
 
 
-def _walk_audio_files(source_folders, excluded_set, is_audio_fn, max_depth=MAX_INDEX_DEPTH, max_tracks=MAX_INDEX_TRACKS):
+def _walk_audio_files(source_folders, excluded_set, is_audio_fn, max_depth=MAX_INDEX_DEPTH, max_tracks=MAX_INDEX_TRACKS, progress_cb=None):
     """Fast os.scandir walk supporting deep trees + symlink cycle protection."""
     visited_dirs = set()
     seen_files = set()
     results = []
+    last_emit = 0.0
 
     def _is_excl(p):
         if not excluded_set:
@@ -397,6 +398,20 @@ def _walk_audio_files(source_folders, excluded_set, is_audio_fn, max_depth=MAX_I
                 if len(results) >= max_tracks:
                     break
 
+            if progress_cb is not None:
+                now = time.monotonic()
+                if (now - last_emit) >= 0.22:
+                    last_emit = now
+                    progress_cb({
+                        'event': 'progress',
+                        'phase': 'discovering',
+                        'discovered': len(results),
+                        'processed': 0,
+                        'total': 0,
+                        'percent': -1,
+                        'currentFolder': os.path.basename(cur_dir.rstrip(os.sep)) or cur_dir,
+                    })
+
             subdirs.sort(key=lambda s: s.lower(), reverse=True)
             for sd in subdirs:
                 stack.append((sd, depth + 1))
@@ -425,6 +440,7 @@ def sync_index(
     cache_root=None,
     max_depth=MAX_INDEX_DEPTH,
     max_tracks=MAX_INDEX_TRACKS,
+    progress_cb=None,
 ):
     """Incrementally synchronize the SQLite index against active source folders."""
     t0 = time.monotonic()
@@ -440,28 +456,87 @@ def sync_index(
             except OSError:
                 pass
 
+    if progress_cb is not None:
+        progress_cb({
+            'event': 'progress',
+            'phase': 'discovering',
+            'discovered': 0,
+            'processed': 0,
+            'total': 0,
+            'percent': -1,
+            'currentFolder': '',
+        })
+
     discovered = _walk_audio_files(
-        source_folders, excl_set, is_audio_fn, max_depth=max_depth, max_tracks=max_tracks
+        source_folders, excl_set, is_audio_fn,
+        max_depth=max_depth, max_tracks=max_tracks, progress_cb=progress_cb,
     )
 
     existing = {}
     for row in conn.execute('SELECT path, mtime_ns, size, source_root, cover_path FROM tracks'):
         existing[row['path']] = (row['mtime_ns'], row['size'], row['source_root'], row['cover_path'])
 
+    total_discovered = len(discovered)
+    if progress_cb is not None:
+        progress_cb({
+            'event': 'progress',
+            'phase': 'indexing',
+            'discovered': total_discovered,
+            'processed': 0,
+            'total': total_discovered,
+            'percent': 0 if total_discovered > 0 else 100,
+            'added': 0,
+            'updated': 0,
+            'unchanged': 0,
+            'currentFolder': '',
+        })
+
     seen_paths = set()
     to_upsert = []
     added = 0
     updated = 0
     unchanged = 0
+    processed = 0
+    last_emit = time.monotonic()
     dir_img_cache = {}
+
+    upsert_sql = '''
+        INSERT OR REPLACE INTO tracks (
+            path, source_root, folder_path, album_folder, file_name,
+            mtime_ns, size, title, artist, album_artist, album, album_key,
+            disc_number, track_number, year, genre, duration, format, codec,
+            lossless, sample_rate, bit_depth, bitrate_kbps, channels,
+            cover_path, cover_source, search_blob
+        ) VALUES (
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+        )
+    '''
 
     for (fpath, src_root, mtime_ns, size) in discovered:
         seen_paths.add(fpath)
+        processed += 1
         prev = existing.get(fpath)
         if prev is not None and prev[0] == mtime_ns and prev[1] == size and prev[2] == src_root:
             # Also confirm cached cover file still exists if one was recorded
             if not prev[3] or os.path.isfile(prev[3]):
                 unchanged += 1
+                if progress_cb is not None:
+                    now = time.monotonic()
+                    if (now - last_emit) >= 0.22:
+                        last_emit = now
+                        pct = int(round((processed * 100.0) / max(1, total_discovered)))
+                        progress_cb({
+                            'event': 'progress',
+                            'phase': 'indexing',
+                            'discovered': total_discovered,
+                            'processed': processed,
+                            'total': total_discovered,
+                            'percent': min(99, max(0, pct)),
+                            'added': added,
+                            'updated': updated,
+                            'unchanged': unchanged,
+                            'currentFolder': os.path.basename(os.path.dirname(fpath)) or '',
+                        })
                 continue
 
         if prev is None:
@@ -538,22 +613,36 @@ def sync_index(
             search_blob,
         ))
 
+        # Periodic batch flush so Stop preserves progress without losing already-scanned albums
+        if len(to_upsert) >= 1000:
+            with conn:
+                conn.executemany(upsert_sql, to_upsert)
+            to_upsert = []
+
+        if progress_cb is not None:
+            now = time.monotonic()
+            if (now - last_emit) >= 0.22:
+                last_emit = now
+                pct = int(round((processed * 100.0) / max(1, total_discovered)))
+                progress_cb({
+                    'event': 'progress',
+                    'phase': 'indexing',
+                    'discovered': total_discovered,
+                    'processed': processed,
+                    'total': total_discovered,
+                    'percent': min(99, max(0, pct)),
+                    'added': added,
+                    'updated': updated,
+                    'unchanged': unchanged,
+                    'currentFolder': os.path.basename(inferred['folder_path']) or '',
+                })
+
     to_delete = [p for p in existing.keys() if p not in seen_paths]
     removed = len(to_delete)
 
     with conn:
         if to_upsert:
-            conn.executemany('''
-                INSERT OR REPLACE INTO tracks (
-                    path, source_root, folder_path, album_folder, file_name,
-                    mtime_ns, size, title, artist, album_artist, album, album_key,
-                    disc_number, track_number, year, genre, duration, format, codec,
-                    lossless, sample_rate, bit_depth, bitrate_kbps, channels,
-                    cover_path, cover_source, search_blob
-                ) VALUES (
-                    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-                )
-            ''', to_upsert)
+            conn.executemany(upsert_sql, to_upsert)
         if to_delete:
             conn.executemany('DELETE FROM tracks WHERE path = ?', [(p,) for p in to_delete])
         sig = _sources_signature(source_folders, excluded_folders)
@@ -566,6 +655,7 @@ def sync_index(
     elapsed_ms = int(round((time.monotonic() - t0) * 1000))
     return {
         'ok': True,
+        'event': 'done',
         'total': total,
         'added': added,
         'updated': updated,

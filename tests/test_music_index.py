@@ -168,6 +168,24 @@ class TestMusicIndex(unittest.TestCase):
         # All 4 SQL queries combined over 50,000 tracks must stay well under 2 seconds
         self.assertLess(elapsed_ms, 2000.0)
 
+    def test_streaming_progress_callback_emits_phases_and_done(self):
+        alb = self.music / 'Band' / 'Album'
+        _write_wav(alb / '01 - A.wav')
+        _write_wav(alb / '02 - B.wav')
+        events = []
+        res = ml.sync_library_index(
+            str(self.music),
+            pl_dir=self.pl_dir,
+            cache_root=self.cache,
+            use_default_dir=False,
+            progress_cb=events.append,
+        )
+        self.assertTrue(res['ok'])
+        self.assertEqual(res['event'], 'done')
+        phases = [e.get('phase') for e in events]
+        self.assertIn('discovering', phases)
+        self.assertIn('indexing', phases)
+
 
 if __name__ == '__main__':
     unittest.main()

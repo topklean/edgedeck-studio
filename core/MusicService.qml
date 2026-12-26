@@ -45,7 +45,27 @@ Item {
     property bool loadingMoreGroups: false
     property var indexedGroupTracks: []
     property bool indexing: false
+    property string indexPhase: ""
+    property int indexDiscovered: 0
+    property int indexProcessed: 0
+    property int indexTotal: 0
+    property int indexPercent: -1
+    property string indexCurrentFolder: ""
     property string activeSearchQuery: ""
+    readonly property string indexShortBadge: {
+        if (!indexing) return ""
+        if (indexPhase === "discovering") return indexDiscovered > 0 ? (indexDiscovered + "…") : "…"
+        if (indexPercent >= 0) return indexPercent + " %"
+        return "…"
+    }
+    readonly property string indexStatusText: {
+        if (!indexing) return ""
+        if (indexPhase === "discovering")
+            return indexDiscovered > 0 ? ("Découverte · " + indexDiscovered + " fichiers…") : "Découverte des dossiers…"
+        if (indexTotal > 0)
+            return "Indexation · " + indexProcessed + " / " + indexTotal + " (" + Math.max(0, indexPercent) + " %)"
+        return "Indexation en cours…"
+    }
     property var libraryTracks: []
     property var favoritesMap: ({})
     property string viewMode: "tracks"
@@ -440,11 +460,12 @@ Item {
         })
     }
 
-    // Backend process: background incremental SQLite index scan (supports 50K+ tracks)
+    // Backend process: background incremental SQLite index scan with streaming --progress (supports 50K+ tracks + Stop)
     Process {
         id: scanIndexProc
         property string buffer: ""
         property bool handled: false
+        property bool cancelled: false
         stdout: SplitParser {
             onRead: line => {
                 scanIndexProc.buffer += line + "\n"
@@ -453,35 +474,76 @@ Item {
         }
         onRunningChanged: {
             svc.indexing = running
-            if (running) { buffer = ""; handled = false }
+            if (running) {
+                buffer = ""
+                handled = false
+                cancelled = false
+                svc.indexPhase = "discovering"
+                svc.indexDiscovered = 0
+                svc.indexProcessed = 0
+                svc.indexTotal = 0
+                svc.indexPercent = -1
+                svc.indexCurrentFolder = ""
+            }
         }
         function tryConsume(line) {
             if (handled || !line || !line.trim().startsWith("{")) return
             try {
                 const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
+                if (!data || typeof data !== "object") return
+                if (data.event === "progress") {
+                    svc.indexPhase = data.phase || "indexing"
+                    svc.indexDiscovered = Number(data.discovered) || 0
+                    svc.indexProcessed = Number(data.processed) || 0
+                    svc.indexTotal = Number(data.total) || 0
+                    svc.indexPercent = (typeof data.percent === "number") ? Math.round(data.percent) : -1
+                    svc.indexCurrentFolder = data.currentFolder || ""
+                    return
+                }
+                if ("ok" in data) {
                     handled = true
                     applyResult(data)
                 }
             } catch (e) {}
         }
-        function applyResult(data) {
+        function resetProgress() {
             svc.indexing = false
+            svc.indexPhase = ""
+            svc.indexPercent = -1
+            svc.indexCurrentFolder = ""
+        }
+        function applyResult(data) {
+            resetProgress()
+            if (scanIndexProc.cancelled) return
             if (data.ok) {
                 if ((data.added || 0) > 0 || (data.updated || 0) > 0 || (data.removed || 0) > 0) {
                     svc.showFeedback("Bibliothèque indexée : " + (data.total || 0) + " pistes")
                 }
                 svc.refreshLibrary()
+                svc.notifySharedLibraryChanged()
             }
         }
         onExited: (code) => Qt.callLater(() => {
-            svc.indexing = false
+            if (scanIndexProc.cancelled) {
+                scanIndexProc.cancelled = false
+                scanIndexProc.resetProgress()
+                return
+            }
             if (scanIndexProc.handled) return
-            try {
-                const data = JSON.parse(scanIndexProc.buffer.trim() || "{}")
-                scanIndexProc.handled = true
-                scanIndexProc.applyResult(data)
-            } catch (e) {}
+            const lines = scanIndexProc.buffer.trim().split("\n")
+            for (let i = lines.length - 1; i >= 0; i--) {
+                const l = lines[i].trim()
+                if (!l.startsWith("{")) continue
+                try {
+                    const data = JSON.parse(l)
+                    if (data && typeof data === "object" && "ok" in data) {
+                        scanIndexProc.handled = true
+                        scanIndexProc.applyResult(data)
+                        return
+                    }
+                } catch (e) {}
+            }
+            scanIndexProc.resetProgress()
         })
     }
 
@@ -957,8 +1019,20 @@ Item {
     // --- Library & playlist commands ---
     function startBackgroundIndexScan() {
         if (!enabled || scanIndexProc.running) return
-        scanIndexProc.command = ["python3", backendScript, "scan-index", effectiveFolder]
+        scanIndexProc.command = ["python3", "-u", backendScript, "scan-index", effectiveFolder, "--progress"]
         scanIndexProc.running = true
+    }
+
+    function cancelIndexScan() {
+        if (!scanIndexProc.running) return
+        scanIndexProc.cancelled = true
+        scanIndexProc.running = false
+        indexing = false
+        indexPhase = ""
+        indexPercent = -1
+        indexCurrentFolder = ""
+        showFeedback("Indexation interrompue")
+        refreshLibrary()
     }
 
     function refreshLibrary() {
