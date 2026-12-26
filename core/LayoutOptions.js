@@ -31,7 +31,7 @@ function monitorOption(key,value) {
 }
 function monitorOptions(w) { let a={};for(let k in monitorDefaults)a[k]=monitorOption(k,w[k]);return a; }
 // Optional global options; schema 1 remains compatible with existing layouts.
-var globalDefaults = {swipeThreshold:25, wrapPages:false, showOverviewButton:true, overviewGesture:true, overviewThreshold:32, animationPercent:100, gestureStripHeight:18, showPageIndicator:false, overlayWidget:"audio",drawerAudioSelection:"",drawerAudioOrder:"[]",buttonShape:"original",buttonStyle:"original",widgetShape:"original",widgetStyle:"original",widgetOpacity:100,iconScale:100,iconColor:"original",iconWeight:"original",sliderTrackWidth:7,audioStripWidth:0,audioPeakMeter:true,sliderShape:"original",sliderStyle:"original",drawerTopFlare:false,drawerShowBorder:true,drawerFlareRadius:14,sliderHandleStyle:"original",confirmDeletion:true};
+var globalDefaults = {swipeThreshold:25, wrapPages:false, showOverviewButton:true, overviewGesture:true, overviewThreshold:32, animationPercent:100, gestureStripHeight:18, showPageIndicator:false, overlayWidget:"audio",drawerAudioSelection:"",drawerAudioOrder:"[]",buttonShape:"original",buttonStyle:"original",widgetShape:"original",widgetStyle:"original",widgetOpacity:100,iconScale:100,iconColor:"original",iconWeight:"original",pageIconTheme:"builtin",sliderTrackWidth:7,audioStripWidth:0,audioPeakMeter:true,sliderShape:"original",sliderStyle:"original",drawerTopFlare:false,drawerShowBorder:true,drawerFlareRadius:14,sliderHandleStyle:"original",confirmDeletion:true};
 var globalRanges = {swipeThreshold:[5,90],overviewThreshold:[12,120],animationPercent:[0,200],gestureStripHeight:[0,40],widgetOpacity:[0,100],iconScale:[75,125],sliderTrackWidth:[4,12],drawerFlareRadius:[0,80]};
 function audioOrder(value) {
  if(typeof value!=="string"||value.length>1048576)return "[]";
@@ -57,6 +57,7 @@ function globalOption(key,value) {
  if(key==='widgetStyle')return ['original','outline','flat'].includes(value)?value:fallback;
  if(key==='iconWeight')return ['original','thin','bold'].includes(value)?value:fallback;
  if(key==='iconColor')return ['original','accent','text','muted'].includes(value)?value:fallback;
+ if(key==='pageIconTheme')return pageIconTheme(value);
  if(key==='sliderHandleStyle')return ['original','console','metal','rubber','studio-pro','aluminium-minimal','precision','soft-b'].includes(value)?value:fallback;
  if(key==='sliderStyle')return ['original','accent','muted'].includes(value)?value:fallback;
  if(key==='buttonStyle')return ['original','outline','filled'].includes(value)?value:fallback;
@@ -73,4 +74,15 @@ function twitchAccountId(value) {
  return typeof value==='string'&&/^[0-9]{1,32}$/.test(value)?value:'';
 }
 
+function pageIcon(value) {
+ if(value===undefined||value===null||value==='')return '';
+ if(typeof value!=='string')return '';
+ const clean=value.trim().toLowerCase();
+ return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(clean)?clean:'';
+}
+function pageIconTheme(value) {
+ if(typeof value!=='string')return 'builtin';
+ const clean=value.trim().toLowerCase();
+ return /^[a-z0-9][a-z0-9_-]{0,63}$/.test(clean)?clean:'builtin';
+}
 function favoritePreferences(value) { return TwitchPreferences.favoritePreferences(value); }

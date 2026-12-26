@@ -70,7 +70,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'to: 0.58',
             'to: 0.94',
             'leftPadding: 26',
-            'rightPadding: 28',
+            'rightPadding: pageRow.hasPageIcon ? 50 : 28',
             'move: Transition {',
             'moveDisplaced: Transition {',
             'Behavior on y {',
@@ -105,7 +105,7 @@ class StudioPageReorderTest(unittest.TestCase):
 
         # Verify all 15 action SVG icons exist and are valid SVG markup.
         for icon in (
-            'page-add', 'page-duplicate', 'arrow-up', 'arrow-down', 'trash', 'edit', 'check',
+            'page-add', 'page-duplicate', 'page-icon', 'arrow-up', 'arrow-down', 'trash', 'edit', 'check',
             'panel-collapse-left', 'panel-expand-right', 'dock-left', 'dock-right', 'magnet', 'grid',
             'undo', 'redo',
         ):
@@ -244,7 +244,7 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertIn('function renamePage(value, id)', store)
         self.assertIn('function duplicatePage(id)', store)
         self.assertIn('if (s.single) { skippedSingle++; continue }', store)
-        self.assertIn('pages.insert(srcIdx + 1, {pid: newPid, name: copyName})', store)
+        self.assertIn('pages.insert(srcIdx + 1, {pid: newPid, name: copyName, icon: L.pageIcon(srcPage.icon)})', store)
 
         # Preserve editor palette isolation (never read StudioPalette.colors directly).
         self.assertNotIn('StudioPalette.colors', qml)

@@ -16,6 +16,15 @@ FloatingWindow {
     title: "EdgeDeck Studio"
     color: editorTheme.colors.bg
     StudioTheme { id: editorTheme; store: win.store; preferences: studioPrefs; zoom: win.uiScale }
+    StudioIconThemes { id: pageIconThemes; store: win.store }
+    readonly property alias iconThemes: pageIconThemes
+    function openPageIconPicker(pid) {
+        if (pageIconDialog && pid) pageIconDialog.openForPage(pid)
+    }
+    function openIconThemesSettings() {
+        studioHeader.currentId = "global"
+        if (globalSettingsView) globalSettingsView.category = "pageIcons"
+    }
     StudioPreferences {
         id: studioPrefs
         configPath: win.store.configPath
@@ -90,6 +99,7 @@ FloatingWindow {
         store.clearMonitorSimulationPreview()
         if (deletion) deletion.close()
         if (favoriteManager) favoriteManager.close()
+        if (pageIconDialog) pageIconDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
         if (store) {
@@ -97,6 +107,7 @@ FloatingWindow {
             store.clearMonitorSimulationPreview()
         }
         if (deletion) deletion.close()
+        if (pageIconDialog) pageIconDialog.close()
     }
     onAccountsTabChanged: if (!accountsTab) {
         if (favoriteManager) favoriteManager.close()
@@ -166,7 +177,9 @@ FloatingWindow {
                     }
                 }
                 GlobalSettings {
+                    id: globalSettingsView
                     editorThemeContext: editorTheme
+                    iconThemes: win.iconThemes
                     anchors.fill:parent; anchors.margins:12
                     visible:win.globalTab; store:win.store; zoom:win.zoomPercent
                     onZoomRequested: percent => win.changeZoom(percent)
@@ -467,23 +480,23 @@ FloatingWindow {
         return false
     }
     function redoAction() {
-        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible)
+        if (visible && pagesTab && store.ready && store.canRedo && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible)
             return store.redo()
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
     Shortcut {
         sequence: "Ctrl+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible
         onActivated: win.undoAction()
     }
     Shortcut {
         sequence: "Ctrl+Shift+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible
+        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible
         onActivated: win.redoAction()
     }
     function clipboardKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible) return false
         if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier && store.selectedWidgets.length > 0) {
             event.accepted = true
             store.clearSelection()
@@ -521,7 +534,7 @@ FloatingWindow {
         return false
     }
     function nudgeKey(event) {
-        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible) return false
+        if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible) return false
         if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier)) return false
         const ids = store.selectedWidgets.length > 0 ? store.selectedWidgets : (store.selectedWidget ? [store.selectedWidget] : [])
         if (ids.length === 0) return false
@@ -548,6 +561,12 @@ FloatingWindow {
         store: win.store
         theme: editorTheme.colors
         zoomFactor: win.uiScale
+    }
+    StudioPageIconDialog {
+        id: pageIconDialog
+        store: win.store
+        iconThemes: pageIconThemes
+        onManageThemesRequested: win.openIconThemesSettings()
     }
     Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

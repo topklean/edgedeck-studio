@@ -2,13 +2,13 @@
 .import "LayoutGeometry.js" as Geometry
 .import "LayoutOptions.js" as Options
 
-function defaultConfig() { return {schemaVersion:1,themeIndex:0,globalSettings:Options.globalOptions({}),currentPage:'page-1',pages:[{pid:'page-1',name:'Page 1'}],widgets:[]}; }
+function defaultConfig() { return {schemaVersion:1,themeIndex:0,globalSettings:Options.globalOptions({}),currentPage:'page-1',pages:[{pid:'page-1',name:'Page 1',icon:''}],widgets:[]}; }
 function validate(d) {
  if(!d || d.schemaVersion!==1 || !Array.isArray(d.pages) || !Array.isArray(d.widgets) || d.pages.length<1 || d.pages.length>32 || d.widgets.length>128) throw Error('Format de configuration invalide');
  let pages=[], widgets=[], pageIds=new Set(), ids=new Set(), singles=new Set();
  for(let p of d.pages) {
   if(!p || typeof p.pid!=='string' || !p.pid || pageIds.has(p.pid)) throw Error('ID de page invalide');
-  pageIds.add(p.pid); pages.push({pid:p.pid,name:Options.cleanString(p.name,80,'Page')||'Page'});
+  pageIds.add(p.pid); pages.push({pid:p.pid,name:Options.cleanString(p.name,80,'Page')||'Page',icon:Options.pageIcon(p.icon)});
  }
  for(let w of d.widgets) {
   let s=w && Catalog.spec(w.kind); if(!s || typeof w.wid!=='string'|| !w.wid||ids.has(w.wid)||!pageIds.has(w.pid)) throw Error('Widget invalide');
@@ -43,5 +43,5 @@ function withMonitoringPreset(config, pid) {
  let name="Monitoring", suffix=2;
  while(base.pages.some(p=>p.name===name)) name="Monitoring "+suffix++;
  const added=plan.map((a,i)=>({wid:pid+"-w"+(i+1),pid:pid,kind:a[0],label:a[1],gx:a[2],gy:a[3],gw:a[4],gh:a[5],monitorStyle:a[6],monitorColor:a[7],fontSize:a[8],monitorHistory:60,monitorLegend:false,monitorUseGlobalDesign:true}));
- return validate({schemaVersion:1,themeIndex:base.themeIndex,globalSettings:base.globalSettings,currentPage:pid,pages:base.pages.concat([{pid:pid,name:name}]),widgets:base.widgets.concat(added)});
+ return validate({schemaVersion:1,themeIndex:base.themeIndex,globalSettings:base.globalSettings,currentPage:pid,pages:base.pages.concat([{pid:pid,name:name,icon:'monitoring'}]),widgets:base.widgets.concat(added)});
 }

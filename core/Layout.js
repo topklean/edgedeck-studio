@@ -57,6 +57,8 @@ function twitchAccountId(value) { return Options.twitchAccountId(value) }
 function validate(d) { return Validation.validate(d) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 
+function pageIcon(value) { return Options.pageIcon(value) }
+function pageIconTheme(value) { return Options.pageIconTheme(value) }
 function favoritePreferences(value) { return Options.favoritePreferences(value) }
 
 // Persistence boundary. validate() alone remains the historical model projection.
