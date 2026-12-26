@@ -80,7 +80,10 @@ Design.EdgeSurface {
     readonly property real currentPlaylistDuration: liveBound ? musicService.currentPlaylistDuration : 0
     readonly property var tracks: liveBound ? musicService.tracks : []
     readonly property int totalTracksCount: liveBound ? musicService.totalTracksCount : (preview ? MusicLogic.demoTracks().length : 0)
+    readonly property int tracksBaseOffset: liveBound ? musicService.tracksBaseOffset : 0
+    readonly property string tracksActiveLetter: liveBound ? musicService.tracksActiveLetter : ""
     readonly property bool hasMoreTracks: liveBound ? musicService.hasMoreTracks : false
+    readonly property bool loadingTracksView: liveBound ? musicService.loadingTracksView : false
     readonly property bool loadingMoreTracks: liveBound ? musicService.loadingMoreTracks : false
     readonly property bool isIndexedPlaylist: liveBound ? musicService.isIndexedPlaylist : false
     readonly property bool indexing: liveBound ? (musicService.indexing || musicService.enriching) : false
@@ -88,8 +91,26 @@ Design.EdgeSurface {
     readonly property string indexShortBadge: liveBound ? musicService.indexShortBadge : ""
     readonly property var indexedGroups: liveBound ? musicService.indexedGroups : []
     readonly property int totalGroupsCount: liveBound ? musicService.totalGroupsCount : 0
+    readonly property int groupsBaseOffset: liveBound ? musicService.groupsBaseOffset : 0
+    readonly property string groupsActiveLetter: liveBound ? musicService.groupsActiveLetter : ""
     readonly property bool hasMoreGroups: liveBound ? musicService.hasMoreGroups : false
+    readonly property bool loadingGroupsView: liveBound ? musicService.loadingGroupsView : false
     readonly property bool loadingMoreGroups: liveBound ? musicService.loadingMoreGroups : false
+    readonly property bool loadingGroupDetail: liveBound ? musicService.loadingGroupDetail : false
+    readonly property bool viewReloadFrozen: !preview && (
+        (viewMode === "tracks" && !addingTracksMode && loadingTracksView)
+        || (viewMode !== "tracks" && !activeGroup && !addingTracksMode && loadingGroupsView)
+        || (viewMode !== "tracks" && !!activeGroup && !addingTracksMode && loadingGroupDetail)
+    )
+    readonly property bool showAzRail: !preview && !addingTracksMode && !activeGroup && (
+        (viewMode !== "tracks" && (isIndexedPlaylist ? totalGroupsCount > 8 : groupedCollections.length > 8))
+        || (viewMode === "tracks" && (isIndexedPlaylist ? totalTracksCount > 20 : filteredTracks.length > 20))
+    )
+    readonly property int activeWindowBaseOffset: viewMode === "tracks" ? tracksBaseOffset : groupsBaseOffset
+    readonly property string activeWindowLetter: viewMode === "tracks" ? tracksActiveLetter : groupsActiveLetter
+    property bool _restoringScroll: false
+    property string _azDragLetter: ""
+    readonly property var azLetters: ["#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
     readonly property var indexedGroupTracks: liveBound ? musicService.indexedGroupTracks : []
     readonly property var libraryTracks: liveBound ? musicService.libraryTracks : []
     readonly property var favoritesMap: liveBound ? musicService.favoritesMap : ({})
@@ -188,13 +209,140 @@ Design.EdgeSurface {
     radius: frameless ? Tokens.widgetRadius : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height)
     clip: true
 
-    // Synchronize waveform painting & active track scroll across all mounted instances
+    // Incremental ListModels so pagination append() NEVER resets ListView/GridView contentY to 0
+    ListModel { id: tracksIdxModel }
+    ListModel { id: groupsIdxModel }
+
+    function currentTracksScrollKey() {
+        return "tracks|" + (currentPlaylistId || "__folder__") + "|" + (searchQuery || "") + "|" + (sortMode || "custom")
+    }
+    function currentGroupsScrollKey() {
+        return "groups|" + (currentPlaylistId || "__folder__") + "|" + (searchQuery || "") + "|" + (viewMode || "albums")
+    }
+    function currentDetailScrollKey() {
+        return "detail|" + (viewMode || "albums") + "|" + (selectedGroupKey || "")
+    }
+
+    function syncTracksModel(appendOnly) {
+        const arr = addingTracksMode ? filteredLibraryTracks : filteredTracks
+        const targetLen = Array.isArray(arr) ? arr.length : 0
+        if (appendOnly && targetLen >= tracksIdxModel.count) {
+            for (let i = tracksIdxModel.count; i < targetLen; i++)
+                tracksIdxModel.append({ itemIdx: i })
+            return
+        }
+        _restoringScroll = true
+        tracksIdxModel.clear()
+        for (let i = 0; i < targetLen; i++)
+            tracksIdxModel.append({ itemIdx: i })
+        Qt.callLater(() => {
+            if (liveBound && !addingTracksMode && viewMode === "tracks") {
+                const saved = musicService.getScrollPosition(currentTracksScrollKey())
+                const maxY = Math.max(0, trackList.contentHeight - trackList.height)
+                trackList.contentY = Math.min(saved, maxY)
+            }
+            _restoringScroll = false
+        })
+    }
+
+    function syncGroupsModel(appendOnly) {
+        const arr = groupedCollections
+        const targetLen = Array.isArray(arr) ? arr.length : 0
+        if (appendOnly && targetLen >= groupsIdxModel.count) {
+            for (let i = groupsIdxModel.count; i < targetLen; i++)
+                groupsIdxModel.append({ itemIdx: i })
+            return
+        }
+        _restoringScroll = true
+        groupsIdxModel.clear()
+        for (let i = 0; i < targetLen; i++)
+            groupsIdxModel.append({ itemIdx: i })
+        Qt.callLater(() => {
+            if (liveBound && viewMode !== "tracks" && !activeGroup) {
+                const saved = musicService.getScrollPosition(currentGroupsScrollKey())
+                const maxY = Math.max(0, albumFolderGrid.contentHeight - albumFolderGrid.height)
+                albumFolderGrid.contentY = Math.min(saved, maxY)
+            }
+            _restoringScroll = false
+        })
+    }
+
+    function restoreScrollForCurrentView() {
+        if (preview || !liveBound) return
+        _restoringScroll = true
+        if (viewMode === "tracks" && !addingTracksMode) {
+            const saved = musicService.getScrollPosition(currentTracksScrollKey())
+            const maxY = Math.max(0, trackList.contentHeight - trackList.height)
+            trackList.contentY = Math.min(saved, maxY)
+        } else if (viewMode !== "tracks" && !activeGroup) {
+            const saved = musicService.getScrollPosition(currentGroupsScrollKey())
+            const maxY = Math.max(0, albumFolderGrid.contentHeight - albumFolderGrid.height)
+            albumFolderGrid.contentY = Math.min(saved, maxY)
+        } else if (activeGroup && groupDetailTrackList) {
+            const saved = musicService.getScrollPosition(currentDetailScrollKey())
+            const maxY = Math.max(0, groupDetailTrackList.contentHeight - groupDetailTrackList.height)
+            groupDetailTrackList.contentY = Math.min(saved, maxY)
+        }
+        _restoringScroll = false
+    }
+
+    function jumpToLetterAction(letter) {
+        const ch = String(letter || "").trim().toUpperCase()
+        if (!ch || preview) return
+        if (isIndexedPlaylist && liveBound) {
+            musicService.jumpToLetter(ch)
+            return
+        }
+        // Local in-memory jump for non-indexed playlists
+        const norm = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toUpperCase()
+        if (viewMode === "tracks") {
+            const arr = filteredTracks
+            if (!Array.isArray(arr) || arr.length === 0) return
+            let idx = 0
+            if (ch !== "#") {
+                idx = arr.findIndex(t => {
+                    const key = sortMode === "artist" ? norm(t.artist) : (sortMode === "album" ? norm(t.album) : norm(t.title || t.fileName))
+                    return key >= ch
+                })
+                if (idx < 0) idx = arr.length - 1
+            }
+            trackList.positionViewAtIndex(idx, ListView.Beginning)
+        } else {
+            const arr = groupedCollections
+            if (!Array.isArray(arr) || arr.length === 0) return
+            let idx = 0
+            if (ch !== "#") {
+                idx = arr.findIndex(g => norm(g.title) >= ch)
+                if (idx < 0) idx = arr.length - 1
+            }
+            albumFolderGrid.positionViewAtIndex(idx, GridView.Beginning)
+        }
+    }
+
+    function resetLetterJumpAction() {
+        if (liveBound && isIndexedPlaylist) musicService.resetLetterJump()
+    }
+
+    onAddingTracksModeChanged: syncTracksModel(false)
+    onAddSearchQueryChanged: if (addingTracksMode) syncTracksModel(false)
+    onFilteredTracksChanged: if (preview || addingTracksMode || !isIndexedPlaylist) syncTracksModel(false)
+    onGroupedCollectionsChanged: if (preview || !isIndexedPlaylist) syncGroupsModel(false)
+    onViewModeChanged: {
+        if (!isIndexedPlaylist) syncGroupsModel(false)
+        Qt.callLater(restoreScrollForCurrentView)
+    }
+    onSelectedGroupKeyChanged: Qt.callLater(restoreScrollForCurrentView)
+
+    // Synchronize waveform painting, incremental models & active track scroll across all mounted instances
     Connections {
         target: root.liveBound ? root.musicService : null
         function onWaveformFrameTick() { waveCanvas.requestPaint() }
         function onTrackFocusRequested() { Qt.callLater(root.scrollToActiveTrack) }
         function onCurrentIndexChanged() { Qt.callLater(root.scrollToActiveTrack) }
-        function onSelectedGroupKeyChanged() { Qt.callLater(root.scrollToActiveTrack) }
+        function onTracksModelReset() { root.syncTracksModel(false) }
+        function onTracksModelAppended(newItems) { root.syncTracksModel(true) }
+        function onGroupsModelReset() { root.syncGroupsModel(false) }
+        function onGroupsModelAppended(newItems) { root.syncGroupsModel(true) }
     }
 
     function scrollToActiveTrack() {
@@ -378,6 +526,8 @@ Design.EdgeSurface {
     }
 
     Component.onCompleted: {
+        syncTracksModel(false)
+        syncGroupsModel(false)
         if (liveBound) {
             if (!musicService.libraryLoaded) musicService.refreshLibrary()
             else Qt.callLater(scrollToActiveTrack)
@@ -1873,15 +2023,61 @@ Design.EdgeSurface {
                             }
                         }
 
+                        // Return-to-top banner when viewing an A-Z jumped window (offset > 0)
+                        Rectangle {
+                            id: letterWindowBanner
+                            visible: !root.preview && !root.addingTracksMode && !root.activeGroup && root.isIndexedPlaylist && root.activeWindowBaseOffset > 0
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            anchors.rightMargin: root.showAzRail ? 20 : 0
+                            height: 24
+                            z: 4
+                            radius: 4
+                            color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.14)
+                            border.width: 1
+                            border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.45)
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8; anchors.rightMargin: 8
+                                spacing: 6
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "↑ Revenir au début · Saut « " + (root.activeWindowLetter || "#") + " » (#" + (root.activeWindowBaseOffset + 1) + ")"
+                                    color: root.theme.accent
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    text: "Tout afficher"
+                                    color: root.theme.text
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.resetLetterJumpAction()
+                            }
+                        }
+
                         ListView {
                             id: trackList
                             visible: root.addingTracksMode || root.viewMode === "tracks"
                             anchors.fill: parent
+                            anchors.topMargin: letterWindowBanner.visible ? 28 : 0
+                            anchors.rightMargin: root.showAzRail ? 20 : 0
                             clip: true
                             spacing: 3
-                            interactive: !root.trackDragActive
+                            interactive: !root.trackDragActive && !root.viewReloadFrozen
+                            opacity: root.viewReloadFrozen ? 0.38 : 1.0
+                            Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                             boundsBehavior: Flickable.StopAtBounds
-                            model: root.addingTracksMode ? root.filteredLibraryTracks : root.filteredTracks
+                            model: tracksIdxModel
                             property bool barEngaged: false
                             Timer {
                                 id: trackBarHide
@@ -1890,10 +2086,13 @@ Design.EdgeSurface {
                                 onTriggered: trackList.barEngaged = false
                             }
                             onContentYChanged: {
+                                if (!root._restoringScroll && root.liveBound && !root.addingTracksMode && root.viewMode === "tracks" && contentHeight > 0) {
+                                    root.musicService.saveScrollPosition(root.currentTracksScrollKey(), contentY)
+                                }
                                 if (contentHeight > height + 1) {
                                     barEngaged = true
                                     trackBarHide.restart()
-                                    if (!root.addingTracksMode && root.hasMoreTracks && !root.loadingMoreTracks && (contentY + height) >= (contentHeight - 160)) {
+                                    if (!root._restoringScroll && !root.addingTracksMode && root.hasMoreTracks && !root.loadingMoreTracks && !root.loadingTracksView && (contentY + height) >= (contentHeight - 160)) {
                                         root.loadMoreTracks()
                                     }
                                 }
@@ -1908,7 +2107,7 @@ Design.EdgeSurface {
                                     activeState: true
                                     caption: root.loadingMoreTracks
                                         ? "Chargement…"
-                                        : ("Charger plus (" + root.tracks.length + " / " + root.totalTracksCount + ")")
+                                        : ("Charger plus (" + (root.tracksBaseOffset + root.tracks.length) + " / " + root.totalTracksCount + ")")
                                     onClicked: root.loadMoreTracks()
                                 }
                             }
@@ -1934,7 +2133,11 @@ Design.EdgeSurface {
                             delegate: Rectangle {
                                 id: row
                                 required property int index
-                                required property var modelData
+                                required property int itemIdx
+                                readonly property var modelData: {
+                                    const arr = root.addingTracksMode ? root.filteredLibraryTracks : root.filteredTracks
+                                    return (itemIdx >= 0 && itemIdx < arr.length) ? arr[itemIdx] : ({})
+                                }
                                 readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
                                 readonly property bool isCurrent: root.preview ? (index === 0) : (!root.addingTracksMode && origIdx === root.currentIndex)
                                 readonly property bool isDragSource: root.trackDragActive && root.dragTrackFrom === row.origIdx
@@ -2333,19 +2536,27 @@ Design.EdgeSurface {
                             }
                         }
 
-                        // Albums / Folders cover-art GridView (Wave 4 item 7)
+                        // Albums / Folders cover-art GridView (incremental ListModel + M1 scroll memory + L3 freeze)
                         GridView {
                             id: albumFolderGrid
                             visible: !root.addingTracksMode && root.viewMode !== "tracks" && !root.activeGroup
                             anchors.fill: parent
+                            anchors.topMargin: letterWindowBanner.visible ? 28 : 0
+                            anchors.rightMargin: root.showAzRail ? 20 : 0
                             clip: true
+                            interactive: !root.viewReloadFrozen
+                            opacity: root.viewReloadFrozen ? 0.38 : 1.0
+                            Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                             boundsBehavior: Flickable.StopAtBounds
                             readonly property int cols: Math.max(2, Math.floor((width - 8) / 112))
                             cellWidth: Math.max(96, Math.floor((width - 8) / cols))
                             cellHeight: cellWidth + 36
-                            model: root.groupedCollections
+                            model: groupsIdxModel
                             onContentYChanged: {
-                                if (root.hasMoreGroups && !root.loadingMoreGroups && contentHeight > height + 1 && (contentY + height) >= (contentHeight - 200)) {
+                                if (!root._restoringScroll && root.liveBound && root.viewMode !== "tracks" && !root.activeGroup && contentHeight > 0) {
+                                    root.musicService.saveScrollPosition(root.currentGroupsScrollKey(), contentY)
+                                }
+                                if (!root._restoringScroll && root.hasMoreGroups && !root.loadingMoreGroups && !root.loadingGroupsView && contentHeight > height + 1 && (contentY + height) >= (contentHeight - 200)) {
                                     root.loadMoreGroups()
                                 }
                             }
@@ -2359,7 +2570,7 @@ Design.EdgeSurface {
                                     activeState: true
                                     caption: root.loadingMoreGroups
                                         ? "Chargement…"
-                                        : ("Charger plus (" + root.groupedCollections.length + " / " + root.totalGroupsCount + ")")
+                                        : ("Charger plus (" + (root.groupsBaseOffset + root.groupedCollections.length) + " / " + root.totalGroupsCount + ")")
                                     onClicked: root.loadMoreGroups()
                                 }
                             }
@@ -2379,7 +2590,11 @@ Design.EdgeSurface {
                             }
                             delegate: Item {
                                 id: gCell
-                                required property var modelData
+                                required property int itemIdx
+                                readonly property var modelData: {
+                                    const arr = root.groupedCollections
+                                    return (itemIdx >= 0 && itemIdx < arr.length) ? arr[itemIdx] : ({})
+                                }
                                 width: albumFolderGrid.cellWidth
                                 height: albumFolderGrid.cellHeight
 
@@ -2642,8 +2857,16 @@ Design.EdgeSurface {
                                 Layout.fillHeight: true
                                 clip: true
                                 spacing: 3
+                                interactive: !root.viewReloadFrozen
+                                opacity: root.viewReloadFrozen ? 0.38 : 1.0
+                                Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                                 boundsBehavior: Flickable.StopAtBounds
                                 model: root.activeGroup ? root.activeGroup.tracks : []
+                                onContentYChanged: {
+                                    if (!root._restoringScroll && root.liveBound && root.activeGroup && contentHeight > 0) {
+                                        root.musicService.saveScrollPosition(root.currentDetailScrollKey(), contentY)
+                                    }
+                                }
                                 delegate: Rectangle {
                                     id: gTrackRow
                                     required property int index
@@ -2729,6 +2952,181 @@ Design.EdgeSurface {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
                                                 onClicked: root.openTrackMenu(gTrackRow.modelData, gTrackRow.origIdx)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // P3: Quick A-Z alphabetical jump rail along the right edge (clickable & touch-draggable)
+                        Rectangle {
+                            id: azIndexRail
+                            visible: root.showAzRail
+                            anchors.top: parent.top
+                            anchors.bottom: parent.bottom
+                            anchors.right: parent.right
+                            width: 18
+                            z: 6
+                            radius: 9
+                            color: azRailArea.containsMouse || azRailArea.pressed
+                                ? Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.85)
+                                : Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.42)
+                            border.width: 1
+                            border.color: azRailArea.pressed ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.45)
+
+                            Column {
+                                anchors.fill: parent
+                                anchors.topMargin: 2; anchors.bottomMargin: 2
+                                Repeater {
+                                    model: root.azLetters
+                                    delegate: Item {
+                                        required property string modelData
+                                        width: azIndexRail.width
+                                        height: Math.max(8, (azIndexRail.height - 4) / root.azLetters.length)
+                                        readonly property bool isSelected: root._azDragLetter === modelData || (!root._azDragLetter && root.activeWindowLetter === modelData)
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: modelData
+                                            color: isSelected ? root.theme.accent : root.theme.muted
+                                            font.pixelSize: azIndexRail.height < 230 ? 8 : 9
+                                            font.bold: isSelected
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: azRailArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                preventStealing: true
+                                cursorShape: Qt.PointingHandCursor
+                                function letterAtY(py) {
+                                    const ratio = Math.max(0, Math.min(0.9999, py / Math.max(1, height)))
+                                    const idx = Math.floor(ratio * root.azLetters.length)
+                                    return root.azLetters[Math.max(0, Math.min(root.azLetters.length - 1, idx))]
+                                }
+                                onPressed: mouse => { root._azDragLetter = letterAtY(mouse.y) }
+                                onPositionChanged: mouse => { if (pressed) root._azDragLetter = letterAtY(mouse.y) }
+                                onReleased: {
+                                    const chosen = root._azDragLetter
+                                    root._azDragLetter = ""
+                                    if (chosen) root.jumpToLetterAction(chosen)
+                                }
+                                onCanceled: root._azDragLetter = ""
+                            }
+                        }
+
+                        // Floating letter loupe bubble while dragging along A-Z rail
+                        Rectangle {
+                            id: azLoupeBubble
+                            visible: root._azDragLetter.length > 0
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.right: azIndexRail.left
+                            anchors.rightMargin: 10
+                            width: 44; height: 44; radius: 22
+                            z: 9
+                            color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.94)
+                            border.width: 2
+                            border.color: root.theme.accent
+                            Text {
+                                anchors.centerIn: parent
+                                text: root._azDragLetter
+                                color: root.theme.accent
+                                font.pixelSize: 20
+                                font.bold: true
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        // L3 (L1 part): Non-blocking floating pagination pill while loading next chunk
+                        Rectangle {
+                            id: loadingMorePill
+                            visible: !root.preview && !root.viewReloadFrozen && ((root.viewMode === "tracks" && root.loadingMoreTracks) || (root.viewMode !== "tracks" && !root.activeGroup && root.loadingMoreGroups))
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            anchors.bottom: parent.bottom
+                            anchors.bottomMargin: 8
+                            height: 24
+                            width: loadingMoreRow.implicitWidth + 18
+                            radius: 12
+                            z: 7
+                            color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.92)
+                            border.width: 1
+                            border.color: root.theme.accent
+                            RowLayout {
+                                id: loadingMoreRow
+                                anchors.centerIn: parent
+                                spacing: 6
+                                Rectangle {
+                                    width: 6; height: 6; radius: 3
+                                    color: root.theme.accent
+                                    SequentialAnimation on opacity {
+                                        running: loadingMorePill.visible
+                                        loops: Animation.Infinite
+                                        NumberAnimation { from: 1.0; to: 0.25; duration: 500 }
+                                        NumberAnimation { from: 0.25; to: 1.0; duration: 500 }
+                                    }
+                                }
+                                Text {
+                                    text: root.viewMode === "tracks"
+                                        ? ("Chargement… " + (root.tracksBaseOffset + root.tracks.length) + " / " + root.totalTracksCount)
+                                        : ("Chargement… " + (root.groupsBaseOffset + root.groupedCollections.length) + " / " + root.totalGroupsCount)
+                                    color: root.theme.text
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        // L3 (L2 part): Desaturated & frozen overlay veil during full view reload (filter, sort, playlist, A-Z jump)
+                        Rectangle {
+                            id: viewLoadingVeil
+                            visible: root.viewReloadFrozen
+                            anchors.fill: parent
+                            z: 8
+                            radius: 6
+                            color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.42)
+                            MouseArea { anchors.fill: parent; preventStealing: true }
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width - 24, veilCol.implicitWidth + 28)
+                                height: veilCol.implicitHeight + 18
+                                radius: 8
+                                color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.95)
+                                border.width: 1
+                                border.color: root.theme.accent
+                                ColumnLayout {
+                                    id: veilCol
+                                    anchors.centerIn: parent
+                                    spacing: 6
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: root.activeGroup
+                                            ? "Chargement des pistes…"
+                                            : (root.viewMode === "folders"
+                                                ? "Chargement des dossiers…"
+                                                : (root.viewMode === "albums" ? "Chargement des albums…" : "Chargement des pistes…"))
+                                        color: root.theme.text
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                    Item {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        width: 110; height: 3; clip: true
+                                        Rectangle { anchors.fill: parent; radius: 2; color: root.theme.border }
+                                        Rectangle {
+                                            width: 38; height: parent.height; radius: 2
+                                            color: root.theme.accent
+                                            property real slideX: 0
+                                            x: slideX
+                                            SequentialAnimation on slideX {
+                                                running: viewLoadingVeil.visible
+                                                loops: Animation.Infinite
+                                                NumberAnimation { from: -38; to: 110; duration: 900; easing.type: Easing.InOutQuad }
                                             }
                                         }
                                     }
