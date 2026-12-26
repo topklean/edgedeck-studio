@@ -1,0 +1,9 @@
+# Navigation tactile — contrat actuel
+
+v0.6.2 · En Overview, toucher brièvement conserve la navigation, glisser déplace, maintenir sans glisser sélectionne la cible à supprimer. Le bouton central ou la touche Suppr lance ensuite la demande. Le geste trois doigts annule les déplacements. La confirmation est modale.
+
+`core/Swipe.js`, `SwipeSurface.qml`, `core/Drawer.js`, `DrawerGesture.qml`, `core/Overview.js`, `core/ChatGesture.qml`, `core/VideoPan.js`, `VideoPanGesture.qml`, `shell.qml` et les contrôleurs spécialisés arbitrent les gestes. Swipe horizontal suit le doigt, seuil inclusif réglable, wrap optionnel sans duplication. Verrouillage d'axe après 6 px logiques dans les gestes concernés. Trois doigts Overview ; le tiroir se ferme avant Overview. Pan horizontal prioritaire si vidéo zoomée déborde ; pinch à deux doigts ; chat vertical indépendant ; split et fader gardent leurs propres interactions.
+
+Audio : vertical = volume, horizontal sur page = navigation, horizontal dans tiroir = défilement ; pas de changement de volume avant classification ou tap validé. Appui prolongé 450 ms sur nom pour réordonner. Barre Twitch ancrée conserve la priorité tactile de son empreinte tout en laissant les 3 px supérieurs aux gestes globaux ; désactivation volontaire prioritaire. Les décors ne prennent pas le grab. Voir [QA](../QA.md) et les contextes de navigation, audio et Twitch pour les détails. Les tests Node ne valident pas la distribution réelle des événements Qt/Wayland.
+
+Chat Twitch Favoris v0.5.17.2 : pied de chat avec champ et commandes, clavier non modal limité au rectangle bas de la vidéo. Les touches et espaces du clavier consomment leur interaction sans activer la vidéo ; les gestes hors de cette empreinte restent inchangés. Perte de disponibilité/Overview ferme le clavier ; les gestes globaux et clavier physique doivent être vérifiés sur le poste. [Schéma](../images/architecture/26-chat-clavier-overlay.svg).
