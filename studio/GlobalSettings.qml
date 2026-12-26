@@ -11,6 +11,7 @@ Item {
     readonly property var editorColors: StudioPalette.forItem(panel)
     required property var editorThemeContext
     required property var store
+    property var iconThemes: null
     required property int zoom
     required property string zoomModifier
     property string canvasGridSize: "half"
@@ -22,12 +23,14 @@ Item {
         {key:"buttons", label:"Boutons", group:"Apparence"},
         {key:"widgets", label:"Widgets", group:"Apparence"},
         {key:"icons", label:"Icônes", group:"Apparence"},
+        {key:"pageIcons", label:"Thèmes d’icônes", group:"Apparence"},
         {key:"audio", label:"Audio et réglettes", group:"Apparence"},
         {key:"navigation", label:"Navigation tactile", group:"Comportement"},
         {key:"overview", label:"Vue d’ensemble", group:"Comportement"},
         {key:"studio", label:"Interface Studio", group:"Comportement"}
     ]
     readonly property bool appearanceCategory: ["themes","buttons","widgets","icons","audio"].includes(category)
+    readonly property bool pageIconsCategory: category === "pageIcons"
     readonly property string categoryLabel: categories.find(c => c.key === category).label
     signal zoomRequested(int percent)
     signal zoomModifierRequested(string modifier)
@@ -131,10 +134,10 @@ Item {
                                 required property int index
                                 Layout.fillWidth: true; spacing: 4
                                 Text {
-                                    visible: categoryRow.index === 0 || categoryRow.index === 5
+                                    visible: categoryRow.index === 0 || categoryRow.index === 6
                                     text: categoryRow.modelData.group.toUpperCase()
                                     color: panel.editorColors.muted; font.pixelSize: 11; font.bold: true
-                                    Layout.topMargin: categoryRow.index === 5 ? 12 : 4
+                                    Layout.topMargin: categoryRow.index === 6 ? 12 : 4
                                     Layout.leftMargin: 8
                                 }
                                 StudioNavButton {
@@ -162,9 +165,17 @@ Item {
             Text { text: panel.categoryLabel; color: panel.editorColors.text; font.pixelSize: 24; font.bold: true; Layout.fillWidth:true }
             Note { text:"Réglages globaux · Application et sauvegarde automatiques." }
             AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory; editorThemeContext:panel.editorThemeContext; Layout.fillHeight:true }
+            StudioIconThemeSettings {
+                objectName: "globalIconThemeSettings"
+                visible: panel.pageIconsCategory
+                store: panel.store
+                iconThemes: panel.iconThemes
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+            }
             RowLayout {
                 Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0
-                visible: !panel.appearanceCategory; spacing:16
+                visible: !panel.appearanceCategory && !panel.pageIconsCategory; spacing:16
                 ScrollView {
                     id: behaviorScroll
                     Layout.fillWidth:true; Layout.fillHeight:true; clip:true; contentWidth:availableWidth

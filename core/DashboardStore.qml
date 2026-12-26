@@ -204,7 +204,7 @@ Item {
     function has(kind) { for(let i=0;i<widgets.count;i++) if(widgets.get(i).kind===kind) return true; return false }
     function snapshot() {
         let p=[],w=[]
-        for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name})}
+        for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name,icon:L.pageIcon(x.icon)})}
         for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,twitchAccountId:L.isTwitchWidget(x.kind)?L.twitchAccountId(x.twitchAccountId):"",waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
         return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
@@ -236,11 +236,13 @@ Item {
         }
         for (let i = 0; i < targetPages.length; ++i) {
             const tp = targetPages[i]
+            const targetIcon = L.pageIcon(tp.icon)
             let idx = pageIndex(tp.pid)
             if (idx < 0) {
-                pages.insert(i, tp)
+                pages.insert(i, {pid: tp.pid, name: tp.name, icon: targetIcon})
             } else {
                 if (pages.get(idx).name !== tp.name) pages.setProperty(idx, "name", tp.name)
+                if (L.pageIcon(pages.get(idx).icon) !== targetIcon) pages.setProperty(idx, "icon", targetIcon)
                 if (idx !== i) pages.move(idx, i, 1)
             }
         }
@@ -381,7 +383,7 @@ Item {
     }
     function addPage() {
         if(pages.count>=32){status="Limite : 32 pages";return}
-        let id=uid("page");pages.append({pid:id,name:"Page "+(pages.count+1)});currentPage=id;selectedWidget="";revision++;save()
+        let id=uid("page");pages.append({pid:id,name:"Page "+(pages.count+1),icon:""});currentPage=id;selectedWidget="";revision++;save()
     }
     function addMonitoringPreset() {
         if(!ready){status="Restaure la configuration avant d’ajouter un modèle";return false}
@@ -405,6 +407,18 @@ Item {
         save()
         return true
     }
+    function setPageIcon(iconKey, id) {
+        if (!ready) return false
+        const pid = id === undefined ? currentPage : id
+        const i = pageIndex(pid)
+        if (i < 0) return false
+        const next = L.pageIcon(iconKey)
+        if (L.pageIcon(pages.get(i).icon) === next) return false
+        pages.setProperty(i, "icon", next)
+        revision++
+        save()
+        return true
+    }
     function duplicatePage(id) {
         if (!ready) return ""
         if (pages.count >= 32) { status = "Limite : 32 pages"; return "" }
@@ -424,7 +438,7 @@ Item {
         if (widgets.count + clips.length > 128) { status = "Limite : 128 widgets"; return "" }
         const newPid = uid("page")
         const copyName = (srcPage.name + " (copie)").slice(0, 80)
-        pages.insert(srcIdx + 1, {pid: newPid, name: copyName})
+        pages.insert(srcIdx + 1, {pid: newPid, name: copyName, icon: L.pageIcon(srcPage.icon)})
         for (const clip of clips) {
             const newWid = uid("widget")
             if (clip.preservedData)

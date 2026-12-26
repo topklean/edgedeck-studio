@@ -32,10 +32,33 @@ StudioSection {
     }
 
     property string editingPid: ""
+    property string quickActionsPid: ""
+
+    function resolvePageIcon(iconKey) {
+        if (win && win.iconThemes && win.iconThemes.resolveIcon)
+            return win.iconThemes.resolveIcon(iconKey)
+        return { found: false, key: "", source: "", monochrome: true, label: "", fallback: false }
+    }
+
+    function showQuickHoverActions(pid) {
+        if (!pid || !win.store.ready || pageListContainer.dragActive || pageListContainer.settling) return
+        editingPid = ""
+        quickActionsPid = pid
+    }
+
+    function clearQuickHoverActions() {
+        quickActionsPid = ""
+    }
+
+    function openIconPicker(pid) {
+        clearQuickHoverActions()
+        if (win && win.openPageIconPicker && pid) win.openPageIconPicker(pid)
+    }
 
     onVisibleChanged: {
         if (!visible) {
             editingPid = ""
+            quickActionsPid = ""
             pageListContainer.cancelDragImmediately()
         }
     }
@@ -218,6 +241,7 @@ StudioSection {
     onCollapsedChanged: {
         if (collapsed) {
             editingPid = ""
+            quickActionsPid = ""
             pageListContainer.cancelDragImmediately()
         }
     }
@@ -227,24 +251,30 @@ StudioSection {
     // Compact icon rail shown when the page column is collapsed (matches collapsed catalog rail).
     component PageRailButton: Button {
         id: pageRailBtn
-        required property string pid
-        required property string name
+        required property string pagePid
+        required property string pageName
+        property string pageIconKey: ""
         property int widgetCount: 0
         property bool selected: false
+        readonly property var resolvedIcon: {
+            if (listPanel.win && listPanel.win.iconThemes) listPanel.win.iconThemes.revision
+            if (listPanel.win && listPanel.win.store) listPanel.win.store.revision
+            return listPanel.resolvePageIcon(pageIconKey)
+        }
+        readonly property bool hasCustomIcon: !!(resolvedIcon && resolvedIcon.found && resolvedIcon.source)
+        readonly property bool iconMonochrome: !hasCustomIcon || !!resolvedIcon.monochrome
         readonly property color glyphColor: selected ? listPanel.editorColors.accentText
             : hovered ? listPanel.editorColors.text
             : listPanel.editorColors.muted
 
-        objectName: "pageRailItem_" + pid
-        Layout.fillWidth: true
-        implicitHeight: 30
+        objectName: "pageRailItem_" + pagePid
         padding: 0
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
-        Accessible.name: name + " (" + widgetCount + ")"
+        Accessible.name: pageName + " (" + widgetCount + ")"
         onClicked: {
             if (listPanel.win && listPanel.win.store && listPanel.win.store.choosePage) {
-                listPanel.win.store.choosePage(pid)
+                listPanel.win.store.choosePage(pagePid)
                 if (listPanel.win.restoreSelectionFocus) listPanel.win.restoreSelectionFocus()
             }
         }
@@ -268,14 +298,14 @@ StudioSection {
         contentItem: Item {
             Image {
                 anchors.centerIn: parent
-                width: 16
-                height: 16
-                source: Qt.resolvedUrl("icons/actions/page.svg")
-                sourceSize: Qt.size(32, 32)
+                width: pageRailBtn.hasCustomIcon && !pageRailBtn.iconMonochrome ? 18 : 16
+                height: width
+                source: pageRailBtn.hasCustomIcon ? pageRailBtn.resolvedIcon.source : Qt.resolvedUrl("icons/actions/page.svg")
+                sourceSize: Qt.size(36, 36)
                 fillMode: Image.PreserveAspectFit
                 smooth: true
                 opacity: pageRailBtn.selected ? 1.0 : 0.92
-                layer.enabled: pageRailBtn.visible
+                layer.enabled: pageRailBtn.visible && pageRailBtn.iconMonochrome
                 layer.effect: MultiEffect {
                     colorization: 1
                     colorizationColor: pageRailBtn.glyphColor
@@ -291,7 +321,7 @@ StudioSection {
             x: pageRailBtn.width + 6
             y: Math.round((pageRailBtn.height - height) / 2)
             padding: 0
-            text: pageRailBtn.name + "  ·  " + pageRailBtn.widgetCount + (pageRailBtn.widgetCount > 1 ? " widgets" : " widget")
+            text: pageRailBtn.pageName + "  ·  " + pageRailBtn.widgetCount + (pageRailBtn.widgetCount > 1 ? " widgets" : " widget")
             background: Rectangle {
                 color: listPanel.editorColors.surface
                 border.width: 2
@@ -462,11 +492,29 @@ StudioSection {
                     Repeater {
                         id: collapsedPagesRepeater
                         model: win.store.pages
-                        delegate: PageRailButton {
-                            selected: pid === win.store.currentPage
-                            widgetCount: {
+                        delegate: Item {
+                            id: railPageWrap
+                            required property int index
+                            required property string pid
+                            required property string name
+                            readonly property string pageIconKey: {
                                 win.store.revision
-                                return win.store.items ? win.store.items(pid).length : 0
+                                if (!win.store.pages || index < 0 || index >= win.store.pages.count) return ""
+                                const row = win.store.pages.get(index)
+                                return row && row.icon ? String(row.icon) : ""
+                            }
+                            Layout.fillWidth: true
+                            implicitHeight: 30
+                            PageRailButton {
+                                anchors.fill: parent
+                                pagePid: railPageWrap.pid
+                                pageName: railPageWrap.name
+                                pageIconKey: railPageWrap.pageIconKey
+                                selected: railPageWrap.pid === win.store.currentPage
+                                widgetCount: {
+                                    win.store.revision
+                                    return win.store.items ? win.store.items(railPageWrap.pid).length : 0
+                                }
                             }
                         }
                     }
@@ -865,11 +913,25 @@ StudioSection {
                     required property int index
                     required property string pid
                     required property string name
+                    readonly property string pageIconKey: {
+                        win.store.revision
+                        if (!win.store.pages || index < 0 || index >= win.store.pages.count) return ""
+                        const row = win.store.pages.get(index)
+                        return row && row.icon ? String(row.icon) : ""
+                    }
                     readonly property bool isSelected: pid === win.store.currentPage
                     readonly property bool isEditing: listPanel.editingPid === pid
                     readonly property bool isDragged: pageListContainer.dragVisualActive && pageListContainer.dragPid === pid
                     readonly property bool canReorder: win.store.ready && win.store.pages.count > 1 && !isEditing
                     readonly property bool hoverEligible: rowHover.hovered && !isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
+                    readonly property bool quickActionsOpen: listPanel.quickActionsPid === pid && !isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
+                    readonly property bool hoverActionsVisible: hoverActionsShown || quickActionsOpen
+                    readonly property var resolvedIcon: {
+                        if (listPanel.win && listPanel.win.iconThemes) listPanel.win.iconThemes.revision
+                        if (listPanel.win && listPanel.win.store) listPanel.win.store.revision
+                        return listPanel.resolvePageIcon(pageRow.pageIconKey)
+                    }
+                    readonly property bool hasPageIcon: !!(resolvedIcon && resolvedIcon.found && resolvedIcon.source)
                     readonly property real visualShiftY: pageListContainer.dragVisualActive
                         ? PageReorder.rowShiftY(index, pageListContainer.dragFromIndex, pageListContainer.dragTargetIndex, listPanel.rowStride)
                         : 0
@@ -881,8 +943,24 @@ StudioSection {
 
                     HoverHandler { id: rowHover }
 
+                    // Right-click reveals the hover action bar immediately without waiting for hoverActionsDelayMs.
+                    TapHandler {
+                        id: rowRightClick
+                        objectName: "pageRightClick_" + pageRow.pid
+                        acceptedButtons: Qt.RightButton
+                        enabled: !pageRow.isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
+                        onTapped: {
+                            hoverActionsTimer.stop()
+                            listPanel.showQuickHoverActions(pageRow.pid)
+                            pageRow.hoverActionsShown = true
+                        }
+                    }
+
                     onHoverEligibleChanged: {
-                        if (!hoverEligible) hoverActionsShown = false
+                        if (!hoverEligible) {
+                            hoverActionsShown = false
+                            if (listPanel.quickActionsPid === pageRow.pid) listPanel.quickActionsPid = ""
+                        }
                     }
 
                     Timer {
@@ -890,7 +968,7 @@ StudioSection {
                         objectName: "pageHoverTimer_" + pageRow.pid
                         interval: listPanel.hoverActionsDelayMs
                         repeat: false
-                        running: pageRow.hoverEligible && !pageRow.hoverActionsShown
+                        running: pageRow.hoverEligible && !pageRow.hoverActionsVisible
                         onTriggered: {
                             if (pageRow.hoverEligible) pageRow.hoverActionsShown = true
                         }
@@ -918,11 +996,12 @@ StudioSection {
                             anchors.fill: parent
                             visible: !pageRow.isEditing
                             leftPadding: 26
-                            rightPadding: 28
+                            rightPadding: pageRow.hasPageIcon ? 50 : 28
                             text: pageRow.name
                             selected: pageRow.isSelected
                             onClicked: {
                                 listPanel.editingPid = ""
+                                listPanel.clearQuickHoverActions()
                                 win.store.choosePage(pageRow.pid)
                                 win.store.selectedWidget = ""
                                 forceActiveFocus()
@@ -972,7 +1051,35 @@ StudioSection {
                             }
                         }
 
-                        // Translucent delayed hover actions overlay (shown after hoverActionsDelayMs, hidden during drag).
+                        // Optional page icon positioned to the right of the page title (fades out while hover actions appear).
+                        Item {
+                            id: pageRowIconVisual
+                            objectName: "pageRowIconVisual_" + pageRow.pid
+                            z: 2
+                            visible: !pageRow.isEditing && pageRow.hasPageIcon && opacity > 0.01
+                            anchors { right: editBtn.left; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                            width: 18
+                            height: 18
+                            opacity: (pageRow.hoverActionsVisible || pageListContainer.dragActive || pageListContainer.settling) ? 0.0 : 1.0
+                            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+                            Image {
+                                anchors.centerIn: parent
+                                width: pageRow.resolvedIcon && !pageRow.resolvedIcon.monochrome ? 18 : 15
+                                height: width
+                                source: pageRow.hasPageIcon ? pageRow.resolvedIcon.source : ""
+                                sourceSize: Qt.size(36, 36)
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                layer.enabled: pageRowIconVisual.visible && !!(pageRow.resolvedIcon && pageRow.resolvedIcon.monochrome)
+                                layer.effect: MultiEffect {
+                                    colorization: 1
+                                    colorizationColor: pageRow.isSelected ? listPanel.editorColors.accentText : listPanel.editorColors.text
+                                    autoPaddingEnabled: false
+                                }
+                            }
+                        }
+
+                        // Translucent delayed hover actions overlay (shown after hoverActionsDelayMs or immediately on right-click).
                         Rectangle {
                             id: rowHoverOverlay
                             objectName: "pageHoverActions_" + pageRow.pid
@@ -985,11 +1092,11 @@ StudioSection {
                             color: listPanel.editorColors.surface
                             border.width: 1
                             border.color: listPanel.editorColors.border
-                            opacity: pageRow.hoverActionsShown ? 0.86 : 0.0
+                            opacity: pageRow.hoverActionsVisible ? 0.90 : 0.0
                             visible: opacity > 0.01
-                            enabled: pageRow.hoverActionsShown
+                            enabled: pageRow.hoverActionsVisible
 
-                            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.InOutQuad } }
+                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
 
                             Row {
                                 id: overlayRow
@@ -997,25 +1104,32 @@ StudioSection {
                                 spacing: 2
 
                                 RowOverlayAction {
+                                    objectName: "pageRowIcon_" + pageRow.pid
+                                    iconFile: "page-icon.svg"
+                                    tip: "Choisir l’icône de cette page"
+                                    enabled: win.store.ready
+                                    onClicked: listPanel.openIconPicker(pageRow.pid)
+                                }
+                                RowOverlayAction {
                                     objectName: "pageRowDuplicate_" + pageRow.pid
                                     iconFile: "page-duplicate.svg"
                                     tip: "Dupliquer cette page"
                                     enabled: win.store.ready && win.store.pages.count < 32
-                                    onClicked: listPanel.duplicatePageById(pageRow.pid)
+                                    onClicked: { listPanel.clearQuickHoverActions(); listPanel.duplicatePageById(pageRow.pid) }
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowMoveDown_" + pageRow.pid
                                     iconFile: "arrow-down.svg"
                                     tip: "Descendre cette page"
                                     enabled: win.store.ready && pageRow.index < win.store.pages.count - 1
-                                    onClicked: if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index + 1)
+                                    onClicked: { listPanel.clearQuickHoverActions(); if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index + 1) }
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowMoveUp_" + pageRow.pid
                                     iconFile: "arrow-up.svg"
                                     tip: "Monter cette page"
                                     enabled: win.store.ready && pageRow.index > 0
-                                    onClicked: if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index - 1)
+                                    onClicked: { listPanel.clearQuickHoverActions(); if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index - 1) }
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowDelete_" + pageRow.pid
@@ -1023,7 +1137,7 @@ StudioSection {
                                     tip: "Supprimer cette page"
                                     destructive: true
                                     enabled: win.store.ready && win.store.pages.count > 1
-                                    onClicked: listPanel.requestDeletePageById(pageRow.pid)
+                                    onClicked: { listPanel.clearQuickHoverActions(); listPanel.requestDeletePageById(pageRow.pid) }
                                 }
                             }
                         }

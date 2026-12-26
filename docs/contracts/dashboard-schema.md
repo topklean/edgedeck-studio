@@ -1,5 +1,7 @@
 # Dashboard — contrat actuel (schéma 1)
 
+v0.6.10 · `pages[].icon` (chaîne facultative `^[a-z0-9][a-z0-9_-]{0,63}$`, défaut `""`) et `globalSettings.pageIconTheme` (chaîne facultative même motif, défaut `"builtin"`) sont ajoutés au schéma 1 sans migration. Les anciens `dashboard.json` sans ces clés restent valides et normalisés sur les défauts ; un thème désinstallé ou une clé manquante replie proprement sur le thème intégré `builtin` dans Studio.
+
 v0.6.2 · `globalSettings.confirmDeletion` est un booléen facultatif du schéma 1. La valeur par défaut est true, y compris si la clé manque ou si son type est incorrect. Seul false désactive la confirmation des suppressions ordinaires. Dans Studio, ouvrir Réglages globaux → Interface Studio → Confirmer les suppressions. Le réglage s’applique aux pages, widgets et favoris. Il ne concerne ni la saisie de texte ni les confirmations de sécurité.
 
 v0.5.17.6 : la valeur `soft-b` est ajoutée à l’énumération existante `sliderHandleStyle`, sans nouvelle clé ni migration. Les sept valeurs historiques et le défaut original restent valides. Une version antérieure peut normaliser B vers Original.

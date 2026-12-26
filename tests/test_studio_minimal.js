@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('nod
 const read=f=>fs.readFileSync(__dirname+'/../'+f,'utf8');
 function load(f){const c=vm.createContext({});vm.runInContext(read(f).replace(/^\.pragma library\s*/m,''),c);return c;}
 const L=require('./helpers/layout')(),T=load('design/Tokens.js'),A=load('core/Audio.js');
-const globals=read('studio/GlobalSettings.qml'),appearance=read('studio/AppearanceSettings.qml'),drawer=read('studio/DrawerSettings.qml'),window=read('studio/StudioWindow.qml');
+const globals=read('studio/GlobalSettings.qml'),appearance=read('studio/AppearanceSettings.qml'),iconThemesSettings=read('studio/StudioIconThemeSettings.qml'),drawer=read('studio/DrawerSettings.qml'),window=read('studio/StudioWindow.qml');
 let count=0;
 function ok(v,m){assert.ok(v,m);count++;}
 function eq(a,b,m){assert.equal(a,b,m);count++;}
@@ -22,12 +22,17 @@ function group(source,property,key){
     }
     eq(depth,0,`${key}: balanced group`);return source.slice(start,j);
 }
-const families={themes:[],buttons:['buttonShape','buttonStyle'],widgets:['widgetShape','widgetStyle','widgetOpacity'],icons:['iconScale','iconWeight','iconColor'],audio:['audioPeakMeter','audioStripWidth','sliderShape','sliderTrackWidth','sliderStyle','sliderHandleStyle'],navigation:['swipeThreshold','wrapPages','animationPercent','gestureStripHeight','showPageIndicator'],overview:['showOverviewButton','overviewGesture','overviewThreshold'],studio:['confirmDeletion']};
+const families={themes:[],buttons:['buttonShape','buttonStyle'],widgets:['widgetShape','widgetStyle','widgetOpacity'],icons:['iconScale','iconWeight','iconColor'],pageIcons:['pageIconTheme'],audio:['audioPeakMeter','audioStripWidth','sliderShape','sliderTrackWidth','sliderStyle','sliderHandleStyle'],navigation:['swipeThreshold','wrapPages','animationPercent','gestureStripHeight','showPageIndicator'],overview:['showOverviewButton','overviewGesture','overviewThreshold'],studio:['confirmDeletion']};
 const categories=[...globals.matchAll(/\{key:"([^"\n]+)", label:"[^"\n]+", group:"[^"\n]+"\}/g)].map(m=>m[1]);
-deep(categories,Object.keys(families),'eight unique editor categories in order');
+deep(categories,Object.keys(families),'nine unique editor categories in order');
 const keys=[];
 for(const [family,fields] of Object.entries(families)){
-    const inAppearance=categories.indexOf(family)<5;
+    if(family==='pageIcons'){
+        ok(globals.includes('StudioIconThemeSettings {')&&globals.includes('visible: panel.pageIconsCategory'),'pageIcons dedicated settings view');
+        for(const field of fields){ok(iconThemesSettings.includes(field),`${family}/${field}`);keys.push(field);}
+        continue;
+    }
+    const inAppearance=['themes','buttons','widgets','icons','audio'].includes(family);
     const body=group(inAppearance?appearance:globals,inAppearance?'settings.category':'panel.category',family);
     for(const field of fields){ok(body.includes(field),`${family}/${field}`);keys.push(field);}
     if(inAppearance)eq([...appearance.matchAll(new RegExp(`visible: settings.category === "${family}"`,'g'))].length,2+(family==='audio'?1:0),`${family} controls and preview (plus combined reset for audio)`);

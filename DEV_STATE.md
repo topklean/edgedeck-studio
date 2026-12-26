@@ -2,12 +2,27 @@
 
 ## Référence et reprise
 
-- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` base `ee0f418` + fusion `feat/music-player-widget`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
+- **Dépôt exclusif** : `topklean/edgedeck-studio` (`main` = fusion `feat/page-icons-themes`, base `3f5f3ce`, `VERSION` `0.6.10`). Tag historique `v0.6.9-modularisation.1` (`672ea6c`) conservé ; aucun tag `0.6.10` ni livraison `0.7.0`.
 - **Régime** : reprise ciblée lot 15 active uniquement pour une extension au périmètre local démontré ; toute modification partagée, incertaine ou hors contrat impose le **régime global**.
 - **Dérogations** : **aucune dérogation active** (toutes les dérogations locales des lots clos ont expiré à leur fusion). Avant tout refactoring QML : gate préalable compatible `0` ou accord explicite limité.
 - **Archives complètes** : [v0.6.10 (pré-compactage)](docs/history/v0.6.10/README.md) · [modularisation 0.6.9](docs/history/modularisation-0.6.9/README.md) · [fiche de reprise active](docs/REPRISE.md) · [roadmap](docs/ROADMAP.md) · [preuves](docs/VALIDATION.txt).
 
-## Dernier lot clos — Widget Lecteur de musique local, playlists standard, tiroir et waveforms modernes (2026-12-26)
+## Dernier lot clos — Icônes de pages éditables, clic droit rapide et thèmes d’icônes téléchargeables (2026-12-26)
+
+- **Branche** : `feat/page-icons-themes` fusionnée dans `main` (`--no-ff`, base `3f5f3ce`, candidat applicatif `11552df`, `VERSION` `0.6.10` conservée) sur accord explicite du mainteneur.
+- **Périmètre livré (1A / 2B + clic droit / 3A / 4A / G1)** :
+  - **Schéma 1 & Store** (`core/{LayoutOptions,LayoutValidation,Layout}.js`, `core/DashboardStore.qml`) : champs facultatifs `pages[].icon` (défaut `""`, préservé à la duplication, `"monitoring"` sur le preset Monitoring) et `globalSettings.pageIconTheme` (défaut `"builtin"`), setter `DashboardStore.setPageIcon(iconKey, id)`, réconciliation Undo/Redo.
+  - **Catalogue & backend thèmes d’icônes** (`studio/icons/pages/*.svg`, `studio/icons/actions/page-icon.svg`, `backend/icon_theme_catalog.json`, `backend/icon_themes.py`) : 24 icônes intégrées monochromes (`builtin`), premier thème téléchargeable `openclipart-classic` (24 SVG CC0 vérifiés sur `openclipart.org` avec prévisualisation en cache + installation atomique dans `~/.local/share/edgedeck-studio/icon-themes/`), désinstallation sûre, import local dossier SVG ou `.zip`, validation sécurisée XML/SVG.
+  - **Studio (Réglages globaux & Colonne Pages)** (`studio/{PageIconLogic.js,StudioIconThemes.qml,StudioIconThemeSettings.qml,StudioPageIconDialog.qml,GlobalSettings.qml,StudioWindow.qml,StudioPageList.qml}`) : catégorie dédiée **Apparence → Thèmes d’icônes** avec liste des packs, prévisualisation visuelle en grille + aperçu colonne/rail, actions Télécharger/Installer/Activer/Mettre à jour/Désinstaller et import local ; icône affichée à droite du titre de la page (dépliée) et dans le rail replié `48 px` (repli `page.svg`), conservation des couleurs d’origine sur les packs colorés et teinte thème sur les packs monochromes ; **clic droit** sur une ligne de page ouvre immédiatement la barre d’actions au survol, dotée du bouton `page-icon.svg` qui ouvre le dialogue modal sélecteur d’icône (recherche, filtres catégories, retrait d’icône, raccourci vers *Thèmes d’icônes*).
+- **Validation** (`11552df`, Python 3.14.10, Node.js v26.15.1, Quickshell Qt 6.12.1 offscreen, Bash ; `qmllint`/`qmltestrunner` absents) :
+  - Python **PASS (`247/247`)**, dont `tests/test_icon_themes.py` et `tests/test_studio_page_reorder.py`.
+  - JS périmètre **PASS** (`test_page_icons` `65`, `test_global_settings` `347407`, `test_studio_minimal` `3337`, `test_studio_catalog` `416`, `test_layout` `52216`, `test_layout_persistence`, `test_monitor_preset`, `test_page_reorder`, `test_tab_geometry`, `test_studio_preferences`, `test_undo_history`, `test_design_system`) ; Bash et AST/JSON/`236` SVG **PASS**.
+  - Téléchargement réel vérifié en smoke test isolé contre `openclipart.org` : **24/24** icônes SVG téléchargées et validées (`0` échec).
+  - Quickshell offscreen **PASS** (`ALL_READY: true` sur les 7 QML, zéro `WARN scene`).
+  - Validation visuelle/interactive sur machine cible conduite par le mainteneur avant accord de fusion ; aucun journal automatisé Qt/Quickshell communiqué, aucun gate `0` automatisé déduit.
+- **Retour arrière** : `git revert -m 1 <merge-sha>`, sans migration ni altération destructrice de `dashboard.json`.
+
+## Lot précédent clos — Widget Lecteur de musique local, playlists standard, tiroir et waveforms modernes (2026-12-26)
 
 - **Branche** : `feat/music-player-widget` fusionnée dans `main` (`--no-ff`, base `ee0f418`, candidat applicatif `7d05e52`, `VERSION` `0.6.10` conservée) sur accord explicite du mainteneur.
 - **Périmètre livré** :
