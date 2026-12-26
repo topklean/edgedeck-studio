@@ -72,6 +72,9 @@ eq(defaults.activePlaylist, '');
 eq(defaults.sortMode, 'custom');
 eq(defaults.viewMode, 'tracks');
 eq(defaults.resumeSession, true);
+eq(defaults.extraFolders, []);
+eq(defaults.excludedFolders, []);
+eq(defaults.useDefaultMusicDir, true);
 
 const custom = JSON.parse(M.preferences(JSON.stringify({
     continueOffPage: false,
@@ -313,6 +316,20 @@ eq(manyLast.queue.map(t => t.title), ['First', 'Second', 'Third']);
 const manyNext = M.enqueueManyNext([qt1, qt3], [qt2, qt3]);
 eq(manyNext.map(t => t.title), ['Second', 'Third', 'First']);
 
+// Multi-folder sources & excluded subfolders (M04 scalar JSON roundtrip)
+const extras = M.addFolderUnique(['/a/music/'], '/b/music/', 32);
+eq(extras, ['/a/music', '/b/music']);
+eq(M.addFolderUnique(extras, '/a/music', 32), ['/a/music', '/b/music']);
+eq(M.removeFolderEntry(extras, '/a/music/'), ['/b/music']);
+eq(JSON.parse(M.buildSourcesJson(['/b'], ['/a/sfx'], false)), { extra: ['/b'], excluded: ['/a/sfx'], useDefaultDir: false });
+
+const preservedExtra = L.changePluginSetting(preserved1, 'mp1', 'music_player', M.contract, 'extraFoldersJson', JSON.stringify(['/x/one', '/y/two']));
+eq(L.pluginSetting(preservedExtra, 'mp1', 'music_player', M.contract, 'extraFoldersJson'), '["/x/one","/y/two"]');
+const preservedExcl = L.changePluginSetting(preservedExtra, 'mp1', 'music_player', M.contract, 'excludedFoldersJson', JSON.stringify(['/x/one/skip']));
+eq(L.pluginSetting(preservedExcl, 'mp1', 'music_player', M.contract, 'excludedFoldersJson'), '["/x/one/skip"]');
+const preservedDefOff = L.changePluginSetting(preservedExcl, 'mp1', 'music_player', M.contract, 'useDefaultMusicDir', false);
+eq(L.pluginSetting(preservedDefOff, 'mp1', 'music_player', M.contract, 'useDefaultMusicDir'), false);
+
 // 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
     const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
@@ -386,6 +403,9 @@ ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSe
 ok(widgetQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && widgetQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
 ok(widgetQml.includes('id: albumFolderGrid') && widgetQml.includes('id: groupDetailView') && widgetQml.includes('id: viewModePill'), 'Wave 4 Albums/Folders cover-art GridView and detail view present');
 ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMode combo');
+ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir'), 'Studio exposes multi-folder sources, 1-click remove and excluded subfolders');
+ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive folder exclusion');
+ok(widgetQml.includes('horizontalAlignment: Text.AlignHCenter') && widgetQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
 ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');

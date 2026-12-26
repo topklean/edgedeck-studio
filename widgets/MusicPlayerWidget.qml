@@ -52,6 +52,7 @@ Design.EdgeSurface {
     readonly property color mutedCol: theme.muted
     readonly property color textCol: theme.text
     readonly property string effectiveFolder: folderPath.length > 0 ? folderPath : defaultMusicDir
+    readonly property string sourcesJson: MusicLogic.buildSourcesJson(prefs.extraFolders, prefs.excludedFolders, prefs.useDefaultMusicDir)
     readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
 
     // Layout responsiveness & adjustable split (same ergonomics as Twitch FavoritesPage)
@@ -286,6 +287,9 @@ Design.EdgeSurface {
             engine.pause()
     }
     onEffectiveFolderChanged: {
+        if (!preview && libraryLoaded) refreshLibrary()
+    }
+    onSourcesJsonChanged: {
         if (!preview && libraryLoaded) refreshLibrary()
     }
 
@@ -585,7 +589,7 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         addSearchQuery = ""
         if (libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder, "--sources", sourcesJson]
             folderBrowseProc.running = true
         }
     }
@@ -597,7 +601,7 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         addSearchQuery = ""
         if (addingTracksMode && libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder]
+            folderBrowseProc.command = ["python3", backendScript, "load", "__folder__", effectiveFolder, "--sources", sourcesJson]
             folderBrowseProc.running = true
         }
     }
@@ -610,7 +614,7 @@ Design.EdgeSurface {
         currentIndex = res.currentIndex
         if (currentPlaylistId === "__folder__") libraryTracks = res.tracks
         if (shuffle) rebuildShuffle()
-        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder])
+        runMutation("reorder", ["move-track", currentPlaylistId || "__folder__", String(fromIdx), String(toIdx), effectiveFolder, "--sources", sourcesJson])
     }
 
     function addSingleTrackToPlaylist(playlistId, trackPath) {
@@ -679,7 +683,16 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         renamingPlaylistId = ""
         exportingPlaylistId = ""
-        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder])
+        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder, "--sources", sourcesJson])
+    }
+
+    function excludeFolderAction(dirPath) {
+        if (preview || !dirPath) return
+        const next = MusicLogic.addFolderUnique(prefs.excludedFolders, dirPath, 128)
+        selectedGroupKey = ""
+        closeTrackMenu()
+        settingRequested("excludedFoldersJson", JSON.stringify(next))
+        showFeedback("Dossier masqué (réversible dans Studio)")
     }
 
     function openExportPlaylistPicker(playlistId, playlistName, fmt) {
@@ -1106,7 +1119,7 @@ Design.EdgeSurface {
                 } else if (pickerProc.mode === "add-files" && Array.isArray(data.paths) && data.paths.length > 0 && root.currentPlaylistEditable) {
                     root.addTracksToPlaylist(root.currentPlaylistId, data.paths)
                 } else if (pickerProc.mode === "export-playlist" && data.path && pickerProc.exportPlaylistId) {
-                    root.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, root.effectiveFolder])
+                    root.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, root.effectiveFolder, "--sources", root.sourcesJson])
                 }
             } catch (e) {}
         }
@@ -1116,7 +1129,7 @@ Design.EdgeSurface {
         if (preview) return
         libraryLoaded = true
         if (listProc.running) { listProc.pendingRefresh = true; return }
-        listProc.command = ["python3", backendScript, "list", effectiveFolder]
+        listProc.command = ["python3", backendScript, "list", effectiveFolder, "--sources", sourcesJson]
         listProc.running = true
     }
 
@@ -1128,7 +1141,7 @@ Design.EdgeSurface {
         if (preview || !plId) return
         if (loadProc.running) loadProc.running = false
         loadProc.autoPlayFirst = !!autoPlay
-        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder]
+        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder, "--sources", sourcesJson]
         loadProc.running = true
     }
 
@@ -1460,12 +1473,16 @@ Design.EdgeSurface {
                 c.beginPath()
                 c.moveTo(4.5, 7.2); c.lineTo(9.8, 7.2); c.lineTo(11.6, 9.2); c.lineTo(19.5, 9.2)
                 c.lineTo(19.5, 17.8); c.lineTo(4.5, 17.8); c.closePath(); c.stroke()
+            } else if (name === "eyeOff") {
+                c.beginPath(); c.moveTo(4.5, 12); c.quadraticCurveTo(12, 5.8, 19.5, 12); c.quadraticCurveTo(12, 18.2, 4.5, 12); c.stroke()
+                c.beginPath(); c.arc(12, 12, 2.5, 0, Math.PI * 2); c.stroke()
+                c.beginPath(); c.moveTo(5, 5); c.lineTo(19, 19); c.stroke()
             }
             c.restore()
         }
     }
 
-    // Reusable minimalist ghost/pill icon button (playlist toolbar & actions)
+    // Unified minimalist ghost/pill button (harmonized centering for both icons & text labels)
     component PlayerBtn: Button {
         id: pbtn
         property bool activeState: false
@@ -1473,14 +1490,67 @@ Design.EdgeSurface {
         property bool danger: false
         property string tip: ""
         property int btnSize: 26
-        implicitWidth: btnSize
+        property string glyph: ""
+        property int glyphSize: 14
+        property color glyphColor: primary
+            ? (root.theme.black || "#070a10")
+            : danger
+                ? "#ef7777"
+                : activeState
+                    ? root.theme.accent
+                    : root.theme.muted
+        property string caption: ""
+        property int captionSize: 10
+        property bool captionBold: primary || activeState || danger
+        property color captionColor: primary
+            ? (root.theme.black || "#070a10")
+            : danger
+                ? "#ef7777"
+                : activeState
+                    ? root.theme.accent
+                    : root.theme.text
+        readonly property bool isTextBtn: caption.length > 0
+        implicitWidth: isTextBtn ? Math.max(btnSize + 14, captionMetrics.implicitWidth + 16) : btnSize
         implicitHeight: btnSize
-        padding: 0
+        leftPadding: isTextBtn ? 7 : 0
+        rightPadding: isTextBtn ? 7 : 0
+        topPadding: 0
+        bottomPadding: 0
         focusPolicy: Qt.NoFocus
         hoverEnabled: true
-        Accessible.name: tip
+        Accessible.name: tip.length > 0 ? tip : caption
+        Text {
+            id: captionMetrics
+            visible: false
+            text: pbtn.caption
+            font.pixelSize: pbtn.captionSize
+            font.bold: pbtn.captionBold
+            textFormat: Text.PlainText
+        }
+        contentItem: Item {
+            IconGlyph {
+                visible: !pbtn.isTextBtn && pbtn.glyph.length > 0
+                anchors.centerIn: parent
+                width: pbtn.glyphSize
+                height: pbtn.glyphSize
+                name: pbtn.glyph
+                ink: pbtn.glyphColor
+            }
+            Text {
+                visible: pbtn.isTextBtn
+                anchors.fill: parent
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                text: pbtn.caption
+                color: pbtn.captionColor
+                font.pixelSize: pbtn.captionSize
+                font.bold: pbtn.captionBold
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
+            }
+        }
         background: Rectangle {
-            radius: height / 2
+            radius: pbtn.isTextBtn ? 6 : (height / 2)
             color: pbtn.primary
                 ? (pbtn.down ? Qt.darker(root.accentCol, 1.15) : root.accentCol)
                 : pbtn.danger
@@ -1492,12 +1562,12 @@ Design.EdgeSurface {
                             : pbtn.hovered
                                 ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09)
                                 : "transparent"
-            border.width: (pbtn.primary || pbtn.activeState || pbtn.danger || pbtn.hovered) ? 1 : 0
+            border.width: (pbtn.primary || pbtn.activeState || pbtn.danger || pbtn.hovered || pbtn.isTextBtn) ? 1 : 0
             border.color: pbtn.danger
                 ? "#ef7777"
                 : (pbtn.primary || pbtn.activeState || pbtn.hovered)
                     ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, pbtn.primary ? 1 : 0.55)
-                    : "transparent"
+                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
         }
         ToolTip {
             id: pbtnTip
@@ -2460,43 +2530,22 @@ Design.EdgeSurface {
                             PlayerBtn {
                                 visible: root.filteredLibraryTracks.length > 0
                                 btnSize: 25
-                                implicitWidth: 72
+                                activeState: true
+                                caption: "+ Tout (" + root.filteredLibraryTracks.length + ")"
                                 tip: "Ajouter toutes les pistes affichées (anti-doublon)"
                                 onClicked: root.addTracksToPlaylist(root.currentPlaylistId, root.filteredLibraryTracks.map(t => t.path))
-                                contentItem: Text {
-                                    anchors.centerIn: parent
-                                    text: "+ Tout (" + root.filteredLibraryTracks.length + ")"
-                                    color: root.theme.accent
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    textFormat: Text.PlainText
-                                }
                             }
                             PlayerBtn {
                                 btnSize: 25
-                                implicitWidth: 60
+                                caption: "Fichiers…"
+                                tip: "Parcourir des fichiers audio sur le disque"
                                 onClicked: root.openAddFilesPicker()
-                                contentItem: Text {
-                                    anchors.centerIn: parent
-                                    text: "Fichiers…"
-                                    color: root.theme.text
-                                    font.pixelSize: 10
-                                    textFormat: Text.PlainText
-                                }
                             }
                             PlayerBtn {
                                 btnSize: 25
-                                implicitWidth: 52
                                 primary: true
+                                caption: "Terminé"
                                 onClicked: root.addingTracksMode = false
-                                contentItem: Text {
-                                    anchors.centerIn: parent
-                                    text: "Terminé"
-                                    color: root.theme.black || "#070a10"
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    textFormat: Text.PlainText
-                                }
                             }
                         }
 
@@ -2609,22 +2658,13 @@ Design.EdgeSurface {
                             id: batchAddFilteredBtn
                             visible: root.searchQuery.length > 0 && root.filteredTracks.length > 0
                             btnSize: 27
-                            implicitWidth: batchAddTxt.implicitWidth + 14
                             activeState: true
+                            caption: "+ Tout (" + root.filteredTracks.length + ")"
                             tip: "Ajouter toutes les pistes filtrées dans une playlist"
                             onClicked: root.requestAddTracks(
                                 root.filteredTracks.map(t => t.path),
                                 root.filteredTracks.length + " piste" + (root.filteredTracks.length > 1 ? "s" : "") + " filtrée" + (root.filteredTracks.length > 1 ? "s" : "")
                             )
-                            contentItem: Text {
-                                id: batchAddTxt
-                                anchors.centerIn: parent
-                                text: "+ Tout (" + root.filteredTracks.length + ")"
-                                color: root.theme.accent
-                                font.pixelSize: 10
-                                font.bold: true
-                                textFormat: Text.PlainText
-                            }
                         }
                     }
 
@@ -3198,6 +3238,30 @@ Design.EdgeSurface {
                                                     textFormat: Text.PlainText
                                                 }
                                             }
+                                            // Quick hide-folder badge on hover in Folders view (never deletes local files)
+                                            Rectangle {
+                                                visible: !root.preview && root.viewMode === "folders" && gCardArea.containsMouse && !!(gCell.modelData.folderPath)
+                                                anchors.left: parent.left
+                                                anchors.top: parent.top
+                                                anchors.margins: 4
+                                                width: 24; height: 24; radius: 12
+                                                color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.90)
+                                                border.width: 1
+                                                border.color: hideFolderCardArea.containsMouse ? "#ef7777" : root.theme.border
+                                                IconGlyph {
+                                                    anchors.centerIn: parent
+                                                    width: 13; height: 13
+                                                    name: "eyeOff"
+                                                    ink: hideFolderCardArea.containsMouse ? "#ef7777" : root.theme.muted
+                                                }
+                                                MouseArea {
+                                                    id: hideFolderCardArea
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: root.excludeFolderAction(gCell.modelData.folderPath)
+                                                }
+                                            }
                                             // Quick-play circular badge on hover
                                             Rectangle {
                                                 visible: !root.preview && gCardArea.containsMouse
@@ -3327,27 +3391,29 @@ Design.EdgeSurface {
                                     PlayerBtn {
                                         btnSize: 26
                                         primary: true
+                                        glyph: "play"; glyphSize: 13
                                         tip: "Lire tout l'album / dossier"
                                         onClicked: if (root.activeGroup) root.playGroupTracks(root.activeGroup.tracks)
-                                        contentItem: Item {
-                                            IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "play"; ink: root.theme.black || "#070a10" }
-                                        }
                                     }
                                     PlayerBtn {
                                         btnSize: 26
+                                        glyph: "queue"; glyphSize: 13; glyphColor: root.theme.accent
                                         tip: "Ajouter tout à la file « À suivre »"
                                         onClicked: if (root.activeGroup) root.enqueueGroupTracks(root.activeGroup.tracks)
-                                        contentItem: Item {
-                                            IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "queue"; ink: root.theme.accent }
-                                        }
                                     }
                                     PlayerBtn {
                                         btnSize: 26
+                                        glyph: "addTracks"; glyphSize: 13; glyphColor: root.theme.text
                                         tip: "Ajouter tout à une playlist"
                                         onClicked: if (root.activeGroup) root.requestAddTracks(root.activeGroup.tracks.map(t => t.path), root.activeGroup.title)
-                                        contentItem: Item {
-                                            IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "addTracks"; ink: root.theme.text }
-                                        }
+                                    }
+                                    PlayerBtn {
+                                        id: hideGroupFolderBtn
+                                        visible: !root.preview && !!(root.activeGroup && root.activeGroup.folderPath)
+                                        btnSize: 26
+                                        glyph: "eyeOff"; glyphSize: 13
+                                        tip: "Masquer ce dossier de la bibliothèque (sans supprimer les fichiers)"
+                                        onClicked: if (root.activeGroup && root.activeGroup.folderPath) root.excludeFolderAction(root.activeGroup.folderPath)
                                     }
                                 }
                             }
@@ -3627,6 +3693,14 @@ Design.EdgeSurface {
                                             onTriggered: root.jumpToTrackGroup(root.contextTrack, "folders")
                                         }
                                         CtxActionRow {
+                                            visible: !!(root.contextTrack && root.contextTrack.path && MusicLogic.parentFolderPath(root.contextTrack.path))
+                                            iconName: "eyeOff"; label: "Masquer ce dossier (sans supprimer)"
+                                            onTriggered: {
+                                                const dir = MusicLogic.parentFolderPath(root.contextTrack.path)
+                                                root.excludeFolderAction(dir)
+                                            }
+                                        }
+                                        CtxActionRow {
                                             visible: root.currentPlaylistEditable && root.contextTrackIndex >= 0
                                             iconName: "trash"; label: "Retirer de cette playlist"; danger: true
                                             onTriggered: {
@@ -3673,26 +3747,16 @@ Design.EdgeSurface {
                                     PlayerBtn {
                                         visible: root.playQueue.length > 0
                                         btnSize: 24
-                                        implicitWidth: 46
                                         danger: true
+                                        caption: "Vider"
                                         tip: "Vider la file d'attente"
                                         onClicked: root.clearQueue()
-                                        contentItem: Text {
-                                            anchors.centerIn: parent
-                                            text: "Vider"
-                                            color: "#ef7777"
-                                            font.pixelSize: 10
-                                            font.bold: true
-                                            textFormat: Text.PlainText
-                                        }
                                     }
                                     PlayerBtn {
                                         btnSize: 24
+                                        glyph: "close"; glyphSize: 13
                                         tip: "Fermer la file"
                                         onClicked: root.queuePanelOpen = false
-                                        contentItem: Item {
-                                            IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
-                                        }
                                     }
                                 }
 
@@ -3894,18 +3958,13 @@ Design.EdgeSurface {
                                 PlayerBtn {
                                     Layout.fillWidth: true
                                     btnSize: 28
+                                    activeState: true
+                                    caption: "+ Créer une nouvelle playlist"
+                                    captionSize: 11
                                     onClicked: {
                                         root.targetPickerOpen = false
                                         playlistDrawerItem.opened = true
                                         root.creatingPlaylist = true
-                                    }
-                                    contentItem: Text {
-                                        anchors.centerIn: parent
-                                        text: "+ Créer une nouvelle playlist"
-                                        color: root.theme.accent
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        textFormat: Text.PlainText
                                     }
                                 }
                             }
@@ -4037,44 +4096,38 @@ Design.EdgeSurface {
                                 }
 
                                 PlayerBtn {
-                                    btnSize: 27
+                                    btnSize: 26
                                     activeState: root.creatingPlaylist
+                                    glyph: "plus"; glyphSize: 14
+                                    glyphColor: root.creatingPlaylist ? root.theme.accent : root.theme.text
                                     tip: "Nouvelle playlist (.m3u8)"
                                     onClicked: {
                                         root.creatingPlaylist = !root.creatingPlaylist
                                         root.confirmDeleteId = ""
                                         if (root.creatingPlaylist) newPlaylistInput.forceActiveFocus()
                                     }
-                                    contentItem: Item {
-                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "plus"; ink: root.creatingPlaylist ? root.theme.accent : root.theme.text }
-                                    }
                                 }
 
                                 PlayerBtn {
-                                    btnSize: 27
+                                    btnSize: 26
+                                    glyph: "import"; glyphSize: 14
                                     tip: "Importer une playlist (.m3u / .pls / .xspf)"
                                     onClicked: root.openImportPlaylistPicker()
-                                    contentItem: Item {
-                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "import"; ink: root.theme.muted }
-                                    }
                                 }
 
                                 PlayerBtn {
-                                    btnSize: 27
+                                    btnSize: 26
+                                    glyph: "refresh"; glyphSize: 14
                                     tip: "Actualiser la bibliothèque"
                                     onClicked: root.refreshLibrary()
-                                    contentItem: Item {
-                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "refresh"; ink: root.theme.muted }
-                                    }
                                 }
 
                                 PlayerBtn {
-                                    btnSize: 27
+                                    btnSize: 26
+                                    glyph: "up"; glyphSize: 14
+                                    glyphColor: root.theme.text
                                     tip: "Fermer le tiroir"
                                     onClicked: playlistDrawerItem.opened = false
-                                    contentItem: Item {
-                                        IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "up"; ink: root.theme.text }
-                                    }
                                 }
                             }
 
@@ -4115,7 +4168,11 @@ Design.EdgeSurface {
                                 PlayerBtn {
                                     id: createPlBtn
                                     btnSize: 28
+                                    implicitWidth: 46
                                     primary: true
+                                    caption: "OK"
+                                    captionSize: 11
+                                    tip: "Créer la playlist"
                                     onClicked: {
                                         const name = newPlaylistInput.text.trim()
                                         if (name.length > 0) {
@@ -4123,14 +4180,6 @@ Design.EdgeSurface {
                                             newPlaylistInput.text = ""
                                             root.creatingPlaylist = false
                                         }
-                                    }
-                                    contentItem: Text {
-                                        anchors.centerIn: parent
-                                        text: "OK"
-                                        color: root.theme.black || "#070a10"
-                                        font.pixelSize: 11
-                                        font.bold: true
-                                        textFormat: Text.PlainText
                                     }
                                 }
                             }
@@ -4226,19 +4275,15 @@ Design.EdgeSurface {
                                         PlayerBtn {
                                             btnSize: 25
                                             primary: true
+                                            glyph: "check"; glyphSize: 13
                                             tip: "Valider le renommage"
                                             onClicked: root.commitRenamePlaylist(plItem.modelData.id, renamePlInput.text)
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "check"; ink: root.theme.black || "#070a10" }
-                                            }
                                         }
                                         PlayerBtn {
                                             btnSize: 25
+                                            glyph: "close"; glyphSize: 13
                                             tip: "Annuler"
                                             onClicked: root.renamingPlaylistId = ""
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
-                                            }
                                         }
                                     }
 
@@ -4262,27 +4307,19 @@ Design.EdgeSurface {
                                             delegate: PlayerBtn {
                                                 required property string modelData
                                                 btnSize: 24
-                                                implicitWidth: 42
+                                                implicitWidth: 44
                                                 activeState: true
+                                                caption: "." + modelData
+                                                captionSize: 10
                                                 tip: "Exporter au format ." + modelData
                                                 onClicked: root.openExportPlaylistPicker(plItem.modelData.id, plItem.modelData.name, modelData)
-                                                contentItem: Text {
-                                                    anchors.centerIn: parent
-                                                    text: "." + modelData
-                                                    color: root.theme.accent
-                                                    font.pixelSize: 10
-                                                    font.bold: true
-                                                    textFormat: Text.PlainText
-                                                }
                                             }
                                         }
                                         PlayerBtn {
                                             btnSize: 24
+                                            glyph: "close"; glyphSize: 13
                                             tip: "Annuler"
                                             onClicked: root.exportingPlaylistId = ""
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
-                                            }
                                         }
                                     }
 
@@ -4327,25 +4364,21 @@ Design.EdgeSurface {
                                         PlayerBtn {
                                             visible: plItem.isManaged && !plItem.confirmingDelete
                                             btnSize: 24
+                                            glyph: "addTracks"; glyphSize: 13; glyphColor: root.theme.accent
                                             tip: "Ajouter des pistes à cette playlist"
                                             onClicked: root.openBuiltInTrackPickerFor(plItem.modelData.id)
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "addTracks"; ink: root.theme.accent }
-                                            }
                                         }
 
                                         // Rename inline (managed playlists other than Favoris)
                                         PlayerBtn {
                                             visible: plItem.isManaged && !plItem.isFavorites && !plItem.confirmingDelete
                                             btnSize: 24
+                                            glyph: "edit"; glyphSize: 13
                                             tip: "Renommer la playlist"
                                             onClicked: {
                                                 root.confirmDeleteId = ""
                                                 root.exportingPlaylistId = ""
                                                 root.renamingPlaylistId = plItem.modelData.id
-                                            }
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "edit"; ink: root.theme.muted }
                                             }
                                         }
 
@@ -4353,25 +4386,21 @@ Design.EdgeSurface {
                                         PlayerBtn {
                                             visible: !plItem.confirmingDelete
                                             btnSize: 24
+                                            glyph: "copy"; glyphSize: 13
                                             tip: "Dupliquer en playlist .m3u8"
                                             onClicked: root.duplicatePlaylistAction(plItem.modelData.id)
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "copy"; ink: root.theme.muted }
-                                            }
                                         }
 
                                         // Export playlist (.m3u8 / .pls / .xspf)
                                         PlayerBtn {
                                             visible: !plItem.confirmingDelete
                                             btnSize: 24
+                                            glyph: "export"; glyphSize: 13
                                             tip: "Exporter (.m3u8, .pls, .xspf)"
                                             onClicked: {
                                                 root.confirmDeleteId = ""
                                                 root.renamingPlaylistId = ""
                                                 root.exportingPlaylistId = plItem.modelData.id
-                                            }
-                                            contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "export"; ink: root.theme.muted }
                                             }
                                         }
 
@@ -4379,8 +4408,12 @@ Design.EdgeSurface {
                                         PlayerBtn {
                                             visible: plItem.isManaged
                                             btnSize: 24
-                                            implicitWidth: plItem.confirmingDelete ? 56 : 24
+                                            implicitWidth: plItem.confirmingDelete ? 60 : 24
                                             danger: plItem.confirmingDelete
+                                            glyph: plItem.confirmingDelete ? "" : "trash"
+                                            glyphSize: 13
+                                            caption: plItem.confirmingDelete ? "Suppr. ?" : ""
+                                            captionSize: 10
                                             tip: plItem.confirmingDelete ? "Cliquer pour supprimer la playlist" : "Supprimer la playlist"
                                             onClicked: {
                                                 if (plItem.confirmingDelete) {
@@ -4389,23 +4422,6 @@ Design.EdgeSurface {
                                                     root.renamingPlaylistId = ""
                                                     root.exportingPlaylistId = ""
                                                     root.confirmDeleteId = plItem.modelData.id
-                                                }
-                                            }
-                                            contentItem: Item {
-                                                IconGlyph {
-                                                    visible: !plItem.confirmingDelete
-                                                    anchors.centerIn: parent; width: 14; height: 14
-                                                    name: "trash"
-                                                    ink: root.theme.muted
-                                                }
-                                                Text {
-                                                    visible: plItem.confirmingDelete
-                                                    anchors.centerIn: parent
-                                                    text: "Suppr. ?"
-                                                    color: "#ef7777"
-                                                    font.pixelSize: 10
-                                                    font.bold: true
-                                                    textFormat: Text.PlainText
                                                 }
                                             }
                                         }

@@ -574,6 +574,55 @@ class TestMusicLibrary(unittest.TestCase):
         # Smart playlists reject drag-and-drop move_track cleanly
         self.assertFalse(ml.move_track(ml.SMART_RECENT_ID, 0, 1, pl_dir=self.pl_dir)['ok'])
 
+    def test_multi_source_folders_exclusions_and_no_default_dir(self):
+        dir_a = self.root / 'src_a'
+        dir_b = self.root / 'src_b'
+        hidden_sub = dir_a / 'sfx_skip'
+        dir_a.mkdir()
+        dir_b.mkdir()
+        hidden_sub.mkdir()
+        t_a = dir_a / 'keep_a.wav'
+        t_skip = hidden_sub / 'ignored.wav'
+        t_b = dir_b / 'keep_b.flac'
+        _write_test_wav(t_a, duration_sec=0.4)
+        _write_test_wav(t_skip, duration_sec=0.4)
+        _write_minimal_flac(t_b, title='Extra Folder Track')
+
+        # Multi-folder scan merges dir_a + dir_b while excluding hidden_sub (never deletes files on disk)
+        listed = ml.list_playlists(
+            str(dir_a),
+            pl_dir=self.pl_dir,
+            cache_root=self.cache_dir,
+            extra_folders=[str(dir_b), str(dir_a)],
+            excluded_folders=[str(hidden_sub)],
+            use_default_dir=False,
+        )
+        self.assertTrue(listed['ok'])
+        self.assertEqual(listed['folders'], [str(dir_a), str(dir_b)])
+        folder_item = [p for p in listed['playlists'] if p['id'] == '__folder__'][0]
+        self.assertEqual(folder_item['count'], 2)
+        self.assertIn('2 dossiers', folder_item['name'])
+
+        loaded = ml.load_playlist(
+            '__folder__',
+            folder_path=str(dir_a),
+            pl_dir=self.pl_dir,
+            cache_root=self.cache_dir,
+            extra_folders=[str(dir_b)],
+            excluded_folders=[str(hidden_sub)],
+            use_default_dir=False,
+        )
+        self.assertEqual(set(t['path'] for t in loaded['tracks']), {str(t_a), str(t_b)})
+        # Excluded local file remains intact on disk
+        self.assertTrue(t_skip.is_file())
+
+        # Explicitly disabling all folders + default music dir yields 0 folder tracks cleanly
+        empty_list = ml.list_playlists('', pl_dir=self.pl_dir, cache_root=self.cache_dir, use_default_dir=False)
+        self.assertTrue(empty_list['ok'])
+        self.assertEqual(empty_list['folders'], [])
+        empty_folder = [p for p in empty_list['playlists'] if p['id'] == '__folder__'][0]
+        self.assertEqual(empty_folder['count'], 0)
+
 
 if __name__ == '__main__':
     unittest.main()

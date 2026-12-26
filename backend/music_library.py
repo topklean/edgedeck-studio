@@ -761,15 +761,89 @@ def format_xspf(tracks, title=''):
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding='unicode') + '\n'
 
 
-def scan_audio_folder(folder_path, max_tracks=MAX_TRACKS):
+def _normalize_dir_set(paths):
+    out = set()
+    if not paths:
+        return out
+    for raw in paths:
+        if not isinstance(raw, str):
+            continue
+        p = clean_path(raw)
+        if not p:
+            continue
+        out.add(os.path.normpath(os.path.abspath(p)))
+        try:
+            out.add(os.path.normpath(os.path.realpath(p)))
+        except OSError:
+            pass
+    return out
+
+
+def _is_excluded_dir(dir_path, excluded_set):
+    if not excluded_set or not dir_path:
+        return False
+    ap = os.path.normpath(os.path.abspath(dir_path))
+    if ap in excluded_set:
+        return True
+    try:
+        rp = os.path.normpath(os.path.realpath(dir_path))
+        if rp in excluded_set:
+            return True
+    except OSError:
+        pass
+    return False
+
+
+def _resolve_source_folders(folder_path='', extra_folders=None, use_default_dir=True):
+    primary = clean_path(folder_path) if folder_path else ''
+    single_playlist = ''
+    folders = []
+    seen = set()
+
+    def _add_dir(raw):
+        p = clean_path(raw) if isinstance(raw, str) else ''
+        if not p or not os.path.isdir(p):
+            return
+        ap = os.path.normpath(os.path.abspath(p))
+        if ap not in seen:
+            seen.add(ap)
+            folders.append(ap)
+
+    if primary:
+        if os.path.isfile(primary) and is_playlist_file(primary):
+            single_playlist = os.path.abspath(primary)
+            _add_dir(os.path.dirname(single_playlist))
+        else:
+            _add_dir(primary)
+
+    if isinstance(extra_folders, (list, tuple)):
+        for ef in extra_folders:
+            _add_dir(ef)
+
+    if not folders and not primary and use_default_dir:
+        _add_dir(default_music_dir())
+
+    return single_playlist, folders
+
+
+def scan_audio_folder(folder_path, max_tracks=MAX_TRACKS, excluded_dirs=None):
     folder = clean_path(folder_path)
     if not folder or not os.path.isdir(folder):
+        return []
+    excl = _normalize_dir_set(excluded_dirs)
+    if _is_excluded_dir(folder, excl):
         return []
     found = []
     base_depth = folder.rstrip(os.sep).count(os.sep)
     for root_dir, dirnames, filenames in os.walk(folder):
+        if _is_excluded_dir(root_dir, excl):
+            dirnames[:] = []
+            continue
         depth = root_dir.rstrip(os.sep).count(os.sep) - base_depth
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if not d.startswith('.') and not _is_excluded_dir(os.path.join(root_dir, d), excl)
+        )
         if depth >= MAX_SCAN_DEPTH:
             dirnames[:] = []
         for fname in sorted(filenames, key=lambda s: s.lower()):
@@ -788,15 +862,41 @@ def scan_audio_folder(folder_path, max_tracks=MAX_TRACKS):
     return found
 
 
-def scan_folder_playlists(folder_path):
+def scan_audio_folders(folders, max_tracks=MAX_TRACKS, excluded_dirs=None):
+    found = []
+    seen = set()
+    for folder in (folders or []):
+        if len(found) >= max_tracks:
+            break
+        for full in scan_audio_folder(folder, max_tracks=max_tracks - len(found), excluded_dirs=excluded_dirs):
+            ap = os.path.abspath(full)
+            if ap in seen:
+                continue
+            seen.add(ap)
+            found.append(ap)
+            if len(found) >= max_tracks:
+                break
+    return found
+
+
+def scan_folder_playlists(folder_path, excluded_dirs=None):
     folder = clean_path(folder_path)
     if not folder or not os.path.isdir(folder):
+        return []
+    excl = _normalize_dir_set(excluded_dirs)
+    if _is_excluded_dir(folder, excl):
         return []
     found = []
     base_depth = folder.rstrip(os.sep).count(os.sep)
     for root_dir, dirnames, filenames in os.walk(folder):
+        if _is_excluded_dir(root_dir, excl):
+            dirnames[:] = []
+            continue
         depth = root_dir.rstrip(os.sep).count(os.sep) - base_depth
-        dirnames[:] = sorted(d for d in dirnames if not d.startswith('.'))
+        dirnames[:] = sorted(
+            d for d in dirnames
+            if not d.startswith('.') and not _is_excluded_dir(os.path.join(root_dir, d), excl)
+        )
         if depth >= 3:
             dirnames[:] = []
         for fname in sorted(filenames, key=lambda s: s.lower()):
@@ -867,36 +967,45 @@ def _estimate_entries_duration(entries, meta_cache):
     return round(total, 1)
 
 
-def list_playlists(folder_path='', pl_dir=None, cache_root=None):
+def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
     pdir = playlists_dir(pl_dir)
-    target_path = clean_path(folder_path) if folder_path else default_music_dir()
-    is_single_playlist = bool(target_path and os.path.isfile(target_path) and is_playlist_file(target_path))
-    folder = os.path.dirname(target_path) if is_single_playlist else target_path
+    single_playlist, source_folders = _resolve_source_folders(
+        folder_path, extra_folders=extra_folders, use_default_dir=use_default_dir
+    )
+    folder = source_folders[0] if source_folders else ''
 
     meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
     favs = favorites_paths(pl_dir=pl_dir)
 
     items = []
-    if is_single_playlist:
-        entries = parse_playlist_file(target_path)
+    if single_playlist:
+        entries = parse_playlist_file(single_playlist)
         items.append({
-            'id': 'file:' + os.path.abspath(target_path),
-            'name': Path(target_path).stem,
+            'id': 'file:' + single_playlist,
+            'name': Path(single_playlist).stem,
             'kind': 'file',
-            'path': os.path.abspath(target_path),
-            'format': Path(target_path).suffix.lstrip('.').upper(),
+            'path': single_playlist,
+            'format': Path(single_playlist).suffix.lstrip('.').upper(),
             'editable': False,
             'isFavorites': False,
+            'isSmart': False,
             'count': len(entries),
             'totalDuration': _estimate_entries_duration(entries, meta_cache),
         })
 
-    folder_files = scan_audio_folder(folder) if folder and os.path.isdir(folder) else []
+    folder_files = scan_audio_folders(source_folders, excluded_dirs=excluded_folders)
+    if len(source_folders) > 1:
+        folder_label = f'Bibliothèque ({len(source_folders)} dossiers)'
+    elif len(source_folders) == 1:
+        folder_label = Path(source_folders[0]).name or 'Dossier musical'
+    else:
+        folder_label = 'Bibliothèque (aucun dossier)'
     items.append({
         'id': '__folder__',
-        'name': 'Dossier musical' if not folder else Path(folder).name or 'Dossier musical',
+        'name': folder_label,
         'kind': 'folder',
         'path': folder,
+        'folders': source_folders,
         'format': 'DIR',
         'editable': False,
         'isFavorites': False,
@@ -974,10 +1083,10 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
         },
     ])
 
-    # Standard playlists discovered in the configured music folder
+    # Standard playlists discovered in the configured music folders
     seen_paths = {it['path'] for it in items if it.get('path')}
-    if folder and os.path.isdir(folder):
-        for pl_file in scan_folder_playlists(folder):
+    for src_dir in source_folders:
+        for pl_file in scan_folder_playlists(src_dir, excluded_dirs=excluded_folders):
             abs_pl = os.path.abspath(pl_file)
             if abs_pl in seen_paths:
                 continue
@@ -1001,7 +1110,8 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
     return {
         'ok': True,
         'folder': folder,
-        'folderExists': bool(folder and os.path.isdir(folder)),
+        'folders': source_folders,
+        'folderExists': bool(source_folders),
         'defaultDir': default_music_dir(),
         'playlistsDir': str(pdir),
         'ffmpeg': bool(shutil.which('ffmpeg')),
@@ -1011,10 +1121,12 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None):
     }
 
 
-def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
+def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
     pdir = playlists_dir(pl_dir)
-    target_path = clean_path(folder_path) if folder_path else default_music_dir()
-    folder = os.path.dirname(target_path) if (target_path and os.path.isfile(target_path)) else target_path
+    _single_pl, source_folders = _resolve_source_folders(
+        folder_path, extra_folders=extra_folders, use_default_dir=use_default_dir
+    )
+    folder = source_folders[0] if source_folders else ''
 
     cover_cache = {}
     meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
@@ -1058,7 +1170,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
         }
 
     if playlist_id == SMART_LOSSLESS_ID:
-        folder_files = scan_audio_folder(folder) if folder and os.path.isdir(folder) else []
+        folder_files = scan_audio_folders(source_folders, excluded_dirs=excluded_folders)
         paths = _smart_lossless_paths(folder_files, meta_cache=meta_cache)
         tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in paths]
         meta_cache.save()
@@ -1076,15 +1188,21 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
         }
 
     if not playlist_id or playlist_id == '__folder__':
-        files = scan_audio_folder(folder)
-        order_key = _playlist_order_key('__folder__', folder)
+        files = scan_audio_folders(source_folders, excluded_dirs=excluded_folders)
+        order_key = _playlist_order_key('__folder__', '|'.join(source_folders) if len(source_folders) > 1 else folder)
         files = _apply_saved_order(files, order_key, lambda p: os.path.abspath(p), pl_dir=pl_dir)
         tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in files]
         meta_cache.save()
+        if len(source_folders) > 1:
+            folder_name = f'Bibliothèque ({len(source_folders)} dossiers)'
+        elif len(source_folders) == 1:
+            folder_name = Path(source_folders[0]).name or 'Dossier musical'
+        else:
+            folder_name = 'Bibliothèque (aucun dossier)'
         return {
             'ok': True,
             'playlistId': '__folder__',
-            'name': Path(folder).name if folder else 'Dossier musical',
+            'name': folder_name,
             'editable': False,
             'tracks': tracks,
             'count': len(tracks),
@@ -1186,8 +1304,11 @@ def rename_playlist(playlist_id, new_name, pl_dir=None):
     }
 
 
-def duplicate_playlist(playlist_id, new_name='', folder_path='', pl_dir=None, cache_root=None):
-    loaded = load_playlist(playlist_id, folder_path=folder_path, pl_dir=pl_dir, cache_root=cache_root)
+def duplicate_playlist(playlist_id, new_name='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
+    loaded = load_playlist(
+        playlist_id, folder_path=folder_path, pl_dir=pl_dir, cache_root=cache_root,
+        extra_folders=extra_folders, excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
     if not loaded.get('ok'):
         return loaded
     desired = (new_name or '').strip() or f"{loaded.get('name') or 'Playlist'} (copie)"
@@ -1346,7 +1467,7 @@ def remove_track(playlist_id, index, pl_dir=None):
     return {'ok': True, 'playlistId': playlist_id, 'count': len(tracks)}
 
 
-def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None):
+def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
     if not isinstance(from_index, int) or not isinstance(to_index, int):
         return {'ok': False, 'error': 'invalid-index'}
     if isinstance(playlist_id, str) and playlist_id.startswith('smart:'):
@@ -1368,7 +1489,10 @@ def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None):
         return {'ok': True, 'playlistId': playlist_id, 'count': len(entries)}
 
     # Folder or external playlist: persist custom order in playlist-orders.json without mutating external files.
-    loaded = load_playlist(playlist_id, folder_path=folder_path, pl_dir=pl_dir)
+    loaded = load_playlist(
+        playlist_id, folder_path=folder_path, pl_dir=pl_dir,
+        extra_folders=extra_folders, excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
     if not loaded.get('ok'):
         return loaded
     tracks = list(loaded.get('tracks') or [])
@@ -1377,19 +1501,21 @@ def move_track(playlist_id, from_index, to_index, folder_path='', pl_dir=None):
     if from_index != to_index:
         moved = tracks.pop(from_index)
         tracks.insert(to_index, moved)
-    resolved_folder = clean_path(folder_path) if folder_path else default_music_dir()
-    if resolved_folder and os.path.isfile(resolved_folder):
-        resolved_folder = os.path.dirname(resolved_folder)
-    key = _playlist_order_key(loaded.get('playlistId') or playlist_id, resolved_folder)
+    _sp, source_folders = _resolve_source_folders(folder_path, extra_folders=extra_folders, use_default_dir=use_default_dir)
+    order_folder = '|'.join(source_folders) if len(source_folders) > 1 else (source_folders[0] if source_folders else '')
+    key = _playlist_order_key(loaded.get('playlistId') or playlist_id, order_folder)
     _save_playlist_order(key, [t['path'] for t in tracks if t.get('path')], pl_dir=pl_dir)
     return {'ok': True, 'playlistId': loaded.get('playlistId') or playlist_id, 'count': len(tracks)}
 
 
-def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None):
+def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None, extra_folders=None, excluded_folders=None, use_default_dir=True):
     dst = clean_path(dest_path)
     if not dst or not os.path.isabs(dst):
         return {'ok': False, 'error': 'invalid-destination'}
-    loaded = load_playlist(playlist_id, folder_path=folder_path, pl_dir=pl_dir)
+    loaded = load_playlist(
+        playlist_id, folder_path=folder_path, pl_dir=pl_dir,
+        extra_folders=extra_folders, excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
     if not loaded.get('ok'):
         return loaded
     ext = os.path.splitext(dst)[1].lower()
@@ -1881,24 +2007,54 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
 
 
+def _extract_sources_option(args):
+    sources = {'extra': [], 'excluded': [], 'useDefaultDir': True}
+    cleaned = []
+    i = 0
+    while i < len(args):
+        if args[i] == '--sources' and i + 1 < len(args):
+            try:
+                raw = json.loads(args[i + 1] or '{}')
+                if isinstance(raw, dict):
+                    if isinstance(raw.get('extra'), list):
+                        sources['extra'] = [p for p in raw['extra'] if isinstance(p, str)]
+                    if isinstance(raw.get('excluded'), list):
+                        sources['excluded'] = [p for p in raw['excluded'] if isinstance(p, str)]
+                    if isinstance(raw.get('useDefaultDir'), bool):
+                        sources['useDefaultDir'] = raw['useDefaultDir']
+            except json.JSONDecodeError:
+                pass
+            i += 2
+            continue
+        cleaned.append(args[i])
+        i += 1
+    return cleaned, sources
+
+
 def main(argv=None):
-    args = list(sys.argv[1:] if argv is None else argv)
+    raw_args = list(sys.argv[1:] if argv is None else argv)
+    args, src_opts = _extract_sources_option(raw_args)
     if not args:
         print(json.dumps({'ok': False, 'error': 'missing-command'}))
         return 1
     cmd = args[0]
     rest = args[1:]
+    src_kw = {
+        'extra_folders': src_opts['extra'],
+        'excluded_folders': src_opts['excluded'],
+        'use_default_dir': src_opts['useDefaultDir'],
+    }
 
     if cmd == 'list':
         folder = rest[0] if rest else ''
-        res = list_playlists(folder)
+        res = list_playlists(folder, **src_kw)
     elif cmd == 'load':
         if not rest:
             res = {'ok': False, 'error': 'missing-playlist-id'}
         else:
             pl_id = rest[0]
             folder = rest[1] if len(rest) > 1 else ''
-            res = load_playlist(pl_id, folder)
+            res = load_playlist(pl_id, folder, **src_kw)
     elif cmd == 'create':
         name = rest[0] if rest else ''
         res = create_playlist(name)
@@ -1913,7 +2069,7 @@ def main(argv=None):
         else:
             new_name = rest[1] if len(rest) > 1 else ''
             folder = rest[2] if len(rest) > 2 else ''
-            res = duplicate_playlist(rest[0], new_name=new_name, folder_path=folder)
+            res = duplicate_playlist(rest[0], new_name=new_name, folder_path=folder, **src_kw)
     elif cmd == 'toggle-favorite':
         if not rest:
             res = {'ok': False, 'error': 'missing-path'}
@@ -1981,12 +2137,12 @@ def main(argv=None):
                 res = {'ok': False, 'error': 'invalid-index'}
             else:
                 folder = rest[3] if len(rest) > 3 else ''
-                res = move_track(rest[0], fi, ti, folder_path=folder)
+                res = move_track(rest[0], fi, ti, folder_path=folder, **src_kw)
     elif cmd == 'export':
         if len(rest) < 2:
             res = {'ok': False, 'error': 'missing-args'}
         else:
-            res = export_playlist(rest[0], rest[1], rest[2] if len(rest) > 2 else '')
+            res = export_playlist(rest[0], rest[1], rest[2] if len(rest) > 2 else '', **src_kw)
     elif cmd == 'waveform':
         if not rest:
             res = {'ok': False, 'error': 'missing-path'}

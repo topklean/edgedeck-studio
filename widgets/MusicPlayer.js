@@ -128,10 +128,62 @@ function normalizePlaylistId(v) {
     return v;
 }
 
+function normalizeFolderList(v, maxItems) {
+    const cap = Number.isInteger(maxItems) && maxItems > 0 ? maxItems : 64;
+    let arr = v;
+    if (typeof arr === "string") {
+        try { arr = JSON.parse(arr); } catch (e) { return undefined; }
+    }
+    if (!Array.isArray(arr)) return undefined;
+    const seen = {};
+    const out = [];
+    for (let i = 0; i < arr.length; i++) {
+        const raw = arr[i];
+        if (typeof raw !== "string") continue;
+        const cleaned = raw.trim().replace(/\/+$/, "") || (raw.trim().startsWith("/") ? "/" : "");
+        if (!cleaned || cleaned.length > 2000 || /[\u0000-\u001f\u007f]/.test(cleaned)) continue;
+        if (seen[cleaned]) continue;
+        seen[cleaned] = true;
+        out.push(cleaned);
+        if (out.length >= cap) break;
+    }
+    return out;
+}
+
+function normalizeFolderListJson(v, maxItems) {
+    if (typeof v !== "string" || v.length > 32768) return undefined;
+    const arr = normalizeFolderList(v, maxItems);
+    if (arr === undefined) return undefined;
+    return JSON.stringify(arr);
+}
+
+function addFolderUnique(list, folderPath, maxItems) {
+    const base = normalizeFolderList(list || [], maxItems) || [];
+    const added = normalizeFolderList([folderPath], 1) || [];
+    if (added.length === 0) return base;
+    if (base.indexOf(added[0]) >= 0) return base;
+    return base.concat(added).slice(0, maxItems || 64);
+}
+
+function removeFolderEntry(list, folderPath) {
+    const base = normalizeFolderList(list || [], 256) || [];
+    const target = (normalizeFolderList([folderPath], 1) || [""])[0];
+    if (!target) return base;
+    return base.filter(p => p !== target);
+}
+
+function buildSourcesJson(extraFolders, excludedFolders, useDefaultMusicDir) {
+    return JSON.stringify({
+        extra: normalizeFolderList(extraFolders || [], 32) || [],
+        excluded: normalizeFolderList(excludedFolders || [], 128) || [],
+        useDefaultDir: useDefaultMusicDir !== false
+    });
+}
+
 function preferences(value) {
     let p = {};
     try {
-        if (typeof value === "string" && value.length <= 8192) p = JSON.parse(value) || {};
+        if (typeof value === "string" && value.length <= 65536) p = JSON.parse(value) || {};
     } catch (e) {}
     return JSON.stringify({
         continueOffPage: typeof p.continueOffPage === "boolean" ? p.continueOffPage : true,
@@ -146,7 +198,12 @@ function preferences(value) {
         activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : "",
         sortMode: normalizeSortMode(p.sortMode) || "custom",
         viewMode: normalizeViewMode(p.viewMode) || "tracks",
-        resumeSession: typeof p.resumeSession === "boolean" ? p.resumeSession : true
+        resumeSession: typeof p.resumeSession === "boolean" ? p.resumeSession : true,
+        extraFoldersJson: normalizeFolderListJson(p.extraFoldersJson, 32) || JSON.stringify(normalizeFolderList(p.extraFolders, 32) || []),
+        excludedFoldersJson: normalizeFolderListJson(p.excludedFoldersJson, 128) || JSON.stringify(normalizeFolderList(p.excludedFolders, 128) || []),
+        extraFolders: normalizeFolderList(p.extraFoldersJson !== undefined ? p.extraFoldersJson : p.extraFolders, 32) || [],
+        excludedFolders: normalizeFolderList(p.excludedFoldersJson !== undefined ? p.excludedFoldersJson : p.excludedFolders, 128) || [],
+        useDefaultMusicDir: typeof p.useDefaultMusicDir === "boolean" ? p.useDefaultMusicDir : true
     });
 }
 
@@ -166,7 +223,10 @@ var contract = {
         activePlaylist: v => normalizePlaylistId(v),
         sortMode: v => normalizeSortMode(v),
         viewMode: v => normalizeViewMode(v),
-        resumeSession: v => typeof v === "boolean" ? v : undefined
+        resumeSession: v => typeof v === "boolean" ? v : undefined,
+        extraFoldersJson: v => normalizeFolderListJson(v, 32),
+        excludedFoldersJson: v => normalizeFolderListJson(v, 128),
+        useDefaultMusicDir: v => typeof v === "boolean" ? v : undefined
     }
 };
 
@@ -178,6 +238,8 @@ function effective(store, wid) {
             if (value !== undefined) p[key] = value;
         }
     }
+    p.extraFolders = normalizeFolderList(p.extraFoldersJson, 32) || [];
+    p.excludedFolders = normalizeFolderList(p.excludedFoldersJson, 128) || [];
     return JSON.stringify(p);
 }
 

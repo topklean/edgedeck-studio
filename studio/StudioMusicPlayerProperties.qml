@@ -19,6 +19,18 @@ ColumnLayout {
             : JSON.parse(MusicLogic.preferences("{}"))
     }
     readonly property string backendScript: Quickshell.shellDir + "/backend/music_library.py"
+    readonly property string primaryPath: selected ? (selected.path || "") : ""
+    readonly property var configuredSources: {
+        const list = []
+        if (primaryPath.length > 0) list.push({ path: primaryPath, isPrimary: true })
+        const extras = Array.isArray(prefs.extraFolders) ? prefs.extraFolders : []
+        for (let i = 0; i < extras.length; i++) {
+            if (extras[i] && extras[i] !== primaryPath)
+                list.push({ path: extras[i], isPrimary: false })
+        }
+        return list
+    }
+    readonly property string sourcesJson: MusicLogic.buildSourcesJson(prefs.extraFolders, prefs.excludedFolders, prefs.useDefaultMusicDir)
     property string pickerMessage: ""
     property var managedPlaylists: []
     property bool busy: false
@@ -32,6 +44,90 @@ ColumnLayout {
         win.store.setPluginSetting(selected.wid, MusicLogic.contract, key, value)
     }
 
+    function addSourceFolder(rawPath) {
+        if (!editable) return
+        const cleaned = (rawPath || "").trim().replace(/\/+$/, "") || ((rawPath || "").trim().startsWith("/") ? "/" : "")
+        if (!cleaned) return
+        if (!primaryPath) {
+            win.store.setOption(selected.wid, "path", cleaned)
+        } else if (cleaned !== primaryPath) {
+            const next = MusicLogic.addFolderUnique(prefs.extraFolders, cleaned, 32)
+            setSetting("extraFoldersJson", JSON.stringify(next))
+        }
+        // If this folder was previously excluded, un-exclude it automatically
+        if (Array.isArray(prefs.excludedFolders) && prefs.excludedFolders.indexOf(cleaned) >= 0) {
+            setSetting("excludedFoldersJson", JSON.stringify(MusicLogic.removeFolderEntry(prefs.excludedFolders, cleaned)))
+        }
+        pickerMessage = "Dossier ajouté : " + cleaned
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
+    function removeSourceFolder(entry) {
+        if (!editable || !entry) return
+        if (entry.isPrimary) {
+            const extras = Array.isArray(prefs.extraFolders) ? prefs.extraFolders.slice() : []
+            if (extras.length > 0) {
+                // Promote first extra folder to primary so schema-1 path stays populated
+                const promoted = extras.shift()
+                win.store.setOption(selected.wid, "path", promoted)
+                setSetting("extraFoldersJson", JSON.stringify(extras))
+            } else {
+                win.store.setOption(selected.wid, "path", "")
+                setSetting("useDefaultMusicDir", false)
+            }
+        } else {
+            const next = MusicLogic.removeFolderEntry(prefs.extraFolders, entry.path)
+            setSetting("extraFoldersJson", JSON.stringify(next))
+        }
+        pickerMessage = "Dossier retiré de la bibliothèque (fichiers locaux conservés)."
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
+    function removeDefaultMusicDir() {
+        if (!editable) return
+        win.store.setOption(selected.wid, "path", "")
+        setSetting("useDefaultMusicDir", false)
+        pickerMessage = "Dossier ~/Music retiré de la bibliothèque (fichiers locaux conservés)."
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
+    function restoreDefaultMusicDir() {
+        if (!editable) return
+        setSetting("useDefaultMusicDir", true)
+        pickerMessage = "Dossier ~/Music réactivé."
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
+    function addExcludedFolder(dirPath) {
+        if (!editable || !dirPath) return
+        const next = MusicLogic.addFolderUnique(prefs.excludedFolders, dirPath, 128)
+        setSetting("excludedFoldersJson", JSON.stringify(next))
+        pickerMessage = "Sous-dossier masqué (fichiers locaux conservés)."
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
+    function restoreExcludedFolder(dirPath) {
+        if (!editable || !dirPath) return
+        const next = MusicLogic.removeFolderEntry(prefs.excludedFolders, dirPath)
+        setSetting("excludedFoldersJson", JSON.stringify(next))
+        pickerMessage = "Dossier réaffiché."
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
+    function clearExcludedFolders() {
+        if (!editable) return
+        setSetting("excludedFoldersJson", "[]")
+        pickerMessage = "Tous les dossiers masqués ont été réaffichés."
+        refreshPlaylists()
+        notifyDeckLibraryChanged()
+    }
+
     function notifyDeckLibraryChanged() {
         if (!win || !win.store || typeof win.store.notifyMusicLibraryChanged !== "function") return
         _ignoreNextSync++
@@ -42,7 +138,7 @@ ColumnLayout {
         if (!visible || !editable) return
         if (plListProc.running) { plListProc.pendingRefresh = true; return }
         const folder = selected ? (selected.path || "") : ""
-        plListProc.command = ["python3", backendScript, "list", folder]
+        plListProc.command = ["python3", backendScript, "list", folder, "--sources", sourcesJson]
         plListProc.running = true
     }
 
@@ -129,9 +225,13 @@ ColumnLayout {
         function applyResult(data) {
             if (actionProc.mode === "pick-folder") {
                 if (data.ok && data.path && panel.editable) {
-                    panel.win.store.setOption(panel.selected.wid, "path", data.path)
-                    panel.pickerMessage = "Dossier sélectionné : " + data.path
-                    panel.refreshPlaylists()
+                    panel.addSourceFolder(data.path)
+                } else if (data.message) {
+                    panel.pickerMessage = data.message
+                }
+            } else if (actionProc.mode === "pick-exclude-folder") {
+                if (data.ok && data.path && panel.editable) {
+                    panel.addExcludedFolder(data.path)
                 } else if (data.message) {
                     panel.pickerMessage = data.message
                 }
@@ -210,13 +310,121 @@ ColumnLayout {
         expanded: true
         Layout.fillWidth: true
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Dossier musical ou fichier playlist (.m3u / .pls / .xspf)" }
-        StudioPropertyInput {
-            win: panel.win
+        StudioFieldLabel { theme: panel.editorColors; text: "Dossiers sources (fichiers locaux jamais supprimés)" }
+
+        // Active configured source folders with 1-click remove
+        ColumnLayout {
+            id: sourceFoldersList
             Layout.fillWidth: true
-            roleName: "path"
-            maximumLength: 2000
-            placeholderText: "/home/…/Music (vide = dossier Musique par défaut)"
+            spacing: 4
+
+            Repeater {
+                model: panel.configuredSources
+                delegate: RowLayout {
+                    required property var modelData
+                    Layout.fillWidth: true
+                    spacing: 6
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Text {
+                            Layout.fillWidth: true
+                            text: MusicLogic.folderBaseName(modelData.path)
+                            color: panel.editorColors.text
+                            font.pixelSize: 12
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.path
+                            color: panel.editorColors.muted
+                            font.pixelSize: 10
+                            elide: Text.ElideMiddle
+                            textFormat: Text.PlainText
+                        }
+                    }
+                    StudioButton {
+                        text: "Enlever"
+                        enabled: panel.editable && !panel.busy
+                        onClicked: panel.removeSourceFolder(modelData)
+                    }
+                }
+            }
+
+            // Default ~/Music fallback row (can be removed cleanly!)
+            RowLayout {
+                visible: panel.configuredSources.length === 0 && panel.prefs.useDefaultMusicDir
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    Layout.fillWidth: true
+                    text: "Dossier Musique par défaut (~/Music)"
+                    color: panel.editorColors.text
+                    font.pixelSize: 12
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+                StudioButton {
+                    text: "Enlever"
+                    enabled: panel.editable && !panel.busy
+                    onClicked: panel.removeDefaultMusicDir()
+                }
+            }
+
+            // Empty state when all folders were explicitly removed
+            RowLayout {
+                visible: panel.configuredSources.length === 0 && !panel.prefs.useDefaultMusicDir
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    Layout.fillWidth: true
+                    text: "Aucun dossier source (seules tes playlists .m3u8 sont actives)."
+                    color: panel.editorColors.muted
+                    font.pixelSize: 11
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+                StudioButton {
+                    text: "~/Music"
+                    enabled: panel.editable && !panel.busy
+                    onClicked: panel.restoreDefaultMusicDir()
+                }
+            }
+        }
+
+        // Manual path entry + Add button (works for folders or external playlist files)
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: addFolderInput
+                Layout.fillWidth: true
+                implicitHeight: 32
+                color: panel.editorColors.text
+                placeholderTextColor: panel.editorColors.muted
+                font.pixelSize: 12
+                placeholderText: "Ajouter un chemin de dossier ou fichier playlist…"
+                maximumLength: 2000
+                background: StudioControlBackground {
+                    owner: addFolderInput
+                    ink: panel.editorColors
+                    down: false
+                    focused: addFolderInput.activeFocus
+                    radius: 4
+                }
+                onAccepted: addFolderManualBtn.clicked()
+            }
+            StudioButton {
+                id: addFolderManualBtn
+                text: "Ajouter"
+                enabled: panel.editable && !panel.busy && addFolderInput.text.trim().length > 0
+                onClicked: {
+                    panel.addSourceFolder(addFolderInput.text)
+                    addFolderInput.text = ""
+                }
+            }
         }
 
         RowLayout {
@@ -224,12 +432,12 @@ ColumnLayout {
             spacing: 6
             StudioButton {
                 Layout.fillWidth: true
-                text: "Choisir un dossier…"
+                text: "+ Ajouter un dossier…"
                 enabled: panel.editable && !panel.busy
                 onClicked: {
                     panel.pickerMessage = ""
                     actionProc.mode = "pick-folder"
-                    actionProc.command = ["python3", panel.backendScript, "pick-folder", panel.selected ? panel.selected.path : ""]
+                    actionProc.command = ["python3", panel.backendScript, "pick-folder", panel.primaryPath]
                     actionProc.running = true
                 }
             }
@@ -240,8 +448,63 @@ ColumnLayout {
                 onClicked: {
                     panel.pickerMessage = ""
                     actionProc.mode = "pick-playlist"
-                    actionProc.command = ["python3", panel.backendScript, "pick-playlist", panel.selected ? panel.selected.path : ""]
+                    actionProc.command = ["python3", panel.backendScript, "pick-playlist", panel.primaryPath]
                     actionProc.running = true
+                }
+            }
+        }
+
+        // Excluded / hidden subfolders (reversible, never touches disk)
+        ColumnLayout {
+            id: excludedFoldersSection
+            Layout.fillWidth: true
+            spacing: 4
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 6
+                StudioFieldLabel {
+                    Layout.fillWidth: true
+                    theme: panel.editorColors
+                    text: "Sous-dossiers masqués (" + panel.prefs.excludedFolders.length + ")"
+                }
+                StudioButton {
+                    text: "Masquer…"
+                    enabled: panel.editable && !panel.busy
+                    onClicked: {
+                        panel.pickerMessage = ""
+                        actionProc.mode = "pick-exclude-folder"
+                        actionProc.command = ["python3", panel.backendScript, "pick-folder", panel.primaryPath]
+                        actionProc.running = true
+                    }
+                }
+                StudioButton {
+                    visible: panel.prefs.excludedFolders.length > 0
+                    text: "Tout réafficher"
+                    enabled: panel.editable && !panel.busy
+                    onClicked: panel.clearExcludedFolders()
+                }
+            }
+
+            Repeater {
+                model: panel.prefs.excludedFolders
+                delegate: RowLayout {
+                    required property string modelData
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: MusicLogic.folderBaseName(modelData) + "  (" + modelData + ")"
+                        color: panel.editorColors.muted
+                        font.pixelSize: 11
+                        elide: Text.ElideMiddle
+                        textFormat: Text.PlainText
+                    }
+                    StudioButton {
+                        text: "Réafficher"
+                        enabled: panel.editable && !panel.busy
+                        onClicked: panel.restoreExcludedFolder(modelData)
+                    }
                 }
             }
         }
