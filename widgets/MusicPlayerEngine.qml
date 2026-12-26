@@ -56,6 +56,35 @@ Item {
         player.position = target
     }
 
+    property string _lastSelectedDeviceId: ""
+    property bool _reopeningForRoute: false
+
+    Component.onDestruction: {
+        player.stop()
+        player.source = ""
+    }
+
+    function reopenOnRouteChange(newSelectedId) {
+        if (!newSelectedId || newSelectedId === _lastSelectedDeviceId) return
+        const hadPrevious = _lastSelectedDeviceId.length > 0
+        _lastSelectedDeviceId = newSelectedId
+        if (!hadPrevious || _reopeningForRoute) return
+        if (player.playbackState === MediaPlayer.PlayingState || player.playbackState === MediaPlayer.PausedState) {
+            const wasPlaying = player.playbackState === MediaPlayer.PlayingState
+            const resumePos = player.position
+            const url = sourceUrl || String(player.source)
+            if (!url) return
+            _reopeningForRoute = true
+            player.stop()
+            Qt.callLater(() => {
+                player.source = url
+                if (resumePos > 0) player.position = resumePos
+                if (wasPlaying) player.play()
+                _reopeningForRoute = false
+            })
+        }
+    }
+
     MediaPlayer {
         id: player
         audioOutput: Audio.RoutedAudioOutput {
@@ -67,6 +96,10 @@ Item {
             userMuted: engine.userMuted
             volumeWriter: function(lvl) {
                 engine.volume = Math.max(0, Math.min(1, lvl))
+            }
+            onRouteChanged: {
+                if (route && route.selectedId)
+                    engine.reopenOnRouteChange(route.selectedId)
             }
         }
         onMediaStatusChanged: {

@@ -223,6 +223,8 @@ ok(widgetQml.includes('active: !root.preview && !!root.audioRouting'), 'Playback
 ok(widgetQml.includes('setSource(Qt.resolvedUrl("MusicPlayerEngine.qml")'), 'Loader passes initial properties via setSource');
 ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
 ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
+ok(engineQml.includes('function reopenOnRouteChange(') && engineQml.includes('Component.onDestruction:'), 'MusicPlayerEngine cleanly closes old stream on route switch and destruction');
+ok(widgetQml.includes('if (status === Loader.Ready && item) return'), 'engineLoader prevents duplicate MusicPlayerEngine instantiation');
 ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
 ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
 ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');

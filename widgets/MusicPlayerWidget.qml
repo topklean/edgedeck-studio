@@ -232,6 +232,7 @@ Design.EdgeSurface {
         Component.onCompleted: syncEngine()
         function syncEngine() {
             if (active) {
+                if (status === Loader.Ready && item) return
                 setSource(Qt.resolvedUrl("MusicPlayerEngine.qml"), {
                     audioRouting: root.audioRouting,
                     widgetId: root.widgetId,
