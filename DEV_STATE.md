@@ -4,13 +4,16 @@
 
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.10` · **Tag historique** : `v0.6.9-modularisation.1` (`672ea6c`) · **Dérogations actives** : aucune.
-- **`main`** : `48ec533` (fusion `feat/page-icons-themes` + `style/pages-collapsed-rail` + `feat/music-player-widget`).
-- **Branche candidate active** : `feat/config-profiles` (`8b51947`, Lots A + B complets, en attente de recette réelle puis fusion `main`).
+- **`main`** : fusion `feat/config-profiles` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`).
+- **Branche candidate active** : aucune (`main` propre, prêt pour `feat/music-player-v2`).
 
-## Lot en cours — Profils de configuration complets (`feat/config-profiles`, Lots A + B)
+## Dernier lot clos — Profils de configuration complets (Lots A + B) + compression doc (2026-12-26)
+- **Branche** : `feat/config-profiles` fusionnée dans `main` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`) sur accord explicite du mainteneur.
 - **Lot A (`872eb0e`, correctifs `66a52ab`)** : profils autonomes sous `~/.config/edge-deck-studio/profiles/<id>/` (`profile.json`, `dashboard.json`, `studio.ini`, `playlists/`, `playlist-orders.json`, `accounts/` en `0700` avec secrets Twitch/OBS en `0600`) ; migration M1 non destructive au 1er lancement vers « Principal » ; routage de tous les backends Python via `backend/profile_paths.py` ; bascule à chaud B1 (`core/ProfileManager.qml`, `DashboardStore.reloadFromPath` avec `disk.waitForJob()`, `flushToDisk()`, historique Undo/Redo conservé par profil `_historyByPath`) ; sélecteur H2 dans `StudioHeader.qml` (remplace `EdgeDeck Studio`, compact `< 1050 px`) ; `StudioProfileDialog.qml` (création, clonage sélectif, renommage, suppression).
 - **Lot B (`8b51947`)** : copie/déplacement transactionnel entre profils (`backend/profile_transfer.py`, `profiles.py inspect|transfer --stdin`, `StudioProfileTransferDialog.qml`, raccourcis T1 sur lignes de pages et barre inspecteur, rechargement auto `applyActiveProfileMutation`) pour pages complètes, widgets (placement libre `64×18`), comptes Twitch + favoris (`0600`), OBS (`0600`), playlists + ordre, et copie des réglages globaux.
-- **Validation** : Python **PASS (`250/250`)**, JS périmètre **PASS** (`test_profiles_ui` `74`, `test_tab_geometry`, `test_page_icons`, `test_studio_minimal`, `test_studio_catalog`, `test_layout`, `test_global_settings`, `test_undo_history`, `test_studio_preferences`), AST/JSON/`238` SVG **PASS**, Quickshell offscreen E2E Lots A+B **PASS** (zéro `WARN scene`). Recette réelle machine cible : **SKIP**.
+- **Documentation (`774426f`)** : backup intégral dans `docs/history/v0.6.10-full-2026-12-26/` (53 fichiers) et compression des 31 documents techniques actifs (`-82,6 %` octets, 0 lien cassé).
+- **Validation** : Python **PASS (`250/250`)**, JS périmètre **PASS** (`test_profiles_ui` `74`, `test_tab_geometry`, `test_page_icons`, `test_studio_minimal`, `test_studio_catalog`, `test_layout`, `test_global_settings`, `test_undo_history`, `test_studio_preferences`), AST/JSON/`238` SVG **PASS**, Quickshell offscreen E2E Lots A+B **PASS** (zéro `WARN scene`). Validation réelle sur machine cible conduite par le mainteneur avant accord de fusion ; aucun gate `0` automatisé déduit.
+- **Retour arrière** : `git revert -m 1 <merge-sha>` (fichiers historiques préservés intacts par la migration M1).
 
 ## Acquis consolidés sur `main` (`48ec533`)
 - **Socle & modularisation** : `DashboardStore` autorité schéma 1 (`LayoutPersistence.js` + M04 `pluginSettings`), registre plugins API 1 (`plugins/README.md`), M01–M06, lots 0–16 clos, lot 17 reporté.
