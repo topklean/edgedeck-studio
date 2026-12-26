@@ -5,11 +5,17 @@
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.10` · **Tag historique** : `v0.6.9-modularisation.1` (`672ea6c`) · **Dérogations actives** : aucune.
 - **`main`** : `14af99c` (fusion `feat/config-profiles`, `VERSION` `0.6.10`).
-- **Branche candidate active** : `feat/music-player-v2` (Vague 1 : tags étendus + cache disque + pochettes embarquées).
+- **Branche candidate active** : `feat/music-player-v2` (Vagues 1 + 2 complétées).
 
-## Lot en cours — Lecteur musique V2 (`feat/music-player-v2`, Vague 1 : 10 + 8)
-- **Périmètre Vague 1** (`backend/music_metadata.py`, `backend/music_library.py`, `widgets/MusicPlayer.js`, `widgets/MusicPlayerWidget.qml`) : parseur Python pur multi-formats (MP3 ID3v2.2–2.4/ID3v1/MPEG-Xing, FLAC, WAV LIST/INFO, AIFF, OGG Vorbis, OPUS, M4A/MP4/ALAC/AAC + fallback `ffprobe`), détection dynamique ALAC lossless, cache disque `music-meta-cache.json` (clé `mtime_ns`+`size`), extraction & cache SHA-1 dédupliqué des pochettes embarquées (`APIC`, `METADATA_BLOCK_PICTURE`, `covr`) avec priorité embarquée → dossier (`coverSource`), `totalDuration` par playlist, `formatTrackBadge` / `formatTotalDuration` et recherche étendue (`year`, `genre`, `codec`, `albumArtist`).
-- **Validation Vague 1** : Python **PASS (`252/252`)** dont `tests/test_music_metadata.py` ; JS **PASS** (`test_music_player` `170`, `test_media` `68`) ; Quickshell offscreen compile `MusicPlayerWidget.qml` / `StudioMusicPlayerProperties.qml` **PASS** (`MusicPlayerEngine.qml` requiert `QtMultimedia` machine cible). Recette réelle machine cible : **SKIP**.
+## Lot en cours — Lecteur musique V2 (`feat/music-player-v2`, Vagues 1 + 2)
+- **Vague 1 (`e055731`, items 10 + 8)** : `backend/music_metadata.py` + `backend/music_library.py` — parseur Python pur multi-formats (MP3 ID3v2.2–2.4/ID3v1/MPEG-Xing, FLAC, WAV LIST/INFO, AIFF, OGG Vorbis, OPUS, M4A/MP4/ALAC/AAC + fallback `ffprobe`), détection dynamique ALAC lossless, cache disque `music-meta-cache.json` (`mtime_ns`+`size`), extraction & cache SHA-1 dédupliqué des pochettes embarquées (`APIC`, `METADATA_BLOCK_PICTURE`, `covr`) avec priorité embarquée → dossier (`coverSource`), `totalDuration`, `formatTrackBadge` / `formatTotalDuration`, recherche étendue.
+- **Vague 2 (items 3 + 2 + 4 + 5)** :
+  - **Ajout explicite, lots & anti-doublon (3)** : `add_tracks(..., dedup=True)` + `skippedDuplicates` + CLI `add-tracks <id> --stdin`, overlay `targetPlaylistPicker` lorsque > 1 playlist gérée, boutons `+ Tout (N)` (recherche pistes + mode ajout depuis dossier) avec bandeau feedback non intrusif.
+  - **Favoris en 1 tap (2)** : `toggle_favorite` → `Favoris.m3u8` épinglée en tête des playlists gérées, `favoritesPaths` dans `list`/`load`, cœur `♥` optimiste sur piste en cours et chaque ligne.
+  - **Édition complète tiroir (4)** : renommage inline (`rename` + `oldPlaylistId`), duplication toute source (`duplicate`), export `.m3u8`/`.pls`/`.xspf` (`pick-export` + `export`), durée totale (`18 pistes · 1h 04m`) dans Deck et Studio.
+  - **Tri rapide réversible (5)** : 6 modes (`custom`, `title`, `artist`, `album`, `duration`, `lossless`) persistés dans M04 `sortMode` (`MusicPlayer.js`, pilule Deck + combo Studio) sans altérer l’ordre drag & drop.
+- **Validation Vague 2** : Python **PASS (`255/255`)** dont `test_music_library.py` (14) et `test_music_metadata.py` (2) ; JS **PASS** (`test_music_player` `197`, `test_media` `68`) ; CLI `--stdin`/`toggle-favorite`/`duplicate` **PASS** ; Quickshell offscreen compile `MusicPlayerWidget.qml` / `StudioMusicPlayerProperties.qml` **PASS** (`WAVE2_QML_COMPILE_OK`). Recette réelle machine cible : **SKIP**.
+- **Suite prévue** : Vague 3 (`1` File « À suivre » + `12` indicateur + `11` reprise session + `6` vues intelligentes) puis Vague 4 (`9` menu piste + `7` vue Albums/Dossiers).
 
 ## Dernier lot clos — Profils de configuration complets (Lots A + B) + compression doc (2026-12-26)
 - **Branche** : `feat/config-profiles` fusionnée dans `main` (`--no-ff`, base `48ec533`, candidat `774426f`, `VERSION` `0.6.10`) sur accord explicite du mainteneur.

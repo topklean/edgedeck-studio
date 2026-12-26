@@ -173,7 +173,8 @@ ColumnLayout {
                 }
             } else if (actionProc.mode === "add-tracks") {
                 if (data.ok) {
-                    panel.pickerMessage = data.added + " piste(s) ajoutée(s) (" + data.count + " au total)."
+                    const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates)
+                    panel.pickerMessage = msg || (data.added + " piste(s) ajoutée(s) (" + data.count + " au total).")
                     panel.refreshPlaylists()
                     panel.notifyDeckLibraryChanged()
                 } else {
@@ -296,7 +297,7 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         readonly property bool isActive: panel.prefs.activePlaylist === modelData.id
-                        text: (isActive ? "● " : "") + modelData.name + " · " + modelData.count + " piste" + (modelData.count > 1 ? "s" : "")
+                        text: (isActive ? "● " : "") + modelData.name + " · " + MusicLogic.formatPlaylistMeta(modelData.count, modelData.totalDuration, "")
                         color: isActive ? panel.editorColors.accent : panel.editorColors.text
                         font.pixelSize: 12
                         font.bold: isActive
@@ -379,6 +380,22 @@ ColumnLayout {
                 value: Math.max(0, waveStyleCombo.ids.indexOf(panel.prefs.waveformStyle))
             }
             onActivated: panel.setSetting("waveformStyle", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Tri des pistes (réversible)" }
+        StudioComboBox {
+            id: sortModeCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.SORT_MODES.map(s => s.label)
+            readonly property var ids: MusicLogic.SORT_MODES.map(s => s.id)
+            Binding {
+                target: sortModeCombo
+                property: "currentIndex"
+                value: Math.max(0, sortModeCombo.ids.indexOf(panel.prefs.sortMode))
+            }
+            onActivated: panel.setSetting("sortMode", ids[currentIndex])
         }
 
         StudioFieldLabel { theme: panel.editorColors; text: "Répétition par défaut" }

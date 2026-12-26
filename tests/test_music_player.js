@@ -69,6 +69,7 @@ eq(defaults.shuffle, false);
 eq(defaults.volume, 75);
 eq(defaults.splitRatio, 0.56);
 eq(defaults.activePlaylist, '');
+eq(defaults.sortMode, 'custom');
 
 const custom = JSON.parse(M.preferences(JSON.stringify({
     continueOffPage: false,
@@ -78,7 +79,8 @@ const custom = JSON.parse(M.preferences(JSON.stringify({
     shuffle: true,
     volume: 140,
     splitRatio: 0.68,
-    activePlaylist: 'managed:Chill.m3u8'
+    activePlaylist: 'managed:Chill.m3u8',
+    sortMode: 'lossless'
 })));
 eq(custom.continueOffPage, false);
 eq(custom.waveformMode, 'track');
@@ -88,12 +90,18 @@ eq(custom.shuffle, true);
 eq(custom.volume, 100);
 eq(custom.splitRatio, 0.68);
 eq(custom.activePlaylist, 'managed:Chill.m3u8');
+eq(custom.sortMode, 'lossless');
 
 // Invalid M04 values rejected cleanly
 eq(M.contract.kind, 'music_player');
 eq(M.contract.rules.waveformMode('invalid'), undefined);
 eq(M.contract.rules.waveformStyle('sparkle'), undefined);
 eq(M.contract.rules.repeatMode('forever'), undefined);
+eq(M.contract.rules.sortMode('random_bad'), undefined);
+eq(M.contract.rules.sortMode('artist'), 'artist');
+eq(M.cycleSortMode('custom'), 'title');
+eq(M.cycleSortMode('lossless'), 'custom');
+eq(M.sortModeShortLabel('lossless'), 'Lossless');
 eq(M.contract.rules.volume(NaN), undefined);
 eq(M.contract.rules.splitRatio(NaN), undefined);
 eq(M.contract.rules.splitRatio(0.95), 0.78);
@@ -183,6 +191,34 @@ eq(M.formatTotalDuration(3840), '1h 04m');
 eq(M.formatTotalDuration(125), '2m 05s');
 eq(M.filterTracks([{ title: 'A', artist: 'B', year: '2025', genre: 'Synthwave', codec: 'ALAC' }], 'synthwave 2025 alac').length, 1);
 
+// Wave 2 helpers: reversible sortTracks, formatPlaylistMeta, favoritesMap, add feedback
+eq(M.formatPlaylistMeta(18, 3840, 'M3U8'), '18 pistes · 1h 04m');
+eq(M.formatPlaylistMeta(1, 0, 'DIR'), '1 piste · DIR');
+eq(M.formatPlaylistMeta(0, 0, ''), '0 piste');
+
+const favMap = M.buildFavoritesMap(['/m/a.flac', '/m/b.mp3']);
+eq(M.isFavoriteTrack(favMap, { path: '/m/a.flac' }), true);
+eq(M.isFavoriteTrack(favMap, { path: '/m/c.wav' }), false);
+eq(M.formatAddFeedback('Chill', 1, 0), 'Ajoutée à « Chill »');
+eq(M.formatAddFeedback('Chill', 0, 1), 'Déjà présente dans « Chill »');
+eq(M.formatAddFeedback('Chill', 3, 2), '3 ajoutées · 2 doublons ignorés');
+
+const sortInput = [
+    { title: 'Zeta', artist: 'Beta', album: 'B-Alb', trackNumber: 2, duration: 240, lossless: false, bitrateKbps: 320 },
+    { title: 'Écho', artist: 'Alpha', album: 'A-Alb', trackNumber: 1, duration: 180, lossless: true, bitDepth: 16, sampleRate: 44100 },
+    { title: 'Alpha', artist: 'Alpha', album: 'A-Alb', trackNumber: 3, duration: 300, lossless: true, bitDepth: 24, sampleRate: 96000 },
+    { title: 'Ambient', artist: '', album: '', trackNumber: 0, duration: 120, lossless: false, bitrateKbps: 192 }
+];
+const snapBefore = JSON.stringify(sortInput);
+eq(M.sortTracks(sortInput, 'custom').map(t => t.title), ['Zeta', 'Écho', 'Alpha', 'Ambient']);
+eq(M.sortTracks(sortInput, 'title').map(t => t.title), ['Alpha', 'Ambient', 'Écho', 'Zeta']);
+eq(M.sortTracks(sortInput, 'title').map(t => t.originalIndex), [2, 3, 1, 0]);
+eq(M.sortTracks(sortInput, 'artist').map(t => t.title), ['Écho', 'Alpha', 'Zeta', 'Ambient']);
+eq(M.sortTracks(sortInput, 'album').map(t => t.title), ['Écho', 'Alpha', 'Zeta', 'Ambient']);
+eq(M.sortTracks(sortInput, 'duration').map(t => t.title), ['Ambient', 'Écho', 'Zeta', 'Alpha']);
+eq(M.sortTracks(sortInput, 'lossless').map(t => t.title), ['Alpha', 'Écho', 'Zeta', 'Ambient']);
+eq(JSON.stringify(sortInput), snapBefore, 'sortTracks never mutates input order');
+
 // 4. Canvas waveform drawing across all 3 modes x 7 styles (each style distinct even in live mode)
 function mockCanvasContext() {
     const counts = { fillRect: 0, fill: 0, stroke: 0, quadraticCurveTo: 0, ops: 0 };
@@ -246,6 +282,10 @@ ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
 ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 36'), 'Flush square playlist column and +10% scaled playlist items');
 ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
+ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && widgetQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
+ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
+ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
+ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && widgetQml.includes('openExportPlaylistPicker'), 'Wave 2 drawer rename, duplicate and export actions present');
 ok(widgetQml.includes('function deleteManagedPlaylist(') && widgetQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');

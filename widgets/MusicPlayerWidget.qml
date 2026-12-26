@@ -69,15 +69,19 @@ Design.EdgeSurface {
     property string currentPlaylistId: ""
     property string currentPlaylistName: ""
     property bool currentPlaylistEditable: false
+    property real currentPlaylistDuration: 0
     property var tracks: []
+    property var favoritesMap: ({})
     property int currentIndex: -1
     property string searchQuery: ""
+    property string sortMode: prefs.sortMode
     property bool shuffle: prefs.shuffle
     property string repeatMode: prefs.repeatMode
     property var shuffleOrder: []
     property real volumeLevel: prefs.volume / 100.0
     property bool muted: false
     property string statusMessage: ""
+    property string feedbackMessage: ""
     property bool libraryLoaded: false
     property int consecutiveErrors: 0
 
@@ -89,11 +93,16 @@ Design.EdgeSurface {
     property bool scrubbing: false
     property real scrubRatio: 0
 
-    // Inline playlist creation / deletion confirmation / integrated track picker / drag-reorder state
+    // Inline playlist creation / rename / export / deletion / target picker / drag-reorder state
     property bool creatingPlaylist: false
     property string confirmDeleteId: ""
+    property string renamingPlaylistId: ""
+    property string exportingPlaylistId: ""
     property bool addingTracksMode: false
     property string addSearchQuery: ""
+    property bool targetPickerOpen: false
+    property var pendingAddPaths: []
+    property string pendingAddLabel: ""
     property var libraryTracks: []
     property string lastTargetPlaylistId: ""
     property int dragTrackFrom: -1
@@ -101,7 +110,21 @@ Design.EdgeSurface {
     property real dragPointerY: 0
     property string dragTrackTitle: ""
     readonly property bool trackDragActive: dragTrackFrom >= 0
-    readonly property bool canReorderTracks: !preview && !addingTracksMode && searchQuery.length === 0 && tracks.length > 1
+    readonly property bool canReorderTracks: !preview && !addingTracksMode && searchQuery.length === 0 && sortMode === "custom" && tracks.length > 1
+    readonly property bool currentTrackIsFavorite: !preview && MusicLogic.isFavoriteTrack(favoritesMap, currentTrack)
+
+    function showFeedback(msg) {
+        if (!msg) return
+        feedbackMessage = msg
+        feedbackClearTimer.restart()
+    }
+
+    Timer {
+        id: feedbackClearTimer
+        interval: 2800
+        repeat: false
+        onTriggered: root.feedbackMessage = ""
+    }
 
     readonly property var managedPlaylists: {
         if (!Array.isArray(playlists)) return []
@@ -130,6 +153,7 @@ Design.EdgeSurface {
             repeatMode = prefs.repeatMode
             volumeLevel = prefs.volume / 100.0
             splitRatio = prefs.splitRatio
+            sortMode = prefs.sortMode
             _lastPrefsActivePlaylist = prefs.activePlaylist || ""
             if (prefs.activePlaylist && !currentPlaylistId) currentPlaylistId = prefs.activePlaylist
             _prefsInitialized = true
@@ -139,15 +163,21 @@ Design.EdgeSurface {
                 _lastPrefsActivePlaylist = incomingPl
                 if (incomingPl && incomingPl !== currentPlaylistId) {
                     confirmDeleteId = ""
+                    renamingPlaylistId = ""
+                    exportingPlaylistId = ""
                     addingTracksMode = false
+                    targetPickerOpen = false
                     currentPlaylistId = incomingPl
                     loadPlaylistById(incomingPl, false)
                 }
             }
+            if (prefs.sortMode && prefs.sortMode !== sortMode)
+                sortMode = prefs.sortMode
         }
         activeWaveformStyle = prefs.waveformStyle
         if (preview) {
             splitRatio = prefs.splitRatio
+            sortMode = prefs.sortMode
             waveCanvas.requestPaint()
         }
     }
@@ -158,8 +188,8 @@ Design.EdgeSurface {
         return null
     }
     readonly property var filteredTracks: {
-        if (preview) return MusicLogic.filterTracks(MusicLogic.demoTracks(), "")
-        return MusicLogic.filterTracks(tracks, searchQuery)
+        if (preview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
+        return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
     }
     readonly property var engine: engineLoader.item
     readonly property bool isPlaying: !preview && !!engine && engine.playing
@@ -323,6 +353,8 @@ Design.EdgeSurface {
         function applyResult(data) {
             if (data.ok && Array.isArray(data.playlists)) {
                 root.playlists = data.playlists
+                if (Array.isArray(data.favoritesPaths))
+                    root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
                 const preferred = root.currentPlaylistId || root.prefs.activePlaylist
                 const found = data.playlists.find(p => p.id === preferred)
                 const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
@@ -378,6 +410,9 @@ Design.EdgeSurface {
                 root.currentPlaylistId = data.playlistId || root.currentPlaylistId
                 root.currentPlaylistName = data.name || ""
                 root.currentPlaylistEditable = !!data.editable
+                root.currentPlaylistDuration = Number(data.totalDuration) || 0
+                if (Array.isArray(data.favoritesPaths))
+                    root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
                 if (data.editable && root.currentPlaylistId) root.lastTargetPlaylistId = root.currentPlaylistId
                 if (root.currentPlaylistId === "__folder__") root.libraryTracks = data.tracks
                 root.tracks = data.tracks
@@ -491,13 +526,101 @@ Design.EdgeSurface {
 
     function addSingleTrackToPlaylist(playlistId, trackPath) {
         if (preview || !playlistId || !trackPath) return
+        addTracksToPlaylist(playlistId, [trackPath])
+    }
+
+    function addTracksToPlaylist(playlistId, paths) {
+        if (preview || !playlistId || !Array.isArray(paths) || paths.length === 0) return
+        const clean = paths.filter(p => typeof p === "string" && p.length > 0)
+        if (clean.length === 0) return
         lastTargetPlaylistId = playlistId
-        runMutation("add", ["add-tracks", playlistId, trackPath])
+        targetPickerOpen = false
+        pendingAddPaths = []
+        pendingAddLabel = ""
+        if (clean.length <= 12) {
+            runMutation("add", ["add-tracks", playlistId].concat(clean))
+        } else {
+            runBatchAdd(playlistId, clean)
+        }
+    }
+
+    function requestAddTracks(paths, label) {
+        if (preview || !Array.isArray(paths)) return
+        const clean = paths.filter(p => typeof p === "string" && p.length > 0)
+        if (clean.length === 0) return
+        const targets = managedPlaylists
+        if (targets.length === 0) {
+            playlistDrawerItem.opened = true
+            creatingPlaylist = true
+            confirmDeleteId = ""
+            renamingPlaylistId = ""
+            exportingPlaylistId = ""
+            showFeedback("Crée une playlist (.m3u8) pour y ajouter des pistes.")
+            return
+        }
+        if (targets.length === 1) {
+            addTracksToPlaylist(targets[0].id, clean)
+            return
+        }
+        pendingAddPaths = clean
+        pendingAddLabel = label || (clean.length === 1 ? "1 piste" : (clean.length + " pistes"))
+        targetPickerOpen = true
+    }
+
+    function toggleFavoriteTrack(trackPath) {
+        if (preview || !trackPath) return
+        // Optimistic toggle for instant tactile feedback
+        const nextMap = Object.assign({}, favoritesMap)
+        if (nextMap[trackPath]) delete nextMap[trackPath]
+        else nextMap[trackPath] = true
+        favoritesMap = nextMap
+        runMutation("toggle-favorite", ["toggle-favorite", trackPath])
+    }
+
+    function commitRenamePlaylist(playlistId, newName) {
+        if (preview || !playlistId) return
+        const trimmed = (newName || "").trim()
+        renamingPlaylistId = ""
+        if (!trimmed) return
+        runMutation("rename", ["rename", playlistId, trimmed])
+    }
+
+    function duplicatePlaylistAction(playlistId) {
+        if (preview || !playlistId) return
+        confirmDeleteId = ""
+        renamingPlaylistId = ""
+        exportingPlaylistId = ""
+        runMutation("duplicate", ["duplicate", playlistId, "", effectiveFolder])
+    }
+
+    function openExportPlaylistPicker(playlistId, playlistName, fmt) {
+        if (preview || !playlistId || pickerProc.running) return
+        exportingPlaylistId = ""
+        pickerProc.mode = "export-playlist"
+        pickerProc.exportPlaylistId = playlistId
+        pickerProc.exportFormat = fmt || "m3u8"
+        pickerProc.command = ["python3", backendScript, "pick-export", playlistName || "playlist", fmt || "m3u8", effectiveFolder]
+        pickerProc.running = true
+    }
+
+    function cycleSortModeAction() {
+        if (preview) return
+        const next = MusicLogic.cycleSortMode(sortMode)
+        sortMode = next
+        settingRequested("sortMode", next)
+    }
+
+    function resetSortModeAction() {
+        if (preview || sortMode === "custom") return
+        sortMode = "custom"
+        settingRequested("sortMode", "custom")
     }
 
     function deleteManagedPlaylist(playlistId) {
         if (preview || !playlistId) return
         confirmDeleteId = ""
+        renamingPlaylistId = ""
+        exportingPlaylistId = ""
         addingTracksMode = false
         // Optimistic UI removal so the drawer updates immediately
         playlists = (playlists || []).filter(p => p && p.id !== playlistId)
@@ -508,7 +631,72 @@ Design.EdgeSurface {
         runMutation("delete", ["delete", playlistId])
     }
 
-    // Backend process: playlist mutations (create, delete, add-tracks, remove-track, move-track, import)
+    function handleMutationResult(kind, data) {
+        if (data.ok) {
+            if (kind === "create" || kind === "import" || kind === "duplicate") {
+                if (data.playlistId) {
+                    root.currentPlaylistId = data.playlistId
+                    root.lastTargetPlaylistId = data.playlistId
+                    root._lastPrefsActivePlaylist = data.playlistId
+                    root.activePlaylistSelected(data.playlistId)
+                }
+                if (kind === "duplicate" && data.name)
+                    root.showFeedback("Dupliquée : « " + data.name + " »")
+                root.refreshLibrary()
+                root.notifySharedLibraryChanged()
+            } else if (kind === "rename") {
+                if (data.playlistId && data.oldPlaylistId === root.currentPlaylistId) {
+                    root.currentPlaylistId = data.playlistId
+                    root.currentPlaylistName = data.name || root.currentPlaylistName
+                    root._lastPrefsActivePlaylist = data.playlistId
+                    root.activePlaylistSelected(data.playlistId)
+                }
+                if (data.name) root.showFeedback("Renommée : « " + data.name + " »")
+                root.refreshLibrary()
+                root.notifySharedLibraryChanged()
+            } else if (kind === "export") {
+                const ext = (data.path && data.path.lastIndexOf(".") >= 0) ? data.path.slice(data.path.lastIndexOf(".")).toLowerCase() : ""
+                root.showFeedback("Exportée (" + (ext || ".m3u8") + ") · " + (data.count || 0) + " pistes")
+            } else if (kind === "toggle-favorite") {
+                if (Array.isArray(data.favoritesPaths))
+                    root.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+                root.showFeedback(data.favorited ? "Ajoutée aux Favoris" : "Retirée des Favoris")
+                if (root.currentPlaylistId === data.playlistId)
+                    root.loadPlaylistById(root.currentPlaylistId, false)
+                root.refreshPlaylistCounts()
+                root.notifySharedLibraryChanged()
+            } else if (kind === "delete") {
+                root.confirmDeleteId = ""
+                root.addingTracksMode = false
+                root.refreshLibrary()
+                root.notifySharedLibraryChanged()
+            } else if (kind === "reorder") {
+                root.notifySharedLibraryChanged()
+            } else if (kind === "add") {
+                const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates)
+                if (msg) root.showFeedback(msg)
+                if (data.playlistId === root.currentPlaylistId && (data.added || 0) > 0) {
+                    root.loadPlaylistById(root.currentPlaylistId, false)
+                }
+                if ((data.added || 0) > 0) {
+                    root.refreshPlaylistCounts()
+                    root.notifySharedLibraryChanged()
+                }
+            } else {
+                root.loadPlaylistById(root.currentPlaylistId, false)
+                root.refreshPlaylistCounts()
+                root.notifySharedLibraryChanged()
+            }
+        } else if (data.error) {
+            if (data.error === "already-exists")
+                root.showFeedback("Une playlist porte déjà ce nom.")
+            else
+                root.statusMessage = "Opération playlist : " + data.error
+            if (kind === "delete" || kind === "toggle-favorite") root.refreshLibrary()
+        }
+    }
+
+    // Backend process: playlist mutations (create, rename, duplicate, delete, toggle-favorite, add-tracks, remove-track, move-track, import, export)
     Process {
         id: mutateProc
         property string buffer: ""
@@ -528,59 +716,77 @@ Design.EdgeSurface {
                 const data = JSON.parse(line.trim())
                 if (data && typeof data === "object" && "ok" in data) {
                     handled = true
-                    applyResult(data)
+                    root.handleMutationResult(mutateProc.actionKind, data)
                 }
             } catch (e) {}
-        }
-        function applyResult(data) {
-            if (data.ok) {
-                if (mutateProc.actionKind === "create" || mutateProc.actionKind === "import") {
-                    if (data.playlistId) {
-                        root.currentPlaylistId = data.playlistId
-                        root.lastTargetPlaylistId = data.playlistId
-                        root._lastPrefsActivePlaylist = data.playlistId
-                        root.activePlaylistSelected(data.playlistId)
-                    }
-                    root.refreshLibrary()
-                    root.notifySharedLibraryChanged()
-                } else if (mutateProc.actionKind === "delete") {
-                    root.confirmDeleteId = ""
-                    root.addingTracksMode = false
-                    root.refreshLibrary()
-                    root.notifySharedLibraryChanged()
-                } else if (mutateProc.actionKind === "reorder") {
-                    root.notifySharedLibraryChanged()
-                } else {
-                    if (mutateProc.actionKind === "add" && data.playlistId === root.currentPlaylistId) {
-                        root.loadPlaylistById(root.currentPlaylistId, false)
-                    } else if (mutateProc.actionKind !== "add") {
-                        root.loadPlaylistById(root.currentPlaylistId, false)
-                    }
-                    root.refreshPlaylistCounts()
-                    root.notifySharedLibraryChanged()
-                }
-            } else if (data.error) {
-                root.statusMessage = "Opération playlist : " + data.error
-                if (mutateProc.actionKind === "delete") root.refreshLibrary()
-            }
         }
         onExited: (code) => Qt.callLater(() => {
             if (mutateProc.handled) return
             try {
                 const data = JSON.parse(mutateProc.buffer.trim() || "{}")
                 mutateProc.handled = true
-                mutateProc.applyResult(data)
+                root.handleMutationResult(mutateProc.actionKind, data)
             } catch (e) {
-                if (mutateProc.actionKind === "delete") root.refreshLibrary()
+                if (mutateProc.actionKind === "delete" || mutateProc.actionKind === "toggle-favorite")
+                    root.refreshLibrary()
             }
         })
     }
 
-    // Backend process: pick playlist or audio files from OS dialog
+    // Backend process: large batch add-tracks over stdin JSON (no CLI arg length limit)
+    Process {
+        id: batchAddProc
+        stdinEnabled: true
+        property string buffer: ""
+        property bool handled: false
+        property string payloadLine: ""
+        stdout: SplitParser {
+            onRead: line => {
+                batchAddProc.buffer += line + "\n"
+                batchAddProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: {
+            if (running) {
+                buffer = ""
+                handled = false
+                if (payloadLine.length > 0) write(payloadLine)
+            }
+        }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    root.handleMutationResult("add", data)
+                }
+            } catch (e) {}
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (batchAddProc.handled) return
+            try {
+                const data = JSON.parse(batchAddProc.buffer.trim() || "{}")
+                batchAddProc.handled = true
+                root.handleMutationResult("add", data)
+            } catch (e) {}
+        })
+    }
+
+    function runBatchAdd(playlistId, paths) {
+        if (preview || batchAddProc.running) return
+        batchAddProc.payloadLine = JSON.stringify({ paths: paths }) + "\n"
+        batchAddProc.command = ["python3", backendScript, "add-tracks", playlistId, "--stdin"]
+        batchAddProc.running = true
+    }
+
+    // Backend process: pick playlist, audio files or export destination from OS dialog
     Process {
         id: pickerProc
         property string buffer: ""
         property string mode: ""
+        property string exportPlaylistId: ""
+        property string exportFormat: "m3u8"
         stdout: SplitParser { onRead: line => pickerProc.buffer += line + "\n" }
         onRunningChanged: if (running) buffer = ""
         onExited: (code) => {
@@ -593,7 +799,9 @@ Design.EdgeSurface {
                 if (pickerProc.mode === "import-playlist" && data.path) {
                     root.runMutation("import", ["import", data.path])
                 } else if (pickerProc.mode === "add-files" && Array.isArray(data.paths) && data.paths.length > 0 && root.currentPlaylistEditable) {
-                    root.runMutation("add", ["add-tracks", root.currentPlaylistId].concat(data.paths))
+                    root.addTracksToPlaylist(root.currentPlaylistId, data.paths)
+                } else if (pickerProc.mode === "export-playlist" && data.path && pickerProc.exportPlaylistId) {
+                    root.runMutation("export", ["export", pickerProc.exportPlaylistId, data.path, root.effectiveFolder])
                 }
             } catch (e) {}
         }
@@ -872,6 +1080,31 @@ Design.EdgeSurface {
                         c.beginPath(); c.arc(gx, gy, 1.35, 0, Math.PI * 2); c.fill()
                     }
                 }
+            } else if (name === "heart" || name === "heartFilled") {
+                c.beginPath()
+                c.moveTo(12, 19.2)
+                c.bezierCurveTo(12, 19.2, 4.5, 14.3, 4.5, 9.2)
+                c.bezierCurveTo(4.5, 6.4, 6.7, 4.8, 9.0, 4.8)
+                c.bezierCurveTo(10.5, 4.8, 11.5, 5.6, 12, 6.7)
+                c.bezierCurveTo(12.5, 5.6, 13.5, 4.8, 15.0, 4.8)
+                c.bezierCurveTo(17.3, 4.8, 19.5, 6.4, 19.5, 9.2)
+                c.bezierCurveTo(19.5, 14.3, 12, 19.2, 12, 19.2)
+                c.closePath()
+                if (name === "heartFilled") c.fill()
+                c.stroke()
+            } else if (name === "edit") {
+                c.beginPath(); c.moveTo(15.2, 5.2); c.lineTo(18.8, 8.8); c.lineTo(9.2, 18.4); c.lineTo(5.2, 19.2); c.lineTo(6.0, 15.2); c.closePath(); c.stroke()
+            } else if (name === "copy") {
+                c.beginPath(); c.rect(9, 8.5, 10, 11); c.stroke()
+                c.beginPath(); c.moveTo(6.5, 15.5); c.lineTo(5, 15.5); c.lineTo(5, 4.5); c.lineTo(15, 4.5); c.lineTo(15, 6.2); c.stroke()
+            } else if (name === "export") {
+                c.beginPath(); c.moveTo(12, 14); c.lineTo(12, 4.8); c.stroke()
+                c.beginPath(); c.moveTo(8.5, 8.2); c.lineTo(12, 4.6); c.lineTo(15.5, 8.2); c.stroke()
+                c.beginPath(); c.moveTo(5, 14.5); c.lineTo(5, 17.5); c.quadraticCurveTo(5, 19, 6.5, 19); c.lineTo(17.5, 19); c.quadraticCurveTo(19, 19, 19, 17.5); c.lineTo(19, 14.5); c.stroke()
+            } else if (name === "sort") {
+                c.beginPath(); c.moveTo(4.5, 7); c.lineTo(19.5, 7); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 12); c.lineTo(15, 12); c.stroke()
+                c.beginPath(); c.moveTo(4.5, 17); c.lineTo(10.5, 17); c.stroke()
             }
             c.restore()
         }
@@ -1123,6 +1356,23 @@ Design.EdgeSurface {
                                     font.pixelSize: 10
                                     font.bold: true
                                     textFormat: Text.PlainText
+                                }
+                            }
+                            MediaCtrlBtn {
+                                id: nowPlayingFavBtn
+                                variant: "ghost"
+                                btnSize: 26
+                                activeState: root.currentTrackIsFavorite
+                                enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
+                                Accessible.name: root.currentTrackIsFavorite ? "Retirer des Favoris" : "Ajouter aux Favoris"
+                                onClicked: if (root.currentTrack && root.currentTrack.path) root.toggleFavoriteTrack(root.currentTrack.path)
+                                contentItem: Item {
+                                    IconGlyph {
+                                        anchors.centerIn: parent
+                                        width: 15; height: 15
+                                        name: root.currentTrackIsFavorite ? "heartFilled" : "heart"
+                                        ink: root.currentTrackIsFavorite ? root.theme.accent : root.theme.muted
+                                    }
                                 }
                             }
                             MediaCtrlBtn {
@@ -1608,7 +1858,9 @@ Design.EdgeSurface {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: root.preview ? "PLAYLISTS · 4" : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + root.tracks.length)
+                                text: root.preview
+                                    ? "PLAYLISTS · 4"
+                                    : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + MusicLogic.formatPlaylistMeta(root.tracks.length, root.currentPlaylistDuration, ""))
                                 color: root.theme.accent
                                 font.pixelSize: 12
                                 font.bold: true
@@ -1619,6 +1871,51 @@ Design.EdgeSurface {
                                     enabled: !root.preview
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
+                                }
+                            }
+
+                            // Reversible quick sort pill (never alters saved drag-and-drop order)
+                            Rectangle {
+                                id: sortModePill
+                                visible: !root.addingTracksMode && (root.preview || root.tracks.length > 1)
+                                Layout.preferredHeight: 24
+                                implicitWidth: sortPillRow.implicitWidth + 12
+                                radius: 12
+                                color: root.sortMode !== "custom"
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                    : (sortPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
+                                border.width: 1
+                                border.color: root.sortMode !== "custom"
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
+                                RowLayout {
+                                    id: sortPillRow
+                                    anchors.centerIn: parent
+                                    spacing: 4
+                                    IconGlyph {
+                                        width: 12; height: 12
+                                        name: "sort"
+                                        ink: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
+                                    }
+                                    Text {
+                                        text: MusicLogic.sortModeShortLabel(root.sortMode)
+                                        color: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
+                                        font.pixelSize: 10
+                                        font.bold: root.sortMode !== "custom"
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                                MouseArea {
+                                    id: sortPillArea
+                                    anchors.fill: parent
+                                    enabled: !root.preview
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: mouse => {
+                                        if (mouse.button === Qt.RightButton) root.resetSortModeAction()
+                                        else root.cycleSortModeAction()
+                                    }
                                 }
                             }
 
@@ -1639,6 +1936,29 @@ Design.EdgeSurface {
                         }
                     }
 
+                    // Transient non-intrusive feedback banner (favorites, duplicates, batch add, export)
+                    Rectangle {
+                        id: feedbackBanner
+                        visible: !root.preview && root.feedbackMessage.length > 0
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 24
+                        radius: 4
+                        color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                        border.width: 1
+                        border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.5)
+                        Text {
+                            anchors.fill: parent
+                            anchors.leftMargin: 8; anchors.rightMargin: 8
+                            verticalAlignment: Text.AlignVCenter
+                            text: root.feedbackMessage
+                            color: root.theme.accent
+                            font.pixelSize: 10
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                    }
+
                     // Built-in Deck track picker bar (+10%)
                     ColumnLayout {
                         id: builtInPickerBar
@@ -1651,12 +1971,27 @@ Design.EdgeSurface {
                             spacing: 5
                             Text {
                                 Layout.fillWidth: true
-                                text: "Ajouter depuis le dossier (" + root.libraryTracks.length + ")"
+                                text: "Ajouter depuis le dossier (" + root.filteredLibraryTracks.length + ")"
                                 color: root.theme.accent
                                 font.pixelSize: 11
                                 font.bold: true
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
+                            }
+                            PlayerBtn {
+                                visible: root.filteredLibraryTracks.length > 0
+                                btnSize: 25
+                                implicitWidth: 72
+                                tip: "Ajouter toutes les pistes affichées (anti-doublon)"
+                                onClicked: root.addTracksToPlaylist(root.currentPlaylistId, root.filteredLibraryTracks.map(t => t.path))
+                                contentItem: Text {
+                                    anchors.centerIn: parent
+                                    text: "+ Tout (" + root.filteredLibraryTracks.length + ")"
+                                    color: root.theme.accent
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
                             }
                             PlayerBtn {
                                 btnSize: 25
@@ -1737,54 +2072,79 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Quick track filter (shown when playlist has more than 6 tracks) (+10%)
-                    Rectangle {
-                        visible: !root.preview && !root.addingTracksMode && root.tracks.length > 6 && !root.compactHeight
+                    // Quick track filter + batch "+ Tout" button (shown when playlist has more than 3 tracks) (+10%)
+                    RowLayout {
+                        visible: !root.preview && !root.addingTracksMode && root.tracks.length > 3 && !root.compactHeight
                         Layout.fillWidth: true
-                        Layout.preferredHeight: 27
-                        radius: 4
-                        color: root.theme.panel
-                        border.width: 1
-                        border.color: trackFilterInput.activeFocus ? root.theme.accent : root.theme.border
-                        RowLayout {
-                            anchors.fill: parent
-                            anchors.leftMargin: 7; anchors.rightMargin: 5
-                            spacing: 4
-                            TextInput {
-                                id: trackFilterInput
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                verticalAlignment: TextInput.AlignVCenter
-                                color: root.theme.text
-                                font.pixelSize: 12
-                                clip: true
-                                maximumLength: 80
-                                text: root.searchQuery
-                                onTextChanged: root.searchQuery = text
-                                Keys.onEscapePressed: { text = ""; focus = false }
+                        spacing: 5
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 27
+                            radius: 4
+                            color: root.theme.panel
+                            border.width: 1
+                            border.color: trackFilterInput.activeFocus ? root.theme.accent : root.theme.border
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 7; anchors.rightMargin: 5
+                                spacing: 4
+                                TextInput {
+                                    id: trackFilterInput
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: root.theme.text
+                                    font.pixelSize: 12
+                                    clip: true
+                                    maximumLength: 80
+                                    text: root.searchQuery
+                                    onTextChanged: root.searchQuery = text
+                                    Keys.onEscapePressed: { text = ""; focus = false }
+                                    Text {
+                                        anchors.fill: parent
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: "Filtrer les pistes (titre, artiste, FLAC…)"
+                                        color: root.theme.muted
+                                        font.pixelSize: 11
+                                        visible: !trackFilterInput.text
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                }
                                 Text {
-                                    anchors.fill: parent
-                                    verticalAlignment: Text.AlignVCenter
-                                    text: "Filtrer les pistes (titre, artiste, FLAC…)"
+                                    visible: root.searchQuery.length > 0
+                                    text: "×"
                                     color: root.theme.muted
-                                    font.pixelSize: 11
-                                    visible: !trackFilterInput.text
-                                    elide: Text.ElideRight
+                                    font.pixelSize: 13
+                                    font.bold: true
                                     textFormat: Text.PlainText
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
+                                    }
                                 }
                             }
-                            Text {
-                                visible: root.searchQuery.length > 0
-                                text: "×"
-                                color: root.theme.muted
-                                font.pixelSize: 13
+                        }
+                        PlayerBtn {
+                            id: batchAddFilteredBtn
+                            visible: root.searchQuery.length > 0 && root.filteredTracks.length > 0
+                            btnSize: 27
+                            implicitWidth: batchAddTxt.implicitWidth + 14
+                            activeState: true
+                            tip: "Ajouter toutes les pistes filtrées dans une playlist"
+                            onClicked: root.requestAddTracks(
+                                root.filteredTracks.map(t => t.path),
+                                root.filteredTracks.length + " piste" + (root.filteredTracks.length > 1 ? "s" : "") + " filtrée" + (root.filteredTracks.length > 1 ? "s" : "")
+                            )
+                            contentItem: Text {
+                                id: batchAddTxt
+                                anchors.centerIn: parent
+                                text: "+ Tout (" + root.filteredTracks.length + ")"
+                                color: root.theme.accent
+                                font.pixelSize: 10
                                 font.bold: true
                                 textFormat: Text.PlainText
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
-                                }
                             }
                         }
                     }
@@ -1860,6 +2220,7 @@ Design.EdgeSurface {
                                 readonly property bool isCurrent: root.preview ? (index === 0) : (!root.addingTracksMode && origIdx === root.currentIndex)
                                 readonly property bool isDragSource: root.trackDragActive && root.dragTrackFrom === row.origIdx
                                 readonly property bool alreadyInPlaylist: root.addingTracksMode && !!(modelData && modelData.path && root.currentTrackPathsSet[modelData.path])
+                                readonly property bool isFavorite: !root.preview && MusicLogic.isFavoriteTrack(root.favoritesMap, modelData)
                                 width: Math.max(0, trackList.width - 9)
                                 height: 36
                                 radius: 5
@@ -1998,9 +2359,37 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Quick-add "+" button on folder tracks when at least one custom playlist exists (+10%)
+                                    // 1-tap Favorite heart toggle on track row
                                     Rectangle {
-                                        visible: !root.preview && !root.addingTracksMode && !root.currentPlaylistEditable && root.quickAddPlaylistId.length > 0
+                                        visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
+                                        radius: 11
+                                        color: favRowArea.containsMouse
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                                            : "transparent"
+                                        IconGlyph {
+                                            anchors.centerIn: parent
+                                            width: 13; height: 13
+                                            name: row.isFavorite ? "heartFilled" : "heart"
+                                            ink: row.isFavorite ? root.theme.accent : root.theme.muted
+                                            opacity: row.isFavorite ? 1.0 : (favRowArea.containsMouse || rowMouse.containsMouse ? 0.85 : 0.38)
+                                        }
+                                        MouseArea {
+                                            id: favRowArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: {
+                                                if (row.modelData && row.modelData.path)
+                                                    root.toggleFavoriteTrack(row.modelData.path)
+                                            }
+                                        }
+                                    }
+
+                                    // Explicit playlist picker "+" button on track row
+                                    Rectangle {
+                                        visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
                                         Layout.preferredWidth: 22
                                         Layout.preferredHeight: 22
                                         radius: 11
@@ -2021,8 +2410,10 @@ Design.EdgeSurface {
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
-                                                if (row.modelData && row.modelData.path)
-                                                    root.addSingleTrackToPlaylist(root.quickAddPlaylistId, row.modelData.path)
+                                                if (row.modelData && row.modelData.path) {
+                                                    const lbl = row.modelData.title || row.modelData.fileName || "1 piste"
+                                                    root.requestAddTracks([row.modelData.path], lbl)
+                                                }
                                             }
                                         }
                                     }
@@ -2147,8 +2538,121 @@ Design.EdgeSurface {
                             }
                         }
 
+                        // Compact target-playlist picker overlay when adding to one of multiple playlists
+                        Rectangle {
+                            id: targetPlaylistPicker
+                            visible: !root.preview && root.targetPickerOpen
+                            anchors.fill: parent
+                            z: 9
+                            radius: 6
+                            color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.96)
+                            border.width: 1
+                            border.color: root.theme.accent
+                            MouseArea { anchors.fill: parent }
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 6
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 6
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Ajouter « " + root.pendingAddLabel + " » à :"
+                                        color: root.theme.accent
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    PlayerBtn {
+                                        btnSize: 24
+                                        tip: "Annuler"
+                                        onClicked: {
+                                            root.targetPickerOpen = false
+                                            root.pendingAddPaths = []
+                                            root.pendingAddLabel = ""
+                                        }
+                                        contentItem: Item {
+                                            IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
+                                        }
+                                    }
+                                }
+
+                                ListView {
+                                    Layout.fillWidth: true
+                                    Layout.fillHeight: true
+                                    clip: true
+                                    spacing: 4
+                                    model: root.managedPlaylists
+                                    delegate: Rectangle {
+                                        required property var modelData
+                                        width: ListView.view.width
+                                        height: 34
+                                        radius: 5
+                                        color: targetChoiceArea.containsMouse
+                                            ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                            : root.theme.surface
+                                        border.width: 1
+                                        border.color: targetChoiceArea.containsMouse ? root.theme.accent : root.theme.border
+                                        RowLayout {
+                                            anchors.fill: parent
+                                            anchors.leftMargin: 8; anchors.rightMargin: 8
+                                            spacing: 6
+                                            IconGlyph {
+                                                width: 14; height: 14
+                                                name: modelData.isFavorites ? "heartFilled" : "playlist"
+                                                ink: modelData.isFavorites ? root.theme.accent : root.theme.muted
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.name
+                                                color: root.theme.text
+                                                font.pixelSize: 12
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                            }
+                                            Text {
+                                                text: MusicLogic.formatPlaylistMeta(modelData.count, modelData.totalDuration, "")
+                                                color: root.theme.muted
+                                                font.pixelSize: 10
+                                                textFormat: Text.PlainText
+                                            }
+                                        }
+                                        MouseArea {
+                                            id: targetChoiceArea
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: root.addTracksToPlaylist(modelData.id, root.pendingAddPaths)
+                                        }
+                                    }
+                                }
+
+                                PlayerBtn {
+                                    Layout.fillWidth: true
+                                    btnSize: 28
+                                    onClicked: {
+                                        root.targetPickerOpen = false
+                                        playlistDrawerItem.opened = true
+                                        root.creatingPlaylist = true
+                                    }
+                                    contentItem: Text {
+                                        anchors.centerIn: parent
+                                        text: "+ Créer une nouvelle playlist"
+                                        color: root.theme.accent
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
+                        }
+
                         Text {
-                            visible: !root.preview && (root.addingTracksMode ? root.filteredLibraryTracks.length === 0 : root.filteredTracks.length === 0)
+                            visible: !root.preview && !root.targetPickerOpen && (root.addingTracksMode ? root.filteredLibraryTracks.length === 0 : root.filteredTracks.length === 0)
                             anchors.centerIn: parent
                             width: parent.width - 16
                             horizontalAlignment: Text.AlignHCenter
@@ -2179,6 +2683,12 @@ Design.EdgeSurface {
                 visible: available
                 enabled: available
                 clip: true
+                onOpenedChanged: if (!opened) {
+                    root.confirmDeleteId = ""
+                    root.renamingPlaylistId = ""
+                    root.exportingPlaylistId = ""
+                    root.creatingPlaylist = false
+                }
                 onAvailableChanged: if (!available) { opened = false; distance = 0 }
                 Keys.onEscapePressed: event => { event.accepted = opened; opened = false }
 
@@ -2389,23 +2899,29 @@ Design.EdgeSurface {
                                     required property var modelData
                                     readonly property bool active: modelData.id === root.currentPlaylistId
                                     readonly property bool isManaged: modelData.kind === "managed"
+                                    readonly property bool isFavorites: !!modelData.isFavorites
                                     readonly property bool confirmingDelete: root.confirmDeleteId === modelData.id
+                                    readonly property bool isRenaming: root.renamingPlaylistId === modelData.id
+                                    readonly property bool isExporting: root.exportingPlaylistId === modelData.id
                                     width: Math.max(0, drawerPlaylistList.width - 9)
-                                    height: 36
+                                    height: 38
                                     radius: 5
                                     color: active
                                         ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
                                         : plItemMouse.containsMouse ? root.theme.surface : Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
                                     border.width: 1
-                                    border.color: active ? root.theme.accent : "transparent"
+                                    border.color: (active || isRenaming || isExporting) ? root.theme.accent : "transparent"
 
                                     MouseArea {
                                         id: plItemMouse
                                         anchors.fill: parent
+                                        enabled: !plItem.isRenaming && !plItem.isExporting
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: {
                                             root.confirmDeleteId = ""
+                                            root.renamingPlaylistId = ""
+                                            root.exportingPlaylistId = ""
                                             root.addingTracksMode = false
                                             root.loadPlaylistById(plItem.modelData.id, false)
                                             root.activePlaylistSelected(plItem.modelData.id)
@@ -2413,15 +2929,110 @@ Design.EdgeSurface {
                                         }
                                     }
 
+                                    // Inline rename mode
                                     RowLayout {
+                                        visible: plItem.isRenaming
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 7; anchors.rightMargin: 6
+                                        spacing: 4
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 26
+                                            radius: 4
+                                            color: root.theme.panel
+                                            border.width: 1
+                                            border.color: root.theme.accent
+                                            TextInput {
+                                                id: renamePlInput
+                                                anchors.fill: parent
+                                                anchors.leftMargin: 6; anchors.rightMargin: 6
+                                                verticalAlignment: TextInput.AlignVCenter
+                                                color: root.theme.text
+                                                font.pixelSize: 12
+                                                clip: true
+                                                maximumLength: 80
+                                                text: plItem.modelData.name
+                                                Keys.onReturnPressed: root.commitRenamePlaylist(plItem.modelData.id, text)
+                                                Keys.onEscapePressed: root.renamingPlaylistId = ""
+                                                onVisibleChanged: if (visible) { text = plItem.modelData.name; forceActiveFocus(); selectAll() }
+                                            }
+                                        }
+
+                                        PlayerBtn {
+                                            btnSize: 25
+                                            primary: true
+                                            tip: "Valider le renommage"
+                                            onClicked: root.commitRenamePlaylist(plItem.modelData.id, renamePlInput.text)
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "check"; ink: root.theme.black || "#070a10" }
+                                            }
+                                        }
+                                        PlayerBtn {
+                                            btnSize: 25
+                                            tip: "Annuler"
+                                            onClicked: root.renamingPlaylistId = ""
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
+                                            }
+                                        }
+                                    }
+
+                                    // Inline export format selector (.m3u8 / .pls / .xspf)
+                                    RowLayout {
+                                        visible: !plItem.isRenaming && plItem.isExporting
                                         anchors.fill: parent
                                         anchors.leftMargin: 8; anchors.rightMargin: 6
-                                        spacing: 6
+                                        spacing: 4
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: "Exporter « " + plItem.modelData.name + " » :"
+                                            color: root.theme.accent
+                                            font.pixelSize: 11
+                                            font.bold: true
+                                            elide: Text.ElideRight
+                                            textFormat: Text.PlainText
+                                        }
+                                        Repeater {
+                                            model: ["m3u8", "pls", "xspf"]
+                                            delegate: PlayerBtn {
+                                                required property string modelData
+                                                btnSize: 24
+                                                implicitWidth: 42
+                                                activeState: true
+                                                tip: "Exporter au format ." + modelData
+                                                onClicked: root.openExportPlaylistPicker(plItem.modelData.id, plItem.modelData.name, modelData)
+                                                contentItem: Text {
+                                                    anchors.centerIn: parent
+                                                    text: "." + modelData
+                                                    color: root.theme.accent
+                                                    font.pixelSize: 10
+                                                    font.bold: true
+                                                    textFormat: Text.PlainText
+                                                }
+                                            }
+                                        }
+                                        PlayerBtn {
+                                            btnSize: 24
+                                            tip: "Annuler"
+                                            onClicked: root.exportingPlaylistId = ""
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
+                                            }
+                                        }
+                                    }
+
+                                    // Standard playlist card row
+                                    RowLayout {
+                                        visible: !plItem.isRenaming && !plItem.isExporting
+                                        anchors.fill: parent
+                                        anchors.leftMargin: 8; anchors.rightMargin: 6
+                                        spacing: 4
 
                                         IconGlyph {
                                             width: 15; height: 15
-                                            name: "playlist"
-                                            ink: plItem.active ? root.theme.accent : root.theme.muted
+                                            name: plItem.isFavorites ? "heartFilled" : "playlist"
+                                            ink: (plItem.active || plItem.isFavorites) ? root.theme.accent : root.theme.muted
                                         }
 
                                         ColumnLayout {
@@ -2438,7 +3049,7 @@ Design.EdgeSurface {
                                             }
                                             Text {
                                                 Layout.fillWidth: true
-                                                text: plItem.modelData.count + " piste" + (plItem.modelData.count > 1 ? "s" : "") + " · " + (plItem.modelData.format || "")
+                                                text: MusicLogic.formatPlaylistMeta(plItem.modelData.count, plItem.modelData.totalDuration, plItem.modelData.format || "")
                                                 color: root.theme.muted
                                                 font.pixelSize: 10
                                                 elide: Text.ElideRight
@@ -2448,33 +3059,76 @@ Design.EdgeSurface {
 
                                         // Add tracks directly to this custom playlist
                                         PlayerBtn {
-                                            visible: plItem.isManaged
-                                            btnSize: 26
+                                            visible: plItem.isManaged && !plItem.confirmingDelete
+                                            btnSize: 24
                                             tip: "Ajouter des pistes à cette playlist"
                                             onClicked: root.openBuiltInTrackPickerFor(plItem.modelData.id)
                                             contentItem: Item {
-                                                IconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "addTracks"; ink: root.theme.accent }
+                                                IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "addTracks"; ink: root.theme.accent }
+                                            }
+                                        }
+
+                                        // Rename inline (managed playlists other than Favoris)
+                                        PlayerBtn {
+                                            visible: plItem.isManaged && !plItem.isFavorites && !plItem.confirmingDelete
+                                            btnSize: 24
+                                            tip: "Renommer la playlist"
+                                            onClicked: {
+                                                root.confirmDeleteId = ""
+                                                root.exportingPlaylistId = ""
+                                                root.renamingPlaylistId = plItem.modelData.id
+                                            }
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "edit"; ink: root.theme.muted }
+                                            }
+                                        }
+
+                                        // Duplicate playlist (available on folder, external & managed playlists)
+                                        PlayerBtn {
+                                            visible: !plItem.confirmingDelete
+                                            btnSize: 24
+                                            tip: "Dupliquer en playlist .m3u8"
+                                            onClicked: root.duplicatePlaylistAction(plItem.modelData.id)
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "copy"; ink: root.theme.muted }
+                                            }
+                                        }
+
+                                        // Export playlist (.m3u8 / .pls / .xspf)
+                                        PlayerBtn {
+                                            visible: !plItem.confirmingDelete
+                                            btnSize: 24
+                                            tip: "Exporter (.m3u8, .pls, .xspf)"
+                                            onClicked: {
+                                                root.confirmDeleteId = ""
+                                                root.renamingPlaylistId = ""
+                                                root.exportingPlaylistId = plItem.modelData.id
+                                            }
+                                            contentItem: Item {
+                                                IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "export"; ink: root.theme.muted }
                                             }
                                         }
 
                                         // Delete this custom playlist (clear 2-step pill confirmation, never touches audio files)
                                         PlayerBtn {
                                             visible: plItem.isManaged
-                                            btnSize: 26
-                                            implicitWidth: plItem.confirmingDelete ? 58 : 26
+                                            btnSize: 24
+                                            implicitWidth: plItem.confirmingDelete ? 56 : 24
                                             danger: plItem.confirmingDelete
                                             tip: plItem.confirmingDelete ? "Cliquer pour supprimer la playlist" : "Supprimer la playlist"
                                             onClicked: {
                                                 if (plItem.confirmingDelete) {
                                                     root.deleteManagedPlaylist(plItem.modelData.id)
                                                 } else {
+                                                    root.renamingPlaylistId = ""
+                                                    root.exportingPlaylistId = ""
                                                     root.confirmDeleteId = plItem.modelData.id
                                                 }
                                             }
                                             contentItem: Item {
                                                 IconGlyph {
                                                     visible: !plItem.confirmingDelete
-                                                    anchors.centerIn: parent; width: 15; height: 15
+                                                    anchors.centerIn: parent; width: 14; height: 14
                                                     name: "trash"
                                                     ink: root.theme.muted
                                                 }

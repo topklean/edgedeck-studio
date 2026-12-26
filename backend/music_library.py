@@ -58,8 +58,14 @@ COVER_KEYWORDS = (
 )
 MAX_TRACKS = 2000
 MAX_SCAN_DEPTH = 6
+FAVORITES_NAME = 'Favoris'
+FAVORITES_FILENAME = 'Favoris.m3u8'
+FAVORITES_ID = 'managed:' + FAVORITES_FILENAME
 
 
+_BACKEND_DIR = str(Path(__file__).resolve().parent)
+if _BACKEND_DIR not in sys.path:
+    sys.path.insert(0, _BACKEND_DIR)
 from profile_paths import studio_config_dir
 import music_metadata
 
@@ -626,11 +632,58 @@ def _managed_playlist_path(playlist_id, pl_dir):
     return target
 
 
-def list_playlists(folder_path='', pl_dir=None):
+def favorites_paths(pl_dir=None):
+    pdir = playlists_dir(pl_dir)
+    fav_path = pdir / FAVORITES_FILENAME
+    if not fav_path.is_file():
+        return []
+    seen = set()
+    out = []
+    for (p, _t, _a, _d) in parse_m3u(str(fav_path)):
+        if not p:
+            continue
+        ap = os.path.abspath(p)
+        if ap not in seen:
+            seen.add(ap)
+            out.append(ap)
+    return out
+
+
+def _estimate_entries_duration(entries, meta_cache):
+    total = 0.0
+    for item in entries:
+        if isinstance(item, tuple):
+            p = item[0]
+            hint = item[3] if len(item) > 3 else 0.0
+        else:
+            p = item
+            hint = 0.0
+        if hint and hint > 0:
+            total += float(hint)
+            continue
+        if not p or not os.path.isfile(p):
+            continue
+        try:
+            cached = meta_cache.get(p) if meta_cache is not None else None
+            if cached and cached.get('duration', 0) > 0:
+                total += float(cached['duration'])
+                continue
+            meta = music_metadata.extract_metadata(p, meta_cache=meta_cache)
+            if meta.get('duration', 0) > 0:
+                total += float(meta['duration'])
+        except Exception:
+            continue
+    return round(total, 1)
+
+
+def list_playlists(folder_path='', pl_dir=None, cache_root=None):
     pdir = playlists_dir(pl_dir)
     target_path = clean_path(folder_path) if folder_path else default_music_dir()
     is_single_playlist = bool(target_path and os.path.isfile(target_path) and is_playlist_file(target_path))
     folder = os.path.dirname(target_path) if is_single_playlist else target_path
+
+    meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
+    favs = favorites_paths(pl_dir=pl_dir)
 
     items = []
     if is_single_playlist:
@@ -642,7 +695,9 @@ def list_playlists(folder_path='', pl_dir=None):
             'path': os.path.abspath(target_path),
             'format': Path(target_path).suffix.lstrip('.').upper(),
             'editable': False,
+            'isFavorites': False,
             'count': len(entries),
+            'totalDuration': _estimate_entries_duration(entries, meta_cache),
         })
 
     folder_files = scan_audio_folder(folder) if folder and os.path.isdir(folder) else []
@@ -653,23 +708,31 @@ def list_playlists(folder_path='', pl_dir=None):
         'path': folder,
         'format': 'DIR',
         'editable': False,
+        'isFavorites': False,
         'count': len(folder_files),
+        'totalDuration': _estimate_entries_duration(folder_files, meta_cache),
     })
 
-    # Managed .m3u8 playlists (created/imported in EdgeDeck)
+    # Managed .m3u8 playlists (created/imported in EdgeDeck; Favoris pinned first)
     if pdir.is_dir():
-        for entry in sorted(pdir.iterdir(), key=lambda p: p.name.lower()):
-            if entry.is_file() and entry.suffix.lower() == '.m3u8' and not entry.name.startswith('.'):
-                parsed = parse_m3u(str(entry))
-                items.append({
-                    'id': 'managed:' + entry.name,
-                    'name': entry.stem,
-                    'kind': 'managed',
-                    'path': str(entry.resolve()),
-                    'format': 'M3U8',
-                    'editable': True,
-                    'count': len(parsed),
-                })
+        managed_entries = [
+            entry for entry in pdir.iterdir()
+            if entry.is_file() and entry.suffix.lower() == '.m3u8' and not entry.name.startswith('.')
+        ]
+        managed_entries.sort(key=lambda p: (0 if p.name == FAVORITES_FILENAME else 1, p.name.lower()))
+        for entry in managed_entries:
+            parsed = parse_m3u(str(entry))
+            items.append({
+                'id': 'managed:' + entry.name,
+                'name': entry.stem,
+                'kind': 'managed',
+                'path': str(entry.resolve()),
+                'format': 'M3U8',
+                'editable': True,
+                'isFavorites': entry.name == FAVORITES_FILENAME,
+                'count': len(parsed),
+                'totalDuration': _estimate_entries_duration(parsed, meta_cache),
+            })
 
     # Standard playlists discovered in the configured music folder
     seen_paths = {it['path'] for it in items if it.get('path')}
@@ -687,9 +750,12 @@ def list_playlists(folder_path='', pl_dir=None):
                 'path': abs_pl,
                 'format': Path(abs_pl).suffix.lstrip('.').upper(),
                 'editable': False,
+                'isFavorites': False,
                 'count': len(parsed),
+                'totalDuration': _estimate_entries_duration(parsed, meta_cache),
             })
 
+    meta_cache.save()
     return {
         'ok': True,
         'folder': folder,
@@ -697,6 +763,7 @@ def list_playlists(folder_path='', pl_dir=None):
         'defaultDir': default_music_dir(),
         'playlistsDir': str(pdir),
         'ffmpeg': bool(shutil.which('ffmpeg')),
+        'favoritesPaths': favs,
         'playlists': items,
     }
 
@@ -708,6 +775,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
 
     cover_cache = {}
     meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
+    favs = favorites_paths(pl_dir=pl_dir)
     if not playlist_id or playlist_id == '__folder__':
         files = scan_audio_folder(folder)
         order_key = _playlist_order_key('__folder__', folder)
@@ -722,6 +790,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
             'tracks': tracks,
             'count': len(tracks),
             'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+            'favoritesPaths': favs,
         }
 
     if playlist_id.startswith('managed:'):
@@ -737,9 +806,11 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
             'name': pl_path.stem,
             'path': str(pl_path),
             'editable': True,
+            'isFavorites': pl_path.name == FAVORITES_FILENAME,
             'tracks': tracks,
             'count': len(tracks),
             'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+            'favoritesPaths': favs,
         }
 
     file_path = playlist_id[5:] if playlist_id.startswith('file:') else playlist_id
@@ -761,6 +832,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None):
         'tracks': tracks,
         'count': len(tracks),
         'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+        'favoritesPaths': favs,
     }
 
 
@@ -794,15 +866,91 @@ def rename_playlist(playlist_id, new_name, pl_dir=None):
         return {'ok': False, 'error': 'invalid-name'}
     dst = pdir / f'{slug}.m3u8'
     if dst.resolve() == src.resolve():
-        return {'ok': True, 'playlistId': playlist_id, 'name': src.stem, 'path': str(src)}
+        return {'ok': True, 'oldPlaylistId': playlist_id, 'playlistId': playlist_id, 'name': src.stem, 'path': str(src)}
     if dst.exists():
         return {'ok': False, 'error': 'already-exists'}
     os.replace(src, dst)
+    new_id = 'managed:' + dst.name
+    orders = _load_saved_orders(pl_dir=pl_dir)
+    if playlist_id in orders:
+        orders[new_id] = orders.pop(playlist_id)
+        try:
+            _atomic_write_text(orders_file(pl_dir), json.dumps(orders, ensure_ascii=False, indent=2) + '\n')
+        except OSError:
+            pass
     return {
         'ok': True,
-        'playlistId': 'managed:' + dst.name,
+        'oldPlaylistId': playlist_id,
+        'playlistId': new_id,
         'name': dst.stem,
         'path': str(dst.resolve()),
+    }
+
+
+def duplicate_playlist(playlist_id, new_name='', folder_path='', pl_dir=None, cache_root=None):
+    loaded = load_playlist(playlist_id, folder_path=folder_path, pl_dir=pl_dir, cache_root=cache_root)
+    if not loaded.get('ok'):
+        return loaded
+    desired = (new_name or '').strip() or f"{loaded.get('name') or 'Playlist'} (copie)"
+    created = create_playlist(desired, pl_dir=pl_dir)
+    if not created.get('ok'):
+        return created
+    tracks = loaded.get('tracks') or []
+    _atomic_write_text(created['path'], format_m3u8(tracks))
+    created['count'] = len(tracks)
+    created['totalDuration'] = round(sum(t.get('duration', 0) for t in tracks), 2)
+    return created
+
+
+def toggle_favorite(track_path, pl_dir=None, cache_root=None):
+    p = clean_path(track_path)
+    if not p:
+        return {'ok': False, 'error': 'invalid-track'}
+    abs_p = os.path.abspath(p)
+    pdir = playlists_dir(pl_dir)
+    fav_path = pdir / FAVORITES_FILENAME
+    cover_cache = {}
+    meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
+
+    existing_entries = parse_m3u(str(fav_path)) if fav_path.is_file() else []
+    kept_entries = []
+    removed = False
+    for entry in existing_entries:
+        ep = entry[0]
+        if ep and os.path.abspath(ep) == abs_p:
+            removed = True
+            continue
+        kept_entries.append(entry)
+
+    if removed:
+        tracks = [probe_track(ep, et, ea, ed, cover_cache=cover_cache, meta_cache=meta_cache) for (ep, et, ea, ed) in kept_entries]
+        meta_cache.save()
+        pdir.mkdir(parents=True, exist_ok=True)
+        _atomic_write_text(fav_path, format_m3u8(tracks))
+        return {
+            'ok': True,
+            'favorited': False,
+            'playlistId': FAVORITES_ID,
+            'path': abs_p,
+            'count': len(tracks),
+            'favoritesPaths': [os.path.abspath(t['path']) for t in tracks if t.get('path')],
+        }
+
+    if not os.path.isfile(abs_p) or not is_audio_file(abs_p):
+        return {'ok': False, 'error': 'invalid-track'}
+    tracks = [probe_track(ep, et, ea, ed, cover_cache=cover_cache, meta_cache=meta_cache) for (ep, et, ea, ed) in existing_entries]
+    if len(tracks) < MAX_TRACKS:
+        tracks.append(probe_track(abs_p, cover_cache=cover_cache, meta_cache=meta_cache))
+    meta_cache.save()
+    pdir.mkdir(parents=True, exist_ok=True)
+    _atomic_write_text(fav_path, format_m3u8(tracks))
+    return {
+        'ok': True,
+        'favorited': True,
+        'playlistId': FAVORITES_ID,
+        'path': abs_p,
+        'count': len(tracks),
+        'favoritesPaths': [os.path.abspath(t['path']) for t in tracks if t.get('path')],
     }
 
 
@@ -830,34 +978,59 @@ def import_playlist(source_path, name='', pl_dir=None):
     return created
 
 
-def add_tracks(playlist_id, paths, pl_dir=None):
+def add_tracks(playlist_id, paths, pl_dir=None, dedup=True, cache_root=None):
     pdir = playlists_dir(pl_dir)
     target = _managed_playlist_path(playlist_id, pdir)
     if target is None or not target.is_file():
         return {'ok': False, 'error': 'playlist-not-found'}
+    cover_cache = {}
+    meta_cache = music_metadata.MetadataCache(cache_root=cache_root)
     existing_entries = parse_m3u(str(target))
-    tracks = [probe_track(p, t, a, d) for (p, t, a, d) in existing_entries]
+    tracks = [probe_track(p, t, a, d, cover_cache=cover_cache, meta_cache=meta_cache) for (p, t, a, d) in existing_entries]
+    seen = {os.path.abspath(t['path']) for t in tracks if t.get('path')} if dedup else set()
     added = 0
+    skipped_duplicates = 0
+
+    def _try_append(path_str, hint_title='', hint_artist='', hint_dur=0.0):
+        nonlocal added, skipped_duplicates
+        if len(tracks) >= MAX_TRACKS:
+            return
+        abs_p = os.path.abspath(path_str)
+        if dedup and abs_p in seen:
+            skipped_duplicates += 1
+            return
+        tracks.append(probe_track(abs_p, hint_title, hint_artist, hint_dur, cover_cache=cover_cache, meta_cache=meta_cache))
+        if dedup:
+            seen.add(abs_p)
+        added += 1
+
     for raw in paths:
         p = clean_path(raw)
         if not p:
             continue
         if os.path.isdir(p):
             for f in scan_audio_folder(p, max_tracks=max(0, MAX_TRACKS - len(tracks))):
-                tracks.append(probe_track(f))
-                added += 1
+                _try_append(f)
         elif os.path.isfile(p) and is_audio_file(p):
-            if len(tracks) < MAX_TRACKS:
-                tracks.append(probe_track(p))
-                added += 1
+            _try_append(p)
         elif os.path.isfile(p) and is_playlist_file(p):
             for (ep, et, ea, ed) in parse_playlist_file(p):
                 if len(tracks) >= MAX_TRACKS:
                     break
-                tracks.append(probe_track(ep, et, ea, ed))
-                added += 1
-    _atomic_write_text(target, format_m3u8(tracks))
-    return {'ok': True, 'playlistId': playlist_id, 'added': added, 'count': len(tracks)}
+                _try_append(ep, et, ea, ed)
+
+    meta_cache.save()
+    if added > 0:
+        _atomic_write_text(target, format_m3u8(tracks))
+    return {
+        'ok': True,
+        'playlistId': playlist_id,
+        'name': target.stem,
+        'added': added,
+        'skippedDuplicates': skipped_duplicates,
+        'count': len(tracks),
+        'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 2),
+    }
 
 
 def remove_track(playlist_id, index, pl_dir=None):
@@ -1325,6 +1498,88 @@ def pick_audio_files(start_dir='', runner=None, which=None):
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'paths': valid, 'message': ''}
 
 
+def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=None, which=None):
+    ext = (fmt or 'm3u8').lower().lstrip('.')
+    if ext not in ('m3u8', 'pls', 'xspf'):
+        ext = 'm3u8'
+    slug = _slug_for_name(default_name) or 'playlist'
+    initial_dir = clean_path(start_dir) if start_dir else default_music_dir()
+    if not initial_dir or not os.path.isdir(initial_dir):
+        initial_dir = os.path.expanduser('~')
+    suggested = os.path.join(initial_dir, f'{slug}.{ext}')
+    run_cmd = _run_picker if runner is None else runner
+    find_bin = shutil.which if which is None else which
+
+    chosen = ''
+    tried = False
+    cancelled = False
+    last_err = ''
+    for tool, cmd in (
+        ('zenity', [
+            'zenity', '--file-selection', '--save', '--confirm-overwrite',
+            f'--title=Exporter la playlist (.{ext})',
+            f'--filename={suggested}',
+            f'--file-filter=Playlist {ext.upper()} | *.{ext}',
+            '--file-filter=Playlists standard | *.m3u8 *.m3u *.pls *.xspf',
+        ]),
+        ('kdialog', [
+            'kdialog', '--title', f'Exporter la playlist (.{ext})',
+            '--getsavefilename', suggested,
+            f'*.{ext} *.m3u8 *.pls *.xspf|Playlists standard',
+        ]),
+        ('yad', [
+            'yad', '--file', '--save', '--confirm-overwrite',
+            f'--title=Exporter la playlist (.{ext})',
+            f'--filename={suggested}',
+        ]),
+    ):
+        if not find_bin(tool):
+            continue
+        tried = True
+        rc, out, err = _unpack_picker_result(run_cmd(cmd))
+        if rc == 0 and out:
+            chosen = out.splitlines()[0].strip()
+            break
+        if rc == 1 and not err:
+            cancelled = True
+            break
+        last_err = err or f'{tool} exit {rc}'
+
+    if not chosen and not cancelled and not tried:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                chosen = filedialog.asksaveasfilename(
+                    title=f'Exporter la playlist (.{ext})',
+                    initialdir=initial_dir,
+                    initialfile=f'{slug}.{ext}',
+                    defaultextension=f'.{ext}',
+                    filetypes=[
+                        ('Playlist M3U8', '*.m3u8'),
+                        ('Playlist PLS', '*.pls'),
+                        ('Playlist XSPF', '*.xspf'),
+                    ],
+                ) or ''
+                if not chosen:
+                    cancelled = True
+            finally:
+                root.destroy()
+        except Exception:
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': 'Aucun sélecteur graphique disponible.'}
+
+    cleaned = clean_path(chosen)
+    if not cleaned:
+        if cancelled:
+            return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or 'Sélecteur de fichier indisponible.'}
+    if os.path.splitext(cleaned)[1].lower() not in ('.m3u', '.m3u8', '.pls', '.xspf'):
+        cleaned += f'.{ext}'
+    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
+
+
 def main(argv=None):
     args = list(sys.argv[1:] if argv is None else argv)
     if not args:
@@ -1351,6 +1606,18 @@ def main(argv=None):
             res = {'ok': False, 'error': 'missing-args'}
         else:
             res = rename_playlist(rest[0], rest[1])
+    elif cmd == 'duplicate':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-playlist-id'}
+        else:
+            new_name = rest[1] if len(rest) > 1 else ''
+            folder = rest[2] if len(rest) > 2 else ''
+            res = duplicate_playlist(rest[0], new_name=new_name, folder_path=folder)
+    elif cmd == 'toggle-favorite':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = toggle_favorite(rest[0])
     elif cmd == 'delete':
         res = delete_playlist(rest[0]) if rest else {'ok': False, 'error': 'missing-playlist-id'}
     elif cmd == 'import':
@@ -1361,6 +1628,15 @@ def main(argv=None):
     elif cmd == 'add-tracks':
         if len(rest) < 2:
             res = {'ok': False, 'error': 'missing-args'}
+        elif rest[1] == '--stdin':
+            line = sys.stdin.readline()
+            try:
+                payload = json.loads(line or '{}')
+            except json.JSONDecodeError:
+                res = {'ok': False, 'error': 'invalid-json'}
+            else:
+                paths = payload if isinstance(payload, list) else (payload.get('paths') if isinstance(payload, dict) else [])
+                res = add_tracks(rest[0], paths if isinstance(paths, list) else [])
         else:
             res = add_tracks(rest[0], rest[1:])
     elif cmd == 'remove-track':
@@ -1406,6 +1682,11 @@ def main(argv=None):
         res = pick_playlist(rest[0] if rest else '')
     elif cmd == 'pick-files':
         res = pick_audio_files(rest[0] if rest else '')
+    elif cmd == 'pick-export':
+        default_name = rest[0] if len(rest) > 0 else 'playlist'
+        fmt = rest[1] if len(rest) > 1 else 'm3u8'
+        start_dir = rest[2] if len(rest) > 2 else ''
+        res = pick_export_path(default_name=default_name, fmt=fmt, start_dir=start_dir)
     else:
         res = {'ok': False, 'error': 'unknown-command'}
 

@@ -39,6 +39,35 @@ var REPEAT_MODES = [
     { id: "one", label: "Piste" }
 ];
 
+var SORT_MODES = [
+    { id: "custom", label: "Ordre personnalisé", shortLabel: "Ordre" },
+    { id: "title", label: "Titre (A → Z)", shortLabel: "Titre" },
+    { id: "artist", label: "Artiste (A → Z)", shortLabel: "Artiste" },
+    { id: "album", label: "Album (A → Z)", shortLabel: "Album" },
+    { id: "duration", label: "Durée", shortLabel: "Durée" },
+    { id: "lossless", label: "Lossless d'abord", shortLabel: "Lossless" }
+];
+
+function normalizeSortMode(v) {
+    return ["custom", "title", "artist", "album", "duration", "lossless"].indexOf(v) >= 0 ? v : undefined;
+}
+
+function sortModeShortLabel(mode) {
+    const found = SORT_MODES.find(s => s.id === mode);
+    return found ? found.shortLabel : "Ordre";
+}
+
+function sortModeLabel(mode) {
+    const found = SORT_MODES.find(s => s.id === mode);
+    return found ? found.label : "Ordre personnalisé";
+}
+
+function cycleSortMode(mode) {
+    const ids = SORT_MODES.map(s => s.id);
+    const idx = ids.indexOf(mode);
+    return ids[(idx + 1) % ids.length];
+}
+
 function clampNumber(v, min, max, fallback) {
     if (typeof v !== "number" || !Number.isFinite(v)) return fallback;
     return Math.max(min, Math.min(max, v));
@@ -93,7 +122,8 @@ function preferences(value) {
         shuffle: typeof p.shuffle === "boolean" ? p.shuffle : false,
         volume: normalizeVolume(p.volume) !== undefined ? normalizeVolume(p.volume) : 75,
         splitRatio: normalizeSplitRatio(p.splitRatio) !== undefined ? normalizeSplitRatio(p.splitRatio) : 0.56,
-        activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : ""
+        activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : "",
+        sortMode: normalizeSortMode(p.sortMode) || "custom"
     });
 }
 
@@ -110,7 +140,8 @@ var contract = {
         shuffle: v => typeof v === "boolean" ? v : undefined,
         volume: v => normalizeVolume(v),
         splitRatio: v => normalizeSplitRatio(v),
-        activePlaylist: v => normalizePlaylistId(v)
+        activePlaylist: v => normalizePlaylistId(v),
+        sortMode: v => normalizeSortMode(v)
     }
 };
 
@@ -208,6 +239,123 @@ function formatTotalDuration(totalSeconds) {
     if (h > 0) return h + "h " + (m < 10 ? "0" : "") + m + "m";
     if (m > 0) return m + "m " + (s < 10 ? "0" : "") + s + "s";
     return s + "s";
+}
+
+function formatPlaylistMeta(count, totalDuration, formatLabel) {
+    const n = Math.max(0, Math.round(Number(count) || 0));
+    const head = n + " piste" + (n > 1 ? "s" : "");
+    const dur = formatTotalDuration(totalDuration);
+    if (dur) return head + " · " + dur;
+    if (formatLabel) return head + " · " + formatLabel;
+    return head;
+}
+
+function buildFavoritesMap(paths) {
+    const map = {};
+    if (!Array.isArray(paths)) return map;
+    for (let i = 0; i < paths.length; i++) {
+        if (typeof paths[i] === "string" && paths[i].length > 0) map[paths[i]] = true;
+    }
+    return map;
+}
+
+function isFavoriteTrack(favoritesMap, track) {
+    return !!(favoritesMap && track && typeof track.path === "string" && favoritesMap[track.path]);
+}
+
+function formatAddFeedback(playlistName, added, skippedDuplicates) {
+    const a = Math.max(0, Number(added) || 0);
+    const s = Math.max(0, Number(skippedDuplicates) || 0);
+    const target = playlistName ? ("« " + playlistName + " »") : "la playlist";
+    if (a === 0 && s > 0) {
+        return s === 1 ? ("Déjà présente dans " + target) : (s + " pistes déjà dans " + target);
+    }
+    if (a === 1 && s === 0) return "Ajoutée à " + target;
+    if (a > 0 && s > 0) {
+        return a + " ajoutée" + (a > 1 ? "s" : "") + " · " + s + " doublon" + (s > 1 ? "s" : "") + " ignoré" + (s > 1 ? "s" : "");
+    }
+    if (a > 1) return a + " pistes ajoutées à " + target;
+    return "";
+}
+
+function _cmpText(a, b) {
+    const sa = normalizeSearch(a);
+    const sb = normalizeSearch(b);
+    if (sa < sb) return -1;
+    if (sa > sb) return 1;
+    return 0;
+}
+
+function _trackTitleKey(t) {
+    return (t && (t.title || t.fileName)) || "";
+}
+
+function _trackNumVal(t) {
+    const n = Number(t && t.trackNumber);
+    return (Number.isFinite(n) && n > 0) ? n : 999999;
+}
+
+function sortTracks(tracks, sortMode) {
+    if (!Array.isArray(tracks)) return [];
+    const mode = normalizeSortMode(sortMode) || "custom";
+    const copy = tracks.map((t, i) => (
+        t && t.originalIndex !== undefined
+            ? t
+            : Object.assign({ originalIndex: i }, t)
+    ));
+    if (mode === "custom") return copy;
+
+    copy.sort((a, b) => {
+        if (mode === "title") {
+            return _cmpText(_trackTitleKey(a), _trackTitleKey(b))
+                || _cmpText(a.artist, b.artist)
+                || (a.originalIndex - b.originalIndex);
+        }
+        if (mode === "artist") {
+            const aa = normalizeSearch(a.artist || a.albumArtist || "");
+            const ba = normalizeSearch(b.artist || b.albumArtist || "");
+            if (!aa && ba) return 1;
+            if (aa && !ba) return -1;
+            return _cmpText(aa, ba)
+                || _cmpText(a.album, b.album)
+                || (_trackNumVal(a) - _trackNumVal(b))
+                || _cmpText(_trackTitleKey(a), _trackTitleKey(b))
+                || (a.originalIndex - b.originalIndex);
+        }
+        if (mode === "album") {
+            const al = normalizeSearch(a.album || "");
+            const bl = normalizeSearch(b.album || "");
+            if (!al && bl) return 1;
+            if (al && !bl) return -1;
+            return _cmpText(al, bl)
+                || (_trackNumVal(a) - _trackNumVal(b))
+                || _cmpText(_trackTitleKey(a), _trackTitleKey(b))
+                || (a.originalIndex - b.originalIndex);
+        }
+        if (mode === "duration") {
+            const da = (Number(a.duration) > 0) ? Number(a.duration) : Number.MAX_SAFE_INTEGER;
+            const db = (Number(b.duration) > 0) ? Number(b.duration) : Number.MAX_SAFE_INTEGER;
+            if (da !== db) return da - db;
+            return _cmpText(_trackTitleKey(a), _trackTitleKey(b)) || (a.originalIndex - b.originalIndex);
+        }
+        if (mode === "lossless") {
+            const la = a.lossless ? 1 : 0;
+            const lb = b.lossless ? 1 : 0;
+            if (la !== lb) return lb - la;
+            const bda = Number(a.bitDepth) || 0;
+            const bdb = Number(b.bitDepth) || 0;
+            if (bda !== bdb) return bdb - bda;
+            const sra = Number(a.sampleRate) || 0;
+            const srb = Number(b.sampleRate) || 0;
+            if (sra !== srb) return srb - sra;
+            const bra = Number(a.bitrateKbps) || 0;
+            const brb = Number(b.bitrateKbps) || 0;
+            if (bra !== brb) return brb - bra;
+            return _cmpText(_trackTitleKey(a), _trackTitleKey(b)) || (a.originalIndex - b.originalIndex);
+        }
+        return a.originalIndex - b.originalIndex;
+    });
+    return copy;
 }
 
 function cycleRepeat(mode) {
