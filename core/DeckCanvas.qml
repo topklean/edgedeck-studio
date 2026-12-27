@@ -84,7 +84,6 @@ Item {
         onDraggingChanged: wakeChrome()
         onInOverviewChanged: wakeChrome()
         onCommittedIndexChanged: wakeChrome()
-        Component.onCompleted: wakeChrome()
         // Passive interaction observers: wake indicators without ever stealing taps or gestures.
         HoverHandler {
             acceptedDevices: PointerDevice.AllDevices
@@ -368,7 +367,7 @@ Item {
             function onCurrentPageChanged() { canvas.removalSelection = null; if (deletion) deletion.close(); canvas.syncPage() }
             function onRevisionChanged() { canvas.removalSelection = null; canvas.syncPage(); if(canvas.dragPageId || canvas.dragWidgetId){canvas.resetCardDrag();canvas.resetWidgetDrag()} }
         }
-        Component.onCompleted: syncPage()
+        Component.onCompleted: { syncPage(); wakeChrome() }
         SwipeSurface { navigation: canvas; enabled: !canvas.inOverview && canvasRoot.deckStore.pages.count > 0 }
         // Empty display state when a newly activated secondary screen has 0 pages yet.
         Column {

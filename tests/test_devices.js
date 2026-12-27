@@ -574,4 +574,5 @@ assert.match(read('studio/StudioTabHost.qml'), /setDisplayFullscreen:\s*host\.se
 assert.match(read('studio/StudioWindow.qml'), /function applyDeckOutput\(name\)/);
 assert.ok(read('studio/StudioPreferences.qml').includes('\\/displays\\/[^/]+\\.json'), 'StudioPreferences maps per-display JSON to profile studio.ini');
 assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
+assert.equal((deckCanvasSrc.match(/^        Component\.onCompleted:/gm) || []).length, 1, 'DeckCanvas canvas single Component.onCompleted');
 console.log('PASS Devices: pool multi-écrans stable (zéro déco Twitch / routage audio préservé), sans bandeau haut, sélecteur Pages adaptatif.');
