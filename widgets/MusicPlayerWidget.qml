@@ -261,10 +261,27 @@ Design.EdgeSurface {
         musicService.ensureGroupPage(Math.floor(idx / groupsPageSize))
     }
 
+    function isGroupCurrent(groupObj) {
+        if (preview || !groupObj || !currentTrack || !currentTrack.path) return false
+        const trackPath = String(currentTrack.path || "")
+        const trackDir = MusicLogic.parentFolderPath(trackPath).toLowerCase()
+        const gDir = String(groupObj.folderPath || "").replace(/\/+$/, "").toLowerCase()
+        const mode = groupObj.mode || viewMode
+        if (mode === "folders")
+            return gDir.length > 0 && trackDir === gDir
+        if (gDir.length > 0 && (trackDir === gDir || trackDir.indexOf(gDir + "/") === 0))
+            return true
+        const norm = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+        const curAlb = norm(currentTrack.album || "")
+        if (curAlb && groupObj.key === ("alb:" + curAlb)) return true
+        if (curAlb && norm(groupObj.title || "") === curAlb) return true
+        return false
+    }
+
     function ensureVisibleTracksLoaded() {
         if (preview || addingTracksMode || !isIndexedPlaylist || !liveBound || totalTracksCount <= 0) return
-        const topIdx = Math.max(0, Math.floor(trackList.contentY / 39))
-        const botIdx = Math.min(totalTracksCount - 1, Math.floor((trackList.contentY + trackList.height) / 39) + 12)
+        const topIdx = Math.max(0, Math.floor(trackList.contentY / 43))
+        const botIdx = Math.min(totalTracksCount - 1, Math.floor((trackList.contentY + trackList.height) / 43) + 12)
         musicService.ensureTrackPage(Math.floor(topIdx / tracksPageSize))
         musicService.ensureTrackPage(Math.floor(botIdx / tracksPageSize))
     }
@@ -969,6 +986,7 @@ Design.EdgeSurface {
                                 fillMode: Image.PreserveAspectCrop
                                 asynchronous: true
                                 smooth: true
+                                mipmap: true
                                 cache: true
                                 sourceSize: Qt.size(256, 256)
                                 visible: status === Image.Ready
@@ -1009,7 +1027,7 @@ Design.EdgeSurface {
 
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 2
+                        spacing: 3
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 6
@@ -1022,30 +1040,10 @@ Design.EdgeSurface {
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
                             }
-                            Rectangle {
-                                visible: root.prefs.showFormatBadge && root.formatTag.length > 0
-                                implicitWidth: fmtText.implicitWidth + 10
-                                implicitHeight: 18
-                                radius: 9
-                                color: root.currentTrack && root.currentTrack.lossless
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
-                                    : root.theme.surface
-                                border.width: 1
-                                border.color: root.currentTrack && root.currentTrack.lossless ? root.theme.accent : root.theme.border
-                                Text {
-                                    id: fmtText
-                                    anchors.centerIn: parent
-                                    text: root.formatTag
-                                    color: root.currentTrack && root.currentTrack.lossless ? root.theme.accent : root.theme.muted
-                                    font.pixelSize: 10
-                                    font.bold: true
-                                    textFormat: Text.PlainText
-                                }
-                            }
                             MediaCtrlBtn {
                                 id: nowPlayingFavBtn
                                 variant: "ghost"
-                                btnSize: 26
+                                btnSize: 28
                                 activeState: root.currentTrackIsFavorite
                                 enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
                                 Accessible.name: root.currentTrackIsFavorite ? "Retirer des Favoris" : "Ajouter aux Favoris"
@@ -1053,7 +1051,7 @@ Design.EdgeSurface {
                                 contentItem: Item {
                                     IconGlyph {
                                         anchors.centerIn: parent
-                                        width: 15; height: 15
+                                        width: 16; height: 16
                                         name: root.currentTrackIsFavorite ? "heartFilled" : "heart"
                                         ink: root.currentTrackIsFavorite ? root.theme.accent : root.theme.muted
                                     }
@@ -1061,7 +1059,7 @@ Design.EdgeSurface {
                             }
                             MediaCtrlBtn {
                                 variant: "ghost"
-                                btnSize: 26
+                                btnSize: 28
                                 activeState: root.showSidePlaylist || root.showOverlayPlaylist
                                 enabled: !root.preview
                                 Accessible.name: "Afficher ou masquer la playlist"
@@ -1078,20 +1076,45 @@ Design.EdgeSurface {
                                 contentItem: Item {
                                     IconGlyph {
                                         anchors.centerIn: parent
-                                        width: 15; height: 15
+                                        width: 16; height: 16
                                         name: "playlist"
                                         ink: (root.showSidePlaylist || root.showOverlayPlaylist) ? root.theme.accent : root.theme.muted
                                     }
                                 }
                             }
                         }
-                        Text {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: root.statusMessage.length > 0 ? root.statusMessage : root.displayArtist
-                            color: root.statusMessage.length > 0 ? "#ef7777" : root.theme.muted
-                            font.pixelSize: 11
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.statusMessage.length > 0 ? root.statusMessage : root.displayArtist
+                                color: root.statusMessage.length > 0 ? "#ef7777" : root.theme.muted
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            // Subtle technical format badge placed after artist/album
+                            Rectangle {
+                                id: nowPlayingFormatPill
+                                visible: root.statusMessage.length === 0 && root.prefs.showFormatBadge && root.formatTag.length > 0
+                                implicitWidth: fmtText.implicitWidth + 10
+                                implicitHeight: 16
+                                radius: 8
+                                color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.65)
+                                border.width: 1
+                                border.color: Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.72)
+                                Text {
+                                    id: fmtText
+                                    anchors.centerIn: parent
+                                    text: root.formatTag
+                                    color: root.theme.muted
+                                    opacity: 0.85
+                                    font.pixelSize: 9
+                                    font.bold: false
+                                    textFormat: Text.PlainText
+                                }
+                            }
                         }
                     }
                 }
@@ -2030,7 +2053,7 @@ Design.EdgeSurface {
                                 } else if (root.dragPointerY > trackList.height - edge && trackList.contentY < maxY) {
                                     trackList.contentY = Math.min(maxY, trackList.contentY + 6)
                                 }
-                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 39, root.tracks.length)
+                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 43, root.tracks.length)
                             }
                         }
 
@@ -2100,7 +2123,7 @@ Design.EdgeSurface {
                                 readonly property bool alreadyInPlaylist: root.addingTracksMode && !!(modelData && modelData.path && root.currentTrackPathsSet[modelData.path])
                                 readonly property bool isFavorite: !root.preview && MusicLogic.isFavoriteTrack(root.favoritesMap, modelData)
                                 width: Math.max(0, trackList.width - 9)
-                                height: 36
+                                height: 40
                                 radius: 5
                                 opacity: (isDragSource || isPlaceholder) ? 0.35 : 1.0
                                 color: isCurrent
@@ -2125,6 +2148,8 @@ Design.EdgeSurface {
                                         if (root.addingTracksMode) {
                                             if (row.modelData && row.modelData.path)
                                                 root.addSingleTrackToPlaylist(root.currentPlaylistId, row.modelData.path)
+                                        } else if (row.isCurrent) {
+                                            root.togglePlayPause()
                                         } else {
                                             root.playIndex(row.origIdx, true)
                                         }
@@ -2144,8 +2169,8 @@ Design.EdgeSurface {
                                     Rectangle {
                                         id: rowThumbBox
                                         visible: !root.preview && !!(row.modelData.coverUrl) && rowThumbImg.status === Image.Ready
-                                        Layout.preferredWidth: 25
-                                        Layout.preferredHeight: 25
+                                        Layout.preferredWidth: 30
+                                        Layout.preferredHeight: 30
                                         radius: 4
                                         color: root.theme.surface
                                         border.width: row.isCurrent ? 1 : 0
@@ -2161,21 +2186,22 @@ Design.EdgeSurface {
                                                 fillMode: Image.PreserveAspectCrop
                                                 asynchronous: true
                                                 smooth: true
+                                                mipmap: true
                                                 cache: true
-                                                sourceSize: Qt.size(64, 64)
+                                                sourceSize: Qt.size(128, 128)
                                             }
                                         }
                                     }
 
                                     Item {
                                         visible: !rowThumbBox.visible
-                                        Layout.preferredWidth: 18
-                                        Layout.preferredHeight: 18
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
                                         IconGlyph {
                                             visible: row.isCurrent
                                             anchors.centerIn: parent
-                                            width: 14; height: 14
-                                            name: root.isPlaying ? "eq" : "play"
+                                            width: 16; height: 16
+                                            name: root.isPlaying ? "pause" : "play"
                                             ink: root.theme.accent
                                         }
                                         Text {
@@ -2259,18 +2285,18 @@ Design.EdgeSurface {
                                     // Queue button on track row: left-click = add to end of queue, right-click = play next
                                     Rectangle {
                                         visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
-                                        radius: 11
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        radius: 14
                                         color: queueRowArea.containsMouse
                                             ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
                                             : "transparent"
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 13; height: 13
+                                            width: 16; height: 16
                                             name: "queue"
                                             ink: queueRowArea.containsMouse ? root.theme.accent : root.theme.muted
-                                            opacity: queueRowArea.containsMouse || rowMouse.containsMouse ? 0.9 : 0.42
+                                            opacity: queueRowArea.containsMouse || rowMouse.containsMouse ? 0.92 : 0.48
                                         }
                                         MouseArea {
                                             id: queueRowArea
@@ -2291,18 +2317,18 @@ Design.EdgeSurface {
                                     // 1-tap Favorite heart toggle on track row
                                     Rectangle {
                                         visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
-                                        radius: 11
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        radius: 14
                                         color: favRowArea.containsMouse
                                             ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
                                             : "transparent"
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 13; height: 13
+                                            width: 16; height: 16
                                             name: row.isFavorite ? "heartFilled" : "heart"
                                             ink: row.isFavorite ? root.theme.accent : root.theme.muted
-                                            opacity: row.isFavorite ? 1.0 : (favRowArea.containsMouse || rowMouse.containsMouse ? 0.85 : 0.38)
+                                            opacity: row.isFavorite ? 1.0 : (favRowArea.containsMouse || rowMouse.containsMouse ? 0.88 : 0.44)
                                         }
                                         MouseArea {
                                             id: favRowArea
@@ -2319,9 +2345,9 @@ Design.EdgeSurface {
                                     // Explicit playlist picker "+" button on track row
                                     Rectangle {
                                         visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
-                                        radius: 11
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        radius: 14
                                         color: quickAddArea.containsMouse
                                             ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.20)
                                             : "transparent"
@@ -2329,7 +2355,7 @@ Design.EdgeSurface {
                                         border.color: root.theme.accent
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 14; height: 14
+                                            width: 16; height: 16
                                             name: "plus"
                                             ink: quickAddArea.containsMouse ? root.theme.accent : root.theme.muted
                                         }
@@ -2350,18 +2376,18 @@ Design.EdgeSurface {
                                     // Track context menu button "⋯" (Wave 4 item 9)
                                     Rectangle {
                                         visible: !root.preview && !root.addingTracksMode && !!(row.modelData && row.modelData.path)
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
-                                        radius: 11
+                                        Layout.preferredWidth: 28
+                                        Layout.preferredHeight: 28
+                                        radius: 14
                                         color: moreRowArea.containsMouse
                                             ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
                                             : "transparent"
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 14; height: 14
+                                            width: 17; height: 17
                                             name: "more"
                                             ink: moreRowArea.containsMouse ? root.theme.accent : root.theme.muted
-                                            opacity: moreRowArea.containsMouse || rowMouse.containsMouse ? 0.95 : 0.45
+                                            opacity: moreRowArea.containsMouse || rowMouse.containsMouse ? 0.95 : 0.50
                                         }
                                         MouseArea {
                                             id: moreRowArea
@@ -2372,18 +2398,18 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Drag-and-drop reorder handle (+10%)
+                                    // Drag-and-drop reorder handle
                                     Item {
                                         id: dragHandle
                                         visible: root.canReorderTracks
-                                        Layout.preferredWidth: 20
-                                        Layout.preferredHeight: 26
+                                        Layout.preferredWidth: 26
+                                        Layout.preferredHeight: 28
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 15; height: 15
+                                            width: 17; height: 17
                                             name: "grip"
                                             ink: dragHandleArea.pressed || dragHandleArea.containsMouse ? root.theme.accent : root.theme.muted
-                                            opacity: dragHandleArea.pressed || dragHandleArea.containsMouse ? 0.95 : 0.48
+                                            opacity: dragHandleArea.pressed || dragHandleArea.containsMouse ? 0.95 : 0.52
                                         }
                                         MouseArea {
                                             id: dragHandleArea
@@ -2402,7 +2428,7 @@ Design.EdgeSurface {
                                                 if (!root.trackDragActive) return
                                                 const pt = mapToItem(trackListContainer, mouse.x, mouse.y)
                                                 root.dragPointerY = Math.max(0, Math.min(trackListContainer.height, pt.y))
-                                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 39, root.tracks.length)
+                                                root.dragTrackTo = MusicLogic.dropIndexForY(trackList.contentY + root.dragPointerY, 43, root.tracks.length)
                                             }
                                             onReleased: {
                                                 const from = root.dragTrackFrom
@@ -2421,15 +2447,15 @@ Design.EdgeSurface {
                                         }
                                     }
 
-                                    // Remove button on managed .m3u8 playlists (+10%)
+                                    // Remove button on managed .m3u8 playlists
                                     Item {
                                         visible: !root.preview && !root.addingTracksMode && root.currentPlaylistEditable
-                                        Layout.preferredWidth: 20
-                                        Layout.preferredHeight: 22
+                                        Layout.preferredWidth: 26
+                                        Layout.preferredHeight: 28
                                         IconGlyph {
-                                            anchors.centerIn: parent; width: 14; height: 14; name: "close"
+                                            anchors.centerIn: parent; width: 16; height: 16; name: "close"
                                             ink: removeTrackArea.containsMouse ? "#ef7777" : root.theme.muted
-                                            opacity: removeTrackArea.containsMouse ? 1 : 0.65
+                                            opacity: removeTrackArea.containsMouse ? 1 : 0.70
                                         }
                                         MouseArea {
                                             id: removeTrackArea
@@ -2455,8 +2481,8 @@ Design.EdgeSurface {
                             color: root.theme.accent
                             readonly property real targetY: {
                                 const idx = root.dragTrackTo
-                                const offset = root.dragTrackTo > root.dragTrackFrom ? 37 : -1
-                                return idx * 39 + offset - trackList.contentY
+                                const offset = root.dragTrackTo > root.dragTrackFrom ? 41 : -1
+                                return idx * 43 + offset - trackList.contentY
                             }
                             y: Math.max(0, Math.min(trackListContainer.height - 2, targetY))
                             Rectangle { width: 6; height: 6; radius: 3; anchors.verticalCenter: parent.verticalCenter; x: -2; color: root.theme.accent }
@@ -2537,6 +2563,8 @@ Design.EdgeSurface {
                                     return root.resolveGroupAt(index)
                                 }
                                 readonly property bool isPlaceholder: !modelData || !modelData.key
+                                readonly property bool isGroupNow: !isPlaceholder && root.isGroupCurrent(modelData)
+                                readonly property bool isGroupPlaying: isGroupNow && root.isPlaying
                                 onIsPlaceholderChanged: if (isPlaceholder) root.ensureGroupForIndex(index)
                                 Component.onCompleted: if (isPlaceholder) root.ensureGroupForIndex(index)
                                 width: albumFolderGrid.cellWidth
@@ -2547,11 +2575,11 @@ Design.EdgeSurface {
                                     anchors.fill: parent
                                     anchors.margins: 3
                                     radius: 6
-                                    color: !gCell.isPlaceholder && gCardArea.containsMouse
-                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.14)
+                                    color: !gCell.isPlaceholder && (gCardArea.containsMouse || gCell.isGroupNow)
+                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, gCell.isGroupNow ? 0.16 : 0.12)
                                         : root.theme.panel
-                                    border.width: 1
-                                    border.color: !gCell.isPlaceholder && gCardArea.containsMouse ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
+                                    border.width: gCell.isGroupNow ? 1.5 : 1
+                                    border.color: !gCell.isPlaceholder && (gCardArea.containsMouse || gCell.isGroupNow) ? root.theme.accent : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.6)
 
                                     MouseArea {
                                         id: gCardArea
@@ -2583,15 +2611,16 @@ Design.EdgeSurface {
                                                     fillMode: Image.PreserveAspectCrop
                                                     asynchronous: true
                                                     smooth: true
+                                                    mipmap: true
                                                     cache: true
-                                                    sourceSize: Qt.size(200, 200)
+                                                    sourceSize: Qt.size(384, 384)
                                                     visible: status === Image.Ready
                                                 }
                                             }
                                             IconGlyph {
                                                 visible: gCoverImg.status !== Image.Ready
                                                 anchors.centerIn: parent
-                                                width: 28; height: 28
+                                                width: 30; height: 30
                                                 name: root.viewMode === "folders" ? "folder" : "grid"
                                                 ink: root.theme.accent
                                                 opacity: 0.55
@@ -2622,13 +2651,13 @@ Design.EdgeSurface {
                                                 anchors.left: parent.left
                                                 anchors.top: parent.top
                                                 anchors.margins: 4
-                                                width: 24; height: 24; radius: 12
+                                                width: 28; height: 28; radius: 14
                                                 color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.90)
                                                 border.width: 1
                                                 border.color: hideFolderCardArea.containsMouse ? "#ef7777" : root.theme.border
                                                 IconGlyph {
                                                     anchors.centerIn: parent
-                                                    width: 13; height: 13
+                                                    width: 15; height: 15
                                                     name: "eyeOff"
                                                     ink: hideFolderCardArea.containsMouse ? "#ef7777" : root.theme.muted
                                                 }
@@ -2640,24 +2669,28 @@ Design.EdgeSurface {
                                                     onClicked: root.excludeFolderAction(gCell.modelData.folderPath)
                                                 }
                                             }
-                                            // Quick-play circular badge on hover
+                                            // Quick Play/Pause circular badge (synchronized when this album/folder is playing!)
                                             Rectangle {
-                                                visible: !root.preview && gCardArea.containsMouse
+                                                id: cardPlayBadge
+                                                visible: !root.preview && !gCell.isPlaceholder && (gCardArea.containsMouse || gCell.isGroupNow)
                                                 anchors.right: parent.right
                                                 anchors.bottom: parent.bottom
                                                 anchors.margins: 5
-                                                width: 26; height: 26; radius: 13
+                                                width: 32; height: 32; radius: 16
                                                 color: root.theme.accent
                                                 IconGlyph {
                                                     anchors.centerIn: parent
-                                                    width: 13; height: 13
-                                                    name: "play"
+                                                    width: 16; height: 16
+                                                    name: gCell.isGroupPlaying ? "pause" : "play"
                                                     ink: root.theme.black || "#070a10"
                                                 }
                                                 MouseArea {
                                                     anchors.fill: parent
                                                     cursorShape: Qt.PointingHandCursor
-                                                    onClicked: root.playGroupCard(gCell.modelData)
+                                                    onClicked: {
+                                                        if (gCell.isGroupNow) root.togglePlayPause()
+                                                        else root.playGroupCard(gCell.modelData)
+                                                    }
                                                 }
                                             }
                                         }
@@ -2728,8 +2761,9 @@ Design.EdgeSurface {
                                                 fillMode: Image.PreserveAspectCrop
                                                 asynchronous: true
                                                 smooth: true
+                                                mipmap: true
                                                 cache: true
-                                                sourceSize: Qt.size(96, 96)
+                                                sourceSize: Qt.size(192, 192)
                                                 visible: status === Image.Ready
                                             }
                                         }
@@ -2767,29 +2801,35 @@ Design.EdgeSurface {
                                     }
 
                                     PlayerBtn {
-                                        btnSize: 26
+                                        id: detailPlayPauseBtn
+                                        readonly property bool isDetailCurrent: root.isGroupCurrent(root.activeGroup)
+                                        readonly property bool isDetailPlaying: isDetailCurrent && root.isPlaying
+                                        btnSize: 30
                                         primary: true
-                                        glyph: "play"; glyphSize: 13
-                                        tip: "Lire tout l'album / dossier"
-                                        onClicked: if (root.activeGroup) root.playGroupTracks(root.activeGroup.tracks)
+                                        glyph: isDetailPlaying ? "pause" : "play"; glyphSize: 15
+                                        tip: isDetailPlaying ? "Mettre en pause" : "Lire tout l'album / dossier"
+                                        onClicked: {
+                                            if (isDetailCurrent) root.togglePlayPause()
+                                            else if (root.activeGroup) root.playGroupTracks(root.activeGroup.tracks)
+                                        }
                                     }
                                     PlayerBtn {
-                                        btnSize: 26
-                                        glyph: "queue"; glyphSize: 13; glyphColor: root.theme.accent
+                                        btnSize: 30
+                                        glyph: "queue"; glyphSize: 15; glyphColor: root.theme.accent
                                         tip: "Ajouter tout à la file « À suivre »"
                                         onClicked: if (root.activeGroup) root.enqueueGroupTracks(root.activeGroup.tracks)
                                     }
                                     PlayerBtn {
-                                        btnSize: 26
-                                        glyph: "addTracks"; glyphSize: 13; glyphColor: root.theme.text
+                                        btnSize: 30
+                                        glyph: "addTracks"; glyphSize: 15; glyphColor: root.theme.text
                                         tip: "Ajouter tout à une playlist"
                                         onClicked: if (root.activeGroup) root.requestAddTracks(root.activeGroup.tracks.map(t => t.path), root.activeGroup.title)
                                     }
                                     PlayerBtn {
                                         id: hideGroupFolderBtn
                                         visible: !root.preview && !!(root.activeGroup && root.activeGroup.folderPath)
-                                        btnSize: 26
-                                        glyph: "eyeOff"; glyphSize: 13
+                                        btnSize: 30
+                                        glyph: "eyeOff"; glyphSize: 15
                                         tip: "Masquer ce dossier de la bibliothèque (sans supprimer les fichiers)"
                                         onClicked: if (root.activeGroup && root.activeGroup.folderPath) root.excludeFolderAction(root.activeGroup.folderPath)
                                     }
@@ -2820,7 +2860,7 @@ Design.EdgeSurface {
                                     readonly property bool isCurrent: !root.preview && !!(root.currentTrack && modelData && root.currentTrack.path === modelData.path)
                                     readonly property bool isFavorite: !root.preview && MusicLogic.isFavoriteTrack(root.favoritesMap, modelData)
                                     width: Math.max(0, ListView.view.width - 6)
-                                    height: 34
+                                    height: 38
                                     radius: 5
                                     color: isCurrent
                                         ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
@@ -2837,6 +2877,8 @@ Design.EdgeSurface {
                                         onClicked: mouse => {
                                             if (mouse.button === Qt.RightButton)
                                                 root.openTrackMenu(gTrackRow.modelData, gTrackRow.origIdx)
+                                            else if (gTrackRow.isCurrent)
+                                                root.togglePlayPause()
                                             else if (root.activeGroup && Array.isArray(root.activeGroup.tracks))
                                                 root.playGroupTracks(root.activeGroup.tracks, gTrackRow.index)
                                             else
@@ -2849,14 +2891,24 @@ Design.EdgeSurface {
                                         anchors.fill: parent
                                         anchors.leftMargin: 8; anchors.rightMargin: 6
                                         spacing: 6
-                                        Text {
-                                            Layout.preferredWidth: 18
-                                            horizontalAlignment: Text.AlignHCenter
-                                            text: (gTrackRow.modelData.trackNumber || 0) > 0 ? String(gTrackRow.modelData.trackNumber) : String(gTrackRow.index + 1)
-                                            color: gTrackRow.isCurrent ? root.theme.accent : root.theme.muted
-                                            font.pixelSize: 11
-                                            font.bold: gTrackRow.isCurrent
-                                            textFormat: Text.PlainText
+                                        Item {
+                                            Layout.preferredWidth: 22
+                                            Layout.preferredHeight: 22
+                                            IconGlyph {
+                                                visible: gTrackRow.isCurrent
+                                                anchors.centerIn: parent
+                                                width: 15; height: 15
+                                                name: root.isPlaying ? "pause" : "play"
+                                                ink: root.theme.accent
+                                            }
+                                            Text {
+                                                visible: !gTrackRow.isCurrent
+                                                anchors.centerIn: parent
+                                                text: (gTrackRow.modelData.trackNumber || 0) > 0 ? String(gTrackRow.modelData.trackNumber) : String(gTrackRow.index + 1)
+                                                color: root.theme.muted
+                                                font.pixelSize: 11
+                                                textFormat: Text.PlainText
+                                            }
                                         }
                                         Text {
                                             Layout.fillWidth: true
@@ -2875,13 +2927,13 @@ Design.EdgeSurface {
                                             textFormat: Text.PlainText
                                         }
                                         Rectangle {
-                                            Layout.preferredWidth: 22; Layout.preferredHeight: 22; radius: 11
+                                            Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14
                                             color: "transparent"
                                             IconGlyph {
-                                                anchors.centerIn: parent; width: 13; height: 13
+                                                anchors.centerIn: parent; width: 16; height: 16
                                                 name: gTrackRow.isFavorite ? "heartFilled" : "heart"
                                                 ink: gTrackRow.isFavorite ? root.theme.accent : root.theme.muted
-                                                opacity: gTrackRow.isFavorite ? 1.0 : 0.45
+                                                opacity: gTrackRow.isFavorite ? 1.0 : 0.48
                                             }
                                             MouseArea {
                                                 anchors.fill: parent
@@ -2890,9 +2942,9 @@ Design.EdgeSurface {
                                             }
                                         }
                                         Rectangle {
-                                            Layout.preferredWidth: 22; Layout.preferredHeight: 22; radius: 11
+                                            Layout.preferredWidth: 28; Layout.preferredHeight: 28; radius: 14
                                             color: "transparent"
-                                            IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "more"; ink: root.theme.muted }
+                                            IconGlyph { anchors.centerIn: parent; width: 17; height: 17; name: "more"; ink: root.theme.muted }
                                             MouseArea {
                                                 anchors.fill: parent
                                                 cursorShape: Qt.PointingHandCursor
@@ -3141,7 +3193,7 @@ Design.EdgeSurface {
                                                 anchors.fill: parent
                                                 source: (root.contextTrack && root.contextTrack.coverUrl) ? root.contextTrack.coverUrl : ""
                                                 fillMode: Image.PreserveAspectCrop
-                                                asynchronous: true; smooth: true; cache: true; sourceSize: Qt.size(72, 72)
+                                                asynchronous: true; smooth: true; mipmap: true; cache: true; sourceSize: Qt.size(160, 160)
                                                 visible: status === Image.Ready
                                             }
                                         }
@@ -3811,7 +3863,7 @@ Design.EdgeSurface {
                                     readonly property bool confirmingDelete: root.confirmDeleteId === modelData.id
                                     readonly property bool isRenaming: root.renamingPlaylistId === modelData.id
                                     width: Math.max(0, drawerPlaylistList.width - 9)
-                                    height: 38
+                                    height: 42
                                     radius: 5
                                     color: active
                                         ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
@@ -3884,7 +3936,7 @@ Design.EdgeSurface {
                                         spacing: 4
 
                                         IconGlyph {
-                                            width: 15; height: 15
+                                            width: 17; height: 17
                                             name: plItem.isFavorites
                                                 ? "heartFilled"
                                                 : (plItem.modelData.isSmart ? MusicLogic.smartPlaylistIcon(plItem.modelData.smartKind || "") : "playlist")
@@ -3916,8 +3968,8 @@ Design.EdgeSurface {
                                         // Add tracks directly to this custom playlist
                                         PlayerBtn {
                                             visible: plItem.isManaged && !plItem.confirmingDelete
-                                            btnSize: 24
-                                            glyph: "addTracks"; glyphSize: 13; glyphColor: root.theme.accent
+                                            btnSize: 28
+                                            glyph: "addTracks"; glyphSize: 15; glyphColor: root.theme.accent
                                             tip: "Ajouter des pistes à cette playlist"
                                             onClicked: root.openBuiltInTrackPickerFor(plItem.modelData.id)
                                         }
@@ -3925,8 +3977,8 @@ Design.EdgeSurface {
                                         // Rename inline (managed playlists other than Favoris)
                                         PlayerBtn {
                                             visible: plItem.isManaged && !plItem.isFavorites && !plItem.confirmingDelete
-                                            btnSize: 24
-                                            glyph: "edit"; glyphSize: 13
+                                            btnSize: 28
+                                            glyph: "edit"; glyphSize: 15
                                             tip: "Renommer la playlist"
                                             onClicked: {
                                                 root.confirmDeleteId = ""
@@ -3937,8 +3989,8 @@ Design.EdgeSurface {
                                         // Duplicate playlist (available on folder, external & managed playlists)
                                         PlayerBtn {
                                             visible: !plItem.confirmingDelete
-                                            btnSize: 24
-                                            glyph: "copy"; glyphSize: 13
+                                            btnSize: 28
+                                            glyph: "copy"; glyphSize: 15
                                             tip: "Dupliquer en playlist .m3u8"
                                             onClicked: root.duplicatePlaylistAction(plItem.modelData.id)
                                         }
@@ -3946,11 +3998,11 @@ Design.EdgeSurface {
                                         // Delete this custom playlist (clear 2-step pill confirmation, never touches audio files)
                                         PlayerBtn {
                                             visible: plItem.isManaged
-                                            btnSize: 24
-                                            implicitWidth: plItem.confirmingDelete ? 60 : 24
+                                            btnSize: 28
+                                            implicitWidth: plItem.confirmingDelete ? 64 : 28
                                             danger: plItem.confirmingDelete
                                             glyph: plItem.confirmingDelete ? "" : "trash"
-                                            glyphSize: 13
+                                            glyphSize: 15
                                             caption: plItem.confirmingDelete ? "Suppr. ?" : ""
                                             captionSize: 10
                                             tip: plItem.confirmingDelete ? "Cliquer pour supprimer la playlist" : "Supprimer la playlist"

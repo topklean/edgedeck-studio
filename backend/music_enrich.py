@@ -410,10 +410,14 @@ def lookup_musicbrainz(http, artist: str, album: str = '', title: str = '', fetc
         cover_path = ''
         if release_id:
             cover_path = _save_online_cover(
+                http, f'https://coverartarchive.org/release/{release_id}/front-1200', cache_root=cache_root,
+            ) or _save_online_cover(
                 http, f'https://coverartarchive.org/release/{release_id}/front-500', cache_root=cache_root,
             )
         if not cover_path and rg_id:
             cover_path = _save_online_cover(
+                http, f'https://coverartarchive.org/release-group/{rg_id}/front-1200', cache_root=cache_root,
+            ) or _save_online_cover(
                 http, f'https://coverartarchive.org/release-group/{rg_id}/front-500', cache_root=cache_root,
             )
         if cover_path:
@@ -546,8 +550,9 @@ def lookup_itunes(http, artist: str, album: str = '', title: str = '', fetch_cov
         if fetch_cover:
             art_url = str(it.get('artworkUrl100') or it.get('artworkUrl60') or '').strip()
             if art_url:
-                art_url = re.sub(r'/\d+x\d+bb\.', '/600x600bb.', art_url)
-                cp = _save_online_cover(http, art_url, cache_root=cache_root)
+                hd_url = re.sub(r'/\d+x\d+bb\.', '/1000x1000bb.', art_url)
+                fb_url = re.sub(r'/\d+x\d+bb\.', '/600x600bb.', art_url)
+                cp = _save_online_cover(http, hd_url, cache_root=cache_root) or _save_online_cover(http, fb_url, cache_root=cache_root)
                 if cp:
                     result['coverPath'] = cp
         return result
@@ -723,10 +728,14 @@ def lookup_acoustid(
         cp = ''
         if release_id:
             cp = _save_online_cover(
+                http, f'https://coverartarchive.org/release/{release_id}/front-1200', cache_root=cache_root,
+            ) or _save_online_cover(
                 http, f'https://coverartarchive.org/release/{release_id}/front-500', cache_root=cache_root,
             )
         if not cp and rg_id:
             cp = _save_online_cover(
+                http, f'https://coverartarchive.org/release-group/{rg_id}/front-1200', cache_root=cache_root,
+            ) or _save_online_cover(
                 http, f'https://coverartarchive.org/release-group/{rg_id}/front-500', cache_root=cache_root,
             )
         if cp:
