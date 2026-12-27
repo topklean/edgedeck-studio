@@ -7,6 +7,6 @@
   "services": [],
   "widgets": [],
   "studioTabs": [
-    {"id": "devices", "title": "Devices", "view": "StudioPage.qml", "order": 10}
+    {"id": "devices", "title": "Périphériques", "view": "StudioPage.qml", "order": 10}
   ]
 }

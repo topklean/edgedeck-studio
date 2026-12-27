@@ -58,7 +58,7 @@ assert.deepEqual(plugin.widgets,[]);
 const tabs = vm.runInNewContext(read('studio/StudioTabs.js')+'\ncontributions');
 const tab = tabs(registry).find(t=>t.id==='devices');
 assert.equal(tab.path,'plugins/devices/StudioPage.qml');
-assert.equal(tab.title,'Devices');
+assert.equal(tab.title,'Périphériques');
 assert.doesNotMatch(read('studio/StudioWindow.qml')+read('studio/StudioTabHost.qml'),/DevicesView|plugins\/devices/);
 const entry = read('plugins/devices/StudioPage.qml'), view = read('plugins/devices/DevicesView.qml');
 const runtime=read('plugins/devices/runtime/DeviceRuntime.qml');
