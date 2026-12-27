@@ -21,13 +21,20 @@ function model() {
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'edge-store-'));
 const file=path.join(dir,'dashboard.json');
 let writes=0;
+const H = vm.createContext({});
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../core/UndoHistory.js'),'utf8').replace(/^\.pragma library\s*/m,''), H);
 function store() {
-    const context=vm.createContext({L:require('./helpers/layout')(), pages:model(), widgets:model(),
-        ready:false, revision:0, preservedJson:'{}', selectedWidget:'', status:'',
+    const context=vm.createContext({L:require('./helpers/layout')(), H, pages:model(), widgets:model(),
+        ready:false, allowEmptyPages:false, canvasCols:64, canvasRows:18, configPath:'',
+        historyState:H.create('',H.MAX_STEPS), _historyByPath:{}, _applyingHistory:false,
+        saveState:'saved', saveSettleTimer:{restart(){},stop(){}},
+        revision:0, preservedJson:'{}', selectedWidget:'', selectedWidgets:[], selectionAnchor:'', _syncingSelection:false, status:'', console:{warn:()=>{}},
         disk:{text:()=>fs.readFileSync(file,'utf8'),setText:text=>{writes++;fs.writeFileSync(file,text)}}
     });
-    for (const [start,end] of [['function widgetIndex(', 'function spec('],
-        ['function snapshot(', 'Component.onCompleted: load()'],
+    for (const [start,end] of [['function isWidgetSelected(', 'function clearSelection('],
+        ['function clearSelection(', 'property string status:'],
+        ['function widgetIndex(', 'function spec('],
+        ['function snapshot(', 'Component.onCompleted: if (configPath) load()'],
         ['function resetBroken(', 'function choosePage('],
         ['function setOption(', 'function setTheme(']]) {
         const part=source.slice(source.indexOf(start),source.indexOf(end));

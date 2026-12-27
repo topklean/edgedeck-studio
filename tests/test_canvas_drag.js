@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const read = p => fs.readFileSync(__dirname + '/../' + p, 'utf8');
+const plain = v => JSON.parse(JSON.stringify(v));
 const D = vm.createContext({});
 vm.runInContext(read('core/CanvasDrag.js').replace(/^\.pragma library\s*/m, ''), D);
 
@@ -24,14 +25,14 @@ function verifyNonOverlapping(plan, allItems) {
 const a = {wid:'a', gx:0, gy:0, gw:8, gh:6};
 const b = {wid:'b', gx:20, gy:0, gw:8, gh:6};
 const freePlan = D.resolveDrag([a], [a, b], 4.4, 2.6, 0.5);
-assert.deepEqual(freePlan.moving[0], {wid:'a', gx:4.5, gy:2.5, gw:8, gh:6});
+assert.deepEqual(plain(freePlan.moving[0]), {wid:'a', gx:4.5, gy:2.5, gw:8, gh:6});
 assert.equal(freePlan.pushed.length, 0);
 verifyNonOverlapping(freePlan, [a, b]);
 
 // 2. Dragging A directly onto adjacent sibling B automatically pushes/swaps B cleanly.
 const bAdj = {wid:'b', gx:8, gy:0, gw:8, gh:6};
 const pushPlan = D.resolveDrag([a], [a, bAdj], 8, 0, 0.5);
-assert.deepEqual(pushPlan.moving[0], {wid:'a', gx:8, gy:0, gw:8, gh:6});
+assert.deepEqual(plain(pushPlan.moving[0]), {wid:'a', gx:8, gy:0, gw:8, gh:6});
 assert.equal(pushPlan.pushed.length, 1);
 assert.equal(pushPlan.pushed[0].wid, 'b');
 verifyNonOverlapping(pushPlan, [a, bAdj]);
@@ -39,7 +40,7 @@ verifyNonOverlapping(pushPlan, [a, bAdj]);
 // 3. Cascade push across 3 tiles in a row: dragging C(16,0) onto A(0,0) pushes A and B to the right.
 const c = {wid:'c', gx:16, gy:0, gw:8, gh:6};
 const cascadePlan = D.resolveDrag([c], [a, bAdj, c], -16, 0, 1);
-assert.deepEqual(cascadePlan.moving[0], {wid:'c', gx:0, gy:0, gw:8, gh:6});
+assert.deepEqual(plain(cascadePlan.moving[0]), {wid:'c', gx:0, gy:0, gw:8, gh:6});
 assert.ok(cascadePlan.pushed.length >= 1);
 verifyNonOverlapping(cascadePlan, [a, bAdj, c]);
 
@@ -61,10 +62,10 @@ verifyNonOverlapping(tightPlan, [small, full]);
 const frame = {wid:'gf1', kind:'group_frame', gx:0, gy:0, gw:24, gh:12};
 const tile = {wid:'w1', kind:'obs_scene', gx:26, gy:0, gw:8, gh:6};
 const ontoFrame = D.resolveDrag([tile], [frame, tile], -24, 2, 0.5);
-assert.deepEqual(ontoFrame.moving[0], {wid:'w1', gx:2, gy:2, gw:8, gh:6});
+assert.deepEqual(plain(ontoFrame.moving[0]), {wid:'w1', gx:2, gy:2, gw:8, gh:6});
 assert.equal(ontoFrame.pushed.length, 0);
 const frameBehind = D.resolveDrag([frame], [frame, tile], 20, 0, 0.5);
-assert.deepEqual(frameBehind.moving[0], {wid:'gf1', gx:20, gy:0, gw:24, gh:12});
+assert.deepEqual(plain(frameBehind.moving[0]), {wid:'gf1', gx:20, gy:0, gw:24, gh:12});
 assert.equal(frameBehind.pushed.length, 0);
 
 console.log('CanvasDrag auto-push, cascade, nearest-target fallback, backdrop layer and non-overlap PASS');

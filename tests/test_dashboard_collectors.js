@@ -107,6 +107,7 @@ assert.equal(commandEvents.at(-1).ok,true);
 ctx.needsObs = true;
 assert.equal(ctx.reconnectObs(),true);
 assert.deepEqual(sentObs.at(-1),{action:'reconnect'});
+ctx.needsObs = false;
 ctx.acceptSystemLine('{"error":"Collecte système indisponible","monitor":{}}');
 assert.ok(ctx.metrics.error);
 ctx.acceptTwitchLine('{"status":"error","message":"Indisponible"}');

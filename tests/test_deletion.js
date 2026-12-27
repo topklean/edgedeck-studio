@@ -21,13 +21,13 @@ function model(rows) {
 }
 function fixture() {
     const s = vm.createContext({
-        ready:true, allowEmptyPages:false, L, currentPage:'p', selectedWidget:'a', revision:1, saves:0,
+        ready:true, allowEmptyPages:false, L, currentPage:'p', selectedWidget:'a', selectedWidgets:['a'], selectionAnchor:'a', _syncingSelection:false, revision:1, saves:0,
         pages:model([{pid:'p',name:'Page A'}, {pid:'q',name:'Page B'}]),
         widgets:model([{wid:'a',pid:'p',kind:'clock'}, {wid:'b',pid:'q',kind:'text',label:'B'}]),
         globalSettings:L.globalOptions({}), save(){s.saves++}
     });
     const src = read('core/DashboardStore.qml');
-    for (const f of ['spec','pageIndex','items','widget','widgetIndex','deletePage','removeWidget','setGlobal','resetGlobals'])
+    for (const f of ['spec','pageIndex','items','widget','widgetIndex','isWidgetSelected','selectWidget','setWidgetSelection','clearSelection','deletePage','removeWidget','setGlobal','resetGlobals'])
         vm.runInContext(extract(src,f),s);
     return s;
 }
@@ -99,7 +99,7 @@ dialog.skip.checked=true;
 dialog.commit();
 assert.equal(calls,0);
 assert.equal(dialog.store.globalSettings.confirmDeletion,true);
-const keys=vm.createContext({Qt:{Key_Delete:42,NoModifier:0},requestDeletion(){calls++}});
+const keys=vm.createContext({Qt:{Key_Delete:42,NoModifier:0},store:{selectedWidgets:['a']},requestDeletion(){calls++},requestMultiDeletion(){calls++}});
 vm.runInContext(extract(read('studio/StudioWindow.qml'),'deleteKey'),keys);
 for (const [key,modifiers,isAutoRepeat] of [[41,0,false],[42,1,false],[42,0,true],[42,0,false]])
     keys.deleteKey({key,modifiers,isAutoRepeat},'widget','a');

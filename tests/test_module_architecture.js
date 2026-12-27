@@ -70,13 +70,13 @@ for (const type of ['StudioHeader','StudioZoomController','StudioPreferences','S
     eq(win.split(type+' {').length-1,1,type);
 for (const token of ['onPagesClicked: selectionFocus.restore()', 'studioZoom.handleWheel(event)', 'id: studioWheelCapture','visible:win.pagesTab','StudioPages {','win: studioRoot.windowContext','viewportHeight: zoomedUi.height','onDeletePageRequested: win.requestDeletion("page", win.store.currentPage)','onResetRequested: resetDialog.open()']) has(win, token);
 for (const type of ['StudioPageList','StudioCanvasCatalog','StudioWidgetProperties']) {
-    ok(new RegExp(type + "\\s*\\{\\s*win: editorPage.win").test(editor), type + " explicit editor context");
+    ok(new RegExp(type + "\\s*\\{[\\s\\S]{0,60}?\\bwin: editorPage\\.win").test(editor), type + " explicit editor context");
     has(read('studio/'+type+'.qml'), 'required property var win');
 }
 has(read('studio/StudioPageList.qml'), 'onClicked:listPanel.deletePageRequested()');
 has(editor, 'onDeletePageRequested: editorPage.deletePageRequested()');
-has(editor, 'onClicked:editorPage.resetRequested()');
-has(read('studio/StudioCanvasCatalog.qml'), 'canvasPanel.viewportHeight*.43');
+has(editor, 'signal resetRequested()');
+has(read('studio/StudioCanvasCatalog.qml'), 'canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio');
 has(read('studio/StudioCanvasCatalog.qml'), 'active: win.pagesTab && block.visible && block.graphical && win.visible');
 const props = read('studio/StudioWidgetProperties.qml');
 for (const role of ['gx','gy','gw','gh','fontSize','label','path']) has(props, 'roleName:"'+role+'"');
@@ -113,7 +113,8 @@ assert.equal((controllerSource.match(/: Process {/g)||[]).length,0);
 const serviceSource = read('modules/twitch/TwitchFavoritesService.qml');
 assert.equal((serviceSource.match(/: Process {/g)||[]).length,2);
 assert.equal((read('shell.qml').match(/Twitch\.TwitchFavoritesService \{/g)||[]).length,1);
-has(read('widgets/WidgetHost.qml'),'sharedFavorites:host.service.twitchFavorites');
+has(read('widgets/WidgetHost.qml'),'readonly property var resolvedFavorites:');
+has(read('widgets/WidgetHost.qml'),'sharedFavorites:host.resolvedFavorites');
 has(page,'sharedState: page.sharedFavorites');
 has(page,'selected: page.playbackChannel');
 has(page,'selected: page.chatChannel');

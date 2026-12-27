@@ -9,16 +9,17 @@ for (const name of ['activePage','wantPlayback','ownChatChannel','accountChangin
     assert.ok(page.includes(name+': page.'+name));
 assert.match(page,/selected: page.chatChannel/);
 assert.match(read("modules/twitch/ChatComposer.qml"),/channel: page.chatChannel/);
-assert.match(read("modules/twitch/TwitchChat.qml"),/page.chatChannel/);
+assert.match(read("modules/twitch/TwitchChat.qml"),/page\.chatMessages/);
+assert.match(read("modules/twitch/TwitchChat.qml"),/ChatComposer\s*\{\s*id:\s*composer;\s*page:\s*chatPane\.page/);
 assert.match(src,/interval: 300\s+onTriggered: controller.reconcileChat/);
 const rows=[];
 const c=vm.createContext({
-    selected:'alpha',ownChatChannel:'SELF',activePage:false,wantPlayback:false,
-    accountChanging:false,visited:false,chatFor:'',fallbackColor:'#abc',
+    selected:'alpha',ownChatChannel:'SELF',ownChatAccountId:'',accountId:'',activePage:false,wantPlayback:false,
+    accountChanging:false,visited:false,chatFor:'',chatForKey:'',fallbackColor:'#abc',
     Quickshell:{shellDir:'/mock'},chatProc:{running:false},chatSync:{calls:0,restart(){this.calls++}},
     messages:{clear(){rows.length=0},append(m){rows.push(m)},remove(i){rows.splice(i,1)},get count(){return rows.length}}
 });
-for (const key of ['ownChannel','desiredChat']) {
+for (const key of ['sameChatAccount','ownChannel','desiredChat','desiredKey']) {
     const expr=src.match(new RegExp('property \\w+ '+key+': (.*)'))[1];
     Object.defineProperty(c,key,{get:()=>vm.runInContext(expr,c)});
 }
