@@ -465,4 +465,5 @@ assert.match(read('shell.qml'), /function setDeckOutput\(name\)/);
 assert.match(read('studio/StudioPreferences.qml'), /property alias deckOutput: settings\.deckOutput/);
 assert.match(read('studio/StudioTabHost.qml'), /applyDeckOutput:\s*host\.applyDeckOutput/);
 assert.match(read('studio/StudioWindow.qml'), /function applyDeckOutput\(name\)/);
+assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
 console.log('PASS Devices: sélection cible Deck sur écran non tactile et câblage réel shell/studio.');

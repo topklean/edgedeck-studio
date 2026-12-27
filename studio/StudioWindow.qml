@@ -82,7 +82,6 @@ FloatingWindow {
         studioPrefs.deckOutput = (clean === "" || clean === launch) ? "" : clean
         return true
     }
-    Component.onCompleted: syncSavedDeckOutput()
     Connections {
         target: studioPrefs
         function onDeckOutputChanged() { win.syncSavedDeckOutput() }
@@ -96,7 +95,10 @@ FloatingWindow {
     function changeCanvasGridSize(size) {
         studioPrefs.canvasGridSize = (size === "normal" || size === "double") ? size : "half"
     }
-    Component.onCompleted: if (store) store.editSnapStep = effectiveSnapStep
+    Component.onCompleted: {
+        if (store) store.editSnapStep = effectiveSnapStep
+        syncSavedDeckOutput()
+    }
     onEffectiveSnapStepChanged: if (store) store.editSnapStep = effectiveSnapStep
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
