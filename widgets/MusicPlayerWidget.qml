@@ -522,7 +522,18 @@ Design.EdgeSurface {
     function jumpToTrackGroup(track, mode) {
         closeTrackMenu()
         searchQuery = ""
+        addingTracksMode = false
+        queuePanelOpen = false
+        targetPickerOpen = false
+        if (!showSidePlaylist && !showOverlayPlaylist) {
+            userToggledPlaylist = true
+            playlistOpen = true
+        }
         if (liveBound) musicService.jumpToTrackGroup(track, mode)
+    }
+    function jumpToCurrentTrackGroup(mode) {
+        if (preview || !currentTrack || !currentTrack.path) return
+        jumpToTrackGroup(currentTrack, mode || "")
     }
 
     function enqueueTrackNext(track) { if (liveBound) musicService.enqueueTrackNext(track) }
@@ -1023,6 +1034,16 @@ Design.EdgeSurface {
                             }
                             Component.onCompleted: requestPaint()
                         }
+
+                        MouseArea {
+                            id: discLocateArea
+                            anchors.fill: parent
+                            enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
+                            hoverEnabled: true
+                            acceptedButtons: Qt.LeftButton | Qt.RightButton
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: mouse => root.jumpToCurrentTrackGroup(mouse.button === Qt.RightButton ? "folders" : "")
+                        }
                     }
 
                     ColumnLayout {
@@ -1039,6 +1060,22 @@ Design.EdgeSurface {
                                 font.bold: true
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
+                            }
+                            MediaCtrlBtn {
+                                id: nowPlayingLocateBtn
+                                variant: "ghost"
+                                btnSize: 28
+                                enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
+                                Accessible.name: "Ouvrir l’album ou le dossier de la piste en cours"
+                                onClicked: root.jumpToCurrentTrackGroup("")
+                                contentItem: Item {
+                                    IconGlyph {
+                                        anchors.centerIn: parent
+                                        width: 16; height: 16
+                                        name: root.viewMode === "folders" ? "folder" : "grid"
+                                        ink: nowPlayingLocateBtn.hovered ? root.theme.accent : root.theme.muted
+                                    }
+                                }
                             }
                             MediaCtrlBtn {
                                 id: nowPlayingFavBtn
@@ -1083,21 +1120,40 @@ Design.EdgeSurface {
                                 }
                             }
                         }
-                        RowLayout {
+                        Item {
+                            id: artistAlbumRow
                             Layout.fillWidth: true
-                            spacing: 6
+                            Layout.preferredHeight: 18
                             Text {
-                                Layout.fillWidth: true
+                                id: nowPlayingArtistAlbumText
+                                anchors.left: parent.left
+                                anchors.verticalCenter: parent.verticalCenter
+                                width: Math.min(implicitWidth, Math.max(40, parent.width - (nowPlayingFormatPill.visible ? (nowPlayingFormatPill.implicitWidth + 8) : 0)))
                                 text: root.statusMessage.length > 0 ? root.statusMessage : root.displayArtist
-                                color: root.statusMessage.length > 0 ? "#ef7777" : root.theme.muted
+                                color: root.statusMessage.length > 0
+                                    ? "#ef7777"
+                                    : (artistAlbumClickArea.containsMouse ? root.theme.accent : root.theme.muted)
                                 font.pixelSize: 11
+                                font.underline: artistAlbumClickArea.containsMouse && root.statusMessage.length === 0
                                 elide: Text.ElideRight
                                 textFormat: Text.PlainText
+                                MouseArea {
+                                    id: artistAlbumClickArea
+                                    anchors.fill: parent
+                                    enabled: !root.preview && root.statusMessage.length === 0 && !!(root.currentTrack && root.currentTrack.path)
+                                    hoverEnabled: true
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: mouse => root.jumpToCurrentTrackGroup(mouse.button === Qt.RightButton ? "folders" : "")
+                                }
                             }
-                            // Subtle technical format badge placed after artist/album
+                            // Subtle technical format badge placed directly after artist/album name
                             Rectangle {
                                 id: nowPlayingFormatPill
                                 visible: root.statusMessage.length === 0 && root.prefs.showFormatBadge && root.formatTag.length > 0
+                                anchors.left: nowPlayingArtistAlbumText.right
+                                anchors.leftMargin: 6
+                                anchors.verticalCenter: parent.verticalCenter
                                 implicitWidth: fmtText.implicitWidth + 10
                                 implicitHeight: 16
                                 radius: 8

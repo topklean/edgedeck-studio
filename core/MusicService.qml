@@ -1112,6 +1112,19 @@ Item {
             svc.loadingGroupDetail = false
             if (!data.ok || !Array.isArray(data.tracks)) return
             svc.indexedGroupTracks = data.tracks
+            if (svc.selectedGroupMeta && svc.selectedGroupMeta.key === data.groupKey) {
+                let cov = svc.selectedGroupMeta.coverUrl || ""
+                if (!cov) {
+                    for (let i = 0; i < data.tracks.length; i++) {
+                        if (data.tracks[i] && data.tracks[i].coverUrl) { cov = data.tracks[i].coverUrl; break }
+                    }
+                }
+                svc.selectedGroupMeta = Object.assign({}, svc.selectedGroupMeta, {
+                    count: Number(data.count) || data.tracks.length,
+                    totalDuration: Number(data.totalDuration) || 0,
+                    coverUrl: cov
+                })
+            }
             svc._saveCurrentGroupsCache()
             const shouldPlay = queryGroupTracksProc.autoPlayOnLoad
             queryGroupTracksProc.autoPlayOnLoad = false
@@ -2029,17 +2042,60 @@ Item {
 
     function jumpToTrackGroup(track, mode) {
         if (!track || !track.path) return
-        const targetMode = mode === "folders" ? "folders" : "albums"
-        const key = MusicLogic.findGroupKeyForTrack(tracks, track, targetMode)
+        const norm = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ")
+        const trackDir = String(track.folderPath || MusicLogic.parentFolderPath(track.path) || "")
+        let targetMode = (mode === "folders" || mode === "albums")
+            ? mode
+            : (viewMode === "folders" ? "folders" : ((track.album || track.albumKey) ? "albums" : "folders"))
+
+        let key = ""
+        if (targetMode === "folders") {
+            key = trackDir ? ("dir:" + trackDir.toLowerCase()) : MusicLogic.findGroupKeyForTrack(tracks, track, "folders")
+        } else {
+            if (track.albumKey) key = String(track.albumKey)
+            else if (track.album) key = "alb:" + norm(track.album)
+            else key = MusicLogic.findGroupKeyForTrack(tracks, track, "albums")
+            if (!key && trackDir) {
+                targetMode = "folders"
+                key = "dir:" + trackDir.toLowerCase()
+            }
+        }
+        if (!key) return
+
         _saveCurrentGroupsCache()
+        // If current playlist is not indexed and doesn't contain this track, jump in main indexed library
+        if (!isIndexedPlaylist && (!Array.isArray(tracks) || !tracks.some(t => t && t.path === track.path))) {
+            currentPlaylistId = "__folder__"
+        }
+        const fallbackTitle = targetMode === "folders"
+            ? (MusicLogic.folderBaseName(trackDir) || "Dossier")
+            : (track.album || MusicLogic.folderBaseName(trackDir) || "Album")
+        const meta = findCachedGroupByKey(key) || {
+            key: key,
+            mode: targetMode,
+            title: fallbackTitle,
+            subtitle: track.albumArtist || track.artist || "",
+            folderPath: trackDir,
+            coverUrl: track.coverUrl || "",
+            count: 0,
+            totalDuration: 0,
+            allLossless: !!track.lossless
+        }
         viewMode = targetMode
         selectedGroupKey = key
+        selectedGroupMeta = meta
         if (isIndexedPlaylist) {
             if (!_restoreGroupsCache(targetMode)) loadIndexedGroups(false, "")
             selectedGroupKey = key
-            if (key) loadIndexedGroupTracks(key)
+            selectedGroupMeta = findCachedGroupByKey(key) || meta
+            loadIndexedGroupTracks(key)
         }
         scheduleSaveSession(false)
+    }
+
+    function jumpToCurrentTrackGroup(mode) {
+        if (!currentTrack || !currentTrack.path) return
+        jumpToTrackGroup(currentTrack, mode || "")
     }
 
     // --- Queue ("À suivre") ---

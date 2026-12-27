@@ -733,6 +733,8 @@ def _row_to_track(row, original_index=None):
         'artist': row['artist'],
         'albumArtist': row['album_artist'],
         'album': row['album'],
+        'albumKey': row['album_key'],
+        'folderPath': row['folder_path'],
         'discNumber': row['disc_number'],
         'trackNumber': row['track_number'],
         'year': row['year'],
