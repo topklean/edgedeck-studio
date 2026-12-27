@@ -5,21 +5,10 @@ import QtQuick
 import QtQuick.Controls
 import "core"
 import "modules/audio" as Audio
-import "modules/audio/waveform/Waveform.js" as Waveform
-import "widgets/ObsScene.js" as ObsScene
-import "widgets/ObsSceneGrid.js" as ObsSceneGrid
-import "widgets/ObsSource.js" as ObsSource
-import "widgets/ObsFilter.js" as ObsFilter
-import "widgets/ObsMacro.js" as ObsMacro
-import "widgets/GroupFrame.js" as GroupFrame
 import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
-import "core/Swipe.js" as SwipeLogic
-import "core/Overview.js" as OverviewLogic
-import "core/Drawer.js" as DrawerLogic
 import "studio"
 import qs.plugins.devices.runtime as DevicePlugin
-import "widgets"
 
 ShellRoot {
     id: root
