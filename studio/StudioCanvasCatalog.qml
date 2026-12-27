@@ -85,13 +85,6 @@ ColumnLayout {
         const maxCanvasH = Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
         previewSlot.SplitView.preferredHeight = Math.max(120, Math.min(maxCanvasH, Math.round(canvasCatalogSplit.height * canvasSplitRatio)))
     }
-    function resetCanvasSplitRatio() {
-        canvasSplitRatio = 0.43
-        if (win && typeof win.catalogCanvasRatio === "number")
-            win.catalogCanvasRatio = 0.43
-        if (catalogCollapsed) toggleCatalogCollapsed()
-        else syncCanvasSplitHeight()
-    }
     function selectCatalogCategory(catId) {
         selectedCategoryId = catId || ""
         if (catalogScroll && catalogScroll.contentItem)

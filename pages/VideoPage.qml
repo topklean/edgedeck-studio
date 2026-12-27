@@ -15,7 +15,6 @@ Item {
     property string folderPath: ""
     property bool activePage: false
     property var navigation: null
-    property bool seeking: seek.pressed || volume.pressed
     property int selected: -1
     property string message: "Sélectionne une vidéo dans la liste."
     function openVideo(i) {

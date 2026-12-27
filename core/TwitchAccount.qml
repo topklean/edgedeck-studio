@@ -18,24 +18,6 @@ Item {
     readonly property bool busy: operation !== ""
     readonly property bool canWrite: !changing && info.connected === true && info.write === true && info.user_id.length > 0
 
-    function normalizeAccounts(data) {
-        if (data && Array.isArray(data.accounts)) {
-            return data.accounts.filter(item => item && typeof item === "object" && typeof item.user_id === "string" && item.user_id.length > 0)
-        }
-        if (data && data.connected === true && typeof data.user_id === "string" && data.user_id.length > 0) {
-            return [{
-                user_id: data.user_id,
-                login: data.login || "",
-                connected: true,
-                has_token: data.has_token !== false,
-                read: data.read === true,
-                write: data.write === true,
-                follows: data.follows === true,
-                message: data.message || ""
-            }]
-        }
-        return []
-    }
     function accountById(id) {
         if (typeof id !== "string" || !id || !Array.isArray(accounts)) return null
         for (let i = 0; i < accounts.length; ++i) {
@@ -55,16 +37,6 @@ Item {
     function effectiveAccount(requestedId) {
         const id = effectiveAccountId(requestedId)
         return id ? accountById(id) : null
-    }
-    function canWriteFor(requestedId) {
-        if (changing) return false
-        const acct = effectiveAccount(requestedId)
-        return !!acct && acct.connected === true && acct.write === true && acct.user_id.length > 0
-    }
-    function canFollowsFor(requestedId) {
-        if (changing) return false
-        const acct = effectiveAccount(requestedId)
-        return !!acct && acct.connected === true && acct.follows === true && acct.user_id.length > 0
     }
     function updateInfo(data) {
         let nextAccounts = []

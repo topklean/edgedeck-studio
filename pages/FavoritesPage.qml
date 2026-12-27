@@ -278,9 +278,6 @@ Item {
     }
     readonly property int controlHeight: light ? 26 : 30
     readonly property int gap: light ? 3 : 5
-    // Keep splitter and other controls outside the dedicated swipe surface.
-    // Include the divider and keep it locked until release.
-    property bool adjusting: splitDrag.pressed || toolbarBusy
     property string script: Quickshell.shellDir + "/backend/native_favorites.py"
 
     // Persist only the volume, never the temporary mute state.

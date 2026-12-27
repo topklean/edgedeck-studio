@@ -98,11 +98,6 @@ function sortModeShortLabel(mode) {
     return found ? found.shortLabel : "Ordre";
 }
 
-function sortModeLabel(mode) {
-    const found = SORT_MODES.find(s => s.id === mode);
-    return found ? found.label : "Ordre personnalisé";
-}
-
 function cycleSortMode(mode) {
     const ids = SORT_MODES.map(s => s.id);
     const idx = ids.indexOf(mode);

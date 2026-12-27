@@ -116,12 +116,6 @@ def _parse_year(raw) -> str:
     return m.group(1) if m else ''
 
 
-def _clean_tag(val) -> str:
-    if val is None:
-        return ''
-    return str(val).replace('\x00', '').strip()
-
-
 def _pick_best_picture(candidates: list[tuple[int, bytes]]) -> bytes:
     """Pick Front Cover (type 3) first, otherwise first valid image."""
     for ptype, payload in candidates:
