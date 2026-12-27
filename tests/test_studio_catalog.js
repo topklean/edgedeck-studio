@@ -57,7 +57,7 @@ eq(summarySections[0].items[0].kind, 'system', 'Monitoring complet appears first
 
 const obsSections = StudioCatalog.buildSections(catalog, 'OBS', '');
 eq(obsSections.length, 1, 'OBS yields 1 section');
-eq(obsSections[0].items.length, 8, 'OBS has 8 widgets');
+eq(obsSections[0].items.length, 9, 'OBS has 9 widgets');
 
 // 4. Accent-insensitive and multi-term search (name, group, style, unit).
 const tempRail = StudioCatalog.buildRailEntries(catalog, 'temperature');

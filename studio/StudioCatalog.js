@@ -43,7 +43,7 @@ function normalizeSearch(value) {
 function brandIcon(kind) {
     if (["favorites", "twitch_favorites", "twitch", "chat", "viewers", "peak", "average", "duration", "streamtitle"].indexOf(kind) >= 0)
         return "icons/brands/twitch.svg";
-    if (["obs_scene", "obs_source", "obs_source_show", "obs_source_hide", "obs_filter_show", "obs_filter_hide", "obs_filter_toggle", "obs_macro", "stream_status"].indexOf(kind) >= 0)
+    if (["obs_scene", "obs_scene_grid", "obs_source", "obs_source_show", "obs_source_hide", "obs_filter_show", "obs_filter_hide", "obs_filter_toggle", "obs_macro", "stream_status"].indexOf(kind) >= 0)
         return "icons/brands/obs.svg";
     if (kind === "packages_updates")
         return "icons/brands/archlinux.svg";

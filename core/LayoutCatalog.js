@@ -110,6 +110,7 @@ var catalog = [
  {kind:'duration',name:'Durée live',group:'Streaming',w:14,h:6,mw:7,mh:4},
  {kind:'streamtitle',name:'Titre du live',group:'Streaming',w:24,h:6,mw:10,mh:4},
  {kind:'obs_scene',name:'Scène OBS',group:'OBS',w:8,h:6,mw:4,mh:4},
+ {kind:'obs_scene_grid',name:'Matrice de scènes OBS',group:'OBS',w:18,h:10,mw:8,mh:6},
  {kind:'obs_source_show',name:'Afficher un objet (source)',group:'OBS',w:8,h:6,mw:4,mh:4},
  {kind:'obs_source_hide',name:'Masquer un objet (source)',group:'OBS',w:8,h:6,mw:4,mh:4},
  {kind:'obs_source',name:'Basculer l’affichage d’un objet (source)',group:'OBS',w:8,h:6,mw:4,mh:4},

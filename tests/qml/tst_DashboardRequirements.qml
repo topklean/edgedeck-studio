@@ -37,7 +37,7 @@ TestCase {
         compare(flags.needsTwitch, true)
         compare(flags.needsObs, true)
         compare(changed.count, 2)
-        for (const obsKind of ["obs_scene", "obs_source", "obs_source_show", "obs_source_hide", "obs_filter_show", "obs_filter_hide", "obs_filter_toggle", "obs_macro"]) {
+        for (const obsKind of ["obs_scene", "obs_scene_grid", "obs_source", "obs_source_show", "obs_source_hide", "obs_filter_show", "obs_filter_hide", "obs_filter_toggle", "obs_macro"]) {
             fixture.kinds.length = 0
             fixture.kinds.push(obsKind)
             fixture.revision++
