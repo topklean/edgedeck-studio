@@ -105,6 +105,17 @@ ShellRoot {
     DeckSecondaryStore {
         id: secondaryStores
     }
+    function recommendedGridForScreen(screenObj, isPrimary) {
+        const w = screenObj && screenObj.width > 0 ? screenObj.width : 0
+        const h = screenObj && screenObj.height > 0 ? screenObj.height : 0
+        if (!(w > 0 && h > 0)) return {cols: 64, rows: 18}
+        const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
+        if (isPrimary) {
+            if (w >= h) return {cols: 64, rows: clamp(64 * h / w, 12, 64)}
+            return {cols: clamp(64 * w / h, 12, 64), rows: 64}
+        }
+        return {cols: clamp(w / 20, 12, 256), rows: clamp(h / 20, 12, 256)}
+    }
     function autoFitEmptyDisplayGrids() {
         if (!profileManager || !profileManager.activeProfileId || profileManager.busy) return
         const displays = profileManager.activeDisplays || ({})
@@ -119,15 +130,15 @@ ShellRoot {
             if (!Object.prototype.hasOwnProperty.call(displays, s.name)) continue
             const cfg = displays[s.name]
             if (!cfg || cfg.widgetCount > 0) continue
-            const liveStore = isPrimaryDisplay(s.name) ? dashboard : secondaryStores.storeFor(s.name)
+            const primary = isPrimaryDisplay(s.name)
+            const liveStore = primary ? dashboard : secondaryStores.storeFor(s.name)
             if (liveStore && liveStore.ready && liveStore.widgets && liveStore.widgets.count > 0) continue
-            const recCols = s.width >= s.height ? 64 : Math.max(12, Math.min(64, Math.round(64 * s.width / s.height)))
-            const recRows = s.width >= s.height ? Math.max(12, Math.min(64, Math.round(64 * s.height / s.width))) : 64
-            if (cfg.canvasCols === recCols && cfg.canvasRows === recRows) continue
-            const key = profileManager.activeProfileId + "|" + s.name + "|" + recCols + "x" + recRows
+            const rec = recommendedGridForScreen(s, primary)
+            if (cfg.canvasCols === rec.cols && cfg.canvasRows === rec.rows) continue
+            const key = profileManager.activeProfileId + "|" + s.name + "|" + rec.cols + "x" + rec.rows
             if (deckState.autoGridApplied[s.name] === key) continue
             deckState.autoGridApplied[s.name] = key
-            setDisplayGrid(s.name, recCols, recRows)
+            setDisplayGrid(s.name, rec.cols, rec.rows)
             return
         }
     }
@@ -197,17 +208,15 @@ ShellRoot {
             if (!name || seen[name]) return
             seen[name] = true
             const cfg = displays && Object.prototype.hasOwnProperty.call(displays, name) ? displays[name] : null
-            const w = screenObj && screenObj.width > 0 ? screenObj.width : 0
-            const h = screenObj && screenObj.height > 0 ? screenObj.height : 0
-            const recCols = w > 0 && h > 0 ? (w >= h ? 64 : Math.max(12, Math.min(64, Math.round(64 * w / h)))) : 64
-            const recRows = w > 0 && h > 0 ? (w >= h ? Math.max(12, Math.min(64, Math.round(64 * h / w))) : 64) : 18
+            const primary = root.isPrimaryDisplay(name)
+            const rec = root.recommendedGridForScreen(screenObj, primary)
             out.push({
                 name: name,
                 model: screenObj && screenObj.model ? String(screenObj.model) : "",
-                primary: root.isPrimaryDisplay(name),
+                primary: primary,
                 fullscreen: root.isDisplayFullscreen(name),
-                canvasCols: cfg && Number.isInteger(cfg.canvasCols) ? cfg.canvasCols : recCols,
-                canvasRows: cfg && Number.isInteger(cfg.canvasRows) ? cfg.canvasRows : recRows
+                canvasCols: cfg && Number.isInteger(cfg.canvasCols) ? cfg.canvasCols : rec.cols,
+                canvasRows: cfg && Number.isInteger(cfg.canvasRows) ? cfg.canvasRows : rec.rows
             })
         }
         for (let s of Quickshell.screens) {

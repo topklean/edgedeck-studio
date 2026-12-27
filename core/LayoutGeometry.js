@@ -1,7 +1,7 @@
 .import "LayoutCatalog.js" as Catalog
 
 var COLS = 64, ROWS = 18;
-var MIN_GRID = 12, MAX_GRID = 96;
+var MIN_GRID = 12, MAX_GRID = 256;
 function clamp(v,min,max) { return Math.min(max,Math.max(min,Math.round(v))); }
 function normalizeBounds(bounds) {
  if(!bounds || typeof bounds !== 'object') return {cols:COLS, rows:ROWS};
@@ -9,13 +9,15 @@ function normalizeBounds(bounds) {
  const r = Number.isInteger(bounds.rows) ? clamp(bounds.rows, MIN_GRID, MAX_GRID) : ROWS;
  return {cols:c, rows:r};
 }
-function gridForResolution(width, height) {
+function gridForResolution(width, height, isEdge) {
  if(!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
   return {cols:COLS, rows:ROWS};
- if(width >= height) {
-  return {cols:COLS, rows:clamp(Math.round(COLS * height / width), MIN_GRID, COLS)};
+ if(isEdge) {
+  if(width >= height)
+   return {cols:COLS, rows:clamp(Math.round(COLS * height / width), MIN_GRID, COLS)};
+  return {cols:clamp(Math.round(COLS * width / height), MIN_GRID, COLS), rows:COLS};
  }
- return {cols:clamp(Math.round(COLS * width / height), MIN_GRID, COLS), rows:COLS};
+ return {cols:clamp(Math.round(width / 20), MIN_GRID, MAX_GRID), rows:clamp(Math.round(height / 20), MIN_GRID, MAX_GRID)};
 }
 function roundGrid(v,step) {
  let s = Number.isFinite(step) && step > 0 ? step : 0.05;

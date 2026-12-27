@@ -328,14 +328,14 @@ Item {
             // No per-screen profile picker exists
             verify(!findChild(page, "displayProfileCombo"))
 
-            // Initially only DP-3 is in Deck mode (fullscreen by default); newly detected non-Edge DP-1 defaults to windowed (fullscreen=false) with 0 pages & 0 widgets
+            // Initially only DP-3 is in Deck mode (fullscreen by default, 64x18); newly detected non-Edge DP-1 (1920x1080) defaults to windowed (fullscreen=false) with native 96x54 grid and 0 pages & 0 widgets
             compare(page.activeDeckCount, 1)
             verify(page.choose("DP-1"))
             verify(page.selectedIsNonTouch)
             compare(page.selectedDisplayCfg.pageCount, 0)
             compare(page.selectedDisplayCfg.widgetCount, 0)
-            compare(page.selectedRecommendedGrid.cols, 64)
-            compare(page.selectedRecommendedGrid.rows, 36)
+            compare(page.selectedRecommendedGrid.cols, 96)
+            compare(page.selectedRecommendedGrid.rows, 54)
             verify(!page.selectedDisplayDeckEnabled)
             verify(!page.selectedDisplayFullscreen)
             verify(findChild(page, "selectedDisplayContentSummary").text.includes("Aucune page"))
@@ -349,8 +349,8 @@ Item {
             compare(toggleCalls.length, 1)
             compare(toggleCalls[0][0], "DP-1")
             compare(toggleCalls[0][1], true)
-            compare(toggleCalls[0][2], 64)
-            compare(toggleCalls[0][3], 36)
+            compare(toggleCalls[0][2], 96)
+            compare(toggleCalls[0][3], 54)
             compare(page.activeDeckCount, 2)
             verify(page.selectedDisplayDeckEnabled)
             verify(!page.selectedDisplayFullscreen)
@@ -370,14 +370,14 @@ Item {
             verify(!fsSwitch.checked)
             verify(page.deckApplyFeedback.includes("fenêtre"))
 
-            // Empty display (0 widgets) with grid mismatch -> silently auto-fits without showing manual button
+            // Empty display (0 widgets) with grid mismatch -> silently auto-fits to native 96x54 without showing manual button
             const emptyMismatch = Object.assign({}, page.activeDisplays)
             emptyMismatch["DP-1"] = Object.assign({}, emptyMismatch["DP-1"], {canvasCols: 64, canvasRows: 18, widgetCount: 0})
             page.activeDisplays = emptyMismatch
             tryVerify(() => gridCalls.length === 1 && !page.selectedGridDiffers)
             compare(gridCalls[0][0], "DP-1")
-            compare(gridCalls[0][1], 64)
-            compare(gridCalls[0][2], 36)
+            compare(gridCalls[0][1], 96)
+            compare(gridCalls[0][2], 54)
             verify(!findChild(page, "fitGridToScreenButton").visible)
 
             // Display WITH existing widgets (> 0) and grid mismatch -> NEVER auto-fits; shows manual confirmation button
@@ -395,8 +395,8 @@ Item {
             verify(page.fitDisplayGridToSelected())
             compare(gridCalls.length, 2)
             compare(gridCalls[1][0], "DP-1")
-            compare(gridCalls[1][1], 64)
-            compare(gridCalls[1][2], 36)
+            compare(gridCalls[1][1], 96)
+            compare(gridCalls[1][2], 54)
             verify(!page.selectedGridDiffers)
             verify(!findChild(page, "fitGridToScreenButton").visible)
 

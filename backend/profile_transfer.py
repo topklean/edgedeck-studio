@@ -336,8 +336,8 @@ def transfer_elements(
                         warnings.append(f"Widget unique « {sw.get('label') or kind} » déjà présent dans le profil destination.")
                         continue
 
-                    dst_cols = dst_dash.get("canvasCols") if isinstance(dst_dash.get("canvasCols"), int) and 12 <= dst_dash.get("canvasCols") <= 96 else COLS
-                    dst_rows = dst_dash.get("canvasRows") if isinstance(dst_dash.get("canvasRows"), int) and 12 <= dst_dash.get("canvasRows") <= 96 else ROWS
+                    dst_cols = dst_dash.get("canvasCols") if isinstance(dst_dash.get("canvasCols"), int) and 12 <= dst_dash.get("canvasCols") <= 256 else COLS
+                    dst_rows = dst_dash.get("canvasRows") if isinstance(dst_dash.get("canvasRows"), int) and 12 <= dst_dash.get("canvasRows") <= 256 else ROWS
                     desired = {"gx": sw.get("gx", 0), "gy": sw.get("gy", 0), "gw": sw.get("gw", 1), "gh": sw.get("gh", 1)}
                     slot = desired if _fits(desired, dest_page_widgets, kind, dst_cols, dst_rows) else _find_free(desired["gw"], desired["gh"], dest_page_widgets, kind, dst_cols, dst_rows)
                     if slot is None:

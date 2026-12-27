@@ -52,7 +52,7 @@ OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 DEFAULT_COLS = 64
 DEFAULT_ROWS = 18
 MIN_GRID = 12
-MAX_GRID = 96
+MAX_GRID = 256
 
 
 def _clamp_grid(raw, default: int) -> int:

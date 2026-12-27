@@ -272,18 +272,22 @@ function deckTargetChoices(rows, activeOutput, configuredOutput, studioOutput) {
     })
 }
 
-function gridForResolution(width, height) {
+function gridForResolution(width, height, isEdge) {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
         return {cols: 64, rows: 18}
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
-    if (width >= height)
-        return {cols: 64, rows: clamp(64 * height / width, 12, 64)}
-    return {cols: clamp(64 * width / height, 12, 64), rows: 64}
+    if (isEdge) {
+        if (width >= height)
+            return {cols: 64, rows: clamp(64 * height / width, 12, 64)}
+        return {cols: clamp(64 * width / height, 12, 64), rows: 64}
+    }
+    return {cols: clamp(width / 20, 12, 256), rows: clamp(height / 20, 12, 256)}
 }
 
 function gridForRow(row) {
     const caps = row && row.deck && row.deck.target ? row.deck.target.capabilities : null
-    return gridForResolution(caps ? caps.width : null, caps ? caps.height : null)
+    const isEdge = !!(row && row.details && row.details.isEdge === true)
+    return gridForResolution(caps ? caps.width : null, caps ? caps.height : null, isEdge)
 }
 
 function isDisplayDeckEnabled(name, activeDisplays, fallbackActiveOutput) {

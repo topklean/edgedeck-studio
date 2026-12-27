@@ -16,7 +16,7 @@ function spec(kind) { return Catalog.spec(kind) }
 function isBackdrop(kind) { return Catalog.isBackdrop(kind) }
 function clamp(v,min,max) { return Geometry.clamp(v,min,max) }
 function normalizeBounds(bounds) { return Geometry.normalizeBounds(bounds) }
-function gridForResolution(width,height) { return Geometry.gridForResolution(width,height) }
+function gridForResolution(width,height,isEdge) { return Geometry.gridForResolution(width,height,isEdge) }
 function roundGrid(v,step) { return Geometry.roundGrid(v,step) }
 function clampStep(v,min,max,step) { return Geometry.clampStep(v,min,max,step) }
 function rect(kind,x,y,w,h,step,bounds) { return Geometry.rect(kind,x,y,w,h,step,bounds) }

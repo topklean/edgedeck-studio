@@ -354,15 +354,15 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertEqual(r1["activeDisplays"]["DP-3"]["pageCount"], 1)
             self.assertEqual(r1["activeDisplays"]["DP-3"]["widgetCount"], 1)
 
-            # Activate new secondary screen HDMI-A-1 (1920x1080 -> 64x36) inside Principal
+            # Activate new secondary screen HDMI-A-1 (2560x1440 -> native 128x72) inside Principal
             # -> NO new profile created, and HDMI-A-1 starts EMPTY (0 pages, 0 widgets)!
-            r2 = profiles.action_set_display_deck("HDMI-A-1", True, False, 64, 36, root, legacy)
+            r2 = profiles.action_set_display_deck("HDMI-A-1", True, False, 128, 72, root, legacy)
             self.assertTrue(r2["ok"])
             self.assertEqual(len(r2["profiles"]), 1)
             hdmi_cfg = r2["activeDisplays"]["HDMI-A-1"]
             self.assertTrue(hdmi_cfg["enabled"])
             self.assertFalse(hdmi_cfg["primary"])
-            self.assertEqual((hdmi_cfg["canvasCols"], hdmi_cfg["canvasRows"]), (64, 36))
+            self.assertEqual((hdmi_cfg["canvasCols"], hdmi_cfg["canvasRows"]), (128, 72))
             self.assertEqual((hdmi_cfg["pageCount"], hdmi_cfg["widgetCount"]), (0, 0))
             hdmi_path = root / "profiles" / "principal" / "displays" / "HDMI-A-1.json"
             self.assertTrue(hdmi_path.is_file())
@@ -375,24 +375,25 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertTrue(r_new["ok"])
             self.assertEqual(r_new["activeDisplays"], {})
 
-            # Cloning Principal preserves both displays.json and displays/HDMI-A-1.json
+            # Cloning Principal preserves both displays.json and displays/HDMI-A-1.json (including 128x72 grid)
             r_clone = profiles.action_clone("principal", "Copie", "", True, False, False, False, True, root, legacy)
             self.assertTrue(r_clone["ok"])
             self.assertTrue(r_clone["activeDisplays"]["HDMI-A-1"]["enabled"])
-            self.assertEqual((r_clone["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_clone["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (64, 36))
+            self.assertEqual((r_clone["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_clone["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (128, 72))
             self.assertEqual(r_clone["activeDisplays"]["HDMI-A-1"]["pageCount"], 0)
 
             # Adjusting grid on HDMI-A-1 updates its layout file inside the active profile and clamps widgets
             clone_id = r_clone["profileId"]
             clone_hdmi = root / "profiles" / clone_id / "displays" / "HDMI-A-1.json"
             clone_hdmi.write_text(json.dumps({
-                "schemaVersion": 1, "canvasCols": 64, "canvasRows": 36, "themeIndex": 0, "globalSettings": {},
+                "schemaVersion": 1, "canvasCols": 128, "canvasRows": 72, "themeIndex": 0, "globalSettings": {},
                 "currentPage": "p1", "pages": [{"pid": "p1", "name": "P1", "icon": ""}],
-                "widgets": [{"wid": "w-low", "pid": "p1", "kind": "clock", "gx": 0, "gy": 28, "gw": 12, "gh": 6}],
+                "widgets": [{"wid": "w-low", "pid": "p1", "kind": "clock", "gx": 100, "gy": 60, "gw": 12, "gh": 6}],
             }), encoding="utf-8")
             r_grid = profiles.action_set_display_grid("HDMI-A-1", False, 64, 18, root, legacy)
             self.assertTrue(r_grid["ok"])
             reloaded = json.loads(clone_hdmi.read_text(encoding="utf-8"))
+            self.assertLessEqual(reloaded["widgets"][0]["gx"] + reloaded["widgets"][0]["gw"], 64)
             self.assertLessEqual(reloaded["widgets"][0]["gy"] + reloaded["widgets"][0]["gh"], 18)
 
             # Primary (Edge) defaults to fullscreen=True; non-Edge secondary defaults to windowed (fullscreen=False)
