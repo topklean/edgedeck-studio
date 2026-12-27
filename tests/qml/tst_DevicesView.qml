@@ -262,20 +262,20 @@ Item {
             mouseClick(toggleFoldBtn)
             verify(page.allSectionsOpen)
 
-            // Section navigation in left rail
-            mouseClick(findChild(page, "navSection_hardware"))
-            compare(page.activeSection, "hardware")
-            verify(!findChild(page, "sectionDisplay").visible)
-            verify(findChild(page, "sectionHardware").visible)
-            verify(!findChild(page, "sectionSpecs").visible)
-            verify(!findChild(page, "sectionDiagnostic").visible)
+            // Contextual right panel switches cleanly when clicking a non-touch screen card in left column
+            const hdmiCardBtn = findChild(page, "choose_HDMI-A-1")
+            verify(!!hdmiCardBtn && hdmiCardBtn.height >= 44)
+            mouseClick(hdmiCardBtn)
+            compare(page.requestedOutput, "HDMI-A-1")
+            verify(!page.selectedIsEdge)
+            verify(!findChild(page, "sectionHardware").visible)
+            verify(findChild(page, "selectedDisplayTitle").text.includes("HDMI-A-1"))
 
-            mouseClick(findChild(page, "navSection_all"))
-            compare(page.activeSection, "all")
-            verify(findChild(page, "sectionDisplay").visible)
+            // Switch back to Edge display in left column
+            mouseClick(findChild(page, "choose_DP-3"))
+            compare(page.requestedOutput, "DP-3")
+            verify(page.selectedIsEdge)
             verify(findChild(page, "sectionHardware").visible)
-            verify(findChild(page, "sectionSpecs").visible)
-            verify(findChild(page, "sectionDiagnostic").visible)
 
             // Light theme (Arctic Light) propagation to StudioComboBox
             scene.colors = Palette.resolve({bg:"#f4f7fb",panel:"#ffffff",surface:"#e8eef5",border:"#c4d0df",accent:"#1976d2",text:"#16202a",muted:"#4a5a6a",secondary:"#5a6b7c"})
@@ -285,67 +285,105 @@ Item {
             scene.colors = Palette.fallback
             page.probeResult = null
         }
-        function test_non_touch_deck_target_selection() {
+        function test_parallel_multi_deck_and_per_display_profile() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             scene.active = true
             scene.width = 960
             scene.studioZoom = 1.25
             scene.colors = Palette.fallback
-            scene.deckMoves = []
-            scene.liveDeckOutput = "DP-3"
+            const toggleCalls = []
+            const gridCalls = []
+            const editCalls = []
             page.screens = [first, scene.second, scene.third]
-            page.activeSection = "all"
-            page.activeDeckOutput = Qt.binding(() => scene.liveDeckOutput)
-            page.applyDeckOutputReal = name => {
-                scene.deckMoves = scene.deckMoves.concat([name])
-                scene.liveDeckOutput = name === "" ? page.configuredOutput : name
+            page.profiles = [
+                {id:"principal", name:"Principal", canvasCols:64, canvasRows:18, pageCount:2},
+                {id:"ecran-dp-1", name:"Écran DP-1", canvasCols:64, canvasRows:18, pageCount:1}
+            ]
+            page.activeProfileId = "principal"
+            page.displayDecks = ({"DP-3": {enabled:true, profileId:"principal"}})
+            page.setDisplayDeckEnabledReal = (name, on, label, cols, rows) => {
+                toggleCalls.push([name, on, cols, rows])
+                const next = Object.assign({}, page.displayDecks)
+                next[name] = {enabled: !!on, profileId: name === "DP-1" ? "ecran-dp-1" : "principal"}
+                page.displayDecks = next
                 return true
             }
+            page.setDisplayDeckProfileReal = (name, pid) => {
+                const next = Object.assign({}, page.displayDecks)
+                next[name] = {enabled: !!(next[name] && next[name].enabled), profileId: pid}
+                page.displayDecks = next
+                return true
+            }
+            page.setProfileCanvasGridReal = (pid, cols, rows) => {
+                gridCalls.push([pid, cols, rows])
+                page.profiles = page.profiles.map(p => p.id === pid ? Object.assign({}, p, {canvasCols: cols, canvasRows: rows}) : p)
+                return true
+            }
+            page.editProfileInStudioReal = pid => { editCalls.push(pid); return true }
 
-            // Both Edge and non-touch detected displays appear in the themed StudioComboBox
-            compare(page.nonTouchTargets.length, 2)
-            const combo = findChild(page, "deckTargetCombo")
-            verify(!!combo)
-            compare(combo.count, 3)
-            compare(combo.popupZoom, 1.25)
-            compare(combo.editorColors.text, scene.colors.text)
+            // Initially only DP-3 is in Deck mode
+            compare(page.activeDeckCount, 1)
 
-            // Select non-touch HDMI-A-1 and apply as real Deck target
-            verify(page.choose("HDMI-A-1"))
+            // Select non-touch 1920x1080 DP-1 in left column -> contextual right pane updates
+            verify(page.choose("DP-1"))
             verify(page.selectedIsNonTouch)
-            verify(findChild(page, "nonTouchTargetHint").visible)
-            const applyBtn = findChild(page, "applyDeckTargetButton")
-            verify(!!applyBtn && applyBtn.height >= 44 && applyBtn.enabled)
-            mouseClick(applyBtn)
-            compare(scene.deckMoves.length, 1)
-            compare(scene.deckMoves[0], "HDMI-A-1")
-            compare(page.activeDeckOutput, "HDMI-A-1")
-            verify(page.activeDeckIsNonTouch)
-            verify(findChild(page, "deckApplyFeedbackText").text.includes("non tactile"))
+            compare(page.selectedRecommendedGrid.cols, 64)
+            compare(page.selectedRecommendedGrid.rows, 36)
+            verify(!page.selectedDisplayDeckEnabled)
 
-            // Direct 1-click apply on another non-touch screen card (DP-1)
+            // Turn ON independent Mode Deck switch on DP-1 -> runs in parallel with DP-3!
+            const deckSwitch = findChild(page, "deckModeSwitch")
+            verify(!!deckSwitch && deckSwitch.enabled && !deckSwitch.checked)
+            verify(page.toggleDisplayDeckMode("DP-1", true))
+            compare(toggleCalls.length, 1)
+            compare(toggleCalls[0][0], "DP-1")
+            compare(toggleCalls[0][1], true)
+            compare(toggleCalls[0][2], 64)
+            compare(toggleCalls[0][3], 36)
+            compare(page.activeDeckCount, 2)
+            verify(page.selectedDisplayDeckEnabled)
+
+            // Profile combo respects zoom & active theme
+            const profileCombo = findChild(page, "displayProfileCombo")
+            verify(!!profileCombo)
+            compare(profileCombo.popupZoom, 1.25)
+            compare(profileCombo.editorColors.text, scene.colors.text)
+
+            // Profile grid initially 64x18 differs from 64x36 -> fitGridToScreen adjusts it
+            verify(page.selectedGridDiffers)
             tryVerify(() => {
-                const dp1Btn = findChild(page, "applyDeck_DP-1")
-                return !!dp1Btn && dp1Btn.visible && dp1Btn.height >= 44 && dp1Btn.enabled
+                const fitBtn = findChild(page, "fitGridToScreenButton")
+                return !!fitBtn && fitBtn.visible && fitBtn.height >= 44 && fitBtn.enabled
             })
-            verify(page.applyDeckTarget("DP-1"))
-            compare(scene.deckMoves.length, 2)
-            compare(scene.deckMoves[1], "DP-1")
-            compare(page.activeDeckOutput, "DP-1")
+            verify(page.fitProfileGridToSelected())
+            compare(gridCalls.length, 1)
+            compare(gridCalls[0][0], "ecran-dp-1")
+            compare(gridCalls[0][1], 64)
+            compare(gridCalls[0][2], 36)
+            verify(!page.selectedGridDiffers)
 
-            // Missing screen is rejected cleanly
-            verify(!page.applyDeckTarget("HDMI-A-99"))
-            compare(page.activeDeckOutput, "DP-1")
+            // Edit profile in Studio button
+            tryVerify(() => {
+                const editBtn = findChild(page, "editDisplayProfileButton")
+                return !!editBtn && editBtn.visible && editBtn.height >= 44 && editBtn.enabled
+            })
+            mouseClick(findChild(page, "editDisplayProfileButton"))
+            compare(editCalls.length, 1)
+            compare(editCalls[0], "ecran-dp-1")
 
-            // Reset reverts back to launch EDGE_OUTPUT ("DP-3")
-            verify(page.resetDeckTarget())
-            compare(scene.deckMoves[2], "")
-            compare(page.activeDeckOutput, "DP-3")
-            verify(!page.activeDeckIsNonTouch)
+            // Turn OFF DP-1 Mode Deck independently -> DP-3 remains active
+            verify(page.toggleDisplayDeckMode("DP-1", false))
+            compare(page.activeDeckCount, 1)
+            verify(!page.selectedDisplayDeckEnabled)
 
-            // Cleanup bindings for test isolation
-            page.applyDeckOutputReal = null
-            page.activeDeckOutput = page.configuredOutput
+            // Cleanup
+            page.setDisplayDeckEnabledReal = null
+            page.setDisplayDeckProfileReal = null
+            page.setProfileCanvasGridReal = null
+            page.editProfileInStudioReal = null
+            page.displayDecks = ({})
+            page.profiles = []
+            page.activeProfileId = ""
             page.requestedOutput = page.configuredOutput
             page.deckApplyFeedback = ""
             scene.studioZoom = 1

@@ -18,9 +18,11 @@ function overlaps(a, b) {
            a.gy < b.gy + b.gh - eps && a.gy + a.gh > b.gy + eps
 }
 
-function inBounds(r) {
+function inBounds(r, cols, rows) {
+    const c = Number.isInteger(cols) && cols >= 12 ? cols : COLS
+    const h = Number.isInteger(rows) && rows >= 12 ? rows : ROWS
     const eps = 1e-6
-    return !!r && r.gx >= -eps && r.gy >= -eps && r.gx + r.gw <= COLS + eps && r.gy + r.gh <= ROWS + eps
+    return !!r && r.gx >= -eps && r.gy >= -eps && r.gx + r.gw <= c + eps && r.gy + r.gh <= h + eps
 }
 
 function isBackdrop(r) {
@@ -40,7 +42,7 @@ function stripRect(r) {
 }
 
 // Try pushing overlapping stationary widgets out of the way in cascade along a preferred axis order.
-function tryPushPlan(placedMoving, others, axisOrder, snapStep) {
+function tryPushPlan(placedMoving, others, axisOrder, snapStep, cols, rows) {
     const fixedIds = Object.create(null)
     const map = Object.create(null)
     const list = []
@@ -101,7 +103,7 @@ function tryPushPlan(placedMoving, others, axisOrder, snapStep) {
             else if (dir === "down") ny = roundGrid(blocker.gy + blocker.gh, Math.min(step, 0.5))
             else if (dir === "up") ny = roundGrid(blocker.gy - conflictOther.gh, Math.min(step, 0.5))
             const cand = {wid: conflictOther.wid, kind: conflictOther.kind, gx: nx, gy: ny, gw: conflictOther.gw, gh: conflictOther.gh}
-            if (!inBounds(cand)) continue
+            if (!inBounds(cand, cols, rows)) continue
             // Never push onto an already fixed (moving) widget on the same layer.
             let hitsFixed = false
             for (let k = 0; k < placedMoving.length; ++k) {
@@ -123,8 +125,10 @@ function tryPushPlan(placedMoving, others, axisOrder, snapStep) {
     return null
 }
 
-function buildMovingAt(origins, rawDx, rawDy, step) {
-    let minX = COLS, minY = ROWS, maxX = 0, maxY = 0
+function buildMovingAt(origins, rawDx, rawDy, step, cols, rows) {
+    const c = Number.isInteger(cols) && cols >= 12 ? cols : COLS
+    const h = Number.isInteger(rows) && rows >= 12 ? rows : ROWS
+    let minX = c, minY = h, maxX = 0, maxY = 0
     for (let i = 0; i < origins.length; ++i) {
         const o = origins[i]
         minX = Math.min(minX, o.gx)
@@ -132,8 +136,8 @@ function buildMovingAt(origins, rawDx, rawDy, step) {
         maxX = Math.max(maxX, o.gx + o.gw)
         maxY = Math.max(maxY, o.gy + o.gh)
     }
-    const targetMinX = clamp(roundGrid(minX + rawDx, step), 0, COLS - (maxX - minX))
-    const targetMinY = clamp(roundGrid(minY + rawDy, step), 0, ROWS - (maxY - minY))
+    const targetMinX = clamp(roundGrid(minX + rawDx, step), 0, c - (maxX - minX))
+    const targetMinY = clamp(roundGrid(minY + rawDy, step), 0, h - (maxY - minY))
     const cdx = roundGrid(targetMinX - minX, 0.05)
     const cdy = roundGrid(targetMinY - minY, 0.05)
     return {
@@ -150,8 +154,8 @@ function buildMovingAt(origins, rawDx, rawDy, step) {
     }
 }
 
-function tryAtDelta(origins, others, dx, dy, step) {
-    const built = buildMovingAt(origins, dx, dy, step)
+function tryAtDelta(origins, others, dx, dy, step, cols, rows) {
+    const built = buildMovingAt(origins, dx, dy, step, cols, rows)
     // Fast path: no overlap with any other widget on the same layer.
     let anyOverlap = false
     for (let i = 0; i < built.rects.length && !anyOverlap; ++i) {
@@ -172,7 +176,7 @@ function tryAtDelta(origins, others, dx, dy, step) {
     ]
     let best = null
     for (let i = 0; i < orders.length; ++i) {
-        const res = tryPushPlan(built.rects, others, orders[i], step)
+        const res = tryPushPlan(built.rects, others, orders[i], step, cols, rows)
         if (res && (!best || res.cost < best.cost)) {
             best = res
         }
@@ -182,8 +186,10 @@ function tryAtDelta(origins, others, dx, dy, step) {
 }
 
 // Resolve the closest valid target placement for dragged widget(s), pushing siblings out of the way when needed.
-function resolveDrag(origins, allPageItems, rawDx, rawDy, snapStep) {
+function resolveDrag(origins, allPageItems, rawDx, rawDy, snapStep, bounds) {
     if (!Array.isArray(origins) || origins.length === 0) return null
+    const c = bounds && Number.isInteger(bounds.cols) && bounds.cols >= 12 ? bounds.cols : COLS
+    const h = bounds && Number.isInteger(bounds.rows) && bounds.rows >= 12 ? bounds.rows : ROWS
     const step = Number.isFinite(snapStep) && snapStep > 0 ? snapStep : 0.5
     const movingIds = Object.create(null)
     for (let i = 0; i < origins.length; ++i) movingIds[origins[i].wid] = true
@@ -194,7 +200,7 @@ function resolveDrag(origins, allPageItems, rawDx, rawDy, snapStep) {
     }
 
     // 1. Direct desired position (with automatic sibling push if overlapping).
-    const direct = tryAtDelta(origins, others, rawDx, rawDy, step)
+    const direct = tryAtDelta(origins, others, rawDx, rawDy, step, c, h)
     if (direct) return direct
 
     // 2. Fallback: search nearest valid position around desired delta in expanding rings.
@@ -211,7 +217,7 @@ function resolveDrag(origins, allPageItems, rawDx, rawDy, snapStep) {
                 const cy = rawDy + iy * searchStep
                 const dist = Math.hypot(ix * searchStep, iy * searchStep)
                 if (dist >= bestDist) continue
-                const res = tryAtDelta(origins, others, cx, cy, step)
+                const res = tryAtDelta(origins, others, cx, cy, step, c, h)
                 if (res) {
                     bestFallback = res
                     bestDist = dist

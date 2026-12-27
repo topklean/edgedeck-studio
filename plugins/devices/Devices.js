@@ -272,6 +272,67 @@ function deckTargetChoices(rows, activeOutput, configuredOutput, studioOutput) {
     })
 }
 
+function gridForResolution(width, height) {
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+        return {cols: 64, rows: 18}
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
+    if (width >= height)
+        return {cols: 64, rows: clamp(64 * height / width, 12, 64)}
+    return {cols: clamp(64 * width / height, 12, 64), rows: 64}
+}
+
+function gridForRow(row) {
+    const caps = row && row.deck && row.deck.target ? row.deck.target.capabilities : null
+    return gridForResolution(caps ? caps.width : null, caps ? caps.height : null)
+}
+
+function isDisplayDeckEnabled(name, displayDecks, fallbackActiveOutput) {
+    if (!name || typeof name !== "string") return false
+    if (displayDecks && typeof displayDecks === "object" && Object.prototype.hasOwnProperty.call(displayDecks, name))
+        return !!(displayDecks[name] && displayDecks[name].enabled === true)
+    return name === fallbackActiveOutput
+}
+
+function displayProfileId(name, displayDecks, fallbackProfileId) {
+    if (!name || typeof name !== "string") return fallbackProfileId || ""
+    if (displayDecks && typeof displayDecks === "object" && Object.prototype.hasOwnProperty.call(displayDecks, name)) {
+        const entry = displayDecks[name]
+        if (entry && typeof entry.profileId === "string" && entry.profileId)
+            return entry.profileId
+    }
+    return fallbackProfileId || ""
+}
+
+function profileChoices(profiles) {
+    return (Array.isArray(profiles) ? profiles : []).map(p => ({
+        value: p.id,
+        label: p.name + " · " + (p.canvasCols || 64) + "×" + (p.canvasRows || 18)
+               + (Number.isInteger(p.pageCount) ? " · " + p.pageCount + " p." : "")
+    }))
+}
+
+function screenInformationRows(row, recommendedGrid) {
+    const identity = [], characteristics = [], missing = []
+    if (!row) return {identity, characteristics, missing}
+    const details = row.details || {}
+    const caps = row.deck && row.deck.target ? row.deck.target.capabilities : {}
+    const add = (rows, label, value) => {
+        if (value !== null && value !== undefined && value !== "")
+            rows.push({label, value: String(value)})
+    }
+    add(identity, "Connecteur", row.name)
+    add(identity, "Modèle (Qt)", details.model || "Non renseigné")
+    add(identity, "N° de série (Qt)", details.serialNumber)
+    add(identity, "Type d’interaction", details.isEdge ? "Corsair XENEON EDGE" : "Écran standard (non tactile · souris)")
+    add(characteristics, "Dimensions (Qt)", caps.width && caps.height ? caps.width + " × " + caps.height + " px" : "Inconnues")
+    add(characteristics, "Échelle (Qt)", details.scale != null ? metric(details.scale, "×") : null)
+    add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
+    add(characteristics, "Position logique (Qt)", Array.isArray(details.position) ? details.position.join(", ") : null)
+    if (recommendedGrid)
+        add(characteristics, "Grille Deck adaptée", recommendedGrid.cols + " × " + recommendedGrid.rows + " (" + (recommendedGrid.cols * 20) + " × " + (recommendedGrid.rows * 20) + " px logiques)")
+    return {identity, characteristics, missing}
+}
+
 function validFeatureValue(feature, value) {
     if (!feature) return false
     if (feature.kind === "continuous") return Number.isInteger(value) && Number.isInteger(feature.maximum)

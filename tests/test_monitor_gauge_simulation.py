@@ -61,7 +61,7 @@ class MonitorGaugeAndSimulationTest(unittest.TestCase):
 
         self.assertIn('property var monitorDemoValue: null', host)
         self.assertIn('demoValue:host.monitorDemoValue', host)
-        self.assertIn('monitorDemoValue: dashboard.monitorSimulationPreview && dashboard.monitorSimulationPreview.wid===widget.wid ? dashboard.monitorSimulationPreview.value : null', shell)
+        self.assertIn('monitorDemoValue: panel.deckStore.monitorSimulationPreview && panel.deckStore.monitorSimulationPreview.wid===widget.wid ? panel.deckStore.monitorSimulationPreview.value : null', shell)
         self.assertIn('demoValue: win.store.monitorSimulationPreview && win.store.monitorSimulationPreview.wid === block.wid ? win.store.monitorSimulationPreview.value : null', canvas)
         self.assertIn('store.previewMonitorSimulation(panel.selected.wid, panel.testValue)', props)
         self.assertIn('store.clearMonitorSimulationPreview()', props)

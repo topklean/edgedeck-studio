@@ -97,12 +97,73 @@ ShellRoot {
     property alias twitchFavorites: twitchFavoritesService
     Twitch.TwitchFavoritesService { id: twitchFavoritesService }
     ListModel { id: messages }
+    QtObject {
+        id: deckState
+        property int secondarySyncRevision: 0
+        function bumpSecondarySync() { secondarySyncRevision++ }
+    }
+    function isDeckOutputEnabled(name) {
+        if (!name || typeof name !== "string") return false
+        const decks = profileManager && profileManager.displayDecks ? profileManager.displayDecks : null
+        if (decks && Object.prototype.hasOwnProperty.call(decks, name))
+            return !!(decks[name] && decks[name].enabled === true)
+        return name === root.outputName
+    }
+    function profileIdForDisplay(name) {
+        if (!name || typeof name !== "string") return profileManager ? profileManager.activeProfileId : ""
+        const decks = profileManager && profileManager.displayDecks ? profileManager.displayDecks : null
+        if (decks && Object.prototype.hasOwnProperty.call(decks, name) && decks[name] && decks[name].profileId)
+            return decks[name].profileId
+        return profileManager ? profileManager.activeProfileId : ""
+    }
+    function setDisplayDeckEnabled(name, enabled, label, cols, rows) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean || !profileManager) return false
+        if (enabled) {
+            let count = 0
+            for (let s of Quickshell.screens) if (s && s.name === clean) count++
+            if (count !== 1) return false
+        }
+        return profileManager.setDisplayDeck(clean, !!enabled, "", label || "", cols, rows)
+    }
+    function setDisplayDeckProfile(name, profileId) {
+        if (!profileManager) return false
+        return profileManager.setDisplayProfile(name, profileId)
+    }
+    function setProfileCanvasGrid(profileId, cols, rows) {
+        if (!profileManager) return false
+        if (profileId === profileManager.activeProfileId && dashboard && dashboard.ready) {
+            const ok = dashboard.setCanvasGrid(cols, rows)
+            if (ok) profileManager.refresh()
+            return ok
+        }
+        const ok = profileManager.setProfileGrid(profileId, cols, rows)
+        if (ok) Qt.callLater(deckState.bumpSecondarySync)
+        return ok
+    }
+    function editProfileInStudio(profileId) {
+        if (!profileManager || !profileId) return false
+        if (profileId !== profileManager.activeProfileId)
+            profileManager.switchProfile(profileId)
+        return true
+    }
     property var targets: {
-        let a=[];for(let s of Quickshell.screens)if(s.name===root.outputName)a.push(s)
-        return a.length===1?a:[]
+        profileManager.revision
+        const counts = {}
+        for (let s of Quickshell.screens) {
+            if (!s || !s.name) continue
+            counts[s.name] = (counts[s.name] || 0) + 1
+        }
+        const a = []
+        for (let s of Quickshell.screens) {
+            if (!s || !s.name || counts[s.name] !== 1) continue
+            if (root.isDeckOutputEnabled(s.name)) a.push(s)
+        }
+        return a
     }
     property var editorScreen: {
-        let fallback=null;for(let s of Quickshell.screens){if(s.name===root.outputName)continue;if(s.name===root.studioOutput)return s;if(!fallback)fallback=s}return fallback
+        const isDeck = name => name === root.outputName || (typeof root.isDeckOutputEnabled === "function" && root.isDeckOutputEnabled(name))
+        let fallback=null;for(let s of Quickshell.screens){if(isDeck(s.name))continue;if(s.name===root.studioOutput)return s;if(!fallback)fallback=s}return fallback
     }
     // Compatibility facade: consumers keep the same node objects and key function.
     Audio.AudioService { id: audioService }
@@ -123,8 +184,9 @@ ShellRoot {
         onAboutToFlushActiveProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
         onAboutToSwitchProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
-        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
-        onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message)
+        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => { root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad); deckState.bumpSecondarySync() }
+        onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => { root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message); deckState.bumpSecondarySync() }
+        onOperationFinished: (action, ok, message) => { if (ok && (action === "set-profile-grid" || action === "transfer" || action === "set-display-deck" || action === "set-display-profile")) deckState.bumpSecondarySync() }
     }
     function applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message) {
         if (layoutChanged && profileManager.activeDashboardPath) {
@@ -296,7 +358,7 @@ ShellRoot {
     Component.onCompleted:{
         DevicePlugin.DeviceRuntime.instance.startup()
         for(let s of Quickshell.screens)console.log("EdgeDeck écran:",s.name,s.model,s.width,s.height)
-        if(targets.length!==1){console.warn("EdgeDeck: écran cible absent; vérifier EDGE_OUTPUT");studioOpen=true}
+        if(targets.length<1){console.warn("EdgeDeck: écran cible absent; vérifier EDGE_OUTPUT");studioOpen=true}
         collectors.checkCollectors()
         if(needsChat)syncOwnChat()
     }
@@ -307,25 +369,35 @@ ShellRoot {
             id:panel
             required property var modelData
             screen:modelData
+            readonly property string deckOutputName: modelData ? modelData.name : ""
+            readonly property string deckProfileId: root.profileIdForDisplay(deckOutputName)
+            readonly property bool isStudioProfile: !deckProfileId || deckProfileId === profileManager.activeProfileId
+            DeckSecondaryStore {
+                id: secondaryDeck
+                active: !panel.isStudioProfile
+                configPath: panel.isStudioProfile ? "" : profileManager.dashboardPathForProfile(panel.deckProfileId)
+                syncRevision: deckState.secondarySyncRevision
+            }
+            readonly property var deckStore: (panel.isStudioProfile || !secondaryDeck.store) ? dashboard : secondaryDeck.store
             anchors {top:true;bottom:true;left:true;right:true}
             exclusionMode:ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-            color:dashboard.theme.bg
+            color:panel.deckStore.theme.bg
             Item {
                 anchors.fill:parent
                 Item {
                     id:canvas
-                    width:1280; height:360; anchors.centerIn:parent
+                    width:panel.deckStore.canvasCols*20; height:panel.deckStore.canvasRows*20; anchors.centerIn:parent
                     scale:Math.min(parent.width/width,parent.height/height)
                     clip:true
-                    palette.window: dashboard.theme.bg
-                    palette.base: dashboard.theme.panel
-                    palette.text: dashboard.theme.text
-                    palette.windowText: dashboard.theme.text
-                    palette.button: dashboard.theme.surface
-                    palette.buttonText: dashboard.theme.text
-                    palette.highlight: dashboard.theme.accent
-                    palette.highlightedText: dashboard.theme.bg
+                    palette.window: panel.deckStore.theme.bg
+                    palette.base: panel.deckStore.theme.panel
+                    palette.text: panel.deckStore.theme.text
+                    palette.windowText: panel.deckStore.theme.text
+                    palette.button: panel.deckStore.theme.surface
+                    palette.buttonText: panel.deckStore.theme.text
+                    palette.highlight: panel.deckStore.theme.accent
+                    palette.highlightedText: panel.deckStore.theme.bg
                     // Keep the existing delegates alive, moving them as a strip.
                     property real pagePosition: 0
                     property int committedIndex: -1
@@ -335,12 +407,12 @@ ShellRoot {
                     property int swipeAxis: 0
                     property point swipeOrigin
                     property real overviewProgress: root.overviewOpen ? 1 : 0
-                    Behavior on overviewProgress { NumberAnimation { duration: Math.round(230*dashboard.globalSettings.animationPercent/100); easing.type: Easing.InOutCubic } }
-                    readonly property bool wrapPages: dashboard.globalSettings.wrapPages
-                    readonly property real topGestureStripHeight: DrawerLogic.edgeHeight(dashboard.globalSettings.gestureStripHeight,drawer.available)
+                    Behavior on overviewProgress { NumberAnimation { duration: Math.round(230*panel.deckStore.globalSettings.animationPercent/100); easing.type: Easing.InOutCubic } }
+                    readonly property bool wrapPages: panel.deckStore.globalSettings.wrapPages
+                    readonly property real topGestureStripHeight: DrawerLogic.edgeHeight(panel.deckStore.globalSettings.gestureStripHeight,drawer.available)
                     property int dockRevision: 0
                     readonly property var topDockRects: {
-                        dashboard.revision; dockRevision
+                        panel.deckStore.revision; dockRevision
                         if (!widgetRepeater) return []
                         const rects = []
                         for (let i=0; i<widgetRepeater.count; i++) {
@@ -351,7 +423,7 @@ ShellRoot {
                     }
                     // Only the active, enabled Twitch widget may hide the page indicator.
                     readonly property bool chatKeyboardVisible: {
-                        dashboard.revision; dockRevision
+                        panel.deckStore.revision; dockRevision
                         if (!widgetRepeater) return false
                         for (let i=0; i<widgetRepeater.count; i++) {
                             const item = widgetRepeater.itemAt(i)
@@ -365,7 +437,7 @@ ShellRoot {
                         for (let i=0; i<widgetRepeater.count; i++) {
                             const item = widgetRepeater.itemAt(i)
                             if (item && item.requestFavoritePlayback(channel)) {
-                                dashboard.choosePage(item.pid)
+                                panel.deckStore.choosePage(item.pid)
                                 return true
                             }
                         }
@@ -375,7 +447,7 @@ ShellRoot {
                                 for (let i=0; i<widgetRepeater.count; i++) {
                                     const item = widgetRepeater.itemAt(i)
                                     if (item && item.requestExternalFavoritePlayback(channel)) {
-                                        dashboard.choosePage(item.pid)
+                                        panel.deckStore.choosePage(item.pid)
                                         return true
                                     }
                                 }
@@ -384,11 +456,11 @@ ShellRoot {
                         return false
                     }
                     onWrapPagesChanged: {
-                        dragging=false;swipeAxis=0;if(settle)settle.stop();pagePosition=Math.max(0,dashboard.pageIndex(dashboard.currentPage))
+                        dragging=false;swipeAxis=0;if(settle)settle.stop();pagePosition=Math.max(0,panel.deckStore.pageIndex(panel.deckStore.currentPage))
                     }
                     function stripIndex(index) {return SwipeLogic.displayIndex(index,pagePosition,knownCount,wrapPages)}
                     readonly property bool inOverview: root.overviewOpen || overviewProgress > 0
-                    readonly property var overviewGrid: OverviewLogic.layout(dashboard.pages.count,width,height)
+                    readonly property var overviewGrid: OverviewLogic.layout(panel.deckStore.pages.count,width,height)
                     property string dragPageId: ""
                     property point dragOrigin
                     property point dragOffset: Qt.point(0,0)
@@ -405,20 +477,20 @@ ShellRoot {
                     property string overviewHint: ""
                     DeletionDialog {
                         id: deletion
-                        store: dashboard
-                        theme: dashboard.theme
+                        store: panel.deckStore
+                        theme: panel.deckStore.theme
                         zoomFactor: canvas.scale
                     }
                     readonly property alias deletionDialog: deletion
                     property var removalSelection: null
                     function selectRemoval(kind, id) {
                         if (!root.overviewOpen || threeFinger.active || deletion.visible) return
-                        if (kind === "page" && dashboard.pages.count <= 1) {
+                        if (kind === "page" && panel.deckStore.pages.count <= 1) {
                             overviewHint = "Conserver au moins une page"
                             return
                         }
-                        const label = kind === "page" ? dashboard.pages.get(dashboard.pageIndex(id)).name
-                            : dashboard.widget(id).label || dashboard.spec(dashboard.widget(id).kind).name
+                        const label = kind === "page" ? panel.deckStore.pages.get(panel.deckStore.pageIndex(id)).name
+                            : panel.deckStore.widget(id).label || panel.deckStore.spec(panel.deckStore.widget(id).kind).name
                         removalSelection = {kind:kind, id:id, label:label}
                         forceActiveFocus()
                     }
@@ -441,35 +513,35 @@ ShellRoot {
                     }
                     function beginWidget(id, p) {
                         if(!root.overviewOpen || overviewProgress<0.99 || !widgetMode || threeFinger.active || dragWidgetId!=="")return false
-                        let w=dashboard.widget(id)
+                        let w=panel.deckStore.widget(id)
                         if(!w)return false
-                        let r=cardRect(dashboard.pageIndex(w.pid)),unit=r.w/64
+                        let r=cardRect(panel.deckStore.pageIndex(w.pid)),unit=r.w/panel.deckStore.canvasCols
                         dragWidgetId=id;widgetOrigin=p;widgetAnchor=Qt.point((p.x-r.x)/unit-w.gx,(p.y-r.y-r.title)/unit-w.gy)
                         overviewHint="";return true
                     }
                     function moveWidget(p) {
                         if(!dragWidgetId)return
-                        let w=dashboard.widget(dragWidgetId)
+                        let w=panel.deckStore.widget(dragWidgetId)
                         if(!w){resetWidgetDrag();return}
                         let dx=p.x-widgetOrigin.x,dy=p.y-widgetOrigin.y
                         if(!widgetDragging)widgetDragging=OverviewLogic.isDrag(dx,dy)
                         if(!widgetDragging)return
                         widgetOffset=Qt.point(dx,dy)
-                        let d=OverviewLogic.widgetDrop(overviewGrid,p.x,p.y,widgetAnchor.x,widgetAnchor.y,w.gw,w.gh)
+                        let d=OverviewLogic.widgetDrop(overviewGrid,p.x,p.y,widgetAnchor.x,widgetAnchor.y,w.gw,w.gh,panel.deckStore.canvasCols,panel.deckStore.canvasRows)
                         widgetDrop=d
-                        widgetDropValid=!!(d && dashboard.canMoveWidgetTo(dragWidgetId,dashboard.pages.get(d.index).pid,d.gx,d.gy))
+                        widgetDropValid=!!(d && panel.deckStore.canMoveWidgetTo(dragWidgetId,panel.deckStore.pages.get(d.index).pid,d.gx,d.gy))
                     }
                     function finishWidget(p) {
                         if(!dragWidgetId)return
                         moveWidget(p)
-                        let id=dragWidgetId,w=dashboard.widget(id),d=widgetDrop,valid=widgetDropValid,moving=widgetDragging
+                        let id=dragWidgetId,w=panel.deckStore.widget(id),d=widgetDrop,valid=widgetDropValid,moving=widgetDragging
                         resetWidgetDrag()
                         if(!w)return
                         if(moving){
-                            if(valid && d && dashboard.moveWidgetTo(id,dashboard.pages.get(d.index).pid,d.gx,d.gy))overviewHint="Widget déplacé"
+                            if(valid && d && panel.deckStore.moveWidgetTo(id,panel.deckStore.pages.get(d.index).pid,d.gx,d.gy))overviewHint="Widget déplacé"
                             else overviewHint="Emplacement indisponible : déplacement annulé"
                         }else{
-                            dashboard.choosePage(w.pid);dashboard.selectedWidget=id;root.overviewOpen=false
+                            panel.deckStore.choosePage(w.pid);panel.deckStore.selectedWidget=id;root.overviewOpen=false
                         }
                     }
                     function cardRect(i) { return OverviewLogic.card(overviewGrid,Math.max(0,i)) }
@@ -492,9 +564,9 @@ ShellRoot {
                         moveCard(p)
                         let id=dragPageId, moving=cardDragging, dest=dropIndex
                         resetCardDrag()
-                        if(moving){if(dest>=0)dashboard.movePageTo(id,dest)}
-                        else if(dest!==-2 && OverviewLogic.hit(overviewGrid,p.x,p.y)===dashboard.pageIndex(id)){
-                            dashboard.choosePage(id);root.overviewOpen=false
+                        if(moving){if(dest>=0)panel.deckStore.movePageTo(id,dest)}
+                        else if(dest!==-2 && OverviewLogic.hit(overviewGrid,p.x,p.y)===panel.deckStore.pageIndex(id)){
+                            panel.deckStore.choosePage(id);root.overviewOpen=false
                         }
                     }
                     Connections {
@@ -508,14 +580,14 @@ ShellRoot {
                             if(root.overviewOpen)canvas.widgetMode=false
                             canvas.cancelSwipe()
                             settle.stop()
-                            canvas.pagePosition=Math.max(0,dashboard.pageIndex(dashboard.currentPage))
+                            canvas.pagePosition=Math.max(0,panel.deckStore.pageIndex(panel.deckStore.currentPage))
                             if(root.overviewOpen)canvas.forceActiveFocus()
                         }
                     }
                     Keys.onEscapePressed: { if(drawer.shown)drawer.setOpened(false);else if(root.overviewOpen)root.overviewOpen=false }
                     DragHandler {
                         id: threeFinger
-                        enabled: dashboard.globalSettings.overviewGesture
+                        enabled: panel.deckStore.globalSettings.overviewGesture
                         target: null
                         acceptedDevices: PointerDevice.TouchScreen
                         minimumPointCount: 3
@@ -527,7 +599,7 @@ ShellRoot {
                             if(active){canvas.removalSelection=null;triggered=false;wasOpen=root.overviewOpen;topDrawerGesture.cancelGesture();drawer.reset();canvas.cancelSwipe();canvas.resetCardDrag();canvas.resetWidgetDrag()}
                         }
                         yAxis.onActiveValueChanged: {
-                            if(threeFinger.active && !threeFinger.triggered && OverviewLogic.gesture(threeFinger.activeTranslation.x,threeFinger.activeTranslation.y,threeFinger.wasOpen,dashboard.globalSettings.overviewThreshold)) {
+                            if(threeFinger.active && !threeFinger.triggered && OverviewLogic.gesture(threeFinger.activeTranslation.x,threeFinger.activeTranslation.y,threeFinger.wasOpen,panel.deckStore.globalSettings.overviewThreshold)) {
                                 threeFinger.triggered=true;root.overviewOpen=!threeFinger.wasOpen
                             }
                         }
@@ -542,7 +614,7 @@ ShellRoot {
                     }
                     function animateTo(index) {
                         settle.stop()
-                        const ms=SwipeLogic.duration(pagePosition-index,dashboard.globalSettings.animationPercent)
+                        const ms=SwipeLogic.duration(pagePosition-index,panel.deckStore.globalSettings.animationPercent)
                         if (Math.abs(pagePosition - index) < 0.00001 || ms===0) {
                             pagePosition = Math.max(0,committedIndex)
                             return
@@ -553,19 +625,19 @@ ShellRoot {
                         settle.start()
                     }
                     function syncPage() {
-                        let next = Math.max(0, dashboard.pageIndex(dashboard.currentPage))
-                        let count = dashboard.pages.count
-                        if (next === committedIndex && committedPage === dashboard.currentPage && count === knownCount) return
+                        let next = Math.max(0, panel.deckStore.pageIndex(panel.deckStore.currentPage))
+                        let count = panel.deckStore.pages.count
+                        if (next === committedIndex && committedPage === panel.deckStore.currentPage && count === knownCount) return
                         let initial = committedIndex < 0
-                        let structural = count !== knownCount || (committedPage === dashboard.currentPage && next !== committedIndex)
+                        let structural = count !== knownCount || (committedPage === panel.deckStore.currentPage && next !== committedIndex)
                         const previous=committedIndex
                         // External commands during a settling animation start from a canonical page.
                         if(settle.running){settle.stop();pagePosition=Math.max(0,previous)}
-                        const target=SwipeLogic.transitionTarget(previous,next,dashboard.navigationStep,count,wrapPages)
+                        const target=SwipeLogic.transitionTarget(previous,next,panel.deckStore.navigationStep,count,wrapPages)
                         dragging = false
                         swipeAxis = 0
                         committedIndex = next
-                        committedPage = dashboard.currentPage
+                        committedPage = panel.deckStore.currentPage
                         knownCount = count
                         if (inOverview || initial || structural || Math.abs(previous-target)>1 || Math.abs(pagePosition-target)>1.01) {
                             settle.stop()
@@ -573,7 +645,7 @@ ShellRoot {
                         } else animateTo(target)
                     }
                     function beginSwipe(point) {
-                        if (inOverview || threeFinger.active || dragging || settle.running || dashboard.pages.count < 2) return false
+                        if (inOverview || threeFinger.active || dragging || settle.running || panel.deckStore.pages.count < 2) return false
                         swipeOrigin = point
                         swipeAxis = 0
                         dragging = true
@@ -588,10 +660,10 @@ ShellRoot {
                     }
                     function endSwipe() {
                         if (!dragging) return
-                        let dest = swipeAxis === 1 ? SwipeLogic.destination(committedIndex, pagePosition, knownCount, dashboard.globalSettings.swipeThreshold, wrapPages) : committedIndex
+                        let dest = swipeAxis === 1 ? SwipeLogic.destination(committedIndex, pagePosition, knownCount, panel.deckStore.globalSettings.swipeThreshold, wrapPages) : committedIndex
                         dragging = false
                         swipeAxis = 0
-                        if (dest !== committedIndex) dashboard.choosePage(dashboard.pages.get(SwipeLogic.canonical(dest,knownCount)).pid,dest-committedIndex)
+                        if (dest !== committedIndex) panel.deckStore.choosePage(panel.deckStore.pages.get(SwipeLogic.canonical(dest,knownCount)).pid,dest-committedIndex)
                         else animateTo(committedIndex)
                     }
                     function cancelSwipe() {
@@ -601,7 +673,7 @@ ShellRoot {
                         animateTo(committedIndex)
                     }
                     Connections {
-                        target: dashboard
+                        target: panel.deckStore
                         function onCurrentPageChanged() { canvas.removalSelection = null; if (deletion) deletion.close(); canvas.syncPage() }
                         function onRevisionChanged() { canvas.removalSelection = null; canvas.syncPage(); if(canvas.dragPageId || canvas.dragWidgetId){canvas.resetCardDrag();canvas.resetWidgetDrag()} }
                     }
@@ -609,7 +681,7 @@ ShellRoot {
                     SwipeSurface { navigation: canvas; enabled: !canvas.inOverview }
                     // Frames underneath the existing live widgets (no duplicate players).
                     Repeater {
-                        model: dashboard.pages
+                        model: panel.deckStore.pages
                         delegate: Rectangle {
                             required property int index
                             required property string pid
@@ -617,14 +689,14 @@ ShellRoot {
                             readonly property bool moving: canvas.cardDragging && canvas.dragPageId===pid
                             x:r.x+(moving?canvas.dragOffset.x:0); y:r.y+r.title+(moving?canvas.dragOffset.y:0)
                             width:r.w; height:r.h; radius:6
-                            color:dashboard.theme.panel; border.color:pid===dashboard.currentPage?dashboard.theme.accent:dashboard.theme.border
+                            color:panel.deckStore.theme.panel; border.color:pid===panel.deckStore.currentPage?panel.deckStore.theme.accent:panel.deckStore.theme.border
                             border.width:2; visible:canvas.overviewProgress>0; opacity:canvas.overviewProgress
                             z:moving?3:1
                         }
                     }
                     Repeater {
                         id: widgetRepeater
-                        model:dashboard.widgets
+                        model:panel.deckStore.widgets
                         onItemAdded: canvas.dockRevision++
                         onItemRemoved: canvas.dockRevision++
                         delegate:Item {
@@ -670,7 +742,7 @@ ShellRoot {
                             required property bool monitorStats
                             required property string monitorUnit
                             required property bool monitorLegend
-                            readonly property int pageIndex: { dashboard.revision; return dashboard.pageIndex(pid) }
+                            readonly property int pageIndex: { panel.deckStore.revision; return panel.deckStore.pageIndex(pid) }
                             readonly property var card: canvas.cardRect(pageIndex)
                             readonly property bool moving: canvas.cardDragging && canvas.dragPageId===pid
                             readonly property bool movingWidget: canvas.widgetDragging && canvas.dragWidgetId===wid
@@ -681,8 +753,8 @@ ShellRoot {
                             y: OverviewLogic.lerp(gy*20,card.y+card.title+gy*20*miniScale,canvas.overviewProgress)+(moving?canvas.dragOffset.y:0)+(movingWidget?canvas.widgetOffset.y:0)
                             width: gw * 20; height: gh * 20
                             z: movingWidget?5:moving?4:(widget.kind==="group_frame"?1:2)
-                            visible: pageIndex >= 0 && (canvas.inOverview || pid === dashboard.currentPage || Math.abs(canvas.stripIndex(pageIndex) - canvas.pagePosition) < 1)
-                            enabled: !canvas.inOverview && !drawer.shown && pid === dashboard.currentPage
+                            visible: pageIndex >= 0 && (canvas.inOverview || pid === panel.deckStore.currentPage || Math.abs(canvas.stripIndex(pageIndex) - canvas.pagePosition) < 1)
+                            enabled: !canvas.inOverview && !drawer.shown && pid === panel.deckStore.currentPage
                             readonly property bool chatKeyboardVisible: visible && enabled && !!widgetHost.twitchView && widgetHost.twitchView.chatKeyboardVisible
                             // Bind transforms explicitly: mapToItem alone does not track ancestor geometry.
                             function requestFavoritePlayback(channel) {
@@ -718,37 +790,37 @@ ShellRoot {
                             }
                             WidgetHost {
                                 id: widgetHost
-                                anchors.fill:parent; service:root; theme:dashboard.theme
+                                anchors.fill:parent; service:root; theme:panel.deckStore.theme
                                 kind:widget.kind; widgetId:widget.wid; label:widget.label; path:widget.path; hiddenJson:widget.hiddenJson
                                 favoritePrefs:widget.favoritePrefs
-                                waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
-                                obsScenePrefs:{ dashboard.revision; return widget.kind==="obs_scene" ? ObsScene.effective(dashboard,widget.wid) : "{}" }
-                                obsSceneGridPrefs:{ dashboard.revision; return widget.kind==="obs_scene_grid" ? ObsSceneGrid.effective(dashboard,widget.wid) : "{}" }
-                                obsSourcePrefs:{ dashboard.revision; return ObsSource.isSourceKind(widget.kind) ? ObsSource.effective(dashboard,widget.wid,widget.kind) : "{}" }
-                                obsFilterPrefs:{ dashboard.revision; return ObsFilter.isFilterKind(widget.kind) ? ObsFilter.effective(dashboard,widget.wid,widget.kind) : "{}" }
-                                obsMacroPrefs:{ dashboard.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(dashboard,widget.wid) : "{}" }
-                                groupFramePrefs:{ dashboard.revision; return widget.kind==="group_frame" ? GroupFrame.effective(dashboard,widget.wid) : "{}" }
-                                musicPlayerPrefs:{ dashboard.revision; return widget.kind==="music_player" ? MusicPlayer.effective(dashboard,widget.wid) : "{}" }
-                                musicLibraryRevision: dashboard.musicLibraryRevision
-                                onMusicPlaylistRequested: plId => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, "activePlaylist", plId)
-                                onMusicSettingRequested: (key, val) => dashboard.setPluginSetting(widget.wid, MusicPlayer.contract, key, val)
-                                onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()
+                                waveformPrefs:{ panel.deckStore.revision; return widget.kind==="audio_waveform" ? Waveform.effective(panel.deckStore,widget.wid,widget.waveformPrefs) : "{}" }
+                                obsScenePrefs:{ panel.deckStore.revision; return widget.kind==="obs_scene" ? ObsScene.effective(panel.deckStore,widget.wid) : "{}" }
+                                obsSceneGridPrefs:{ panel.deckStore.revision; return widget.kind==="obs_scene_grid" ? ObsSceneGrid.effective(panel.deckStore,widget.wid) : "{}" }
+                                obsSourcePrefs:{ panel.deckStore.revision; return ObsSource.isSourceKind(widget.kind) ? ObsSource.effective(panel.deckStore,widget.wid,widget.kind) : "{}" }
+                                obsFilterPrefs:{ panel.deckStore.revision; return ObsFilter.isFilterKind(widget.kind) ? ObsFilter.effective(panel.deckStore,widget.wid,widget.kind) : "{}" }
+                                obsMacroPrefs:{ panel.deckStore.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(panel.deckStore,widget.wid) : "{}" }
+                                groupFramePrefs:{ panel.deckStore.revision; return widget.kind==="group_frame" ? GroupFrame.effective(panel.deckStore,widget.wid) : "{}" }
+                                musicPlayerPrefs:{ panel.deckStore.revision; return widget.kind==="music_player" ? MusicPlayer.effective(panel.deckStore,widget.wid) : "{}" }
+                                musicLibraryRevision: panel.deckStore.musicLibraryRevision
+                                onMusicPlaylistRequested: plId => panel.deckStore.setPluginSetting(widget.wid, MusicPlayer.contract, "activePlaylist", plId)
+                                onMusicSettingRequested: (key, val) => panel.deckStore.setPluginSetting(widget.wid, MusicPlayer.contract, key, val)
+                                onMusicLibraryChanged: panel.deckStore.notifyMusicLibraryChanged()
                                 titleVAlign:widget.titleVAlign
                                 showTitle:!widget.monitorHideTitle
-                                onFavoritePrefsRequested: value => dashboard.setOption(widget.wid,"favoritePrefs",value)
+                                onFavoritePrefsRequested: value => panel.deckStore.setOption(widget.wid,"favoritePrefs",value)
                                 audioOrderJson:widget.audioOrderJson
-                                onAudioOrderRequested: order => dashboard.setOption(widget.wid,"audioOrderJson",order)
+                                onAudioOrderRequested: order => panel.deckStore.setOption(widget.wid,"audioOrderJson",order)
                                 showInputs:widget.showInputs; showOutputs:widget.showOutputs; showApps:widget.showApps
-                                valueSize:widget.fontSize; activePage:widget.pid===dashboard.currentPage
+                                valueSize:widget.fontSize; activePage:widget.pid===panel.deckStore.currentPage
                                 latencyProfile:widget.latencyProfile
                                 twitchAccountId:widget.twitchAccountId
                                 twitchToolbarShowBorder:widget.twitchToolbarShowBorder
                                 twitchToolbarOpacity:widget.twitchToolbarOpacity
                                 twitchToolbarEnabled:widget.twitchToolbarEnabled
-                                twitchToolbarPreview:dashboard.twitchToolbarPreview && dashboard.twitchToolbarPreview.wid===widget.wid ? dashboard.twitchToolbarPreview.alpha : null
-                                monitorSpec: dashboard.spec(widget.kind)
+                                twitchToolbarPreview:panel.deckStore.twitchToolbarPreview && panel.deckStore.twitchToolbarPreview.wid===widget.wid ? panel.deckStore.twitchToolbarPreview.alpha : null
+                                monitorSpec: panel.deckStore.spec(widget.kind)
                                 monitorOptions: ({monitorSource:widget.monitorSource,monitorStyle:widget.monitorStyle,monitorInterval:widget.monitorInterval,monitorHistory:widget.monitorHistory,monitorMin:widget.monitorMin,monitorMax:widget.monitorMax,monitorWarn:widget.monitorWarn,monitorCritical:widget.monitorCritical,monitorColor:widget.monitorColor,monitorWarnColor:widget.monitorWarnColor,monitorCriticalColor:widget.monitorCriticalColor,monitorBg:widget.monitorBg,monitorBorder:widget.monitorBorder,monitorRadius:widget.monitorRadius,monitorBorderWidth:widget.monitorBorderWidth,monitorTransparent:widget.monitorTransparent,monitorUseGlobalDesign:widget.monitorUseGlobalDesign,monitorHideTitle:widget.monitorHideTitle,monitorStats:widget.monitorStats,monitorUnit:widget.monitorUnit,monitorLegend:widget.monitorLegend})
-                                monitorDemoValue: dashboard.monitorSimulationPreview && dashboard.monitorSimulationPreview.wid===widget.wid ? dashboard.monitorSimulationPreview.value : null
+                                monitorDemoValue: panel.deckStore.monitorSimulationPreview && panel.deckStore.monitorSimulationPreview.wid===widget.wid ? panel.deckStore.monitorSimulationPreview.value : null
                                 navigation: canvas
                             }
                         }
@@ -776,19 +848,19 @@ ShellRoot {
                             containmentMask: topGestureMask
                             controller:drawer; navigation:canvas
                             enabled:!canvas.inOverview && drawer.available && !drawer.opened
-                            horizontalAllowed:dashboard.globalSettings.gestureStripHeight>0
+                            horizontalAllowed:panel.deckStore.globalSettings.gestureStripHeight>0
                             openOnCenterTap:true
                         }
                         Rectangle {
                             visible:drawer.available && !drawer.shown
                             anchors.horizontalCenter:parent.horizontalCenter; anchors.top:parent.top; anchors.topMargin:3
-                            width:44; height:3; radius:2; color:dashboard.theme.muted; opacity:.7
+                            width:44; height:3; radius:2; color:panel.deckStore.theme.muted; opacity:.7
                         }
                     }
-                    WidgetDrawer { id:drawer; anchors.fill:parent; z:120; service:root; store:dashboard; navigation:canvas }
+                    WidgetDrawer { id:drawer; anchors.fill:parent; z:120; service:root; store:panel.deckStore; navigation:canvas }
                     // Small alternative entry point for mice or compositor-intercepted gestures.
                     Button {
-                        z:110; visible:!canvas.inOverview && dashboard.globalSettings.showOverviewButton
+                        z:110; visible:!canvas.inOverview && panel.deckStore.globalSettings.showOverviewButton
                         x: DrawerLogic.overviewButtonX(canvas.width, canvas.topDockRects)
                         anchors.top:parent.top; anchors.topMargin:3
                         width:28; height:24; text:"▦"; font.pixelSize:15; opacity:0.72
@@ -797,17 +869,17 @@ ShellRoot {
                     }
                     // Optional non-interactive page indicator, no gesture interception.
                     Rectangle {
-                        z:105; visible:!canvas.inOverview && !canvas.chatKeyboardVisible && dashboard.globalSettings.showPageIndicator && dashboard.pages.count>1
+                        z:105; visible:!canvas.inOverview && !canvas.chatKeyboardVisible && panel.deckStore.globalSettings.showPageIndicator && panel.deckStore.pages.count>1
                         anchors.bottom:parent.bottom; anchors.horizontalCenter:parent.horizontalCenter; anchors.bottomMargin:3
-                        width:pageDots.width+12; height:18; radius:9; color:dashboard.theme.panel; opacity:0.88
+                        width:pageDots.width+12; height:18; radius:9; color:panel.deckStore.theme.panel; opacity:0.88
                         Row {
                             id:pageDots; anchors.centerIn:parent; spacing:5
                             Repeater {
-                                model:dashboard.pages.count
+                                model:panel.deckStore.pages.count
                                 delegate: Rectangle {
                                     required property int index
                                     width:index===canvas.committedIndex?12:5; height:5; radius:3
-                                    color:index===canvas.committedIndex?dashboard.theme.accent:dashboard.theme.muted
+                                    color:index===canvas.committedIndex?panel.deckStore.theme.accent:panel.deckStore.theme.muted
                                 }
                             }
                         }
@@ -818,7 +890,7 @@ ShellRoot {
                         // Block activation of controls inside live previews.
                         MouseArea { anchors.fill:parent; acceptedButtons:Qt.AllButtons }
                         Repeater {
-                            model:dashboard.pages
+                            model:panel.deckStore.pages
                             delegate:Item {
                                 id: cardHit
                                 required property int index
@@ -833,13 +905,13 @@ ShellRoot {
                                     width:parent.width; height:parent.height
                                     Rectangle {
                                         width:parent.width; height:cardHit.r.title-2; radius:4
-                                        color:dashboard.theme.surface
-                                        Text { anchors.fill:parent; anchors.leftMargin:7; anchors.rightMargin:7; verticalAlignment:Text.AlignVCenter; elide:Text.ElideRight; text:(cardHit.index+1)+"  ·  "+cardHit.name; color:cardHit.pid===dashboard.currentPage?dashboard.theme.accent:dashboard.theme.text; font.pixelSize:13; font.bold:true; textFormat:Text.PlainText }
+                                        color:panel.deckStore.theme.surface
+                                        Text { anchors.fill:parent; anchors.leftMargin:7; anchors.rightMargin:7; verticalAlignment:Text.AlignVCenter; elide:Text.ElideRight; text:(cardHit.index+1)+"  ·  "+cardHit.name; color:cardHit.pid===panel.deckStore.currentPage?panel.deckStore.theme.accent:panel.deckStore.theme.text; font.pixelSize:13; font.bold:true; textFormat:Text.PlainText }
                                     }
                                     Rectangle {
                                         anchors.fill:parent; color:"transparent"; radius:5
                                         border.width:cardHit.moving || (canvas.cardDragging && canvas.dropIndex===cardHit.index)?3:1
-                                        border.color:cardHit.moving || (canvas.cardDragging && canvas.dropIndex===cardHit.index) || cardHit.pid===dashboard.currentPage?dashboard.theme.accent:dashboard.theme.border
+                                        border.color:cardHit.moving || (canvas.cardDragging && canvas.dropIndex===cardHit.index) || cardHit.pid===panel.deckStore.currentPage?panel.deckStore.theme.accent:panel.deckStore.theme.border
                                     }
                                 }
                                 MouseArea {
@@ -871,21 +943,21 @@ ShellRoot {
                         }
                         // Widget hitboxes exist only in the dedicated edit mode, not on normal pages.
                         Repeater {
-                            model: dashboard.widgets
+                            model: panel.deckStore.widgets
                             delegate: Item {
                                 id: widgetHit
                                 required property string wid
                                 required property string pid
                                 required property real gx; required property real gy; required property real gw; required property real gh
-                                readonly property var r: { dashboard.revision; return canvas.cardRect(dashboard.pageIndex(pid)) }
-                                readonly property real unit: r.w/64
+                                readonly property var r: { panel.deckStore.revision; return canvas.cardRect(panel.deckStore.pageIndex(pid)) }
+                                readonly property real unit: r.w/panel.deckStore.canvasCols
                                 x:r.x+gx*unit; y:r.y+r.title+gy*unit; width:gw*unit; height:gh*unit
                                 visible:canvas.widgetMode && canvas.inOverview; z:4
                                 Rectangle {
                                     x:canvas.widgetDragging && canvas.dragWidgetId===widgetHit.wid?canvas.widgetOffset.x:0
                                     y:canvas.widgetDragging && canvas.dragWidgetId===widgetHit.wid?canvas.widgetOffset.y:0
                                     width:parent.width; height:parent.height; color:"transparent"; border.width:1
-                                    border.color:dashboard.theme.accent; radius:2
+                                    border.color:panel.deckStore.theme.accent; radius:2
                                 }
                                 MouseArea {
                                     anchors.fill:parent; acceptedButtons:Qt.LeftButton; cursorShape:pressed?Qt.ClosedHandCursor:Qt.OpenHandCursor
@@ -915,26 +987,26 @@ ShellRoot {
                         }
                         Rectangle {
                             readonly property var r:canvas.widgetDrop?canvas.cardRect(canvas.widgetDrop.index):null
-                            readonly property real unit:r?r.w/64:0
+                            readonly property real unit:r?r.w/panel.deckStore.canvasCols:0
                             visible:canvas.widgetDragging && r!==null
                             x:r?r.x+canvas.widgetDrop.gx*unit:0; y:r?r.y+r.title+canvas.widgetDrop.gy*unit:0
                             width:r?canvas.widgetDrop.gw*unit:0; height:r?canvas.widgetDrop.gh*unit:0
-                            z:5; color:"transparent"; border.width:3; border.color:canvas.widgetDropValid?dashboard.theme.accent:"#ef7777"
+                            z:5; color:"transparent"; border.width:3; border.color:canvas.widgetDropValid?panel.deckStore.theme.accent:"#ef7777"
                         }
                         Rectangle {
                             anchors.top:parent.top; anchors.left:parent.left; anchors.right:parent.right
-                            height:40; color:dashboard.theme.panel; z:6
-                            Text { anchors.left:parent.left; anchors.leftMargin:14; anchors.verticalCenter:parent.verticalCenter; text:"VUE D’ENSEMBLE  ·  "+dashboard.pages.count+" pages"; font.pixelSize:15; font.bold:true; color:dashboard.theme.accent }
+                            height:40; color:panel.deckStore.theme.panel; z:6
+                            Text { anchors.left:parent.left; anchors.leftMargin:14; anchors.verticalCenter:parent.verticalCenter; text:"VUE D’ENSEMBLE  ·  "+panel.deckStore.pages.count+" pages"; font.pixelSize:15; font.bold:true; color:panel.deckStore.theme.accent }
                             Button {
                                 visible: !!canvas.removalSelection
                                 anchors.centerIn: parent
                                 width: 420; height: 36
                                 text: canvas.removalSelection ? "Supprimer · " + canvas.removalSelection.label : ""
-                                background: Rectangle { radius: 6; color: dashboard.theme.surface; border.color: dashboard.theme.accent }
-                                contentItem: Text { text: parent.text; textFormat: Text.PlainText; color: dashboard.theme.text; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                background: Rectangle { radius: 6; color: panel.deckStore.theme.surface; border.color: panel.deckStore.theme.accent }
+                                contentItem: Text { text: parent.text; textFormat: Text.PlainText; color: panel.deckStore.theme.text; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                                 onClicked: canvas.deleteSelection()
                             }
-                            Text { visible: !canvas.removalSelection; anchors.centerIn:parent; width:440; horizontalAlignment:Text.AlignHCenter; elide:Text.ElideRight; text:canvas.overviewHint || (canvas.widgetMode?"Glisser pour déplacer · Appui long pour sélectionner":"Toucher pour ouvrir · Glisser · Appui long pour sélectionner"); font.pixelSize:13; color:dashboard.theme.text }
+                            Text { visible: !canvas.removalSelection; anchors.centerIn:parent; width:440; horizontalAlignment:Text.AlignHCenter; elide:Text.ElideRight; text:canvas.overviewHint || (canvas.widgetMode?"Glisser pour déplacer · Appui long pour sélectionner":"Toucher pour ouvrir · Glisser · Appui long pour sélectionner"); font.pixelSize:13; color:panel.deckStore.theme.text }
                             Row {
                                 anchors.right:parent.right; anchors.rightMargin:8; anchors.verticalCenter:parent.verticalCenter; spacing:6
                                 Button { width:82; height:30; text:"Pages"; highlighted:!canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=false;canvas.overviewHint=""} }

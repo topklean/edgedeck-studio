@@ -25,4 +25,11 @@ DevicesView {
     activeDeckOutput: studioContext && studioContext.activeDeckOutput ? studioContext.activeDeckOutput : configuredOutput
     configuredStudio: studioContext && studioContext.preferredStudioOutput ? studioContext.preferredStudioOutput : (Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1")
     applyDeckOutputReal: studioContext && typeof studioContext.applyDeckOutput === "function" ? studioContext.applyDeckOutput : null
+    displayDecks: studioContext && studioContext.displayDecks ? studioContext.displayDecks : ({})
+    profiles: studioContext && Array.isArray(studioContext.profiles) ? studioContext.profiles : []
+    activeProfileId: studioContext && studioContext.activeProfileId ? studioContext.activeProfileId : ""
+    setDisplayDeckEnabledReal: studioContext && typeof studioContext.setDisplayDeckEnabled === "function" ? studioContext.setDisplayDeckEnabled : null
+    setDisplayDeckProfileReal: studioContext && typeof studioContext.setDisplayDeckProfile === "function" ? studioContext.setDisplayDeckProfile : null
+    setProfileCanvasGridReal: studioContext && typeof studioContext.setProfileCanvasGrid === "function" ? studioContext.setProfileCanvasGrid : null
+    editProfileInStudioReal: studioContext && typeof studioContext.editProfileInStudio === "function" ? studioContext.editProfileInStudio : null
 }

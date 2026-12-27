@@ -48,6 +48,41 @@ OPTIONAL_STUDIO_FILES = (
 MAX_PROFILES = 32
 MAX_NAME_LEN = 64
 MAX_DESC_LEN = 200
+OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
+DEFAULT_COLS = 64
+DEFAULT_ROWS = 18
+MIN_GRID = 12
+MAX_GRID = 96
+
+
+def _clamp_grid(raw, default: int) -> int:
+    try:
+        val = int(raw)
+    except (TypeError, ValueError):
+        return default
+    return max(MIN_GRID, min(MAX_GRID, val))
+
+
+def _valid_output_name(raw: str) -> bool:
+    return isinstance(raw, str) and bool(OUTPUT_NAME_RE.fullmatch(raw.strip()))
+
+
+def _normalize_display_decks(raw, valid_ids: set[str]) -> dict:
+    if not isinstance(raw, dict):
+        return {}
+    out = {}
+    for key, entry in raw.items():
+        if not isinstance(key, str):
+            continue
+        name = key.strip()
+        if not _valid_output_name(name) or not isinstance(entry, dict):
+            continue
+        pid = str(entry.get("profileId") or "").strip()
+        if pid not in valid_ids:
+            pid = ""
+        enabled = bool(entry.get("enabled", False))
+        out[name] = {"enabled": enabled, "profileId": pid}
+    return out
 
 DEFAULT_DASHBOARD = {
     "schemaVersion": 1,
@@ -269,12 +304,18 @@ def ensure_initialized(studio_root: Path, legacy_acct: Path) -> tuple[dict, bool
         active = existing.get("activeProfileId", "")
         if active not in ordered:
             active = ordered[0]
-        changed = (active != existing.get("activeProfileId")) or (ordered != existing.get("profiles"))
+        decks = _normalize_display_decks(existing.get("displayDecks"), set(ordered))
+        changed = (
+            (active != existing.get("activeProfileId"))
+            or (ordered != existing.get("profiles"))
+            or (decks != (existing.get("displayDecks") if isinstance(existing.get("displayDecks"), dict) else {}))
+        )
         normalized = {
             "schemaVersion": 1,
             "activeProfileId": active,
             "migratedFromLegacy": bool(existing.get("migratedFromLegacy", False)),
             "profiles": ordered,
+            "displayDecks": decks,
         }
         if changed:
             _write_index(studio_root, normalized)
@@ -311,6 +352,7 @@ def ensure_initialized(studio_root: Path, legacy_acct: Path) -> tuple[dict, bool
         "activeProfileId": pid,
         "migratedFromLegacy": had_legacy,
         "profiles": [pid],
+        "displayDecks": {},
     }
     _write_index(studio_root, index)
     return index, had_legacy
@@ -329,6 +371,8 @@ def _summarize_profile(pdir: Path, pid: str, active_id: str) -> dict:
 
     page_count = 0
     widget_count = 0
+    canvas_cols = DEFAULT_COLS
+    canvas_rows = DEFAULT_ROWS
     dash_path = pdir / "dashboard.json"
     if dash_path.is_file():
         try:
@@ -338,6 +382,10 @@ def _summarize_profile(pdir: Path, pid: str, active_id: str) -> dict:
                     page_count = len(dash["pages"])
                 if isinstance(dash.get("widgets"), list):
                     widget_count = len(dash["widgets"])
+                if isinstance(dash.get("canvasCols"), int):
+                    canvas_cols = _clamp_grid(dash["canvasCols"], DEFAULT_COLS)
+                if isinstance(dash.get("canvasRows"), int):
+                    canvas_rows = _clamp_grid(dash["canvasRows"], DEFAULT_ROWS)
         except (OSError, ValueError):
             pass
 
@@ -387,6 +435,8 @@ def _summarize_profile(pdir: Path, pid: str, active_id: str) -> dict:
         "active": pid == active_id,
         "pageCount": page_count,
         "widgetCount": widget_count,
+        "canvasCols": canvas_cols,
+        "canvasRows": canvas_rows,
         "twitchAccountCount": len(twitch_logins),
         "twitchLogins": twitch_logins,
         "obsConfigured": obs_configured,
@@ -414,6 +464,7 @@ def build_state(studio_root: Path, legacy_acct: Path, index: dict | None = None,
         "activeProfileDir": active_entry["dir"],
         "activeDashboardPath": active_entry["dashboardPath"],
         "activeAccountsDir": active_entry["accountsDir"],
+        "displayDecks": _normalize_display_decks(index.get("displayDecks"), set(index["profiles"])),
         "profiles": summaries,
     }
 
@@ -597,6 +648,11 @@ def action_delete(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
     index["profiles"] = [p for p in index["profiles"] if p != profile_id]
     if was_active:
         index["activeProfileId"] = index["profiles"][0]
+    decks = _normalize_display_decks(index.get("displayDecks"), set(index["profiles"]))
+    for out_name, entry in list(decks.items()):
+        if not entry.get("profileId"):
+            entry["enabled"] = False
+    index["displayDecks"] = decks
     _write_index(studio_root, index)
 
     if target.exists():
@@ -667,6 +723,167 @@ def action_transfer(spec: dict, studio_root: Path, legacy_acct: Path) -> dict:
     return state
 
 
+def action_set_display_deck(
+    output: str,
+    enabled: bool,
+    profile_id: str,
+    display_label: str,
+    cols: int,
+    rows: int,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    out_name = str(output or "").strip()
+    if not _valid_output_name(out_name):
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-display-deck", "message": f"Nom de sortie invalide : {output}"})
+        return state
+
+    profiles_dir = studio_root / "profiles"
+    valid_ids = set(index["profiles"])
+    decks = _normalize_display_decks(index.get("displayDecks"), valid_ids)
+    existing = decks.get(out_name, {"enabled": False, "profileId": ""})
+    target_pid = str(profile_id or "").strip()
+    if target_pid not in valid_ids:
+        target_pid = existing.get("profileId", "")
+        if target_pid not in valid_ids:
+            target_pid = ""
+
+    created_profile = False
+    grid_cols = _clamp_grid(cols, DEFAULT_COLS)
+    grid_rows = _clamp_grid(rows, DEFAULT_ROWS)
+
+    if enabled and not target_pid:
+        if len(index["profiles"]) < MAX_PROFILES:
+            label = _clean_name(display_label or f"Écran {out_name}", f"Écran {out_name}")
+            new_pid = _unique_profile_id(profiles_dir, label, valid_ids)
+            pdir = profiles_dir / new_pid
+            _ensure_profile_skeleton(
+                pdir,
+                new_pid,
+                label,
+                f"Profil Deck dédié à l’affichage {out_name}.",
+            )
+            dash = dict(DEFAULT_DASHBOARD)
+            if grid_cols != DEFAULT_COLS or grid_rows != DEFAULT_ROWS:
+                dash["canvasCols"] = grid_cols
+                dash["canvasRows"] = grid_rows
+            _write_json_atomic(pdir / "dashboard.json", dash)
+            index["profiles"].append(new_pid)
+            valid_ids.add(new_pid)
+            target_pid = new_pid
+            created_profile = True
+        else:
+            target_pid = index["activeProfileId"]
+
+    decks[out_name] = {"enabled": bool(enabled), "profileId": target_pid}
+    index["displayDecks"] = decks
+    _write_index(studio_root, index)
+
+    state = build_state(studio_root, legacy_acct, index)
+    if enabled:
+        msg = (
+            f"Mode Deck activé sur {out_name} (profil dédié créé, grille {grid_cols}×{grid_rows})."
+            if created_profile
+            else f"Mode Deck activé sur {out_name}."
+        )
+    else:
+        msg = f"Mode Deck désactivé sur {out_name}."
+    state.update({
+        "ok": True,
+        "action": "set-display-deck",
+        "output": out_name,
+        "enabled": bool(enabled),
+        "profileId": target_pid,
+        "createdProfile": created_profile,
+        "message": msg,
+    })
+    return state
+
+
+def action_set_display_profile(output: str, profile_id: str, studio_root: Path, legacy_acct: Path) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    out_name = str(output or "").strip()
+    pid = str(profile_id or "").strip()
+    if not _valid_output_name(out_name):
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-display-profile", "message": f"Nom de sortie invalide : {output}"})
+        return state
+    if not valid_profile_id(pid) or pid not in index["profiles"]:
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-display-profile", "message": f"Profil introuvable : {profile_id}"})
+        return state
+
+    decks = _normalize_display_decks(index.get("displayDecks"), set(index["profiles"]))
+    existing = decks.get(out_name, {"enabled": False, "profileId": ""})
+    decks[out_name] = {"enabled": bool(existing.get("enabled", False)), "profileId": pid}
+    index["displayDecks"] = decks
+    _write_index(studio_root, index)
+
+    state = build_state(studio_root, legacy_acct, index)
+    state.update({
+        "ok": True,
+        "action": "set-display-profile",
+        "output": out_name,
+        "profileId": pid,
+        "message": f"Profil associé à {out_name} mis à jour.",
+    })
+    return state
+
+
+def action_set_profile_grid(profile_id: str, cols: int, rows: int, studio_root: Path, legacy_acct: Path) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    pid = str(profile_id or "").strip()
+    if not valid_profile_id(pid) or pid not in index["profiles"]:
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-profile-grid", "message": f"Profil introuvable : {profile_id}"})
+        return state
+
+    grid_cols = _clamp_grid(cols, DEFAULT_COLS)
+    grid_rows = _clamp_grid(rows, DEFAULT_ROWS)
+    dash_path = studio_root / "profiles" / pid / "dashboard.json"
+    dash = dict(DEFAULT_DASHBOARD)
+    if dash_path.is_file():
+        try:
+            loaded = json.loads(dash_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                dash = loaded
+        except (OSError, ValueError):
+            pass
+
+    if grid_cols == DEFAULT_COLS and grid_rows == DEFAULT_ROWS:
+        dash.pop("canvasCols", None)
+        dash.pop("canvasRows", None)
+    else:
+        dash["canvasCols"] = grid_cols
+        dash["canvasRows"] = grid_rows
+
+    if isinstance(dash.get("widgets"), list):
+        for w in dash["widgets"]:
+            if not isinstance(w, dict):
+                continue
+            gw = max(1, min(grid_cols, w.get("gw", 1)))
+            gh = max(1, min(grid_rows, w.get("gh", 1)))
+            gx = max(0, min(grid_cols - gw, w.get("gx", 0)))
+            gy = max(0, min(grid_rows - gh, w.get("gy", 0)))
+            w["gx"], w["gy"], w["gw"], w["gh"] = gx, gy, gw, gh
+
+    _write_json_atomic(dash_path, dash)
+    state = build_state(studio_root, legacy_acct, index)
+    state.update({
+        "ok": True,
+        "action": "set-profile-grid",
+        "profileId": pid,
+        "canvasCols": grid_cols,
+        "canvasRows": grid_rows,
+        "affectedActive": pid == index["activeProfileId"],
+        "layoutChanged": True,
+        "message": f"Grille du profil ajustée à {grid_cols} × {grid_rows}.",
+    })
+    return state
+
+
 def _bool_arg(raw: str) -> bool:
     return str(raw).strip().lower() not in ("0", "false", "no", "off")
 
@@ -713,6 +930,23 @@ def main(argv: list[str] | None = None) -> int:
     p_tr.add_argument("--stdin", action="store_true", dest="from_stdin")
     p_tr.add_argument("--spec", default="")
 
+    p_dd = sub.add_parser("set-display-deck")
+    p_dd.add_argument("--output", required=True)
+    p_dd.add_argument("--enabled", required=True)
+    p_dd.add_argument("--profile", default="")
+    p_dd.add_argument("--label", default="")
+    p_dd.add_argument("--cols", type=int, default=DEFAULT_COLS)
+    p_dd.add_argument("--rows", type=int, default=DEFAULT_ROWS)
+
+    p_dp = sub.add_parser("set-display-profile")
+    p_dp.add_argument("--output", required=True)
+    p_dp.add_argument("--profile", required=True)
+
+    p_pg = sub.add_parser("set-profile-grid")
+    p_pg.add_argument("--id", required=True)
+    p_pg.add_argument("--cols", type=int, required=True)
+    p_pg.add_argument("--rows", type=int, required=True)
+
     args = parser.parse_args(argv)
     root = studio_root_dir(args.root or None)
     legacy = legacy_accounts_dir(args.legacy_accounts_dir or None)
@@ -756,6 +990,21 @@ def main(argv: list[str] | None = None) -> int:
             result = {"ok": False, "action": "transfer", "message": "Paramètres de transfert JSON invalides."}
         else:
             result = action_transfer(spec_obj, root, legacy)
+    elif args.command == "set-display-deck":
+        result = action_set_display_deck(
+            args.output,
+            _bool_arg(args.enabled),
+            args.profile,
+            args.label,
+            args.cols,
+            args.rows,
+            root,
+            legacy,
+        )
+    elif args.command == "set-display-profile":
+        result = action_set_display_profile(args.output, args.profile, root, legacy)
+    elif args.command == "set-profile-grid":
+        result = action_set_profile_grid(args.id, args.cols, args.rows, root, legacy)
     else:
         result = {"ok": False, "message": "Commande inconnue"}
 

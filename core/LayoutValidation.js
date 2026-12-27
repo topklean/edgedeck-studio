@@ -5,6 +5,7 @@
 function defaultConfig() { return {schemaVersion:1,themeIndex:0,globalSettings:Options.globalOptions({}),currentPage:'page-1',pages:[{pid:'page-1',name:'Page 1',icon:''}],widgets:[]}; }
 function validate(d) {
  if(!d || d.schemaVersion!==1 || !Array.isArray(d.pages) || !Array.isArray(d.widgets) || d.pages.length<1 || d.pages.length>32 || d.widgets.length>128) throw Error('Format de configuration invalide');
+ const bounds = Geometry.normalizeBounds({cols:d.canvasCols, rows:d.canvasRows});
  let pages=[], widgets=[], pageIds=new Set(), ids=new Set(), singles=new Set();
  for(let p of d.pages) {
   if(!p || typeof p.pid!=='string' || !p.pid || pageIds.has(p.pid)) throw Error('ID de page invalide');
@@ -13,7 +14,7 @@ function validate(d) {
  for(let w of d.widgets) {
   let s=w && Catalog.spec(w.kind); if(!s || typeof w.wid!=='string'|| !w.wid||ids.has(w.wid)||!pageIds.has(w.pid)) throw Error('Widget invalide');
   if(s.single && singles.has(w.kind)) throw Error('Widget unique en double');
-  let r=Geometry.rect(w.kind,w.gx,w.gy,w.gw,w.gh);
+  let r=Geometry.rect(w.kind,w.gx,w.gy,w.gw,w.gh,0.05,bounds);
   if(!r || !Geometry.fits(r,widgets.filter(b=>b.pid===w.pid),'',w.kind)) throw Error('Placement invalide');
   let hidden=[]; try { let a=JSON.parse(w.hiddenJson||'[]'); if(Array.isArray(a)) hidden=a.filter(x=>typeof x==='string').slice(0,512); } catch(e) {}
   ids.add(w.wid); singles.add(w.kind);
@@ -21,7 +22,12 @@ function validate(d) {
   if(route===undefined)throw Error("Destination audio invalide");
   widgets.push(Object.assign({waveformPrefs:typeof w.waveformPrefs==="string"?w.waveformPrefs:"",favoritePrefs:Options.favoritePreferences(w.favoritePrefs),audioDeviceId:route,twitchAccountId:Options.isTwitchWidget(w.kind)?Options.twitchAccountId(w.twitchAccountId):'',wid:w.wid,pid:w.pid,kind:w.kind,label:Options.cleanString(w.label,500,''),titleVAlign:Options.titleVAlign(w.titleVAlign),path:Options.cleanString(w.path,2000,''),hiddenJson:JSON.stringify(hidden),audioOrderJson:Options.audioOrder(w.audioOrderJson),showInputs:w.showInputs!==false,showOutputs:w.showOutputs!==false,showApps:w.showApps!==false,fontSize:Number.isFinite(w.fontSize)?Geometry.clamp(w.fontSize,10,80):24,latencyProfile:Options.latencyProfile(w.latencyProfile)},r,Options.monitorOptions(w),Options.twitchToolbarOptions(w,w.kind==='favorites'?d.globalSettings:null)));
  }
- return {schemaVersion:1,themeIndex:Number.isInteger(d.themeIndex)?Geometry.clamp(d.themeIndex,0,Catalog.themes.length-1):0,globalSettings:Options.globalOptions(d.globalSettings),currentPage:pageIds.has(d.currentPage)?d.currentPage:pages[0].pid,pages:pages,widgets:widgets};
+ const out = {schemaVersion:1,themeIndex:Number.isInteger(d.themeIndex)?Geometry.clamp(d.themeIndex,0,Catalog.themes.length-1):0,globalSettings:Options.globalOptions(d.globalSettings),currentPage:pageIds.has(d.currentPage)?d.currentPage:pages[0].pid,pages:pages,widgets:widgets};
+ if (bounds.cols !== Geometry.COLS || bounds.rows !== Geometry.ROWS) {
+  out.canvasCols = bounds.cols;
+  out.canvasRows = bounds.rows;
+ }
+ return out;
 }
 
 // Add the documented example as a new page. No existing records or theme are changed.

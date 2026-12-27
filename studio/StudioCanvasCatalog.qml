@@ -911,7 +911,9 @@ ColumnLayout {
         Item {
             id: previewSlot
             objectName: "canvasPreviewSlot"
-            readonly property real maxFrameHeight: Math.max(120, Math.round(Math.max(1, width - 16) * 18 / 64 + 16))
+            readonly property int canvasCols: win && win.store && win.store.canvasCols ? win.store.canvasCols : 64
+            readonly property int canvasRows: win && win.store && win.store.canvasRows ? win.store.canvasRows : 18
+            readonly property real maxFrameHeight: Math.max(120, Math.round(Math.max(1, width - 16) * canvasRows / canvasCols + 16))
             SplitView.fillWidth: true
             SplitView.fillHeight: canvasPanel.catalogCollapsed
             SplitView.minimumHeight: 120
@@ -920,25 +922,27 @@ ColumnLayout {
                 : Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
             SplitView.preferredHeight: Math.max(120, Math.min(previewSlot.maxFrameHeight, Math.round(canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio)))
             onWidthChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
+            onCanvasColsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
+            onCanvasRowsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
 
             StudioSection {
                 id: previewFrame
                 theme: canvasPanel.editorColors
-                readonly property real innerW: Math.max(1, Math.min(previewSlot.width - 16, (previewSlot.height - 16) * 64 / 18))
-                readonly property real innerH: innerW * 18 / 64
+                readonly property real innerW: Math.max(1, Math.min(previewSlot.width - 16, (previewSlot.height - 16) * previewSlot.canvasCols / previewSlot.canvasRows))
+                readonly property real innerH: innerW * previewSlot.canvasRows / previewSlot.canvasCols
                 width: innerW + 16
                 height: innerH + 16
                 anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
 
                 Rectangle {
                     id:preview; anchors.centerIn:parent; width:previewFrame.innerW; height:previewFrame.innerH; color:win.store.theme.bg; clip:true
-            property real cell: width/64
-            property real cellY:height/18
+            property real cell: width / previewSlot.canvasCols
+            property real cellY: height / previewSlot.canvasRows
             readonly property string gridSizeKey: win && win.effectiveCanvasGridSize ? win.effectiveCanvasGridSize : "half"
             readonly property real gridStep: win && win.canvasGridStep ? win.canvasGridStep : 0.5
             readonly property real snapStep: win && win.effectiveSnapStep ? win.effectiveSnapStep : 0.5
-            readonly property int gridCols: Math.round(64 / gridStep)
-            readonly property int gridRows: Math.round(18 / gridStep)
+            readonly property int gridCols: Math.round(previewSlot.canvasCols / gridStep)
+            readonly property int gridRows: Math.round(previewSlot.canvasRows / gridStep)
             property bool marqueeActive: false
             property real marqueeX: 0
             property real marqueeY: 0
@@ -982,7 +986,7 @@ ColumnLayout {
                     finishDragSettle()
                 }
                 const movingMap = {}
-                let minX = 64, minY = 18, maxX = 0, maxY = 0
+                let minX = previewSlot.canvasCols, minY = previewSlot.canvasRows, maxX = 0, maxY = 0
                 for (let i = 0; i < origins.length; ++i) {
                     const o = origins[i]
                     movingMap[o.wid] = true
@@ -995,9 +999,9 @@ ColumnLayout {
                 dragBasePageItems = win.store.items(win.store.currentPage)
                 dragMovingIds = movingMap
                 dragMinOffsetX = -minX * cell
-                dragMaxOffsetX = (64 - maxX) * cell
+                dragMaxOffsetX = (previewSlot.canvasCols - maxX) * cell
                 dragMinOffsetY = -minY * cellY
-                dragMaxOffsetY = (18 - maxY) * cellY
+                dragMaxOffsetY = (previewSlot.canvasRows - maxY) * cellY
                 dragOffsetX = 0
                 dragOffsetY = 0
                 dragTargetRects = origins.map(o => ({wid: o.wid, gx: o.gx, gy: o.gy, gw: o.gw, gh: o.gh}))
@@ -1021,7 +1025,7 @@ ColumnLayout {
                 const key = qx + ":" + qy + ":" + snapStep
                 if (key === lastDragCellKey) return
                 lastDragCellKey = key
-                const plan = CanvasDrag.resolveDrag(dragOriginsList, dragBasePageItems, rawCellDx, rawCellDy, snapStep)
+                const plan = CanvasDrag.resolveDrag(dragOriginsList, dragBasePageItems, rawCellDx, rawCellDy, snapStep, {cols: previewSlot.canvasCols, rows: previewSlot.canvasRows})
                 if (!plan) return
                 pendingDragPlan = plan
                 dragTargetRects = plan.moving

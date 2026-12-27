@@ -7,6 +7,7 @@
 - **Racine** : `{ schemaVersion: 1, themeIndex, globalSettings, currentPage, pages: [{pid, name, icon}], widgets: [{wid, pid, kind, gx, gy, gw, gh, ...}] }`.
 - **Limites** : grille `64 × 18` (canvas logique `1280 × 360`), max `32` pages, `128` widgets ; IDs stables ; sauvegarde atomique via `FileView` (suspendue sur JSON illisible).
 - **Clés facultatives compatibles schéma 1 (zéro migration destructive)** :
+  - `canvasCols` (entier `12..96`, défaut `64`) et `canvasRows` (entier `12..96`, défaut `18`, omis si défaut `64 × 18`) : espace logique `canvasCols*20 × canvasRows*20` ajusté à la résolution de l’écran du profil.
   - `pages[].icon` (`^[a-z0-9][a-z0-9_-]{0,63}$`, défaut `""`) et `globalSettings.pageIconTheme` (défaut `"builtin"`).
   - `globalSettings.confirmDeletion` (bool, défaut `true`), `sliderHandleStyle` (inclut `soft-b`).
   - `widgets[].audioDeviceId` (`""`, `hex:...` ou `text:...` sur `favorites`/`video`/`music_player`).

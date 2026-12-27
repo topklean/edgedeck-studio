@@ -66,7 +66,7 @@ class ChatUiTest(unittest.TestCase):
         self.assertIn('chatPane.keyboardVisible', source('pages/FavoritesPage.qml'))
         shell = source('shell.qml')
         self.assertIn('visible && enabled && !!widgetHost.twitchView', shell)
-        self.assertIn('!canvas.chatKeyboardVisible && dashboard.globalSettings.showPageIndicator', shell)
+        self.assertIn('!canvas.chatKeyboardVisible && panel.deckStore.globalSettings.showPageIndicator', shell)
         self.assertIn('selectedMode: keyboardPanel.controller.symbols', source('modules/twitch/VirtualKeyboardOverlay.qml'))
 
     def test_studio_destination_has_explicit_visual_roles(self):

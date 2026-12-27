@@ -35,11 +35,13 @@ function lerp(a,b,p) { return a+(b-a)*p }
 function isDrag(dx,dy) { return Math.hypot(dx,dy)>=8 }
 function validMove(from,to,count) {return Number.isInteger(from)&&Number.isInteger(to)&&from>=0&&to>=0&&from<count&&to<count&&from!==to}
 // Resolve a drop on the content (not title) of a page, preserving widget size.
-function widgetDrop(g, x, y, offsetX, offsetY, gw, gh) {
-    if (![x,y,offsetX,offsetY,gw,gh].every(Number.isFinite) || gw<1 || gw>64 || gh<1 || gh>18) return null
+function widgetDrop(g, x, y, offsetX, offsetY, gw, gh, cols, rows) {
+    const c = Number.isInteger(cols) && cols >= 12 ? cols : 64
+    const h = Number.isInteger(rows) && rows >= 12 ? rows : 18
+    if (![x,y,offsetX,offsetY,gw,gh].every(Number.isFinite) || gw<1 || gw>c || gh<1 || gh>h) return null
     const index=hit(g,x,y)
     if (index<0) return null
-    const r=card(g,index), unit=r.w/64
+    const r=card(g,index), unit=r.w/c
     if(y<r.y+r.title || unit<=0)return null
-    return {index:index,gx:Math.min(64-gw,Math.max(0,Math.round((x-r.x)/unit-offsetX))),gy:Math.min(18-gh,Math.max(0,Math.round((y-r.y-r.title)/unit-offsetY))),gw:gw,gh:gh}
+    return {index:index,gx:Math.min(c-gw,Math.max(0,Math.round((x-r.x)/unit-offsetX))),gy:Math.min(h-gh,Math.max(0,Math.round((y-r.y-r.title)/unit-offsetY))),gw:gw,gh:gh}
 }

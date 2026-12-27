@@ -324,6 +324,49 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertFalse(res_last["ok"])
             self.assertTrue(any("dernière page" in w.lower() for w in res_last["warnings"]))
 
+    def test_parallel_display_decks_option_b_and_adaptive_grid(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "studio"
+            legacy = Path(tmp) / "legacy"
+            profiles.ensure_initialized(root, legacy)
+
+            # Activate DP-3 on Principal (64x18)
+            r1 = profiles.action_set_display_deck("DP-3", True, "principal", "DP-3 · Edge", 64, 18, root, legacy)
+            self.assertTrue(r1["ok"])
+            self.assertFalse(r1["createdProfile"])
+            self.assertEqual(r1["displayDecks"]["DP-3"], {"enabled": True, "profileId": "principal"})
+
+            # Activate non-touch HDMI-A-1 (1920x1080 -> 64x36) without profileId -> Option B auto-creates dedicated profile
+            r2 = profiles.action_set_display_deck("HDMI-A-1", True, "", "HDMI-A-1 · LG", 64, 36, root, legacy)
+            self.assertTrue(r2["ok"])
+            self.assertTrue(r2["createdProfile"])
+            hdmi_pid = r2["profileId"]
+            self.assertNotEqual(hdmi_pid, "principal")
+            self.assertTrue(r2["displayDecks"]["DP-3"]["enabled"])
+            self.assertTrue(r2["displayDecks"]["HDMI-A-1"]["enabled"])
+            hdmi_summary = next(p for p in r2["profiles"] if p["id"] == hdmi_pid)
+            self.assertEqual((hdmi_summary["canvasCols"], hdmi_summary["canvasRows"]), (64, 36))
+
+            # Place a widget near the bottom of 64x36 then shrink grid to 64x18 -> clamped safely
+            hdmi_dash_path = root / "profiles" / hdmi_pid / "dashboard.json"
+            hdmi_dash = json.loads(hdmi_dash_path.read_text(encoding="utf-8"))
+            hdmi_dash["widgets"] = [
+                {"wid": "w-low", "pid": "page-1", "kind": "clock", "label": "Bas", "gx": 0, "gy": 28, "gw": 12, "gh": 6}
+            ]
+            hdmi_dash_path.write_text(json.dumps(hdmi_dash), encoding="utf-8")
+            r3 = profiles.action_set_profile_grid(hdmi_pid, 64, 18, root, legacy)
+            self.assertTrue(r3["ok"])
+            reloaded = json.loads(hdmi_dash_path.read_text(encoding="utf-8"))
+            self.assertNotIn("canvasCols", reloaded)
+            self.assertNotIn("canvasRows", reloaded)
+            self.assertLessEqual(reloaded["widgets"][0]["gy"] + reloaded["widgets"][0]["gh"], 18)
+
+            # Deleting the auto-created profile disables & clears its displayDecks entry cleanly
+            r4 = profiles.action_delete(hdmi_pid, root, legacy)
+            self.assertTrue(r4["ok"])
+            self.assertEqual(r4["displayDecks"]["HDMI-A-1"], {"enabled": False, "profileId": ""})
+            self.assertEqual(r4["displayDecks"]["DP-3"], {"enabled": True, "profileId": "principal"})
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -14,6 +14,9 @@ Item {
     readonly property var catalog: L.catalog
     readonly property var themes: L.themes
     property int themeIndex: 0
+    property int canvasCols: 64
+    property int canvasRows: 18
+    readonly property var gridBounds: ({cols: canvasCols, rows: canvasRows})
     property var globalSettings: L.globalOptions({})
     // Non-persistent direction hint, valid only during choosePage's synchronous signal.
     property int navigationStep: 0
@@ -207,9 +210,14 @@ Item {
         let p=[],w=[]
         for(let i=0;i<pages.count;i++){let x=pages.get(i);p.push({pid:x.pid,name:x.name,icon:L.pageIcon(x.icon)})}
         for(let i=0;i<widgets.count;i++){let x=widgets.get(i); w.push(Object.assign({wid:x.wid,pid:x.pid,kind:x.kind,gx:x.gx,gy:x.gy,gw:x.gw,gh:x.gh,label:x.label,titleVAlign:L.titleVAlign(x.titleVAlign),path:x.path,hiddenJson:x.hiddenJson,audioOrderJson:x.audioOrderJson,showInputs:x.showInputs,showOutputs:x.showOutputs,showApps:x.showApps,fontSize:x.fontSize,latencyProfile:x.latencyProfile,audioDeviceId:x.audioDeviceId,twitchAccountId:L.isTwitchWidget(x.kind)?L.twitchAccountId(x.twitchAccountId):"",waveformPrefs:x.waveformPrefs,favoritePrefs:L.favoritePreferences(x.favoritePrefs)}, L.monitorOptions(x), L.twitchToolbarOptions(x)))}
-        return L.dashboardSnapshot({schemaVersion:1, themeIndex:themeIndex,
+        const base = {schemaVersion:1, themeIndex:themeIndex,
             globalSettings:L.globalOptions(globalSettings), currentPage:currentPage,
-            pages:p, widgets:w}, preservedJson)
+            pages:p, widgets:w}
+        if (canvasCols !== L.COLS || canvasRows !== L.ROWS) {
+            base.canvasCols = canvasCols
+            base.canvasRows = canvasRows
+        }
+        return L.dashboardSnapshot(base, preservedJson)
     }
     function _serializedSnapshot() {
         return JSON.stringify(snapshot(), null, 2) + "\n"
@@ -306,6 +314,10 @@ Item {
             globalSettings = d.globalSettings
         if (themeIndex !== d.themeIndex)
             themeIndex = d.themeIndex
+        const nextCols = Number.isInteger(d.canvasCols) ? d.canvasCols : L.COLS
+        const nextRows = Number.isInteger(d.canvasRows) ? d.canvasRows : L.ROWS
+        if (canvasCols !== nextCols) canvasCols = nextCols
+        if (canvasRows !== nextRows) canvasRows = nextRows
         if (currentPage !== d.currentPage)
             currentPage = d.currentPage
         setWidgetSelection(prevSelection)
@@ -348,6 +360,8 @@ Item {
         pages.clear(); widgets.clear()
         for(let p of d.pages) pages.append(p)
         for(let w of d.widgets) widgets.append(w)
+        canvasCols = Number.isInteger(d.canvasCols) ? d.canvasCols : L.COLS
+        canvasRows = Number.isInteger(d.canvasRows) ? d.canvasRows : L.ROWS
         globalSettings=d.globalSettings;themeIndex=d.themeIndex;currentPage=d.currentPage;revision++
         ready=!bad
         const initialText = ready ? _serializedSnapshot() : ""
@@ -543,7 +557,7 @@ Item {
         let s=spec(kind);if(!s)return
         if(widgets.count>=128){status="Limite : 128 widgets";return}
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
-        let r=L.findFree(kind,items(currentPage));if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
+        let r=L.findFree(kind,items(currentPage),gridBounds);if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
         let id=uid("widget")
         widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",twitchAccountId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectWidget(id);revision++;save()
@@ -626,16 +640,16 @@ Item {
         if (eligible.length === 1) {
             const c = eligible[0]
             const samePage = c.pid === currentPage
-            const r = L.findFreeSize(c.kind, pageItems, c.gw, c.gh, samePage ? c.gx : undefined, samePage ? c.gy : undefined)
+            const r = L.findFreeSize(c.kind, pageItems, c.gw, c.gh, samePage ? c.gx : undefined, samePage ? c.gy : undefined, gridBounds)
             if (r) placements = [r]
         } else {
             const samePage = eligible.every(c => c.pid === currentPage)
-            placements = L.findFreeGroup(eligible, pageItems, samePage)
+            placements = L.findFreeGroup(eligible, pageItems, samePage, gridBounds)
             if (!placements) {
                 const tempItems = pageItems.slice()
                 const fallback = []
                 for (const c of eligible) {
-                    const r = L.findFreeSize(c.kind, tempItems, c.gw, c.gh)
+                    const r = L.findFreeSize(c.kind, tempItems, c.gw, c.gh, undefined, undefined, gridBounds)
                     if (!r) { fallback.length = 0; break }
                     fallback.push(r)
                     tempItems.push(Object.assign({wid: "tmp-" + fallback.length, kind: c.kind}, r))
@@ -701,7 +715,7 @@ Item {
         const ty = L.roundGrid(oy + dy, st)
         const candidates = [[tx, ty], [tx, cur.gy], [cur.gx, ty]]
         for (const pos of candidates) {
-            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh, 0.05)
+            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh, 0.05, gridBounds)
             if (r && L.fits(r, pageItems, id, cur.kind)) {
                 if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh) {
                     widgets.set(i, r)
@@ -722,9 +736,9 @@ Item {
         const curDx = firstIdx >= 0 ? widgets.get(firstIdx).gx - origins[0].gx : 0
         const curDy = firstIdx >= 0 ? widgets.get(firstIdx).gy - origins[0].gy : 0
         const st = editSnapStep > 0 ? editSnapStep : 0.5
-        let moved = L.moveGroupDelta(origins, dx, dy, pageItems, st)
-        if (!moved && Math.abs(dx - curDx) > 1e-6) moved = L.moveGroupDelta(origins, dx, curDy, pageItems, st)
-        if (!moved && Math.abs(dy - curDy) > 1e-6) moved = L.moveGroupDelta(origins, curDx, dy, pageItems, st)
+        let moved = L.moveGroupDelta(origins, dx, dy, pageItems, st, gridBounds)
+        if (!moved && Math.abs(dx - curDx) > 1e-6) moved = L.moveGroupDelta(origins, dx, curDy, pageItems, st, gridBounds)
+        if (!moved && Math.abs(dy - curDy) > 1e-6) moved = L.moveGroupDelta(origins, curDx, dy, pageItems, st, gridBounds)
         if (!moved) { status = "Déplacement refusé : chevauchement"; return false }
         let changed = false
         for (const m of moved) {
@@ -755,14 +769,14 @@ Item {
             if (u) {
                 const cur = widget(it.wid)
                 if (!cur) return false
-                const r = L.rect(cur.kind, u.gx, u.gy, u.gw, u.gh, 0.05)
+                const r = L.rect(cur.kind, u.gx, u.gy, u.gw, u.gh, 0.05, gridBounds)
                 if (!r) return false
                 nextRects.push(Object.assign({wid: it.wid, kind: cur.kind}, r))
             } else {
                 nextRects.push(it)
             }
         }
-        if (!L.fitsGroup(nextRects, [], [])) {
+        if (!L.fitsGroup(nextRects, [], [], gridBounds)) {
             status = "Placement refusé : chevauchement"
             return false
         }
@@ -800,7 +814,7 @@ Item {
             const w = widget(id)
             if (w && w.pid === currentPage) origins.push({wid: w.wid, kind: w.kind, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh})
         }
-        const aligned = L.alignGroup(origins, edge, items(currentPage))
+        const aligned = L.alignGroup(origins, edge, items(currentPage), gridBounds)
         if (!aligned) { status = "Alignement refusé : chevauchement"; return false }
         let changed = false
         for (const m of aligned) {
@@ -839,7 +853,7 @@ Item {
     function canMoveWidgetTo(id,pid,x,y) {
         let i=widgetIndex(id)
         if(!ready||i<0||pageIndex(pid)<0)return null
-        let w=widgets.get(i),r=L.rect(w.kind,x,y,w.gw,w.gh)
+        let w=widgets.get(i),r=L.rect(w.kind,x,y,w.gw,w.gh,0.05,gridBounds)
         if(!r||!L.fits(r,items(pid),id,w.kind))return null
         return r
     }
@@ -853,7 +867,7 @@ Item {
     }
     function setGeometry(id,x,y,w,h,write) {
         let i=widgetIndex(id);if(i<0)return false
-        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05)
+        let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05,gridBounds)
         if(!r||!L.fits(r,items(old.pid),id,old.kind)){status="Placement refusé : chevauchement";return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
         widgets.set(i,r);revision++;if(write)save();else markPendingSave();return true
@@ -928,4 +942,31 @@ Item {
         save()
     }
     function setTheme(i) {if(i>=0&&i<themes.length){themeIndex=i;save()}}
+    function setCanvasGrid(cols, rows) {
+        if (!ready) return false
+        const b = L.normalizeBounds({cols: Math.round(cols), rows: Math.round(rows)})
+        if (canvasCols === b.cols && canvasRows === b.rows) return true
+        canvasCols = b.cols
+        canvasRows = b.rows
+        // Clamp any widget extending past the new bounds while keeping placements non-overlapping per page.
+        for (let p = 0; p < pages.count; ++p) {
+            const pid = pages.get(p).pid
+            const placed = []
+            for (let i = 0; i < widgets.count; ++i) {
+                const cur = widgets.get(i)
+                if (cur.pid !== pid) continue
+                let r = L.rect(cur.kind, cur.gx, cur.gy, cur.gw, cur.gh, 0.05, b)
+                if (!r || !L.fits(r, placed, cur.wid, cur.kind))
+                    r = L.findFreeSize(cur.kind, placed, cur.gw, cur.gh, cur.gx, cur.gy, b)
+                if (r) {
+                    if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh)
+                        widgets.set(i, r)
+                    placed.push(Object.assign({wid: cur.wid, kind: cur.kind}, r))
+                }
+            }
+        }
+        revision++
+        save()
+        return true
+    }
 }

@@ -12,6 +12,13 @@ FocusScope {
     property string launchDeckOutput: ""
     property string preferredStudioOutput: ""
     property var applyDeckOutput: null
+    property var displayDecks: ({})
+    property var profiles: []
+    property string activeProfileId: ""
+    property var setDisplayDeckEnabled: null
+    property var setDisplayDeckProfile: null
+    property var setProfileCanvasGrid: null
+    property var editProfileInStudio: null
     property url projectRoot: Qt.resolvedUrl("../")
     readonly property Item view: loader.item
     readonly property bool active: selected && windowVisible && visible && enabled
@@ -33,7 +40,14 @@ FocusScope {
                             activeDeckOutput: host.activeDeckOutput,
                             launchDeckOutput: host.launchDeckOutput,
                             preferredStudioOutput: host.preferredStudioOutput,
-                            applyDeckOutput: host.applyDeckOutput}
+                            applyDeckOutput: host.applyDeckOutput,
+                            displayDecks: host.displayDecks,
+                            profiles: host.profiles,
+                            activeProfileId: host.activeProfileId,
+                            setDisplayDeckEnabled: host.setDisplayDeckEnabled,
+                            setDisplayDeckProfile: host.setDisplayDeckProfile,
+                            setProfileCanvasGrid: host.setProfileCanvasGrid,
+                            editProfileInStudio: host.editProfileInStudio}
                 })
             })
         }
