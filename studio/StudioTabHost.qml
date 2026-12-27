@@ -9,9 +9,7 @@ FocusScope {
     required property bool windowVisible
     property real zoom: 1
     property string activeDeckOutput: ""
-    property string launchDeckOutput: ""
     property string preferredStudioOutput: ""
-    property var applyDeckOutput: null
     property var activeDisplays: ({})
     property string activeProfileName: ""
     property var setDisplayDeckEnabled: null
@@ -37,9 +35,7 @@ FocusScope {
                     return {tabId: host.definition.id, colors: Object.assign({}, host.colors),
                             active: host.active, windowVisible: host.windowVisible, zoom: host.zoom,
                             activeDeckOutput: host.activeDeckOutput,
-                            launchDeckOutput: host.launchDeckOutput,
                             preferredStudioOutput: host.preferredStudioOutput,
-                            applyDeckOutput: host.applyDeckOutput,
                             activeDisplays: host.activeDisplays,
                             activeProfileName: host.activeProfileName,
                             setDisplayDeckEnabled: host.setDisplayDeckEnabled,

@@ -233,38 +233,10 @@ function isNonTouchRow(row) {
     return !!row && (!row.details || row.details.isEdge !== true)
 }
 
-function nonTouchRows(rows) {
-    return (rows || []).filter(r => r && r.deck && r.deck.status === "resolved" && isNonTouchRow(r))
-}
-
 function shortDimensions(target) {
     if (!target || !target.capabilities) return ""
     const w = target.capabilities.width, h = target.capabilities.height
     return w !== null && h !== null ? w + " × " + h : ""
-}
-
-function deckTargetChoices(rows, activeOutput, configuredOutput, studioOutput) {
-    return (rows || []).filter(r => r && r.deck && r.deck.status === "resolved").map(row => {
-        const isEdge = !!(row.details && row.details.isEdge)
-        const model = row.details && row.details.model ? row.details.model : ""
-        const dims = shortDimensions(row.deck.target)
-        const tags = []
-        tags.push(isEdge ? "XENEON EDGE" : "non tactile · souris")
-        if (row.name === activeOutput) tags.push("cible active")
-        if (row.name === configuredOutput && row.name !== activeOutput) tags.push("lancement")
-        if (row.name === studioOutput && row.name !== activeOutput) tags.push("Studio")
-        const head = row.name + (model ? " · " + model : "") + (dims ? " (" + dims + ")" : "")
-        return {
-            value: row.name,
-            label: head + " · " + tags.join(" · "),
-            isEdge: isEdge,
-            isNonTouch: !isEdge,
-            isActive: row.name === activeOutput,
-            isStudio: row.name === studioOutput,
-            model: model,
-            dimensions: dims
-        }
-    })
 }
 
 var DISPLAY_ZOOM_STEPS = [100, 125, 150, 175, 200]

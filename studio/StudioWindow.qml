@@ -63,31 +63,7 @@ FloatingWindow {
     property alias catalogRailCollapsed: studioPrefs.catalogRailCollapsed
     property alias catalogCompactMode: studioPrefs.catalogCompactMode
     property alias catalogCanvasRatio: studioPrefs.catalogCanvasRatio
-    property alias deckOutput: studioPrefs.deckOutput
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
-    function syncSavedDeckOutput() {
-        if (!win.service || typeof win.service.setDeckOutput !== "function") return
-        const saved = typeof studioPrefs.deckOutput === "string" ? studioPrefs.deckOutput.trim() : ""
-        if (!saved) {
-            win.service.setDeckOutput("")
-            return
-        }
-        if (!win.service.setDeckOutput(saved))
-            win.service.setDeckOutput("")
-    }
-    function applyDeckOutput(name) {
-        const clean = typeof name === "string" ? name.trim() : ""
-        if (!win.service || typeof win.service.setDeckOutput !== "function") return false
-        if (!win.service.setDeckOutput(clean)) return false
-        const launch = typeof win.service.defaultDeckOutput === "function" ? win.service.defaultDeckOutput() : ""
-        studioPrefs.deckOutput = (clean === "" || clean === launch) ? "" : clean
-        return true
-    }
-    Connections {
-        target: studioPrefs
-        function onDeckOutputChanged() { win.syncSavedDeckOutput() }
-        function onConfigPathChanged() { Qt.callLater(win.syncSavedDeckOutput) }
-    }
     onStoreChanged: {
         if (store) {
             store.editSnapStep = effectiveSnapStep
@@ -102,7 +78,6 @@ FloatingWindow {
     }
     Component.onCompleted: {
         if (store) store.editSnapStep = effectiveSnapStep
-        syncSavedDeckOutput()
     }
     onEffectiveSnapStepChanged: if (store) store.editSnapStep = effectiveSnapStep
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
@@ -225,9 +200,7 @@ FloatingWindow {
                         windowVisible: win.visible
                         zoom: win.uiScale
                         activeDeckOutput: win.service && win.service.outputName ? win.service.outputName : ""
-                        launchDeckOutput: win.service && typeof win.service.defaultDeckOutput === "function" ? win.service.defaultDeckOutput() : ""
                         preferredStudioOutput: win.service && win.service.studioOutput ? win.service.studioOutput : ""
-                        applyDeckOutput: name => win.applyDeckOutput(name)
                         activeDisplays: win.service && win.service.profiles ? win.service.profiles.activeDisplays : ({})
                         activeProfileName: win.service && win.service.profiles ? win.service.profiles.activeProfileName : ""
                         setDisplayDeckEnabled: (name, enabled, cols, rows) => win.service && typeof win.service.setDisplayDeckEnabled === "function" ? win.service.setDisplayDeckEnabled(name, enabled, cols, rows) : false

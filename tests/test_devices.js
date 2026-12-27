@@ -443,19 +443,11 @@ assert.match(read('studio/StudioWindow.qml'), /zoom:\s*win\.uiScale/);
 console.log('PASS Devices Option 3: actions rapides, navigation sections, icônes SVG et StudioComboBox zoomé.');
 
 // Non-touch Deck mode, left-column devices list, per-profile multi-display config & adaptive grid with per-display zoom (150% default non-Edge, 25% steps).
-const {isNonTouchRow, nonTouchRows, deckTargetChoices, normalizeDisplayZoom, displayZoomPercent, gridForResolution, isDisplayDeckEnabled, isDisplayFullscreen, displayConfig, screenInformationRows} = context;
+const {isNonTouchRow, normalizeDisplayZoom, displayZoomPercent, gridForResolution, isDisplayDeckEnabled, isDisplayFullscreen, displayConfig, screenInformationRows} = context;
 const mixedDesc = describe([edge, b, c], resolveDeck);
 assert.equal(isNonTouchRow(mixedDesc.rows[0]), false);
 assert.equal(isNonTouchRow(mixedDesc.rows[1]), true);
 assert.equal(isNonTouchRow(mixedDesc.rows[2]), true);
-assert.equal(nonTouchRows(mixedDesc.rows).length, 2);
-const targetOpts = JSON.parse(JSON.stringify(deckTargetChoices(mixedDesc.rows, 'DP-7', 'DP-7', 'DP-1')));
-assert.equal(targetOpts.length, 3);
-assert.equal(targetOpts[0].isEdge, true);
-assert.equal(targetOpts[0].isActive, true);
-assert.equal(targetOpts[2].value, 'HDMI-A-1');
-assert.equal(targetOpts[2].isNonTouch, true);
-assert.match(targetOpts[2].label, /non tactile/);
 assert.equal(normalizeDisplayZoom(undefined, false), 150);
 assert.equal(normalizeDisplayZoom(undefined, true), 100);
 assert.equal(normalizeDisplayZoom(140, false), 150);
@@ -511,7 +503,6 @@ assert.ok(!view.includes('Lancement (EDGE_OUTPUT)'), 'No legacy EDGE_OUTPUT foot
 const shellSrc = read('shell.qml');
 const deckCanvasSrc = read('core/DeckCanvas.qml');
 const pageListSrc = read('studio/StudioPageList.qml');
-assert.match(shellSrc, /function setDeckOutput\(name\)/);
 assert.match(shellSrc, /function setDisplayDeckEnabled\(/);
 assert.match(shellSrc, /function setDisplayFullscreen\(/);
 assert.match(shellSrc, /function setDisplayZoom\(/);
@@ -566,10 +557,9 @@ for (const token of [
 ]) {
     assert.ok(pageListSrc.includes(token), 'StudioPageList Deck display switcher token: ' + token);
 }
-assert.match(read('studio/StudioPreferences.qml'), /property alias deckOutput: settings\.deckOutput/);
 assert.match(read('studio/StudioTabHost.qml'), /setDisplayDeckEnabled:\s*host\.setDisplayDeckEnabled/);
 assert.match(read('studio/StudioTabHost.qml'), /setDisplayFullscreen:\s*host\.setDisplayFullscreen/);
-assert.match(read('studio/StudioWindow.qml'), /function applyDeckOutput\(name\)/);
+assert.match(read('studio/StudioTabHost.qml'), /setDisplayZoom:\s*host\.setDisplayZoom/);
 assert.ok(read('studio/StudioPreferences.qml').includes('\\/displays\\/[^/]+\\.json'), 'StudioPreferences maps per-display JSON to profile studio.ini');
 assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
 assert.equal((deckCanvasSrc.match(/^        Component\.onCompleted:/gm) || []).length, 1, 'DeckCanvas canvas single Component.onCompleted');

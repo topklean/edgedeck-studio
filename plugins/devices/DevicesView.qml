@@ -16,7 +16,6 @@ Item {
     required property string configuredStudio
     property string activeDeckOutput: configuredOutput
     property string requestedOutput: activeDeckOutput
-    property var applyDeckOutputReal: null
     property var activeDisplays: ({})
     property string activeProfileName: ""
     property var setDisplayDeckEnabledReal: null
@@ -111,18 +110,13 @@ Item {
     readonly property var scanStats: Devices.scanStats(screens)
     readonly property var inventory: Devices.describe(screens, Targets.resolveDeck)
     readonly property var currentDeck: Targets.resolveDeck("primary", configuredOutput, screens)
-    readonly property var activeDeck: Targets.resolveDeck("primary", activeDeckOutput, screens)
     readonly property var candidate: Targets.resolveDeck("primary", requestedOutput, screens)
     readonly property var predictedStudio: Devices.studioName(requestedOutput, configuredStudio, screens)
     readonly property var checks: Devices.prerequisites(inventory.rows, predictedStudio, candidate)
-    readonly property var deckTargetOptions: Devices.deckTargetChoices(inventory.rows, activeDeckOutput, configuredOutput, predictedStudio)
-    readonly property var nonTouchTargets: Devices.nonTouchRows(inventory.rows)
-    readonly property var activeDeckRow: inventory.rows.find(r => r.name === activeDeckOutput) || null
     readonly property var selectedScreenRow: inventory.rows.find(r => r.name === requestedOutput) || null
     readonly property bool selectedIsEdge: !selectedScreenRow || (!!edge.target && selectedScreenRow.name === edge.target.name)
         || (!!selectedScreenRow.details && selectedScreenRow.details.isEdge === true)
     readonly property bool selectedIsNonTouch: !!selectedScreenRow && Devices.isNonTouchRow(selectedScreenRow)
-    readonly property bool activeDeckIsNonTouch: !!activeDeckRow && Devices.isNonTouchRow(activeDeckRow)
     readonly property int selectedDisplayZoom: Devices.displayZoomPercent(requestedOutput, activeDisplays, selectedIsEdge)
     readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow, selectedDisplayZoom)
     readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, activeDisplays, activeDeckOutput)
@@ -147,7 +141,6 @@ Item {
     onSelectedRecommendedGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
     readonly property var contextualInfo: selectedIsEdge ? information : Devices.screenInformationRows(selectedScreenRow, selectedRecommendedGrid)
     readonly property int activeDeckCount: inventory.rows.filter(r => r.deck.status === "resolved" && Devices.isDisplayDeckEnabled(r.name, activeDisplays, activeDeckOutput)).length
-    readonly property bool canApplyDeckTarget: enabled && !!applyDeckOutputReal && !!candidate && candidate.status === "resolved" && requestedOutput !== activeDeckOutput
     enabled: studioContext.active && studioContext.windowVisible
     onActiveDeckOutputChanged: {
         if (activeDeckOutput && !selectedScreenRow) requestedOutput = activeDeckOutput
@@ -175,7 +168,6 @@ Item {
             }
             return ok
         }
-        if (nextEnabled && applyDeckOutputReal) return applyDeckTarget(targetName)
         return false
     }
     function toggleDisplayFullscreen(name, nextFullscreen) {
@@ -208,40 +200,6 @@ Item {
         const ok = !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
         if (ok) deckApplyFeedback = "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques)."
         return ok
-    }
-    function applyDeckTarget(name) {
-        if (!enabled || !applyDeckOutputReal) return false
-        const targetName = typeof name === "string" ? name.trim() : ""
-        if (!targetName) return false
-        const deck = Targets.resolveDeck("primary", targetName, screens)
-        if (!deck || deck.status !== "resolved") {
-            deckApplyFeedback = "Impossible d’appliquer " + targetName + " : sortie absente ou ambiguë."
-            return false
-        }
-        const ok = !!applyDeckOutputReal(targetName)
-        if (ok) {
-            requestedOutput = targetName
-            const row = inventory.rows.find(r => r.name === targetName)
-            const nonTouch = row && Devices.isNonTouchRow(row)
-            deckApplyFeedback = "Cible du Deck déplacée sur " + targetName
-                + (nonTouch ? " (écran non tactile · pilotable à la souris)." : ".")
-        } else {
-            deckApplyFeedback = "Échec du changement de cible vers " + targetName + "."
-        }
-        return ok
-    }
-    function resetDeckTarget() {
-        if (!enabled) return false
-        requestedOutput = configuredOutput
-        if (applyDeckOutputReal) {
-            const ok = !!applyDeckOutputReal("")
-            deckApplyFeedback = ok
-                ? "Cible du Deck rétablie sur la configuration de lancement (" + configuredOutput + ")."
-                : "Impossible de rétablir la configuration de lancement."
-            return ok
-        }
-        deckApplyFeedback = ""
-        return true
     }
 
     function choose(name) {
@@ -917,7 +875,7 @@ Item {
                                         font.pixelSize: 14
                                         checked: page.selectedDisplayDeckEnabled
                                         enabled: page.enabled && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
-                                                 && (!!page.setDisplayDeckEnabledReal || !!page.applyDeckOutputReal)
+                                                 && !!page.setDisplayDeckEnabledReal
                                         onToggled: page.toggleDisplayDeckMode(page.requestedOutput, checked)
                                     }
                                     StatusBadge {
