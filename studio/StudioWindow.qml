@@ -11,6 +11,11 @@ FloatingWindow {
     id: win
     required property var store
     required property var service
+    readonly property var i18n: (win.service && win.service.i18n) ? win.service.i18n : null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     readonly property var globalStore: (win.service && typeof win.service.profileGlobalStore === "function" && win.service.profileGlobalStore()) || win.store
     implicitWidth: 1400; implicitHeight: 850
     minimumSize: Qt.size(900,600)
@@ -213,6 +218,7 @@ FloatingWindow {
                     id: globalSettingsView
                     editorThemeContext: editorTheme
                     iconThemes: win.iconThemes
+                    i18n: win.i18n
                     anchors.fill:parent; anchors.margins:12
                     visible:win.globalTab; store:win.globalStore; zoom:win.zoomPercent
                     onZoomRequested: percent => win.changeZoom(percent)

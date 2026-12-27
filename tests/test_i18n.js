@@ -1,0 +1,70 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+
+const root = path.resolve(__dirname, '..');
+const read = rel => fs.readFileSync(path.join(root, rel), 'utf8');
+
+const I = vm.createContext({});
+vm.runInContext(read('core/I18n.js').replace(/^\.pragma library\s*/m, ''), I);
+
+const loadJsData = rel => {
+  const ctx = vm.createContext({});
+  vm.runInContext(read(rel).replace(/^\.pragma library\s*/m, ''), ctx);
+  return ctx.data;
+};
+const manifest = loadJsData('i18n/languages.js');
+const codes = manifest.languages.map(l => l.code);
+const dicts = {};
+for (const code of codes) dicts[code] = loadJsData(`i18n/${code}.js`);
+
+// Normalization & system detection
+assert.equal(I.normalizeLocaleCode('en_US.UTF-8', codes, 'en'), 'en');
+assert.equal(I.normalizeLocaleCode('fr_FR.UTF-8', codes, 'en'), 'fr');
+assert.equal(I.normalizeLocaleCode('fr-CA', codes, 'en'), 'fr');
+assert.equal(I.normalizeLocaleCode('de_DE.UTF-8', codes, 'en'), '');
+assert.equal(I.normalizeLocaleCode('POSIX', codes, 'en'), '');
+
+assert.equal(I.detectSystemLocale(['', 'en_US.UTF-8', 'fr_FR.UTF-8'], codes, 'en'), 'en');
+assert.equal(I.detectSystemLocale(['C', 'fr_FR.UTF-8'], codes, 'en'), 'fr');
+assert.equal(I.detectSystemLocale(['ja_JP.UTF-8', 'C'], codes, 'en'), 'en');
+
+// Preference resolution (defaults to system)
+assert.equal(I.resolveLocale('system', 'en', codes, 'en'), 'en');
+assert.equal(I.resolveLocale('system', 'fr', codes, 'en'), 'fr');
+assert.equal(I.resolveLocale('fr', 'en', codes, 'en'), 'fr');
+assert.equal(I.resolveLocale('invalid', 'en', codes, 'en'), 'en');
+
+// Qt locale & translation + interpolation + plural + fallback
+assert.equal(I.qtLocaleFor('en', manifest.languages, 'en_US'), 'en_US');
+assert.equal(I.qtLocaleFor('fr', manifest.languages, 'en_US'), 'fr_FR');
+assert.equal(I.translate(dicts, 'en', 'en', 'studio.tabs.pages'), 'Pages & widgets');
+assert.equal(I.translate(dicts, 'fr', 'en', 'studio.tabs.pages'), 'Pages et widgets');
+assert.equal(I.translate(dicts, 'en', 'en', 'studio.header.activeProfileAccessible', { name: 'Stream' }), 'Active profile: Stream');
+assert.equal(I.translate(dicts, 'fr', 'en', 'studio.header.activeProfileAccessible', { name: 'Stream' }), 'Profil actif : Stream');
+assert.equal(I.translate(dicts, 'fr', 'en', 'non.existent', null, 'Repli'), 'Repli');
+
+const pluralDicts = { en: { 'items.one': '{count} item', 'items.other': '{count} items' } };
+assert.equal(I.translatePlural(pluralDicts, 'en', 'en', 'items', 1), '1 item');
+assert.equal(I.translatePlural(pluralDicts, 'en', 'en', 'items', 4), '4 items');
+
+const choicesEn = I.languageChoices(manifest.languages, 'en', (k, p, fb) => I.translate(dicts, 'en', 'en', k, p, fb));
+assert.equal(choicesEn.length, 3);
+assert.equal(choicesEn[0].value, 'system');
+assert.equal(choicesEn[0].label, 'System (English (US))');
+assert.equal(choicesEn[1].value, 'en');
+assert.equal(choicesEn[2].value, 'fr');
+
+// Static wiring checks (app-wide scope, tray live switch, Studio pilot)
+const shell = read('shell.qml');
+assert.ok(shell.includes('property alias i18n: i18nService'));
+assert.ok(shell.includes('I18n {'));
+assert.ok(shell.includes('tray.write("lang:" + effectiveLocale'));
+assert.ok(read('core/I18n.qml').includes('"/app.ini"'));
+assert.ok(read('studio/StudioWindow.qml').includes('i18n: win.i18n'));
+assert.ok(read('studio/GlobalSettings.qml').includes('objectName: "globalLanguageCombo"'));
+assert.ok(read('studio/StudioHeader.qml').includes('studioHeader.i18n.tabTitle'));
+
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lot 1 wiring PASS');

@@ -12,6 +12,15 @@ Item {
     required property var editorThemeContext
     required property var store
     property var iconThemes: null
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
+    readonly property var languageChoices: i18n && typeof i18n.choices === "function"
+        ? i18n.choices()
+        : [{ value: "system", label: "Système" }, { value: "en", label: "English (US)" }, { value: "fr", label: "Français" }]
+    readonly property string languagePreference: i18n ? i18n.normalizedPreference : "system"
     required property int zoom
     required property string zoomModifier
     property string canvasGridSize: "half"
@@ -19,15 +28,15 @@ Item {
     property string category: "themes"
     signal exportRequested()
     readonly property var categories: [
-        {key:"themes", label:"Thèmes", group:"Apparence"},
-        {key:"buttons", label:"Boutons", group:"Apparence"},
-        {key:"widgets", label:"Widgets", group:"Apparence"},
-        {key:"icons", label:"Icônes", group:"Apparence"},
-        {key:"pageIcons", label:"Thèmes d’icônes", group:"Apparence"},
-        {key:"audio", label:"Audio et réglettes", group:"Apparence"},
-        {key:"navigation", label:"Navigation tactile", group:"Comportement"},
-        {key:"overview", label:"Vue d’ensemble", group:"Comportement"},
-        {key:"studio", label:"Interface Studio", group:"Comportement"}
+        {key:"themes", label:panel.tr("studio.global.catThemes", null, "Thèmes"), group:panel.tr("studio.global.groupAppearance", null, "Apparence")},
+        {key:"buttons", label:panel.tr("studio.global.catButtons", null, "Boutons"), group:panel.tr("studio.global.groupAppearance", null, "Apparence")},
+        {key:"widgets", label:panel.tr("studio.global.catWidgets", null, "Widgets"), group:panel.tr("studio.global.groupAppearance", null, "Apparence")},
+        {key:"icons", label:panel.tr("studio.global.catIcons", null, "Icônes"), group:panel.tr("studio.global.groupAppearance", null, "Apparence")},
+        {key:"pageIcons", label:panel.tr("studio.global.catPageIcons", null, "Thèmes d’icônes"), group:panel.tr("studio.global.groupAppearance", null, "Apparence")},
+        {key:"audio", label:panel.tr("studio.global.catAudio", null, "Audio et réglettes"), group:panel.tr("studio.global.groupAppearance", null, "Apparence")},
+        {key:"navigation", label:panel.tr("studio.global.catNavigation", null, "Navigation tactile"), group:panel.tr("studio.global.groupBehavior", null, "Comportement")},
+        {key:"overview", label:panel.tr("studio.global.catOverview", null, "Vue d’ensemble"), group:panel.tr("studio.global.groupBehavior", null, "Comportement")},
+        {key:"studio", label:panel.tr("studio.global.catStudio", null, "Interface Studio"), group:panel.tr("studio.global.groupBehavior", null, "Comportement")}
     ]
     readonly property bool appearanceCategory: ["themes","buttons","widgets","icons","audio"].includes(category)
     readonly property bool pageIconsCategory: category === "pageIcons"
@@ -36,18 +45,18 @@ Item {
     signal zoomModifierRequested(string modifier)
     signal canvasGridSizeRequested(string size)
     readonly property var gridSizeChoices: [
-        {label:"Divisée par 2 (128 × 36)", value:"half"},
-        {label:"Actuelle (64 × 18)", value:"normal"},
-        {label:"Multipliée par 2 (32 × 9)", value:"double"}
+        {label:panel.tr("studio.global.gridHalf", null, "Divisée par 2 (128 × 36)"), value:"half"},
+        {label:panel.tr("studio.global.gridNormal", null, "Actuelle (64 × 18)"), value:"normal"},
+        {label:panel.tr("studio.global.gridDouble", null, "Multipliée par 2 (32 × 9)"), value:"double"}
     ]
     readonly property var zoomShortcuts: [
-        {label:"Ctrl + molette", value:"ctrl"},
-        {label:"Maj + molette", value:"shift"},
-        {label:"Alt + molette", value:"alt"},
-        {label:"Super + molette", value:"meta"},
-        {label:"Ctrl + Maj + molette", value:"ctrlShift"},
-        {label:"Ctrl + Alt + molette", value:"ctrlAlt"},
-        {label:"Désactivé", value:"disabled"}
+        {label:panel.tr("studio.global.zoomShortcutCtrl", null, "Ctrl + molette"), value:"ctrl"},
+        {label:panel.tr("studio.global.zoomShortcutShift", null, "Maj + molette"), value:"shift"},
+        {label:panel.tr("studio.global.zoomShortcutAlt", null, "Alt + molette"), value:"alt"},
+        {label:panel.tr("studio.global.zoomShortcutMeta", null, "Super + molette"), value:"meta"},
+        {label:panel.tr("studio.global.zoomShortcutCtrlShift", null, "Ctrl + Maj + molette"), value:"ctrlShift"},
+        {label:panel.tr("studio.global.zoomShortcutCtrlAlt", null, "Ctrl + Alt + molette"), value:"ctrlAlt"},
+        {label:panel.tr("studio.global.zoomShortcutDisabled", null, "Désactivé"), value:"disabled"}
     ]
     component Heading: Text {
         Layout.fillWidth:true; color:panel.editorColors.accentText; font.bold:true; font.pixelSize:20
@@ -153,17 +162,19 @@ Item {
                 StudioButton {
                     objectName: "globalExportButton"
                     Layout.fillWidth: true
-                    text: panel.exporting ? "Export…" : "Exporter la configuration"
+                    text: panel.exporting
+                        ? panel.tr("studio.global.exporting", null, "Export…")
+                        : panel.tr("studio.global.export", null, "Exporter la configuration")
                     enabled: panel.store.ready && !panel.exporting
                     onClicked: panel.exportRequested()
                 }
-                StudioButton { Layout.fillWidth:true; text:"Tout réinitialiser"; enabled:panel.store.ready; onClicked:resetGlobalsDialog.open() }
+                StudioButton { Layout.fillWidth:true; text:panel.tr("studio.global.resetAll", null, "Tout réinitialiser"); enabled:panel.store.ready; onClicked:resetGlobalsDialog.open() }
             }
         }
         ColumnLayout {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; spacing: 10
             Text { text: panel.categoryLabel; color: panel.editorColors.text; font.pixelSize: 24; font.bold: true; Layout.fillWidth:true }
-            Note { text:"Réglages globaux · Application et sauvegarde automatiques." }
+            Note { text: panel.tr("studio.global.autoSaveNote", null, "Réglages globaux · Application et sauvegarde automatiques.") }
             AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory; editorThemeContext:panel.editorThemeContext; Layout.fillHeight:true }
             StudioIconThemeSettings {
                 objectName: "globalIconThemeSettings"
@@ -185,65 +196,84 @@ Item {
                         ColumnLayout {
                             Layout.fillWidth:true; visible:panel.category === "navigation"; spacing:12
                             SettingNumber {
-                                caption:"Seuil du swipe"; suffix:"%"; low:5; high:90; step:5; current:panel.store.globalSettings.swipeThreshold
-                                detail:"Part de la page voisine à afficher avant de relâcher. 25 % = 640 px sur le XENEON EDGE en pleine largeur."
+                                caption:panel.tr("studio.global.swipeThreshold", null, "Seuil du swipe"); suffix:"%"; low:5; high:90; step:5; current:panel.store.globalSettings.swipeThreshold
+                                detail:panel.tr("studio.global.swipeThresholdDetail", null, "Part de la page voisine à afficher avant de relâcher. 25 % = 640 px sur le XENEON EDGE en pleine largeur.")
                                 onCommitted: n=>panel.store.setGlobal("swipeThreshold",n)
                             }
-                            SettingCheck {key:"wrapPages"; caption:"Navigation circulaire"; detail:"Dernière page → première, première → dernière. Fonctionne aussi avec les commandes Suivant / Précédent."}
+                            SettingCheck {key:"wrapPages"; caption:panel.tr("studio.global.wrapPages", null, "Navigation circulaire"); detail:panel.tr("studio.global.wrapPagesDetail", null, "Dernière page → première, première → dernière. Fonctionne aussi avec les commandes Suivant / Précédent.")}
                             SettingNumber {
-                                caption:"Durée des animations"; suffix:"%"; low:0; high:200; step:10; current:panel.store.globalSettings.animationPercent
-                                detail:"100 % = durée normale ; 50 % = deux fois plus rapide ; 0 % = sans animation de fin (le doigt reste suivi)."
+                                caption:panel.tr("studio.global.animationPercent", null, "Durée des animations"); suffix:"%"; low:0; high:200; step:10; current:panel.store.globalSettings.animationPercent
+                                detail:panel.tr("studio.global.animationPercentDetail", null, "100 % = durée normale ; 50 % = deux fois plus rapide ; 0 % = sans animation de fin (le doigt reste suivi).")
                                 onCommitted:n=>panel.store.setGlobal("animationPercent",n)
                             }
                             SettingNumber {
-                                caption:"Bande de swipe supérieure"; suffix:"px"; low:0; high:40; step:2; current:panel.store.globalSettings.gestureStripHeight
-                                detail:"Hauteur en pixels logiques de la zone tactile invisible. 0 désactive le swipe horizontal sur cette bande. Si le tiroir est actif, 18 px minimum restent réservés à son ouverture. Les swipes des widgets restent disponibles."
+                                caption:panel.tr("studio.global.gestureStripHeight", null, "Bande de swipe supérieure"); suffix:"px"; low:0; high:40; step:2; current:panel.store.globalSettings.gestureStripHeight
+                                detail:panel.tr("studio.global.gestureStripHeightDetail", null, "Hauteur en pixels logiques de la zone tactile invisible. 0 désactive le swipe horizontal sur cette bande. Si le tiroir est actif, 18 px minimum restent réservés à son ouverture. Les swipes des widgets restent disponibles.")
                                 onCommitted:n=>panel.store.setGlobal("gestureStripHeight",n)
                             }
-                            SettingCheck {key:"showPageIndicator"; caption:"Afficher les indicateurs de pages"; detail:"Petits points en bas de l’écran, sans capturer les gestes."}
+                            SettingCheck {key:"showPageIndicator"; caption:panel.tr("studio.global.showPageIndicator", null, "Afficher les indicateurs de pages"); detail:panel.tr("studio.global.showPageIndicatorDetail", null, "Petits points en bas de l’écran, sans capturer les gestes.")}
                             SettingCheck {
                                 key:"chromeAutoHide"
-                                caption:"Masquer automatiquement les indicateurs"
-                                detail:"Estompe après inactivité les indicateurs de pages, les traits de tiroirs/slides et le bouton Vue monde. Ils réapparaissent dès une interaction."
+                                caption:panel.tr("studio.global.chromeAutoHide", null, "Masquer automatiquement les indicateurs")
+                                detail:panel.tr("studio.global.chromeAutoHideDetail", null, "Estompe après inactivité les indicateurs de pages, les traits de tiroirs/slides et le bouton Vue monde. Ils réapparaissent dès une interaction.")
                             }
                             SettingNumber {
-                                caption:"Délai avant masquage"; suffix:" s"; low:1; high:15; step:1; current:panel.store.globalSettings.chromeAutoHideSeconds
+                                caption:panel.tr("studio.global.chromeAutoHideSeconds", null, "Délai avant masquage"); suffix:" s"; low:1; high:15; step:1; current:panel.store.globalSettings.chromeAutoHideSeconds
                                 enabled:panel.store.globalSettings.chromeAutoHide
-                                detail:"Temps d’affichage après la dernière interaction avant de masquer automatiquement les indicateurs (2 s par défaut)."
+                                detail:panel.tr("studio.global.chromeAutoHideSecondsDetail", null, "Temps d’affichage après la dernière interaction avant de masquer automatiquement les indicateurs (2 s par défaut).")
                                 onCommitted:n=>panel.store.setGlobal("chromeAutoHideSeconds",n)
                             }
                         }
                         ColumnLayout {
                             Layout.fillWidth:true; visible:panel.category === "overview"; spacing:12
-                            SettingCheck {key:"showOverviewButton"; caption:"Afficher le bouton Vue monde"; detail:"Masque uniquement le bouton en haut à droite du dashboard."}
-                            SettingCheck {key:"overviewGesture"; caption:"Activer le geste à trois doigts"; detail:"Vers le haut pour ouvrir l’Overview, vers le bas pour le fermer."}
+                            SettingCheck {key:"showOverviewButton"; caption:panel.tr("studio.global.showOverviewButton", null, "Afficher le bouton Vue monde"); detail:panel.tr("studio.global.showOverviewButtonDetail", null, "Masque uniquement le bouton en haut à droite du dashboard.")}
+                            SettingCheck {key:"overviewGesture"; caption:panel.tr("studio.global.overviewGesture", null, "Activer le geste à trois doigts"); detail:panel.tr("studio.global.overviewGestureDetail", null, "Vers le haut pour ouvrir l’Overview, vers le bas pour le fermer.")}
                             SettingNumber {
-                                caption:"Seuil du geste à trois doigts"; suffix:"px"; low:12; high:120; step:4; current:panel.store.globalSettings.overviewThreshold
+                                caption:panel.tr("studio.global.overviewThreshold", null, "Seuil du geste à trois doigts"); suffix:"px"; low:12; high:120; step:4; current:panel.store.globalSettings.overviewThreshold
                                 enabled:panel.store.globalSettings.overviewGesture
-                                detail:"Distance verticale minimale en pixels logiques. Une valeur basse rend le geste plus sensible."
+                                detail:panel.tr("studio.global.overviewThresholdDetail", null, "Distance verticale minimale en pixels logiques. Une valeur basse rend le geste plus sensible.")
                                 onCommitted:n=>panel.store.setGlobal("overviewThreshold",n)
                             }
-                            Note { visible:!panel.store.globalSettings.showOverviewButton&&!panel.store.globalSettings.overviewGesture; text:"Les deux accès tactiles sont désactivés. Utilise le menu tray ou ./overview.sh." }
+                            Note { visible:!panel.store.globalSettings.showOverviewButton&&!panel.store.globalSettings.overviewGesture; text:panel.tr("studio.global.overviewNoTouchNote", null, "Les deux accès tactiles sont désactivés. Utilise le menu tray ou ./overview.sh.") }
                         }
                         ColumnLayout {
                             Layout.fillWidth:true; visible:panel.category === "studio"; spacing:12
-                            Heading { text:"Comportement et sécurité" }
+                            Heading { text:panel.tr("studio.global.studioHeading", null, "Comportement et sécurité") }
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text { text: panel.tr("i18n.languageLabel", null, "Langue"); color: panel.editorColors.text; font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                                StudioComboBox {
+                                    objectName: "globalLanguageCombo"
+                                    Layout.preferredWidth: 230
+                                    popupZoom: panel.zoom / 100
+                                    Accessible.name: panel.tr("i18n.languageLabel", null, "Langue")
+                                    model: panel.languageChoices
+                                    textRole: "label"
+                                    valueRole: "value"
+                                    currentIndex: Math.max(0, panel.languageChoices.findIndex(option => option.value === panel.languagePreference))
+                                    onActivated: idx => {
+                                        if (panel.i18n && idx >= 0 && idx < panel.languageChoices.length)
+                                            panel.i18n.setLanguage(panel.languageChoices[idx].value)
+                                    }
+                                }
+                            }
+                            Note { text: panel.tr("i18n.languageDetail", null, "Utilise la langue du système par défaut. Le changement s’applique immédiatement à Studio, aux Decks et au menu tray sans redémarrage.") }
                             SettingCheck {
                                 key:"confirmDeletion"
-                                caption:"Confirmer les suppressions"
-                                detail:"Demander confirmation avant de supprimer une page, un widget ou un favori Twitch. Le réglage s’applique aussi à la touche Suppr."
+                                caption:panel.tr("studio.global.confirmDeletion", null, "Confirmer les suppressions")
+                                detail:panel.tr("studio.global.confirmDeletionDetail", null, "Demander confirmation avant de supprimer une page, un widget ou un favori Twitch. Le réglage s’applique aussi à la touche Suppr.")
                             }
                             SettingNumber {
-                                caption:"Zoom Studio"; suffix:"%"; low:75; high:200; step:10; current:panel.zoom
-                                detail:"Agrandit l’interface de gestion uniquement, sans modifier la taille des widgets sur l’écran tactile."
+                                caption:panel.tr("studio.global.studioZoom", null, "Zoom Studio"); suffix:"%"; low:75; high:200; step:10; current:panel.zoom
+                                detail:panel.tr("studio.global.studioZoomDetail", null, "Agrandit l’interface de gestion uniquement, sans modifier la taille des widgets sur l’écran tactile.")
                                 onCommitted:n=>panel.zoomRequested(n)
                             }
                             RowLayout {
                                 Layout.fillWidth:true
-                                Text {text:"Raccourci zoom"; color:panel.editorColors.text; font.pixelSize:15; Layout.fillWidth:true; wrapMode:Text.WordWrap}
+                                Text {text:panel.tr("studio.global.zoomShortcut", null, "Raccourci zoom"); color:panel.editorColors.text; font.pixelSize:15; Layout.fillWidth:true; wrapMode:Text.WordWrap}
                                 ComboBox {
                                     Layout.preferredWidth:230
-                                    Accessible.name:"Raccourci zoom à la molette"
+                                    Accessible.name:panel.tr("studio.global.zoomShortcutAccessible", null, "Raccourci zoom à la molette")
                                     model:panel.zoomShortcuts
                                     textRole:"label"
                                     valueRole:"value"
@@ -251,15 +281,15 @@ Item {
                                     onActivated: panel.zoomModifierRequested(currentValue)
                                 }
                             }
-                            Note {text:"Molette vers le haut/bas avec la touche choisie : zoom ±10 points. Sans la touche : défilement normal. Si Niri intercepte Super, choisir Ctrl."}
+                            Note {text:panel.tr("studio.global.zoomShortcutNote", null, "Molette vers le haut/bas avec la touche choisie : zoom ±10 points. Sans la touche : défilement normal. Si Niri intercepte Super, choisir Ctrl.")}
                             RowLayout {
                                 Layout.fillWidth: true
-                                Text { text: "Taille de la grille d’aperçu"; color: panel.editorColors.text; font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.WordWrap }
+                                Text { text: panel.tr("studio.global.canvasGridSize", null, "Taille de la grille d’aperçu"); color: panel.editorColors.text; font.pixelSize: 15; Layout.fillWidth: true; wrapMode: Text.WordWrap }
                                 StudioComboBox {
                                     objectName: "globalCanvasGridSizeCombo"
                                     Layout.preferredWidth: 230
                                     popupZoom: panel.zoom / 100
-                                    Accessible.name: "Taille de la grille d’aperçu"
+                                    Accessible.name: panel.tr("studio.global.canvasGridSize", null, "Taille de la grille d’aperçu")
                                     model: panel.gridSizeChoices
                                     textRole: "label"
                                     valueRole: "value"
@@ -267,10 +297,10 @@ Item {
                                     onActivated: idx => panel.canvasGridSizeRequested(panel.gridSizeChoices[idx].value)
                                 }
                             }
-                            Note { text: "Définit le pas de la grille d’édition dans Pages et widgets : divisée par 2 (plus fin), actuelle (64 × 18) ou multipliée par 2 (plus large)." }
+                            Note { text: panel.tr("studio.global.canvasGridSizeDetail", null, "Définit le pas de la grille d’édition dans Pages et widgets : divisée par 2 (plus fin), actuelle (64 × 18) ou multipliée par 2 (plus large).") }
                         }
                         StudioButton {
-                            text:"Rétablir cette catégorie"; enabled:panel.store.ready
+                            text:panel.tr("studio.global.resetCategory", null, "Rétablir cette catégorie"); enabled:panel.store.ready
                             onClicked: {
                                 const keys = panel.category === "navigation" ? ["swipeThreshold","wrapPages","animationPercent","gestureStripHeight","showPageIndicator","chromeAutoHide","chromeAutoHideSeconds"] : panel.category === "overview" ? ["showOverviewButton","overviewGesture","overviewThreshold"] : []
                                 for (let key of keys) panel.store.setGlobal(key,LayoutLogic.globalDefaults[key])
@@ -290,9 +320,9 @@ Item {
     Dialog {
         palette: panel.palette
         id:resetGlobalsDialog; anchors.centerIn:parent; modal:true
-        title:"Réinitialiser les réglages globaux ?"
+        title:panel.tr("studio.global.resetDialogTitle", null, "Réinitialiser les réglages globaux ?")
         standardButtons:Dialog.Yes|Dialog.No
-        Label {text:"Les thèmes du dashboard et de Studio, le design des boutons, widgets, icônes et réglettes, le zoom, son raccourci et le choix du tiroir seront également réinitialisés.\nLes pages et les widgets ne seront pas modifiés."; wrapMode:Text.WordWrap}
+        Label {text:panel.tr("studio.global.resetDialogBody", null, "Les thèmes du dashboard et de Studio, le design des boutons, widgets, icônes et réglettes, le zoom, son raccourci et le choix du tiroir seront également réinitialisés.\nLes pages et les widgets ne seront pas modifiés."); wrapMode:Text.WordWrap}
         onAccepted:{panel.editorThemeContext.reset();panel.store.resetGlobals();panel.zoomRequested(125);panel.zoomModifierRequested("ctrl");panel.canvasGridSizeRequested("half")}
     }
 }

@@ -11,7 +11,7 @@ COL = (ROOT / 'core/DashboardCollectors.qml').read_text()
 class ShellContracts(unittest.TestCase):
     def test_facade(self):
         names = re.findall(r'^    (?:readonly )?property \w+ (\w+):', SHELL, re.M)
-        self.assertCountEqual(names, """outputName studioOutput videosDir configDir overviewOpen
+        self.assertCountEqual(names, """outputName studioOutput videosDir configDir i18n overviewOpen
             studioOpen metrics stream obs obsBusy obsCommandError obsMacro cpuHistory now chatStatus chatChannel chatModel
             twitchAccount obsAccount twitchFavorites targets editorScreen audioNodes audioPeakBroker audioRouting profiles needsSystem
             needsMedia mediaService musicService needsTwitch needsObs obsActive needsChat""".split())

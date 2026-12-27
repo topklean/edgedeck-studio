@@ -13,12 +13,17 @@ Rectangle {
     property var contributions: []
     readonly property string currentId: studioTabs.currentItem ? studioTabs.currentItem.tabId : "pages"
     readonly property var profileManager: win && win.service && win.service.profiles ? win.service.profiles : null
+    readonly property var i18n: win && win.i18n ? win.i18n : (win && win.service && win.service.i18n ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     readonly property string activeProfileName: {
         if (profileManager) {
             profileManager.revision
             if (profileManager.activeProfileName) return profileManager.activeProfileName
         }
-        return "Principal"
+        return studioHeader.tr("studio.header.profileDefaultName", null, "Principal")
     }
     readonly property var profilesList: {
         if (profileManager) {
@@ -98,7 +103,7 @@ Rectangle {
         padding: 0
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
-        Accessible.name: "Profil actif : " + studioHeader.activeProfileName
+        Accessible.name: studioHeader.tr("studio.header.activeProfileAccessible", { name: studioHeader.activeProfileName }, "Profil actif : " + studioHeader.activeProfileName)
         onClicked: {
             if (profileMenu.opened) {
                 profileMenu.close()
@@ -354,7 +359,7 @@ Rectangle {
 
                 ProfileMenuAction {
                     objectName: "profileMenuCreateAction"
-                    text: "+ Nouveau profil…"
+                    text: studioHeader.tr("studio.header.profileCreate", null, "+ Nouveau profil…")
                     onClicked: {
                         profileMenu.close()
                         if (win && win.openProfileCreate) win.openProfileCreate()
@@ -362,7 +367,7 @@ Rectangle {
                 }
                 ProfileMenuAction {
                     objectName: "profileMenuCloneAction"
-                    text: "Cloner le profil actif…"
+                    text: studioHeader.tr("studio.header.profileClone", null, "Cloner le profil actif…")
                     onClicked: {
                         profileMenu.close()
                         if (win && win.openProfileClone) win.openProfileClone()
@@ -370,7 +375,7 @@ Rectangle {
                 }
                 ProfileMenuAction {
                     objectName: "profileMenuTransferAction"
-                    text: "Transférer des éléments…"
+                    text: studioHeader.tr("studio.header.profileTransfer", null, "Transférer des éléments…")
                     enabled: studioHeader.profilesList.length >= 2
                     opacity: enabled ? 1.0 : 0.45
                     onClicked: {
@@ -380,7 +385,7 @@ Rectangle {
                 }
                 ProfileMenuAction {
                     objectName: "profileMenuManageAction"
-                    text: "Gérer les profils…"
+                    text: studioHeader.tr("studio.header.profileManage", null, "Gérer les profils…")
                     onClicked: {
                         profileMenu.close()
                         if (win && win.openProfileManage) win.openProfileManage()
@@ -421,7 +426,7 @@ Rectangle {
         StudioTab {
             header: studioHeader
             tabId: "pages"
-            text: "Pages et widgets"
+            text: studioHeader.tr("studio.tabs.pages", null, "Pages et widgets")
             onClicked: studioHeader.pagesClicked()
             width: Math.floor(studioTabs.tabSpace * 0.32)
             height: studioTabs.height
@@ -429,21 +434,21 @@ Rectangle {
         StudioTab {
             header: studioHeader
             tabId: "global"
-            text: "Réglages globaux"
+            text: studioHeader.tr("studio.tabs.global", null, "Réglages globaux")
             width: Math.floor(studioTabs.tabSpace * 0.32)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "drawer"
-            text: "Tiroir"
+            text: studioHeader.tr("studio.tabs.drawer", null, "Tiroir")
             width: Math.floor(studioTabs.tabSpace * 0.16)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "accounts"
-            text: "Comptes"
+            text: studioHeader.tr("studio.tabs.accounts", null, "Comptes")
             width: Math.max(0, studioTabs.tabSpace - 2 * Math.floor(studioTabs.tabSpace * 0.32) - Math.floor(studioTabs.tabSpace * 0.16))
             height: studioTabs.height
         }
@@ -453,7 +458,9 @@ Rectangle {
                 required property var modelData
                 header: studioHeader
                 tabId: modelData.id
-                text: modelData.title
+                text: studioHeader.i18n && typeof studioHeader.i18n.tabTitle === "function"
+                    ? studioHeader.i18n.tabTitle(modelData.id, modelData.title)
+                    : modelData.title
                 width: studioTabs.extraWidth
                 height: studioTabs.height
             }
@@ -474,7 +481,7 @@ Rectangle {
             implicitHeight: 30
             padding: 0
             hoverEnabled: true
-            Accessible.name: "Masquer dans le tray"
+            Accessible.name: studioHeader.tr("studio.header.hideToTray", null, "Masquer dans le tray")
             onClicked: win.hideRequested()
             background: StudioControlBackground {
                 owner: hideTrayBtn
@@ -504,7 +511,7 @@ Rectangle {
                 id: hideTrayTip
                 visible: hideTrayBtn.hovered
                 delay: 300
-                text: "Masquer dans le tray"
+                text: studioHeader.tr("studio.header.hideToTray", null, "Masquer dans le tray")
                 background: Rectangle {
                     color: studioHeader.colors.panel
                     border.width: 1
