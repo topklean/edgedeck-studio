@@ -62,7 +62,35 @@ FloatingWindow {
     property alias catalogRailCollapsed: studioPrefs.catalogRailCollapsed
     property alias catalogCompactMode: studioPrefs.catalogCompactMode
     property alias catalogCanvasRatio: studioPrefs.catalogCanvasRatio
+    property alias deckOutput: studioPrefs.deckOutput
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
+    function syncSavedDeckOutput() {
+        if (!win.service || typeof win.service.setDeckOutput !== "function") return
+        const saved = typeof studioPrefs.deckOutput === "string" ? studioPrefs.deckOutput.trim() : ""
+        if (!saved) {
+            win.service.setDeckOutput("")
+            return
+        }
+        if (!win.service.setDeckOutput(saved))
+            win.service.setDeckOutput("")
+    }
+    function applyDeckOutput(name) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!win.service || typeof win.service.setDeckOutput !== "function") return false
+        if (!win.service.setDeckOutput(clean)) return false
+        const launch = typeof win.service.defaultDeckOutput === "function" ? win.service.defaultDeckOutput() : ""
+        studioPrefs.deckOutput = (clean === "" || clean === launch) ? "" : clean
+        return true
+    }
+    Component.onCompleted: syncSavedDeckOutput()
+    Connections {
+        target: studioPrefs
+        function onDeckOutputChanged() { win.syncSavedDeckOutput() }
+    }
+    Connections {
+        target: win.store
+        function onConfigPathChanged() { Qt.callLater(win.syncSavedDeckOutput) }
+    }
     readonly property real canvasGridStep: effectiveCanvasGridSize === "double" ? 2.0 : (effectiveCanvasGridSize === "normal" ? 1.0 : 0.5)
     readonly property real effectiveSnapStep: canvasSnapToGrid ? canvasGridStep : 0.05
     function changeCanvasGridSize(size) {
@@ -189,6 +217,10 @@ FloatingWindow {
                         selected: studioHeader.currentId === modelData.id
                         windowVisible: win.visible
                         zoom: win.uiScale
+                        activeDeckOutput: win.service && win.service.outputName ? win.service.outputName : ""
+                        launchDeckOutput: win.service && typeof win.service.defaultDeckOutput === "function" ? win.service.defaultDeckOutput() : ""
+                        preferredStudioOutput: win.service && win.service.studioOutput ? win.service.studioOutput : ""
+                        applyDeckOutput: name => win.applyDeckOutput(name)
                     }
                 }
                 GlobalSettings {

@@ -443,3 +443,26 @@ assert.match(read('studio/StudioTabHost.qml'), /property real zoom:\s*1/);
 assert.match(read('studio/StudioTabHost.qml'), /zoom:\s*host\.zoom/);
 assert.match(read('studio/StudioWindow.qml'), /zoom:\s*win\.uiScale/);
 console.log('PASS Devices Option 3: actions rapides, navigation sections, icônes SVG et StudioComboBox zoomé.');
+
+// Non-touch Deck target selection & real shell wiring.
+const {isNonTouchRow, nonTouchRows, deckTargetChoices} = context;
+const mixedDesc = describe([edge, b, c], resolveDeck);
+assert.equal(isNonTouchRow(mixedDesc.rows[0]), false);
+assert.equal(isNonTouchRow(mixedDesc.rows[1]), true);
+assert.equal(isNonTouchRow(mixedDesc.rows[2]), true);
+assert.equal(nonTouchRows(mixedDesc.rows).length, 2);
+const targetOpts = JSON.parse(JSON.stringify(deckTargetChoices(mixedDesc.rows, 'DP-7', 'DP-7', 'DP-1')));
+assert.equal(targetOpts.length, 3);
+assert.equal(targetOpts[0].isEdge, true);
+assert.equal(targetOpts[0].isActive, true);
+assert.equal(targetOpts[2].value, 'HDMI-A-1');
+assert.equal(targetOpts[2].isNonTouch, true);
+assert.match(targetOpts[2].label, /non tactile/);
+assert.ok(view.includes('objectName: "deckTargetCombo"'), 'deckTargetCombo present');
+assert.ok(view.includes('objectName: "applyDeckTargetButton"'), 'applyDeckTargetButton present');
+assert.ok(view.includes('objectName: "applyDeck_" + screenCard.modelData.name'), 'per-screen apply button present');
+assert.match(read('shell.qml'), /function setDeckOutput\(name\)/);
+assert.match(read('studio/StudioPreferences.qml'), /property alias deckOutput: settings\.deckOutput/);
+assert.match(read('studio/StudioTabHost.qml'), /applyDeckOutput:\s*host\.applyDeckOutput/);
+assert.match(read('studio/StudioWindow.qml'), /function applyDeckOutput\(name\)/);
+console.log('PASS Devices: sélection cible Deck sur écran non tactile et câblage réel shell/studio.');

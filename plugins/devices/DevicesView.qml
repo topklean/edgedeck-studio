@@ -14,7 +14,10 @@ Item {
     required property var screens
     required property string configuredOutput
     required property string configuredStudio
-    property string requestedOutput: configuredOutput
+    property string activeDeckOutput: configuredOutput
+    property string requestedOutput: activeDeckOutput
+    property var applyDeckOutputReal: null
+    property string deckApplyFeedback: ""
     readonly property var colors: studioContext.colors
     readonly property var studioThemeScope: page
     readonly property real studioZoom: studioContext && Number.isFinite(studioContext.zoom) ? studioContext.zoom : 1
@@ -59,10 +62,10 @@ Item {
         || Object.keys(ddcDraftDirtyMap).some(k => ddcDraftDirtyMap[k] === true)
     readonly property var sectionsModel: [
         {key: "all", label: "Toutes les sections"},
+        {key: "diagnostic", label: "Cible du Deck & Sorties"},
         {key: "display", label: "Affichage"},
         {key: "hardware", label: "Matériel (DDC/CI)"},
-        {key: "specs", label: "Fiche technique"},
-        {key: "diagnostic", label: "Sorties & Diagnostic"}
+        {key: "specs", label: "Fiche technique"}
     ]
     readonly property var ddcFeaturesVisible: ddc ? ddc.features.filter(f => f.kind || f.declared) : []
     readonly property var ddcFeaturesUnconfirmed: ddc ? ddc.features.filter(f => !f.kind && !f.declared) : []
@@ -116,10 +119,55 @@ Item {
     readonly property var scanStats: Devices.scanStats(screens)
     readonly property var inventory: Devices.describe(screens, Targets.resolveDeck)
     readonly property var currentDeck: Targets.resolveDeck("primary", configuredOutput, screens)
+    readonly property var activeDeck: Targets.resolveDeck("primary", activeDeckOutput, screens)
     readonly property var candidate: Targets.resolveDeck("primary", requestedOutput, screens)
     readonly property var predictedStudio: Devices.studioName(requestedOutput, configuredStudio, screens)
     readonly property var checks: Devices.prerequisites(inventory.rows, predictedStudio, candidate)
+    readonly property var deckTargetOptions: Devices.deckTargetChoices(inventory.rows, activeDeckOutput, configuredOutput, predictedStudio)
+    readonly property var nonTouchTargets: Devices.nonTouchRows(inventory.rows)
+    readonly property var activeDeckRow: inventory.rows.find(r => r.name === activeDeckOutput) || null
+    readonly property var selectedScreenRow: inventory.rows.find(r => r.name === requestedOutput) || null
+    readonly property bool activeDeckIsNonTouch: !!activeDeckRow && Devices.isNonTouchRow(activeDeckRow)
+    readonly property bool selectedIsNonTouch: !!selectedScreenRow && Devices.isNonTouchRow(selectedScreenRow)
+    readonly property bool canApplyDeckTarget: enabled && !!applyDeckOutputReal && !!candidate && candidate.status === "resolved" && requestedOutput !== activeDeckOutput
     enabled: studioContext.active && studioContext.windowVisible
+    onActiveDeckOutputChanged: {
+        if (activeDeckOutput) requestedOutput = activeDeckOutput
+    }
+    function applyDeckTarget(name) {
+        if (!enabled || !applyDeckOutputReal) return false
+        const targetName = typeof name === "string" ? name.trim() : ""
+        if (!targetName) return false
+        const deck = Targets.resolveDeck("primary", targetName, screens)
+        if (!deck || deck.status !== "resolved") {
+            deckApplyFeedback = "Impossible d’appliquer " + targetName + " : sortie absente ou ambiguë."
+            return false
+        }
+        const ok = !!applyDeckOutputReal(targetName)
+        if (ok) {
+            requestedOutput = targetName
+            const row = inventory.rows.find(r => r.name === targetName)
+            const nonTouch = row && Devices.isNonTouchRow(row)
+            deckApplyFeedback = "Cible du Deck déplacée sur " + targetName
+                + (nonTouch ? " (écran non tactile · pilotable à la souris)." : ".")
+        } else {
+            deckApplyFeedback = "Échec du changement de cible vers " + targetName + "."
+        }
+        return ok
+    }
+    function resetDeckTarget() {
+        if (!enabled) return false
+        requestedOutput = configuredOutput
+        if (applyDeckOutputReal) {
+            const ok = !!applyDeckOutputReal("")
+            deckApplyFeedback = ok
+                ? "Cible du Deck rétablie sur la configuration de lancement (" + configuredOutput + ")."
+                : "Impossible de rétablir la configuration de lancement."
+            return ok
+        }
+        deckApplyFeedback = ""
+        return true
+    }
 
     function choose(name) {
         if (!enabled) return false
@@ -417,14 +465,14 @@ Item {
 
                 SectionRule {}
 
-                // Compact active device card
+                // Compact active Deck target & detected device card
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: deviceSummaryCol.implicitHeight + 16
                     radius: Tokens.compactRadius
                     color: page.colors.surface
                     border.width: 1
-                    border.color: page.edge.status === "resolved" ? page.colors.accent : page.colors.border
+                    border.color: (page.activeDeck && page.activeDeck.status === "resolved") || page.edge.status === "resolved" ? page.colors.accent : page.colors.border
 
                     ColumnLayout {
                         id: deviceSummaryCol
@@ -432,18 +480,29 @@ Item {
                         anchors.margins: 8
                         spacing: 5
 
-                        Text {
+                        RowLayout {
                             Layout.fillWidth: true
-                            text: "APPAREIL DÉTECTÉ"
-                            color: page.colors.muted
-                            font.pixelSize: 10
-                            font.bold: true
+                            spacing: 6
+                            Text {
+                                Layout.fillWidth: true
+                                text: "CIBLE DU DECK"
+                                color: page.colors.muted
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
+                            StatusBadge {
+                                visible: !!page.activeDeckRow
+                                label: page.activeDeckIsNonTouch ? "Non tactile" : "Edge"
+                                tone: page.activeDeckIsNonTouch ? "muted" : "accent"
+                            }
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE"
+                            text: page.activeDeckRow
+                                ? (page.activeDeckRow.name + (page.activeDeckRow.details && page.activeDeckRow.details.model ? " · " + page.activeDeckRow.details.model : ""))
+                                : (page.edge.target ? page.edge.target.details.model : page.activeDeckOutput)
                             textFormat: Text.PlainText
-                            font.pixelSize: 14
+                            font.pixelSize: 13
                             font.bold: true
                             color: page.colors.text
                             elide: Text.ElideRight
@@ -453,7 +512,16 @@ Item {
                             Layout.fillWidth: true
                             text: Devices.scanStatus(page.scanStats, page.edge)
                             color: page.edge.status === "resolved" ? page.colors.accentText : page.colors.muted
-                            font.pixelSize: 12
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: page.nonTouchTargets.length > 0
+                            text: page.nonTouchTargets.length + " autre(s) écran(s) non tactile(s) sélectionnable(s)"
+                            color: page.colors.accentText
+                            font.pixelSize: 11
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
                         }
@@ -582,7 +650,11 @@ Item {
                         spacing: 2
                         Text {
                             Layout.fillWidth: true
-                            text: page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE"
+                            text: page.activeDeckRow
+                                ? (page.activeDeckRow.details && page.activeDeckRow.details.model
+                                   ? page.activeDeckRow.details.model + " (" + page.activeDeckRow.name + ")"
+                                   : "Écran " + page.activeDeckRow.name)
+                                : (page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE")
                             textFormat: Text.PlainText
                             font.pixelSize: 18
                             font.bold: true
@@ -591,10 +663,12 @@ Item {
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: page.realAvailable
-                                ? "Réglages réels — confirmation obligatoire (20 s). Les capacités non vérifiées restent en lecture seule."
-                                : "Réglages réels indisponibles dans cet environnement."
-                            color: page.realAvailable ? page.colors.accentText : page.colors.muted
+                            text: page.activeDeckIsNonTouch
+                                ? "Cible Deck sur écran non tactile (pilotable à la souris). Les réglages matériels ci-dessous restent réservés au XENEON EDGE vérifié."
+                                : page.realAvailable
+                                  ? "Réglages réels — confirmation obligatoire (20 s). Les capacités non vérifiées restent en lecture seule."
+                                  : "Réglages réels indisponibles dans cet environnement."
+                            color: page.realAvailable || page.activeDeckIsNonTouch ? page.colors.accentText : page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
                             textFormat: Text.PlainText
@@ -605,8 +679,13 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 6
                         StatusBadge {
-                            label: page.edge.target ? page.edge.target.name : "Non détecté"
-                            tone: page.edge.status === "resolved" ? "accent" : "muted"
+                            label: "Deck : " + (page.activeDeckOutput || "—")
+                            tone: page.activeDeck && page.activeDeck.status === "resolved" ? "accent" : "muted"
+                        }
+                        StatusBadge {
+                            visible: !!page.activeDeckRow
+                            label: page.activeDeckIsNonTouch ? "Non tactile · souris" : "XENEON EDGE"
+                            tone: page.activeDeckIsNonTouch ? "muted" : "accent"
                         }
                         StatusBadge {
                             visible: !!page.selectedMode
@@ -614,8 +693,8 @@ Item {
                             tone: "muted"
                         }
                         StatusBadge {
-                            visible: page.requestedOutput !== page.configuredOutput
-                            label: "Test : " + page.requestedOutput
+                            visible: page.requestedOutput !== page.activeDeckOutput
+                            label: "Sélection : " + page.requestedOutput
                             tone: "accent"
                         }
                     }
@@ -681,7 +760,338 @@ Item {
                     width: Math.max(0, viewport.width - 30)
                     spacing: 12
 
-                    // SECTION 1: Display settings (compositor)
+                    // SECTION 1: Deck target selection (touch or non-touch screens) & Outputs
+                    SectionCard {
+                        objectName: "sectionDiagnostic"
+                        visible: page.activeSection === "all" || page.activeSection === "diagnostic"
+                        title: "Cible du Deck & Sorties détectées"
+                        subtitle: "Choisir le XENEON EDGE ou un autre écran détecté non tactile comme cible du Deck"
+                        badgeText: page.activeDeckIsNonTouch ? "Non tactile · actif" : "Cible Deck"
+                        badgeTone: "accent"
+                        expanded: page.diagnosticSectionOpen
+                        onToggleRequested: page.diagnosticSectionOpen = !page.diagnosticSectionOpen
+
+                        // Direct selector for ANY detected display (Edge or non-touch)
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Écran cible du Deck (tactile ou non tactile)"
+                                    color: page.colors.text
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+                                StatusBadge {
+                                    visible: page.nonTouchTargets.length > 0
+                                    label: page.nonTouchTargets.length + " non tactile(s)"
+                                    tone: "muted"
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                visible: page.deckTargetOptions.length > 0
+                                spacing: 8
+
+                                Studio.StudioComboBox {
+                                    id: deckTargetCombo
+                                    objectName: "deckTargetCombo"
+                                    Layout.fillWidth: true
+                                    Layout.minimumHeight: 44
+                                    font.pixelSize: 13
+                                    popupZoom: page.studioZoom
+                                    Accessible.name: "Écran cible du Deck"
+                                    model: page.deckTargetOptions
+                                    textRole: "label"
+                                    valueRole: "value"
+                                    enabled: page.enabled && page.deckTargetOptions.length > 0
+                                    currentIndex: {
+                                        const idx = page.deckTargetOptions.findIndex(o => o.value === page.requestedOutput)
+                                        if (idx >= 0) return idx
+                                        const cur = page.deckTargetOptions.findIndex(o => o.value === page.activeDeckOutput)
+                                        return Math.max(0, cur)
+                                    }
+                                    onActivated: idx => {
+                                        if (idx >= 0 && idx < page.deckTargetOptions.length)
+                                            page.choose(page.deckTargetOptions[idx].value)
+                                    }
+                                }
+
+                                Studio.StudioButton {
+                                    objectName: "applyDeckTargetButton"
+                                    Layout.preferredWidth: 196
+                                    Layout.minimumHeight: 44
+                                    font.pixelSize: 13
+                                    text: page.requestedOutput === page.activeDeckOutput ? "Cible active" : "Utiliser comme Deck"
+                                    highlighted: page.canApplyDeckTarget
+                                    enabled: page.canApplyDeckTarget
+                                    onClicked: page.applyDeckTarget(page.requestedOutput)
+                                }
+                            }
+
+                            Text {
+                                objectName: "nonTouchTargetHint"
+                                Layout.fillWidth: true
+                                visible: page.selectedIsNonTouch
+                                text: "Écran non tactile sélectionné : le Deck peut s’afficher sur cet écran et se pilote entièrement à la souris (clic, molette, glisser)."
+                                color: page.colors.accentText
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                visible: !page.predictedStudio && page.inventory.rows.length > 0
+                                text: "Attention : aucun autre écran distinct n’est disponible pour séparer la fenêtre Studio."
+                                color: page.colors.muted
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+
+                            Text {
+                                objectName: "deckApplyFeedbackText"
+                                Layout.fillWidth: true
+                                visible: page.deckApplyFeedback.length > 0
+                                text: page.deckApplyFeedback
+                                color: page.colors.accentText
+                                font.pixelSize: 12
+                                font.bold: true
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        // Active target & launch summary card
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: summary.implicitHeight + 24
+                            radius: Tokens.compactRadius
+                            color: page.colors.surface
+                            border.width: 1
+                            border.color: page.colors.border
+
+                            ColumnLayout {
+                                id: summary
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 6
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Cible active du Deck : " + page.activeDeckOutput + " — " + Devices.status(page.activeDeck)
+                                          + (page.activeDeckIsNonTouch ? " (non tactile)" : "")
+                                    color: page.colors.text
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Configuration de lancement (EDGE_OUTPUT) : " + page.configuredOutput + " — " + Devices.status(page.currentDeck)
+                                    color: page.colors.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Sélection en cours : " + page.requestedOutput + " — " + Devices.status(page.candidate)
+                                          + " · Studio attendu : " + (page.predictedStudio || "aucun")
+                                    color: page.colors.accentText
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                    textFormat: Text.PlainText
+                                }
+                                Studio.StudioButton {
+                                    objectName: "resetDevices"
+                                    text: "Revenir à la configuration de lancement (" + page.configuredOutput + ")"
+                                    Layout.minimumHeight: 44
+                                    Layout.fillWidth: true
+                                    font.pixelSize: 13
+                                    enabled: page.requestedOutput !== page.configuredOutput || page.activeDeckOutput !== page.configuredOutput
+                                    onClicked: {
+                                        if (page.applyDeckOutputReal) page.resetDeckTarget()
+                                        else page.resetChoice()
+                                    }
+                                }
+                            }
+                        }
+
+                        SectionRule {}
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: "Sorties disponibles (tactiles et non tactiles)"
+                            color: page.colors.text
+                            font.pixelSize: 14
+                            font.bold: true
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: !page.inventory.rows.length
+                            text: "Aucune sortie identifiable."
+                            color: page.colors.muted
+                            font.pixelSize: 12
+                        }
+
+                        Repeater {
+                            model: page.inventory.rows
+                            delegate: Design.EdgeSurface {
+                                id: screenCard
+                                required property var modelData
+                                readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
+                                readonly property bool isActiveTarget: page.activeDeckOutput === modelData.name
+                                Layout.fillWidth: true
+                                // Preserve the 44 px action plus the two 10 px row margins.
+                                Layout.minimumHeight: 64
+                                implicitHeight: Math.max(64, entry.implicitHeight + 20)
+                                color: page.colors.surface
+                                border.color: screenCard.isActiveTarget || page.requestedOutput === screenCard.modelData.name ? page.colors.focus : page.colors.border
+                                radius: Tokens.compactRadius
+                                RowLayout {
+                                    id: entry
+                                    anchors.fill: parent
+                                    anchors.margins: 10
+                                    spacing: 8
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 2
+                                        Flow {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+                                            Text {
+                                                color: page.colors.text
+                                                font.pixelSize: 14
+                                                font.bold: true
+                                                text: screenCard.modelData.name + (screenCard.modelData.count > 1 ? " (" + screenCard.modelData.count + " écrans)" : "")
+                                                textFormat: Text.PlainText
+                                            }
+                                            StatusBadge {
+                                                label: screenCard.isEdgeScreen ? "XENEON EDGE" : "Non tactile"
+                                                tone: screenCard.isEdgeScreen ? "accent" : "muted"
+                                            }
+                                            StatusBadge {
+                                                visible: screenCard.isActiveTarget
+                                                label: "Cible active"
+                                                tone: "accent"
+                                            }
+                                            StatusBadge {
+                                                visible: page.predictedStudio === screenCard.modelData.name && !screenCard.isActiveTarget
+                                                label: "Studio"
+                                                tone: "muted"
+                                            }
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            color: page.colors.muted
+                                            font.pixelSize: 12
+                                            text: Devices.status(screenCard.modelData.deck)
+                                                  + (page.edge.target && screenCard.modelData.name === page.edge.target.name ? "" : " · " + Devices.dimensions(screenCard.modelData.deck.target))
+                                            wrapMode: Text.Wrap
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            visible: !!screenCard.modelData.details && !!screenCard.modelData.details.model && (!page.edge.target || screenCard.modelData.name !== page.edge.target.name)
+                                            text: screenCard.modelData.details ? (screenCard.modelData.details.model || "") : ""
+                                            color: screenCard.isEdgeScreen ? page.colors.accentText : page.colors.muted
+                                            font.pixelSize: 12
+                                            wrapMode: Text.Wrap
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "choose_" + screenCard.modelData.name
+                                        Layout.preferredWidth: 132
+                                        Layout.minimumHeight: 44
+                                        font.pixelSize: 13
+                                        text: page.requestedOutput === screenCard.modelData.name ? "Sélectionnée" : "Sélectionner"
+                                        highlighted: page.requestedOutput === screenCard.modelData.name
+                                        enabled: screenCard.modelData.deck.status === "resolved"
+                                        onClicked: page.choose(screenCard.modelData.name)
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "applyDeck_" + screenCard.modelData.name
+                                        visible: !!page.applyDeckOutputReal
+                                        Layout.preferredWidth: 132
+                                        Layout.minimumHeight: 44
+                                        font.pixelSize: 13
+                                        text: screenCard.isActiveTarget ? "Cible active" : "Définir Deck"
+                                        highlighted: !screenCard.isActiveTarget && page.requestedOutput === screenCard.modelData.name
+                                        enabled: page.enabled && screenCard.modelData.deck.status === "resolved" && !screenCard.isActiveTarget
+                                        onClicked: page.applyDeckTarget(screenCard.modelData.name)
+                                    }
+                                }
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            visible: page.inventory.unnamed > 0
+                            text: page.inventory.unnamed + " écran(s) sans nom exploitable, non associable(s)."
+                            color: page.colors.muted
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
+
+                        SectionRule {}
+
+                        // Multi-Deck prerequisites
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: multi.implicitHeight + 24
+                            radius: Tokens.compactRadius
+                            color: page.colors.surface
+                            border.width: 1
+                            border.color: page.colors.border
+
+                            ColumnLayout {
+                                id: multi
+                                anchors.fill: parent
+                                anchors.margins: 12
+                                spacing: 6
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: "Préconditions multi-Deck (diagnostic)"
+                                        color: page.colors.text
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                        wrapMode: Text.Wrap
+                                    }
+                                    StatusBadge {
+                                        label: page.checks.ready ? "Prêt" : "Incomplet"
+                                        tone: page.checks.ready ? "accent" : "muted"
+                                    }
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Cible principale unique : " + (page.checks.candidateResolved ? "oui" : "non")
+                                          + "\nSorties distinctes hors Studio : " + page.checks.distinctTargets + " (dont " + page.checks.knownGeometry + " aux dimensions connues)"
+                                          + "\nSortie Studio distincte et unique : " + (page.checks.studioResolved ? "oui" : "non")
+                                    color: page.colors.text
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: (page.checks.ready ? "Préconditions d’écran réunies." : "Préconditions d’écran non réunies.")
+                                          + " Canvas logique 1280 × 360 · Multi-Deck simultané non disponible."
+                                    color: page.colors.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                        }
+                    }
+
+                    // SECTION 2: Display settings (compositor — verified XENEON EDGE)
                     SectionCard {
                         objectName: "sectionDisplay"
                         visible: page.activeSection === "all" || page.activeSection === "display"
@@ -1275,228 +1685,6 @@ Item {
                             color: page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
-                        }
-                    }
-
-                    // SECTION 4: Outputs & Diagnostic (Association test + Multi-Deck checks)
-                    SectionCard {
-                        objectName: "sectionDiagnostic"
-                        visible: page.activeSection === "all" || page.activeSection === "diagnostic"
-                        title: "Sorties & Diagnostic"
-                        subtitle: "Association du Deck (simulation locale) et préconditions multi-Deck"
-                        badgeText: "Diagnostic"
-                        badgeTone: "muted"
-                        expanded: page.diagnosticSectionOpen
-                        onToggleRequested: page.diagnosticSectionOpen = !page.diagnosticSectionOpen
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Canvas logique 1280 × 360 · cible réelle définie par EDGE_OUTPUT au lancement. Tactile non vérifié."
-                            color: page.colors.muted
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                        }
-
-                        // Launch & simulation summary card
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: summary.implicitHeight + 24
-                            radius: Tokens.compactRadius
-                            color: page.colors.surface
-                            border.width: 1
-                            border.color: page.colors.border
-
-                            ColumnLayout {
-                                id: summary
-                                anchors.fill: parent
-                                anchors.margins: 12
-                                spacing: 6
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Configuration de lancement : " + page.configuredOutput + " — " + Devices.status(page.currentDeck)
-                                    color: page.colors.text
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Association simulée : " + page.requestedOutput + " — " + Devices.status(page.candidate)
-                                    color: page.colors.accentText
-                                    font.pixelSize: 13
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Studio demandé : " + page.configuredStudio + " · Studio attendu pour cette association : " + (page.predictedStudio || "aucun")
-                                    color: page.colors.muted
-                                    font.pixelSize: 12
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
-                                }
-                                Studio.StudioButton {
-                                    objectName: "resetDevices"
-                                    text: "Revenir à la configuration de lancement"
-                                    Layout.minimumHeight: 44
-                                    Layout.fillWidth: true
-                                    font.pixelSize: 13
-                                    enabled: page.requestedOutput !== page.configuredOutput
-                                    onClicked: page.resetChoice()
-                                }
-                            }
-                        }
-
-                        SectionRule {}
-
-                        Text {
-                            Layout.fillWidth: true
-                            text: "Sorties disponibles"
-                            color: page.colors.text
-                            font.pixelSize: 14
-                            font.bold: true
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            visible: !page.inventory.rows.length
-                            text: "Aucune sortie identifiable."
-                            color: page.colors.muted
-                            font.pixelSize: 12
-                        }
-
-                        Repeater {
-                            model: page.inventory.rows
-                            delegate: Design.EdgeSurface {
-                                id: screenCard
-                                required property var modelData
-                                Layout.fillWidth: true
-                                // Preserve the 44 px action plus the two 10 px row margins.
-                                Layout.minimumHeight: 64
-                                implicitHeight: Math.max(64, entry.implicitHeight + 20)
-                                color: page.colors.surface
-                                border.color: page.requestedOutput === screenCard.modelData.name ? page.colors.focus : page.colors.border
-                                radius: Tokens.compactRadius
-                                RowLayout {
-                                    id: entry
-                                    anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 10
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 2
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 6
-                                            Text {
-                                                color: page.colors.text
-                                                font.pixelSize: 14
-                                                font.bold: true
-                                                text: screenCard.modelData.name + (screenCard.modelData.count > 1 ? " (" + screenCard.modelData.count + " écrans)" : "")
-                                                textFormat: Text.PlainText
-                                            }
-                                            StatusBadge {
-                                                visible: !!screenCard.modelData.details && screenCard.modelData.details.isEdge === true
-                                                label: "Edge"
-                                                tone: "accent"
-                                            }
-                                            StatusBadge {
-                                                visible: page.predictedStudio === screenCard.modelData.name
-                                                label: "Studio"
-                                                tone: "muted"
-                                            }
-                                            Item { Layout.fillWidth: true }
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            color: page.colors.muted
-                                            font.pixelSize: 12
-                                            text: Devices.status(screenCard.modelData.deck)
-                                                  + (page.edge.target && screenCard.modelData.name === page.edge.target.name ? "" : " · " + Devices.dimensions(screenCard.modelData.deck.target))
-                                            wrapMode: Text.Wrap
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            visible: !!screenCard.modelData.details && !!screenCard.modelData.details.model && (!page.edge.target || screenCard.modelData.name !== page.edge.target.name)
-                                            text: screenCard.modelData.details ? (screenCard.modelData.details.model || "") : ""
-                                            color: screenCard.modelData.details && screenCard.modelData.details.isEdge ? page.colors.accentText : page.colors.muted
-                                            font.pixelSize: 12
-                                            wrapMode: Text.Wrap
-                                            textFormat: Text.PlainText
-                                        }
-                                    }
-                                    Studio.StudioButton {
-                                        objectName: "choose_" + screenCard.modelData.name
-                                        Layout.preferredWidth: 150
-                                        Layout.minimumHeight: 44
-                                        font.pixelSize: 13
-                                        text: page.requestedOutput === screenCard.modelData.name ? "Sélectionnée" : "Associer (test)"
-                                        highlighted: page.requestedOutput === screenCard.modelData.name
-                                        enabled: screenCard.modelData.deck.status === "resolved"
-                                        onClicked: page.choose(screenCard.modelData.name)
-                                    }
-                                }
-                            }
-                        }
-
-                        Text {
-                            Layout.fillWidth: true
-                            visible: page.inventory.unnamed > 0
-                            text: page.inventory.unnamed + " écran(s) sans nom exploitable, non associable(s)."
-                            color: page.colors.muted
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                        }
-
-                        SectionRule {}
-
-                        // Multi-Deck prerequisites
-                        Rectangle {
-                            Layout.fillWidth: true
-                            implicitHeight: multi.implicitHeight + 24
-                            radius: Tokens.compactRadius
-                            color: page.colors.surface
-                            border.width: 1
-                            border.color: page.colors.border
-
-                            ColumnLayout {
-                                id: multi
-                                anchors.fill: parent
-                                anchors.margins: 12
-                                spacing: 6
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    Text {
-                                        Layout.fillWidth: true
-                                        text: "Préconditions multi-Deck (diagnostic)"
-                                        color: page.colors.text
-                                        font.pixelSize: 14
-                                        font.bold: true
-                                        wrapMode: Text.Wrap
-                                    }
-                                    StatusBadge {
-                                        label: page.checks.ready ? "Prêt" : "Incomplet"
-                                        tone: page.checks.ready ? "accent" : "muted"
-                                    }
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Cible principale unique : " + (page.checks.candidateResolved ? "oui" : "non")
-                                          + "\nSorties distinctes hors Studio : " + page.checks.distinctTargets + " (dont " + page.checks.knownGeometry + " aux dimensions connues)"
-                                          + "\nSortie Studio distincte et unique : " + (page.checks.studioResolved ? "oui" : "non")
-                                    color: page.colors.text
-                                    font.pixelSize: 12
-                                    wrapMode: Text.Wrap
-                                }
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: (page.checks.ready ? "Préconditions d’écran réunies." : "Préconditions d’écran non réunies.")
-                                          + " Multi-Deck effectif non disponible : isolation des instances, ressources, rendu et tactile à qualifier."
-                                    color: page.colors.muted
-                                    font.pixelSize: 12
-                                    wrapMode: Text.Wrap
-                                }
-                            }
                         }
                     }
                 }

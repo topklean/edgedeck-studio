@@ -8,6 +8,10 @@ FocusScope {
     required property bool selected
     required property bool windowVisible
     property real zoom: 1
+    property string activeDeckOutput: ""
+    property string launchDeckOutput: ""
+    property string preferredStudioOutput: ""
+    property var applyDeckOutput: null
     property url projectRoot: Qt.resolvedUrl("../")
     readonly property Item view: loader.item
     readonly property bool active: selected && windowVisible && visible && enabled
@@ -25,7 +29,11 @@ FocusScope {
             setSource(host.projectRoot.toString().replace(/\/?$/, "/") + host.definition.path, {
                 studioContext: Qt.binding(function() {
                     return {tabId: host.definition.id, colors: Object.assign({}, host.colors),
-                            active: host.active, windowVisible: host.windowVisible, zoom: host.zoom}
+                            active: host.active, windowVisible: host.windowVisible, zoom: host.zoom,
+                            activeDeckOutput: host.activeDeckOutput,
+                            launchDeckOutput: host.launchDeckOutput,
+                            preferredStudioOutput: host.preferredStudioOutput,
+                            applyDeckOutput: host.applyDeckOutput}
                 })
             })
         }

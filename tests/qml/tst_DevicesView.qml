@@ -9,6 +9,8 @@ Item {
     property bool active: true
     property real studioZoom: 1
     property var intents: []
+    property var deckMoves: []
+    property string liveDeckOutput: "DP-3"
     property var colors: Palette.fallback
     QtObject {
         id: first
@@ -282,6 +284,71 @@ Item {
             scene.studioZoom = 1
             scene.colors = Palette.fallback
             page.probeResult = null
+        }
+        function test_non_touch_deck_target_selection() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            scene.width = 960
+            scene.studioZoom = 1.25
+            scene.colors = Palette.fallback
+            scene.deckMoves = []
+            scene.liveDeckOutput = "DP-3"
+            page.screens = [first, scene.second, scene.third]
+            page.activeSection = "all"
+            page.activeDeckOutput = Qt.binding(() => scene.liveDeckOutput)
+            page.applyDeckOutputReal = name => {
+                scene.deckMoves = scene.deckMoves.concat([name])
+                scene.liveDeckOutput = name === "" ? page.configuredOutput : name
+                return true
+            }
+
+            // Both Edge and non-touch detected displays appear in the themed StudioComboBox
+            compare(page.nonTouchTargets.length, 2)
+            const combo = findChild(page, "deckTargetCombo")
+            verify(!!combo)
+            compare(combo.count, 3)
+            compare(combo.popupZoom, 1.25)
+            compare(combo.editorColors.text, scene.colors.text)
+
+            // Select non-touch HDMI-A-1 and apply as real Deck target
+            verify(page.choose("HDMI-A-1"))
+            verify(page.selectedIsNonTouch)
+            verify(findChild(page, "nonTouchTargetHint").visible)
+            const applyBtn = findChild(page, "applyDeckTargetButton")
+            verify(!!applyBtn && applyBtn.height >= 44 && applyBtn.enabled)
+            mouseClick(applyBtn)
+            compare(scene.deckMoves.length, 1)
+            compare(scene.deckMoves[0], "HDMI-A-1")
+            compare(page.activeDeckOutput, "HDMI-A-1")
+            verify(page.activeDeckIsNonTouch)
+            verify(findChild(page, "deckApplyFeedbackText").text.includes("non tactile"))
+
+            // Direct 1-click apply on another non-touch screen card (DP-1)
+            tryVerify(() => {
+                const dp1Btn = findChild(page, "applyDeck_DP-1")
+                return !!dp1Btn && dp1Btn.visible && dp1Btn.height >= 44 && dp1Btn.enabled
+            })
+            verify(page.applyDeckTarget("DP-1"))
+            compare(scene.deckMoves.length, 2)
+            compare(scene.deckMoves[1], "DP-1")
+            compare(page.activeDeckOutput, "DP-1")
+
+            // Missing screen is rejected cleanly
+            verify(!page.applyDeckTarget("HDMI-A-99"))
+            compare(page.activeDeckOutput, "DP-1")
+
+            // Reset reverts back to launch EDGE_OUTPUT ("DP-3")
+            verify(page.resetDeckTarget())
+            compare(scene.deckMoves[2], "")
+            compare(page.activeDeckOutput, "DP-3")
+            verify(!page.activeDeckIsNonTouch)
+
+            // Cleanup bindings for test isolation
+            page.applyDeckOutputReal = null
+            page.activeDeckOutput = page.configuredOutput
+            page.requestedOutput = page.configuredOutput
+            page.deckApplyFeedback = ""
+            scene.studioZoom = 1
         }
     }
 }

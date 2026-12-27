@@ -19,6 +19,7 @@ QtObject {
     property alias catalogRailCollapsed: settings.catalogRailCollapsed
     property alias catalogCompactMode: settings.catalogCompactMode
     property alias catalogCanvasRatio: settings.catalogCanvasRatio
+    property alias deckOutput: settings.deckOutput
 
     function settingsUrl(path) {
         if (!path || typeof path !== "string") return ""
@@ -47,5 +48,6 @@ QtObject {
         property bool catalogRailCollapsed: false
         property bool catalogCompactMode: false
         property real catalogCanvasRatio: 0.43
+        property string deckOutput: ""
     }
 }

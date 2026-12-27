@@ -21,6 +21,8 @@ DevicesView {
     onScanRevisionChanged: if (enabled && scanAvailable) deviceRuntime.scan()
     onEnabledChanged: if (!enabled && runtimeReady) deviceRuntime.cancel()
     onWriteStateChanged: if (!enabled && runtimeReady && writeState === "confirm") deviceRuntime.cancel()
-    configuredOutput: Quickshell.env("EDGE_OUTPUT") || "DP-3"
-    configuredStudio: Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1"
+    configuredOutput: studioContext && studioContext.launchDeckOutput ? studioContext.launchDeckOutput : (Quickshell.env("EDGE_OUTPUT") || "DP-3")
+    activeDeckOutput: studioContext && studioContext.activeDeckOutput ? studioContext.activeDeckOutput : configuredOutput
+    configuredStudio: studioContext && studioContext.preferredStudioOutput ? studioContext.preferredStudioOutput : (Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1")
+    applyDeckOutputReal: studioContext && typeof studioContext.applyDeckOutput === "function" ? studioContext.applyDeckOutput : null
 }

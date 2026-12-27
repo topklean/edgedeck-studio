@@ -25,6 +25,20 @@ ShellRoot {
     id: root
     property string outputName: Quickshell.env("EDGE_OUTPUT") || "DP-3"
     property string studioOutput: Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1"
+    function defaultDeckOutput() { return Quickshell.env("EDGE_OUTPUT") || "DP-3" }
+    function setDeckOutput(name) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean) {
+            outputName = defaultDeckOutput()
+            return true
+        }
+        const matches = []
+        for (let s of Quickshell.screens)
+            if (s && s.name === clean) matches.push(s)
+        if (matches.length !== 1) return false
+        outputName = clean
+        return true
+    }
     property string videosDir: Quickshell.env("EDGE_VIDEOS") || Quickshell.env("HOME")+"/Videos/EdgeDeck"
     property string configDir: Quickshell.env("EDGE_STUDIO_CONFIG") || Quickshell.env("HOME")+"/.config/edge-deck-studio"
     property bool overviewOpen: false
