@@ -223,15 +223,14 @@ FloatingWindow {
                         launchDeckOutput: win.service && typeof win.service.defaultDeckOutput === "function" ? win.service.defaultDeckOutput() : ""
                         preferredStudioOutput: win.service && win.service.studioOutput ? win.service.studioOutput : ""
                         applyDeckOutput: name => win.applyDeckOutput(name)
-                        displayDecks: win.service && win.service.profiles ? win.service.profiles.displayDecks : ({})
-                        profiles: win.service && win.service.profiles ? win.service.profiles.profiles : []
-                        activeProfileId: win.service && win.service.profiles ? win.service.profiles.activeProfileId : ""
-                        setDisplayDeckEnabled: (name, enabled, label, cols, rows) => win.service && typeof win.service.setDisplayDeckEnabled === "function" ? win.service.setDisplayDeckEnabled(name, enabled, label, cols, rows) : false
-                        setDisplayDeckProfile: (name, profileId) => win.service && typeof win.service.setDisplayDeckProfile === "function" ? win.service.setDisplayDeckProfile(name, profileId) : false
-                        setProfileCanvasGrid: (profileId, cols, rows) => win.service && typeof win.service.setProfileCanvasGrid === "function" ? win.service.setProfileCanvasGrid(profileId, cols, rows) : false
-                        editProfileInStudio: profileId => {
-                            if (!win.service || typeof win.service.editProfileInStudio !== "function") return false
-                            const ok = win.service.editProfileInStudio(profileId)
+                        activeDisplays: win.service && win.service.profiles ? win.service.profiles.activeDisplays : ({})
+                        activeProfileName: win.service && win.service.profiles ? win.service.profiles.activeProfileName : ""
+                        editingDisplayOutput: win.service && typeof win.service.editingDisplay === "function" ? win.service.editingDisplay() : ""
+                        setDisplayDeckEnabled: (name, enabled, cols, rows) => win.service && typeof win.service.setDisplayDeckEnabled === "function" ? win.service.setDisplayDeckEnabled(name, enabled, cols, rows) : false
+                        setDisplayGrid: (name, cols, rows) => win.service && typeof win.service.setDisplayGrid === "function" ? win.service.setDisplayGrid(name, cols, rows) : false
+                        editDisplayInStudio: (name, cols, rows) => {
+                            if (!win.service || typeof win.service.editDisplayInStudio !== "function") return false
+                            const ok = win.service.editDisplayInStudio(name, cols, rows)
                             if (ok) studioHeader.currentId = "pages"
                             return ok
                         }

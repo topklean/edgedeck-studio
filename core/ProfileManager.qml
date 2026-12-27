@@ -12,7 +12,7 @@ Item {
     property string activeProfileDir: ""
     property string activeDashboardPath: ""
     property string activeAccountsDir: ""
-    property var displayDecks: ({})
+    property var activeDisplays: ({})
     property var profiles: []
     property bool ready: false
     property bool busy: worker.running
@@ -28,6 +28,8 @@ Item {
     signal profileDeleted(string deletedDashboardPath)
     signal profileActivated(string profileId, string profileDir, string dashboardPath, bool initialLoad)
     signal activeProfileMutated(bool layoutChanged, bool accountsChanged, bool playlistsChanged, string message)
+    signal displayLayoutReady(string output, string dashboardPath, bool primary)
+    signal displayGridUpdated(string output, string dashboardPath, bool primary)
     signal profileInspected(string profileId, var inventory)
     signal transferCompleted(bool ok, string message, var warnings, var counts)
     signal operationFinished(string action, bool ok, string message)
@@ -73,7 +75,7 @@ Item {
         if (typeof payload.activeProfileDir === "string" && payload.activeProfileDir) activeProfileDir = payload.activeProfileDir
         if (typeof payload.activeDashboardPath === "string" && payload.activeDashboardPath) activeDashboardPath = payload.activeDashboardPath
         if (typeof payload.activeAccountsDir === "string") activeAccountsDir = payload.activeAccountsDir
-        if (payload.displayDecks && typeof payload.displayDecks === "object") displayDecks = payload.displayDecks
+        if (payload.activeDisplays && typeof payload.activeDisplays === "object") activeDisplays = payload.activeDisplays
         if (payload.migrated === true) migratedOnStartup = true
 
         ready = activeDashboardPath.length > 0
@@ -91,10 +93,12 @@ Item {
                 activeProfileMutated(!!payload.layoutChanged, !!payload.accountsChanged, !!payload.playlistsChanged, lastMessage)
             }
             transferCompleted(!!payload.ok, lastMessage, Array.isArray(payload.warnings) ? payload.warnings : [], payload.counts || ({}))
-        } else if (payload.action === "set-profile-grid") {
-            if (payload.ok && payload.affectedActive) {
-                activeProfileMutated(true, false, false, lastMessage)
-            }
+        } else if (payload.action === "ensure-display-layout") {
+            if (payload.ok && payload.output && payload.dashboardPath)
+                displayLayoutReady(String(payload.output), String(payload.dashboardPath), !!payload.primary)
+        } else if (payload.action === "set-display-grid") {
+            if (payload.ok && payload.output && payload.dashboardPath)
+                displayGridUpdated(String(payload.output), String(payload.dashboardPath), !!payload.primary)
         }
         operationFinished(String(payload.action || busyAction || ""), !!payload.ok, lastMessage)
     }
@@ -146,35 +150,40 @@ Item {
         _run("rename", args, false, false)
     }
 
-    function dashboardPathForProfile(profileId) {
-        const entry = profileById(profileId)
-        return entry && typeof entry.dashboardPath === "string" ? entry.dashboardPath : ""
+    function displayDashboardPath(output, primary) {
+        if (primary) return activeDashboardPath
+        if (activeDisplays && output && activeDisplays[output] && activeDisplays[output].dashboardPath)
+            return activeDisplays[output].dashboardPath
+        if (activeProfileDir && output)
+            return activeProfileDir + "/displays/" + output + ".json"
+        return ""
     }
 
-    function setDisplayDeck(output, enabled, profileId, label, cols, rows) {
+    function setDisplayDeck(output, enabled, primary, cols, rows) {
         const clean = String(output || "").trim()
         if (!clean) return false
-        const args = ["set-display-deck", "--output", clean, "--enabled", enabled ? "1" : "0"]
-        if (profileId) args.push("--profile", String(profileId))
-        if (label) args.push("--label", String(label))
+        const args = ["set-display-deck", "--output", clean, "--enabled", enabled ? "1" : "0", "--primary", primary ? "1" : "0"]
         if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
         if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
         _run("set-display-deck", args, false, false)
         return true
     }
 
-    function setDisplayProfile(output, profileId) {
+    function ensureDisplayLayout(output, primary, cols, rows) {
         const clean = String(output || "").trim()
-        const pid = String(profileId || "").trim()
-        if (!clean || !pid) return false
-        _run("set-display-profile", ["set-display-profile", "--output", clean, "--profile", pid], false, false)
+        if (!clean) return false
+        const args = ["ensure-display-layout", "--output", clean, "--primary", primary ? "1" : "0"]
+        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        _run("ensure-display-layout", args, false, true)
         return true
     }
 
-    function setProfileGrid(profileId, cols, rows) {
-        const pid = String(profileId || "").trim()
-        if (!pid || !Number.isFinite(cols) || !Number.isFinite(rows)) return false
-        _run("set-profile-grid", ["set-profile-grid", "--id", pid, "--cols", String(Math.round(cols)), "--rows", String(Math.round(rows))], false, pid === activeProfileId)
+    function setDisplayGrid(output, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean || !Number.isFinite(cols) || !Number.isFinite(rows)) return false
+        const args = ["set-display-grid", "--output", clean, "--primary", primary ? "1" : "0", "--cols", String(Math.round(cols)), "--rows", String(Math.round(rows))]
+        _run("set-display-grid", args, false, true)
         return true
     }
 

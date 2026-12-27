@@ -444,8 +444,8 @@ assert.match(read('studio/StudioTabHost.qml'), /zoom:\s*host\.zoom/);
 assert.match(read('studio/StudioWindow.qml'), /zoom:\s*win\.uiScale/);
 console.log('PASS Devices Option 3: actions rapides, navigation sections, icônes SVG et StudioComboBox zoomé.');
 
-// Non-touch Deck mode, left-column devices list, per-display profiles, parallel multi-Deck & adaptive grid.
-const {isNonTouchRow, nonTouchRows, deckTargetChoices, gridForResolution, isDisplayDeckEnabled, displayProfileId, profileChoices, screenInformationRows} = context;
+// Non-touch Deck mode, left-column devices list, per-profile multi-display config & adaptive grid (no per-screen profile picker).
+const {isNonTouchRow, nonTouchRows, deckTargetChoices, gridForResolution, isDisplayDeckEnabled, displayConfig, screenInformationRows} = context;
 const mixedDesc = describe([edge, b, c], resolveDeck);
 assert.equal(isNonTouchRow(mixedDesc.rows[0]), false);
 assert.equal(isNonTouchRow(mixedDesc.rows[1]), true);
@@ -463,28 +463,33 @@ assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080))), {col
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1080))), {cols: 64, rows: 27});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(720, 2560))), {cols: 18, rows: 64});
 assert.equal(isDisplayDeckEnabled('DP-3', {}, 'DP-3'), true);
-assert.equal(isDisplayDeckEnabled('HDMI-A-1', {'DP-3':{enabled:true,profileId:'p1'},'HDMI-A-1':{enabled:true,profileId:'p2'}}, 'DP-3'), true);
-assert.equal(isDisplayDeckEnabled('DP-3', {'DP-3':{enabled:false,profileId:'p1'}}, 'DP-3'), false);
-assert.equal(displayProfileId('HDMI-A-1', {'HDMI-A-1':{enabled:true,profileId:'p2'}}, 'p1'), 'p2');
-assert.equal(profileChoices([{id:'p1', name:'Principal', canvasCols:64, canvasRows:18, pageCount:2}])[0].label, 'Principal · 64×18 · 2 p.');
+assert.equal(isDisplayDeckEnabled('HDMI-A-1', {'DP-3':{enabled:true,primary:true},'HDMI-A-1':{enabled:true,primary:false}}, 'DP-3'), true);
+assert.equal(isDisplayDeckEnabled('DP-3', {'DP-3':{enabled:false,primary:true}}, 'DP-3'), false);
+const unconfiguredDisp = JSON.parse(JSON.stringify(displayConfig('HDMI-A-1', {}, {cols:64, rows:36})));
+assert.equal(unconfiguredDisp.configured, false);
+assert.equal(unconfiguredDisp.pageCount, 0);
+assert.equal(unconfiguredDisp.widgetCount, 0);
+assert.equal(unconfiguredDisp.canvasCols, 64);
+assert.equal(unconfiguredDisp.canvasRows, 36);
 const otherInfo = JSON.parse(JSON.stringify(screenInformationRows(mixedDesc.rows[1], {cols: 64, rows: 36})));
 assert.equal(otherInfo.identity.find(r => r.label === 'Connecteur').value, 'DP-1');
 assert.match(otherInfo.characteristics.find(r => r.label === 'Grille Deck adaptée').value, /64 × 36/);
 for (const token of [
     'objectName: "devicesLeftListScroll"',
     'objectName: "deckModeSwitch"',
-    'objectName: "displayProfileCombo"',
-    'objectName: "editDisplayProfileButton"',
+    'objectName: "editDisplayLayoutButton"',
     'objectName: "fitGridToScreenButton"'
 ]) {
     assert.ok(view.includes(token), 'DevicesView contextual/multi-Deck token: ' + token);
 }
+assert.ok(!view.includes('displayProfileCombo'), 'No per-screen profile selector in DevicesView');
 assert.match(read('shell.qml'), /function setDeckOutput\(name\)/);
 assert.match(read('shell.qml'), /function setDisplayDeckEnabled\(/);
+assert.match(read('shell.qml'), /function editDisplayInStudio\(/);
 assert.match(read('shell.qml'), /DeckSecondaryStore\s*\{/);
 assert.match(read('shell.qml'), /width:panel\.deckStore\.canvasCols\*20; height:panel\.deckStore\.canvasRows\*20/);
 assert.match(read('studio/StudioPreferences.qml'), /property alias deckOutput: settings\.deckOutput/);
 assert.match(read('studio/StudioTabHost.qml'), /setDisplayDeckEnabled:\s*host\.setDisplayDeckEnabled/);
 assert.match(read('studio/StudioWindow.qml'), /function applyDeckOutput\(name\)/);
 assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
-console.log('PASS Devices: liste écrans à gauche, droite contextuelle, multi-Deck parallèle, profils et grille adaptative.');
+console.log('PASS Devices: configuration multi-écrans intégrée aux profils, sans sélecteur de profil par écran, nouveaux écrans vides.');

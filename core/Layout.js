@@ -52,11 +52,12 @@ function overlaySource(choice, widgets, audioSelection) {
  return source;
 }
 function defaultConfig() { return Validation.defaultConfig() }
+function emptyDisplayConfig(cols, rows) { return Validation.emptyDisplayConfig(cols, rows) }
 function cleanString(v,limit,fallback) { return Options.cleanString(v,limit,fallback) }
 function titleVAlign(value) { return Options.titleVAlign(value) }
 function isTwitchWidget(kind) { return Options.isTwitchWidget(kind) }
 function twitchAccountId(value) { return Options.twitchAccountId(value) }
-function validate(d) { return Validation.validate(d) }
+function validate(d, opts) { return Validation.validate(d, opts) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 
 function pageIcon(value) { return Options.pageIcon(value) }
@@ -64,9 +65,9 @@ function pageIconTheme(value) { return Options.pageIconTheme(value) }
 function favoritePreferences(value) { return Options.favoritePreferences(value) }
 
 // Persistence boundary. validate() alone remains the historical model projection.
-function readDashboard(text) {
+function readDashboard(text, opts) {
     const source = JSON.parse(text)
-    const model = validate(source)
+    const model = validate(source, opts)
     return {model:model, preserved:Persistence.capture(source, model)}
 }
 function dashboardSnapshot(model, preserved) { return Persistence.restore(model, preserved) }

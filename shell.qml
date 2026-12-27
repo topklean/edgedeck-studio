@@ -100,23 +100,31 @@ ShellRoot {
     QtObject {
         id: deckState
         property int secondarySyncRevision: 0
+        property string editingDisplayOutput: ""
         function bumpSecondarySync() { secondarySyncRevision++ }
+    }
+    function isPrimaryDisplay(name) {
+        if (!name || typeof name !== "string") return true
+        const displays = profileManager && profileManager.activeDisplays ? profileManager.activeDisplays : null
+        if (displays && Object.prototype.hasOwnProperty.call(displays, name) && displays[name] && displays[name].primary === true)
+            return true
+        return name === root.outputName
     }
     function isDeckOutputEnabled(name) {
         if (!name || typeof name !== "string") return false
-        const decks = profileManager && profileManager.displayDecks ? profileManager.displayDecks : null
-        if (decks && Object.prototype.hasOwnProperty.call(decks, name))
-            return !!(decks[name] && decks[name].enabled === true)
+        const displays = profileManager && profileManager.activeDisplays ? profileManager.activeDisplays : null
+        if (displays && Object.prototype.hasOwnProperty.call(displays, name))
+            return !!(displays[name] && displays[name].enabled === true)
         return name === root.outputName
     }
-    function profileIdForDisplay(name) {
-        if (!name || typeof name !== "string") return profileManager ? profileManager.activeProfileId : ""
-        const decks = profileManager && profileManager.displayDecks ? profileManager.displayDecks : null
-        if (decks && Object.prototype.hasOwnProperty.call(decks, name) && decks[name] && decks[name].profileId)
-            return decks[name].profileId
-        return profileManager ? profileManager.activeProfileId : ""
+    function displayLayoutPath(name) {
+        if (!profileManager) return ""
+        return profileManager.displayDashboardPath(name, isPrimaryDisplay(name))
     }
-    function setDisplayDeckEnabled(name, enabled, label, cols, rows) {
+    function editingDisplay() {
+        return deckState.editingDisplayOutput || root.outputName
+    }
+    function setDisplayDeckEnabled(name, enabled, cols, rows) {
         const clean = typeof name === "string" ? name.trim() : ""
         if (!clean || !profileManager) return false
         if (enabled) {
@@ -124,28 +132,31 @@ ShellRoot {
             for (let s of Quickshell.screens) if (s && s.name === clean) count++
             if (count !== 1) return false
         }
-        return profileManager.setDisplayDeck(clean, !!enabled, "", label || "", cols, rows)
+        return profileManager.setDisplayDeck(clean, !!enabled, isPrimaryDisplay(clean), cols, rows)
     }
-    function setDisplayDeckProfile(name, profileId) {
-        if (!profileManager) return false
-        return profileManager.setDisplayProfile(name, profileId)
+    function setDisplayGrid(name, cols, rows) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean || !profileManager) return false
+        const primary = isPrimaryDisplay(clean)
+        const targetPath = profileManager.displayDashboardPath(clean, primary)
+        if (dashboard && dashboard.ready && targetPath && dashboard.configPath === targetPath)
+            dashboard.flushToDisk()
+        return profileManager.setDisplayGrid(clean, primary, cols, rows)
     }
-    function setProfileCanvasGrid(profileId, cols, rows) {
-        if (!profileManager) return false
-        if (profileId === profileManager.activeProfileId && dashboard && dashboard.ready) {
-            const ok = dashboard.setCanvasGrid(cols, rows)
-            if (ok) profileManager.refresh()
-            return ok
+    function editDisplayInStudio(name, cols, rows) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean || !profileManager) return false
+        const primary = isPrimaryDisplay(clean)
+        if (primary) {
+            if (dashboard && dashboard.ready) dashboard.flushToDisk()
+            deckState.editingDisplayOutput = ""
+            dashboard.allowEmptyPages = false
+            if (profileManager.activeDashboardPath && dashboard.configPath !== profileManager.activeDashboardPath)
+                dashboard.reloadFromPath(profileManager.activeDashboardPath)
+            deckState.bumpSecondarySync()
+            return true
         }
-        const ok = profileManager.setProfileGrid(profileId, cols, rows)
-        if (ok) Qt.callLater(deckState.bumpSecondarySync)
-        return ok
-    }
-    function editProfileInStudio(profileId) {
-        if (!profileManager || !profileId) return false
-        if (profileId !== profileManager.activeProfileId)
-            profileManager.switchProfile(profileId)
-        return true
+        return profileManager.ensureDisplayLayout(clean, false, cols, rows)
     }
     property var targets: {
         profileManager.revision
@@ -184,9 +195,23 @@ ShellRoot {
         onAboutToFlushActiveProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
         onAboutToSwitchProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
-        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => { root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad); deckState.bumpSecondarySync() }
+        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => { deckState.editingDisplayOutput = ""; root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad); deckState.bumpSecondarySync() }
         onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => { root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message); deckState.bumpSecondarySync() }
-        onOperationFinished: (action, ok, message) => { if (ok && (action === "set-profile-grid" || action === "transfer" || action === "set-display-deck" || action === "set-display-profile")) deckState.bumpSecondarySync() }
+        onDisplayLayoutReady: (output, path, primary) => {
+            if (dashboard && dashboard.ready) dashboard.flushToDisk()
+            deckState.editingDisplayOutput = primary ? "" : output
+            dashboard.allowEmptyPages = !primary
+            dashboard.reloadFromPath(path)
+            deckState.bumpSecondarySync()
+        }
+        onDisplayGridUpdated: (output, path, primary) => {
+            if (dashboard && path && dashboard.configPath === path) {
+                dashboard.allowEmptyPages = !primary
+                dashboard.reloadFromPath(path)
+            }
+            deckState.bumpSecondarySync()
+        }
+        onOperationFinished: (action, ok, message) => { if (ok && (action === "set-display-deck" || action === "set-display-grid" || action === "ensure-display-layout" || action === "transfer")) deckState.bumpSecondarySync() }
     }
     function applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message) {
         if (layoutChanged && profileManager.activeDashboardPath) {
@@ -210,6 +235,7 @@ ShellRoot {
         if (message) dashboard.status = message
     }
     function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
+        dashboard.allowEmptyPages = false
         dashboard.reloadFromPath(dashboardPath)
         if (profileManager.lastMessage) dashboard.status = profileManager.lastMessage
         if (!initialLoad) {
@@ -370,15 +396,17 @@ ShellRoot {
             required property var modelData
             screen:modelData
             readonly property string deckOutputName: modelData ? modelData.name : ""
-            readonly property string deckProfileId: root.profileIdForDisplay(deckOutputName)
-            readonly property bool isStudioProfile: !deckProfileId || deckProfileId === profileManager.activeProfileId
+            readonly property bool isPrimary: root.isPrimaryDisplay(deckOutputName)
+            readonly property string deckLayoutPath: { profileManager.revision; return root.displayLayoutPath(deckOutputName) }
+            readonly property bool isStudioEditedDisplay: deckLayoutPath.length > 0 && deckLayoutPath === dashboard.configPath
             DeckSecondaryStore {
                 id: secondaryDeck
-                active: !panel.isStudioProfile
-                configPath: panel.isStudioProfile ? "" : profileManager.dashboardPathForProfile(panel.deckProfileId)
+                active: !panel.isStudioEditedDisplay
+                allowEmptyPages: !panel.isPrimary
+                configPath: panel.isStudioEditedDisplay ? "" : panel.deckLayoutPath
                 syncRevision: deckState.secondarySyncRevision
             }
-            readonly property var deckStore: (panel.isStudioProfile || !secondaryDeck.store) ? dashboard : secondaryDeck.store
+            readonly property var deckStore: (panel.isStudioEditedDisplay || !secondaryDeck.store) ? dashboard : secondaryDeck.store
             anchors {top:true;bottom:true;left:true;right:true}
             exclusionMode:ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
@@ -678,7 +706,28 @@ ShellRoot {
                         function onRevisionChanged() { canvas.removalSelection = null; canvas.syncPage(); if(canvas.dragPageId || canvas.dragWidgetId){canvas.resetCardDrag();canvas.resetWidgetDrag()} }
                     }
                     Component.onCompleted: syncPage()
-                    SwipeSurface { navigation: canvas; enabled: !canvas.inOverview }
+                    SwipeSurface { navigation: canvas; enabled: !canvas.inOverview && panel.deckStore.pages.count > 0 }
+                    // Empty display state when a newly activated secondary screen has 0 pages yet.
+                    Column {
+                        anchors.centerIn: parent
+                        spacing: 6
+                        visible: panel.deckStore.pages.count === 0 && !canvas.inOverview
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Écran " + panel.deckOutputName + " · Mode Deck actif"
+                            color: panel.deckStore.theme.text
+                            font.pixelSize: 22
+                            font.bold: true
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: "Aucune page configurée dans ce profil — ajoute des pages dans Studio."
+                            color: panel.deckStore.theme.muted
+                            font.pixelSize: 14
+                            textFormat: Text.PlainText
+                        }
+                    }
                     // Frames underneath the existing live widgets (no duplicate players).
                     Repeater {
                         model: panel.deckStore.pages

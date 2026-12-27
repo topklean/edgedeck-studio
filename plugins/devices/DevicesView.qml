@@ -17,13 +17,12 @@ Item {
     property string activeDeckOutput: configuredOutput
     property string requestedOutput: activeDeckOutput
     property var applyDeckOutputReal: null
-    property var displayDecks: ({})
-    property var profiles: []
-    property string activeProfileId: ""
+    property var activeDisplays: ({})
+    property string activeProfileName: ""
+    property string editingDisplayOutput: ""
     property var setDisplayDeckEnabledReal: null
-    property var setDisplayDeckProfileReal: null
-    property var setProfileCanvasGridReal: null
-    property var editProfileInStudioReal: null
+    property var setDisplayGridReal: null
+    property var editDisplayInStudioReal: null
     property string deckApplyFeedback: ""
     readonly property var colors: studioContext.colors
     readonly property var studioThemeScope: page
@@ -124,29 +123,17 @@ Item {
     readonly property bool selectedIsNonTouch: !!selectedScreenRow && Devices.isNonTouchRow(selectedScreenRow)
     readonly property bool activeDeckIsNonTouch: !!activeDeckRow && Devices.isNonTouchRow(activeDeckRow)
     readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow)
-    readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, displayDecks, activeDeckOutput)
-    readonly property string selectedDisplayProfileId: Devices.displayProfileId(requestedOutput, displayDecks, activeProfileId)
-    readonly property var selectedDisplayProfile: (Array.isArray(profiles) ? profiles : []).find(p => p && p.id === selectedDisplayProfileId) || null
-    readonly property var profileOptions: Devices.profileChoices(profiles)
-    readonly property int selectedProfileCols: selectedDisplayProfile && Number.isInteger(selectedDisplayProfile.canvasCols) ? selectedDisplayProfile.canvasCols : 64
-    readonly property int selectedProfileRows: selectedDisplayProfile && Number.isInteger(selectedDisplayProfile.canvasRows) ? selectedDisplayProfile.canvasRows : 18
-    readonly property bool selectedGridDiffers: !!selectedDisplayProfile && (selectedProfileCols !== selectedRecommendedGrid.cols || selectedProfileRows !== selectedRecommendedGrid.rows)
+    readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, activeDisplays, activeDeckOutput)
+    readonly property var selectedDisplayCfg: Devices.displayConfig(requestedOutput, activeDisplays, selectedRecommendedGrid)
+    readonly property int selectedConfiguredCols: selectedDisplayCfg.canvasCols
+    readonly property int selectedConfiguredRows: selectedDisplayCfg.canvasRows
+    readonly property bool selectedGridDiffers: selectedDisplayCfg.configured && (selectedConfiguredCols !== selectedRecommendedGrid.cols || selectedConfiguredRows !== selectedRecommendedGrid.rows)
     readonly property var contextualInfo: selectedIsEdge ? information : Devices.screenInformationRows(selectedScreenRow, selectedRecommendedGrid)
-    readonly property int activeDeckCount: inventory.rows.filter(r => r.deck.status === "resolved" && Devices.isDisplayDeckEnabled(r.name, displayDecks, activeDeckOutput)).length
+    readonly property int activeDeckCount: inventory.rows.filter(r => r.deck.status === "resolved" && Devices.isDisplayDeckEnabled(r.name, activeDisplays, activeDeckOutput)).length
     readonly property bool canApplyDeckTarget: enabled && !!applyDeckOutputReal && !!candidate && candidate.status === "resolved" && requestedOutput !== activeDeckOutput
     enabled: studioContext.active && studioContext.windowVisible
     onActiveDeckOutputChanged: {
         if (activeDeckOutput && !selectedScreenRow) requestedOutput = activeDeckOutput
-    }
-    function displayLabelFor(row) {
-        if (!row) return requestedOutput || "Écran"
-        const model = row.details && row.details.model ? row.details.model : ""
-        return model ? (row.name + " · " + model) : ("Écran " + row.name)
-    }
-    function profileNameForDisplay(name) {
-        const pid = Devices.displayProfileId(name, displayDecks, name === activeDeckOutput ? activeProfileId : "")
-        const found = (Array.isArray(profiles) ? profiles : []).find(p => p && p.id === pid)
-        return found ? found.name : ""
     }
     function toggleDisplayDeckMode(name, nextEnabled) {
         if (!enabled) return false
@@ -158,13 +145,12 @@ Item {
             return false
         }
         const grid = Devices.gridForRow(row)
-        const label = displayLabelFor(row)
         if (setDisplayDeckEnabledReal) {
-            const ok = !!setDisplayDeckEnabledReal(targetName, !!nextEnabled, label, grid.cols, grid.rows)
+            const ok = !!setDisplayDeckEnabledReal(targetName, !!nextEnabled, grid.cols, grid.rows)
             if (ok) {
                 deckApplyFeedback = nextEnabled
-                    ? "Mode Deck activé sur " + targetName + " (grille adaptée " + grid.cols + " × " + grid.rows + ")."
-                    : "Mode Deck désactivé sur " + targetName + "."
+                    ? "Mode Deck activé sur " + targetName + " dans ce profil (grille " + grid.cols + " × " + grid.rows + ")."
+                    : "Mode Deck désactivé sur " + targetName + " dans ce profil."
             } else {
                 deckApplyFeedback = "Impossible de modifier le mode Deck pour " + targetName + "."
             }
@@ -173,18 +159,17 @@ Item {
         if (nextEnabled && applyDeckOutputReal) return applyDeckTarget(targetName)
         return false
     }
-    function assignDisplayProfile(name, profileId) {
-        if (!enabled || !setDisplayDeckProfileReal || !name || !profileId) return false
-        const ok = !!setDisplayDeckProfileReal(name, profileId)
-        if (ok) deckApplyFeedback = "Profil de Deck mis à jour pour " + name + "."
+    function fitDisplayGridToSelected() {
+        if (!enabled || !setDisplayGridReal || !requestedOutput) return false
+        const g = selectedRecommendedGrid
+        const ok = !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
+        if (ok) deckApplyFeedback = "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques)."
         return ok
     }
-    function fitProfileGridToSelected() {
-        if (!enabled || !setProfileCanvasGridReal || !selectedDisplayProfileId) return false
+    function openSelectedDisplayInStudio() {
+        if (!enabled || !editDisplayInStudioReal || !requestedOutput) return false
         const g = selectedRecommendedGrid
-        const ok = !!setProfileCanvasGridReal(selectedDisplayProfileId, g.cols, g.rows)
-        if (ok) deckApplyFeedback = "Espace du profil ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques)."
-        return ok
+        return !!editDisplayInStudioReal(requestedOutput, g.cols, g.rows)
     }
     function applyDeckTarget(name) {
         if (!enabled || !applyDeckOutputReal) return false
@@ -564,9 +549,9 @@ Item {
                                 required property var modelData
                                 readonly property bool isSelected: page.requestedOutput === modelData.name
                                 readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
-                                readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.displayDecks, page.activeDeckOutput)
+                                readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.activeDisplays, page.activeDeckOutput)
                                 readonly property var recGrid: Devices.gridForRow(modelData)
-                                readonly property string linkedProfileName: page.profileNameForDisplay(modelData.name)
+                                readonly property var dispCfg: Devices.displayConfig(modelData.name, page.activeDisplays, recGrid)
                                 Layout.fillWidth: true
                                 // Preserve the 44 px action plus the two 10 px row margins.
                                 Layout.minimumHeight: 64
@@ -633,8 +618,10 @@ Item {
                                         color: page.colors.muted
                                         font.pixelSize: 11
                                         text: (Devices.shortDimensions(screenCard.modelData.deck.target) || Devices.status(screenCard.modelData.deck))
-                                              + " · grille " + screenCard.recGrid.cols + "×" + screenCard.recGrid.rows
-                                              + (screenCard.linkedProfileName ? "\nProfil : " + screenCard.linkedProfileName : "")
+                                              + " · grille " + screenCard.dispCfg.canvasCols + "×" + screenCard.dispCfg.canvasRows
+                                              + (screenCard.dispCfg.configured
+                                                 ? "\n" + screenCard.dispCfg.pageCount + " page(s) · " + screenCard.dispCfg.widgetCount + " widget(s)"
+                                                 : (screenCard.modelData.name === page.activeDeckOutput ? "" : "\nVide (0 page · 0 widget)"))
                                         wrapMode: Text.Wrap
                                         textFormat: Text.PlainText
                                     }
@@ -793,6 +780,11 @@ Item {
                             tone: page.selectedIsNonTouch ? "muted" : "accent"
                         }
                         StatusBadge {
+                            visible: page.activeProfileName.length > 0
+                            label: "Profil : " + page.activeProfileName
+                            tone: "muted"
+                        }
+                        StatusBadge {
                             label: page.selectedRecommendedGrid.cols + "×" + page.selectedRecommendedGrid.rows
                             tone: "muted"
                         }
@@ -859,17 +851,18 @@ Item {
                     width: Math.max(0, viewport.width - 30)
                     spacing: 12
 
-                    // SECTION 1: Contextual Deck Mode (parallel multi-Deck) & per-display profile + adaptive grid
+                    // SECTION 1: Contextual Deck Mode (parallel multi-Deck inside active profile) & adaptive grid
                     SectionCard {
                         objectName: "sectionDeckMode"
-                        title: "Mode Deck, Profil & Espace d’affichage"
-                        subtitle: "Activer indépendamment cet écran en mode Deck (plusieurs Decks possibles en parallèle)"
+                        title: "Mode Deck & Espace d’affichage"
+                        subtitle: (page.activeProfileName ? "Profil « " + page.activeProfileName + " » · " : "")
+                                  + "activation indépendante de cet écran (plusieurs Decks possibles en parallèle)"
                         badgeText: page.selectedDisplayDeckEnabled ? "Deck actif" : "Inactif"
                         badgeTone: page.selectedDisplayDeckEnabled ? "accent" : "muted"
                         expanded: page.deckSectionOpen
                         onToggleRequested: page.deckSectionOpen = !page.deckSectionOpen
 
-                        // Independent Mode Deck switch for the selected screen
+                        // Independent Mode Deck switch for the selected screen inside the active profile
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: deckSwitchCol.implicitHeight + 20
@@ -907,8 +900,8 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: page.selectedIsNonTouch
-                                        ? "Écran non tactile : pilotable à la souris (clic, molette, glisser). À la première activation, un profil de Deck dédié ajusté à sa résolution est créé automatiquement."
-                                        : "Cet écran fonctionne indépendamment des autres écrans en mode Deck. Un profil dédié lui est créé automatiquement s’il n’en a pas encore."
+                                        ? "Écran non tactile (pilotable à la souris). Sa configuration est enregistrée dans le profil actif et démarre par défaut sans page ni widget."
+                                        : "La configuration de chaque écran appartient au profil actif. Plusieurs écrans peuvent fonctionner en mode Deck en parallèle."
                                     color: page.colors.muted
                                     font.pixelSize: 12
                                     wrapMode: Text.Wrap
@@ -929,70 +922,10 @@ Item {
                             }
                         }
 
-                        // Per-display Deck profile & adaptive canvas space
+                        // Display layout & adaptive canvas space (scoped to active profile)
                         ColumnLayout {
                             Layout.fillWidth: true
                             spacing: 8
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Profil de Deck associé à cet affichage"
-                                    color: page.colors.text
-                                    font.pixelSize: 14
-                                    font.bold: true
-                                }
-                                StatusBadge {
-                                    visible: !!page.selectedDisplayProfile
-                                    label: page.selectedProfileCols + " × " + page.selectedProfileRows
-                                    tone: page.selectedGridDiffers ? "muted" : "accent"
-                                }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                visible: page.profileOptions.length > 0
-                                spacing: 8
-
-                                Studio.StudioComboBox {
-                                    objectName: "displayProfileCombo"
-                                    Layout.fillWidth: true
-                                    Layout.minimumHeight: 44
-                                    font.pixelSize: 13
-                                    popupZoom: page.studioZoom
-                                    Accessible.name: "Profil de Deck pour cet affichage"
-                                    model: page.profileOptions
-                                    textRole: "label"
-                                    valueRole: "value"
-                                    enabled: page.enabled && !!page.setDisplayDeckProfileReal && !!page.selectedScreenRow
-                                    currentIndex: Math.max(0, page.profileOptions.findIndex(o => o.value === page.selectedDisplayProfileId))
-                                    onActivated: idx => {
-                                        if (idx >= 0 && idx < page.profileOptions.length)
-                                            page.assignDisplayProfile(page.requestedOutput, page.profileOptions[idx].value)
-                                    }
-                                }
-
-                                Studio.StudioButton {
-                                    objectName: "editDisplayProfileButton"
-                                    Layout.preferredWidth: 166
-                                    Layout.minimumHeight: 44
-                                    font.pixelSize: 13
-                                    text: "Éditer dans Studio"
-                                    highlighted: !!page.selectedDisplayProfileId && page.selectedDisplayProfileId !== page.activeProfileId
-                                    enabled: page.enabled && !!page.editProfileInStudioReal && !!page.selectedDisplayProfileId
-                                    onClicked: if (page.editProfileInStudioReal) page.editProfileInStudioReal(page.selectedDisplayProfileId)
-                                }
-                            }
-
-                            Text {
-                                Layout.fillWidth: true
-                                visible: !page.profileOptions.length
-                                text: "Les profils par affichage apparaissent dès que le gestionnaire de profils est actif."
-                                color: page.colors.muted
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
-                            }
 
                             RowLayout {
                                 Layout.fillWidth: true
@@ -1002,36 +935,59 @@ Item {
                                     spacing: 2
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Espace Deck recommandé pour cet écran : "
-                                              + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows
-                                              + " (" + (page.selectedRecommendedGrid.cols * 20) + " × " + (page.selectedRecommendedGrid.rows * 20) + " px logiques)"
+                                        text: "Pages et espace Deck pour " + (page.requestedOutput || "cet écran")
                                         color: page.colors.text
+                                        font.pixelSize: 14
+                                        font.bold: true
+                                    }
+                                    Text {
+                                        objectName: "selectedDisplayContentSummary"
+                                        Layout.fillWidth: true
+                                        text: (page.selectedDisplayCfg.configured
+                                               ? page.selectedDisplayCfg.pageCount + " page(s) · " + page.selectedDisplayCfg.widgetCount + " widget(s)"
+                                               : (page.requestedOutput === page.activeDeckOutput ? "Utilise la configuration principale du profil" : "Aucune page ni widget par défaut"))
+                                              + " · grille adaptée " + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows
+                                              + " (" + (page.selectedRecommendedGrid.cols * 20) + " × " + (page.selectedRecommendedGrid.rows * 20) + " px logiques)"
+                                        color: page.colors.muted
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
                                         textFormat: Text.PlainText
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        visible: !!page.selectedDisplayProfile
-                                        text: page.selectedGridDiffers
-                                            ? "Grille actuelle du profil : " + page.selectedProfileCols + " × " + page.selectedProfileRows + " (différente de la résolution de cet écran)."
-                                            : "Grille du profil alignée sur la résolution de cet affichage."
-                                        color: page.selectedGridDiffers ? page.colors.accentText : page.colors.muted
+                                        visible: page.selectedGridDiffers
+                                        text: "Grille enregistrée : " + page.selectedConfiguredCols + " × " + page.selectedConfiguredRows + " (différente de la résolution détectée)."
+                                        color: page.colors.accentText
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
                                         textFormat: Text.PlainText
                                     }
                                 }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Studio.StudioButton {
+                                    objectName: "editDisplayLayoutButton"
+                                    Layout.fillWidth: true
+                                    Layout.minimumHeight: 44
+                                    font.pixelSize: 13
+                                    text: page.editingDisplayOutput === page.requestedOutput ? "Écran ouvert dans Pages et widgets" : "Configurer pages et widgets de cet écran"
+                                    highlighted: page.selectedDisplayDeckEnabled
+                                    enabled: page.enabled && !!page.editDisplayInStudioReal && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
+                                    onClicked: page.openSelectedDisplayInStudio()
+                                }
                                 Studio.StudioButton {
                                     objectName: "fitGridToScreenButton"
-                                    visible: !!page.setProfileCanvasGridReal && !!page.selectedDisplayProfileId
-                                    Layout.preferredWidth: 184
+                                    visible: !!page.setDisplayGridReal && !!page.selectedScreenRow
+                                    Layout.preferredWidth: 168
                                     Layout.minimumHeight: 44
                                     font.pixelSize: 12
                                     text: "Ajuster la grille"
                                     highlighted: page.selectedGridDiffers
                                     enabled: page.enabled && page.selectedGridDiffers
-                                    onClicked: page.fitProfileGridToSelected()
+                                    onClicked: page.fitDisplayGridToSelected()
                                 }
                             }
                         }

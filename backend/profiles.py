@@ -67,22 +67,113 @@ def _valid_output_name(raw: str) -> bool:
     return isinstance(raw, str) and bool(OUTPUT_NAME_RE.fullmatch(raw.strip()))
 
 
-def _normalize_display_decks(raw, valid_ids: set[str]) -> dict:
-    if not isinstance(raw, dict):
+def _display_layout_path(pdir: Path, output: str, primary: bool) -> Path:
+    if primary:
+        return pdir / "dashboard.json"
+    return pdir / "displays" / f"{output}.json"
+
+
+def _empty_display_dashboard(cols: int, rows: int) -> dict:
+    grid_cols = _clamp_grid(cols, DEFAULT_COLS)
+    grid_rows = _clamp_grid(rows, DEFAULT_ROWS)
+    doc = {
+        "schemaVersion": 1,
+        "themeIndex": 0,
+        "globalSettings": {},
+        "currentPage": "",
+        "pages": [],
+        "widgets": [],
+    }
+    if grid_cols != DEFAULT_COLS or grid_rows != DEFAULT_ROWS:
+        doc["canvasCols"] = grid_cols
+        doc["canvasRows"] = grid_rows
+    return doc
+
+
+def _read_profile_displays(pdir: Path) -> dict:
+    path = pdir / "displays.json"
+    if not path.is_file():
+        return {}
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    entries = raw.get("displays") if isinstance(raw, dict) else None
+    if not isinstance(entries, dict):
         return {}
     out = {}
-    for key, entry in raw.items():
+    for key, val in entries.items():
         if not isinstance(key, str):
             continue
         name = key.strip()
-        if not _valid_output_name(name) or not isinstance(entry, dict):
+        if not _valid_output_name(name) or not isinstance(val, dict):
             continue
-        pid = str(entry.get("profileId") or "").strip()
-        if pid not in valid_ids:
-            pid = ""
-        enabled = bool(entry.get("enabled", False))
-        out[name] = {"enabled": enabled, "profileId": pid}
+        out[name] = {
+            "enabled": bool(val.get("enabled", False)),
+            "primary": bool(val.get("primary", False)),
+            "canvasCols": _clamp_grid(val.get("canvasCols"), DEFAULT_COLS),
+            "canvasRows": _clamp_grid(val.get("canvasRows"), DEFAULT_ROWS),
+        }
     return out
+
+
+def _write_profile_displays(pdir: Path, displays: dict) -> None:
+    _write_json_atomic(pdir / "displays.json", {"schemaVersion": 1, "displays": displays})
+
+
+def _summarize_profile_displays(pdir: Path) -> dict:
+    raw = _read_profile_displays(pdir)
+    out = {}
+    for name, entry in raw.items():
+        primary = bool(entry.get("primary", False))
+        layout_path = _display_layout_path(pdir, name, primary)
+        cols = _clamp_grid(entry.get("canvasCols"), DEFAULT_COLS)
+        rows = _clamp_grid(entry.get("canvasRows"), DEFAULT_ROWS)
+        page_count = 0
+        widget_count = 0
+        if layout_path.is_file():
+            try:
+                dash = json.loads(layout_path.read_text(encoding="utf-8"))
+                if isinstance(dash, dict):
+                    if isinstance(dash.get("pages"), list):
+                        page_count = len(dash["pages"])
+                    if isinstance(dash.get("widgets"), list):
+                        widget_count = len(dash["widgets"])
+                    if isinstance(dash.get("canvasCols"), int):
+                        cols = _clamp_grid(dash["canvasCols"], cols)
+                    if isinstance(dash.get("canvasRows"), int):
+                        rows = _clamp_grid(dash["canvasRows"], rows)
+            except (OSError, ValueError):
+                pass
+        out[name] = {
+            "enabled": bool(entry.get("enabled", False)),
+            "primary": primary,
+            "dashboardPath": str(layout_path.resolve()),
+            "hasFile": layout_path.is_file(),
+            "canvasCols": cols,
+            "canvasRows": rows,
+            "pageCount": page_count,
+            "widgetCount": widget_count,
+        }
+    return out
+
+
+def _copy_displays_dir(src_dir: Path, dest_dir: Path) -> int:
+    copied = 0
+    if (src_dir / "displays.json").is_file():
+        if _copy_file_atomic(src_dir / "displays.json", dest_dir / "displays.json"):
+            copied += 1
+    src_sub = src_dir / "displays"
+    if src_sub.is_dir():
+        dest_sub = dest_dir / "displays"
+        dest_sub.mkdir(parents=True, exist_ok=True)
+        for item in sorted(src_sub.iterdir(), key=lambda p: p.name.lower()):
+            if item.is_symlink() or not item.is_file() or item.suffix.lower() != ".json":
+                continue
+            if _valid_output_name(item.stem):
+                if _copy_file_atomic(item, dest_sub / item.name):
+                    copied += 1
+    return copied
 
 DEFAULT_DASHBOARD = {
     "schemaVersion": 1,
@@ -304,18 +395,16 @@ def ensure_initialized(studio_root: Path, legacy_acct: Path) -> tuple[dict, bool
         active = existing.get("activeProfileId", "")
         if active not in ordered:
             active = ordered[0]
-        decks = _normalize_display_decks(existing.get("displayDecks"), set(ordered))
         changed = (
             (active != existing.get("activeProfileId"))
             or (ordered != existing.get("profiles"))
-            or (decks != (existing.get("displayDecks") if isinstance(existing.get("displayDecks"), dict) else {}))
+            or ("displayDecks" in existing)
         )
         normalized = {
             "schemaVersion": 1,
             "activeProfileId": active,
             "migratedFromLegacy": bool(existing.get("migratedFromLegacy", False)),
             "profiles": ordered,
-            "displayDecks": decks,
         }
         if changed:
             _write_index(studio_root, normalized)
@@ -352,7 +441,6 @@ def ensure_initialized(studio_root: Path, legacy_acct: Path) -> tuple[dict, bool
         "activeProfileId": pid,
         "migratedFromLegacy": had_legacy,
         "profiles": [pid],
-        "displayDecks": {},
     }
     _write_index(studio_root, index)
     return index, had_legacy
@@ -464,7 +552,7 @@ def build_state(studio_root: Path, legacy_acct: Path, index: dict | None = None,
         "activeProfileDir": active_entry["dir"],
         "activeDashboardPath": active_entry["dashboardPath"],
         "activeAccountsDir": active_entry["accountsDir"],
-        "displayDecks": _normalize_display_decks(index.get("displayDecks"), set(index["profiles"])),
+        "activeDisplays": _summarize_profile_displays(profiles_dir / active_entry["id"]),
         "profiles": summaries,
     }
 
@@ -557,6 +645,7 @@ def action_clone(
     if include_layout:
         if (src_dir / "dashboard.json").is_file():
             _copy_file_atomic(src_dir / "dashboard.json", dest_dir / "dashboard.json")
+        _copy_displays_dir(src_dir, dest_dir)
         for fname in OPTIONAL_STUDIO_FILES:
             _copy_file_atomic(src_dir / fname, dest_dir / fname)
     if include_twitch:
@@ -648,11 +737,6 @@ def action_delete(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
     index["profiles"] = [p for p in index["profiles"] if p != profile_id]
     if was_active:
         index["activeProfileId"] = index["profiles"][0]
-    decks = _normalize_display_decks(index.get("displayDecks"), set(index["profiles"]))
-    for out_name, entry in list(decks.items()):
-        if not entry.get("profileId"):
-            entry["enabled"] = False
-    index["displayDecks"] = decks
     _write_index(studio_root, index)
 
     if target.exists():
@@ -726,8 +810,7 @@ def action_transfer(spec: dict, studio_root: Path, legacy_acct: Path) -> dict:
 def action_set_display_deck(
     output: str,
     enabled: bool,
-    profile_id: str,
-    display_label: str,
+    primary: bool,
     cols: int,
     rows: int,
     studio_root: Path,
@@ -740,113 +823,121 @@ def action_set_display_deck(
         state.update({"ok": False, "action": "set-display-deck", "message": f"Nom de sortie invalide : {output}"})
         return state
 
-    profiles_dir = studio_root / "profiles"
-    valid_ids = set(index["profiles"])
-    decks = _normalize_display_decks(index.get("displayDecks"), valid_ids)
-    existing = decks.get(out_name, {"enabled": False, "profileId": ""})
-    target_pid = str(profile_id or "").strip()
-    if target_pid not in valid_ids:
-        target_pid = existing.get("profileId", "")
-        if target_pid not in valid_ids:
-            target_pid = ""
+    active_id = index["activeProfileId"]
+    pdir = studio_root / "profiles" / active_id
+    displays = _read_profile_displays(pdir)
+    existing = displays.get(out_name, {})
+    is_primary = bool(primary or existing.get("primary", False))
+    grid_cols = _clamp_grid(cols, existing.get("canvasCols", DEFAULT_COLS))
+    grid_rows = _clamp_grid(rows, existing.get("canvasRows", DEFAULT_ROWS))
 
-    created_profile = False
-    grid_cols = _clamp_grid(cols, DEFAULT_COLS)
-    grid_rows = _clamp_grid(rows, DEFAULT_ROWS)
+    layout_path = _display_layout_path(pdir, out_name, is_primary)
+    if enabled and not is_primary and not layout_path.is_file():
+        # New detected displays start completely empty (0 pages, 0 widgets) by default.
+        _write_json_atomic(layout_path, _empty_display_dashboard(grid_cols, grid_rows))
 
-    if enabled and not target_pid:
-        if len(index["profiles"]) < MAX_PROFILES:
-            label = _clean_name(display_label or f"Écran {out_name}", f"Écran {out_name}")
-            new_pid = _unique_profile_id(profiles_dir, label, valid_ids)
-            pdir = profiles_dir / new_pid
-            _ensure_profile_skeleton(
-                pdir,
-                new_pid,
-                label,
-                f"Profil Deck dédié à l’affichage {out_name}.",
-            )
-            dash = dict(DEFAULT_DASHBOARD)
-            if grid_cols != DEFAULT_COLS or grid_rows != DEFAULT_ROWS:
-                dash["canvasCols"] = grid_cols
-                dash["canvasRows"] = grid_rows
-            _write_json_atomic(pdir / "dashboard.json", dash)
-            index["profiles"].append(new_pid)
-            valid_ids.add(new_pid)
-            target_pid = new_pid
-            created_profile = True
-        else:
-            target_pid = index["activeProfileId"]
-
-    decks[out_name] = {"enabled": bool(enabled), "profileId": target_pid}
-    index["displayDecks"] = decks
-    _write_index(studio_root, index)
+    displays[out_name] = {
+        "enabled": bool(enabled),
+        "primary": is_primary,
+        "canvasCols": grid_cols,
+        "canvasRows": grid_rows,
+    }
+    _write_profile_displays(pdir, displays)
 
     state = build_state(studio_root, legacy_acct, index)
-    if enabled:
-        msg = (
-            f"Mode Deck activé sur {out_name} (profil dédié créé, grille {grid_cols}×{grid_rows})."
-            if created_profile
-            else f"Mode Deck activé sur {out_name}."
-        )
-    else:
-        msg = f"Mode Deck désactivé sur {out_name}."
+    msg = (
+        f"Mode Deck activé sur {out_name} dans le profil « {state['activeProfileName']} »."
+        if enabled
+        else f"Mode Deck désactivé sur {out_name} dans le profil « {state['activeProfileName']} »."
+    )
     state.update({
         "ok": True,
         "action": "set-display-deck",
         "output": out_name,
         "enabled": bool(enabled),
-        "profileId": target_pid,
-        "createdProfile": created_profile,
+        "primary": is_primary,
+        "dashboardPath": str(layout_path.resolve()),
         "message": msg,
     })
     return state
 
 
-def action_set_display_profile(output: str, profile_id: str, studio_root: Path, legacy_acct: Path) -> dict:
+def action_ensure_display_layout(
+    output: str,
+    primary: bool,
+    cols: int,
+    rows: int,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
     index, _ = ensure_initialized(studio_root, legacy_acct)
     out_name = str(output or "").strip()
-    pid = str(profile_id or "").strip()
     if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-display-profile", "message": f"Nom de sortie invalide : {output}"})
-        return state
-    if not valid_profile_id(pid) or pid not in index["profiles"]:
-        state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-display-profile", "message": f"Profil introuvable : {profile_id}"})
+        state.update({"ok": False, "action": "ensure-display-layout", "message": f"Nom de sortie invalide : {output}"})
         return state
 
-    decks = _normalize_display_decks(index.get("displayDecks"), set(index["profiles"]))
-    existing = decks.get(out_name, {"enabled": False, "profileId": ""})
-    decks[out_name] = {"enabled": bool(existing.get("enabled", False)), "profileId": pid}
-    index["displayDecks"] = decks
-    _write_index(studio_root, index)
+    active_id = index["activeProfileId"]
+    pdir = studio_root / "profiles" / active_id
+    displays = _read_profile_displays(pdir)
+    existing = displays.get(out_name, {})
+    is_primary = bool(primary or existing.get("primary", False))
+    grid_cols = _clamp_grid(cols, existing.get("canvasCols", DEFAULT_COLS))
+    grid_rows = _clamp_grid(rows, existing.get("canvasRows", DEFAULT_ROWS))
+    layout_path = _display_layout_path(pdir, out_name, is_primary)
+
+    if not is_primary and not layout_path.is_file():
+        _write_json_atomic(layout_path, _empty_display_dashboard(grid_cols, grid_rows))
+
+    if out_name not in displays:
+        displays[out_name] = {
+            "enabled": bool(is_primary),
+            "primary": is_primary,
+            "canvasCols": grid_cols,
+            "canvasRows": grid_rows,
+        }
+        _write_profile_displays(pdir, displays)
 
     state = build_state(studio_root, legacy_acct, index)
     state.update({
         "ok": True,
-        "action": "set-display-profile",
+        "action": "ensure-display-layout",
         "output": out_name,
-        "profileId": pid,
-        "message": f"Profil associé à {out_name} mis à jour.",
+        "primary": is_primary,
+        "dashboardPath": str(layout_path.resolve()),
+        "message": f"Édition de l’affichage {out_name} prête.",
     })
     return state
 
 
-def action_set_profile_grid(profile_id: str, cols: int, rows: int, studio_root: Path, legacy_acct: Path) -> dict:
+def action_set_display_grid(
+    output: str,
+    primary: bool,
+    cols: int,
+    rows: int,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
     index, _ = ensure_initialized(studio_root, legacy_acct)
-    pid = str(profile_id or "").strip()
-    if not valid_profile_id(pid) or pid not in index["profiles"]:
+    out_name = str(output or "").strip()
+    if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-profile-grid", "message": f"Profil introuvable : {profile_id}"})
+        state.update({"ok": False, "action": "set-display-grid", "message": f"Nom de sortie invalide : {output}"})
         return state
 
+    active_id = index["activeProfileId"]
+    pdir = studio_root / "profiles" / active_id
+    displays = _read_profile_displays(pdir)
+    existing = displays.get(out_name, {})
+    is_primary = bool(primary or existing.get("primary", False))
     grid_cols = _clamp_grid(cols, DEFAULT_COLS)
     grid_rows = _clamp_grid(rows, DEFAULT_ROWS)
-    dash_path = studio_root / "profiles" / pid / "dashboard.json"
-    dash = dict(DEFAULT_DASHBOARD)
-    if dash_path.is_file():
+    layout_path = _display_layout_path(pdir, out_name, is_primary)
+
+    dash = dict(DEFAULT_DASHBOARD) if is_primary else _empty_display_dashboard(grid_cols, grid_rows)
+    if layout_path.is_file():
         try:
-            loaded = json.loads(dash_path.read_text(encoding="utf-8"))
+            loaded = json.loads(layout_path.read_text(encoding="utf-8"))
             if isinstance(loaded, dict):
                 dash = loaded
         except (OSError, ValueError):
@@ -869,17 +960,26 @@ def action_set_profile_grid(profile_id: str, cols: int, rows: int, studio_root: 
             gy = max(0, min(grid_rows - gh, w.get("gy", 0)))
             w["gx"], w["gy"], w["gw"], w["gh"] = gx, gy, gw, gh
 
-    _write_json_atomic(dash_path, dash)
+    _write_json_atomic(layout_path, dash)
+    displays[out_name] = {
+        "enabled": bool(existing.get("enabled", is_primary)),
+        "primary": is_primary,
+        "canvasCols": grid_cols,
+        "canvasRows": grid_rows,
+    }
+    _write_profile_displays(pdir, displays)
+
     state = build_state(studio_root, legacy_acct, index)
     state.update({
         "ok": True,
-        "action": "set-profile-grid",
-        "profileId": pid,
+        "action": "set-display-grid",
+        "output": out_name,
+        "primary": is_primary,
+        "dashboardPath": str(layout_path.resolve()),
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
-        "affectedActive": pid == index["activeProfileId"],
         "layoutChanged": True,
-        "message": f"Grille du profil ajustée à {grid_cols} × {grid_rows}.",
+        "message": f"Grille de {out_name} ajustée à {grid_cols} × {grid_rows}.",
     })
     return state
 
@@ -933,19 +1033,21 @@ def main(argv: list[str] | None = None) -> int:
     p_dd = sub.add_parser("set-display-deck")
     p_dd.add_argument("--output", required=True)
     p_dd.add_argument("--enabled", required=True)
-    p_dd.add_argument("--profile", default="")
-    p_dd.add_argument("--label", default="")
+    p_dd.add_argument("--primary", default="0")
     p_dd.add_argument("--cols", type=int, default=DEFAULT_COLS)
     p_dd.add_argument("--rows", type=int, default=DEFAULT_ROWS)
 
-    p_dp = sub.add_parser("set-display-profile")
-    p_dp.add_argument("--output", required=True)
-    p_dp.add_argument("--profile", required=True)
+    p_ed = sub.add_parser("ensure-display-layout")
+    p_ed.add_argument("--output", required=True)
+    p_ed.add_argument("--primary", default="0")
+    p_ed.add_argument("--cols", type=int, default=DEFAULT_COLS)
+    p_ed.add_argument("--rows", type=int, default=DEFAULT_ROWS)
 
-    p_pg = sub.add_parser("set-profile-grid")
-    p_pg.add_argument("--id", required=True)
-    p_pg.add_argument("--cols", type=int, required=True)
-    p_pg.add_argument("--rows", type=int, required=True)
+    p_dg = sub.add_parser("set-display-grid")
+    p_dg.add_argument("--output", required=True)
+    p_dg.add_argument("--primary", default="0")
+    p_dg.add_argument("--cols", type=int, required=True)
+    p_dg.add_argument("--rows", type=int, required=True)
 
     args = parser.parse_args(argv)
     root = studio_root_dir(args.root or None)
@@ -994,17 +1096,30 @@ def main(argv: list[str] | None = None) -> int:
         result = action_set_display_deck(
             args.output,
             _bool_arg(args.enabled),
-            args.profile,
-            args.label,
+            _bool_arg(args.primary),
             args.cols,
             args.rows,
             root,
             legacy,
         )
-    elif args.command == "set-display-profile":
-        result = action_set_display_profile(args.output, args.profile, root, legacy)
-    elif args.command == "set-profile-grid":
-        result = action_set_profile_grid(args.id, args.cols, args.rows, root, legacy)
+    elif args.command == "ensure-display-layout":
+        result = action_ensure_display_layout(
+            args.output,
+            _bool_arg(args.primary),
+            args.cols,
+            args.rows,
+            root,
+            legacy,
+        )
+    elif args.command == "set-display-grid":
+        result = action_set_display_grid(
+            args.output,
+            _bool_arg(args.primary),
+            args.cols,
+            args.rows,
+            root,
+            legacy,
+        )
     else:
         result = {"ok": False, "message": "Commande inconnue"}
 

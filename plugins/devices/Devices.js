@@ -286,29 +286,40 @@ function gridForRow(row) {
     return gridForResolution(caps ? caps.width : null, caps ? caps.height : null)
 }
 
-function isDisplayDeckEnabled(name, displayDecks, fallbackActiveOutput) {
+function isDisplayDeckEnabled(name, activeDisplays, fallbackActiveOutput) {
     if (!name || typeof name !== "string") return false
-    if (displayDecks && typeof displayDecks === "object" && Object.prototype.hasOwnProperty.call(displayDecks, name))
-        return !!(displayDecks[name] && displayDecks[name].enabled === true)
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name))
+        return !!(activeDisplays[name] && activeDisplays[name].enabled === true)
     return name === fallbackActiveOutput
 }
 
-function displayProfileId(name, displayDecks, fallbackProfileId) {
-    if (!name || typeof name !== "string") return fallbackProfileId || ""
-    if (displayDecks && typeof displayDecks === "object" && Object.prototype.hasOwnProperty.call(displayDecks, name)) {
-        const entry = displayDecks[name]
-        if (entry && typeof entry.profileId === "string" && entry.profileId)
-            return entry.profileId
+function displayConfig(name, activeDisplays, fallbackGrid) {
+    const defGrid = fallbackGrid || {cols: 64, rows: 18}
+    if (activeDisplays && typeof activeDisplays === "object" && name && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object") {
+            return {
+                configured: true,
+                enabled: entry.enabled === true,
+                primary: entry.primary === true,
+                hasFile: entry.hasFile === true,
+                canvasCols: Number.isInteger(entry.canvasCols) ? entry.canvasCols : defGrid.cols,
+                canvasRows: Number.isInteger(entry.canvasRows) ? entry.canvasRows : defGrid.rows,
+                pageCount: Number.isInteger(entry.pageCount) ? entry.pageCount : 0,
+                widgetCount: Number.isInteger(entry.widgetCount) ? entry.widgetCount : 0
+            }
+        }
     }
-    return fallbackProfileId || ""
-}
-
-function profileChoices(profiles) {
-    return (Array.isArray(profiles) ? profiles : []).map(p => ({
-        value: p.id,
-        label: p.name + " · " + (p.canvasCols || 64) + "×" + (p.canvasRows || 18)
-               + (Number.isInteger(p.pageCount) ? " · " + p.pageCount + " p." : "")
-    }))
+    return {
+        configured: false,
+        enabled: false,
+        primary: false,
+        hasFile: false,
+        canvasCols: defGrid.cols,
+        canvasRows: defGrid.rows,
+        pageCount: 0,
+        widgetCount: 0
+    }
 }
 
 function screenInformationRows(row, recommendedGrid) {

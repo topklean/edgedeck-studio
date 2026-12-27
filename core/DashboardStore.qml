@@ -9,6 +9,7 @@ Item {
     id: store
     visible: false
     property string configPath
+    property bool allowEmptyPages: false
     property alias pages: pageModel
     property alias widgets: widgetModel
     readonly property var catalog: L.catalog
@@ -302,7 +303,7 @@ Item {
     function _applyHistorySnapshot(text, label) {
         if (!ready || typeof text !== "string" || !text) return false
         let state
-        try { state = L.readDashboard(text) }
+        try { state = L.readDashboard(text, {allowEmptyPages: allowEmptyPages}) }
         catch (error) { return false }
         _applyingHistory = true
         const prevSelection = selectedWidgets.slice()
@@ -347,9 +348,9 @@ Item {
     }
     function load() {
         ready = false
-        let d = L.defaultConfig(), bad = false
+        let d = allowEmptyPages ? L.emptyDisplayConfig(canvasCols, canvasRows) : L.defaultConfig(), bad = false
         try {
-            const state = L.readDashboard(disk.text())
+            const state = L.readDashboard(disk.text(), {allowEmptyPages: allowEmptyPages})
             preservedJson = state.preserved
             d = state.model
         } catch (error) {
@@ -542,19 +543,20 @@ Item {
     function deletePage(id) {
         const pid = id === undefined ? currentPage : id
         if (!ready) return
-        if (pages.count <= 1) { status = "Conserver au moins une page"; return }
+        if (!allowEmptyPages && pages.count <= 1) { status = "Conserver au moins une page"; return }
         const i = pageIndex(pid)
         if (i < 0) return
         for (let j = widgets.count - 1; j >= 0; --j)
             if (widgets.get(j).pid === pid) widgets.remove(j)
         pages.remove(i)
-        if (pid === currentPage) currentPage = pages.get(Math.min(i, pages.count - 1)).pid
+        if (pid === currentPage) currentPage = pages.count > 0 ? pages.get(Math.min(i, pages.count - 1)).pid : ""
         if (!widget(selectedWidget)) selectedWidget = ""
         revision++
         save()
     }
     function addWidget(kind) {
         let s=spec(kind);if(!s)return
+        if(pages.count===0 || pageIndex(currentPage)<0){status="Ajoute d’abord une page sur cet écran.";return}
         if(widgets.count>=128){status="Limite : 128 widgets";return}
         if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
         let r=L.findFree(kind,items(currentPage),gridBounds);if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}

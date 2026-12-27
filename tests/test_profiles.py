@@ -324,48 +324,76 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertFalse(res_last["ok"])
             self.assertTrue(any("dernière page" in w.lower() for w in res_last["warnings"]))
 
-    def test_parallel_display_decks_option_b_and_adaptive_grid(self):
+    def test_profile_scoped_multi_displays_empty_default_and_migration(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "studio"
             legacy = Path(tmp) / "legacy"
-            profiles.ensure_initialized(root, legacy)
+            # Legacy dashboard.json with existing pages/widgets must remain untouched on migration
+            root.mkdir(parents=True, exist_ok=True)
+            (root / "dashboard.json").write_text(json.dumps({
+                "schemaVersion": 1,
+                "themeIndex": 1,
+                "globalSettings": {},
+                "currentPage": "p-main",
+                "pages": [{"pid": "p-main", "name": "Accueil", "icon": "home"}],
+                "widgets": [{"wid": "w1", "pid": "p-main", "kind": "clock", "gx": 0, "gy": 0, "gw": 12, "gh": 6}],
+            }), encoding="utf-8")
 
-            # Activate DP-3 on Principal (64x18)
-            r1 = profiles.action_set_display_deck("DP-3", True, "principal", "DP-3 · Edge", 64, 18, root, legacy)
+            index, migrated = profiles.ensure_initialized(root, legacy)
+            self.assertTrue(migrated)
+            state0 = profiles.build_state(root, legacy, index)
+            self.assertEqual(state0["activeDisplays"], {})
+            self.assertEqual(state0["profiles"][0]["pageCount"], 1)
+            self.assertEqual(state0["profiles"][0]["widgetCount"], 1)
+
+            # Activate DP-3 (primary) -> uses profiles/principal/dashboard.json without breaking anything
+            r1 = profiles.action_set_display_deck("DP-3", True, True, 64, 18, root, legacy)
             self.assertTrue(r1["ok"])
-            self.assertFalse(r1["createdProfile"])
-            self.assertEqual(r1["displayDecks"]["DP-3"], {"enabled": True, "profileId": "principal"})
+            self.assertTrue(r1["activeDisplays"]["DP-3"]["enabled"])
+            self.assertTrue(r1["activeDisplays"]["DP-3"]["primary"])
+            self.assertEqual(r1["activeDisplays"]["DP-3"]["pageCount"], 1)
+            self.assertEqual(r1["activeDisplays"]["DP-3"]["widgetCount"], 1)
 
-            # Activate non-touch HDMI-A-1 (1920x1080 -> 64x36) without profileId -> Option B auto-creates dedicated profile
-            r2 = profiles.action_set_display_deck("HDMI-A-1", True, "", "HDMI-A-1 · LG", 64, 36, root, legacy)
+            # Activate new secondary screen HDMI-A-1 (1920x1080 -> 64x36) inside Principal
+            # -> NO new profile created, and HDMI-A-1 starts EMPTY (0 pages, 0 widgets)!
+            r2 = profiles.action_set_display_deck("HDMI-A-1", True, False, 64, 36, root, legacy)
             self.assertTrue(r2["ok"])
-            self.assertTrue(r2["createdProfile"])
-            hdmi_pid = r2["profileId"]
-            self.assertNotEqual(hdmi_pid, "principal")
-            self.assertTrue(r2["displayDecks"]["DP-3"]["enabled"])
-            self.assertTrue(r2["displayDecks"]["HDMI-A-1"]["enabled"])
-            hdmi_summary = next(p for p in r2["profiles"] if p["id"] == hdmi_pid)
-            self.assertEqual((hdmi_summary["canvasCols"], hdmi_summary["canvasRows"]), (64, 36))
+            self.assertEqual(len(r2["profiles"]), 1)
+            hdmi_cfg = r2["activeDisplays"]["HDMI-A-1"]
+            self.assertTrue(hdmi_cfg["enabled"])
+            self.assertFalse(hdmi_cfg["primary"])
+            self.assertEqual((hdmi_cfg["canvasCols"], hdmi_cfg["canvasRows"]), (64, 36))
+            self.assertEqual((hdmi_cfg["pageCount"], hdmi_cfg["widgetCount"]), (0, 0))
+            hdmi_path = root / "profiles" / "principal" / "displays" / "HDMI-A-1.json"
+            self.assertTrue(hdmi_path.is_file())
+            hdmi_doc = json.loads(hdmi_path.read_text(encoding="utf-8"))
+            self.assertEqual(hdmi_doc["pages"], [])
+            self.assertEqual(hdmi_doc["widgets"], [])
 
-            # Place a widget near the bottom of 64x36 then shrink grid to 64x18 -> clamped safely
-            hdmi_dash_path = root / "profiles" / hdmi_pid / "dashboard.json"
-            hdmi_dash = json.loads(hdmi_dash_path.read_text(encoding="utf-8"))
-            hdmi_dash["widgets"] = [
-                {"wid": "w-low", "pid": "page-1", "kind": "clock", "label": "Bas", "gx": 0, "gy": 28, "gw": 12, "gh": 6}
-            ]
-            hdmi_dash_path.write_text(json.dumps(hdmi_dash), encoding="utf-8")
-            r3 = profiles.action_set_profile_grid(hdmi_pid, 64, 18, root, legacy)
-            self.assertTrue(r3["ok"])
-            reloaded = json.loads(hdmi_dash_path.read_text(encoding="utf-8"))
-            self.assertNotIn("canvasCols", reloaded)
-            self.assertNotIn("canvasRows", reloaded)
+            # Creating & switching to another profile isolates its display config completely
+            r_new = profiles.action_create("Streaming", "", True, root, legacy)
+            self.assertTrue(r_new["ok"])
+            self.assertEqual(r_new["activeDisplays"], {})
+
+            # Cloning Principal preserves both displays.json and displays/HDMI-A-1.json
+            r_clone = profiles.action_clone("principal", "Copie", "", True, False, False, False, True, root, legacy)
+            self.assertTrue(r_clone["ok"])
+            self.assertTrue(r_clone["activeDisplays"]["HDMI-A-1"]["enabled"])
+            self.assertEqual((r_clone["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_clone["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (64, 36))
+            self.assertEqual(r_clone["activeDisplays"]["HDMI-A-1"]["pageCount"], 0)
+
+            # Adjusting grid on HDMI-A-1 updates its layout file inside the active profile and clamps widgets
+            clone_id = r_clone["profileId"]
+            clone_hdmi = root / "profiles" / clone_id / "displays" / "HDMI-A-1.json"
+            clone_hdmi.write_text(json.dumps({
+                "schemaVersion": 1, "canvasCols": 64, "canvasRows": 36, "themeIndex": 0, "globalSettings": {},
+                "currentPage": "p1", "pages": [{"pid": "p1", "name": "P1", "icon": ""}],
+                "widgets": [{"wid": "w-low", "pid": "p1", "kind": "clock", "gx": 0, "gy": 28, "gw": 12, "gh": 6}],
+            }), encoding="utf-8")
+            r_grid = profiles.action_set_display_grid("HDMI-A-1", False, 64, 18, root, legacy)
+            self.assertTrue(r_grid["ok"])
+            reloaded = json.loads(clone_hdmi.read_text(encoding="utf-8"))
             self.assertLessEqual(reloaded["widgets"][0]["gy"] + reloaded["widgets"][0]["gh"], 18)
-
-            # Deleting the auto-created profile disables & clears its displayDecks entry cleanly
-            r4 = profiles.action_delete(hdmi_pid, root, legacy)
-            self.assertTrue(r4["ok"])
-            self.assertEqual(r4["displayDecks"]["HDMI-A-1"], {"enabled": False, "profileId": ""})
-            self.assertEqual(r4["displayDecks"]["DP-3"], {"enabled": True, "profileId": "principal"})
 
 
 if __name__ == "__main__":

@@ -285,7 +285,7 @@ Item {
             scene.colors = Palette.fallback
             page.probeResult = null
         }
-        function test_parallel_multi_deck_and_per_display_profile() {
+        function test_parallel_multi_deck_inside_profile() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
             scene.active = true
             scene.width = 960
@@ -295,43 +295,39 @@ Item {
             const gridCalls = []
             const editCalls = []
             page.screens = [first, scene.second, scene.third]
-            page.profiles = [
-                {id:"principal", name:"Principal", canvasCols:64, canvasRows:18, pageCount:2},
-                {id:"ecran-dp-1", name:"Écran DP-1", canvasCols:64, canvasRows:18, pageCount:1}
-            ]
-            page.activeProfileId = "principal"
-            page.displayDecks = ({"DP-3": {enabled:true, profileId:"principal"}})
-            page.setDisplayDeckEnabledReal = (name, on, label, cols, rows) => {
+            page.activeProfileName = "Principal"
+            page.activeDisplays = ({"DP-3": {enabled:true, primary:true, canvasCols:64, canvasRows:18, pageCount:2, widgetCount:5}})
+            page.setDisplayDeckEnabledReal = (name, on, cols, rows) => {
                 toggleCalls.push([name, on, cols, rows])
-                const next = Object.assign({}, page.displayDecks)
-                next[name] = {enabled: !!on, profileId: name === "DP-1" ? "ecran-dp-1" : "principal"}
-                page.displayDecks = next
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = {enabled: !!on, primary: name === "DP-3", canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}
+                page.activeDisplays = next
                 return true
             }
-            page.setDisplayDeckProfileReal = (name, pid) => {
-                const next = Object.assign({}, page.displayDecks)
-                next[name] = {enabled: !!(next[name] && next[name].enabled), profileId: pid}
-                page.displayDecks = next
+            page.setDisplayGridReal = (name, cols, rows) => {
+                gridCalls.push([name, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, pageCount:0, widgetCount:0}), {canvasCols: cols, canvasRows: rows})
+                page.activeDisplays = next
                 return true
             }
-            page.setProfileCanvasGridReal = (pid, cols, rows) => {
-                gridCalls.push([pid, cols, rows])
-                page.profiles = page.profiles.map(p => p.id === pid ? Object.assign({}, p, {canvasCols: cols, canvasRows: rows}) : p)
-                return true
-            }
-            page.editProfileInStudioReal = pid => { editCalls.push(pid); return true }
+            page.editDisplayInStudioReal = (name, cols, rows) => { editCalls.push([name, cols, rows]); return true }
 
-            // Initially only DP-3 is in Deck mode
+            // No per-screen profile picker exists
+            verify(!findChild(page, "displayProfileCombo"))
+
+            // Initially only DP-3 is in Deck mode; newly detected DP-1 has 0 pages & 0 widgets by default
             compare(page.activeDeckCount, 1)
-
-            // Select non-touch 1920x1080 DP-1 in left column -> contextual right pane updates
             verify(page.choose("DP-1"))
             verify(page.selectedIsNonTouch)
+            compare(page.selectedDisplayCfg.pageCount, 0)
+            compare(page.selectedDisplayCfg.widgetCount, 0)
             compare(page.selectedRecommendedGrid.cols, 64)
             compare(page.selectedRecommendedGrid.rows, 36)
             verify(!page.selectedDisplayDeckEnabled)
+            verify(findChild(page, "selectedDisplayContentSummary").text.includes("Aucune page"))
 
-            // Turn ON independent Mode Deck switch on DP-1 -> runs in parallel with DP-3!
+            // Turn ON independent Mode Deck switch on DP-1 inside the active profile -> parallel with DP-3!
             const deckSwitch = findChild(page, "deckModeSwitch")
             verify(!!deckSwitch && deckSwitch.enabled && !deckSwitch.checked)
             verify(page.toggleDisplayDeckMode("DP-1", true))
@@ -343,33 +339,32 @@ Item {
             compare(page.activeDeckCount, 2)
             verify(page.selectedDisplayDeckEnabled)
 
-            // Profile combo respects zoom & active theme
-            const profileCombo = findChild(page, "displayProfileCombo")
-            verify(!!profileCombo)
-            compare(profileCombo.popupZoom, 1.25)
-            compare(profileCombo.editorColors.text, scene.colors.text)
-
-            // Profile grid initially 64x18 differs from 64x36 -> fitGridToScreen adjusts it
+            // Simulate a grid mismatch (64x18 saved vs 64x36 detected) -> fitDisplayGridToSelected updates it
+            const mismatch = Object.assign({}, page.activeDisplays)
+            mismatch["DP-1"] = Object.assign({}, mismatch["DP-1"], {canvasCols: 64, canvasRows: 18})
+            page.activeDisplays = mismatch
             verify(page.selectedGridDiffers)
             tryVerify(() => {
                 const fitBtn = findChild(page, "fitGridToScreenButton")
                 return !!fitBtn && fitBtn.visible && fitBtn.height >= 44 && fitBtn.enabled
             })
-            verify(page.fitProfileGridToSelected())
+            verify(page.fitDisplayGridToSelected())
             compare(gridCalls.length, 1)
-            compare(gridCalls[0][0], "ecran-dp-1")
+            compare(gridCalls[0][0], "DP-1")
             compare(gridCalls[0][1], 64)
             compare(gridCalls[0][2], 36)
             verify(!page.selectedGridDiffers)
 
-            // Edit profile in Studio button
+            // Open DP-1 layout in Pages & Widgets inside the active profile
             tryVerify(() => {
-                const editBtn = findChild(page, "editDisplayProfileButton")
+                const editBtn = findChild(page, "editDisplayLayoutButton")
                 return !!editBtn && editBtn.visible && editBtn.height >= 44 && editBtn.enabled
             })
-            mouseClick(findChild(page, "editDisplayProfileButton"))
+            mouseClick(findChild(page, "editDisplayLayoutButton"))
             compare(editCalls.length, 1)
-            compare(editCalls[0], "ecran-dp-1")
+            compare(editCalls[0][0], "DP-1")
+            compare(editCalls[0][1], 64)
+            compare(editCalls[0][2], 36)
 
             // Turn OFF DP-1 Mode Deck independently -> DP-3 remains active
             verify(page.toggleDisplayDeckMode("DP-1", false))
@@ -378,12 +373,10 @@ Item {
 
             // Cleanup
             page.setDisplayDeckEnabledReal = null
-            page.setDisplayDeckProfileReal = null
-            page.setProfileCanvasGridReal = null
-            page.editProfileInStudioReal = null
-            page.displayDecks = ({})
-            page.profiles = []
-            page.activeProfileId = ""
+            page.setDisplayGridReal = null
+            page.editDisplayInStudioReal = null
+            page.activeDisplays = ({})
+            page.activeProfileName = ""
             page.requestedOutput = page.configuredOutput
             page.deckApplyFeedback = ""
             scene.studioZoom = 1
