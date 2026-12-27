@@ -108,10 +108,12 @@ def _read_profile_displays(pdir: Path) -> dict:
         name = key.strip()
         if not _valid_output_name(name) or not isinstance(val, dict):
             continue
+        primary = bool(val.get("primary", False))
+        raw_fs = val.get("fullscreen")
         out[name] = {
             "enabled": bool(val.get("enabled", False)),
-            "primary": bool(val.get("primary", False)),
-            "fullscreen": val.get("fullscreen", True) is not False,
+            "primary": primary,
+            "fullscreen": bool(raw_fs) if isinstance(raw_fs, bool) else primary,
             "canvasCols": _clamp_grid(val.get("canvasCols"), DEFAULT_COLS),
             "canvasRows": _clamp_grid(val.get("canvasRows"), DEFAULT_ROWS),
         }
@@ -149,7 +151,7 @@ def _summarize_profile_displays(pdir: Path) -> dict:
         out[name] = {
             "enabled": bool(entry.get("enabled", False)),
             "primary": primary,
-            "fullscreen": entry.get("fullscreen", True) is not False,
+            "fullscreen": bool(entry["fullscreen"]) if isinstance(entry.get("fullscreen"), bool) else primary,
             "dashboardPath": str(layout_path.resolve()),
             "hasFile": layout_path.is_file(),
             "canvasCols": cols,
@@ -841,7 +843,7 @@ def action_set_display_deck(
     displays[out_name] = {
         "enabled": bool(enabled),
         "primary": is_primary,
-        "fullscreen": existing.get("fullscreen", True) is not False,
+        "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }
@@ -896,7 +898,7 @@ def action_ensure_display_layout(
         displays[out_name] = {
             "enabled": bool(is_primary),
             "primary": is_primary,
-            "fullscreen": True,
+            "fullscreen": bool(is_primary),
             "canvasCols": grid_cols,
             "canvasRows": grid_rows,
         }
@@ -968,7 +970,7 @@ def action_set_display_grid(
     displays[out_name] = {
         "enabled": bool(existing.get("enabled", is_primary)),
         "primary": is_primary,
-        "fullscreen": existing.get("fullscreen", True) is not False,
+        "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }

@@ -293,17 +293,19 @@ function isDisplayDeckEnabled(name, activeDisplays, fallbackActiveOutput) {
     return name === fallbackActiveOutput
 }
 
-function isDisplayFullscreen(name, activeDisplays) {
-    if (!name || typeof name !== "string") return true
+function isDisplayFullscreen(name, activeDisplays, defaultFullscreen) {
+    const fallback = defaultFullscreen === undefined ? true : !!defaultFullscreen
+    if (!name || typeof name !== "string") return fallback
     if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
         const entry = activeDisplays[name]
-        if (entry && typeof entry === "object") return entry.fullscreen !== false
+        if (entry && typeof entry === "object" && typeof entry.fullscreen === "boolean") return entry.fullscreen
     }
-    return true
+    return fallback
 }
 
-function displayConfig(name, activeDisplays, fallbackGrid) {
+function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
     const defGrid = fallbackGrid || {cols: 64, rows: 18}
+    const defFs = defaultFullscreen === undefined ? true : !!defaultFullscreen
     if (activeDisplays && typeof activeDisplays === "object" && name && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
         const entry = activeDisplays[name]
         if (entry && typeof entry === "object") {
@@ -311,7 +313,7 @@ function displayConfig(name, activeDisplays, fallbackGrid) {
                 configured: true,
                 enabled: entry.enabled === true,
                 primary: entry.primary === true,
-                fullscreen: entry.fullscreen !== false,
+                fullscreen: typeof entry.fullscreen === "boolean" ? entry.fullscreen : defFs,
                 hasFile: entry.hasFile === true,
                 canvasCols: Number.isInteger(entry.canvasCols) ? entry.canvasCols : defGrid.cols,
                 canvasRows: Number.isInteger(entry.canvasRows) ? entry.canvasRows : defGrid.rows,
@@ -324,7 +326,7 @@ function displayConfig(name, activeDisplays, fallbackGrid) {
         configured: false,
         enabled: false,
         primary: false,
-        fullscreen: true,
+        fullscreen: defFs,
         hasFile: false,
         canvasCols: defGrid.cols,
         canvasRows: defGrid.rows,

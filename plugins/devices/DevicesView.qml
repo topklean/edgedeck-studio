@@ -125,8 +125,8 @@ Item {
     readonly property bool activeDeckIsNonTouch: !!activeDeckRow && Devices.isNonTouchRow(activeDeckRow)
     readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow)
     readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, activeDisplays, activeDeckOutput)
-    readonly property bool selectedDisplayFullscreen: Devices.isDisplayFullscreen(requestedOutput, activeDisplays)
-    readonly property var selectedDisplayCfg: Devices.displayConfig(requestedOutput, activeDisplays, selectedRecommendedGrid)
+    readonly property bool selectedDisplayFullscreen: Devices.isDisplayFullscreen(requestedOutput, activeDisplays, selectedIsEdge)
+    readonly property var selectedDisplayCfg: Devices.displayConfig(requestedOutput, activeDisplays, selectedRecommendedGrid, selectedIsEdge)
     readonly property int selectedConfiguredCols: selectedDisplayCfg.canvasCols
     readonly property int selectedConfiguredRows: selectedDisplayCfg.canvasRows
     readonly property bool selectedGridDiffers: selectedDisplayCfg.configured && (selectedConfiguredCols !== selectedRecommendedGrid.cols || selectedConfiguredRows !== selectedRecommendedGrid.rows)
@@ -567,7 +567,7 @@ Item {
                                 readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
                                 readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.activeDisplays, page.activeDeckOutput)
                                 readonly property var recGrid: Devices.gridForRow(modelData)
-                                readonly property var dispCfg: Devices.displayConfig(modelData.name, page.activeDisplays, recGrid)
+                                readonly property var dispCfg: Devices.displayConfig(modelData.name, page.activeDisplays, recGrid, isEdgeScreen)
                                 Layout.fillWidth: true
                                 // Preserve the 44 px action plus the two 10 px row margins.
                                 Layout.minimumHeight: 64
@@ -936,10 +936,10 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: page.selectedDisplayFullscreen
-                                        ? (page.selectedIsNonTouch
-                                           ? "Écran secondaire en plein écran (couche arrière-plan) : Studio et vos fenêtres restent visibles par-dessus. Configuration enregistrée dans le profil actif (vide par défaut)."
-                                           : "Écran principal dédié en plein écran (toujours au premier plan). Accès rapide Studio / Fenêtre disponible dans la Vue d’ensemble (▦) ou via Ctrl+Shift+S.")
-                                        : "Mode fenêtre actif : ce Deck s’ouvre dans une fenêtre redimensionnable. Fermer la fenêtre désactive automatiquement son mode Deck."
+                                        ? "Mode plein écran actif. Accès rapide Studio / Fenêtre disponible dans la Vue d’ensemble (▦) ou via Ctrl+Shift+S."
+                                        : (page.selectedIsNonTouch
+                                           ? "Mode fenêtre par défaut sur les écrans non-Edge : fenêtre redimensionnable qui laisse Studio accessible. Fermer la fenêtre désactive automatiquement son mode Deck."
+                                           : "Mode fenêtre actif : ce Deck s’ouvre dans une fenêtre redimensionnable. Fermer la fenêtre désactive automatiquement son mode Deck.")
                                     color: page.colors.muted
                                     font.pixelSize: 12
                                     wrapMode: Text.Wrap

@@ -302,7 +302,8 @@ Item {
                 toggleCalls.push([name, on, cols, rows])
                 const next = Object.assign({}, page.activeDisplays)
                 const prev = next[name] || ({})
-                next[name] = {enabled: !!on, primary: name === "DP-3", fullscreen: prev.fullscreen !== false, canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}
+                const isPrimary = name === "DP-3"
+                next[name] = {enabled: !!on, primary: isPrimary, fullscreen: typeof prev.fullscreen === "boolean" ? prev.fullscreen : isPrimary, canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}
                 page.activeDisplays = next
                 return true
             }
@@ -316,7 +317,7 @@ Item {
             page.setDisplayGridReal = (name, cols, rows) => {
                 gridCalls.push([name, cols, rows])
                 const next = Object.assign({}, page.activeDisplays)
-                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:true, pageCount:0, widgetCount:0}), {canvasCols: cols, canvasRows: rows})
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:false, pageCount:0, widgetCount:0}), {canvasCols: cols, canvasRows: rows})
                 page.activeDisplays = next
                 return true
             }
@@ -325,7 +326,7 @@ Item {
             // No per-screen profile picker exists
             verify(!findChild(page, "displayProfileCombo"))
 
-            // Initially only DP-3 is in Deck mode; newly detected DP-1 has 0 pages & 0 widgets by default
+            // Initially only DP-3 is in Deck mode (fullscreen by default); newly detected non-Edge DP-1 defaults to windowed (fullscreen=false) with 0 pages & 0 widgets
             compare(page.activeDeckCount, 1)
             verify(page.choose("DP-1"))
             verify(page.selectedIsNonTouch)
@@ -334,14 +335,14 @@ Item {
             compare(page.selectedRecommendedGrid.cols, 64)
             compare(page.selectedRecommendedGrid.rows, 36)
             verify(!page.selectedDisplayDeckEnabled)
-            verify(page.selectedDisplayFullscreen)
+            verify(!page.selectedDisplayFullscreen)
             verify(findChild(page, "selectedDisplayContentSummary").text.includes("Aucune page"))
 
-            // Turn ON independent Mode Deck switch on DP-1 inside the active profile -> parallel with DP-3!
+            // Turn ON independent Mode Deck switch on DP-1 inside the active profile -> parallel with DP-3, windowed by default!
             const deckSwitch = findChild(page, "deckModeSwitch")
             const fsSwitch = findChild(page, "deckFullscreenSwitch")
             verify(!!deckSwitch && deckSwitch.enabled && !deckSwitch.checked)
-            verify(!!fsSwitch && fsSwitch.checked)
+            verify(!!fsSwitch && !fsSwitch.checked)
             verify(page.toggleDisplayDeckMode("DP-1", true))
             compare(toggleCalls.length, 1)
             compare(toggleCalls[0][0], "DP-1")
@@ -350,21 +351,22 @@ Item {
             compare(toggleCalls[0][3], 36)
             compare(page.activeDeckCount, 2)
             verify(page.selectedDisplayDeckEnabled)
+            verify(!page.selectedDisplayFullscreen)
 
-            // Toggle Mode plein écran OFF -> windowed mode (FloatingWindow)
-            verify(page.toggleDisplayFullscreen("DP-1", false))
+            // Toggle Mode plein écran ON -> fullscreen, then back OFF -> windowed
+            verify(page.toggleDisplayFullscreen("DP-1", true))
             compare(fullscreenCalls.length, 1)
             compare(fullscreenCalls[0][0], "DP-1")
-            compare(fullscreenCalls[0][1], false)
+            compare(fullscreenCalls[0][1], true)
+            verify(page.selectedDisplayFullscreen)
+            verify(fsSwitch.checked)
+            verify(page.deckApplyFeedback.includes("plein écran"))
+            verify(page.toggleDisplayFullscreen("DP-1", false))
+            compare(fullscreenCalls.length, 2)
+            compare(fullscreenCalls[1][1], false)
             verify(!page.selectedDisplayFullscreen)
             verify(!fsSwitch.checked)
             verify(page.deckApplyFeedback.includes("fenêtre"))
-            // Toggle back ON -> fullscreen
-            verify(page.toggleDisplayFullscreen("DP-1", true))
-            compare(fullscreenCalls.length, 2)
-            compare(fullscreenCalls[1][1], true)
-            verify(page.selectedDisplayFullscreen)
-            verify(fsSwitch.checked)
 
             // Simulate a grid mismatch (64x18 saved vs 64x36 detected) -> fitDisplayGridToSelected updates it
             const mismatch = Object.assign({}, page.activeDisplays)

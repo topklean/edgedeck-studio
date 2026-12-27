@@ -144,9 +144,9 @@ ShellRoot {
     function isDisplayFullscreen(name) {
         if (!name || typeof name !== "string") return true
         const displays = profileManager && profileManager.activeDisplays ? profileManager.activeDisplays : null
-        if (displays && Object.prototype.hasOwnProperty.call(displays, name) && displays[name])
-            return displays[name].fullscreen !== false
-        return true
+        if (displays && Object.prototype.hasOwnProperty.call(displays, name) && displays[name] && typeof displays[name].fullscreen === "boolean")
+            return displays[name].fullscreen
+        return isPrimaryDisplay(name)
     }
     function displayLayoutPath(name) {
         if (!profileManager) return ""
@@ -261,7 +261,8 @@ ShellRoot {
         studioOpen = true
     }
     property var editorScreen: {
-        const blocksStudio = name => name === root.outputName && (typeof root.isDisplayFullscreen !== "function" || root.isDisplayFullscreen(name))
+        const blocksStudio = name => (name === root.outputName && (typeof root.isDisplayFullscreen !== "function" || root.isDisplayFullscreen(name)))
+            || (typeof root.isDeckOutputEnabled === "function" && root.isDeckOutputEnabled(name) && typeof root.isDisplayFullscreen === "function" && root.isDisplayFullscreen(name))
         let fallback=null;for(let s of Quickshell.screens){if(blocksStudio(s.name))continue;if(s.name===root.studioOutput)return s;if(!fallback)fallback=s}return fallback
     }
     // Compatibility facade: consumers keep the same node objects and key function.
@@ -517,8 +518,6 @@ ShellRoot {
             readonly property var deckStore: isPrimary ? dashboard : secondaryStores.storeFor(deckOutputName)
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
-            // Dedicated primary touchscreen stays on Top; secondary desktop monitors run on Bottom so Studio and desktop windows always stay accessible above the Deck.
-            WlrLayershell.layer: panel.isPrimary ? WlrLayer.Top : WlrLayer.Bottom
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             color: panel.deckStore ? panel.deckStore.theme.bg : dashboard.theme.bg
             Loader {
