@@ -7,6 +7,7 @@ import QtQuick
 Item {
     id: pool
     visible: false
+    property var globalSource: null
     property var storesByOutput: ({})
     property var stores: []
     property int revision: 0
@@ -14,6 +15,21 @@ Item {
     Component {
         id: storeComp
         DashboardStore {}
+    }
+
+    function _applyGlobalsToStore(s) {
+        if (!s || !globalSource) return
+        if (typeof globalSource.themeIndex === "number" && s.themeIndex !== globalSource.themeIndex)
+            s.themeIndex = globalSource.themeIndex
+        if (globalSource.globalSettings && typeof globalSource.globalSettings === "object")
+            s.globalSettings = Object.assign({}, globalSource.globalSettings)
+    }
+
+    function syncGlobals() {
+        if (!globalSource) return
+        for (let i = 0; i < stores.length; ++i)
+            _applyGlobalsToStore(stores[i])
+        revision++
     }
 
     function _bumpRevision() {
@@ -44,6 +60,7 @@ Item {
             existing.allowEmptyPages = allowEmpty !== false
             if (existing.configPath !== path) {
                 existing.reloadFromPath(path)
+                _applyGlobalsToStore(existing)
                 revision++
             }
             return existing
@@ -55,6 +72,7 @@ Item {
         if (!created) return null
         created.revisionChanged.connect(pool._bumpRevision)
         created.reloadFromPath(path)
+        _applyGlobalsToStore(created)
         const next = Object.assign({}, storesByOutput)
         next[output] = created
         storesByOutput = next
@@ -68,6 +86,7 @@ Item {
         if (!existing) return ensureStore(output, path, allowEmpty)
         existing.allowEmptyPages = allowEmpty !== false
         existing.reloadFromPath(path)
+        _applyGlobalsToStore(existing)
         revision++
         return existing
     }

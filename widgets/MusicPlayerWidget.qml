@@ -28,6 +28,7 @@ Design.EdgeSurface {
     signal libraryChanged()
 
     readonly property bool liveBound: !preview && !!musicService
+    readonly property bool chromeIndicatorsVisible: preview || !navigation || navigation.chromeIndicatorsVisible !== false
     readonly property var playlistDrawer: playlistDrawerItem
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
     readonly property color accentCol: theme.accent
@@ -1686,7 +1687,8 @@ Design.EdgeSurface {
                                 anchors.centerIn: parent
                                 width: 32; height: 3; radius: 2
                                 color: playlistDrawerItem.opened ? root.theme.accent : root.theme.muted
-                                opacity: playlistDrawerItem.opened ? 0.9 : 0.42
+                                opacity: playlistDrawerItem.opened ? 0.9 : (root.chromeIndicatorsVisible ? 0.42 : 0.0)
+                                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
                             }
                             MouseArea {
                                 anchors.fill: parent

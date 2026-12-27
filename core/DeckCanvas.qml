@@ -61,6 +61,40 @@ Item {
         property real overviewProgress: canvasRoot.service.overviewOpen ? 1 : 0
         Behavior on overviewProgress { NumberAnimation { duration: Math.round(230*canvasRoot.deckStore.globalSettings.animationPercent/100); easing.type: Easing.InOutCubic } }
         readonly property bool wrapPages: canvasRoot.deckStore.globalSettings.wrapPages
+        readonly property bool chromeAutoHideEnabled: canvasRoot.deckStore.globalSettings.chromeAutoHide === true
+        readonly property int chromeAutoHideMs: Math.max(1000, Math.min(15000, (canvasRoot.deckStore.globalSettings.chromeAutoHideSeconds || 2) * 1000))
+        property bool chromeAwake: true
+        readonly property bool chromeIndicatorsVisible: !chromeAutoHideEnabled || chromeAwake || dragging || inOverview || (drawer && drawer.shown)
+        function wakeChrome() {
+            chromeAwake = true
+            if (chromeAutoHideEnabled) chromeHideTimer.restart()
+            else chromeHideTimer.stop()
+        }
+        Timer {
+            id: chromeHideTimer
+            interval: canvas.chromeAutoHideMs
+            repeat: false
+            onTriggered: {
+                if (canvas.chromeAutoHideEnabled && !canvas.dragging && !canvas.inOverview && !(drawer && drawer.shown))
+                    canvas.chromeAwake = false
+            }
+        }
+        onChromeAutoHideEnabledChanged: wakeChrome()
+        onChromeAutoHideMsChanged: if (chromeAutoHideEnabled) wakeChrome()
+        onDraggingChanged: wakeChrome()
+        onInOverviewChanged: wakeChrome()
+        onCommittedIndexChanged: wakeChrome()
+        Component.onCompleted: wakeChrome()
+        // Passive interaction observers: wake indicators without ever stealing taps or gestures.
+        HoverHandler {
+            acceptedDevices: PointerDevice.AllDevices
+            onPointChanged: canvas.wakeChrome()
+        }
+        PointHandler {
+            grabPermissions: PointerHandler.ApprovesTakeOverByAnything
+            onActiveChanged: if (active) canvas.wakeChrome()
+            onPointChanged: if (active) canvas.wakeChrome()
+        }
         readonly property real topGestureStripHeight: DrawerLogic.edgeHeight(canvasRoot.deckStore.globalSettings.gestureStripHeight,drawer.available)
         property int dockRevision: 0
         readonly property var topDockRects: {
@@ -530,26 +564,35 @@ Item {
                 openOnCenterTap:true
             }
             Rectangle {
+                objectName: "topDrawerHandle"
                 visible:drawer.available && !drawer.shown
                 anchors.horizontalCenter:parent.horizontalCenter; anchors.top:parent.top; anchors.topMargin:3
-                width:44; height:3; radius:2; color:canvasRoot.deckStore.theme.muted; opacity:.7
+                width:44; height:3; radius:2; color:canvasRoot.deckStore.theme.muted
+                opacity: canvas.chromeIndicatorsVisible ? 0.7 : 0.0
+                Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             }
         }
-        WidgetDrawer { id:drawer; anchors.fill:parent; z:120; service:canvasRoot.service; store:canvasRoot.deckStore; navigation:canvas }
+        WidgetDrawer { id:drawer; anchors.fill:parent; z:120; service:canvasRoot.service; store:canvasRoot.deckStore; navigation:canvas; onShownChanged: canvas.wakeChrome() }
         // Small alternative entry point for mice or compositor-intercepted gestures.
         Button {
+            objectName: "overviewEntryButton"
             z:110; visible:!canvas.inOverview && canvasRoot.deckStore.globalSettings.showOverviewButton
             x: DrawerLogic.overviewButtonX(canvas.width, canvas.topDockRects)
             anchors.top:parent.top; anchors.topMargin:3
-            width:28; height:24; text:"▦"; font.pixelSize:15; opacity:0.72
+            width:28; height:24; text:"▦"; font.pixelSize:15
+            opacity: canvas.chromeIndicatorsVisible ? 0.72 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             Accessible.name:"Vue d’ensemble des pages"
-            onClicked:canvasRoot.service.overviewOpen=true
+            onClicked: { canvas.wakeChrome(); canvasRoot.service.overviewOpen=true }
         }
         // Optional non-interactive page indicator, no gesture interception.
         Rectangle {
+            objectName: "pageIndicatorPill"
             z:105; visible:!canvas.inOverview && !canvas.chatKeyboardVisible && canvasRoot.deckStore.globalSettings.showPageIndicator && canvasRoot.deckStore.pages.count>1
             anchors.bottom:parent.bottom; anchors.horizontalCenter:parent.horizontalCenter; anchors.bottomMargin:3
-            width:pageDots.width+12; height:18; radius:9; color:canvasRoot.deckStore.theme.panel; opacity:0.88
+            width:pageDots.width+12; height:18; radius:9; color:canvasRoot.deckStore.theme.panel
+            opacity: canvas.chromeIndicatorsVisible ? 0.88 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
             Row {
                 id:pageDots; anchors.centerIn:parent; spacing:5
                 Repeater {

@@ -11,12 +11,13 @@ FloatingWindow {
     id: win
     required property var store
     required property var service
+    readonly property var globalStore: (win.service && typeof win.service.profileGlobalStore === "function" && win.service.profileGlobalStore()) || win.store
     implicitWidth: 1400; implicitHeight: 850
     minimumSize: Qt.size(900,600)
     title: "EdgeDeck Studio"
     color: editorTheme.colors.bg
-    StudioTheme { id: editorTheme; store: win.store; preferences: studioPrefs; zoom: win.uiScale }
-    StudioIconThemes { id: pageIconThemes; store: win.store }
+    StudioTheme { id: editorTheme; store: win.globalStore; preferences: studioPrefs; zoom: win.uiScale }
+    StudioIconThemes { id: pageIconThemes; store: win.globalStore }
     readonly property alias iconThemes: pageIconThemes
     function openPageIconPicker(pid) {
         if (pageIconDialog && pid) pageIconDialog.openForPage(pid)
@@ -247,7 +248,7 @@ FloatingWindow {
                     editorThemeContext: editorTheme
                     iconThemes: win.iconThemes
                     anchors.fill:parent; anchors.margins:12
-                    visible:win.globalTab; store:win.store; zoom:win.zoomPercent
+                    visible:win.globalTab; store:win.globalStore; zoom:win.zoomPercent
                     onZoomRequested: percent => win.changeZoom(percent)
                     zoomModifier:win.zoomModifier
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
@@ -259,7 +260,7 @@ FloatingWindow {
                 DrawerSettings {
                     id: drawerSettings
                     anchors.fill:parent; anchors.margins:12
-                    visible:win.drawerTab; store:win.store; service:win.service
+                    visible:win.drawerTab; store:win.globalStore; service:win.service
                 }
                 AccountSettings {
                     anchors.fill:parent; anchors.margins:12

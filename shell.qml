@@ -104,6 +104,16 @@ ShellRoot {
     }
     DeckSecondaryStore {
         id: secondaryStores
+        globalSource: dashboard
+    }
+    Connections {
+        target: dashboard
+        function onThemeIndexChanged() { secondaryStores.syncGlobals() }
+        function onGlobalSettingsChanged() { secondaryStores.syncGlobals() }
+        function onReadyChanged() { if (dashboard.ready) secondaryStores.syncGlobals() }
+    }
+    function profileGlobalStore() {
+        return dashboard
     }
     function displayZoomPercent(name) {
         const primary = isPrimaryDisplay(name)
