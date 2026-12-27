@@ -65,6 +65,22 @@ for(const count of [2,3,32])for(const direction of [-1,1])for(const speed of [0,
 }
 ok(shellSrc.includes('DeckCanvas {'));
 for(const token of ['canvasRoot.deckStore.globalSettings.swipeThreshold','canvas.stripIndex(pageIndex)','onFinished: canvas.pagePosition','canvasRoot.deckStore.globalSettings.showOverviewButton','canvasRoot.deckStore.globalSettings.showPageIndicator','canvasRoot.deckStore.globalSettings.gestureStripHeight','canvasRoot.deckStore.globalSettings.overviewGesture','canvasRoot.deckStore.globalSettings.overviewThreshold','canvasRoot.deckStore.globalSettings.chromeAutoHide','canvasRoot.deckStore.globalSettings.chromeAutoHideSeconds','activePage:widget.pid===canvasRoot.deckStore.currentPage'])ok(canvasSrc.includes(token));
+// Verify DeckSecondaryStore.syncGlobals propagates themeIndex + globalSettings to secondary stores without triggering save().
+const secSrc = read('core/DeckSecondaryStore.qml');
+let secSaves = 0;
+const secA = { themeIndex: 0, globalSettings: { wrapPages: false, showPageIndicator: false }, save() { secSaves++; } };
+const secB = { themeIndex: 0, globalSettings: { wrapPages: false, showPageIndicator: false }, save() { secSaves++; } };
+const secCtx = vm.createContext({
+  globalSource: { themeIndex: 4, globalSettings: { ...defaults, wrapPages: true, showPageIndicator: true, chromeAutoHide: false, chromeAutoHideSeconds: 6 } },
+  stores: [secA, secB],
+  revision: 0
+});
+vm.runInContext(['_applyGlobalsToStore', 'syncGlobals'].map(k => extract(secSrc, k)).join('\n'), secCtx);
+secCtx.syncGlobals();
+eq(secA.themeIndex, 4); eq(secB.themeIndex, 4);
+eq(secA.globalSettings.wrapPages, true); eq(secB.globalSettings.showPageIndicator, true);
+eq(secA.globalSettings.chromeAutoHide, false); eq(secB.globalSettings.chromeAutoHideSeconds, 6);
+eq(secSaves, 0); eq(secCtx.revision, 1);
 for(const token of ['GlobalSettings {','visible:win.globalTab','onZoomRequested: percent => win.changeZoom(percent)'])ok(read('studio/StudioWindow.qml').includes(token));
 for(const key of Object.keys(defaults))ok(read(['overlayWidget','drawerAudioSelection','drawerAudioOrder','drawerTopFlare','drawerShowBorder','drawerFlareRadius'].includes(key)?'studio/DrawerSettings.qml':key==='pageIconTheme'?'studio/StudioIconThemeSettings.qml':/^(button|widget|icon|slider|audioStrip|audioPeak|twitchToolbar)/.test(key)?'studio/AppearanceSettings.qml':'studio/GlobalSettings.qml').includes(key));
 console.log(n+' assertions global settings, migration, circular swipe, store and canvas harness OK');
