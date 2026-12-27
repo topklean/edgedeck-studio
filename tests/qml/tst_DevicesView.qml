@@ -268,6 +268,7 @@ Item {
             mouseClick(hdmiCardBtn)
             compare(page.requestedOutput, "HDMI-A-1")
             verify(!page.selectedIsEdge)
+            verify(!findChild(page, "sectionDisplay").visible)
             verify(!findChild(page, "sectionHardware").visible)
             verify(findChild(page, "selectedDisplayTitle").text.includes("HDMI-A-1"))
 
@@ -275,6 +276,7 @@ Item {
             mouseClick(findChild(page, "choose_DP-3"))
             compare(page.requestedOutput, "DP-3")
             verify(page.selectedIsEdge)
+            verify(findChild(page, "sectionDisplay").visible)
             verify(findChild(page, "sectionHardware").visible)
 
             // Light theme (Arctic Light) propagation to StudioComboBox

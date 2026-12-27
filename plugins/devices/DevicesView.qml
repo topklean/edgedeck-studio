@@ -53,7 +53,9 @@ Item {
     property bool displaySectionOpen: true
     property bool hardwareSectionOpen: true
     property bool specsSectionOpen: true
-    readonly property bool allSectionsOpen: deckSectionOpen && displaySectionOpen && hardwareSectionOpen && specsSectionOpen
+    readonly property bool allSectionsOpen: selectedIsEdge
+        ? (deckSectionOpen && displaySectionOpen && hardwareSectionOpen && specsSectionOpen)
+        : (deckSectionOpen && specsSectionOpen)
     readonly property var information: Devices.informationRows(edge.target, display, edid, ddc)
     readonly property var selectedMode: Devices.modeById(modes, display && display.currentMode)
     readonly property var preferredModeObj: Devices.preferredMode(modes)
@@ -1022,28 +1024,16 @@ Item {
                     // SECTION 2: Real Display settings (compositor — contextual to verified XENEON EDGE)
                     SectionCard {
                         objectName: "sectionDisplay"
+                        visible: page.selectedIsEdge
                         title: "Affichage réel"
-                        subtitle: page.selectedIsEdge
-                            ? (page.display ? (page.display.backend || "Compositeur") + " · modes vidéo, échelle et orientation" : "Modes vidéo, échelle et orientation")
-                            : "Réservé au Corsair XENEON EDGE vérifié"
-                        badgeText: page.selectedIsEdge ? (page.realAvailable ? "Réel · 20 s" : "Lecture seule") : "Non applicable"
-                        badgeTone: page.selectedIsEdge && page.realAvailable ? "accent" : "muted"
+                        subtitle: page.display ? (page.display.backend || "Compositeur") + " · modes vidéo, échelle et orientation" : "Modes vidéo, échelle et orientation"
+                        badgeText: page.realAvailable ? "Réel · 20 s" : "Lecture seule"
+                        badgeTone: page.realAvailable ? "accent" : "muted"
                         expanded: page.displaySectionOpen
                         onToggleRequested: page.displaySectionOpen = !page.displaySectionOpen
 
-                        Text {
-                            Layout.fillWidth: true
-                            visible: !page.selectedIsEdge
-                            text: "Les réglages compositeur (mode vidéo, échelle, VRR, orientation) sont réservés au Corsair XENEON EDGE vérifié par sécurité. Sélectionne le XENEON EDGE dans la colonne de gauche pour y accéder."
-                            color: page.colors.muted
-                            font.pixelSize: 13
-                            wrapMode: Text.Wrap
-                            textFormat: Text.PlainText
-                        }
-
                         ColumnLayout {
                             Layout.fillWidth: true
-                            visible: page.selectedIsEdge
                             spacing: 12
 
                             // Subsection: Video mode & VRR
