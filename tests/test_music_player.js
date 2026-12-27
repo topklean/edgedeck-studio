@@ -399,7 +399,7 @@ ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveS
 ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPicker'), 'Built-in Deck track picker present without requiring external OS dialog');
 ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
-ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 44'), 'Flush square playlist column and enlarged playlist track rows');
+ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: root.trackRowHeight'), 'Flush square playlist column and zoomable enlarged playlist track rows');
 ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
 ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
 ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
@@ -430,7 +430,17 @@ ok(widgetQml.includes('id: trackFilterBar') && !widgetQml.includes('root.tracks.
 ok(serviceQml.includes('function _restoreGroupsCache(') && serviceQml.includes('function saveScrollPosition(') && serviceQml.includes('function ensureGroupPage(') && serviceQml.includes('function jumpToLetter('), 'M1 per-view cache/scroll memory, bidirectional sparse paging and P3 SQLite A-Z jump wired in MusicService');
 ok(serviceQml.includes('id: randomProc') && serviceQml.includes('"query-random"') && serviceQml.includes('_groupContextTracks') && serviceQml.includes('_groupShuffleOrder') && serviceQml.includes('property bool defaultShuffle'), 'Shuffle works across 50K+ SQLite via query-random, inside albums/folders via group context, and wires defaultShuffle');
 ok(shellQml.includes('defaultShuffle: _activePrefs.shuffle') && shellQml.includes('defaultRepeatMode: _activePrefs.repeatMode'), 'shell.qml wires Studio defaultShuffle and defaultRepeatMode into MusicService');
-ok(widgetQml.includes('id: nowPlayingFormatPill') && widgetQml.includes('id: nowPlayingLocateBtn') && widgetQml.includes('id: artistAlbumClickArea') && widgetQml.includes('mipmap: true') && widgetQml.includes('sourceSize: Qt.size(384, 384)') && widgetQml.includes('function isGroupCurrent(') && widgetQml.includes('id: cardPlayBadge') && widgetQml.includes('id: detailPlayPauseBtn') && widgetQml.includes('inGroupBackMode'), 'Inline format pill right after artist/album, locate-current-album/folder controls, HD mipmapped covers, synchronized Play/Pause badges and R2 top-bar back pill present');
+ok(widgetQml.includes('id: nowPlayingFormatPill') && widgetQml.includes('id: nowPlayingLocateBtn') && widgetQml.includes('id: artistAlbumClickArea') && widgetQml.includes('mipmap: true') && widgetQml.includes('sourceSize: Qt.size(512, 512)') && widgetQml.includes('function isGroupCurrent(') && widgetQml.includes('id: cardPlayBadge') && widgetQml.includes('id: detailPlayPauseBtn') && widgetQml.includes('inGroupBackMode'), 'Inline format pill right after artist/album, locate-current-album/folder controls, HD mipmapped covers, synchronized Play/Pause badges and R2 top-bar back pill present');
+ok(widgetQml.includes('id: albumFolderListView') && widgetQml.includes('id: groupsLayoutToggleBtn') && widgetQml.includes('id: zoomControlPill') && widgetQml.includes('function zFont(') && propsQml.includes('id: groupsLayoutCombo') && propsQml.includes('id: contentZoomSlider'), 'Grid/List toggle for Albums/Folders and cover/text zoom controls wired on Deck and Studio');
+eq(M.contract.rules.groupsLayout('list'), 'list');
+eq(M.contract.rules.groupsLayout('grid'), 'grid');
+eq(M.contract.rules.groupsLayout('bad'), undefined);
+eq(M.contract.rules.contentZoom(130), 130);
+eq(M.contract.rules.contentZoom(250), 160);
+eq(M.contract.rules.contentZoom(40), 85);
+eq(M.stepContentZoom(100, 15), 115);
+eq(M.stepContentZoom(160, 15), 160);
+eq(M.stepContentZoom(85, -15), 85);
 ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');

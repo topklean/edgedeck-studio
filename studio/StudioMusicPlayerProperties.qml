@@ -1165,6 +1165,32 @@ ColumnLayout {
             onActivated: panel.setSetting("viewMode", ids[currentIndex])
         }
 
+        StudioFieldLabel { theme: panel.editorColors; text: "Présentation Albums / Dossiers" }
+        StudioComboBox {
+            id: groupsLayoutCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.GROUPS_LAYOUTS.map(m => m.label)
+            readonly property var ids: MusicLogic.GROUPS_LAYOUTS.map(m => m.id)
+            Binding {
+                target: groupsLayoutCombo
+                property: "currentIndex"
+                value: Math.max(0, groupsLayoutCombo.ids.indexOf(panel.prefs.groupsLayout))
+            }
+            onActivated: panel.setSetting("groupsLayout", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Zoom jaquettes & texte : " + panel.prefs.contentZoom + " %" }
+        StudioSlider {
+            id: contentZoomSlider
+            Layout.fillWidth: true
+            from: 85; to: 160; stepSize: 5
+            enabled: panel.editable
+            value: panel.prefs.contentZoom
+            onMoved: panel.setSetting("contentZoom", Math.round(value))
+        }
+
         StudioFieldLabel { theme: panel.editorColors; text: "Tri des pistes (réversible)" }
         StudioComboBox {
             id: sortModeCombo
