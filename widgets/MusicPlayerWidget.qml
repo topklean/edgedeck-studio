@@ -1668,34 +1668,41 @@ Design.EdgeSurface {
                                 }
                             }
 
-                            // View mode switcher pill: Pistes <-> Albums <-> Dossiers (Wave 4 item 7)
+                            // R2: View mode switcher pill (becomes "← Dossiers" / "← Albums" back button when inside a group)
                             Rectangle {
                                 id: viewModePill
+                                readonly property bool inGroupBackMode: !root.preview && !!root.activeGroup && root.viewMode !== "tracks"
                                 visible: !root.addingTracksMode && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
-                                Layout.preferredHeight: 24
-                                implicitWidth: viewPillRow.implicitWidth + 10
-                                radius: 12
-                                color: root.viewMode !== "tracks"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                    : (viewPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
+                                Layout.preferredHeight: 26
+                                implicitWidth: viewPillRow.implicitWidth + 14
+                                radius: 13
+                                color: inGroupBackMode
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, viewPillArea.containsMouse ? 0.32 : 0.24)
+                                    : (root.viewMode !== "tracks"
+                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                        : (viewPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent"))
                                 border.width: 1
-                                border.color: root.viewMode !== "tracks"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
-                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
+                                border.color: inGroupBackMode
+                                    ? root.theme.accent
+                                    : (root.viewMode !== "tracks"
+                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                        : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55))
                                 RowLayout {
                                     id: viewPillRow
                                     anchors.centerIn: parent
-                                    spacing: 3
+                                    spacing: 4
                                     IconGlyph {
-                                        width: 12; height: 12
-                                        name: root.viewMode === "albums" ? "grid" : (root.viewMode === "folders" ? "folder" : "playlist")
-                                        ink: root.viewMode !== "tracks" ? root.theme.accent : root.theme.muted
+                                        width: 14; height: 14
+                                        name: viewModePill.inGroupBackMode
+                                            ? "back"
+                                            : (root.viewMode === "albums" ? "grid" : (root.viewMode === "folders" ? "folder" : "playlist"))
+                                        ink: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
                                     }
                                     Text {
                                         text: MusicLogic.viewModeShortLabel(root.viewMode)
-                                        color: root.viewMode !== "tracks" ? root.theme.accent : root.theme.muted
-                                        font.pixelSize: 10
-                                        font.bold: root.viewMode !== "tracks"
+                                        color: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
+                                        font.pixelSize: 11
+                                        font.bold: viewModePill.inGroupBackMode || root.viewMode !== "tracks"
                                         textFormat: Text.PlainText
                                     }
                                 }
@@ -1707,8 +1714,13 @@ Design.EdgeSurface {
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: mouse => {
-                                        if (mouse.button === Qt.RightButton) root.setViewModeAction("tracks")
-                                        else root.cycleViewModeAction()
+                                        if (mouse.button === Qt.RightButton) {
+                                            root.setViewModeAction("tracks")
+                                        } else if (viewModePill.inGroupBackMode) {
+                                            root.selectGroupAction("")
+                                        } else {
+                                            root.cycleViewModeAction()
+                                        }
                                     }
                                 }
                             }
@@ -2735,15 +2747,6 @@ Design.EdgeSurface {
                                     anchors.fill: parent
                                     anchors.margins: 6
                                     spacing: 7
-
-                                    PlayerBtn {
-                                        btnSize: 26
-                                        tip: "Retour à la grille"
-                                        onClicked: root.selectGroupAction("")
-                                        contentItem: Item {
-                                            IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "back"; ink: root.theme.text }
-                                        }
-                                    }
 
                                     Rectangle {
                                         Layout.preferredWidth: 40
