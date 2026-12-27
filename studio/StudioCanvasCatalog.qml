@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
 import "../core/CanvasDrag.js" as CanvasDrag
-import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
 import "../widgets/ObsSceneGrid.js" as ObsSceneGrid

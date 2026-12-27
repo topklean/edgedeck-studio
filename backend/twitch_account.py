@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
 """Local multi-account Twitch operations. JSON lines contain public identity and device user code only."""
-import json
 import re
 import sys
 import urllib.error

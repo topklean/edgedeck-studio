@@ -1,7 +1,6 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
-import "../design/Tokens.js" as Tokens
 import "../design" as Design
 
 Design.EdgeSurface {

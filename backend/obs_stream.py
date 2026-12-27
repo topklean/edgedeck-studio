@@ -12,7 +12,6 @@ import time
 
 from backend_protocol import emit
 from obs_config import (
-    CONFIG,
     DEFAULT_AUTO_RECONNECT,
     DEFAULT_RECONNECT_ATTEMPTS,
     load_config,
