@@ -130,6 +130,20 @@ Item {
     readonly property int selectedConfiguredCols: selectedDisplayCfg.canvasCols
     readonly property int selectedConfiguredRows: selectedDisplayCfg.canvasRows
     readonly property bool selectedGridDiffers: selectedDisplayCfg.configured && (selectedConfiguredCols !== selectedRecommendedGrid.cols || selectedConfiguredRows !== selectedRecommendedGrid.rows)
+    readonly property bool selectedCanAutoFitGrid: enabled && !!setDisplayGridReal && !!selectedScreenRow && selectedGridDiffers && selectedDisplayCfg.widgetCount === 0
+    readonly property bool selectedNeedsManualGridFit: selectedGridDiffers && selectedDisplayCfg.widgetCount > 0
+    property string lastAutoFitKey: ""
+    function maybeAutoFitEmptyGrid() {
+        if (!selectedCanAutoFitGrid || !requestedOutput) return false
+        const g = selectedRecommendedGrid
+        const key = requestedOutput + "|" + g.cols + "x" + g.rows
+        if (lastAutoFitKey === key) return false
+        lastAutoFitKey = key
+        return !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
+    }
+    onSelectedCanAutoFitGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
+    onRequestedOutputChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
+    onSelectedRecommendedGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
     readonly property var contextualInfo: selectedIsEdge ? information : Devices.screenInformationRows(selectedScreenRow, selectedRecommendedGrid)
     readonly property int activeDeckCount: inventory.rows.filter(r => r.deck.status === "resolved" && Devices.isDisplayDeckEnabled(r.name, activeDisplays, activeDeckOutput)).length
     readonly property bool canApplyDeckTarget: enabled && !!applyDeckOutputReal && !!candidate && candidate.status === "resolved" && requestedOutput !== activeDeckOutput
@@ -983,8 +997,8 @@ Item {
                                     }
                                     Text {
                                         Layout.fillWidth: true
-                                        visible: page.selectedGridDiffers
-                                        text: "Grille enregistrée : " + page.selectedConfiguredCols + " × " + page.selectedConfiguredRows + " (différente de la résolution détectée)."
+                                        visible: page.selectedNeedsManualGridFit
+                                        text: "Grille enregistrée : " + page.selectedConfiguredCols + " × " + page.selectedConfiguredRows + " (différente de la résolution détectée · " + page.selectedDisplayCfg.widgetCount + " widget(s) à recadrer)."
                                         color: page.colors.accentText
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
@@ -993,12 +1007,12 @@ Item {
                                 }
                                 Studio.StudioButton {
                                     objectName: "fitGridToScreenButton"
-                                    visible: !!page.setDisplayGridReal && !!page.selectedScreenRow && page.selectedGridDiffers
+                                    visible: !!page.setDisplayGridReal && !!page.selectedScreenRow && page.selectedNeedsManualGridFit
                                     Layout.minimumHeight: 44
                                     font.pixelSize: 12
                                     text: "Ajuster la grille"
                                     highlighted: true
-                                    enabled: page.enabled && page.selectedGridDiffers
+                                    enabled: page.enabled && page.selectedNeedsManualGridFit
                                     onClicked: page.fitDisplayGridToSelected()
                                 }
                             }

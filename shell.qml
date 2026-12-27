@@ -100,9 +100,36 @@ ShellRoot {
     QtObject {
         id: deckState
         property string editingDisplayOutput: ""
+        property var autoGridApplied: ({})
     }
     DeckSecondaryStore {
         id: secondaryStores
+    }
+    function autoFitEmptyDisplayGrids() {
+        if (!profileManager || !profileManager.activeProfileId || profileManager.busy) return
+        const displays = profileManager.activeDisplays || ({})
+        const counts = {}
+        for (let s of Quickshell.screens) {
+            if (!s || !s.name) continue
+            counts[s.name] = (counts[s.name] || 0) + 1
+        }
+        for (let s of Quickshell.screens) {
+            if (!s || !s.name || counts[s.name] !== 1) continue
+            if (!(s.width > 0 && s.height > 0)) continue
+            if (!Object.prototype.hasOwnProperty.call(displays, s.name)) continue
+            const cfg = displays[s.name]
+            if (!cfg || cfg.widgetCount > 0) continue
+            const liveStore = isPrimaryDisplay(s.name) ? dashboard : secondaryStores.storeFor(s.name)
+            if (liveStore && liveStore.ready && liveStore.widgets && liveStore.widgets.count > 0) continue
+            const recCols = s.width >= s.height ? 64 : Math.max(12, Math.min(64, Math.round(64 * s.width / s.height)))
+            const recRows = s.width >= s.height ? Math.max(12, Math.min(64, Math.round(64 * s.height / s.width))) : 64
+            if (cfg.canvasCols === recCols && cfg.canvasRows === recRows) continue
+            const key = profileManager.activeProfileId + "|" + s.name + "|" + recCols + "x" + recRows
+            if (deckState.autoGridApplied[s.name] === key) continue
+            deckState.autoGridApplied[s.name] = key
+            setDisplayGrid(s.name, recCols, recRows)
+            return
+        }
     }
     function syncSecondaryStores() {
         if (!profileManager || !profileManager.activeProfileId) return
@@ -120,6 +147,7 @@ ShellRoot {
             const ep = displayLayoutPath(edited)
             if (ep) secondaryStores.ensureStore(edited, ep, true)
         }
+        autoFitEmptyDisplayGrids()
     }
     function studioStore() {
         const edited = editingDisplay()
@@ -251,6 +279,7 @@ ShellRoot {
         }
         return a
     }
+    onTargetsChanged: autoFitEmptyDisplayGrids()
     function openStudioFromDeck(fromOutput) {
         overviewOpen = false
         // If no screen is free from a WlrLayer.Top fullscreen Deck, drop the caller to windowed mode so Studio is always visible.
@@ -288,6 +317,7 @@ ShellRoot {
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => {
             deckState.editingDisplayOutput = ""
+            deckState.autoGridApplied = ({})
             secondaryStores.clearAll()
             root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
             root.syncSecondaryStores()

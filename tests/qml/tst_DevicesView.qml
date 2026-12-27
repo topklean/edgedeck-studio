@@ -368,21 +368,35 @@ Item {
             verify(!fsSwitch.checked)
             verify(page.deckApplyFeedback.includes("fenêtre"))
 
-            // Simulate a grid mismatch (64x18 saved vs 64x36 detected) -> fitDisplayGridToSelected updates it
-            const mismatch = Object.assign({}, page.activeDisplays)
-            mismatch["DP-1"] = Object.assign({}, mismatch["DP-1"], {canvasCols: 64, canvasRows: 18})
-            page.activeDisplays = mismatch
+            // Empty display (0 widgets) with grid mismatch -> silently auto-fits without showing manual button
+            const emptyMismatch = Object.assign({}, page.activeDisplays)
+            emptyMismatch["DP-1"] = Object.assign({}, emptyMismatch["DP-1"], {canvasCols: 64, canvasRows: 18, widgetCount: 0})
+            page.activeDisplays = emptyMismatch
+            tryVerify(() => gridCalls.length === 1 && !page.selectedGridDiffers)
+            compare(gridCalls[0][0], "DP-1")
+            compare(gridCalls[0][1], 64)
+            compare(gridCalls[0][2], 36)
+            verify(!findChild(page, "fitGridToScreenButton").visible)
+
+            // Display WITH existing widgets (> 0) and grid mismatch -> NEVER auto-fits; shows manual confirmation button
+            page.lastAutoFitKey = ""
+            const occupiedMismatch = Object.assign({}, page.activeDisplays)
+            occupiedMismatch["DP-1"] = Object.assign({}, occupiedMismatch["DP-1"], {canvasCols: 64, canvasRows: 18, widgetCount: 2})
+            page.activeDisplays = occupiedMismatch
             verify(page.selectedGridDiffers)
+            verify(page.selectedNeedsManualGridFit)
+            compare(gridCalls.length, 1)
             tryVerify(() => {
                 const fitBtn = findChild(page, "fitGridToScreenButton")
                 return !!fitBtn && fitBtn.visible && fitBtn.height >= 44 && fitBtn.enabled
             })
             verify(page.fitDisplayGridToSelected())
-            compare(gridCalls.length, 1)
-            compare(gridCalls[0][0], "DP-1")
-            compare(gridCalls[0][1], 64)
-            compare(gridCalls[0][2], 36)
+            compare(gridCalls.length, 2)
+            compare(gridCalls[1][0], "DP-1")
+            compare(gridCalls[1][1], 64)
+            compare(gridCalls[1][2], 36)
             verify(!page.selectedGridDiffers)
+            verify(!findChild(page, "fitGridToScreenButton").visible)
 
             // Redundant "editDisplayLayoutButton" is removed (switching is done in Pages & Widgets)
             verify(!findChild(page, "editDisplayLayoutButton"))

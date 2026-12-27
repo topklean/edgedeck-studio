@@ -504,6 +504,7 @@ assert.match(shellSrc, /function setDisplayFullscreen\(/);
 assert.match(shellSrc, /function activeDeckDisplayList\(/);
 assert.match(shellSrc, /function editDisplayInStudio\(/);
 assert.match(shellSrc, /function studioStore\(\)/);
+assert.match(shellSrc, /function autoFitEmptyDisplayGrids\(\)/);
 assert.match(shellSrc, /DeckSecondaryStore\s*\{\s*id:\s*secondaryStores\s*\}/);
 assert.ok(shellSrc.indexOf('DeckSecondaryStore {') < shellSrc.indexOf('Variants {'), 'Secondary store pool lives at ShellRoot level before Variants');
 assert.match(shellSrc, /Audio\.AudioRoutingService\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
