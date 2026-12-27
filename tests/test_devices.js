@@ -522,8 +522,13 @@ assert.match(audioRoutingSrc, /property var extraStores:\s*\[\]/);
 assert.match(audioRoutingSrc, /property int extraRevision:\s*0/);
 assert.match(audioRoutingSrc, /readonly property string _requestsJson:/);
 assert.match(shellSrc, /DeckCanvas\s*\{/);
+assert.match(shellSrc, /WlrLayershell\.layer:\s*panel\.isPrimary \? WlrLayer\.Top : WlrLayer\.Bottom/);
+assert.match(shellSrc, /function openStudioFromDeck\(fromOutput\)/);
 assert.match(shellSrc, /FloatingWindow\s*\{[\s\S]*?id:\s*windowedDeck[\s\S]*?onClosed:\s*\{[\s\S]*?setDisplayDeckEnabled\(deckOutputName,\s*false/);
 assert.match(deckCanvasSrc, /width:canvasRoot\.deckStore\.canvasCols\*20; height:canvasRoot\.deckStore\.canvasRows\*20/);
+assert.ok(deckCanvasSrc.includes('objectName: "overviewOpenStudioButton"'), 'Overview Studio quick-escape button');
+assert.ok(deckCanvasSrc.includes('objectName: "overviewToggleWindowedButton"'), 'Overview Windowed/Fullscreen quick-escape button');
+assert.match(deckCanvasSrc, /event\.key === Qt\.Key_S && \(event\.modifiers & Qt\.ControlModifier\) && \(event\.modifiers & Qt\.ShiftModifier\)/);
 for (const token of [
     'objectName: "pageListDeckDisplaySelector"',
     'objectName: "pageListDeckDisplayButtons"',

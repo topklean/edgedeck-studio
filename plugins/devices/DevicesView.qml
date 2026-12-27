@@ -937,8 +937,8 @@ Item {
                                     Layout.fillWidth: true
                                     text: page.selectedDisplayFullscreen
                                         ? (page.selectedIsNonTouch
-                                           ? "Écran non tactile (pilotable à la souris). Sa configuration est enregistrée dans le profil actif et démarre par défaut sans page ni widget."
-                                           : "La configuration de chaque écran appartient au profil actif. Plusieurs écrans peuvent fonctionner en mode Deck en parallèle.")
+                                           ? "Écran secondaire en plein écran (couche arrière-plan) : Studio et vos fenêtres restent visibles par-dessus. Configuration enregistrée dans le profil actif (vide par défaut)."
+                                           : "Écran principal dédié en plein écran (toujours au premier plan). Accès rapide Studio / Fenêtre disponible dans la Vue d’ensemble (▦) ou via Ctrl+Shift+S.")
                                         : "Mode fenêtre actif : ce Deck s’ouvre dans une fenêtre redimensionnable. Fermer la fenêtre désactive automatiquement son mode Deck."
                                     color: page.colors.muted
                                     font.pixelSize: 12

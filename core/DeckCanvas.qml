@@ -21,6 +21,22 @@ Item {
     property bool windowedMode: false
     anchors.fill: parent
 
+    function openStudio() {
+        if (!canvasRoot.service) return
+        if (typeof canvasRoot.service.openStudioFromDeck === "function")
+            canvasRoot.service.openStudioFromDeck(canvasRoot.deckOutputName)
+        else {
+            canvasRoot.service.overviewOpen = false
+            canvasRoot.service.studioOpen = true
+        }
+    }
+    function toggleWindowedMode() {
+        if (!canvasRoot.service || typeof canvasRoot.service.setDisplayFullscreen !== "function" || !canvasRoot.deckOutputName) return false
+        const cols = canvasRoot.deckStore ? canvasRoot.deckStore.canvasCols : 64
+        const rows = canvasRoot.deckStore ? canvasRoot.deckStore.canvasRows : 18
+        return canvasRoot.service.setDisplayFullscreen(canvasRoot.deckOutputName, canvasRoot.windowedMode, cols, rows)
+    }
+
     Item {
         id:canvas
         width:canvasRoot.deckStore.canvasCols*20; height:canvasRoot.deckStore.canvasRows*20; anchors.centerIn:parent
@@ -138,6 +154,11 @@ Item {
         }
         onWidgetModeChanged: removalSelection = null
         Keys.onPressed: event => {
+            if (event.key === Qt.Key_S && (event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier)) {
+                event.accepted = true
+                if (!event.isAutoRepeat) canvasRoot.openStudio()
+                return
+            }
             if (event.key === Qt.Key_Delete && event.modifiers === Qt.NoModifier &&
                     canvas.activeFocus && canvas.removalSelection && !deletion.visible) {
                 event.accepted = true
@@ -653,22 +674,57 @@ Item {
             Rectangle {
                 anchors.top:parent.top; anchors.left:parent.left; anchors.right:parent.right
                 height:40; color:canvasRoot.deckStore.theme.panel; z:6
-                Text { anchors.left:parent.left; anchors.leftMargin:14; anchors.verticalCenter:parent.verticalCenter; text:"VUE D’ENSEMBLE  ·  "+canvasRoot.deckStore.pages.count+" pages"; font.pixelSize:15; font.bold:true; color:canvasRoot.deckStore.theme.accent }
+                Text {
+                    id: overviewTitle
+                    anchors.left:parent.left; anchors.leftMargin:14; anchors.verticalCenter:parent.verticalCenter
+                    text:"VUE D’ENSEMBLE  ·  "+canvasRoot.deckStore.pages.count+" pages"
+                    font.pixelSize:15; font.bold:true; color:canvasRoot.deckStore.theme.accent
+                    textFormat:Text.PlainText
+                }
                 Button {
                     visible: !!canvas.removalSelection
-                    anchors.centerIn: parent
-                    width: 420; height: 36
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: overviewTitle.right; anchors.leftMargin: 12
+                    anchors.right: overviewActionsRow.left; anchors.rightMargin: 12
+                    height: 34
                     text: canvas.removalSelection ? "Supprimer · " + canvas.removalSelection.label : ""
                     background: Rectangle { radius: 6; color: canvasRoot.deckStore.theme.surface; border.color: canvasRoot.deckStore.theme.accent }
-                    contentItem: Text { text: parent.text; textFormat: Text.PlainText; color: canvasRoot.deckStore.theme.text; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                    contentItem: Text { text: parent.text; textFormat: Text.PlainText; color: canvasRoot.deckStore.theme.text; font.pixelSize: 13; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: canvas.deleteSelection()
                 }
-                Text { visible: !canvas.removalSelection; anchors.centerIn:parent; width:440; horizontalAlignment:Text.AlignHCenter; elide:Text.ElideRight; text:canvas.overviewHint || (canvas.widgetMode?"Glisser pour déplacer · Appui long pour sélectionner":"Toucher pour ouvrir · Glisser · Appui long pour sélectionner"); font.pixelSize:13; color:canvasRoot.deckStore.theme.text }
+                Text {
+                    visible: !canvas.removalSelection
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: overviewTitle.right; anchors.leftMargin: 12
+                    anchors.right: overviewActionsRow.left; anchors.rightMargin: 12
+                    horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                    text: canvas.overviewHint || (canvas.widgetMode ? "Glisser pour déplacer · Appui long pour sélectionner" : "Toucher pour ouvrir · Glisser · Appui long pour sélectionner")
+                    font.pixelSize: 13; color: canvasRoot.deckStore.theme.text; textFormat: Text.PlainText
+                }
                 Row {
+                    id: overviewActionsRow
                     anchors.right:parent.right; anchors.rightMargin:8; anchors.verticalCenter:parent.verticalCenter; spacing:6
-                    Button { width:82; height:30; text:"Pages"; highlighted:!canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=false;canvas.overviewHint=""} }
-                    Button { width:82; height:30; text:"Widgets"; highlighted:canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=true;canvas.overviewHint=""} }
-                    Button { width:82; height:30; text:"Fermer"; onClicked:canvasRoot.service.overviewOpen=false }
+                    Button {
+                        objectName: "overviewOpenStudioButton"
+                        width: 74; height: 30; text: "Studio"
+                        Accessible.name: "Ouvrir EdgeDeck Studio"
+                        background: Rectangle { radius: 5; color: parent.down ? canvasRoot.deckStore.theme.accent : canvasRoot.deckStore.theme.surface; border.width: 1; border.color: canvasRoot.deckStore.theme.accent }
+                        contentItem: Text { text: parent.text; textFormat: Text.PlainText; font.pixelSize: 13; font.bold: true; color: parent.down ? canvasRoot.deckStore.theme.bg : canvasRoot.deckStore.theme.accent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        onClicked: canvasRoot.openStudio()
+                    }
+                    Button {
+                        objectName: "overviewToggleWindowedButton"
+                        visible: canvasRoot.deckOutputName.length > 0 && !!canvasRoot.service && typeof canvasRoot.service.setDisplayFullscreen === "function"
+                        width: 92; height: 30
+                        text: canvasRoot.windowedMode ? "Plein écran" : "Fenêtre"
+                        Accessible.name: canvasRoot.windowedMode ? "Passer ce Deck en plein écran" : "Passer ce Deck en mode fenêtre"
+                        background: Rectangle { radius: 5; color: parent.down ? canvasRoot.deckStore.theme.border : canvasRoot.deckStore.theme.surface; border.width: 1; border.color: canvasRoot.deckStore.theme.border }
+                        contentItem: Text { text: parent.text; textFormat: Text.PlainText; font.pixelSize: 13; color: canvasRoot.deckStore.theme.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        onClicked: canvasRoot.toggleWindowedMode()
+                    }
+                    Button { width:72; height:30; text:"Pages"; highlighted:!canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=false;canvas.overviewHint=""} }
+                    Button { width:78; height:30; text:"Widgets"; highlighted:canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=true;canvas.overviewHint=""} }
+                    Button { width:74; height:30; text:"Fermer"; onClicked:canvasRoot.service.overviewOpen=false }
                 }
             }
         }
