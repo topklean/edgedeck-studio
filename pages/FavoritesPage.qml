@@ -368,7 +368,12 @@ Item {
         readonly property color surfaceTone: page.shade("#192437","surface")
         color: page.toolbarShown ? Qt.rgba(surfaceTone.r, surfaceTone.g, surfaceTone.b, 0.90) : "transparent"
         Text { anchors.centerIn: parent; visible: page.toolbarShown; text: "↔ Pages"; font.pixelSize: 12; color: page.shade("#e2edf9","text") }
-        Rectangle { anchors.centerIn: parent; width: 38; height: 4; radius: 2; visible: !page.toolbarShown; color: page.shade("#e2edf9","text"); opacity: 0.55 }
+        Rectangle {
+            anchors.centerIn: parent; width: 38; height: 4; radius: 2; visible: !page.toolbarShown
+            color: page.shade("#e2edf9","text")
+            opacity: (!page.navigation || page.navigation.chromeIndicatorsVisible !== false) ? 0.55 : 0.0
+            Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
+        }
         SwipeSurface { id: navigationSurface; navigation: page.navigation }
     }
     Item {

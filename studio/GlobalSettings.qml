@@ -201,6 +201,17 @@ Item {
                                 onCommitted:n=>panel.store.setGlobal("gestureStripHeight",n)
                             }
                             SettingCheck {key:"showPageIndicator"; caption:"Afficher les indicateurs de pages"; detail:"Petits points en bas de l’écran, sans capturer les gestes."}
+                            SettingCheck {
+                                key:"chromeAutoHide"
+                                caption:"Masquer automatiquement les indicateurs"
+                                detail:"Estompe après inactivité les indicateurs de pages, les traits de tiroirs/slides et le bouton Vue monde. Ils réapparaissent dès une interaction."
+                            }
+                            SettingNumber {
+                                caption:"Délai avant masquage"; suffix:" s"; low:1; high:15; step:1; current:panel.store.globalSettings.chromeAutoHideSeconds
+                                enabled:panel.store.globalSettings.chromeAutoHide
+                                detail:"Temps d’affichage après la dernière interaction avant de masquer automatiquement les indicateurs (2 s par défaut)."
+                                onCommitted:n=>panel.store.setGlobal("chromeAutoHideSeconds",n)
+                            }
                         }
                         ColumnLayout {
                             Layout.fillWidth:true; visible:panel.category === "overview"; spacing:12
@@ -261,7 +272,7 @@ Item {
                         StudioButton {
                             text:"Rétablir cette catégorie"; enabled:panel.store.ready
                             onClicked: {
-                                const keys = panel.category === "navigation" ? ["swipeThreshold","wrapPages","animationPercent","gestureStripHeight","showPageIndicator"] : panel.category === "overview" ? ["showOverviewButton","overviewGesture","overviewThreshold"] : []
+                                const keys = panel.category === "navigation" ? ["swipeThreshold","wrapPages","animationPercent","gestureStripHeight","showPageIndicator","chromeAutoHide","chromeAutoHideSeconds"] : panel.category === "overview" ? ["showOverviewButton","overviewGesture","overviewThreshold"] : []
                                 for (let key of keys) panel.store.setGlobal(key,LayoutLogic.globalDefaults[key])
                                 if (panel.category === "studio") { panel.store.setGlobal("confirmDeletion",true); panel.zoomRequested(125); panel.zoomModifierRequested("ctrl"); panel.canvasGridSizeRequested("half") }
                             }

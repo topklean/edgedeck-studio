@@ -231,8 +231,8 @@ for(const w of [480,1280,2560]){
     eq(Drawer.overviewButtonX(w,[{x:w-200,y:0,width:192,height:48}]),w-231);
     eq(Drawer.overviewButtonX(w,[{x:w-200,y:40,width:192,height:48}]),w-31);
 }
-const shell=read('shell.qml');has(shell,'containmentMask: topGestureMask');eq((shell.match(/containmentMask: topGestureMask/g)||[]).length,2);
-has(shell,'bar.mapToItem(canvas,0,0,bar.width,bar.height)');has(shell,'!view.toolbarShown || !view.toolbarPinned');
+const shell=read('shell.qml'), deckCanvas=read('core/DeckCanvas.qml');has(shell,'DeckCanvas {');has(deckCanvas,'containmentMask: topGestureMask');eq((deckCanvas.match(/containmentMask: topGestureMask/g)||[]).length,2);
+has(deckCanvas,'bar.mapToItem(canvas,0,0,bar.width,bar.height)');has(deckCanvas,'!view.toolbarShown || !view.toolbarPinned');
 // Actual profileLive helper: only confirmed live, never truthy strings or inherited keys.
 Object.assign(ui,{profiles:{a:{live:true},b:{live:false},c:{live:'true'}},profileStatusValid:true});
 vm.runInContext(fn(read('modules/twitch/TwitchFavoritesState.qml'),'profileLive'),ui);
@@ -270,5 +270,5 @@ ok(!qml.includes('immersionButton') && !qml.includes('setImmersion'));
 for(const fragment of ['onPinchingChanged: if (pinching) finishGesture(true)','onCanceled: finishGesture(true)','onPressAndHold: tapCandidate = false','onReleased: mouse => releaseGesture(mouse)']) has(gesture,fragment);
 const rowWidth=472-8-6*4-5*40-28; ok(rowWidth>=110); eq(48-8,40);
 for(const glyph of ['panel-close','panel-open','more','chevron-up','chevron-down']) for(const folder of ['pages/icons','pages/icons/dark']) has(read(folder+'/'+glyph+'.svg'),'<svg');
-has(read('shell.qml'),'height: canvas.topGestureStripHeight');
+has(deckCanvas,'height: canvas.topGestureStripHeight');
 console.log(`${checks} checks floating favorites toolbar (state, guards, taps, geometry, resources and static QML wiring; no runtime)`);

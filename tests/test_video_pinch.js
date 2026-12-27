@@ -54,7 +54,8 @@ assert.match(gesture,/if \(pinching\) \{ mouse.accepted = false; return \}/);
 assert.match(qml,/enabled: page.activePage && playerPane.videoReady/);
 assert.match(qml,/onVideoReadyChanged: if \(!videoReady\) page.resetVideoPan\(\)/);
 assert.match(qml,/page.zoomed = !page.zoomed/);
-assert.match(shell,/minimumPointCount: 3\s+maximumPointCount: 3/);
+assert.match(shell,/DeckCanvas\s*\{/);
+assert.match(read('core/DeckCanvas.qml'),/minimumPointCount: 3\s+maximumPointCount: 3/);
 // Exercise the real page functions, including the guard around the legacy
 // zoom-mode change signal and invalidation of an in-progress pinch.
 const start=qml.indexOf('    function resetVideoPan()'), end=qml.indexOf('    // Keep the user',start);

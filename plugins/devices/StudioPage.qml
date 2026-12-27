@@ -21,6 +21,13 @@ DevicesView {
     onScanRevisionChanged: if (enabled && scanAvailable) deviceRuntime.scan()
     onEnabledChanged: if (!enabled && runtimeReady) deviceRuntime.cancel()
     onWriteStateChanged: if (!enabled && runtimeReady && writeState === "confirm") deviceRuntime.cancel()
-    configuredOutput: Quickshell.env("EDGE_OUTPUT") || "DP-3"
-    configuredStudio: Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1"
+    configuredOutput: studioContext && studioContext.activeDeckOutput ? studioContext.activeDeckOutput : (Quickshell.env("EDGE_OUTPUT") || "DP-3")
+    activeDeckOutput: configuredOutput
+    configuredStudio: studioContext && studioContext.preferredStudioOutput ? studioContext.preferredStudioOutput : (Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1")
+    activeDisplays: studioContext && studioContext.activeDisplays ? studioContext.activeDisplays : ({})
+    activeProfileName: studioContext && studioContext.activeProfileName ? studioContext.activeProfileName : ""
+    setDisplayDeckEnabledReal: studioContext && typeof studioContext.setDisplayDeckEnabled === "function" ? studioContext.setDisplayDeckEnabled : null
+    setDisplayFullscreenReal: studioContext && typeof studioContext.setDisplayFullscreen === "function" ? studioContext.setDisplayFullscreen : null
+    setDisplayGridReal: studioContext && typeof studioContext.setDisplayGrid === "function" ? studioContext.setDisplayGrid : null
+    setDisplayZoomReal: studioContext && typeof studioContext.setDisplayZoom === "function" ? studioContext.setDisplayZoom : null
 }

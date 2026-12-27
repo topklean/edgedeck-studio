@@ -228,7 +228,7 @@ Item {
         TwitchFavoritesWidget { favorites:host.resolvedFavorites; theme:host.theme; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; twitchAccountId:host.twitchAccountId; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
     }
     Component { id:favComp
-        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
+        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
     }
     Component { id:twitchComp
         Item {
@@ -244,7 +244,7 @@ Item {
             }
             ListModel { id: emptyTwitchChatModel }
             TwitchPage {
-                navigation:host.navigation; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme
+                navigation:host.navigation; anchors.fill:parent; theme:host.theme
                 streamData:host.resolvedStream
                 chatModel:host.twitchAccountUnselected ? emptyTwitchChatModel : (host.usesSecondaryOwnChat ? secondaryTwitchChat.chatMessages : host.service.chatModel)
                 chatStatus:host.twitchAccountUnselected ? "Sélectionne un compte Twitch dans Studio." : (host.usesSecondaryOwnChat ? secondaryTwitchChat.chatStatus : host.service.chatStatus)
@@ -253,9 +253,9 @@ Item {
         }
     }
     Component { id:systemComp
-        Item { SystemPage { width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; metrics:host.service.metrics; history:host.service.cpuHistory } }
+        Item { SystemPage { anchors.fill:parent; theme:host.theme; metrics:host.service.metrics; history:host.service.cpuHistory } }
     }
     Component { id:videoComp
-        Item { VideoPage { audioRouting:host.service.audioRouting; widgetId:host.widgetId; width:1280; height:360; anchors.centerIn:parent; scale:Math.min(parent.width/width,parent.height/height); theme:host.theme; folderPath:host.path.startsWith("/")?host.path:host.service.videosDir; activePage:host.activePage; navigation:host.navigation } }
+        Item { VideoPage { audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; folderPath:host.path.startsWith("/")?host.path:host.service.videosDir; activePage:host.activePage; navigation:host.navigation } }
     }
 }

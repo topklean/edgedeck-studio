@@ -12,6 +12,7 @@ Item {
     property string activeProfileDir: ""
     property string activeDashboardPath: ""
     property string activeAccountsDir: ""
+    property var activeDisplays: ({})
     property var profiles: []
     property bool ready: false
     property bool busy: worker.running
@@ -27,6 +28,8 @@ Item {
     signal profileDeleted(string deletedDashboardPath)
     signal profileActivated(string profileId, string profileDir, string dashboardPath, bool initialLoad)
     signal activeProfileMutated(bool layoutChanged, bool accountsChanged, bool playlistsChanged, string message)
+    signal displayLayoutReady(string output, string dashboardPath, bool primary)
+    signal displayGridUpdated(string output, string dashboardPath, bool primary)
     signal profileInspected(string profileId, var inventory)
     signal transferCompleted(bool ok, string message, var warnings, var counts)
     signal operationFinished(string action, bool ok, string message)
@@ -72,6 +75,7 @@ Item {
         if (typeof payload.activeProfileDir === "string" && payload.activeProfileDir) activeProfileDir = payload.activeProfileDir
         if (typeof payload.activeDashboardPath === "string" && payload.activeDashboardPath) activeDashboardPath = payload.activeDashboardPath
         if (typeof payload.activeAccountsDir === "string") activeAccountsDir = payload.activeAccountsDir
+        if (payload.activeDisplays && typeof payload.activeDisplays === "object") activeDisplays = payload.activeDisplays
         if (payload.migrated === true) migratedOnStartup = true
 
         ready = activeDashboardPath.length > 0
@@ -89,6 +93,12 @@ Item {
                 activeProfileMutated(!!payload.layoutChanged, !!payload.accountsChanged, !!payload.playlistsChanged, lastMessage)
             }
             transferCompleted(!!payload.ok, lastMessage, Array.isArray(payload.warnings) ? payload.warnings : [], payload.counts || ({}))
+        } else if (payload.action === "ensure-display-layout") {
+            if (payload.ok && payload.output && payload.dashboardPath)
+                displayLayoutReady(String(payload.output), String(payload.dashboardPath), !!payload.primary)
+        } else if (payload.action === "set-display-grid" || payload.action === "set-display-zoom") {
+            if (payload.ok && payload.output && payload.dashboardPath)
+                displayGridUpdated(String(payload.output), String(payload.dashboardPath), !!payload.primary)
         }
         operationFinished(String(payload.action || busyAction || ""), !!payload.ok, lastMessage)
     }
@@ -138,6 +148,61 @@ Item {
         if (description !== undefined && description !== null)
             args.push("--description", String(description).trim())
         _run("rename", args, false, false)
+    }
+
+    function displayDashboardPath(output, primary) {
+        if (primary) return activeDashboardPath
+        if (activeDisplays && output && activeDisplays[output] && activeDisplays[output].dashboardPath)
+            return activeDisplays[output].dashboardPath
+        if (activeProfileDir && output)
+            return activeProfileDir + "/displays/" + output + ".json"
+        return ""
+    }
+
+    function setDisplayDeck(output, enabled, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean) return false
+        const args = ["set-display-deck", "--output", clean, "--enabled", enabled ? "1" : "0", "--primary", primary ? "1" : "0"]
+        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        _run("set-display-deck", args, false, false)
+        return true
+    }
+
+    function ensureDisplayLayout(output, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean) return false
+        const args = ["ensure-display-layout", "--output", clean, "--primary", primary ? "1" : "0"]
+        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        _run("ensure-display-layout", args, false, true)
+        return true
+    }
+
+    function setDisplayGrid(output, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean || !Number.isFinite(cols) || !Number.isFinite(rows)) return false
+        const args = ["set-display-grid", "--output", clean, "--primary", primary ? "1" : "0", "--cols", String(Math.round(cols)), "--rows", String(Math.round(rows))]
+        _run("set-display-grid", args, false, true)
+        return true
+    }
+
+    function setDisplayFullscreen(output, fullscreen, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean) return false
+        const args = ["set-display-fullscreen", "--output", clean, "--fullscreen", fullscreen ? "1" : "0", "--primary", primary ? "1" : "0"]
+        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        _run("set-display-fullscreen", args, false, false)
+        return true
+    }
+
+    function setDisplayZoom(output, zoomPercent, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean || !Number.isFinite(zoomPercent) || !Number.isFinite(cols) || !Number.isFinite(rows)) return false
+        const args = ["set-display-zoom", "--output", clean, "--zoom", String(Math.round(zoomPercent)), "--primary", primary ? "1" : "0", "--cols", String(Math.round(cols)), "--rows", String(Math.round(rows))]
+        _run("set-display-zoom", args, false, true)
+        return true
     }
 
     function deleteProfile(profileId) {

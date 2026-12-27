@@ -7,7 +7,10 @@ Item {
     id: scene
     width: 900; height: 600
     property bool active: true
+    property real studioZoom: 1
     property var intents: []
+    property var deckMoves: []
+    property string liveDeckOutput: "DP-3"
     property var colors: Palette.fallback
     QtObject {
         id: first
@@ -24,7 +27,7 @@ Item {
     Devices.DevicesView {
         id: page
         anchors.fill: parent
-        studioContext: ({tabId:"devices", colors:scene.colors, active:scene.active, windowVisible:scene.active})
+        studioContext: ({tabId:"devices", colors:scene.colors, active:scene.active, windowVisible:scene.active, zoom:scene.studioZoom})
         configuredOutput: "DP-3"
         configuredStudio: "DP-1"
         screens: [first, scene.second, scene.third]
@@ -143,7 +146,7 @@ Item {
             for (const name of ["DP-3", "DP-1", "HDMI-A-1"]) {
                 tryVerify(() => {
                     const action = findChild(page, "choose_" + name)
-                    return !!action && action.height >= 44
+                    return !!action && action.width > 0 && action.height >= 44
                 }, 5000, "Association: hauteur tactile minimale de 44 px pour " + name)
             }
             const button = findChild(page, "choose_HDMI-A-1")
@@ -188,6 +191,257 @@ Item {
             scene.colors = Palette.resolve({bg:"#f0f0f0",panel:"#eeeeee",surface:"#dddddd",border:"#aaaaaa",accent:"#005555",text:"#111111",muted:"#444444",secondary:"#555555"})
             compare(page.colors.text, scene.colors.text)
             compare(findChild(page, "choose_HDMI-A-1").editorColors.text, scene.colors.text)
+        }
+        function test_columns_quick_actions_and_combos() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            scene.width = 960
+            scene.studioZoom = 1.25
+            scene.colors = Palette.fallback
+            page.screens = [first, scene.second, scene.third]
+            page.probeResult = {schema:1,status:"resolved",displayBackend:"Niri",sources:{display:"ok",edid:"ok",ddc:"ok"},target:{
+                name:"DP-3",model:"XENEON EDGE",serial:"fixture",edid:null,
+                display:{backend:"Niri",manufacturer:"Fixture",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"other",vrrSupported:true,vrrEnabled:false,
+                    logicalSize:[2560,720],position:[0,0],maxBpc:null,modes:[
+                      {id:"native",width:2560,height:720,refreshMilliHz:60266,preferred:true},
+                      {id:"other",width:1920,height:1080,refreshMilliHz:59939,preferred:false}]},
+                ddc:{serial:"fixture",bus:8,connector:"card1-DP-3",manufacturer:"Fixture",vcpVersion:"2.2",capabilityStatus:"ok",valueStatus:"ok",features:[
+                    {code:"10",label:"Luminosité",kind:"continuous",current:50,maximum:100,declared:true,choices:[]},
+                    {code:"14",label:"Préréglage couleur",kind:"choice",current:"05",declared:true,choices:["01","05"]}]}}}
+
+            verify(!!findChild(page, "devicesLeftRail"))
+            verify(!!findChild(page, "devicesQuickActionsBar"))
+            for (const name of ["scanDevices", "quickPreferredMode", "quickRotateNext", "quickResetDrafts", "quickToggleFold"]) {
+                const btn = findChild(page, name)
+                verify(!!btn, "Quick action missing: " + name)
+                verify(btn.height >= 44, "Quick action touch height: " + name)
+            }
+
+            // Quick actions: preferred mode & rotate +90
+            scene.intents = []
+            const prefBtn = findChild(page, "quickPreferredMode")
+            verify(prefBtn.enabled)
+            mouseClick(prefBtn)
+            compare(scene.intents.length, 1)
+            compare(scene.intents[0][0], "mode")
+            compare(scene.intents[0][1], "native")
+
+            const rotBtn = findChild(page, "quickRotateNext")
+            verify(rotBtn.enabled)
+            mouseClick(rotBtn)
+            compare(scene.intents.length, 2)
+            compare(scene.intents[1][0], "rotation")
+            compare(scene.intents[1][1], 90)
+
+            // StudioComboBox zoom + theme coherence
+            const modeCombo = findChild(page, "displayModeCombo")
+            verify(!!modeCombo)
+            compare(modeCombo.popupZoom, 1.25)
+            compare(modeCombo.editorColors.text, scene.colors.text)
+            tryVerify(() => !!findChild(page, "vcpChoiceCombo_14"))
+            const vcpCombo = findChild(page, "vcpChoiceCombo_14")
+            compare(vcpCombo.popupZoom, 1.25)
+            compare(vcpCombo.editorColors.text, scene.colors.text)
+
+            // Draft reset quick action
+            const resetDraftsBtn = findChild(page, "quickResetDrafts")
+            verify(!resetDraftsBtn.enabled)
+            page.draftScale = 1.5
+            verify(page.hasPendingDrafts)
+            verify(resetDraftsBtn.enabled)
+            mouseClick(resetDraftsBtn)
+            compare(page.draftScale, 1)
+            verify(!page.hasPendingDrafts)
+
+            // Collapse/expand all sections quick action
+            const toggleFoldBtn = findChild(page, "quickToggleFold")
+            verify(page.allSectionsOpen)
+            mouseClick(toggleFoldBtn)
+            verify(!page.allSectionsOpen)
+            mouseClick(toggleFoldBtn)
+            verify(page.allSectionsOpen)
+
+            // Contextual right panel switches cleanly when clicking a non-touch screen card in left column
+            const hdmiCardBtn = findChild(page, "choose_HDMI-A-1")
+            verify(!!hdmiCardBtn && hdmiCardBtn.height >= 44)
+            mouseClick(hdmiCardBtn)
+            compare(page.requestedOutput, "HDMI-A-1")
+            verify(!page.selectedIsEdge)
+            verify(!findChild(page, "sectionDisplay").visible)
+            verify(!findChild(page, "sectionHardware").visible)
+            verify(findChild(page, "selectedDisplayTitle").text.includes("HDMI-A-1"))
+
+            // Switch back to Edge display in left column
+            mouseClick(findChild(page, "choose_DP-3"))
+            compare(page.requestedOutput, "DP-3")
+            verify(page.selectedIsEdge)
+            verify(findChild(page, "sectionDisplay").visible)
+            verify(findChild(page, "sectionHardware").visible)
+
+            // Light theme (Arctic Light) propagation to StudioComboBox
+            scene.colors = Palette.resolve({bg:"#f4f7fb",panel:"#ffffff",surface:"#e8eef5",border:"#c4d0df",accent:"#1976d2",text:"#16202a",muted:"#4a5a6a",secondary:"#5a6b7c"})
+            compare(modeCombo.editorColors.text, scene.colors.text)
+            compare(vcpCombo.editorColors.text, scene.colors.text)
+            scene.studioZoom = 1
+            scene.colors = Palette.fallback
+            page.probeResult = null
+        }
+        function test_parallel_multi_deck_inside_profile() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            scene.width = 960
+            scene.studioZoom = 1.25
+            scene.colors = Palette.fallback
+            const toggleCalls = []
+            const fullscreenCalls = []
+            const gridCalls = []
+            const zoomCalls = []
+            page.screens = [first, scene.second, scene.third]
+            page.activeProfileName = "Principal"
+            page.activeDisplays = ({"DP-3": {enabled:true, primary:true, fullscreen:true, zoomPercent:100, canvasCols:64, canvasRows:18, pageCount:2, widgetCount:5}})
+            page.setDisplayDeckEnabledReal = (name, on, cols, rows) => {
+                toggleCalls.push([name, on, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                const prev = next[name] || ({})
+                const isPrimary = name === "DP-3"
+                next[name] = {enabled: !!on, primary: isPrimary, fullscreen: typeof prev.fullscreen === "boolean" ? prev.fullscreen : isPrimary, zoomPercent: Number.isFinite(prev.zoomPercent) ? prev.zoomPercent : (isPrimary ? 100 : 150), canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}
+                page.activeDisplays = next
+                return true
+            }
+            page.setDisplayFullscreenReal = (name, fs, cols, rows) => {
+                fullscreenCalls.push([name, fs, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:name === "DP-3", zoomPercent:name === "DP-3" ? 100 : 150, canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}), {fullscreen: !!fs})
+                page.activeDisplays = next
+                return true
+            }
+            page.setDisplayGridReal = (name, cols, rows) => {
+                gridCalls.push([name, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:false, zoomPercent:150, pageCount:0, widgetCount:0}), {canvasCols: cols, canvasRows: rows})
+                page.activeDisplays = next
+                return true
+            }
+            page.setDisplayZoomReal = (name, z, cols, rows) => {
+                zoomCalls.push([name, z, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:false, pageCount:0, widgetCount:0}), {zoomPercent: z, canvasCols: cols, canvasRows: rows})
+                page.activeDisplays = next
+                return true
+            }
+
+            // No per-screen profile picker exists
+            verify(!findChild(page, "displayProfileCombo"))
+
+            // Initially only DP-3 is in Deck mode (fullscreen by default, 64x18); newly detected non-Edge DP-1 (1920x1080) defaults to windowed (fullscreen=false), 150% zoom -> 64x36 grid, 0 pages & 0 widgets
+            compare(page.activeDeckCount, 1)
+            verify(page.choose("DP-1"))
+            verify(page.selectedIsNonTouch)
+            compare(page.selectedDisplayZoom, 150)
+            compare(page.selectedDisplayCfg.pageCount, 0)
+            compare(page.selectedDisplayCfg.widgetCount, 0)
+            compare(page.selectedRecommendedGrid.cols, 64)
+            compare(page.selectedRecommendedGrid.rows, 36)
+            verify(!page.selectedDisplayDeckEnabled)
+            verify(!page.selectedDisplayFullscreen)
+            verify(findChild(page, "deckZoomControl").visible)
+            verify(findChild(page, "selectedDisplayContentSummary").text.includes("Aucune page"))
+
+            // Turn ON independent Mode Deck switch on DP-1 inside the active profile -> parallel with DP-3, windowed by default!
+            const deckSwitch = findChild(page, "deckModeSwitch")
+            const fsSwitch = findChild(page, "deckFullscreenSwitch")
+            verify(!!deckSwitch && deckSwitch.enabled && !deckSwitch.checked)
+            verify(!!fsSwitch && !fsSwitch.checked)
+            verify(page.toggleDisplayDeckMode("DP-1", true))
+            compare(toggleCalls.length, 1)
+            compare(toggleCalls[0][0], "DP-1")
+            compare(toggleCalls[0][1], true)
+            compare(toggleCalls[0][2], 64)
+            compare(toggleCalls[0][3], 36)
+            compare(page.activeDeckCount, 2)
+            verify(page.selectedDisplayDeckEnabled)
+            verify(!page.selectedDisplayFullscreen)
+
+            // Quick 25%-step zoom presets (100% -> 96x54 on 1920x1080, 125% -> 77x43, back to 150% -> 64x36)
+            const zoom100Btn = findChild(page, "deckZoomBtn_100")
+            verify(!!zoom100Btn && zoom100Btn.height >= 44)
+            verify(page.applyDisplayZoom(100))
+            compare(zoomCalls.length, 1)
+            compare(zoomCalls[0][0], "DP-1")
+            compare(zoomCalls[0][1], 100)
+            compare(zoomCalls[0][2], 96)
+            compare(zoomCalls[0][3], 54)
+            compare(page.selectedDisplayZoom, 100)
+            compare(page.selectedRecommendedGrid.cols, 96)
+            compare(page.selectedRecommendedGrid.rows, 54)
+            verify(page.applyDisplayZoom(150))
+            compare(page.selectedDisplayZoom, 150)
+            compare(page.selectedRecommendedGrid.cols, 64)
+            compare(page.selectedRecommendedGrid.rows, 36)
+
+            // Toggle Mode plein écran ON -> fullscreen, then back OFF -> windowed
+            verify(page.toggleDisplayFullscreen("DP-1", true))
+            compare(fullscreenCalls.length, 1)
+            compare(fullscreenCalls[0][0], "DP-1")
+            compare(fullscreenCalls[0][1], true)
+            verify(page.selectedDisplayFullscreen)
+            verify(fsSwitch.checked)
+            verify(page.deckApplyFeedback.includes("plein écran"))
+            verify(page.toggleDisplayFullscreen("DP-1", false))
+            compare(fullscreenCalls.length, 2)
+            compare(fullscreenCalls[1][1], false)
+            verify(!page.selectedDisplayFullscreen)
+            verify(!fsSwitch.checked)
+            verify(page.deckApplyFeedback.includes("fenêtre"))
+
+            // Empty display (0 widgets) with grid mismatch -> silently auto-fits to 64x36 (150% zoom) without showing manual button
+            const emptyMismatch = Object.assign({}, page.activeDisplays)
+            emptyMismatch["DP-1"] = Object.assign({}, emptyMismatch["DP-1"], {canvasCols: 64, canvasRows: 18, widgetCount: 0})
+            page.activeDisplays = emptyMismatch
+            tryVerify(() => gridCalls.length === 1 && !page.selectedGridDiffers)
+            compare(gridCalls[0][0], "DP-1")
+            compare(gridCalls[0][1], 64)
+            compare(gridCalls[0][2], 36)
+            verify(!findChild(page, "fitGridToScreenButton").visible)
+
+            // Display WITH existing widgets (> 0) and grid mismatch -> NEVER auto-fits; shows manual confirmation button
+            page.lastAutoFitKey = ""
+            const occupiedMismatch = Object.assign({}, page.activeDisplays)
+            occupiedMismatch["DP-1"] = Object.assign({}, occupiedMismatch["DP-1"], {canvasCols: 64, canvasRows: 18, widgetCount: 2})
+            page.activeDisplays = occupiedMismatch
+            verify(page.selectedGridDiffers)
+            verify(page.selectedNeedsManualGridFit)
+            compare(gridCalls.length, 1)
+            tryVerify(() => {
+                const fitBtn = findChild(page, "fitGridToScreenButton")
+                return !!fitBtn && fitBtn.visible && fitBtn.height >= 44 && fitBtn.enabled
+            })
+            verify(page.fitDisplayGridToSelected())
+            compare(gridCalls.length, 2)
+            compare(gridCalls[1][0], "DP-1")
+            compare(gridCalls[1][1], 64)
+            compare(gridCalls[1][2], 36)
+            verify(!page.selectedGridDiffers)
+            verify(!findChild(page, "fitGridToScreenButton").visible)
+
+            // Redundant "editDisplayLayoutButton" is removed (switching is done in Pages & Widgets)
+            verify(!findChild(page, "editDisplayLayoutButton"))
+
+            // Turn OFF DP-1 Mode Deck independently -> DP-3 remains active
+            verify(page.toggleDisplayDeckMode("DP-1", false))
+            compare(page.activeDeckCount, 1)
+            verify(!page.selectedDisplayDeckEnabled)
+
+            // Cleanup
+            page.setDisplayDeckEnabledReal = null
+            page.setDisplayFullscreenReal = null
+            page.setDisplayGridReal = null
+            page.setDisplayZoomReal = null
+            page.activeDisplays = ({})
+            page.activeProfileName = ""
+            page.requestedOutput = page.configuredOutput
+            page.deckApplyFeedback = ""
+            scene.studioZoom = 1
         }
     }
 }

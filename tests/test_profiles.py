@@ -324,6 +324,102 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertFalse(res_last["ok"])
             self.assertTrue(any("dernière page" in w.lower() for w in res_last["warnings"]))
 
+    def test_profile_scoped_multi_displays_empty_default_and_migration(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "studio"
+            legacy = Path(tmp) / "legacy"
+            # Legacy dashboard.json with existing pages/widgets must remain untouched on migration
+            root.mkdir(parents=True, exist_ok=True)
+            (root / "dashboard.json").write_text(json.dumps({
+                "schemaVersion": 1,
+                "themeIndex": 1,
+                "globalSettings": {},
+                "currentPage": "p-main",
+                "pages": [{"pid": "p-main", "name": "Accueil", "icon": "home"}],
+                "widgets": [{"wid": "w1", "pid": "p-main", "kind": "clock", "gx": 0, "gy": 0, "gw": 12, "gh": 6}],
+            }), encoding="utf-8")
+
+            index, migrated = profiles.ensure_initialized(root, legacy)
+            self.assertTrue(migrated)
+            state0 = profiles.build_state(root, legacy, index)
+            self.assertEqual(state0["activeDisplays"], {})
+            self.assertEqual(state0["profiles"][0]["pageCount"], 1)
+            self.assertEqual(state0["profiles"][0]["widgetCount"], 1)
+
+            # Activate DP-3 (primary) -> uses profiles/principal/dashboard.json without breaking anything
+            r1 = profiles.action_set_display_deck("DP-3", True, True, 64, 18, root, legacy)
+            self.assertTrue(r1["ok"])
+            self.assertTrue(r1["activeDisplays"]["DP-3"]["enabled"])
+            self.assertTrue(r1["activeDisplays"]["DP-3"]["primary"])
+            self.assertEqual(r1["activeDisplays"]["DP-3"]["pageCount"], 1)
+            self.assertEqual(r1["activeDisplays"]["DP-3"]["widgetCount"], 1)
+
+            # Activate new secondary screen HDMI-A-1 (2560x1440 -> native 128x72) inside Principal
+            # -> NO new profile created, and HDMI-A-1 starts EMPTY (0 pages, 0 widgets)!
+            r2 = profiles.action_set_display_deck("HDMI-A-1", True, False, 128, 72, root, legacy)
+            self.assertTrue(r2["ok"])
+            self.assertEqual(len(r2["profiles"]), 1)
+            hdmi_cfg = r2["activeDisplays"]["HDMI-A-1"]
+            self.assertTrue(hdmi_cfg["enabled"])
+            self.assertFalse(hdmi_cfg["primary"])
+            self.assertEqual((hdmi_cfg["canvasCols"], hdmi_cfg["canvasRows"]), (128, 72))
+            self.assertEqual((hdmi_cfg["pageCount"], hdmi_cfg["widgetCount"]), (0, 0))
+            hdmi_path = root / "profiles" / "principal" / "displays" / "HDMI-A-1.json"
+            self.assertTrue(hdmi_path.is_file())
+            hdmi_doc = json.loads(hdmi_path.read_text(encoding="utf-8"))
+            self.assertEqual(hdmi_doc["pages"], [])
+            self.assertEqual(hdmi_doc["widgets"], [])
+
+            # Creating & switching to another profile isolates its display config completely
+            r_new = profiles.action_create("Streaming", "", True, root, legacy)
+            self.assertTrue(r_new["ok"])
+            self.assertEqual(r_new["activeDisplays"], {})
+
+            # Cloning Principal preserves both displays.json and displays/HDMI-A-1.json (including 128x72 grid)
+            r_clone = profiles.action_clone("principal", "Copie", "", True, False, False, False, True, root, legacy)
+            self.assertTrue(r_clone["ok"])
+            self.assertTrue(r_clone["activeDisplays"]["HDMI-A-1"]["enabled"])
+            self.assertEqual((r_clone["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_clone["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (128, 72))
+            self.assertEqual(r_clone["activeDisplays"]["HDMI-A-1"]["pageCount"], 0)
+
+            # Adjusting grid on HDMI-A-1 updates its layout file inside the active profile and clamps widgets
+            clone_id = r_clone["profileId"]
+            clone_hdmi = root / "profiles" / clone_id / "displays" / "HDMI-A-1.json"
+            clone_hdmi.write_text(json.dumps({
+                "schemaVersion": 1, "canvasCols": 128, "canvasRows": 72, "themeIndex": 0, "globalSettings": {},
+                "currentPage": "p1", "pages": [{"pid": "p1", "name": "P1", "icon": ""}],
+                "widgets": [{"wid": "w-low", "pid": "p1", "kind": "clock", "gx": 100, "gy": 60, "gw": 12, "gh": 6}],
+            }), encoding="utf-8")
+            r_grid = profiles.action_set_display_grid("HDMI-A-1", False, 64, 18, root, legacy)
+            self.assertTrue(r_grid["ok"])
+            reloaded = json.loads(clone_hdmi.read_text(encoding="utf-8"))
+            self.assertLessEqual(reloaded["widgets"][0]["gx"] + reloaded["widgets"][0]["gw"], 64)
+            self.assertLessEqual(reloaded["widgets"][0]["gy"] + reloaded["widgets"][0]["gh"], 18)
+
+            # Primary (Edge) defaults to fullscreen=True, zoom=100%; non-Edge secondary defaults to windowed (fullscreen=False) and zoom=150%
+            self.assertTrue(r1["activeDisplays"]["DP-3"]["fullscreen"])
+            self.assertEqual(r1["activeDisplays"]["DP-3"]["zoomPercent"], 100)
+            self.assertFalse(r_grid["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            self.assertEqual(r_grid["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 150)
+            # Explicit zoom change (125%) updates both zoomPercent and grid atomically
+            r_zoom = profiles.action_set_display_zoom("HDMI-A-1", 125, False, 102, 58, root, legacy)
+            self.assertTrue(r_zoom["ok"])
+            self.assertEqual(r_zoom["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
+            self.assertEqual((r_zoom["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_zoom["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (102, 58))
+            # Explicit toggle to fullscreen ON on HDMI-A-1 preserves zoomPercent=125
+            r_fs = profiles.action_set_display_fullscreen("HDMI-A-1", True, False, 102, 58, root, legacy)
+            self.assertTrue(r_fs["ok"])
+            self.assertTrue(r_fs["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            self.assertEqual(r_fs["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
+            # Switching back to windowed mode works and zoomPercent + fullscreen are preserved when cloning
+            r_win = profiles.action_set_display_fullscreen("HDMI-A-1", False, False, 102, 58, root, legacy)
+            self.assertTrue(r_win["ok"])
+            self.assertFalse(r_win["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            r_clone2 = profiles.action_clone(clone_id, "Copie Fenetre", "", True, False, False, False, True, root, legacy)
+            self.assertTrue(r_clone2["ok"])
+            self.assertFalse(r_clone2["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            self.assertEqual(r_clone2["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
+
 
 if __name__ == "__main__":
     unittest.main()

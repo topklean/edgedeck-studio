@@ -59,9 +59,12 @@ class MonitorGaugeAndSimulationTest(unittest.TestCase):
         ):
             self.assertIn(token, store)
 
+        shell = (ROOT / 'shell.qml').read_text(encoding='utf-8')
+        deck_canvas = (ROOT / 'core/DeckCanvas.qml').read_text(encoding='utf-8')
+        self.assertIn('DeckCanvas {', shell)
         self.assertIn('property var monitorDemoValue: null', host)
         self.assertIn('demoValue:host.monitorDemoValue', host)
-        self.assertIn('monitorDemoValue: dashboard.monitorSimulationPreview && dashboard.monitorSimulationPreview.wid===widget.wid ? dashboard.monitorSimulationPreview.value : null', shell)
+        self.assertIn('monitorDemoValue: canvasRoot.deckStore.monitorSimulationPreview && canvasRoot.deckStore.monitorSimulationPreview.wid===widget.wid ? canvasRoot.deckStore.monitorSimulationPreview.value : null', deck_canvas)
         self.assertIn('demoValue: win.store.monitorSimulationPreview && win.store.monitorSimulationPreview.wid === block.wid ? win.store.monitorSimulationPreview.value : null', canvas)
         self.assertIn('store.previewMonitorSimulation(panel.selected.wid, panel.testValue)', props)
         self.assertIn('store.clearMonitorSimulationPreview()', props)
@@ -76,6 +79,8 @@ class MonitorGaugeAndSimulationTest(unittest.TestCase):
         zones = (ROOT / 'core/MonitorZones.js').read_text(encoding='utf-8')
         opts = (ROOT / 'core/LayoutOptions.js').read_text(encoding='utf-8')
         shell = (ROOT / 'shell.qml').read_text(encoding='utf-8')
+        deck_canvas = (ROOT / 'core/DeckCanvas.qml').read_text(encoding='utf-8')
+        self.assertIn('DeckCanvas {', shell)
         mon = (ROOT / 'widgets/MonitorWidget.qml').read_text(encoding='utf-8')
         props = (ROOT / 'studio/MonitorProperties.qml').read_text(encoding='utf-8')
 
@@ -91,8 +96,8 @@ class MonitorGaugeAndSimulationTest(unittest.TestCase):
         for key in ('monitorWarnColor', 'monitorCriticalColor'):
             self.assertIn(f'"{key}":""', opts)
             self.assertIn(f"key==='{key}'", opts)
-            self.assertIn(f'required property string {key}', shell)
-            self.assertIn(f'{key}:widget.{key}', shell)
+            self.assertIn(f'required property string {key}', deck_canvas)
+            self.assertIn(f'{key}:widget.{key}', deck_canvas)
             self.assertIn(f'keyName: "{key}"', props)
 
         for token in (

@@ -197,6 +197,166 @@ function modeById(modes, id) {
     return (modes || []).find(m => m.id === id) || null
 }
 
+function preferredMode(modes) {
+    return (modes || []).find(m => m && m.preferred === true) || null
+}
+
+function modeChoices(modes, currentModeId) {
+    return (modes || []).map(m => {
+        const tags = []
+        if (m.id === currentModeId) tags.push("actuel")
+        if (m.preferred === true) tags.push("préféré")
+        return {
+            value: m.id,
+            label: modeLabel(m) + (tags.length ? " · " + tags.join(" · ") : "")
+        }
+    })
+}
+
+function choiceFeatureOptions(feature) {
+    if (!feature || feature.kind !== "choice" || !Array.isArray(feature.choices)) return []
+    return feature.choices.map(c => ({
+        value: c,
+        label: "0x" + c + (c === feature.current ? " · actuel" : "")
+    }))
+}
+
+function nextRotation(currentDegrees) {
+    if (currentDegrees === 0) return 90
+    if (currentDegrees === 90) return 180
+    if (currentDegrees === 180) return -90
+    if (currentDegrees === 270) return 0
+    return null
+}
+
+function isNonTouchRow(row) {
+    return !!row && (!row.details || row.details.isEdge !== true)
+}
+
+function shortDimensions(target) {
+    if (!target || !target.capabilities) return ""
+    const w = target.capabilities.width, h = target.capabilities.height
+    return w !== null && h !== null ? w + " × " + h : ""
+}
+
+var DISPLAY_ZOOM_STEPS = [100, 125, 150, 175, 200]
+
+function normalizeDisplayZoom(zoomPercent, isEdge) {
+    const fallback = isEdge ? 100 : 150
+    if (!Number.isFinite(zoomPercent)) return fallback
+    let best = DISPLAY_ZOOM_STEPS[0]
+    let bestDist = Math.abs(zoomPercent - best)
+    for (let i = 1; i < DISPLAY_ZOOM_STEPS.length; ++i) {
+        const d = Math.abs(zoomPercent - DISPLAY_ZOOM_STEPS[i])
+        if (d < bestDist) { best = DISPLAY_ZOOM_STEPS[i]; bestDist = d }
+    }
+    return best
+}
+
+function displayZoomPercent(name, activeDisplays, isEdge) {
+    const fallback = isEdge ? 100 : 150
+    if (!name || typeof name !== "string") return fallback
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object" && Number.isFinite(entry.zoomPercent))
+            return normalizeDisplayZoom(entry.zoomPercent, isEdge)
+    }
+    return fallback
+}
+
+function gridForResolution(width, height, isEdge, zoomPercent) {
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
+        return {cols: 64, rows: 18}
+    const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
+    if (isEdge) {
+        if (width >= height)
+            return {cols: 64, rows: clamp(64 * height / width, 12, 64)}
+        return {cols: clamp(64 * width / height, 12, 64), rows: 64}
+    }
+    const scale = normalizeDisplayZoom(zoomPercent, false) / 100
+    return {cols: clamp((width / scale) / 20, 12, 256), rows: clamp((height / scale) / 20, 12, 256)}
+}
+
+function gridForRow(row, zoomPercent) {
+    const caps = row && row.deck && row.deck.target ? row.deck.target.capabilities : null
+    const isEdge = !!(row && row.details && row.details.isEdge === true)
+    return gridForResolution(caps ? caps.width : null, caps ? caps.height : null, isEdge, zoomPercent)
+}
+
+function isDisplayDeckEnabled(name, activeDisplays, fallbackActiveOutput) {
+    if (!name || typeof name !== "string") return false
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name))
+        return !!(activeDisplays[name] && activeDisplays[name].enabled === true)
+    return name === fallbackActiveOutput
+}
+
+function isDisplayFullscreen(name, activeDisplays, defaultFullscreen) {
+    const fallback = defaultFullscreen === undefined ? true : !!defaultFullscreen
+    if (!name || typeof name !== "string") return fallback
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object" && typeof entry.fullscreen === "boolean") return entry.fullscreen
+    }
+    return fallback
+}
+
+function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
+    const defGrid = fallbackGrid || {cols: 64, rows: 18}
+    const defFs = defaultFullscreen === undefined ? true : !!defaultFullscreen
+    const defZoom = defFs ? 100 : 150
+    if (activeDisplays && typeof activeDisplays === "object" && name && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object") {
+            return {
+                configured: true,
+                enabled: entry.enabled === true,
+                primary: entry.primary === true,
+                fullscreen: typeof entry.fullscreen === "boolean" ? entry.fullscreen : defFs,
+                zoomPercent: Number.isFinite(entry.zoomPercent) ? normalizeDisplayZoom(entry.zoomPercent, defFs) : defZoom,
+                hasFile: entry.hasFile === true,
+                canvasCols: Number.isInteger(entry.canvasCols) ? entry.canvasCols : defGrid.cols,
+                canvasRows: Number.isInteger(entry.canvasRows) ? entry.canvasRows : defGrid.rows,
+                pageCount: Number.isInteger(entry.pageCount) ? entry.pageCount : 0,
+                widgetCount: Number.isInteger(entry.widgetCount) ? entry.widgetCount : 0
+            }
+        }
+    }
+    return {
+        configured: false,
+        enabled: false,
+        primary: false,
+        fullscreen: defFs,
+        zoomPercent: defZoom,
+        hasFile: false,
+        canvasCols: defGrid.cols,
+        canvasRows: defGrid.rows,
+        pageCount: 0,
+        widgetCount: 0
+    }
+}
+
+function screenInformationRows(row, recommendedGrid) {
+    const identity = [], characteristics = [], missing = []
+    if (!row) return {identity, characteristics, missing}
+    const details = row.details || {}
+    const caps = row.deck && row.deck.target ? row.deck.target.capabilities : {}
+    const add = (rows, label, value) => {
+        if (value !== null && value !== undefined && value !== "")
+            rows.push({label, value: String(value)})
+    }
+    add(identity, "Connecteur", row.name)
+    add(identity, "Modèle (Qt)", details.model || "Non renseigné")
+    add(identity, "N° de série (Qt)", details.serialNumber)
+    add(identity, "Type d’interaction", details.isEdge ? "Corsair XENEON EDGE" : "Écran standard (non tactile · souris)")
+    add(characteristics, "Dimensions (Qt)", caps.width && caps.height ? caps.width + " × " + caps.height + " px" : "Inconnues")
+    add(characteristics, "Échelle (Qt)", details.scale != null ? metric(details.scale, "×") : null)
+    add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
+    add(characteristics, "Position logique (Qt)", Array.isArray(details.position) ? details.position.join(", ") : null)
+    if (recommendedGrid)
+        add(characteristics, "Grille Deck adaptée", recommendedGrid.cols + " × " + recommendedGrid.rows + " (" + (recommendedGrid.cols * 20) + " × " + (recommendedGrid.rows * 20) + " px logiques)")
+    return {identity, characteristics, missing}
+}
+
 function validFeatureValue(feature, value) {
     if (!feature) return false
     if (feature.kind === "continuous") return Number.isInteger(value) && Number.isInteger(feature.maximum)

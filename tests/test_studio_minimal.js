@@ -22,7 +22,7 @@ function group(source,property,key){
     }
     eq(depth,0,`${key}: balanced group`);return source.slice(start,j);
 }
-const families={themes:[],buttons:['buttonShape','buttonStyle'],widgets:['widgetShape','widgetStyle','widgetOpacity'],icons:['iconScale','iconWeight','iconColor'],pageIcons:['pageIconTheme'],audio:['audioPeakMeter','audioStripWidth','sliderShape','sliderTrackWidth','sliderStyle','sliderHandleStyle'],navigation:['swipeThreshold','wrapPages','animationPercent','gestureStripHeight','showPageIndicator'],overview:['showOverviewButton','overviewGesture','overviewThreshold'],studio:['confirmDeletion']};
+const families={themes:[],buttons:['buttonShape','buttonStyle'],widgets:['widgetShape','widgetStyle','widgetOpacity'],icons:['iconScale','iconWeight','iconColor'],pageIcons:['pageIconTheme'],audio:['audioPeakMeter','audioStripWidth','sliderShape','sliderTrackWidth','sliderStyle','sliderHandleStyle'],navigation:['swipeThreshold','wrapPages','animationPercent','gestureStripHeight','showPageIndicator','chromeAutoHide','chromeAutoHideSeconds'],overview:['showOverviewButton','overviewGesture','overviewThreshold'],studio:['confirmDeletion']};
 const categories=[...globals.matchAll(/\{key:"([^"\n]+)", label:"[^"\n]+", group:"[^"\n]+"\}/g)].map(m=>m[1]);
 deep(categories,Object.keys(families),'nine unique editor categories in order');
 const keys=[];

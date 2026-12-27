@@ -105,9 +105,11 @@ class GroupFrameAndTextAlignTest(unittest.TestCase):
         self.assertIn("titleVAlign:host.titleVAlign", host)
 
         shell = read("shell.qml")
-        self.assertIn('widget.kind==="group_frame"?1:2', shell)
-        self.assertIn('groupFramePrefs:', shell)
-        self.assertIn("titleVAlign:widget.titleVAlign", shell)
+        self.assertIn("DeckCanvas {", shell)
+        deck_canvas = read("core/DeckCanvas.qml")
+        self.assertIn('widget.kind==="group_frame"?1:2', deck_canvas)
+        self.assertIn('groupFramePrefs:', deck_canvas)
+        self.assertIn("titleVAlign:widget.titleVAlign", deck_canvas)
 
         studio_cat = read("studio/StudioCanvasCatalog.qml")
         self.assertIn('widgetSpec.kind === "group_frame"', studio_cat)

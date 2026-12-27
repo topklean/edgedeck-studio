@@ -679,10 +679,10 @@ StudioSection {
                 }
                 StudioFold {
                     title:"Position et dimensions"; expanded:true
-                    StudioGeoField { win: propertiesPanel.win; caption:"X (cellules)"; roleName:"gx"; high:63 }
-                    StudioGeoField { win: propertiesPanel.win; caption:"Y (cellules)"; roleName:"gy"; high:17 }
-                    StudioGeoField { win: propertiesPanel.win; caption:"Largeur"; roleName:"gw"; low:1; high:64 }
-                    StudioGeoField { win: propertiesPanel.win; caption:"Hauteur"; roleName:"gh"; low:1; high:18 }
+                    StudioGeoField { win: propertiesPanel.win; caption:"X (cellules)"; roleName:"gx"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64) - 1) }
+                    StudioGeoField { win: propertiesPanel.win; caption:"Y (cellules)"; roleName:"gy"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18) - 1) }
+                    StudioGeoField { win: propertiesPanel.win; caption:"Largeur"; roleName:"gw"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64 }
+                    StudioGeoField { win: propertiesPanel.win; caption:"Hauteur"; roleName:"gh"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18 }
                     StudioSmallText { theme: propertiesPanel.editorColors; text:"Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille." }
                     StudioGeoField { win: propertiesPanel.win;
                         visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"].includes(win.selected.kind)

@@ -11,12 +11,13 @@ FloatingWindow {
     id: win
     required property var store
     required property var service
+    readonly property var globalStore: (win.service && typeof win.service.profileGlobalStore === "function" && win.service.profileGlobalStore()) || win.store
     implicitWidth: 1400; implicitHeight: 850
     minimumSize: Qt.size(900,600)
     title: "EdgeDeck Studio"
     color: editorTheme.colors.bg
-    StudioTheme { id: editorTheme; store: win.store; preferences: studioPrefs; zoom: win.uiScale }
-    StudioIconThemes { id: pageIconThemes; store: win.store }
+    StudioTheme { id: editorTheme; store: win.globalStore; preferences: studioPrefs; zoom: win.uiScale }
+    StudioIconThemes { id: pageIconThemes; store: win.globalStore }
     readonly property alias iconThemes: pageIconThemes
     function openPageIconPicker(pid) {
         if (pageIconDialog && pid) pageIconDialog.openForPage(pid)
@@ -63,12 +64,21 @@ FloatingWindow {
     property alias catalogCompactMode: studioPrefs.catalogCompactMode
     property alias catalogCanvasRatio: studioPrefs.catalogCanvasRatio
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
+    onStoreChanged: {
+        if (store) {
+            store.editSnapStep = effectiveSnapStep
+            store.clearTwitchToolbarPreview()
+            store.clearMonitorSimulationPreview()
+        }
+    }
     readonly property real canvasGridStep: effectiveCanvasGridSize === "double" ? 2.0 : (effectiveCanvasGridSize === "normal" ? 1.0 : 0.5)
     readonly property real effectiveSnapStep: canvasSnapToGrid ? canvasGridStep : 0.05
     function changeCanvasGridSize(size) {
         studioPrefs.canvasGridSize = (size === "normal" || size === "double") ? size : "half"
     }
-    Component.onCompleted: if (store) store.editSnapStep = effectiveSnapStep
+    Component.onCompleted: {
+        if (store) store.editSnapStep = effectiveSnapStep
+    }
     onEffectiveSnapStepChanged: if (store) store.editSnapStep = effectiveSnapStep
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
@@ -188,6 +198,15 @@ FloatingWindow {
                         colors: editorTheme.colors
                         selected: studioHeader.currentId === modelData.id
                         windowVisible: win.visible
+                        zoom: win.uiScale
+                        activeDeckOutput: win.service && win.service.outputName ? win.service.outputName : ""
+                        preferredStudioOutput: win.service && win.service.studioOutput ? win.service.studioOutput : ""
+                        activeDisplays: win.service && win.service.profiles ? win.service.profiles.activeDisplays : ({})
+                        activeProfileName: win.service && win.service.profiles ? win.service.profiles.activeProfileName : ""
+                        setDisplayDeckEnabled: (name, enabled, cols, rows) => win.service && typeof win.service.setDisplayDeckEnabled === "function" ? win.service.setDisplayDeckEnabled(name, enabled, cols, rows) : false
+                        setDisplayFullscreen: (name, fullscreen, cols, rows) => win.service && typeof win.service.setDisplayFullscreen === "function" ? win.service.setDisplayFullscreen(name, fullscreen, cols, rows) : false
+                        setDisplayGrid: (name, cols, rows) => win.service && typeof win.service.setDisplayGrid === "function" ? win.service.setDisplayGrid(name, cols, rows) : false
+                        setDisplayZoom: (name, zoomPercent, cols, rows) => win.service && typeof win.service.setDisplayZoom === "function" ? win.service.setDisplayZoom(name, zoomPercent, cols, rows) : false
                     }
                 }
                 GlobalSettings {
@@ -195,7 +214,7 @@ FloatingWindow {
                     editorThemeContext: editorTheme
                     iconThemes: win.iconThemes
                     anchors.fill:parent; anchors.margins:12
-                    visible:win.globalTab; store:win.store; zoom:win.zoomPercent
+                    visible:win.globalTab; store:win.globalStore; zoom:win.zoomPercent
                     onZoomRequested: percent => win.changeZoom(percent)
                     zoomModifier:win.zoomModifier
                     onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)
@@ -207,7 +226,7 @@ FloatingWindow {
                 DrawerSettings {
                     id: drawerSettings
                     anchors.fill:parent; anchors.margins:12
-                    visible:win.drawerTab; store:win.store; service:win.service
+                    visible:win.drawerTab; store:win.globalStore; service:win.service
                 }
                 AccountSettings {
                     anchors.fill:parent; anchors.margins:12

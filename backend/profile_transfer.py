@@ -62,9 +62,9 @@ def _overlaps(a: dict, b: dict) -> bool:
     )
 
 
-def _fits(rect: dict, page_widgets: list[dict], kind: str) -> bool:
+def _fits(rect: dict, page_widgets: list[dict], kind: str, cols: int = COLS, rows: int = ROWS) -> bool:
     gx, gy, gw, gh = rect["gx"], rect["gy"], rect["gw"], rect["gh"]
-    if gx < 0 or gy < 0 or gw <= 0 or gh <= 0 or gx + gw > COLS or gy + gh > ROWS:
+    if gx < 0 or gy < 0 or gw <= 0 or gh <= 0 or gx + gw > cols or gy + gh > rows:
         return False
     is_bg = kind in BACKDROP_KINDS
     for other in page_widgets:
@@ -75,13 +75,13 @@ def _fits(rect: dict, page_widgets: list[dict], kind: str) -> bool:
     return True
 
 
-def _find_free(gw: float, gh: float, page_widgets: list[dict], kind: str) -> dict | None:
-    w = max(1, min(COLS, int(round(gw))))
-    h = max(1, min(ROWS, int(round(gh))))
-    for y in range(0, ROWS - h + 1):
-        for x in range(0, COLS - w + 1):
+def _find_free(gw: float, gh: float, page_widgets: list[dict], kind: str, cols: int = COLS, rows: int = ROWS) -> dict | None:
+    w = max(1, min(cols, int(round(gw))))
+    h = max(1, min(rows, int(round(gh))))
+    for y in range(0, rows - h + 1):
+        for x in range(0, cols - w + 1):
             rect = {"gx": x, "gy": y, "gw": w, "gh": h}
-            if _fits(rect, page_widgets, kind):
+            if _fits(rect, page_widgets, kind, cols, rows):
                 return rect
     return None
 
@@ -336,8 +336,10 @@ def transfer_elements(
                         warnings.append(f"Widget unique « {sw.get('label') or kind} » déjà présent dans le profil destination.")
                         continue
 
+                    dst_cols = dst_dash.get("canvasCols") if isinstance(dst_dash.get("canvasCols"), int) and 12 <= dst_dash.get("canvasCols") <= 256 else COLS
+                    dst_rows = dst_dash.get("canvasRows") if isinstance(dst_dash.get("canvasRows"), int) and 12 <= dst_dash.get("canvasRows") <= 256 else ROWS
                     desired = {"gx": sw.get("gx", 0), "gy": sw.get("gy", 0), "gw": sw.get("gw", 1), "gh": sw.get("gh", 1)}
-                    slot = desired if _fits(desired, dest_page_widgets, kind) else _find_free(desired["gw"], desired["gh"], dest_page_widgets, kind)
+                    slot = desired if _fits(desired, dest_page_widgets, kind, dst_cols, dst_rows) else _find_free(desired["gw"], desired["gh"], dest_page_widgets, kind, dst_cols, dst_rows)
                     if slot is None:
                         warnings.append(f"Pas assez de place sur la page cible pour « {sw.get('label') or kind} ».")
                         continue

@@ -4,13 +4,30 @@ import "../../studio" as Studio
 
 Item {
     width: 400; height: 620
+    id: rootItem
     QtObject {
         id: host
         property bool visible: true
         property bool pagesTab: true
+        property real uiScale: 1.2
+        property var service: QtObject {
+            property var profiles: QtObject { property int revision: 0 }
+            property var mockDecks: []
+            property string currentEdited: "DP-3"
+            property var editCalls: []
+            function activeDeckDisplayList() { return mockDecks }
+            function editingDisplay() { return currentEdited }
+            function editDisplayInStudio(name, cols, rows) {
+                editCalls = editCalls.concat([[name, cols, rows]])
+                currentEdited = name
+                profiles.revision++
+                return true
+            }
+        }
         property var store: QtObject {
             property bool ready: true
             property int revision: 1
+            property string configPath: "/tmp/mock/dashboard.json"
             property var globalSettings: ({confirmDeletion:true})
             property var pages: ListModel { ListElement {pid:"p1";name:"One"} }
             function addPage(){appendPage("normal")}
@@ -163,6 +180,7 @@ Item {
             verify(!!renameBtn)
             verify(!!inlineField)
             compare(inlineField.visible, false)
+            tryCompare(renameBtn, "visible", true)
 
             mouseClick(renameBtn)
             tryCompare(inlineField, "visible", true)
@@ -178,6 +196,61 @@ Item {
             mouseClick(dupBtn)
             compare(host.store.pages.count, before + 1)
             compare(host.store.pages.get(1).name, "Stream OBS (copie)")
+        }
+        function test_deck_display_selector_adaptive_buttons_and_combo() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            const selector = findChild(panel, "pageListDeckDisplaySelector")
+            const btnRow = findChild(panel, "pageListDeckDisplayButtons")
+            const combo = findChild(panel, "pageListDeckDisplayCombo")
+            verify(!!selector && !!btnRow && !!combo)
+
+            // 1 single active Deck display -> hidden (choice 3.1)
+            host.service.mockDecks = [{name:"DP-3", model:"XENEON EDGE", primary:true, fullscreen:true, canvasCols:64, canvasRows:18}]
+            host.service.currentEdited = "DP-3"
+            host.service.profiles.revision++
+            compare(selector.visible, false)
+
+            // 2 active Deck displays on wide column (400px) -> buttons visible, combo hidden
+            host.service.mockDecks = [
+                {name:"DP-3", model:"XENEON EDGE", primary:true, fullscreen:true, canvasCols:64, canvasRows:18},
+                {name:"DP-1", model:"Monitor", primary:false, fullscreen:false, canvasCols:64, canvasRows:36}
+            ]
+            host.service.profiles.revision++
+            compare(selector.visible, true)
+            compare(btnRow.visible, true)
+            compare(combo.visible, false)
+
+            tryVerify(() => {
+                const b = findChild(panel, "pageListDeckBtn_DP-1")
+                return !!b && b.visible && b.x > 0 && b.width > 50 && b.height > 0
+            })
+            const dp1Btn = findChild(panel, "pageListDeckBtn_DP-1")
+            host.service.editCalls = []
+            mouseClick(dp1Btn)
+            compare(host.service.editCalls.length, 1)
+            compare(host.service.editCalls[0][0], "DP-1")
+            compare(host.service.editCalls[0][1], 64)
+            compare(host.service.editCalls[0][2], 36)
+            compare(panel.editedDeckDisplay, "DP-1")
+
+            // Narrow width (224px) with 3 displays -> automatically switches to themed StudioComboBox
+            rootItem.width = 224
+            host.service.mockDecks = [
+                {name:"DP-3", model:"XENEON EDGE", primary:true, fullscreen:true, canvasCols:64, canvasRows:18},
+                {name:"HDMI-A-1", model:"Monitor A", primary:false, fullscreen:false, canvasCols:64, canvasRows:36},
+                {name:"HDMI-A-2", model:"Monitor B", primary:false, fullscreen:true, canvasCols:64, canvasRows:27}
+            ]
+            host.service.profiles.revision++
+            tryVerify(() => selector.visible && !btnRow.visible && combo.visible)
+            compare(combo.popupZoom, 1.2)
+            compare(combo.editorColors.text, panel.editorColors.text)
+
+            // Reset
+            rootItem.width = 400
+            host.service.mockDecks = []
+            host.service.currentEdited = "DP-3"
+            host.service.profiles.revision++
+            tryCompare(selector, "visible", false)
         }
     }
 }

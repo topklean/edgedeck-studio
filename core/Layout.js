@@ -15,17 +15,19 @@ var globalRanges = Options.globalRanges
 function spec(kind) { return Catalog.spec(kind) }
 function isBackdrop(kind) { return Catalog.isBackdrop(kind) }
 function clamp(v,min,max) { return Geometry.clamp(v,min,max) }
+function normalizeBounds(bounds) { return Geometry.normalizeBounds(bounds) }
+function gridForResolution(width,height,isEdge,zoomPercent) { return Geometry.gridForResolution(width,height,isEdge,zoomPercent) }
 function roundGrid(v,step) { return Geometry.roundGrid(v,step) }
 function clampStep(v,min,max,step) { return Geometry.clampStep(v,min,max,step) }
-function rect(kind,x,y,w,h,step) { return Geometry.rect(kind,x,y,w,h,step) }
+function rect(kind,x,y,w,h,step,bounds) { return Geometry.rect(kind,x,y,w,h,step,bounds) }
 function overlaps(a,b) { return Geometry.overlaps(a,b) }
 function fits(w,items,ignore,kind) { return Geometry.fits(w,items,ignore,kind) }
-function findFree(kind,items) { return Geometry.findFree(kind,items) }
-function findFreeSize(kind,items,prefW,prefH,nearX,nearY) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY) }
-function fitsGroup(rects,items,ignoreIds) { return Geometry.fitsGroup(rects,items,ignoreIds) }
-function moveGroupDelta(origins,dx,dy,items,step) { return Geometry.moveGroupDelta(origins,dx,dy,items,step) }
-function alignGroup(origins,edge,items) { return Geometry.alignGroup(origins,edge,items) }
-function findFreeGroup(clips,items,nearSamePage) { return Geometry.findFreeGroup(clips,items,nearSamePage) }
+function findFree(kind,items,bounds) { return Geometry.findFree(kind,items,bounds) }
+function findFreeSize(kind,items,prefW,prefH,nearX,nearY,bounds) { return Geometry.findFreeSize(kind,items,prefW,prefH,nearX,nearY,bounds) }
+function fitsGroup(rects,items,ignoreIds,bounds) { return Geometry.fitsGroup(rects,items,ignoreIds,bounds) }
+function moveGroupDelta(origins,dx,dy,items,step,bounds) { return Geometry.moveGroupDelta(origins,dx,dy,items,step,bounds) }
+function alignGroup(origins,edge,items,bounds) { return Geometry.alignGroup(origins,edge,items,bounds) }
+function findFreeGroup(clips,items,nearSamePage,bounds) { return Geometry.findFreeGroup(clips,items,nearSamePage,bounds) }
 function twitchToolbarOptions(w, legacy) { return Options.twitchToolbarOptions(w, legacy) }
 function twitchToolbarOpacity(value) { return Options.twitchToolbarOpacity(value) }
 function audioDeviceId(value) { return Options.audioDeviceId(value) }
@@ -50,11 +52,12 @@ function overlaySource(choice, widgets, audioSelection) {
  return source;
 }
 function defaultConfig() { return Validation.defaultConfig() }
+function emptyDisplayConfig(cols, rows) { return Validation.emptyDisplayConfig(cols, rows) }
 function cleanString(v,limit,fallback) { return Options.cleanString(v,limit,fallback) }
 function titleVAlign(value) { return Options.titleVAlign(value) }
 function isTwitchWidget(kind) { return Options.isTwitchWidget(kind) }
 function twitchAccountId(value) { return Options.twitchAccountId(value) }
-function validate(d) { return Validation.validate(d) }
+function validate(d, opts) { return Validation.validate(d, opts) }
 function withMonitoringPreset(config, pid) { return Validation.withMonitoringPreset(config, pid) }
 
 function pageIcon(value) { return Options.pageIcon(value) }
@@ -62,9 +65,9 @@ function pageIconTheme(value) { return Options.pageIconTheme(value) }
 function favoritePreferences(value) { return Options.favoritePreferences(value) }
 
 // Persistence boundary. validate() alone remains the historical model projection.
-function readDashboard(text) {
+function readDashboard(text, opts) {
     const source = JSON.parse(text)
-    const model = validate(source)
+    const model = validate(source, opts)
     return {model:model, preserved:Persistence.capture(source, model)}
 }
 function dashboardSnapshot(model, preserved) { return Persistence.restore(model, preserved) }

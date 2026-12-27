@@ -204,7 +204,9 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertIn('function clampStep(v,min,max,step)', geom_js)
 
         shell_qml = (ROOT / 'shell.qml').read_text(encoding='utf-8')
-        self.assertEqual(shell_qml.count('required property real gx; required property real gy; required property real gw; required property real gh'), 2)
+        self.assertIn('DeckCanvas {', shell_qml)
+        deck_canvas_qml = (ROOT / 'core/DeckCanvas.qml').read_text(encoding='utf-8')
+        self.assertEqual(deck_canvas_qml.count('required property real gx; required property real gy; required property real gw; required property real gh'), 2)
 
         undo_js = (ROOT / 'core/UndoHistory.js').read_text(encoding='utf-8')
         for token in ('var MAX_STEPS = 10', 'function create(', 'function push(', 'function replacePresent(', 'function undo(', 'function redo('):

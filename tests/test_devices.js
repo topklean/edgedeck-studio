@@ -58,7 +58,7 @@ assert.deepEqual(plugin.widgets,[]);
 const tabs = vm.runInNewContext(read('studio/StudioTabs.js')+'\ncontributions');
 const tab = tabs(registry).find(t=>t.id==='devices');
 assert.equal(tab.path,'plugins/devices/StudioPage.qml');
-assert.equal(tab.title,'Devices');
+assert.equal(tab.title,'Périphériques');
 assert.doesNotMatch(read('studio/StudioWindow.qml')+read('studio/StudioTabHost.qml'),/DevicesView|plugins\/devices/);
 const entry = read('plugins/devices/StudioPage.qml'), view = read('plugins/devices/DevicesView.qml');
 const runtime=read('plugins/devices/runtime/DeviceRuntime.qml');
@@ -399,3 +399,183 @@ assert.equal(portableRows.characteristics.find(r=>r.label==='Échelle réelle (K
 const drmRows=informationRows(recognized.target,null,{drmModes:['2560x720'],year:2011,week:23,version:'1.4',digital:true,validExtensions:0,extensionCount:0},null);
 assert.equal(drmRows.characteristics.find(r=>r.label==='Résolutions DRM (sans fréquence)').value,'2560x720');
 console.log('PASS Devices: scan automatique borné, source portable et correspondance série unique.');
+
+// Option 3: two-column layout, quick actions bar, themed StudioComboBox + zoom.
+const {preferredMode, modeChoices, choiceFeatureOptions, nextRotation} = context;
+const altMode = {id:'1920x1080@60000', width:1920, height:1080, refreshMilliHz:60000, preferred:false};
+assert.equal(preferredMode([altMode, nativeMode]).id, nativeMode.id);
+assert.equal(preferredMode([altMode]), null);
+const choices = modeChoices([nativeMode, altMode], nativeMode.id);
+assert.equal(choices.length, 2);
+assert.match(choices[0].label, /actuel · préféré/);
+assert.ok(!choices[1].label.includes('actuel'));
+const choiceOpts = JSON.parse(JSON.stringify(choiceFeatureOptions(colour)));
+assert.deepEqual(choiceOpts, [{value:'01', label:'0x01'}, {value:'05', label:'0x05 · actuel'}]);
+assert.deepEqual(JSON.parse(JSON.stringify(choiceFeatureOptions(bright))), []);
+assert.equal(nextRotation(0), 90);
+assert.equal(nextRotation(90), 180);
+assert.equal(nextRotation(180), -90);
+assert.equal(nextRotation(270), 0);
+assert.equal(nextRotation(null), null);
+
+for (const icon of ['scan.svg','preferred-mode.svg','rotate-cw.svg','reset-drafts.svg','expand-all.svg','collapse-all.svg']) {
+    const svg = read('plugins/devices/icons/' + icon);
+    assert.match(svg, /viewBox="0 0 24 24"/, icon + ' viewBox');
+    assert.match(svg, /stroke="#e2edf9"/, icon + ' monochrome stroke');
+}
+for (const token of [
+    'objectName: "devicesLeftRail"',
+    'objectName: "devicesQuickActionsBar"',
+    'objectName: "quickPreferredMode"',
+    'objectName: "quickRotateNext"',
+    'objectName: "quickResetDrafts"',
+    'objectName: "quickToggleFold"',
+    'objectName: "displayModeCombo"',
+    'objectName: "vcpChoiceCombo_"',
+    'popupZoom: page.studioZoom'
+]) {
+    assert.ok(view.includes(token), 'DevicesView Option 3 token: ' + token);
+}
+assert.doesNotMatch(view, /(^|[^.\w])ComboBox\s*\{/m, 'DevicesView must use StudioComboBox only');
+assert.match(read('studio/StudioTabHost.qml'), /property real zoom:\s*1/);
+assert.match(read('studio/StudioTabHost.qml'), /zoom:\s*host\.zoom/);
+assert.match(read('studio/StudioWindow.qml'), /zoom:\s*win\.uiScale/);
+console.log('PASS Devices Option 3: actions rapides, navigation sections, icônes SVG et StudioComboBox zoomé.');
+
+// Non-touch Deck mode, left-column devices list, per-profile multi-display config & adaptive grid with per-display zoom (150% default non-Edge, 25% steps).
+const {isNonTouchRow, normalizeDisplayZoom, displayZoomPercent, gridForResolution, isDisplayDeckEnabled, isDisplayFullscreen, displayConfig, screenInformationRows} = context;
+const mixedDesc = describe([edge, b, c], resolveDeck);
+assert.equal(isNonTouchRow(mixedDesc.rows[0]), false);
+assert.equal(isNonTouchRow(mixedDesc.rows[1]), true);
+assert.equal(isNonTouchRow(mixedDesc.rows[2]), true);
+assert.equal(normalizeDisplayZoom(undefined, false), 150);
+assert.equal(normalizeDisplayZoom(undefined, true), 100);
+assert.equal(normalizeDisplayZoom(140, false), 150);
+assert.equal(normalizeDisplayZoom(250, false), 200);
+assert.equal(displayZoomPercent('HDMI-A-1', {}, false), 150);
+assert.equal(displayZoomPercent('DP-3', {}, true), 100);
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true))), {cols: 64, rows: 18});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(720, 2560, true))), {cols: 18, rows: 64});
+// Default 150% zoom on non-Edge displays
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false))), {cols: 64, rows: 36});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false))), {cols: 85, rows: 48});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(3440, 1440, false))), {cols: 115, rows: 48});
+// Explicit zoom steps (100%, 125%, 200%)
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false, 100))), {cols: 96, rows: 54});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 100))), {cols: 128, rows: 72});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 125))), {cols: 102, rows: 58});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 200))), {cols: 64, rows: 36});
+assert.equal(isDisplayDeckEnabled('DP-3', {}, 'DP-3'), true);
+assert.equal(isDisplayDeckEnabled('HDMI-A-1', {'DP-3':{enabled:true,primary:true},'HDMI-A-1':{enabled:true,primary:false}}, 'DP-3'), true);
+assert.equal(isDisplayDeckEnabled('DP-3', {'DP-3':{enabled:false,primary:true}}, 'DP-3'), false);
+assert.equal(isDisplayFullscreen('DP-3', {}, true), true);
+assert.equal(isDisplayFullscreen('HDMI-A-1', {}, false), false);
+assert.equal(isDisplayFullscreen('HDMI-A-1', {'HDMI-A-1':{enabled:true, fullscreen:false}}, false), false);
+assert.equal(isDisplayFullscreen('HDMI-A-1', {'HDMI-A-1':{enabled:true, fullscreen:true}}, false), true);
+const unconfiguredDisp = JSON.parse(JSON.stringify(displayConfig('HDMI-A-1', {}, {cols:96, rows:54}, false)));
+assert.equal(unconfiguredDisp.configured, false);
+assert.equal(unconfiguredDisp.fullscreen, false);
+assert.equal(unconfiguredDisp.pageCount, 0);
+assert.equal(unconfiguredDisp.widgetCount, 0);
+assert.equal(unconfiguredDisp.canvasCols, 96);
+assert.equal(unconfiguredDisp.canvasRows, 54);
+const edgeUnconfiguredDisp = JSON.parse(JSON.stringify(displayConfig('DP-3', {}, {cols:64, rows:18}, true)));
+assert.equal(edgeUnconfiguredDisp.fullscreen, true);
+const windowedDisp = JSON.parse(JSON.stringify(displayConfig('HDMI-A-1', {'HDMI-A-1':{enabled:true, fullscreen:false, canvasCols:128, canvasRows:72}}, {cols:128, rows:72})));
+assert.equal(windowedDisp.fullscreen, false);
+const otherInfo = JSON.parse(JSON.stringify(screenInformationRows(mixedDesc.rows[1], {cols: 96, rows: 54})));
+assert.equal(otherInfo.identity.find(r => r.label === 'Connecteur').value, 'DP-1');
+assert.match(otherInfo.characteristics.find(r => r.label === 'Grille Deck adaptée').value, /96 × 54/);
+for (const token of [
+    'objectName: "devicesLeftListScroll"',
+    'objectName: "deckModeSwitch"',
+    'objectName: "deckFullscreenSwitch"',
+    'objectName: "deckZoomControl"',
+    'objectName: "deckZoomBtn_"',
+    'objectName: "fitGridToScreenButton"'
+]) {
+    assert.ok(view.includes(token), 'DevicesView contextual/multi-Deck token: ' + token);
+}
+assert.ok(!view.includes('displayProfileCombo'), 'No per-screen profile selector in DevicesView');
+assert.ok(!view.includes('objectName: "editDisplayLayoutButton"'), 'No redundant editDisplayLayoutButton in DevicesView');
+assert.ok(!view.includes('objectName: "resetDevices"'), 'No legacy launch-reset banner in DevicesView');
+assert.ok(!view.includes('Lancement (EDGE_OUTPUT)'), 'No legacy EDGE_OUTPUT footer banner in DevicesView');
+const shellSrc = read('shell.qml');
+const deckCanvasSrc = read('core/DeckCanvas.qml');
+const pageListSrc = read('studio/StudioPageList.qml');
+assert.match(shellSrc, /function setDisplayDeckEnabled\(/);
+assert.match(shellSrc, /function setDisplayFullscreen\(/);
+assert.match(shellSrc, /function setDisplayZoom\(/);
+assert.match(shellSrc, /function activeDeckDisplayList\(/);
+assert.match(shellSrc, /function editDisplayInStudio\(/);
+assert.match(shellSrc, /function studioStore\(\)/);
+assert.match(shellSrc, /function profileGlobalStore\(\)/);
+assert.match(shellSrc, /function autoFitEmptyDisplayGrids\(\)/);
+assert.match(shellSrc, /DeckSecondaryStore\s*\{\s*id:\s*secondaryStores\s*globalSource:\s*dashboard\s*\}/);
+assert.match(read('studio/StudioWindow.qml'), /readonly property var globalStore:/);
+assert.match(read('studio/StudioWindow.qml'), /GlobalSettings\s*\{[\s\S]*?store:\s*win\.globalStore/);
+assert.match(read('studio/StudioWindow.qml'), /DrawerSettings\s*\{[\s\S]*?store:\s*win\.globalStore/);
+assert.match(deckCanvasSrc, /readonly property bool chromeIndicatorsVisible:/);
+assert.match(deckCanvasSrc, /function wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /chromeHideTimer\.interval = chromeAutoHideMs/);
+assert.match(deckCanvasSrc, /onCommittedPageChanged:\s*wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /onKnownCountChanged:\s*wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /onShowOverviewButtonEnabledChanged:\s*if \(showOverviewButtonEnabled\) wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /onShowPageIndicatorEnabledChanged:\s*if \(showPageIndicatorEnabled\) wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /point\.scenePosition\.x/);
+assert.match(deckCanvasSrc, /objectName:\s*"chromePointerObserver"[\s\S]*?z:\s*190[\s\S]*?PointHandler\s*\{/);
+assert.match(deckCanvasSrc, /objectName:\s*"overviewEntryButton"[\s\S]*?enabled:\s*canvas\.chromeIndicatorsVisible \|\| opacity > 0\.05/);
+assert.match(read('widgets/MusicPlayerWidget.qml'), /navigation\.chromeIndicatorsVisible !== false/);
+assert.match(read('pages/FavoritesPage.qml'), /page\.navigation\.chromeIndicatorsVisible !== false/);
+// Composite widgets (Twitch/Favorites, Video, System) must fill their widget bounds instead of forcing 1280x360 Edge aspect ratio.
+const widgetHostSrc = read('widgets/WidgetHost.qml');
+assert.ok(!widgetHostSrc.includes('width:1280; height:360'), 'WidgetHost must not lock composite widgets to 1280x360');
+assert.match(widgetHostSrc, /FavoritesPage\s*\{[^}]*anchors\.fill:parent/);
+assert.match(widgetHostSrc, /TwitchPage\s*\{[^}]*anchors\.fill:parent/);
+assert.match(widgetHostSrc, /VideoPage\s*\{[^}]*anchors\.fill:parent/);
+assert.match(widgetHostSrc, /SystemPage\s*\{[^}]*anchors\.fill:parent/);
+assert.ok(shellSrc.indexOf('DeckSecondaryStore {') < shellSrc.indexOf('Variants {'), 'Secondary store pool lives at ShellRoot level before Variants');
+assert.match(shellSrc, /Audio\.AudioRoutingService\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
+assert.match(shellSrc, /DashboardRequirements\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
+assert.match(shellSrc, /StudioWindow\s*\{\s*store:root\.studioStore\(\)/);
+assert.match(shellSrc, /readonly property var deckStore:\s*isPrimary \? dashboard : secondaryStores\.storeFor\(deckOutputName\)/);
+assert.match(shellSrc, /Loader\s*\{[\s\S]*?active:\s*!!panel\.deckStore[\s\S]*?sourceComponent:\s*DeckCanvas\s*\{/);
+assert.match(shellSrc, /Loader\s*\{[\s\S]*?active:\s*!!windowedDeck\.deckStore[\s\S]*?sourceComponent:\s*DeckCanvas\s*\{/);
+// Switching Studio display must never reload the primary dashboard store (prevents Twitch disconnect & audio route loss).
+const editDisplayBody = shellSrc.slice(shellSrc.indexOf('function editDisplayInStudio('), shellSrc.indexOf('property var targets:'));
+assert.ok(!editDisplayBody.includes('dashboard.reloadFromPath'), 'editDisplayInStudio must never reload primary dashboard');
+const onDisplayLayoutReadyBody = shellSrc.slice(shellSrc.indexOf('onDisplayLayoutReady:'), shellSrc.indexOf('onDisplayGridUpdated:'));
+assert.ok(!onDisplayLayoutReadyBody.includes('dashboard.reloadFromPath'), 'onDisplayLayoutReady must never reload primary dashboard');
+// Top return banner removed from StudioPages (replaced by StudioPageList switcher).
+const studioPagesSrc = read('studio/StudioPages.qml');
+assert.ok(!studioPagesSrc.includes('secondaryDisplayBanner'), 'StudioPages must not render secondaryDisplayBanner');
+assert.ok(!studioPagesSrc.includes('returnPrimaryDisplayButton'), 'StudioPages must not render returnPrimaryDisplayButton');
+// AudioRoutingService aggregates secondary stores with value-stable _requestsJson so unrelated edits do not disturb live AudioOutput.
+const audioRoutingSrc = read('modules/audio/AudioRoutingService.qml');
+assert.match(audioRoutingSrc, /property var extraStores:\s*\[\]/);
+assert.match(audioRoutingSrc, /property int extraRevision:\s*0/);
+assert.match(audioRoutingSrc, /readonly property string _requestsJson:/);
+assert.match(shellSrc, /DeckCanvas\s*\{/);
+assert.ok(!shellSrc.includes('WlrLayer.Bottom'), 'No WlrLayer.Bottom override on PanelWindow');
+assert.match(shellSrc, /function openStudioFromDeck\(fromOutput\)/);
+assert.match(shellSrc, /FloatingWindow\s*\{[\s\S]*?id:\s*windowedDeck[\s\S]*?onClosed:\s*\{[\s\S]*?setDisplayDeckEnabled\(deckOutputName,\s*false/);
+assert.match(deckCanvasSrc, /width:canvasRoot\.deckStore\.canvasCols\*20; height:canvasRoot\.deckStore\.canvasRows\*20/);
+assert.ok(deckCanvasSrc.includes('objectName: "overviewOpenStudioButton"'), 'Overview Studio quick-escape button');
+assert.ok(deckCanvasSrc.includes('objectName: "overviewToggleWindowedButton"'), 'Overview Windowed/Fullscreen quick-escape button');
+assert.match(deckCanvasSrc, /event\.key === Qt\.Key_S && \(event\.modifiers & Qt\.ControlModifier\) && \(event\.modifiers & Qt\.ShiftModifier\)/);
+for (const token of [
+    'objectName: "pageListDeckDisplaySelector"',
+    'objectName: "pageListDeckDisplayButtons"',
+    'objectName: "pageListDeckDisplayCombo"',
+    'objectName: "collapsedDeckDisplayButton"',
+    'popupZoom: listPanel.win && Number.isFinite(listPanel.win.uiScale)'
+]) {
+    assert.ok(pageListSrc.includes(token), 'StudioPageList Deck display switcher token: ' + token);
+}
+assert.match(read('studio/StudioTabHost.qml'), /setDisplayDeckEnabled:\s*host\.setDisplayDeckEnabled/);
+assert.match(read('studio/StudioTabHost.qml'), /setDisplayFullscreen:\s*host\.setDisplayFullscreen/);
+assert.match(read('studio/StudioTabHost.qml'), /setDisplayZoom:\s*host\.setDisplayZoom/);
+assert.ok(read('studio/StudioPreferences.qml').includes('\\/displays\\/[^/]+\\.json'), 'StudioPreferences maps per-display JSON to profile studio.ini');
+assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
+assert.equal((deckCanvasSrc.match(/^        Component\.onCompleted:/gm) || []).length, 1, 'DeckCanvas canvas single Component.onCompleted');
+console.log('PASS Devices: pool multi-écrans stable (zéro déco Twitch / routage audio préservé), sans bandeau haut, sélecteur Pages adaptatif.');
