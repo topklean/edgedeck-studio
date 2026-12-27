@@ -1,4 +1,4 @@
-# EdgeDeck Studio — Index projet (`0.6.10`)
+# EdgeDeck Studio — Index projet (`0.6.11`)
 
 Dashboard tactile Arch Linux / Niri / Wayland / Quickshell (`2560×720`, canvas logique `1280×360`, grille `64×18`) + Studio sur écran secondaire. Stack : Qt 6 / QML / JS + Python.
 
@@ -6,7 +6,7 @@ Dashboard tactile Arch Linux / Niri / Wayland / Quickshell (`2560×720`, canvas 
 `shell.qml` assemble ; `core` porte store (`DashboardStore`, schéma 1), façade (`Layout.js`), profils (`ProfileManager`) et collecteurs ; `widgets`/`pages` portent les vues ; `modules` porte les services ; `design` porte tokens/composants ; `studio` configure ; `backend` exécute les workers Python isolés.
 
 ## Modules (`MODULE_CONTEXT.md`)
-- [core](core/MODULE_CONTEXT.md) — Store schéma 1, catalogue (130 kinds), géométrie, Undo/Redo, profils, collecteurs.
+- [core](core/MODULE_CONTEXT.md) — Store schéma 1, catalogue (131 kinds), géométrie, Undo/Redo, profils, multi-Deck (`DeckCanvas`, `DeckSecondaryStore`), collecteurs.
 - [backend](backend/MODULE_CONTEXT.md) — Workers Python isolés, profils/transfert, thèmes d’icônes, Twitch multi-comptes, OBS WS v5, musique, export.
 - [studio](studio/MODULE_CONTEXT.md) — Fenêtre config, profils H2/T1, icônes de pages, catalogue A+C, inspecteur Option B, aperçus passifs.
 - [design](design/MODULE_CONTEXT.md) — Tokens, `EdgeRoundedClip`, composants tactiles et thèmes.

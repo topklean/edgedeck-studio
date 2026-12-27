@@ -12,7 +12,7 @@ const store = {
     widgets: {get count() {return kinds.length}, get: i => ({kind:kinds[i]})},
     isMonitor: k => k === 'monitor', isSummary: k => k === 'summary'
 };
-const ctx = vm.createContext({store});
+const ctx = vm.createContext({store, extraStores: [], extraRevision: 0});
 vm.runInContext(js, ctx);
 function check(list, mask) {
     kinds = list;

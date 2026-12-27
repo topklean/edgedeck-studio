@@ -31,7 +31,7 @@ const source=fs.readFileSync(base+'core/DashboardStore.qml','utf8');
 function extract(name){let start=source.indexOf('function '+name+'('), i=source.indexOf('{',start),depth=1,j=i+1;for(;depth&&j<source.length;j++){if(source[j]==='{')depth++;else if(source[j]==='}')depth--}return source.slice(start,j)}
 function model(rows){return {rows,get count(){return this.rows.length},get(i){return this.rows[i]},move(from,to,len){this.rows.splice(to,0,...this.rows.splice(from,len))},set(i,v){Object.assign(this.rows[i],v)}}}
 const pages=model([{pid:'p1'},{pid:'p2'},{pid:'p3'}]),widgets=model([{wid:'a',pid:'p1',kind:'cpu',gx:0,gy:0,gw:14,gh:8,label:'my cpu'},{wid:'b',pid:'p2',kind:'ram',gx:0,gy:0,gw:14,gh:8}]);
-const store=vm.createContext({pages,widgets,O:ctx,L,ready:true,revision:0,status:'',saves:0,currentPage:'p1',save(){this.saves++}});
+const store=vm.createContext({pages,widgets,O:ctx,L,ready:true,revision:0,status:'',saves:0,currentPage:'p1',gridBounds:{cols:64,rows:18},save(){this.saves++}});
 vm.runInContext('function save(){saves++}\n'+['pageIndex','widgetIndex','items','movePageTo','canMoveWidgetTo','moveWidgetTo'].map(extract).join('\n'),store);
 eq(store.movePageTo('p1',2),true);eq(pages.get(2).pid,'p1');eq(store.currentPage,'p1');eq(store.saves,1);
 eq(store.movePageTo('p1',2),false);eq(store.movePageTo('missing',0),false);eq(store.saves,1);
@@ -40,5 +40,8 @@ eq(store.moveWidgetTo('a','p2',14,0),true);eq(widgets.get(0).pid,'p2');eq(widget
 eq(store.moveWidgetTo('a','p2',14,0),true);eq(store.saves,2);
 store.ready=false;eq(store.movePageTo('p1',0),false);eq(store.moveWidgetTo('a','p3',0,0),false);eq(store.saves,2);
 const shell=fs.readFileSync(base+'shell.qml','utf8');
-for(const expected of ['minimumPointCount: 3','maximumPointCount: 3','PointerDevice.TouchScreen','activePage:widget.pid===dashboard.currentPage','dashboard.movePageTo(id,dest)','dashboard.moveWidgetTo(id,','enabled: !canvas.inOverview && !drawer.shown && pid === dashboard.currentPage','function overview():void','canvas.resetWidgetDrag()'])check(shell.includes(expected));
+const deckCanvas=fs.readFileSync(base+'core/DeckCanvas.qml','utf8');
+check(shell.includes('DeckCanvas {'));
+check(shell.includes('function overview():void'));
+for(const expected of ['minimumPointCount: 3','maximumPointCount: 3','PointerDevice.TouchScreen','activePage:widget.pid===canvasRoot.deckStore.currentPage','canvasRoot.deckStore.movePageTo(id,dest)','canvasRoot.deckStore.moveWidgetTo(id,','enabled: !canvas.inOverview && !drawer.shown && pid === canvasRoot.deckStore.currentPage','canvas.resetWidgetDrag()'])check(deckCanvas.includes(expected));
 console.log(n+' assertions overview (geometry, gestures, model relocation, static wiring) OK');

@@ -148,6 +148,6 @@ ok(propsQml.includes('StudioSwitch'), 'uses StudioSwitch');
 ok(propsQml.includes('StudioComboBox'), 'uses StudioComboBox');
 ok(catalogJs.includes('"obs_scene_grid"'), 'OBS brand icon registered');
 ok(propsHostQml.includes('StudioObsSceneGridProperties'), 'Studio inspector wired');
-ok(shellQml.includes('ObsSceneGrid.effective(dashboard,widget.wid)'), 'shell.qml binds obsSceneGridPrefs');
+ok(shellQml.includes('DeckCanvas {') && fs.readFileSync(path.join(root, 'core/DeckCanvas.qml'), 'utf8').includes('ObsSceneGrid.effective(canvasRoot.deckStore,widget.wid)'), 'shell.qml mounts DeckCanvas and binds obsSceneGridPrefs');
 
 console.log(`${tests} assertions JS réussies (obs_scene_grid : contrat M04, colonnes, filtrage, persistance, QML).`);

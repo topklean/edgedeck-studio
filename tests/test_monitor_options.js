@@ -22,5 +22,6 @@ eq(zonesCtx.colorAt(1.0,'#00aa00','#ffaa00','#ff0000'),'#ff0000');
 eq(zonesCtx.colorAt(0.5,'#ff112233','#ffaa00','#ff0000'),'#112233');
 const stops=zonesCtx.gradientStops('#00aa00','#ffaa00','#ff0000');
 eq(stops.length,8);eq(stops[0].offset,0);eq(stops[2].offset,0.7);eq(stops[5].offset,0.9);eq(stops[7].offset,1);
-for(const k of Object.keys(ctx.monitorDefaults)){let store=fs.readFileSync(path.join(base,'shell.qml'),'utf8');eq(store.includes(' '+k+'\n'),true);eq(store.includes(k+':widget.'+k),true);}
+eq(fs.readFileSync(path.join(base,'shell.qml'),'utf8').includes('DeckCanvas {'),true);
+for(const k of Object.keys(ctx.monitorDefaults)){let store=fs.readFileSync(path.join(base,'core/DeckCanvas.qml'),'utf8');eq(store.includes(' '+k+'\n'),true);eq(store.includes(k+':widget.'+k),true);}
 console.log(`${count} assertions monitoring catalogue, validation et migration.`);

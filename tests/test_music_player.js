@@ -444,12 +444,14 @@ eq(M.stepContentZoom(85, -15), 85);
 ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
-ok(shellQml.includes('musicLibraryRevision: dashboard.musicLibraryRevision') && shellQml.includes('onMusicLibraryChanged: dashboard.notifyMusicLibraryChanged()'), 'shell.qml syncs Deck music library changes with shared store');
+const deckCanvasQml = fs.readFileSync(path.join(root, 'core/DeckCanvas.qml'), 'utf8');
+ok(shellQml.includes('DeckCanvas {'), 'shell.qml mounts DeckCanvas');
+ok(deckCanvasQml.includes('musicLibraryRevision: canvasRoot.deckStore.musicLibraryRevision') && deckCanvasQml.includes('onMusicLibraryChanged: canvasRoot.deckStore.notifyMusicLibraryChanged()'), 'DeckCanvas syncs Deck music library changes with active deck store');
 ok(propsQml.includes('onMusicLibraryRevisionChanged') && propsQml.includes('notifyDeckLibraryChanged'), 'StudioMusicPlayerProperties syncs playlists in real time with Deck');
-ok(hostQml.includes('playlistDrawer') && shellQml.includes('ownsPlaylistEdge'), 'shell.qml and WidgetHost arbitrate top-edge swipe for music playlist drawer');
+ok(hostQml.includes('playlistDrawer') && deckCanvasQml.includes('ownsPlaylistEdge'), 'DeckCanvas and WidgetHost arbitrate top-edge swipe for music playlist drawer');
 ok(engineQml.includes('Audio.RoutedAudioOutput'), 'Engine uses RoutedAudioOutput');
 ok(hostQml.includes('musicPlayerComp') && hostQml.includes('MusicPlayerWidget'), 'WidgetHost mounts MusicPlayerWidget');
-ok(shellQml.includes('musicPlayerPrefs') && shellQml.includes('onMusicPlaylistRequested'), 'shell.qml wires musicPlayerPrefs and activePlaylist persistence');
+ok(deckCanvasQml.includes('musicPlayerPrefs') && deckCanvasQml.includes('onMusicPlaylistRequested'), 'DeckCanvas wires musicPlayerPrefs and activePlaylist persistence');
 ok(catalogQml.includes('musicPlayerPreview') && catalogQml.includes('preview:true'), 'StudioCanvasCatalog mounts passive musicPlayerPreview');
 ok(wpQml.includes('StudioMusicPlayerProperties') && wpQml.includes('"music_player"'), 'StudioWidgetProperties exposes inspector & audio route');
 

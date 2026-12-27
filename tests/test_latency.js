@@ -19,7 +19,8 @@ assert.match(qml,/playbackOptions\.probeSize: controller\.appliedLatencyProfile 
 assert.match(qml,/target: controller\.waitingForFrame \? video\.videoSink : null/);count++;
 assert.match(qml,/function onVideoFrameChanged\(\) \{ controller\.firstFrame\(\) \}/);count++;
 assert.match(read('modules/twitch/TwitchChatController.qml'),/readonly property string desiredChat: \(visited \|\| activePage \|\| wantPlayback\)/);count++;
-assert.match(read('shell.qml'),/latencyProfile:widget\.latencyProfile/);count++;
+assert.match(read('shell.qml'),/DeckCanvas\s*\{/);count++;
+assert.match(read('core/DeckCanvas.qml'),/latencyProfile:widget\.latencyProfile/);count++;
 assert.match(read('widgets/WidgetHost.qml'),/latencyProfile:host\.latencyProfile/);count++;
 assert.match(read('core/DashboardStore.qml'),/latencyProfile:x\.latencyProfile/);count++;
 assert.match(read('studio/StudioWidgetProperties.qml'),/setOption\(win\.selected\.wid, "latencyProfile", profiles\[currentIndex\]\)/);count++;

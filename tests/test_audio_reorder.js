@@ -61,7 +61,8 @@ for(const frameless of [true,false]){
 for(const [file,tokens] of Object.entries({
  'widgets/AudioMixer.qml':['interval: 450','holdTimer.restart()','if(ordering) { ordering=false; ownsSwipe=false; axis=0; mixer.endOrder(true); return }','onVisibleNodesChanged: if (dragIndex >= 0) endOrder(false)','AudioLogic.reorderScrollStep','transform: Translate','orderRequested(next)','AudioLogic.ordered','mixer.dragIndex < 0'],
  'widgets/WidgetHost.qml':['orderJson:host.audioOrderJson','host.audioOrderRequested(order)'],
- 'shell.qml':['required property string audioOrderJson','audioOrderJson:widget.audioOrderJson','dashboard.setOption(widget.wid,"audioOrderJson",order)'],
+ 'shell.qml':['DeckCanvas {'],
+ 'core/DeckCanvas.qml':['required property string audioOrderJson','audioOrderJson:widget.audioOrderJson','canvasRoot.deckStore.setOption(widget.wid,"audioOrderJson",order)'],
  'core/DashboardStore.qml':['audioOrderJson:x.audioOrderJson','audioOrderJson:"[]"','value=L.audioOrder(value)'],
  'core/WidgetDrawer.qml':['AudioLogic.visible(service.audioNodes','Tokens.audioDrawerWidth(store.theme,width,audioCount)','drawer.store.setGlobal("drawerAudioOrder",order)']
 }))for(const token of tokens)ok(read(file).includes(token));

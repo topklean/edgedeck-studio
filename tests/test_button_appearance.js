@@ -85,8 +85,9 @@ store.setOption('fav','twitchToolbarOpacity',25);eq(saves,2);
 store.setOption('audio','twitchToolbarOpacity',0);eq(rows[1].twitchToolbarOpacity,90);eq(saves,2);
 store.ready=false;store.setOption('fav','twitchToolbarOpacity',0);eq(rows[0].twitchToolbarOpacity,25);eq(saves,2);
 store.ready=true;store.setOption('fav','twitchToolbarOpacity',300);eq(rows[0].twitchToolbarOpacity,100);eq(saves,3);
+has('shell.qml','DeckCanvas {');
 for(const key of ['twitchToolbarShowBorder','twitchToolbarOpacity']) {
-    has('shell.qml',key+':widget.'+key);has('widgets/WidgetHost.qml',key+':host.'+key);
+    has('core/DeckCanvas.qml',key+':widget.'+key);has('widgets/WidgetHost.qml',key+':host.'+key);
     has('pages/FavoritesPage.qml','property '+(key.endsWith('Border')?'bool':'int')+' '+key);
     eq(read('studio/AppearanceSettings.qml').includes(key),false);
 }
@@ -113,5 +114,5 @@ store.previewTwitchToolbar('audio',20);eq(store.twitchToolbarPreview.wid,'fav');
 store.clearTwitchToolbarPreview('audio');eq(store.twitchToolbarPreview.alpha,31);store.clearTwitchToolbarPreview('fav');eq(store.twitchToolbarPreview,null);eq(saves,5);
 eq(Tokens.twitchToolbarBackgroundOpacity({twitchToolbarOpacity:90,twitchToolbarPreview:0}),0);
 eq(Tokens.twitchToolbarBackgroundOpacity({twitchToolbarOpacity:90,twitchToolbarPreview:null}),.9);
-for(const f of ['core/DashboardStore.qml','shell.qml','widgets/WidgetHost.qml','pages/FavoritesPage.qml','studio/StudioWidgetProperties.qml'])has(f,'twitchToolbarEnabled');
+for(const f of ['core/DashboardStore.qml','core/DeckCanvas.qml','widgets/WidgetHost.qml','pages/FavoritesPage.qml','studio/StudioWidgetProperties.qml'])has(f,'twitchToolbarEnabled');
 console.log(count+' assertions button appearance, backwards compatibility, bounds, states and wiring (static/JS, not QML runtime)');

@@ -21,7 +21,7 @@ function model(rows) {
 }
 function fixture() {
     const s = vm.createContext({
-        ready:true, L, currentPage:'p', selectedWidget:'a', revision:1, saves:0,
+        ready:true, allowEmptyPages:false, L, currentPage:'p', selectedWidget:'a', revision:1, saves:0,
         pages:model([{pid:'p',name:'Page A'}, {pid:'q',name:'Page B'}]),
         widgets:model([{wid:'a',pid:'p',kind:'clock'}, {wid:'b',pid:'q',kind:'text',label:'B'}]),
         globalSettings:L.globalOptions({}), save(){s.saves++}

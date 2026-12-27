@@ -140,7 +140,8 @@ assert.equal(JSON.parse(W.effective(store,'wave',reload.model.widgets[0].wavefor
 const read=f=>fs.readFileSync(__dirname+'/../../../'+f,'utf8');
 for(const [f,t] of [
  ['core/DashboardStore.qml','waveformPrefs:x.waveformPrefs'],
- ['shell.qml','Waveform.effective(dashboard,widget.wid,widget.waveformPrefs)'],
+ ['shell.qml','DeckCanvas {'],
+ ['core/DeckCanvas.qml','Waveform.effective(canvasRoot.deckStore,widget.wid,widget.waveformPrefs)'],
  ['widgets/WidgetHost.qml','preferencesJson:host.waveformPrefs'],
  ['modules/audio/waveform/AudioWaveformWidget.qml','!preview && !!broker && activePage && visible && enabled'],
  ['modules/audio/waveform/AudioWaveformWidget.qml','model: visualizer.captureActive ? visualizer.eligibleNodes : []'],

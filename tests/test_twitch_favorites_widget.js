@@ -9,11 +9,12 @@ assert.ok(widget.includes('navigation.playFavorite(channel, acctId)'));
 assert.ok(read('core/LayoutCatalog.js').includes("kind:'twitch_favorites'"));
 assert.ok(read('widgets/WidgetHost.qml').includes('host.kind==="twitch_favorites"?favoriteListComp'));
 assert.ok(read('studio/StudioCanvasCatalog.qml').includes('label:block.label; preview:true'));
-assert.ok(read('shell.qml').includes('view.requestLive(channel)'));
-for (const path of ['shell.qml','widgets/TwitchFavoritesWidget.qml',
+assert.ok(read('shell.qml').includes('DeckCanvas {'));
+assert.ok(read('core/DeckCanvas.qml').includes('view.requestLive(channel)'));
+for (const path of ['shell.qml','core/DeckCanvas.qml','widgets/TwitchFavoritesWidget.qml',
     ...['TwitchSettings','TwitchToolbar','TwitchFavorites','TwitchFavoriteDrawer'].map(n=>'modules/twitch/'+n+'.qml')])
     assert.doesNotMatch(read(path), /\b(?:stateWorker|profileWorker|stateProc)\b/,path);
-assert.ok(read('shell.qml').includes('dashboard.choosePage(item.pid)'));
+assert.ok(read('core/DeckCanvas.qml').includes('canvasRoot.deckStore.choosePage(item.pid)'));
 assert.ok(read('core/Layout.js').includes('"favorites","twitch_favorites"'));
 console.log('Twitch favorites widget: static wiring PASS');
 // Exercise the actual shell routing functions with a single existing player.
@@ -24,11 +25,11 @@ function fn(src,name) {
   for (;depth && i<src.length;i++) {if(src[i]==='{')depth++; if(src[i]==='}')depth--;}
   assert.equal(depth,0); return src.slice(start,i);
 }
-const shell=read('shell.qml'), calls=[];
+const shell=read('core/DeckCanvas.qml'), calls=[];
 const view=vm.createContext({canUpdateFavorites:true,channels:['alice','bob'],
     profileLive:c=>c==='alice'||c==='unknown',updateState:(...args)=>{calls.push(args);return true}});
 vm.runInContext(fn(read('pages/FavoritesPage.qml'),'requestLive'),view);
-const context=vm.createContext({widgetHost:{twitchView:view},inOverview:false,drawer:{shown:false},dashboard:{choosePage:p=>calls.push(['page',p])}});
+const context=vm.createContext({widgetHost:{twitchView:view},inOverview:false,drawer:{shown:false},canvasRoot:{deckStore:{choosePage:p=>calls.push(['page',p])},service:{}}});
 vm.runInContext(fn(shell,'requestFavoritePlayback')+'\n'+fn(shell,'playFavorite'),context);
 const item={pid:'player',requestFavoritePlayback:context.requestFavoritePlayback};
 context.widgetRepeater={count:2,itemAt:i=>i===0?null:item};

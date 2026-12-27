@@ -15,12 +15,12 @@ function binding(name) {
     return new vm.Script('(function(){'+body[1]+'})()');
 }
 const targets = binding('targets'), editor = binding('editorScreen');
-const root = {outputName:'DP-3', studioOutput:'DP-1'};
-const native = vm.createContext({root, Quickshell:{screens:[]}});
+const root = {outputName:'DP-3', studioOutput:'DP-1', isDeckOutputEnabled(name){return name===this.outputName}, isDisplayFullscreen(){return true}};
+const native = vm.createContext({root, profileManager:{revision:0}, Quickshell:{screens:[]}});
 assert.match(shell, /Quickshell\.env\("EDGE_OUTPUT"\) \|\| "DP-3"/);
 assert.match(shell, /Quickshell\.env\("EDGE_STUDIO_OUTPUT"\) \|\| "DP-1"/);
-assert.match(shell, /id:canvas\s+width:1280; height:360/);
-assert.match(shell, /Variants\s*\{\s*model:root\.targets\s*PanelWindow/);
+assert.match(read('core/DeckCanvas.qml'), /id:canvas\s+width:canvasRoot\.deckStore\.canvasCols\*20; height:canvasRoot\.deckStore\.canvasRows\*20/);
+assert.match(shell, /Variants\s*\{\s*model:\s*root\.targets\.filter\([\s\S]*?PanelWindow/);
 const edge = Object.freeze({name:'DP-3', width:2560, height:720, touch:true, privateHandle:{}});
 const studio = Object.freeze({name:'DP-1', width:1920, height:1080});
 const other = Object.freeze({name:'HDMI-A-1'});

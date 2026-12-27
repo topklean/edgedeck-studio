@@ -35,9 +35,10 @@ ok(read('studio/StudioCanvasCatalog.qml').includes('win.store.monitorSimulationP
 ok(read('widgets/WidgetHost.qml').includes('host.monitorSpec.summary?summaryComp'));
 ok(read('widgets/WidgetHost.qml').includes('property var monitorDemoValue: null'));
 ok(read('widgets/WidgetHost.qml').includes('demoValue:host.monitorDemoValue'));
-ok(read('core/DashboardRequirements.qml').includes('store.isSummary(kind)'));
-ok(read('shell.qml').includes('DashboardRequirements { id: requirements; store: dashboard }'));
-ok(read('shell.qml').includes('monitorDemoValue: dashboard.monitorSimulationPreview'));
+ok(read('core/DashboardRequirements.qml').includes('s.isSummary(kind)'));
+ok(read('shell.qml').includes('DashboardRequirements { id: requirements; store: dashboard; extraStores: secondaryStores.stores; extraRevision: secondaryStores.revision }'));
+ok(read('shell.qml').includes('DeckCanvas {'));
+ok(read('core/DeckCanvas.qml').includes('monitorDemoValue: canvasRoot.deckStore.monitorSimulationPreview'));
 ok(read('studio/MonitorProperties.qml').includes('demoValue:panel.simulate?panel.testValue:null'));
 ok(read('studio/MonitorProperties.qml').includes('store.previewMonitorSimulation(panel.selected.wid, panel.testValue)'));
 ok(read('studio/StudioWindow.qml').includes('store.clearMonitorSimulationPreview()'));

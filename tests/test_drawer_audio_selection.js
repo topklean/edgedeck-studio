@@ -64,6 +64,6 @@ for(const [file,tokens] of Object.entries({
   'widgets/WidgetHost.qml':['property string audioSelectionJson: ""','selectionJson:host.audioSelectionJson'],
   'widgets/AudioMixer.qml':['property string selectionJson: ""','showApps,selectionJson)'],
   'studio/DrawerSettings.qml':['visible: panel.isAudio','StudioTrackCheckBox {','panel.visibleAudioKeys','AudioLogic.toggleSelection','panel.store.setGlobal("drawerAudioSelection", "[]")','contentWidth:availableWidth','service.audioNodes'],
-  'studio/StudioWindow.qml':['height: Math.max(win.pagesTab ? 570 : 490, studioViewport.height / scale)','visible:win.drawerTab; store:win.store; service:win.service']
+  'studio/StudioWindow.qml':['height: Math.max(win.pagesTab ? 570 : 490, studioViewport.height / scale)','visible:win.drawerTab; store:win.globalStore; service:win.service']
 }))for(const token of tokens)ok(read(file).includes(token));
 console.log(count+' assertions selection audio du tiroir, migration, hotplug simule, persistance et raccordements statiques OK');

@@ -152,7 +152,7 @@ ok(storeQml.includes('icon: L.pageIcon(srcPage.icon)'), 'DashboardStore duplicat
 
 const winQml = read('studio/StudioWindow.qml');
 for (const token of [
-    'StudioIconThemes { id: pageIconThemes; store: win.store }',
+    'StudioIconThemes { id: pageIconThemes; store: win.globalStore }',
     'StudioPageIconDialog {',
     'function openPageIconPicker(pid)',
     'function openIconThemesSettings()'

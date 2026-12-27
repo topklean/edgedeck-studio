@@ -1,13 +1,13 @@
-# État de développement — v0.6.10
+# État de développement — v0.6.11
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.10` · **Tag historique** : `v0.6.9-modularisation.1` (`672ea6c`) · **Dérogations actives** : aucune.
-- **`main`** : fusion `feat/obs-scene-grid` (`6aaf778`, base `12aade4` — Widget OBS `obs_scene_grid` Matrice de scènes OBS automatique, `131` kinds natifs, `VERSION` `0.6.10`).
-- **Branche candidate active** : `feat/devices-tab-columns` (base `3f9ce71`, `VERSION` inchangée `0.6.10` — refonte onglet `Devices` Option 3 en 2 colonnes).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.11` · **Tag release** : `v0.6.11` (précédent : `v0.6.9-modularisation.1` `672ea6c`) · **Dérogations actives** : aucune.
+- **`main`** : release `0.6.11` après fusion `feat/devices-tab-columns` (`ad3e014`, candidat `665541c` — refonte onglet `Périphériques` 2 colonnes, multi-Deck parallèle par profil, zoom/grille par écran, réglages globaux partagés, auto-masquage indicateurs et adaptation Twitch/Vidéo/Système ; `131` kinds natifs).
+- **Branche candidate active** : aucune (`main` propre).
 
-## Lot en cours — Refonte onglet `Devices` contextuel, multi-Deck plein écran/fenêtre & sélecteur Pages (`feat/devices-tab-columns`, `VERSION` `0.6.10`)
+## Dernier lot fusionné — Refonte onglet `Périphériques`, multi-Deck plein écran/fenêtre & sélecteur Pages (`feat/devices-tab-columns` → `main` `ad3e014`, release `0.6.11`)
 - **Onglet `Devices` 2 colonnes contextuelles** (`plugins/devices/DevicesView.qml`, `plugins/devices/Devices.js`, `plugins/devices/icons/*.svg`) :
   - **Colonne gauche (`274 px`)** : barre d’icônes d’actions rapides (`Scanner/Rescanner`, `Mode natif préféré`, `Pivoter +90°`, `Rétablir les brouillons`, `Tout déplier/replier`, 6 SVG monochromes `24×24` recolorés via `MultiEffect`, boutons `≥ 44 px`), puis **liste de tous les écrans détectés** en cadres cliquables par simple clic (`screenCard`, sans bouton dédié, badges `Deck` / `Fenêtre` / `Edge` / `Non tactile`, résolution, grille et compteur pages/widgets), et pied compact (`edgeStatus`/`scanSummary`/`probeStatus`).
   - **Colonne droite contextuelle à l’écran sélectionné dans le profil actif** : aucun sélecteur de profil par écran ; badge du profil actif, section **Mode Deck & Espace d’affichage** avec switch indépendant **Mode Deck** (`deckModeSwitch`), switch **Mode plein écran** (`deckFullscreenSwitch`, actif par défaut pour Edge et mode fenêtre par défaut pour tout écran non-Edge), auto-ajustement silencieux de la grille sur tout écran vide (`0 widget`) et bouton *Ajuster la grille* affiché uniquement lorsqu’un écart de ratio concerne un écran contenant déjà des widgets ; sections **Affichage réel** & **Matériel DDC/CI** (actives pour le XENEON EDGE vérifié, informatives pour un écran non tactile), et **Fiche technique** contextuelle.

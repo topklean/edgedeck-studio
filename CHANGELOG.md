@@ -2,8 +2,60 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
-## `0.6.10` (actif — `main` `48ec533` + candidat `feat/config-profiles`)
-- **Profils de configuration complets** (`feat/config-profiles`) : profils isolés (layout, `studio.ini`, comptes Twitch/OBS `0600`, favoris, playlists), migration M1 non destructive vers « Principal », bascule à chaud B1 avec Undo/Redo conservé par profil, sélecteur d’en-tête H2, clonage sélectif, transfert copier/déplacer d’éléments entre profils (dialogue dédié + raccourcis T1).
-- **Icônes de pages & thèmes d’icônes** (`48ec533`) : `pages[].icon` + `pageIconTheme`, icône à droite du titre et sur rail replié `48 px`, clic droit immédiat sur la barre d’actions, pack monochrome intégré (24 SVG), pack téléchargeable Openclipart Classic (24 SVG CC0 avec prévisualisation), import local dossier/ZIP dans *Réglages globaux → Thèmes d’icônes*.
-- **Lecteur de musique local** (`d60ba4f`) : `music_player` multi-formats lossy/lossless, playlists standard (`.m3u`/`.m3u8`/`.pls`/`.xspf`) avec tiroir haut→bas, drag & drop ordonné, jaquettes, 7 waveforms modernes scrubbables, sync Deck↔Studio, routage audio individuel.
-- **Studio, OBS, Twitch & Audio** : suite OBS WS v5 (8 widgets), `group_frame`, multi-comptes Twitch + favoris par compte, catalogue A+C, inspecteur Option B, scrollbars fines auto-masquées `4–5 px`, jauges audio indexées sur le volume, export JSON, barre d’état avec zoom et statut sauvegarde.
+## `0.6.11` (2026-12-27)
+
+### Nouvelles fonctionnalités
+- **Multi-Deck parallèle & profils multi-écrans** :
+  - Activation indépendante de tout écran détecté (y compris non tactile) en mode Deck parallèle, stockée dans chaque profil (`profiles/<id>/displays.json` + `displays/<output>.json`), vide par défaut (`0 page / 0 widget`), sans migration destructive de l’écran principal (`dashboard.json`).
+  - Mode **fenêtre** (`FloatingWindow`, défaut sur les écrans non-Edge, auto-OFF à la fermeture) et bascule **Plein écran ↔ Fenêtre** par écran ; sortie d’urgence `Studio` / `Fenêtre` ajoutée dans la barre d’Overview + raccourci clavier `Ctrl+Shift+S`.
+  - Sélecteur d’écran Deck adaptatif en haut de la colonne `PAGES` (boutons ↔ `StudioComboBox` thématisé/zoomé, visible dès que `> 1` écran Deck est actif) et zoom d’affichage par écran non-Edge (`150 %` par défaut, paliers `25 %` de `100 %` à `200 %`, grille sur la résolution logique réelle jusqu’à `MAX_GRID = 256`).
+  - Auto-masquage temporisé des indicateurs (`chromeAutoHide` + `chromeAutoHideSeconds`, `2 s` par défaut, `1–15 s`) pour les indicateurs de pages, le bouton Vue monde (`▦`) et les traits de tiroirs/slides, avec réveil passif au mouvement réel, au clic/tap et au changement de page.
+- **Profils de configuration complets (Lots A & B)** :
+  - Profils autonomes isolés (layout, `studio.ini`, comptes Twitch/OBS `0600`, favoris, playlists, bibliothèque musicale), migration M1 non destructive vers « Principal », bascule à chaud B1 avec historique Undo/Redo conservé par profil, sélecteur d’en-tête H2 et clonage sélectif.
+  - Dialogue de transfert transactionnel copier/déplacer entre profils (pages, widgets, comptes, playlists, réglages globaux) avec raccourcis T1.
+- **Widget OBS Matrice de scènes automatique (`obs_scene_grid`)** :
+  - 9ᵉ widget OBS natif (`131` kinds natifs au total) affichant automatiquement les scènes de la collection active avec mise en avant **Programme** (`PGM`) et **Preview** Mode Studio (`PRV`), modes Grille (`Auto` / `1–6` colonnes) ou Liste, mode compact et filtrage de scènes.
+- **Lecteur de musique local 50K+ (`music_player`)** :
+  - Widget natif multi-formats lossy/lossless avec playlists standard (`.m3u`/`.m3u8`/`.pls`/`.xspf`), tiroir de playlists haut→bas, drag & drop ordonné, pochettes (embarquées, dossier courant, `Covers/`/`Scans/`/`Artwork/`, dossier parent), 7 waveforms modernes scrubbables, sync temps réel Deck↔Studio et routage audio individuel.
+  - Bibliothèque V2 & service partagé unique par profil (`MusicService`, `music-library.json`, multi-dossiers et exclusions non destructives) : favoris 1-tap, ajout par lot anti-doublon, tri réversible, file « À suivre », reprise de session complète, vues intelligentes, menu contextuel par piste et vue Albums/Dossiers (Grille ou Liste + zoom `85–160 %`).
+  - Index SQLite incrémental 50K+ (`music-index.sqlite`, profondeur 24, anti-boucle liens symboliques, fusion multi-disques), pagination QML, progression temps réel `--progress` avec indicateurs Deck (D3) / Studio (S1) + bouton Stop, navigation fluide L3 + rail `# A–Z` P3 + mémoire scroll M1 et retour direct vers l’album/dossier de la piste en cours.
+  - Enrichissement en ligne **opt-in strict** (désactivé par défaut, zéro écriture sur les fichiers audio locaux) : MusicBrainz / Cover Art Archive, Deezer, iTunes, Discogs (token `0600`) et empreinte audio AcoustID / `fpcalc` (clé `0600`).
+- **Icônes de pages & thèmes d’icônes** :
+  - `pages[].icon` + `pageIconTheme`, icône affichée à droite du titre et sur le rail replié `48 px`, clic droit d’actions rapides, pack monochrome intégré (24 SVG), pack téléchargeable Openclipart Classic (24 SVG CC0) et import local dossier/ZIP dans *Réglages globaux → Thèmes d’icônes*.
+- **Twitch multi-comptes** :
+  - Gestion de plusieurs comptes Twitch (`0600`), favoris affiliés par compte et sélecteur de compte par widget Twitch.
+- **Monitoring & Audio** :
+  - Couleurs et transitions **3 zones** (`0–70 %` / `70–90 %` / `90–100 %`) configurables dans Studio avec simulation en direct sur le Deck.
+  - Jauges de niveau audio indexées sur le réglage de volume.
+
+### Changements
+- **Onglet `Périphériques` (renommé depuis `Devices`)** :
+  - Refonte en 2 colonnes : barre d’actions rapides SVG + cartes des écrans détectés cliquables en simple clic à gauche, réglages contextuels par sections délimitées à droite.
+  - Auto-ajustement silencieux de la grille sur les écrans vides (`0 widget`), bouton *Ajuster la grille* réservé aux écrans contenant déjà des widgets ; masquage des sections *Affichage réel* et *Matériel* sur les écrans non-Edge.
+  - Suppression de l’ancienne chaîne mono-cible `deckOutput`, du bandeau *Lancement / Sélectionner*, du bouton redondant *Écran ouvert dans Pages et widgets*, de la barre verticale interne de sélection et du bandeau supérieur de retour dans *Pages et widgets*.
+- **Réglages globaux partagés** :
+  - Les onglets *Réglages globaux*, *Tiroir*, thèmes et thèmes d’icônes pilotent désormais le profil entier (synchronisés vers tous les écrans Deck actifs), indépendamment de l’écran sélectionné dans *Pages et widgets*.
+- **Ergonomie Studio** :
+  - Catalogue widgets Option A+C (`SplitView` vertical + repli, rail 2 blocs `48 px`, mode compact), rail Pages replié `48 px` aligné sans flyout, inspecteur Option B (pilules, guide vertical, barre d’icônes unifiée + suppression en fin de barre).
+  - Barre d’état inférieure consolidée (statut de sauvegarde en direct, résolution, zoom, indicateur d’indexation/enrichissement), export de configuration centralisé dans *Réglages globaux* (retrait des boutons d’enregistrement redondants et de l’en-tête *Pages et widgets*), barres de défilement fines (`4–5 px`) auto-masquées.
+- **Lecteur de musique (Deck)** :
+  - Suppression des anciens sélecteurs OS (importer/exporter/fichiers) et code mort côté Deck ; boutons de transport agrandis avec blocage du séparateur sur leur largeur minimale, jaquettes HD `mipmap: true` et bulle de format discrète collée après `Artiste · Album`.
+- **Documentation** :
+  - Archivage du snapshot intégral `0.6.10` dans `docs/history/v0.6.10-full-2026-12-26/` et compaction des documents techniques actifs.
+
+### Corrections de bugs
+- **Multi-Deck, Twitch & routage audio** :
+  - Extraction de `core/DeckCanvas.qml` et pool persistant `core/DeckSecondaryStore.qml` : basculer d’écran dans Studio ou ajouter un widget sur un second écran ne déconnecte plus Twitch et ne crée plus de sortie audio stéréo parasite (`AudioRoutingService` agrège tous les stores avec signature stable).
+  - Suppression du ratio fixe `1280×360` dans `widgets/WidgetHost.qml` : les widgets Twitch, Favoris, Vidéo et Système s’adaptent désormais aux dimensions réelles de l’écran/widget.
+  - Fiabilisation du délai de masquage automatique (`chromeAutoHide`) : filtrage des faux signaux hover stationnaires lors des mises à jour de widgets, réveil sur ajout/suppression de page à index constant et sur activation des options d’affichage, `PointHandler` passif (`z: 190`) captant les clics sur widgets sans vol d’événements, protection de `globalSettings` lors d’un `undo`/`redo` sur écran secondaire.
+  - Fusion des `Component.onCompleted` dupliqués dans `studio/StudioWindow.qml` et `core/DeckCanvas.qml`.
+- **Lecteur de musique** :
+  - Correction du Shuffle 50K+ SQLite (`query-random`), du shuffle par album/dossier, d’`upNextInfo` et de `defaultShuffle` Studio.
+  - Saut rail `# A–Z` déplacé sans filtrer la liste ; champ de recherche maintenu visible même à `0` résultat.
+  - Réouverture propre du flux audio au changement de route sans double chargement moteur, correction de la race condition lors de la suppression de playlist, skip des fichiers audio vides/illisibles et rendu distinct des 7 styles de waveform.
+- **Profils, Monitoring & Studio** :
+  - Synchronisation `FileView.waitForJob()` à la bascule de profil, flush avant clonage/rafraîchissement et compteurs live exacts.
+  - Correction du rognage de la jauge semi-circulaire, de l’ombre source pendant le drag des pages, de la restauration du focus clavier après ajout/copie/collage, de `implicitWidth`/`implicitHeight` dans `StudioFold`, de l’ancrage des `ScrollBar` Qt 6, du cadre aperçu `8 px` et des tailles de police strictement entières.
+
+## `0.6.10` (2026-12-24)
+- Widgets OBS filtres/objets, cadre de regroupement (`group_frame`) et alignement du texte ; socle modulaire lots 0–16 (historique détaillé archivé dans `docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`).
