@@ -197,6 +197,43 @@ function modeById(modes, id) {
     return (modes || []).find(m => m.id === id) || null
 }
 
+function preferredMode(modes) {
+    return (modes || []).find(m => m && m.preferred === true) || null
+}
+
+function modeChoices(modes, currentModeId) {
+    return (modes || []).map(m => {
+        const tags = []
+        if (m.id === currentModeId) tags.push("actuel")
+        if (m.preferred === true) tags.push("préféré")
+        return {
+            value: m.id,
+            label: modeLabel(m) + (tags.length ? " · " + tags.join(" · ") : "")
+        }
+    })
+}
+
+function choiceFeatureOptions(feature) {
+    if (!feature || feature.kind !== "choice" || !Array.isArray(feature.choices)) return []
+    return feature.choices.map(c => ({
+        value: c,
+        label: "0x" + c + (c === feature.current ? " · actuel" : "")
+    }))
+}
+
+function nextRotation(currentDegrees) {
+    if (currentDegrees === 0) return 90
+    if (currentDegrees === 90) return 180
+    if (currentDegrees === 180) return -90
+    if (currentDegrees === 270) return 0
+    return null
+}
+
+function sourceTone(status) {
+    if (status === "ok") return "accent"
+    return "muted"
+}
+
 function validFeatureValue(feature, value) {
     if (!feature) return false
     if (feature.kind === "continuous") return Number.isInteger(value) && Number.isInteger(feature.maximum)

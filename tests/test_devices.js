@@ -399,3 +399,47 @@ assert.equal(portableRows.characteristics.find(r=>r.label==='Échelle réelle (K
 const drmRows=informationRows(recognized.target,null,{drmModes:['2560x720'],year:2011,week:23,version:'1.4',digital:true,validExtensions:0,extensionCount:0},null);
 assert.equal(drmRows.characteristics.find(r=>r.label==='Résolutions DRM (sans fréquence)').value,'2560x720');
 console.log('PASS Devices: scan automatique borné, source portable et correspondance série unique.');
+
+// Option 3: two-column layout, quick actions bar, section navigation, themed StudioComboBox + zoom.
+const {preferredMode, modeChoices, choiceFeatureOptions, nextRotation, sourceTone} = context;
+const altMode = {id:'1920x1080@60000', width:1920, height:1080, refreshMilliHz:60000, preferred:false};
+assert.equal(preferredMode([altMode, nativeMode]).id, nativeMode.id);
+assert.equal(preferredMode([altMode]), null);
+const choices = modeChoices([nativeMode, altMode], nativeMode.id);
+assert.equal(choices.length, 2);
+assert.match(choices[0].label, /actuel · préféré/);
+assert.ok(!choices[1].label.includes('actuel'));
+const choiceOpts = JSON.parse(JSON.stringify(choiceFeatureOptions(colour)));
+assert.deepEqual(choiceOpts, [{value:'01', label:'0x01'}, {value:'05', label:'0x05 · actuel'}]);
+assert.deepEqual(JSON.parse(JSON.stringify(choiceFeatureOptions(bright))), []);
+assert.equal(nextRotation(0), 90);
+assert.equal(nextRotation(90), 180);
+assert.equal(nextRotation(180), -90);
+assert.equal(nextRotation(270), 0);
+assert.equal(nextRotation(null), null);
+assert.equal(sourceTone('ok'), 'accent');
+assert.equal(sourceTone('partial'), 'muted');
+
+for (const icon of ['scan.svg','preferred-mode.svg','rotate-cw.svg','reset-drafts.svg','expand-all.svg','collapse-all.svg']) {
+    const svg = read('plugins/devices/icons/' + icon);
+    assert.match(svg, /viewBox="0 0 24 24"/, icon + ' viewBox');
+    assert.match(svg, /stroke="#e2edf9"/, icon + ' monochrome stroke');
+}
+for (const token of [
+    'objectName: "devicesLeftRail"',
+    'objectName: "devicesQuickActionsBar"',
+    'objectName: "quickPreferredMode"',
+    'objectName: "quickRotateNext"',
+    'objectName: "quickResetDrafts"',
+    'objectName: "quickToggleFold"',
+    'objectName: "displayModeCombo"',
+    'objectName: "vcpChoiceCombo_"',
+    'popupZoom: page.studioZoom'
+]) {
+    assert.ok(view.includes(token), 'DevicesView Option 3 token: ' + token);
+}
+assert.doesNotMatch(view, /(^|[^.\w])ComboBox\s*\{/m, 'DevicesView must use StudioComboBox only');
+assert.match(read('studio/StudioTabHost.qml'), /property real zoom:\s*1/);
+assert.match(read('studio/StudioTabHost.qml'), /zoom:\s*host\.zoom/);
+assert.match(read('studio/StudioWindow.qml'), /zoom:\s*win\.uiScale/);
+console.log('PASS Devices Option 3: actions rapides, navigation sections, icônes SVG et StudioComboBox zoomé.');

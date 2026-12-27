@@ -188,6 +188,7 @@ FloatingWindow {
                         colors: editorTheme.colors
                         selected: studioHeader.currentId === modelData.id
                         windowVisible: win.visible
+                        zoom: win.uiScale
                     }
                 }
                 GlobalSettings {

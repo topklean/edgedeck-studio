@@ -7,6 +7,7 @@ Item {
     id: scene
     width: 900; height: 600
     property bool active: true
+    property real studioZoom: 1
     property var intents: []
     property var colors: Palette.fallback
     QtObject {
@@ -24,7 +25,7 @@ Item {
     Devices.DevicesView {
         id: page
         anchors.fill: parent
-        studioContext: ({tabId:"devices", colors:scene.colors, active:scene.active, windowVisible:scene.active})
+        studioContext: ({tabId:"devices", colors:scene.colors, active:scene.active, windowVisible:scene.active, zoom:scene.studioZoom})
         configuredOutput: "DP-3"
         configuredStudio: "DP-1"
         screens: [first, scene.second, scene.third]
@@ -188,6 +189,99 @@ Item {
             scene.colors = Palette.resolve({bg:"#f0f0f0",panel:"#eeeeee",surface:"#dddddd",border:"#aaaaaa",accent:"#005555",text:"#111111",muted:"#444444",secondary:"#555555"})
             compare(page.colors.text, scene.colors.text)
             compare(findChild(page, "choose_HDMI-A-1").editorColors.text, scene.colors.text)
+        }
+        function test_columns_quick_actions_and_combos() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            scene.width = 960
+            scene.studioZoom = 1.25
+            scene.colors = Palette.fallback
+            page.screens = [first, scene.second, scene.third]
+            page.activeSection = "all"
+            page.probeResult = {schema:1,status:"resolved",displayBackend:"Niri",sources:{display:"ok",edid:"ok",ddc:"ok"},target:{
+                name:"DP-3",model:"XENEON EDGE",serial:"fixture",edid:null,
+                display:{backend:"Niri",manufacturer:"Fixture",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"other",vrrSupported:true,vrrEnabled:false,
+                    logicalSize:[2560,720],position:[0,0],maxBpc:null,modes:[
+                      {id:"native",width:2560,height:720,refreshMilliHz:60266,preferred:true},
+                      {id:"other",width:1920,height:1080,refreshMilliHz:59939,preferred:false}]},
+                ddc:{serial:"fixture",bus:8,connector:"card1-DP-3",manufacturer:"Fixture",vcpVersion:"2.2",capabilityStatus:"ok",valueStatus:"ok",features:[
+                    {code:"10",label:"Luminosité",kind:"continuous",current:50,maximum:100,declared:true,choices:[]},
+                    {code:"14",label:"Préréglage couleur",kind:"choice",current:"05",declared:true,choices:["01","05"]}]}}}
+
+            verify(!!findChild(page, "devicesLeftRail"))
+            verify(!!findChild(page, "devicesQuickActionsBar"))
+            for (const name of ["scanDevices", "quickPreferredMode", "quickRotateNext", "quickResetDrafts", "quickToggleFold"]) {
+                const btn = findChild(page, name)
+                verify(!!btn, "Quick action missing: " + name)
+                verify(btn.height >= 44, "Quick action touch height: " + name)
+            }
+
+            // Quick actions: preferred mode & rotate +90
+            scene.intents = []
+            const prefBtn = findChild(page, "quickPreferredMode")
+            verify(prefBtn.enabled)
+            mouseClick(prefBtn)
+            compare(scene.intents.length, 1)
+            compare(scene.intents[0][0], "mode")
+            compare(scene.intents[0][1], "native")
+
+            const rotBtn = findChild(page, "quickRotateNext")
+            verify(rotBtn.enabled)
+            mouseClick(rotBtn)
+            compare(scene.intents.length, 2)
+            compare(scene.intents[1][0], "rotation")
+            compare(scene.intents[1][1], 90)
+
+            // StudioComboBox zoom + theme coherence
+            const modeCombo = findChild(page, "displayModeCombo")
+            verify(!!modeCombo)
+            compare(modeCombo.popupZoom, 1.25)
+            compare(modeCombo.editorColors.text, scene.colors.text)
+            tryVerify(() => !!findChild(page, "vcpChoiceCombo_14"))
+            const vcpCombo = findChild(page, "vcpChoiceCombo_14")
+            compare(vcpCombo.popupZoom, 1.25)
+            compare(vcpCombo.editorColors.text, scene.colors.text)
+
+            // Draft reset quick action
+            const resetDraftsBtn = findChild(page, "quickResetDrafts")
+            verify(!resetDraftsBtn.enabled)
+            page.draftScale = 1.5
+            verify(page.hasPendingDrafts)
+            verify(resetDraftsBtn.enabled)
+            mouseClick(resetDraftsBtn)
+            compare(page.draftScale, 1)
+            verify(!page.hasPendingDrafts)
+
+            // Collapse/expand all sections quick action
+            const toggleFoldBtn = findChild(page, "quickToggleFold")
+            verify(page.allSectionsOpen)
+            mouseClick(toggleFoldBtn)
+            verify(!page.allSectionsOpen)
+            mouseClick(toggleFoldBtn)
+            verify(page.allSectionsOpen)
+
+            // Section navigation in left rail
+            mouseClick(findChild(page, "navSection_hardware"))
+            compare(page.activeSection, "hardware")
+            verify(!findChild(page, "sectionDisplay").visible)
+            verify(findChild(page, "sectionHardware").visible)
+            verify(!findChild(page, "sectionSpecs").visible)
+            verify(!findChild(page, "sectionDiagnostic").visible)
+
+            mouseClick(findChild(page, "navSection_all"))
+            compare(page.activeSection, "all")
+            verify(findChild(page, "sectionDisplay").visible)
+            verify(findChild(page, "sectionHardware").visible)
+            verify(findChild(page, "sectionSpecs").visible)
+            verify(findChild(page, "sectionDiagnostic").visible)
+
+            // Light theme (Arctic Light) propagation to StudioComboBox
+            scene.colors = Palette.resolve({bg:"#f4f7fb",panel:"#ffffff",surface:"#e8eef5",border:"#c4d0df",accent:"#1976d2",text:"#16202a",muted:"#4a5a6a",secondary:"#5a6b7c"})
+            compare(modeCombo.editorColors.text, scene.colors.text)
+            compare(vcpCombo.editorColors.text, scene.colors.text)
+            scene.studioZoom = 1
+            scene.colors = Palette.fallback
+            page.probeResult = null
         }
     }
 }
