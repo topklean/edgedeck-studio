@@ -66,5 +66,13 @@ assert.ok(read('core/I18n.qml').includes('"/app.ini"'));
 assert.ok(read('studio/StudioWindow.qml').includes('i18n: win.i18n'));
 assert.ok(read('studio/GlobalSettings.qml').includes('objectName: "globalLanguageCombo"'));
 assert.ok(read('studio/StudioHeader.qml').includes('studioHeader.i18n.tabTitle'));
+// Lot 2 Deck runtime & core widgets wiring
+assert.ok(read('core/DeckCanvas.qml').includes('canvasRoot.tr("deck.overview.title"'));
+assert.ok(read('core/DeletionDialog.qml').includes('box.localizedTitle(box.pending)'));
+assert.ok(read('widgets/WidgetHost.qml').includes('i18n.qtLocale'));
+assert.ok(read('widgets/AudioMixer.qml').includes('mixer.tr("widget.audio.title"'));
+assert.ok(read('pages/VideoPage.qml').includes('page.tr("page.video.libraryTitle"'));
+assert.ok(read('pages/SystemPage.qml').includes('page.tr("page.system.networkLabel"'));
+assert.ok(read('pages/TwitchPage.qml').includes('page.tr("page.twitch.chatTitle"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lot 1 wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2 wiring PASS');

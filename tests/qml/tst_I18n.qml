@@ -41,6 +41,12 @@ Item {
             compare(reactivePluginTab.text, "Devices")
             compare(svc.choices()[0].label, "System (English (US))")
 
+            // Verify Lot 2 pluralization & qtLocale date formatting
+            compare(svc.tn("deletion.pageDetail", 1, { name: "Main" }), "“Main” and its 1 widget")
+            compare(svc.tn("deletion.pageDetail", 3, { name: "Main" }), "“Main” and its 3 widgets")
+            const sampleDate = new Date(2026, 11, 28, 14, 30, 0)
+            verify(svc.qtLocale.toString(sampleDate, "ddd, MMM d, yyyy").includes("Dec"))
+
             // Live switch to French updates bindings immediately without restart
             svc.setLanguage("fr")
             compare(svc.normalizedPreference, "fr")
@@ -49,6 +55,9 @@ Item {
             compare(reactiveTab.text, "Pages et widgets")
             compare(reactivePluginTab.text, "Périphériques")
             compare(svc.choices()[0].label, "Système (English (US))")
+            compare(svc.tn("deletion.pageDetail", 1, { name: "Principal" }), "« Principal » et son 1 widget")
+            compare(svc.tn("deletion.pageDetail", 3, { name: "Principal" }), "« Principal » et ses 3 widgets")
+            verify(svc.qtLocale.toString(sampleDate, "ddd d MMM yyyy").toLowerCase().includes("déc"))
 
             // Switching back to system follows OS locale (and falls back to en for unsupported locales)
             svc.setLanguage("system")

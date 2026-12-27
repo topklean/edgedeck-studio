@@ -19,6 +19,11 @@ Item {
     required property var deckStore
     required property string deckOutputName
     property bool windowedMode: false
+    readonly property var i18n: (service && service.i18n) ? service.i18n : null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     anchors.fill: parent
 
     function openStudio() {
@@ -178,6 +183,7 @@ Item {
             id: deletion
             store: canvasRoot.deckStore
             theme: canvasRoot.deckStore.theme
+            i18n: canvasRoot.i18n
             zoomFactor: canvas.scale
         }
         readonly property alias deletionDialog: deletion
@@ -185,7 +191,7 @@ Item {
         function selectRemoval(kind, id) {
             if (!canvasRoot.service.overviewOpen || threeFinger.active || deletion.visible) return
             if (kind === "page" && canvasRoot.deckStore.pages.count <= 1) {
-                overviewHint = "Conserver au moins une page"
+                overviewHint = canvasRoot.tr("deck.overview.keepOnePage", null, "Conserver au moins une page")
                 return
             }
             const label = kind === "page" ? canvasRoot.deckStore.pages.get(canvasRoot.deckStore.pageIndex(id)).name
@@ -242,8 +248,8 @@ Item {
             resetWidgetDrag()
             if(!w)return
             if(moving){
-                if(valid && d && canvasRoot.deckStore.moveWidgetTo(id,canvasRoot.deckStore.pages.get(d.index).pid,d.gx,d.gy))overviewHint="Widget déplacé"
-                else overviewHint="Emplacement indisponible : déplacement annulé"
+                if(valid && d && canvasRoot.deckStore.moveWidgetTo(id,canvasRoot.deckStore.pages.get(d.index).pid,d.gx,d.gy))overviewHint=canvasRoot.tr("deck.overview.widgetMoved", null, "Widget déplacé")
+                else overviewHint=canvasRoot.tr("deck.overview.moveCanceled", null, "Emplacement indisponible : déplacement annulé")
             }else{
                 canvasRoot.deckStore.choosePage(w.pid);canvasRoot.deckStore.selectedWidget=id;canvasRoot.service.overviewOpen=false
             }
@@ -390,7 +396,7 @@ Item {
             visible: canvasRoot.deckStore.pages.count === 0 && !canvas.inOverview
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Écran " + canvasRoot.deckOutputName + " · Mode Deck actif"
+                text: canvasRoot.tr("deck.emptyTitle", { output: canvasRoot.deckOutputName }, "Écran " + canvasRoot.deckOutputName + " · Mode Deck actif")
                 color: canvasRoot.deckStore.theme.text
                 font.pixelSize: 22
                 font.bold: true
@@ -398,7 +404,7 @@ Item {
             }
             Text {
                 anchors.horizontalCenter: parent.horizontalCenter
-                text: "Aucune page configurée dans ce profil — ajoute des pages dans Studio."
+                text: canvasRoot.tr("deck.emptyDetail", null, "Aucune page configurée dans ce profil — ajoute des pages dans Studio.")
                 color: canvasRoot.deckStore.theme.muted
                 font.pixelSize: 14
                 textFormat: Text.PlainText
@@ -596,7 +602,7 @@ Item {
             width:28; height:24; text:"▦"; font.pixelSize:15
             opacity: canvas.chromeIndicatorsVisible ? 0.72 : 0.0
             Behavior on opacity { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-            Accessible.name:"Vue d’ensemble des pages"
+            Accessible.name: canvasRoot.tr("deck.overview.entryAccessible", null, "Vue d’ensemble des pages")
             onClicked: { canvas.wakeChrome(); canvasRoot.service.overviewOpen=true }
         }
         // Optional non-interactive page indicator, no gesture interception.
@@ -747,7 +753,7 @@ Item {
                 Text {
                     id: overviewTitle
                     anchors.left:parent.left; anchors.leftMargin:14; anchors.verticalCenter:parent.verticalCenter
-                    text:"VUE D’ENSEMBLE  ·  "+canvasRoot.deckStore.pages.count+" pages"
+                    text: canvasRoot.tr("deck.overview.title", { count: canvasRoot.deckStore.pages.count }, "VUE D’ENSEMBLE  ·  " + canvasRoot.deckStore.pages.count + " pages")
                     font.pixelSize:15; font.bold:true; color:canvasRoot.deckStore.theme.accent
                     textFormat:Text.PlainText
                 }
@@ -757,7 +763,7 @@ Item {
                     anchors.left: overviewTitle.right; anchors.leftMargin: 12
                     anchors.right: overviewActionsRow.left; anchors.rightMargin: 12
                     height: 34
-                    text: canvas.removalSelection ? "Supprimer · " + canvas.removalSelection.label : ""
+                    text: canvas.removalSelection ? canvasRoot.tr("deck.overview.deleteSelection", { label: canvas.removalSelection.label }, "Supprimer · " + canvas.removalSelection.label) : ""
                     background: Rectangle { radius: 6; color: canvasRoot.deckStore.theme.surface; border.color: canvasRoot.deckStore.theme.accent }
                     contentItem: Text { text: parent.text; textFormat: Text.PlainText; color: canvasRoot.deckStore.theme.text; font.pixelSize: 13; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                     onClicked: canvas.deleteSelection()
@@ -768,7 +774,7 @@ Item {
                     anchors.left: overviewTitle.right; anchors.leftMargin: 12
                     anchors.right: overviewActionsRow.left; anchors.rightMargin: 12
                     horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
-                    text: canvas.overviewHint || (canvas.widgetMode ? "Glisser pour déplacer · Appui long pour sélectionner" : "Toucher pour ouvrir · Glisser · Appui long pour sélectionner")
+                    text: canvas.overviewHint || (canvas.widgetMode ? canvasRoot.tr("deck.overview.hintWidgets", null, "Glisser pour déplacer · Appui long pour sélectionner") : canvasRoot.tr("deck.overview.hintPages", null, "Toucher pour ouvrir · Glisser · Appui long pour sélectionner"))
                     font.pixelSize: 13; color: canvasRoot.deckStore.theme.text; textFormat: Text.PlainText
                 }
                 Row {
@@ -776,8 +782,8 @@ Item {
                     anchors.right:parent.right; anchors.rightMargin:8; anchors.verticalCenter:parent.verticalCenter; spacing:6
                     Button {
                         objectName: "overviewOpenStudioButton"
-                        width: 74; height: 30; text: "Studio"
-                        Accessible.name: "Ouvrir EdgeDeck Studio"
+                        width: 74; height: 30; text: canvasRoot.tr("deck.overview.studioButton", null, "Studio")
+                        Accessible.name: canvasRoot.tr("deck.overview.studioAccessible", null, "Ouvrir EdgeDeck Studio")
                         background: Rectangle { radius: 5; color: parent.down ? canvasRoot.deckStore.theme.accent : canvasRoot.deckStore.theme.surface; border.width: 1; border.color: canvasRoot.deckStore.theme.accent }
                         contentItem: Text { text: parent.text; textFormat: Text.PlainText; font.pixelSize: 13; font.bold: true; color: parent.down ? canvasRoot.deckStore.theme.bg : canvasRoot.deckStore.theme.accent; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         onClicked: canvasRoot.openStudio()
@@ -786,15 +792,15 @@ Item {
                         objectName: "overviewToggleWindowedButton"
                         visible: canvasRoot.deckOutputName.length > 0 && !!canvasRoot.service && typeof canvasRoot.service.setDisplayFullscreen === "function"
                         width: 92; height: 30
-                        text: canvasRoot.windowedMode ? "Plein écran" : "Fenêtre"
-                        Accessible.name: canvasRoot.windowedMode ? "Passer ce Deck en plein écran" : "Passer ce Deck en mode fenêtre"
+                        text: canvasRoot.windowedMode ? canvasRoot.tr("deck.overview.fullscreenButton", null, "Plein écran") : canvasRoot.tr("deck.overview.windowedButton", null, "Fenêtre")
+                        Accessible.name: canvasRoot.windowedMode ? canvasRoot.tr("deck.overview.fullscreenAccessible", null, "Passer ce Deck en plein écran") : canvasRoot.tr("deck.overview.windowedAccessible", null, "Passer ce Deck en mode fenêtre")
                         background: Rectangle { radius: 5; color: parent.down ? canvasRoot.deckStore.theme.border : canvasRoot.deckStore.theme.surface; border.width: 1; border.color: canvasRoot.deckStore.theme.border }
                         contentItem: Text { text: parent.text; textFormat: Text.PlainText; font.pixelSize: 13; color: canvasRoot.deckStore.theme.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
                         onClicked: canvasRoot.toggleWindowedMode()
                     }
-                    Button { width:72; height:30; text:"Pages"; highlighted:!canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=false;canvas.overviewHint=""} }
-                    Button { width:78; height:30; text:"Widgets"; highlighted:canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=true;canvas.overviewHint=""} }
-                    Button { width:74; height:30; text:"Fermer"; onClicked:canvasRoot.service.overviewOpen=false }
+                    Button { width:72; height:30; text:canvasRoot.tr("deck.overview.pagesMode", null, "Pages"); highlighted:!canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=false;canvas.overviewHint=""} }
+                    Button { width:78; height:30; text:canvasRoot.tr("deck.overview.widgetsMode", null, "Widgets"); highlighted:canvas.widgetMode; onClicked:{canvas.resetWidgetDrag();canvas.resetCardDrag();canvas.widgetMode=true;canvas.overviewHint=""} }
+                    Button { width:74; height:30; text:canvasRoot.tr("deck.overview.close", null, "Fermer"); onClicked:canvasRoot.service.overviewOpen=false }
                 }
             }
         }

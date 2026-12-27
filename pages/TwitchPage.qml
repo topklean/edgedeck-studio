@@ -7,11 +7,16 @@ import "../design/Tokens.js" as Tokens
 Item {
     id: page
     property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     property var navigation: null
     function shade(original,role) { return Tokens.shade(theme, original, role) }
     property var streamData: ({})
     property var chatModel
-    property string chatStatus: "Connexion…"
+    property string chatStatus: ""
     property string chatChannel: ""
     onChatChannelChanged: if (chatGestures) chatGestures.resetTail()
     property date now: new Date()
@@ -64,10 +69,10 @@ Item {
             height: 58; radius: 10; color: page.shade("#1c1835","panel"); border.color: page.shade("#453477","border")
             RowLayout {
                 anchors.fill: parent; anchors.margins: 12; spacing: 12
-                Text { text: page.streamData.status === "live" ? "● EN DIRECT" : "TWITCH"; color: page.shade("#b7a0ff","secondary"); font.pixelSize: 16; font.bold: true }
+                Text { text: page.streamData.status === "live" ? page.tr("page.twitch.live", null, "● EN DIRECT") : "TWITCH"; color: page.shade("#b7a0ff","secondary"); font.pixelSize: 16; font.bold: true }
                 ColumnLayout {
                     Layout.fillWidth: true; spacing: 2
-                    Text { text: page.streamData.channel || "Chaîne non connectée"; textFormat: Text.PlainText; color: page.shade("#f1eaff","text"); font.pixelSize: 15; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
+                    Text { text: page.streamData.channel || page.tr("page.twitch.disconnectedChannel", null, "Chaîne non connectée"); textFormat: Text.PlainText; color: page.shade("#f1eaff","text"); font.pixelSize: 15; font.bold: true; Layout.fillWidth: true; elide: Text.ElideRight }
                     Text { text: page.streamData.title || page.streamData.message || ""; textFormat: Text.PlainText; color: page.shade("#b5aacc","muted"); font.pixelSize: 13; Layout.fillWidth: true; elide: Text.ElideRight }
                 }
                 Text { text: page.streamData.category || ""; textFormat: Text.PlainText; color: page.shade("#b5aacc","muted"); font.pixelSize: 13; Layout.maximumWidth: 150; elide: Text.ElideRight }
@@ -76,10 +81,10 @@ Item {
         GridLayout {
             anchors { top: banner.bottom; topMargin: 10; left: parent.left; right: parent.right; bottom: parent.bottom }
             columns: 2; columnSpacing: 10; rowSpacing: 10
-            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: "VIEWERS"; value: page.val("viewers"); detail: "Instantané Helix • 30 s"; accent: page.shade("#b7a0ff","secondary"); history: page.streamData.history || []; historyMax: Math.max(1, page.streamData.peak || 1) }
-            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: "PIC OBSERVÉ"; value: page.val("peak"); detail: "Session collectée"; accent: "#ffbc74" }
-            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: "MOYENNE OBSERVÉE"; value: page.val("average"); detail: page.val("samples") + " échantillons"; accent: page.shade("#63e6e2","accent") }
-            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: "DURÉE LIVE"; value: page.duration(); detail: "Depuis le début du stream"; accent: "#7de1a2" }
+            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: page.tr("page.twitch.viewersLabel", null, "VIEWERS"); value: page.val("viewers"); detail: page.tr("page.twitch.viewersDetail", null, "Instantané Helix • 30 s"); accent: page.shade("#b7a0ff","secondary"); history: page.streamData.history || []; historyMax: Math.max(1, page.streamData.peak || 1) }
+            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: page.tr("widget.metric.peakLabel", null, "PIC OBSERVÉ"); value: page.val("peak"); detail: page.tr("widget.metric.sessionCollected", null, "Session collectée"); accent: "#ffbc74" }
+            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: page.tr("widget.metric.averageLabel", null, "MOYENNE OBSERVÉE"); value: page.val("average"); detail: page.tr("widget.metric.samples", { count: page.val("samples") }, page.val("samples") + " échantillons"); accent: page.shade("#63e6e2","accent") }
+            CompactMetric { Layout.fillWidth: true; Layout.fillHeight: true; Layout.preferredWidth: 1; Layout.preferredHeight: 1; label: page.tr("widget.metric.durationLabel", null, "DURÉE LIVE"); value: page.duration(); detail: page.tr("page.twitch.durationDetail", null, "Depuis le début du stream"); accent: "#7de1a2" }
         }
     }
     Rectangle {
@@ -92,14 +97,14 @@ Item {
                 id: chatHeader
                 anchors { left: parent.left; right: parent.right; top: parent.top }
                 height: 23
-                Text { text: "CHAT TWITCH"; color: page.shade("#b7a0ff","secondary"); font.pixelSize: 16; font.bold: true }
+                Text { text: page.tr("page.twitch.chatTitle", null, "CHAT TWITCH"); color: page.shade("#b7a0ff","secondary"); font.pixelSize: 16; font.bold: true }
                 Item { Layout.fillWidth: true }
-                Text { text: page.chatChannel ? "#" + page.chatChannel : "LECTURE SEULE"; textFormat: Text.PlainText; color: page.shade("#8193ad","muted"); font.pixelSize: 12; elide: Text.ElideRight; Layout.maximumWidth: 170 }
+                Text { text: page.chatChannel ? "#" + page.chatChannel : page.tr("page.twitch.readOnly", null, "LECTURE SEULE"); textFormat: Text.PlainText; color: page.shade("#8193ad","muted"); font.pixelSize: 12; elide: Text.ElideRight; Layout.maximumWidth: 170 }
             }
             Text {
                 id: status
                 anchors { left: parent.left; right: parent.right; top: chatHeader.bottom; topMargin: 3 }
-                height: 20; text: page.chatStatus; textFormat: Text.PlainText; color: page.shade("#9baec8","muted"); font.pixelSize: 12; elide: Text.ElideRight
+                height: 20; text: page.chatStatus || page.tr("page.twitch.connecting", null, "Connexion…"); textFormat: Text.PlainText; color: page.shade("#9baec8","muted"); font.pixelSize: 12; elide: Text.ElideRight
             }
             ListView {
                 id: chatList

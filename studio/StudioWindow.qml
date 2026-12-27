@@ -667,6 +667,7 @@ FloatingWindow {
         id: deletion
         store: win.store
         theme: editorTheme.colors
+        i18n: win.i18n
         zoomFactor: win.uiScale
     }
     StudioPageIconDialog {
