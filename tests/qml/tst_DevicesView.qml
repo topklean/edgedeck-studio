@@ -146,7 +146,7 @@ Item {
             for (const name of ["DP-3", "DP-1", "HDMI-A-1"]) {
                 tryVerify(() => {
                     const action = findChild(page, "choose_" + name)
-                    return !!action && action.height >= 44
+                    return !!action && action.width > 0 && action.height >= 44
                 }, 5000, "Association: hauteur tactile minimale de 44 px pour " + name)
             }
             const button = findChild(page, "choose_HDMI-A-1")

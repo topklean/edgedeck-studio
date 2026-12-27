@@ -572,14 +572,27 @@ Item {
                                 Layout.minimumHeight: 64
                                 implicitHeight: Math.max(64, entry.implicitHeight + 20)
                                 radius: Tokens.compactRadius
-                                color: screenCard.isSelected ? page.colors.selected : page.colors.surface
+                                color: screenCardButton.down ? page.colors.pressed
+                                    : screenCard.isSelected ? page.colors.selected
+                                    : screenCardButton.hovered ? page.colors.hover
+                                    : page.colors.surface
                                 border.width: screenCard.isSelected ? 2 : 1
                                 border.color: screenCard.isSelected ? page.colors.accent : screenCard.isDeckOn ? page.colors.focus : page.colors.border
+
+                                Rectangle {
+                                    visible: screenCard.isSelected
+                                    anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 4 }
+                                    width: 3
+                                    height: Math.max(16, parent.height - 16)
+                                    radius: 1.5
+                                    color: page.colors.accent
+                                }
 
                                 ColumnLayout {
                                     id: entry
                                     anchors.fill: parent
                                     anchors.margins: 10
+                                    anchors.leftMargin: screenCard.isSelected ? 13 : 10
                                     spacing: 5
 
                                     RowLayout {
@@ -588,7 +601,7 @@ Item {
                                         Text {
                                             Layout.fillWidth: true
                                             text: screenCard.modelData.name + (screenCard.modelData.count > 1 ? " (" + screenCard.modelData.count + ")" : "")
-                                            color: page.colors.text
+                                            color: screenCard.isSelected ? page.colors.accentText : page.colors.text
                                             font.pixelSize: 14
                                             font.bold: true
                                             elide: Text.ElideRight
@@ -625,18 +638,28 @@ Item {
                                         wrapMode: Text.Wrap
                                         textFormat: Text.PlainText
                                     }
+                                }
 
-                                    Studio.StudioButton {
+                                ColumnLayout {
+                                    anchors.fill: parent
+                                    z: 2
+                                    spacing: 0
+                                    AbstractButton {
+                                        id: screenCardButton
                                         objectName: "choose_" + screenCard.modelData.name
+                                        readonly property var editorColors: page.colors
                                         Layout.fillWidth: true
+                                        Layout.fillHeight: true
                                         Layout.minimumHeight: 44
-                                        font.pixelSize: 12
-                                        text: screenCard.isSelected ? "Sélectionné" : "Configurer cet écran"
-                                        highlighted: screenCard.isSelected
+                                        hoverEnabled: true
                                         enabled: screenCard.modelData.deck.status === "resolved"
+                                        Accessible.name: "Sélectionner " + screenCard.modelData.name
                                         onClicked: {
                                             page.choose(screenCard.modelData.name)
                                             viewport.contentY = 0
+                                        }
+                                        HoverHandler {
+                                            cursorShape: screenCardButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         }
                                     }
                                 }
