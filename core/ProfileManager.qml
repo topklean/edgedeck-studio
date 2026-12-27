@@ -187,6 +187,16 @@ Item {
         return true
     }
 
+    function setDisplayFullscreen(output, fullscreen, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean) return false
+        const args = ["set-display-fullscreen", "--output", clean, "--fullscreen", fullscreen ? "1" : "0", "--primary", primary ? "1" : "0"]
+        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        _run("set-display-fullscreen", args, false, false)
+        return true
+    }
+
     function deleteProfile(profileId) {
         if (!profileId) return
         const target = profileById(profileId)

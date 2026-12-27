@@ -395,6 +395,21 @@ class ConfigProfilesTests(unittest.TestCase):
             reloaded = json.loads(clone_hdmi.read_text(encoding="utf-8"))
             self.assertLessEqual(reloaded["widgets"][0]["gy"] + reloaded["widgets"][0]["gh"], 18)
 
+            # Fullscreen defaults to True (even on legacy displays.json without the key)
+            self.assertTrue(r_grid["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            r_win = profiles.action_set_display_fullscreen("HDMI-A-1", False, False, 64, 18, root, legacy)
+            self.assertTrue(r_win["ok"])
+            self.assertFalse(r_win["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            # Switching back to fullscreen preserves layout and updates displays.json
+            r_fs = profiles.action_set_display_fullscreen("HDMI-A-1", True, False, 64, 18, root, legacy)
+            self.assertTrue(r_fs["ok"])
+            self.assertTrue(r_fs["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            # Windowed mode is preserved when cloning the profile
+            profiles.action_set_display_fullscreen("HDMI-A-1", False, False, 64, 18, root, legacy)
+            r_clone2 = profiles.action_clone(clone_id, "Copie Fenetre", "", True, False, False, False, True, root, legacy)
+            self.assertTrue(r_clone2["ok"])
+            self.assertFalse(r_clone2["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+
 
 if __name__ == "__main__":
     unittest.main()

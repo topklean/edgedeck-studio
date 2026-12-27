@@ -227,6 +227,7 @@ FloatingWindow {
                         activeProfileName: win.service && win.service.profiles ? win.service.profiles.activeProfileName : ""
                         editingDisplayOutput: win.service && typeof win.service.editingDisplay === "function" ? win.service.editingDisplay() : ""
                         setDisplayDeckEnabled: (name, enabled, cols, rows) => win.service && typeof win.service.setDisplayDeckEnabled === "function" ? win.service.setDisplayDeckEnabled(name, enabled, cols, rows) : false
+                        setDisplayFullscreen: (name, fullscreen, cols, rows) => win.service && typeof win.service.setDisplayFullscreen === "function" ? win.service.setDisplayFullscreen(name, fullscreen, cols, rows) : false
                         setDisplayGrid: (name, cols, rows) => win.service && typeof win.service.setDisplayGrid === "function" ? win.service.setDisplayGrid(name, cols, rows) : false
                         editDisplayInStudio: (name, cols, rows) => {
                             if (!win.service || typeof win.service.editDisplayInStudio !== "function") return false

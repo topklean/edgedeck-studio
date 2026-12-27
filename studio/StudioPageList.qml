@@ -56,6 +56,50 @@ StudioSection {
         return Array.isArray(win.service.profiles.profiles) && win.service.profiles.profiles.length > 1
     }
 
+    readonly property var deckDisplays: {
+        if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
+        if (win.service.profiles) win.service.profiles.revision
+        if (win.store) win.store.configPath
+        const list = win.service.activeDeckDisplayList()
+        return Array.isArray(list) ? list : []
+    }
+    readonly property string editedDeckDisplay: {
+        if (!win || !win.service || typeof win.service.editingDisplay !== "function") return ""
+        if (win.service.profiles) win.service.profiles.revision
+        if (win.store) win.store.configPath
+        return String(win.service.editingDisplay() || "")
+    }
+    readonly property bool showDeckDisplaySelector: deckDisplays.length > 1
+    readonly property bool useDeckDisplayCombo: {
+        if (deckDisplays.length <= 1) return false
+        const avail = Math.max(120, listPanel.width - 18)
+        let needed = (deckDisplays.length - 1) * 4
+        for (let i = 0; i < deckDisplays.length; ++i) {
+            const label = String(deckDisplays[i].name || "")
+            needed += Math.max(66, label.length * 8 + 20)
+        }
+        return needed > avail
+    }
+    readonly property var deckDisplayComboModel: deckDisplays.map(d => ({
+        value: d.name,
+        label: d.name + " · " + d.canvasCols + "×" + d.canvasRows + (d.fullscreen === false ? " · fenêtre" : "")
+    }))
+
+    function selectDeckDisplay(entry) {
+        if (!entry || !win || !win.service || typeof win.service.editDisplayInStudio !== "function") return
+        if (entry.name === editedDeckDisplay) return
+        clearQuickHoverActions()
+        editingPid = ""
+        win.service.editDisplayInStudio(entry.name, entry.canvasCols || 64, entry.canvasRows || 18)
+    }
+
+    function cycleDeckDisplay() {
+        if (deckDisplays.length < 2) return
+        const idx = deckDisplays.findIndex(d => d.name === editedDeckDisplay)
+        const next = deckDisplays[(idx + 1 + deckDisplays.length) % deckDisplays.length]
+        selectDeckDisplay(next)
+    }
+
     function openPageTransfer(pid) {
         clearQuickHoverActions()
         if (win && win.openProfileTransfer && pid)
@@ -441,6 +485,67 @@ StudioSection {
                 }
             }
 
+            Button {
+                id: collapsedDeckDisplayBtn
+                objectName: "collapsedDeckDisplayButton"
+                visible: listPanel.showDeckDisplaySelector
+                Layout.alignment: Qt.AlignHCenter
+                implicitWidth: 32
+                implicitHeight: 26
+                padding: 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                Accessible.name: "Changer d’écran Deck édité (" + listPanel.editedDeckDisplay + ")"
+                onClicked: listPanel.cycleDeckDisplay()
+                background: StudioControlBackground {
+                    owner: collapsedDeckDisplayBtn
+                    ink: listPanel.editorColors
+                    selected: true
+                }
+                contentItem: Text {
+                    readonly property int activeIdx: Math.max(0, listPanel.deckDisplays.findIndex(d => d.name === listPanel.editedDeckDisplay))
+                    text: "D" + (activeIdx + 1)
+                    color: listPanel.editorColors.accentText
+                    font.pixelSize: 11
+                    font.bold: true
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
+                }
+                ToolTip {
+                    id: collapsedDeckTip
+                    visible: collapsedDeckDisplayBtn.hovered
+                    delay: 120
+                    x: collapsedDeckDisplayBtn.width + 6
+                    y: Math.round((collapsedDeckDisplayBtn.height - height) / 2)
+                    padding: 0
+                    text: "Écran Deck : " + listPanel.editedDeckDisplay + " (" + listPanel.deckDisplays.length + " actifs) · cliquer pour basculer"
+                    background: Rectangle {
+                        color: listPanel.editorColors.surface
+                        border.width: 2
+                        border.color: listPanel.editorColors.accent
+                        radius: 6
+                        Rectangle {
+                            width: 3
+                            anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
+                            radius: 2
+                            color: listPanel.editorColors.accent
+                        }
+                    }
+                    contentItem: Text {
+                        leftPadding: 13
+                        rightPadding: 10
+                        topPadding: 6
+                        bottomPadding: 6
+                        text: collapsedDeckTip.text
+                        color: listPanel.editorColors.text
+                        font.pixelSize: 12
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+
             Rectangle {
                 Layout.fillWidth: true
                 Layout.leftMargin: 4
@@ -542,6 +647,107 @@ StudioSection {
         visible: opacity > 0.01
         enabled: !listPanel.collapsed
         Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+        // Adaptive per-Deck display switcher (shown only when > 1 Deck display is active).
+        ColumnLayout {
+            id: deckDisplaySelector
+            objectName: "pageListDeckDisplaySelector"
+            visible: listPanel.showDeckDisplaySelector
+            Layout.fillWidth: true
+            spacing: 4
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    Layout.fillWidth: true
+                    text: "ÉCRANS DECK"
+                    color: listPanel.editorColors.muted
+                    font.pixelSize: 10
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    text: listPanel.deckDisplays.length + " actifs"
+                    color: listPanel.editorColors.accentText
+                    font.pixelSize: 10
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+
+            RowLayout {
+                objectName: "pageListDeckDisplayButtons"
+                visible: !listPanel.useDeckDisplayCombo
+                Layout.fillWidth: true
+                spacing: 4
+                Repeater {
+                    model: listPanel.deckDisplays
+                    delegate: StudioButton {
+                        id: deckBtn
+                        required property var modelData
+                        objectName: "pageListDeckBtn_" + modelData.name
+                        Layout.fillWidth: true
+                        implicitHeight: 30
+                        leftPadding: 6
+                        rightPadding: 6
+                        topPadding: 4
+                        bottomPadding: 4
+                        font.pixelSize: 12
+                        text: modelData.name
+                        highlighted: modelData.name === listPanel.editedDeckDisplay
+                        onClicked: listPanel.selectDeckDisplay(modelData)
+                        ToolTip {
+                            id: deckBtnTip
+                            visible: deckBtn.hovered
+                            delay: 250
+                            text: deckBtn.modelData.name
+                                  + (deckBtn.modelData.model ? " · " + deckBtn.modelData.model : "")
+                                  + " (" + deckBtn.modelData.canvasCols + "×" + deckBtn.modelData.canvasRows
+                                  + (deckBtn.modelData.fullscreen === false ? " · fenêtre" : " · plein écran") + ")"
+                            background: Rectangle {
+                                color: listPanel.editorColors.panel
+                                border.width: 1
+                                border.color: listPanel.editorColors.accent
+                                radius: 5
+                            }
+                            contentItem: Text {
+                                text: deckBtnTip.text
+                                color: listPanel.editorColors.text
+                                font.pixelSize: Math.round(11 * (listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1))
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
+                }
+            }
+
+            StudioComboBox {
+                objectName: "pageListDeckDisplayCombo"
+                visible: listPanel.useDeckDisplayCombo
+                Layout.fillWidth: true
+                implicitHeight: 32
+                font.pixelSize: 12
+                popupZoom: listPanel.win && Number.isFinite(listPanel.win.uiScale) ? listPanel.win.uiScale : 1
+                Accessible.name: "Écran Deck à éditer"
+                model: listPanel.deckDisplayComboModel
+                textRole: "label"
+                valueRole: "value"
+                currentIndex: Math.max(0, listPanel.deckDisplayComboModel.findIndex(o => o.value === listPanel.editedDeckDisplay))
+                onActivated: idx => {
+                    if (idx >= 0 && idx < listPanel.deckDisplays.length)
+                        listPanel.selectDeckDisplay(listPanel.deckDisplays[idx])
+                }
+            }
+
+            Rectangle {
+                Layout.fillWidth: true
+                Layout.topMargin: 2
+                height: 1
+                color: listPanel.editorColors.border
+                opacity: 0.7
+            }
+        }
 
         RowLayout {
             Layout.fillWidth: true

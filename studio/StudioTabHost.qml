@@ -16,6 +16,7 @@ FocusScope {
     property string activeProfileName: ""
     property string editingDisplayOutput: ""
     property var setDisplayDeckEnabled: null
+    property var setDisplayFullscreen: null
     property var setDisplayGrid: null
     property var editDisplayInStudio: null
     property url projectRoot: Qt.resolvedUrl("../")
@@ -44,6 +45,7 @@ FocusScope {
                             activeProfileName: host.activeProfileName,
                             editingDisplayOutput: host.editingDisplayOutput,
                             setDisplayDeckEnabled: host.setDisplayDeckEnabled,
+                            setDisplayFullscreen: host.setDisplayFullscreen,
                             setDisplayGrid: host.setDisplayGrid,
                             editDisplayInStudio: host.editDisplayInStudio}
                 })

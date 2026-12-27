@@ -21,6 +21,7 @@ Item {
     property string activeProfileName: ""
     property string editingDisplayOutput: ""
     property var setDisplayDeckEnabledReal: null
+    property var setDisplayFullscreenReal: null
     property var setDisplayGridReal: null
     property var editDisplayInStudioReal: null
     property string deckApplyFeedback: ""
@@ -124,6 +125,7 @@ Item {
     readonly property bool activeDeckIsNonTouch: !!activeDeckRow && Devices.isNonTouchRow(activeDeckRow)
     readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow)
     readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, activeDisplays, activeDeckOutput)
+    readonly property bool selectedDisplayFullscreen: Devices.isDisplayFullscreen(requestedOutput, activeDisplays)
     readonly property var selectedDisplayCfg: Devices.displayConfig(requestedOutput, activeDisplays, selectedRecommendedGrid)
     readonly property int selectedConfiguredCols: selectedDisplayCfg.canvasCols
     readonly property int selectedConfiguredRows: selectedDisplayCfg.canvasRows
@@ -158,6 +160,20 @@ Item {
         }
         if (nextEnabled && applyDeckOutputReal) return applyDeckTarget(targetName)
         return false
+    }
+    function toggleDisplayFullscreen(name, nextFullscreen) {
+        if (!enabled || !setDisplayFullscreenReal) return false
+        const targetName = typeof name === "string" ? name.trim() : ""
+        if (!targetName) return false
+        const row = inventory.rows.find(r => r.name === targetName) || null
+        const grid = Devices.gridForRow(row)
+        const ok = !!setDisplayFullscreenReal(targetName, !!nextFullscreen, grid.cols, grid.rows)
+        if (ok) {
+            deckApplyFeedback = nextFullscreen
+                ? targetName + " basculé en mode plein écran."
+                : targetName + " basculé en mode fenêtre redimensionnable."
+        }
+        return ok
     }
     function fitDisplayGridToSelected() {
         if (!enabled || !setDisplayGridReal || !requestedOutput) return false
@@ -594,7 +610,7 @@ Item {
                                         }
                                         StatusBadge {
                                             visible: screenCard.isDeckOn
-                                            label: "Deck"
+                                            label: screenCard.dispCfg.fullscreen ? "Deck" : "Fenêtre"
                                             tone: "accent"
                                         }
                                         StatusBadge {
@@ -897,11 +913,33 @@ Item {
                                     }
                                 }
 
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    Studio.StudioSwitch {
+                                        id: deckFullscreenSwitch
+                                        objectName: "deckFullscreenSwitch"
+                                        Layout.fillWidth: true
+                                        text: "Mode plein écran"
+                                        font.pixelSize: 13
+                                        checked: page.selectedDisplayFullscreen
+                                        enabled: page.enabled && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
+                                                 && !!page.setDisplayFullscreenReal
+                                        onToggled: page.toggleDisplayFullscreen(page.requestedOutput, checked)
+                                    }
+                                    StatusBadge {
+                                        label: page.selectedDisplayFullscreen ? "Plein écran" : "Mode fenêtre"
+                                        tone: page.selectedDisplayFullscreen ? "muted" : "accent"
+                                    }
+                                }
+
                                 Text {
                                     Layout.fillWidth: true
-                                    text: page.selectedIsNonTouch
-                                        ? "Écran non tactile (pilotable à la souris). Sa configuration est enregistrée dans le profil actif et démarre par défaut sans page ni widget."
-                                        : "La configuration de chaque écran appartient au profil actif. Plusieurs écrans peuvent fonctionner en mode Deck en parallèle."
+                                    text: page.selectedDisplayFullscreen
+                                        ? (page.selectedIsNonTouch
+                                           ? "Écran non tactile (pilotable à la souris). Sa configuration est enregistrée dans le profil actif et démarre par défaut sans page ni widget."
+                                           : "La configuration de chaque écran appartient au profil actif. Plusieurs écrans peuvent fonctionner en mode Deck en parallèle.")
+                                        : "Mode fenêtre actif : ce Deck s’ouvre dans une fenêtre redimensionnable. Fermer la fenêtre désactive automatiquement son mode Deck."
                                     color: page.colors.muted
                                     font.pixelSize: 12
                                     wrapMode: Text.Wrap

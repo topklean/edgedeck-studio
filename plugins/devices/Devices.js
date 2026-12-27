@@ -293,6 +293,15 @@ function isDisplayDeckEnabled(name, activeDisplays, fallbackActiveOutput) {
     return name === fallbackActiveOutput
 }
 
+function isDisplayFullscreen(name, activeDisplays) {
+    if (!name || typeof name !== "string") return true
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object") return entry.fullscreen !== false
+    }
+    return true
+}
+
 function displayConfig(name, activeDisplays, fallbackGrid) {
     const defGrid = fallbackGrid || {cols: 64, rows: 18}
     if (activeDisplays && typeof activeDisplays === "object" && name && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
@@ -302,6 +311,7 @@ function displayConfig(name, activeDisplays, fallbackGrid) {
                 configured: true,
                 enabled: entry.enabled === true,
                 primary: entry.primary === true,
+                fullscreen: entry.fullscreen !== false,
                 hasFile: entry.hasFile === true,
                 canvasCols: Number.isInteger(entry.canvasCols) ? entry.canvasCols : defGrid.cols,
                 canvasRows: Number.isInteger(entry.canvasRows) ? entry.canvasRows : defGrid.rows,
@@ -314,6 +324,7 @@ function displayConfig(name, activeDisplays, fallbackGrid) {
         configured: false,
         enabled: false,
         primary: false,
+        fullscreen: true,
         hasFile: false,
         canvasCols: defGrid.cols,
         canvasRows: defGrid.rows,

@@ -111,6 +111,7 @@ def _read_profile_displays(pdir: Path) -> dict:
         out[name] = {
             "enabled": bool(val.get("enabled", False)),
             "primary": bool(val.get("primary", False)),
+            "fullscreen": val.get("fullscreen", True) is not False,
             "canvasCols": _clamp_grid(val.get("canvasCols"), DEFAULT_COLS),
             "canvasRows": _clamp_grid(val.get("canvasRows"), DEFAULT_ROWS),
         }
@@ -148,6 +149,7 @@ def _summarize_profile_displays(pdir: Path) -> dict:
         out[name] = {
             "enabled": bool(entry.get("enabled", False)),
             "primary": primary,
+            "fullscreen": entry.get("fullscreen", True) is not False,
             "dashboardPath": str(layout_path.resolve()),
             "hasFile": layout_path.is_file(),
             "canvasCols": cols,
@@ -839,6 +841,7 @@ def action_set_display_deck(
     displays[out_name] = {
         "enabled": bool(enabled),
         "primary": is_primary,
+        "fullscreen": existing.get("fullscreen", True) is not False,
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }
@@ -893,6 +896,7 @@ def action_ensure_display_layout(
         displays[out_name] = {
             "enabled": bool(is_primary),
             "primary": is_primary,
+            "fullscreen": True,
             "canvasCols": grid_cols,
             "canvasRows": grid_rows,
         }
@@ -964,6 +968,7 @@ def action_set_display_grid(
     displays[out_name] = {
         "enabled": bool(existing.get("enabled", is_primary)),
         "primary": is_primary,
+        "fullscreen": existing.get("fullscreen", True) is not False,
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }
@@ -980,6 +985,53 @@ def action_set_display_grid(
         "canvasRows": grid_rows,
         "layoutChanged": True,
         "message": f"Grille de {out_name} ajustée à {grid_cols} × {grid_rows}.",
+    })
+    return state
+
+
+def action_set_display_fullscreen(
+    output: str,
+    fullscreen: bool,
+    primary: bool,
+    cols: int,
+    rows: int,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    out_name = str(output or "").strip()
+    if not _valid_output_name(out_name):
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-display-fullscreen", "message": f"Nom de sortie invalide : {output}"})
+        return state
+
+    active_id = index["activeProfileId"]
+    pdir = studio_root / "profiles" / active_id
+    displays = _read_profile_displays(pdir)
+    existing = displays.get(out_name, {})
+    is_primary = bool(primary or existing.get("primary", False))
+    grid_cols = _clamp_grid(cols, existing.get("canvasCols", DEFAULT_COLS))
+    grid_rows = _clamp_grid(rows, existing.get("canvasRows", DEFAULT_ROWS))
+    displays[out_name] = {
+        "enabled": bool(existing.get("enabled", is_primary)),
+        "primary": is_primary,
+        "fullscreen": bool(fullscreen),
+        "canvasCols": grid_cols,
+        "canvasRows": grid_rows,
+    }
+    _write_profile_displays(pdir, displays)
+
+    state = build_state(studio_root, legacy_acct, index)
+    state.update({
+        "ok": True,
+        "action": "set-display-fullscreen",
+        "output": out_name,
+        "fullscreen": bool(fullscreen),
+        "message": (
+            f"{out_name} réglé en mode plein écran."
+            if fullscreen
+            else f"{out_name} réglé en mode fenêtre."
+        ),
     })
     return state
 
@@ -1049,6 +1101,13 @@ def main(argv: list[str] | None = None) -> int:
     p_dg.add_argument("--cols", type=int, required=True)
     p_dg.add_argument("--rows", type=int, required=True)
 
+    p_df = sub.add_parser("set-display-fullscreen")
+    p_df.add_argument("--output", required=True)
+    p_df.add_argument("--fullscreen", required=True)
+    p_df.add_argument("--primary", default="0")
+    p_df.add_argument("--cols", type=int, default=DEFAULT_COLS)
+    p_df.add_argument("--rows", type=int, default=DEFAULT_ROWS)
+
     args = parser.parse_args(argv)
     root = studio_root_dir(args.root or None)
     legacy = legacy_accounts_dir(args.legacy_accounts_dir or None)
@@ -1114,6 +1173,16 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "set-display-grid":
         result = action_set_display_grid(
             args.output,
+            _bool_arg(args.primary),
+            args.cols,
+            args.rows,
+            root,
+            legacy,
+        )
+    elif args.command == "set-display-fullscreen":
+        result = action_set_display_fullscreen(
+            args.output,
+            _bool_arg(args.fullscreen),
             _bool_arg(args.primary),
             args.cols,
             args.rows,
