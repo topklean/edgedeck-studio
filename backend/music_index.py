@@ -55,6 +55,8 @@ def open_db(db_path):
     p.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(str(p), timeout=15.0)
     conn.row_factory = sqlite3.Row
+    conn.create_function('folder_basename', 1, lambda val: os.path.basename(str(val or '').rstrip('/\\')) or str(val or ''))
+    conn.create_function('norm_sort_key', 1, normalize_search_text)
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('PRAGMA synchronous=NORMAL')
     conn.execute('PRAGMA temp_store=MEMORY')
@@ -99,6 +101,27 @@ def open_db(db_path):
         CREATE INDEX IF NOT EXISTS idx_tracks_title ON tracks(title COLLATE NOCASE);
         CREATE INDEX IF NOT EXISTS idx_tracks_artist ON tracks(artist COLLATE NOCASE);
         CREATE INDEX IF NOT EXISTS idx_tracks_duration ON tracks(duration);
+        CREATE TABLE IF NOT EXISTS enrich_overrides (
+            path TEXT PRIMARY KEY,
+            title TEXT NOT NULL DEFAULT '',
+            artist TEXT NOT NULL DEFAULT '',
+            album_artist TEXT NOT NULL DEFAULT '',
+            album TEXT NOT NULL DEFAULT '',
+            year TEXT NOT NULL DEFAULT '',
+            genre TEXT NOT NULL DEFAULT '',
+            cover_path TEXT NOT NULL DEFAULT '',
+            mbid TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            override_tags INTEGER NOT NULL DEFAULT 0,
+            updated_at INTEGER NOT NULL DEFAULT 0
+        );
+        CREATE TABLE IF NOT EXISTS enrich_cache (
+            cache_key TEXT PRIMARY KEY,
+            status TEXT NOT NULL DEFAULT '',
+            source TEXT NOT NULL DEFAULT '',
+            payload TEXT NOT NULL DEFAULT '',
+            attempted_at INTEGER NOT NULL DEFAULT 0
+        );
     ''')
     return conn
 
@@ -476,6 +499,10 @@ def sync_index(
     for row in conn.execute('SELECT path, mtime_ns, size, source_root, cover_path FROM tracks'):
         existing[row['path']] = (row['mtime_ns'], row['size'], row['source_root'], row['cover_path'])
 
+    overrides = {}
+    for row in conn.execute('SELECT * FROM enrich_overrides'):
+        overrides[row['path']] = dict(row)
+
     total_discovered = len(discovered)
     if progress_cb is not None:
         progress_cb({
@@ -570,13 +597,41 @@ def sync_index(
 
         file_name = os.path.basename(fpath)
         genre = (raw_meta.get('genre') or '').strip()
+        title_val = inferred['title']
+        artist_val = inferred['artist']
+        album_artist_val = inferred['album_artist']
+        album_val = inferred['album']
+        album_key_val = inferred['album_key']
+        year_val = inferred['year']
+
+        ov = overrides.get(fpath)
+        if ov:
+            force_tags = bool(ov.get('override_tags'))
+            if ov.get('title') and (force_tags or not (raw_meta.get('title') or '').strip()):
+                title_val = ov['title']
+            if ov.get('artist') and (force_tags or not artist_val):
+                artist_val = ov['artist']
+            if ov.get('album_artist') and (force_tags or not album_artist_val):
+                album_artist_val = ov['album_artist']
+            if ov.get('album') and (force_tags or not album_val):
+                album_val = ov['album']
+                album_key_val = 'alb:' + normalize_search_text(album_val)
+            if ov.get('year') and (force_tags or not year_val):
+                year_val = ov['year']
+            if ov.get('genre') and (force_tags or not genre):
+                genre = ov['genre']
+            ov_cov = ov.get('cover_path') or ''
+            if ov_cov and not cover_path and os.path.isfile(ov_cov):
+                cover_path = ov_cov
+                cover_source = 'online'
+
         search_blob = normalize_search_text(' '.join((
-            inferred['title'],
-            inferred['artist'],
-            inferred['album_artist'],
-            inferred['album'],
+            title_val,
+            artist_val,
+            album_artist_val,
+            album_val,
             genre,
-            inferred['year'],
+            year_val,
             fmt,
             codec,
             file_name,
@@ -591,14 +646,14 @@ def sync_index(
             file_name,
             mtime_ns,
             size,
-            inferred['title'],
-            inferred['artist'],
-            inferred['album_artist'],
-            inferred['album'],
-            inferred['album_key'],
+            title_val,
+            artist_val,
+            album_artist_val,
+            album_val,
+            album_key_val,
             inferred['disc_number'],
             inferred['track_number'],
-            inferred['year'],
+            year_val,
             genre,
             round(float(raw_meta.get('duration') or 0.0), 2),
             fmt,
@@ -678,6 +733,8 @@ def _row_to_track(row, original_index=None):
         'artist': row['artist'],
         'albumArtist': row['album_artist'],
         'album': row['album'],
+        'albumKey': row['album_key'],
+        'folderPath': row['folder_path'],
         'discNumber': row['disc_number'],
         'trackNumber': row['track_number'],
         'year': row['year'],
@@ -769,20 +826,49 @@ def library_stats(cache_root=None):
         conn.close()
 
 
-def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, limit=300, cache_root=None):
+def _normalize_jump_letter(letter):
+    raw = str(letter or '').strip().upper()
+    if not raw:
+        return ''
+    ch = raw[0]
+    if ch == '#':
+        return '#'
+    if 'A' <= ch <= 'Z':
+        return ch
+    return ''
+
+
+def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, limit=300, letter='', cache_root=None):
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file():
-        return {'ok': True, 'totalCount': 0, 'totalDuration': 0.0, 'offset': 0, 'limit': limit, 'hasMore': False, 'tracks': []}
+        return {'ok': True, 'totalCount': 0, 'totalDuration': 0.0, 'offset': 0, 'limit': limit, 'letter': '', 'hasPrev': False, 'hasMore': False, 'tracks': []}
     off = max(0, int(offset or 0))
     lim = max(1, min(2000, int(limit or 300)))
+    jump_letter = _normalize_jump_letter(letter)
+    eff_sort = sort_mode
+    if jump_letter and eff_sort not in ('title', 'artist', 'album'):
+        eff_sort = 'title'
     where, params = _build_where(search=search, lossless_only=lossless_only)
-    order_sql = _order_by_sql(sort_mode)
+    order_sql = _order_by_sql(eff_sort)
 
     conn = open_db(db_path)
     try:
         agg = conn.execute(f'SELECT COUNT(*) AS cnt, COALESCE(SUM(duration), 0) AS dur FROM tracks {where}', params).fetchone()
         total_count = int(agg['cnt'] or 0)
         total_dur = round(float(agg['dur'] or 0.0), 1)
+        jump_index = -1
+        if jump_letter:
+            if jump_letter == '#':
+                jump_index = 0
+            else:
+                col = 'artist' if eff_sort == 'artist' else ('album' if eff_sort == 'album' else 'title')
+                extra = f"norm_sort_key({col}) < ?" if col == 'title' else f"({col} != '' AND norm_sort_key({col}) < ?)"
+                c_where = f"{where} AND {extra}" if where else f"WHERE {extra}"
+                pos_row = conn.execute(f'SELECT COUNT(*) AS cnt FROM tracks {c_where}', params + [jump_letter.lower()]).fetchone()
+                jump_index = int(pos_row['cnt'] or 0)
+                if total_count > 0 and jump_index >= total_count:
+                    jump_index = total_count - 1
+            off = (jump_index // lim) * lim if jump_index >= 0 else 0
         rows = conn.execute(
             f'SELECT * FROM tracks {where} ORDER BY {order_sql} LIMIT ? OFFSET ?',
             params + [lim, off],
@@ -794,6 +880,10 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
             'totalDuration': total_dur,
             'offset': off,
             'limit': lim,
+            'jumpIndex': jump_index,
+            'sortMode': eff_sort,
+            'letter': jump_letter,
+            'hasPrev': off > 0,
             'hasMore': (off + len(tracks)) < total_count,
             'tracks': tracks,
         }
@@ -801,21 +891,28 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
         conn.close()
 
 
-def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=160, cache_root=None):
+def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=160, letter='', cache_root=None):
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file():
-        return {'ok': True, 'mode': mode, 'totalCount': 0, 'offset': 0, 'limit': limit, 'hasMore': False, 'groups': []}
+        return {'ok': True, 'mode': mode, 'totalCount': 0, 'offset': 0, 'limit': limit, 'letter': '', 'hasPrev': False, 'hasMore': False, 'groups': []}
     off = max(0, int(offset or 0))
     lim = max(1, min(1000, int(limit or 160)))
+    jump_letter = _normalize_jump_letter(letter)
     where, params = _build_where(search=search, lossless_only=lossless_only)
     is_folders = (mode == 'folders')
     group_col = 'folder_path' if is_folders else 'album_key'
+    sort_label_expr = (
+        'folder_basename(MAX(folder_path))'
+        if is_folders
+        else "COALESCE(NULLIF(MAX(CASE WHEN album != '' THEN album ELSE '' END), ''), folder_basename(MAX(album_folder)))"
+    )
 
     conn = open_db(db_path)
     try:
         total_row = conn.execute(f'SELECT COUNT(DISTINCT {group_col}) AS cnt FROM tracks {where}', params).fetchone()
         total_count = int(total_row['cnt'] or 0)
-        rows = conn.execute(f'''
+
+        grouped_cte = f'''
             SELECT
                 {group_col} AS gkey,
                 MAX(CASE WHEN album != '' THEN album ELSE '' END) AS album_title,
@@ -827,13 +924,33 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
                 MAX(CASE WHEN cover_path != '' THEN cover_path ELSE '' END) AS cover_path,
                 MIN(CASE WHEN year != '' THEN year ELSE NULL END) AS year_min,
                 COUNT(DISTINCT NULLIF(LOWER(COALESCE(NULLIF(album_artist, ''), artist)), '')) AS artist_cnt,
-                MAX(COALESCE(NULLIF(album_artist, ''), artist)) AS sample_artist
+                MAX(COALESCE(NULLIF(album_artist, ''), artist)) AS sample_artist,
+                norm_sort_key({sort_label_expr}) AS sort_key
             FROM tracks
             {where}
             GROUP BY {group_col}
-            ORDER BY CASE WHEN ? = 1 THEN folder_path ELSE COALESCE(NULLIF(album_title, ''), album_folder) END COLLATE NOCASE ASC
-            LIMIT ? OFFSET ?
-        ''', params + [1 if is_folders else 0, lim, off]).fetchall()
+        '''
+
+        jump_index = -1
+        if jump_letter:
+            if jump_letter == '#':
+                jump_index = 0
+            else:
+                pos_row = conn.execute(
+                    f'SELECT COUNT(*) AS cnt FROM ({grouped_cte}) WHERE sort_key < ?',
+                    params + [jump_letter.lower()],
+                ).fetchone()
+                jump_index = int(pos_row['cnt'] or 0)
+                if total_count > 0 and jump_index >= total_count:
+                    jump_index = total_count - 1
+            off = (jump_index // lim) * lim if jump_index >= 0 else 0
+
+        rows = conn.execute(
+            f'''SELECT * FROM ({grouped_cte})
+                ORDER BY sort_key ASC, gkey COLLATE NOCASE ASC
+                LIMIT ? OFFSET ?''',
+            params + [lim, off],
+        ).fetchall()
 
         groups = []
         for r in rows:
@@ -878,6 +995,9 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
             'totalCount': total_count,
             'offset': off,
             'limit': lim,
+            'jumpIndex': jump_index,
+            'letter': jump_letter,
+            'hasPrev': off > 0,
             'hasMore': (off + len(groups)) < total_count,
             'groups': groups,
         }
@@ -917,6 +1037,39 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_r
             'groupKey': group_key,
             'count': len(tracks),
             'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 1),
+            'tracks': tracks,
+        }
+    finally:
+        conn.close()
+
+
+def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='', cache_root=None):
+    """Return a random sample of tracks across the entire SQLite library (50K+ safe)."""
+    db_path = default_index_path(cache_root=cache_root)
+    if not db_path.is_file():
+        return {'ok': True, 'totalCount': 0, 'tracks': []}
+    lim = max(1, min(500, int(limit or 50)))
+    where, params = _build_where(search=search, lossless_only=lossless_only)
+    excl = os.path.normpath(os.path.abspath(exclude_path)) if exclude_path else ''
+    conn = open_db(db_path)
+    try:
+        agg = conn.execute(f'SELECT COUNT(*) AS cnt FROM tracks {where}', params).fetchone()
+        total_count = int(agg['cnt'] or 0)
+        if total_count <= 0:
+            return {'ok': True, 'totalCount': 0, 'tracks': []}
+        q_where = where
+        q_params = list(params)
+        if excl and total_count > 1:
+            q_where = (f'{where} AND path != ?' if where else 'WHERE path != ?')
+            q_params.append(excl)
+        rows = conn.execute(
+            f'SELECT * FROM tracks {q_where} ORDER BY RANDOM() LIMIT ?',
+            q_params + [lim],
+        ).fetchall()
+        tracks = [_row_to_track(r) for r in rows]
+        return {
+            'ok': True,
+            'totalCount': total_count,
             'tracks': tracks,
         }
     finally:

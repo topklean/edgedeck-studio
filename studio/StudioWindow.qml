@@ -251,12 +251,12 @@ FloatingWindow {
                     color: editorTheme.colors.muted
                     font.pixelSize: 12
                 }
-                // S1 global Studio status bar live indicator during music library indexing (+ Stop)
+                // S1 global Studio status bar live indicator during music indexing or online enrichment (+ Stop)
                 Rectangle {
                     id: statusMusicIndex
                     objectName: "statusMusicIndex"
                     readonly property var musicSvc: (win.service && win.service.musicService) ? win.service.musicService : null
-                    readonly property bool active: !!(musicSvc && musicSvc.indexing)
+                    readonly property bool active: !!(musicSvc && (musicSvc.indexing || musicSvc.enriching))
                     visible: active
                     Layout.preferredHeight: 20
                     implicitWidth: statusMusicRow.implicitWidth + 12
@@ -308,7 +308,7 @@ FloatingWindow {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onClicked: if (statusMusicIndex.musicSvc) statusMusicIndex.musicSvc.cancelIndexScan()
+                                onClicked: if (statusMusicIndex.musicSvc) statusMusicIndex.musicSvc.cancelBackgroundWork()
                             }
                         }
                     }

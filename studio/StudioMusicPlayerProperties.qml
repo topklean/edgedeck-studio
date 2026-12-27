@@ -13,6 +13,18 @@ ColumnLayout {
     readonly property var selected: win ? win.selected : null
     readonly property var musicSvc: (win && win.service && win.service.musicService) ? win.service.musicService : null
     readonly property bool musicIndexing: !!(musicSvc && musicSvc.indexing)
+    readonly property bool musicEnriching: !!(musicSvc && musicSvc.enriching)
+    property var enrichConfig: ({
+        enabled: false, fetchCovers: true, fetchGenre: true, fetchMetadata: true,
+        onlyMissing: true, useMusicBrainz: true, useDeezer: true, useItunes: true,
+        useDiscogs: false, useAcoustid: false, hasAcoustidKey: false,
+        hasDiscogsToken: false, fpcalcAvailable: false
+    })
+    property var enrichStats: ({
+        totalTracks: 0, totalAlbums: 0, missingCoverTracks: 0, missingGenreTracks: 0,
+        missingCoverAlbums: 0, missingGenreAlbums: 0, enrichedTracks: 0, cachedFailures: 0
+    })
+    property string enrichMessage: ""
     readonly property bool editable: !!selected && selected.kind === "music_player" && !!win.store && win.store.ready
     readonly property var prefs: {
         if (win && win.store) win.store.revision
@@ -95,6 +107,36 @@ ColumnLayout {
         plListProc.running = true
     }
 
+    function refreshEnrichStatus() {
+        if (!visible || !editable) return
+        if (enrichStatusProc.running) { enrichStatusProc.pendingRefresh = true; return }
+        enrichStatusProc.command = ["python3", backendScript, "enrich-status"]
+        enrichStatusProc.running = true
+    }
+
+    function saveEnrichConfigPatch(patch, feedbackText) {
+        if (!editable || enrichSaveProc.running) return
+        enrichMessage = ""
+        enrichSaveProc.successMessage = feedbackText || ""
+        enrichSaveProc.payloadLine = JSON.stringify(patch || {}) + "\n"
+        enrichSaveProc.command = ["python3", backendScript, "enrich-save-config", "--stdin"]
+        enrichSaveProc.running = true
+    }
+
+    function resetEnrichCacheAction() {
+        if (!editable || enrichResetProc.running) return
+        enrichMessage = ""
+        enrichResetProc.command = ["python3", backendScript, "enrich-reset-cache"]
+        enrichResetProc.running = true
+    }
+
+    Connections {
+        target: panel.musicSvc
+        function onEnrichFinished() {
+            if (panel.visible && panel.editable) panel.refreshEnrichStatus()
+        }
+    }
+
     Connections {
         target: panel.win ? panel.win.store : null
         function onMusicLibraryRevisionChanged() {
@@ -102,13 +144,121 @@ ColumnLayout {
                 panel._ignoreNextSync--
                 return
             }
-            if (panel.visible && panel.editable)
+            if (panel.visible && panel.editable) {
                 panel.refreshPlaylists()
+                panel.refreshEnrichStatus()
+            }
         }
     }
 
-    onVisibleChanged: if (visible) refreshPlaylists()
-    onSelectedChanged: if (visible) { pickerMessage = ""; refreshPlaylists() }
+    onVisibleChanged: if (visible) { refreshPlaylists(); refreshEnrichStatus() }
+    onSelectedChanged: if (visible) { pickerMessage = ""; enrichMessage = ""; refreshPlaylists(); refreshEnrichStatus() }
+
+    Process {
+        id: enrichStatusProc
+        property string buffer: ""
+        property bool handled: false
+        property bool pendingRefresh: false
+        stdout: SplitParser {
+            onRead: line => {
+                enrichStatusProc.buffer += line + "\n"
+                enrichStatusProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: if (running) { buffer = ""; handled = false }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && data.ok) {
+                    handled = true
+                    if (data.config) panel.enrichConfig = data.config
+                    if (data.stats) panel.enrichStats = data.stats
+                }
+            } catch (e) {}
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (!enrichStatusProc.handled) {
+                try {
+                    const data = JSON.parse(enrichStatusProc.buffer.trim() || "{}")
+                    if (data && data.ok) {
+                        enrichStatusProc.handled = true
+                        if (data.config) panel.enrichConfig = data.config
+                        if (data.stats) panel.enrichStats = data.stats
+                    }
+                } catch (e) {}
+            }
+            if (enrichStatusProc.pendingRefresh) {
+                enrichStatusProc.pendingRefresh = false
+                panel.refreshEnrichStatus()
+            }
+        })
+    }
+
+    Process {
+        id: enrichSaveProc
+        stdinEnabled: true
+        property string buffer: ""
+        property bool handled: false
+        property string payloadLine: ""
+        property string successMessage: ""
+        stdout: SplitParser {
+            onRead: line => {
+                enrichSaveProc.buffer += line + "\n"
+                enrichSaveProc.tryConsume(line)
+            }
+        }
+        onRunningChanged: {
+            if (running) {
+                buffer = ""
+                handled = false
+                if (payloadLine.length > 0) write(payloadLine)
+            }
+        }
+        function tryConsume(line) {
+            if (handled || !line || !line.trim().startsWith("{")) return
+            try {
+                const data = JSON.parse(line.trim())
+                if (data && typeof data === "object" && "ok" in data) {
+                    handled = true
+                    if (data.ok && data.config) {
+                        panel.enrichConfig = data.config
+                        if (enrichSaveProc.successMessage) panel.enrichMessage = enrichSaveProc.successMessage
+                    } else if (data.error) {
+                        panel.enrichMessage = "Erreur enregistrement : " + data.error
+                    }
+                }
+            } catch (e) {}
+        }
+        onExited: (code) => Qt.callLater(() => {
+            if (!enrichSaveProc.handled) {
+                try {
+                    const data = JSON.parse(enrichSaveProc.buffer.trim() || "{}")
+                    if (data && data.ok && data.config) {
+                        enrichSaveProc.handled = true
+                        panel.enrichConfig = data.config
+                        if (enrichSaveProc.successMessage) panel.enrichMessage = enrichSaveProc.successMessage
+                    }
+                } catch (e) {}
+            }
+        })
+    }
+
+    Process {
+        id: enrichResetProc
+        property string buffer: ""
+        stdout: SplitParser { onRead: line => enrichResetProc.buffer += line + "\n" }
+        onRunningChanged: if (running) buffer = ""
+        onExited: (code) => Qt.callLater(() => {
+            try {
+                const data = JSON.parse(enrichResetProc.buffer.trim() || "{}")
+                if (data && data.ok) {
+                    panel.enrichMessage = "Cache d’échecs vidé (" + (data.clearedCache || 0) + " entrée(s))."
+                    panel.refreshEnrichStatus()
+                }
+            } catch (e) {}
+        })
+    }
 
     Process {
         id: plListProc
@@ -696,6 +846,273 @@ ColumnLayout {
     }
 
     StudioFold {
+        id: enrichFold
+        title: "Enrichissement en ligne (jaquettes & styles)"
+        expanded: false
+        Layout.fillWidth: true
+
+        StudioSmallText {
+            theme: panel.editorColors
+            text: "Optionnel (désactivé par défaut). Les jaquettes, genres et identifications sont stockés uniquement dans SQLite et le cache local : tes fichiers audio ne sont jamais modifiés."
+        }
+
+        StudioSwitch {
+            id: enrichEnabledSwitch
+            text: "Activer l’enrichissement en ligne pour ce profil"
+            enabled: panel.editable
+            checked: !!panel.enrichConfig.enabled
+            onToggled: panel.saveEnrichConfigPatch({ enabled: checked }, checked ? "Enrichissement en ligne activé." : "Enrichissement en ligne désactivé.")
+        }
+
+        // Live enrichment stats + progress card (S1 style)
+        Rectangle {
+            id: studioEnrichCard
+            Layout.fillWidth: true
+            implicitHeight: enrichCardCol.implicitHeight + 14
+            radius: 6
+            color: panel.musicEnriching
+                ? Qt.rgba(panel.editorColors.accent.r, panel.editorColors.accent.g, panel.editorColors.accent.b, 0.10)
+                : panel.editorColors.surface
+            border.width: 1
+            border.color: panel.musicEnriching ? panel.editorColors.accent : panel.editorColors.border
+
+            ColumnLayout {
+                id: enrichCardCol
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 7
+                spacing: 5
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Rectangle {
+                        visible: panel.musicEnriching
+                        width: 7; height: 7; radius: 4
+                        color: panel.editorColors.accent
+                        SequentialAnimation on opacity {
+                            running: panel.musicEnriching
+                            loops: Animation.Infinite
+                            NumberAnimation { from: 1.0; to: 0.25; duration: 600 }
+                            NumberAnimation { from: 0.25; to: 1.0; duration: 600 }
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: panel.musicEnriching
+                            ? (panel.musicSvc ? panel.musicSvc.indexStatusText : "Enrichissement…")
+                            : ((panel.enrichStats.missingCoverAlbums || 0) + " album(s) sans jaquette · "
+                               + (panel.enrichStats.missingGenreAlbums || 0) + " sans genre · "
+                               + (panel.enrichStats.enrichedTracks || 0) + " piste(s) enrichies")
+                        color: panel.musicEnriching ? panel.editorColors.accent : panel.editorColors.text
+                        font.pixelSize: 11
+                        font.bold: panel.musicEnriching
+                        wrapMode: Text.Wrap
+                        textFormat: Text.PlainText
+                    }
+                    StudioButton {
+                        id: studioEnrichNowBtn
+                        visible: !panel.musicEnriching
+                        text: "Enrichir"
+                        enabled: panel.editable && !!panel.musicSvc && !!panel.enrichConfig.enabled && !panel.musicIndexing
+                        onClicked: if (panel.musicSvc) panel.musicSvc.startBatchEnrich(200, false)
+                    }
+                    StudioButton {
+                        id: studioStopEnrichBtn
+                        visible: panel.musicEnriching
+                        text: "Stop"
+                        enabled: !!panel.musicSvc
+                        onClicked: if (panel.musicSvc) panel.musicSvc.cancelEnrich()
+                    }
+                }
+
+                Item {
+                    visible: panel.musicEnriching
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 5
+                    clip: true
+                    Rectangle {
+                        anchors.fill: parent
+                        radius: 3
+                        color: panel.editorColors.border
+                    }
+                    Rectangle {
+                        id: studioEnrichFill
+                        height: parent.height
+                        radius: 3
+                        readonly property int pct: panel.musicSvc ? panel.musicSvc.enrichPercent : -1
+                        width: pct >= 0 ? Math.max(8, parent.width * (pct / 100.0)) : Math.max(36, parent.width * 0.26)
+                        x: pct >= 0 ? 0 : indetEnrichX
+                        color: panel.editorColors.accent
+                        property real indetEnrichX: 0
+                        SequentialAnimation on indetEnrichX {
+                            running: panel.musicEnriching && studioEnrichFill.pct < 0
+                            loops: Animation.Infinite
+                            NumberAnimation { from: -studioEnrichFill.width; to: studioEnrichFill.parent.width; duration: 1100; easing.type: Easing.InOutQuad }
+                        }
+                        Behavior on width { enabled: studioEnrichFill.pct >= 0; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                    }
+                }
+
+                Text {
+                    visible: panel.musicEnriching && !!(panel.musicSvc && panel.musicSvc.enrichCurrentItem)
+                    Layout.fillWidth: true
+                    text: "Album : " + (panel.musicSvc ? panel.musicSvc.enrichCurrentItem : "")
+                    color: panel.editorColors.muted
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Données à compléter" }
+        StudioSwitch {
+            text: "Télécharger les jaquettes manquantes (cache local)"
+            enabled: panel.editable
+            checked: panel.enrichConfig.fetchCovers !== false
+            onToggled: panel.saveEnrichConfigPatch({ fetchCovers: checked })
+        }
+        StudioSwitch {
+            text: "Récupérer les genres / styles musicaux"
+            enabled: panel.editable
+            checked: panel.enrichConfig.fetchGenre !== false
+            onToggled: panel.saveEnrichConfigPatch({ fetchGenre: checked })
+        }
+        StudioSwitch {
+            text: "Ne jamais écraser les tags/jaquettes locaux existants"
+            enabled: panel.editable
+            checked: panel.enrichConfig.onlyMissing !== false
+            onToggled: panel.saveEnrichConfigPatch({ onlyMissing: checked })
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Sources publiques (sans clé API)" }
+        StudioSwitch {
+            text: "MusicBrainz + Cover Art Archive (1 req/s, open source)"
+            enabled: panel.editable
+            checked: panel.enrichConfig.useMusicBrainz !== false
+            onToggled: panel.saveEnrichConfigPatch({ useMusicBrainz: checked })
+        }
+        StudioSwitch {
+            text: "Deezer (jaquettes & genres, 50 req/5 s)"
+            enabled: panel.editable
+            checked: panel.enrichConfig.useDeezer !== false
+            onToggled: panel.saveEnrichConfigPatch({ useDeezer: checked })
+        }
+        StudioSwitch {
+            text: "iTunes Search (jaquettes HD & genre, ~20 req/min)"
+            enabled: panel.editable
+            checked: panel.enrichConfig.useItunes !== false
+            onToggled: panel.saveEnrichConfigPatch({ useItunes: checked })
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Sources avancées (clés optionnelles en chmod 0600)" }
+        StudioSwitch {
+            text: "Discogs (styles très précis : Synthwave, Post-Rock…)"
+            enabled: panel.editable
+            checked: !!panel.enrichConfig.useDiscogs
+            onToggled: panel.saveEnrichConfigPatch({ useDiscogs: checked })
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: discogsTokenInput
+                Layout.fillWidth: true
+                implicitHeight: 30
+                echoMode: TextInput.Password
+                color: panel.editorColors.text
+                placeholderTextColor: panel.editorColors.muted
+                font.pixelSize: 11
+                placeholderText: panel.enrichConfig.hasDiscogsToken ? "Token Discogs configuré (0600) — saisir pour remplacer" : "Token personnel Discogs (optionnel)…"
+                maximumLength: 256
+                background: StudioControlBackground {
+                    owner: discogsTokenInput
+                    ink: panel.editorColors
+                    down: false
+                    focused: discogsTokenInput.activeFocus
+                    radius: 4
+                }
+            }
+            StudioButton {
+                text: "Sauver"
+                enabled: panel.editable && discogsTokenInput.text.trim().length > 0
+                onClicked: {
+                    panel.saveEnrichConfigPatch({ discogsToken: discogsTokenInput.text.trim() }, "Token Discogs enregistré (chmod 0600).")
+                    discogsTokenInput.text = ""
+                }
+            }
+            StudioButton {
+                visible: !!panel.enrichConfig.hasDiscogsToken
+                text: "Effacer"
+                enabled: panel.editable
+                onClicked: panel.saveEnrichConfigPatch({ clearDiscogsToken: true }, "Token Discogs supprimé.")
+            }
+        }
+
+        StudioSwitch {
+            text: "Empreinte audio AcoustID / Chromaprint (" + (panel.enrichConfig.fpcalcAvailable ? "fpcalc détecté" : "fpcalc absent") + ")"
+            enabled: panel.editable
+            checked: !!panel.enrichConfig.useAcoustid
+            onToggled: panel.saveEnrichConfigPatch({ useAcoustid: checked })
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            TextField {
+                id: acoustidKeyInput
+                Layout.fillWidth: true
+                implicitHeight: 30
+                echoMode: TextInput.Password
+                color: panel.editorColors.text
+                placeholderTextColor: panel.editorColors.muted
+                font.pixelSize: 11
+                placeholderText: panel.enrichConfig.hasAcoustidKey ? "Clé AcoustID configurée (0600) — saisir pour remplacer" : "Clé API AcoustID gratuite (optionnelle)…"
+                maximumLength: 256
+                background: StudioControlBackground {
+                    owner: acoustidKeyInput
+                    ink: panel.editorColors
+                    down: false
+                    focused: acoustidKeyInput.activeFocus
+                    radius: 4
+                }
+            }
+            StudioButton {
+                text: "Sauver"
+                enabled: panel.editable && acoustidKeyInput.text.trim().length > 0
+                onClicked: {
+                    panel.saveEnrichConfigPatch({ acoustidApiKey: acoustidKeyInput.text.trim() }, "Clé AcoustID enregistrée (chmod 0600).")
+                    acoustidKeyInput.text = ""
+                }
+            }
+            StudioButton {
+                visible: !!panel.enrichConfig.hasAcoustidKey
+                text: "Effacer"
+                enabled: panel.editable
+                onClicked: panel.saveEnrichConfigPatch({ clearAcoustidKey: true }, "Clé AcoustID supprimée.")
+            }
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 6
+            StudioButton {
+                Layout.fillWidth: true
+                text: "Vider cache d’échecs (" + (panel.enrichStats.cachedFailures || 0) + ")"
+                enabled: panel.editable && !panel.musicEnriching && (panel.enrichStats.cachedFailures || 0) > 0
+                onClicked: panel.resetEnrichCacheAction()
+            }
+        }
+
+        StudioSmallText {
+            visible: panel.enrichMessage.length > 0
+            theme: panel.editorColors
+            text: panel.enrichMessage
+        }
+    }
+
+    StudioFold {
         title: "Waveform et lecture"
         expanded: true
         Layout.fillWidth: true
@@ -746,6 +1163,32 @@ ColumnLayout {
                 value: Math.max(0, viewModeCombo.ids.indexOf(panel.prefs.viewMode))
             }
             onActivated: panel.setSetting("viewMode", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Présentation Albums / Dossiers" }
+        StudioComboBox {
+            id: groupsLayoutCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: MusicLogic.GROUPS_LAYOUTS.map(m => m.label)
+            readonly property var ids: MusicLogic.GROUPS_LAYOUTS.map(m => m.id)
+            Binding {
+                target: groupsLayoutCombo
+                property: "currentIndex"
+                value: Math.max(0, groupsLayoutCombo.ids.indexOf(panel.prefs.groupsLayout))
+            }
+            onActivated: panel.setSetting("groupsLayout", ids[currentIndex])
+        }
+
+        StudioFieldLabel { theme: panel.editorColors; text: "Zoom jaquettes & texte : " + panel.prefs.contentZoom + " %" }
+        StudioSlider {
+            id: contentZoomSlider
+            Layout.fillWidth: true
+            from: 85; to: 160; stepSize: 5
+            enabled: panel.editable
+            value: panel.prefs.contentZoom
+            onMoved: panel.setSetting("contentZoom", Math.round(value))
         }
 
         StudioFieldLabel { theme: panel.editorColors; text: "Tri des pistes (réversible)" }

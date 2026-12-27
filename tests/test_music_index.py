@@ -186,6 +186,65 @@ class TestMusicIndex(unittest.TestCase):
         self.assertIn('discovering', phases)
         self.assertIn('indexing', phases)
 
+    def test_az_letter_jump_groups_and_tracks(self):
+        for folder_name, track_name in (
+            ('01_Intro', '01 - Alpha.wav'),
+            ('Daft Punk', '01 - Discovery.wav'),
+            ('Électro Pulse', '01 - Echo.wav'),
+            ('Muse', '01 - Knights.wav'),
+            ('Radiohead', '01 - Paranoid.wav'),
+            ('Zelda OST', '01 - Zelda.wav'),
+        ):
+            _write_wav(self.music / folder_name / track_name)
+
+        ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
+
+        # Folders sorted by basename with accent folding: 01_Intro(0), Daft Punk(1), Électro Pulse(2), Muse(3), Radiohead(4), Zelda OST(5)
+        j_e = mi.query_groups(mode='folders', letter='E', limit=10, cache_root=self.cache)
+        self.assertEqual(j_e['letter'], 'E')
+        self.assertEqual(j_e['jumpIndex'], 2)
+        self.assertEqual(j_e['offset'], 0)  # page-aligned (2 // 10 * 10 = 0), so items before E remain scrollable!
+        self.assertEqual(j_e['groups'][j_e['jumpIndex'] - j_e['offset']]['title'], 'Électro Pulse')
+
+        j_m = mi.query_groups(mode='folders', letter='M', limit=2, cache_root=self.cache)
+        self.assertEqual(j_m['jumpIndex'], 3)
+        self.assertEqual(j_m['offset'], 2)  # page-aligned (3 // 2 * 2 = 2) -> contains Électro Pulse(2) & Muse(3)
+        self.assertEqual(j_m['groups'][j_m['jumpIndex'] - j_m['offset']]['title'], 'Muse')
+        self.assertTrue(j_m['hasPrev'])
+        self.assertTrue(j_m['hasMore'])
+        # Next page continues cleanly from aligned offset 4 -> Radiohead(4), Zelda OST(5)
+        j_next = mi.query_groups(mode='folders', offset=4, limit=2, cache_root=self.cache)
+        self.assertEqual(j_next['groups'][0]['title'], 'Radiohead')
+        self.assertEqual(j_next['groups'][1]['title'], 'Zelda OST')
+        self.assertFalse(j_next['hasMore'])
+
+        # Tracks A-Z jump automatically sorts alphabetically when sort_mode is custom & returns page-aligned jumpIndex
+        t_p = mi.query_tracks(sort_mode='custom', letter='P', limit=2, cache_root=self.cache)
+        self.assertEqual(t_p['sortMode'], 'title')
+        self.assertEqual(t_p['jumpIndex'], 4)
+        self.assertEqual(t_p['offset'], 4)
+        self.assertTrue(t_p['hasPrev'])
+        self.assertEqual(t_p['tracks'][0]['title'], 'Paranoid')
+
+        # '#' jumps back to index 0
+        t_hash = mi.query_tracks(sort_mode='title', letter='#', limit=10, cache_root=self.cache)
+        self.assertEqual(t_hash['jumpIndex'], 0)
+        self.assertEqual(t_hash['offset'], 0)
+        self.assertFalse(t_hash['hasPrev'])
+
+        # query_random_tracks draws across full library, excludes current track, and respects search filter
+        all_tr = mi.query_tracks(limit=20, cache_root=self.cache)['tracks']
+        excl = all_tr[0]['path']
+        rnd = mi.query_random_tracks(limit=5, exclude_path=excl, cache_root=self.cache)
+        self.assertTrue(rnd['ok'])
+        self.assertEqual(rnd['totalCount'], 6)
+        self.assertEqual(len(rnd['tracks']), 5)
+        self.assertNotIn(excl, [t['path'] for t in rnd['tracks']])
+
+        rnd_filtered = mi.query_random_tracks(search='zelda', limit=10, cache_root=self.cache)
+        self.assertEqual(rnd_filtered['totalCount'], 1)
+        self.assertEqual(rnd_filtered['tracks'][0]['title'], 'Zelda')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -54,6 +54,26 @@ var VIEW_MODES = [
     { id: "folders", label: "Dossiers (jaquettes)", shortLabel: "Dossiers" }
 ];
 
+var GROUPS_LAYOUTS = [
+    { id: "grid", label: "Grille de jaquettes" },
+    { id: "list", label: "Liste détaillée" }
+];
+
+function normalizeGroupsLayout(value) {
+    return (value === "grid" || value === "list") ? value : undefined;
+}
+
+function normalizeContentZoom(value) {
+    if (typeof value !== "number" || !Number.isFinite(value)) return undefined;
+    return Math.max(85, Math.min(160, Math.round(value)));
+}
+
+function stepContentZoom(current, delta) {
+    const base = normalizeContentZoom(current) !== undefined ? normalizeContentZoom(current) : 100;
+    const step = Number.isFinite(delta) ? delta : 0;
+    return Math.max(85, Math.min(160, Math.round((base + step) / 5) * 5));
+}
+
 function normalizeViewMode(v) {
     return (v === "tracks" || v === "albums" || v === "folders") ? v : undefined;
 }
@@ -198,6 +218,8 @@ function preferences(value) {
         activePlaylist: normalizePlaylistId(p.activePlaylist) !== undefined ? normalizePlaylistId(p.activePlaylist) : "",
         sortMode: normalizeSortMode(p.sortMode) || "custom",
         viewMode: normalizeViewMode(p.viewMode) || "tracks",
+        groupsLayout: normalizeGroupsLayout(p.groupsLayout) || "grid",
+        contentZoom: normalizeContentZoom(p.contentZoom) !== undefined ? normalizeContentZoom(p.contentZoom) : 100,
         resumeSession: typeof p.resumeSession === "boolean" ? p.resumeSession : true,
         extraFoldersJson: normalizeFolderListJson(p.extraFoldersJson, 32) || JSON.stringify(normalizeFolderList(p.extraFolders, 32) || []),
         excludedFoldersJson: normalizeFolderListJson(p.excludedFoldersJson, 128) || JSON.stringify(normalizeFolderList(p.excludedFolders, 128) || []),
@@ -223,6 +245,8 @@ var contract = {
         activePlaylist: v => normalizePlaylistId(v),
         sortMode: v => normalizeSortMode(v),
         viewMode: v => normalizeViewMode(v),
+        groupsLayout: v => normalizeGroupsLayout(v),
+        contentZoom: v => normalizeContentZoom(v),
         resumeSession: v => typeof v === "boolean" ? v : undefined,
         extraFoldersJson: v => normalizeFolderListJson(v, 32),
         excludedFoldersJson: v => normalizeFolderListJson(v, 128),

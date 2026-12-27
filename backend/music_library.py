@@ -75,6 +75,7 @@ if _BACKEND_DIR not in sys.path:
 from profile_paths import studio_config_dir
 import music_metadata
 import music_index
+import music_enrich
 
 
 def config_dir():
@@ -1240,7 +1241,7 @@ def _ensure_index_ready(source_folders, effective_excluded, pl_dir=None, cache_r
     return stats
 
 
-def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom', offset=0, limit=300, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom', offset=0, limit=300, folder_path='', letter='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
@@ -1250,7 +1251,7 @@ def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom'
     lossless_only = (playlist_id == SMART_LOSSLESS_ID)
     res = music_index.query_tracks(
         search=search, sort_mode=sort_mode, lossless_only=lossless_only,
-        offset=offset, limit=limit, cache_root=croot,
+        offset=offset, limit=limit, letter=letter, cache_root=croot,
     )
     res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
     if lossless_only:
@@ -1267,7 +1268,7 @@ def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom'
     return res
 
 
-def query_library_groups(playlist_id='__folder__', mode='albums', search='', offset=0, limit=160, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def query_library_groups(playlist_id='__folder__', mode='albums', search='', offset=0, limit=160, folder_path='', letter='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
@@ -1277,7 +1278,7 @@ def query_library_groups(playlist_id='__folder__', mode='albums', search='', off
     lossless_only = (playlist_id == SMART_LOSSLESS_ID)
     res = music_index.query_groups(
         mode=mode, search=search, lossless_only=lossless_only,
-        offset=offset, limit=limit, cache_root=croot,
+        offset=offset, limit=limit, letter=letter, cache_root=croot,
     )
     res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
     return res
@@ -1293,6 +1294,21 @@ def query_library_group_tracks(playlist_id='__folder__', mode='albums', group_ke
     lossless_only = (playlist_id == SMART_LOSSLESS_ID)
     res = music_index.query_group_tracks(
         mode=mode, group_key=group_key, lossless_only=lossless_only, cache_root=croot,
+    )
+    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    return res
+
+
+def query_library_random_tracks(playlist_id='__folder__', search='', limit=50, exclude_path='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    res = music_index.query_random_tracks(
+        search=search, lossless_only=lossless_only, limit=limit, exclude_path=exclude_path, cache_root=croot,
     )
     res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
     return res
@@ -2374,7 +2390,11 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
 
 
 def _extract_sources_option(args):
-    sources = {'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None, 'fast': False, 'progress': False}
+    sources = {
+        'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None,
+        'fast': False, 'progress': False, 'force': False, 'fingerprint': False,
+        'clearOverrides': False, 'limit': 200, 'letter': '',
+    }
     cleaned = []
     i = 0
     while i < len(args):
@@ -2385,6 +2405,29 @@ def _extract_sources_option(args):
         if args[i] == '--progress':
             sources['progress'] = True
             i += 1
+            continue
+        if args[i] == '--force':
+            sources['force'] = True
+            i += 1
+            continue
+        if args[i] == '--fingerprint':
+            sources['fingerprint'] = True
+            i += 1
+            continue
+        if args[i] == '--clear-overrides':
+            sources['clearOverrides'] = True
+            i += 1
+            continue
+        if args[i] == '--limit' and i + 1 < len(args):
+            try:
+                sources['limit'] = max(1, min(5000, int(args[i + 1])))
+            except ValueError:
+                pass
+            i += 2
+            continue
+        if args[i] == '--letter' and i + 1 < len(args):
+            sources['letter'] = str(args[i + 1] or '')
+            i += 2
             continue
         if args[i] == '--sources' and i + 1 < len(args):
             try:
@@ -2429,6 +2472,26 @@ def main(argv=None):
         folder = rest[0] if rest else ''
         cb = (lambda ev: print(json.dumps(ev, ensure_ascii=False), flush=True)) if src_opts['progress'] else None
         res = sync_library_index(folder, progress_cb=cb, **src_kw)
+    elif cmd == 'enrich-status':
+        res = music_enrich.enrich_status()
+    elif cmd == 'enrich-save-config':
+        raw_line = sys.stdin.readline() if (not rest or rest[0] == '--stdin') else rest[0]
+        try:
+            payload = json.loads(raw_line or '{}')
+        except json.JSONDecodeError:
+            res = {'ok': False, 'error': 'invalid-json'}
+        else:
+            res = music_enrich.save_config(payload)
+    elif cmd == 'enrich-batch':
+        cb = (lambda ev: print(json.dumps(ev, ensure_ascii=False), flush=True)) if src_opts['progress'] else None
+        res = music_enrich.enrich_batch(limit=src_opts['limit'], force=src_opts['force'], progress_cb=cb)
+    elif cmd == 'enrich-track':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            res = music_enrich.enrich_single_track(rest[0], use_fingerprint=src_opts['fingerprint'])
+    elif cmd == 'enrich-reset-cache':
+        res = music_enrich.reset_enrich_cache(clear_overrides=src_opts['clearOverrides'])
     elif cmd == 'query-tracks':
         pl_id = rest[0] if len(rest) > 0 else '__folder__'
         try:
@@ -2441,7 +2504,7 @@ def main(argv=None):
         folder = rest[5] if len(rest) > 5 else ''
         res = query_library_tracks(
             playlist_id=pl_id, search=search, sort_mode=sort_mode,
-            offset=off, limit=lim, folder_path=folder, **src_kw,
+            offset=off, limit=lim, folder_path=folder, letter=src_opts['letter'], **src_kw,
         )
     elif cmd == 'query-groups':
         pl_id = rest[0] if len(rest) > 0 else '__folder__'
@@ -2455,7 +2518,7 @@ def main(argv=None):
         folder = rest[5] if len(rest) > 5 else ''
         res = query_library_groups(
             playlist_id=pl_id, mode=mode, search=search,
-            offset=off, limit=lim, folder_path=folder, **src_kw,
+            offset=off, limit=lim, folder_path=folder, letter=src_opts['letter'], **src_kw,
         )
     elif cmd == 'query-group-tracks':
         pl_id = rest[0] if len(rest) > 0 else '__folder__'
@@ -2464,6 +2527,18 @@ def main(argv=None):
         folder = rest[3] if len(rest) > 3 else ''
         res = query_library_group_tracks(
             playlist_id=pl_id, mode=mode, group_key=gkey, folder_path=folder, **src_kw,
+        )
+    elif cmd == 'query-random':
+        pl_id = rest[0] if len(rest) > 0 else '__folder__'
+        try:
+            lim = int(rest[1]) if len(rest) > 1 else 50
+        except ValueError:
+            lim = 50
+        search = rest[2] if len(rest) > 2 else ''
+        exclude_path = rest[3] if len(rest) > 3 else ''
+        folder = rest[4] if len(rest) > 4 else ''
+        res = query_library_random_tracks(
+            playlist_id=pl_id, search=search, limit=lim, exclude_path=exclude_path, folder_path=folder, **src_kw,
         )
     elif cmd == 'get-config':
         cfg = load_library_config()
