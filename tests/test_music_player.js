@@ -394,12 +394,12 @@ ok(widgetQml.includes('property var musicService: null') && widgetQml.includes('
 ok(shellQml.includes('MusicService {') && shellQml.includes('musicPlayerService.reloadForProfile()') && hostQml.includes('musicService:host.service.musicService'), 'shell.qml mounts single profile MusicService and injects it into every MusicPlayerWidget');
 ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
 ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
-ok(widgetQml.includes('id: splitDrag') && widgetQml.includes('Qt.SplitHCursor'), 'Twitch-style adjustable column separator present');
+ok(widgetQml.includes('id: transportBar') && widgetQml.includes('id: transportControlsRow') && widgetQml.includes('minTransportBarWidth: transportControlsRow.implicitWidth'), 'Split slider strictly clamps left pane width to fit all transport + volume controls');
 ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
 ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPicker'), 'Built-in Deck track picker present without requiring external OS dialog');
 ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
-ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 40'), 'Flush square playlist column and enlarged playlist track rows');
+ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: 44'), 'Flush square playlist column and enlarged playlist track rows');
 ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
 ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
 ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
