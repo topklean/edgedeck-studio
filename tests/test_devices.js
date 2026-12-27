@@ -519,6 +519,13 @@ assert.match(deckCanvasSrc, /readonly property bool chromeIndicatorsVisible:/);
 assert.match(deckCanvasSrc, /function wakeChrome\(\)/);
 assert.match(read('widgets/MusicPlayerWidget.qml'), /navigation\.chromeIndicatorsVisible !== false/);
 assert.match(read('pages/FavoritesPage.qml'), /page\.navigation\.chromeIndicatorsVisible !== false/);
+// Composite widgets (Twitch/Favorites, Video, System) must fill their widget bounds instead of forcing 1280x360 Edge aspect ratio.
+const widgetHostSrc = read('widgets/WidgetHost.qml');
+assert.ok(!widgetHostSrc.includes('width:1280; height:360'), 'WidgetHost must not lock composite widgets to 1280x360');
+assert.match(widgetHostSrc, /FavoritesPage\s*\{[^}]*anchors\.fill:parent/);
+assert.match(widgetHostSrc, /TwitchPage\s*\{[^}]*anchors\.fill:parent/);
+assert.match(widgetHostSrc, /VideoPage\s*\{[^}]*anchors\.fill:parent/);
+assert.match(widgetHostSrc, /SystemPage\s*\{[^}]*anchors\.fill:parent/);
 assert.ok(shellSrc.indexOf('DeckSecondaryStore {') < shellSrc.indexOf('Variants {'), 'Secondary store pool lives at ShellRoot level before Variants');
 assert.match(shellSrc, /Audio\.AudioRoutingService\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
 assert.match(shellSrc, /DashboardRequirements\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
