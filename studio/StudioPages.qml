@@ -102,46 +102,6 @@ ColumnLayout {
     }
 
     spacing: 10
-    Rectangle {
-        id: secondaryDisplayBanner
-        objectName: "secondaryDisplayBanner"
-        readonly property string editedOutput: editorPage.win && editorPage.win.service && typeof editorPage.win.service.editingDisplay === "function"
-            ? editorPage.win.service.editingDisplay() : ""
-        readonly property string primaryOutput: editorPage.win && editorPage.win.service && editorPage.win.service.outputName
-            ? editorPage.win.service.outputName : ""
-        visible: editedOutput.length > 0 && primaryOutput.length > 0 && editedOutput !== primaryOutput
-        Layout.fillWidth: true
-        implicitHeight: 38
-        radius: 6
-        color: editorPage.editorColors.selected
-        border.width: 1
-        border.color: editorPage.editorColors.accent
-        RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: 12
-            anchors.rightMargin: 8
-            spacing: 10
-            Text {
-                Layout.fillWidth: true
-                text: "Écran édité dans ce profil : " + secondaryDisplayBanner.editedOutput
-                      + " (" + (editorPage.win.store ? editorPage.win.store.canvasCols : 64) + " × " + (editorPage.win.store ? editorPage.win.store.canvasRows : 18) + ")"
-                color: editorPage.editorColors.accentText
-                font.pixelSize: 13
-                font.bold: true
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-            }
-            StudioButton {
-                objectName: "returnPrimaryDisplayButton"
-                text: "Revenir à " + secondaryDisplayBanner.primaryOutput
-                font.pixelSize: 12
-                onClicked: {
-                    if (editorPage.win && editorPage.win.service && typeof editorPage.win.service.editDisplayInStudio === "function")
-                        editorPage.win.service.editDisplayInStudio(secondaryDisplayBanner.primaryOutput, 64, 18)
-                }
-            }
-        }
-    }
     Item {
         id: pagesWorkspace
         Layout.fillWidth: true

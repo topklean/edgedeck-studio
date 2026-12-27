@@ -498,7 +498,29 @@ assert.match(shellSrc, /function setDisplayDeckEnabled\(/);
 assert.match(shellSrc, /function setDisplayFullscreen\(/);
 assert.match(shellSrc, /function activeDeckDisplayList\(/);
 assert.match(shellSrc, /function editDisplayInStudio\(/);
-assert.match(shellSrc, /DeckSecondaryStore\s*\{/);
+assert.match(shellSrc, /function studioStore\(\)/);
+assert.match(shellSrc, /DeckSecondaryStore\s*\{\s*id:\s*secondaryStores\s*\}/);
+assert.ok(shellSrc.indexOf('DeckSecondaryStore {') < shellSrc.indexOf('Variants {'), 'Secondary store pool lives at ShellRoot level before Variants');
+assert.match(shellSrc, /Audio\.AudioRoutingService\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
+assert.match(shellSrc, /DashboardRequirements\s*\{[\s\S]*?extraStores:\s*secondaryStores\.stores[\s\S]*?extraRevision:\s*secondaryStores\.revision/);
+assert.match(shellSrc, /StudioWindow\s*\{\s*store:root\.studioStore\(\)/);
+assert.match(shellSrc, /readonly property var deckStore:\s*isPrimary \? dashboard : secondaryStores\.storeFor\(deckOutputName\)/);
+assert.match(shellSrc, /Loader\s*\{[\s\S]*?active:\s*!!panel\.deckStore[\s\S]*?sourceComponent:\s*DeckCanvas\s*\{/);
+assert.match(shellSrc, /Loader\s*\{[\s\S]*?active:\s*!!windowedDeck\.deckStore[\s\S]*?sourceComponent:\s*DeckCanvas\s*\{/);
+// Switching Studio display must never reload the primary dashboard store (prevents Twitch disconnect & audio route loss).
+const editDisplayBody = shellSrc.slice(shellSrc.indexOf('function editDisplayInStudio('), shellSrc.indexOf('property var targets:'));
+assert.ok(!editDisplayBody.includes('dashboard.reloadFromPath'), 'editDisplayInStudio must never reload primary dashboard');
+const onDisplayLayoutReadyBody = shellSrc.slice(shellSrc.indexOf('onDisplayLayoutReady:'), shellSrc.indexOf('onDisplayGridUpdated:'));
+assert.ok(!onDisplayLayoutReadyBody.includes('dashboard.reloadFromPath'), 'onDisplayLayoutReady must never reload primary dashboard');
+// Top return banner removed from StudioPages (replaced by StudioPageList switcher).
+const studioPagesSrc = read('studio/StudioPages.qml');
+assert.ok(!studioPagesSrc.includes('secondaryDisplayBanner'), 'StudioPages must not render secondaryDisplayBanner');
+assert.ok(!studioPagesSrc.includes('returnPrimaryDisplayButton'), 'StudioPages must not render returnPrimaryDisplayButton');
+// AudioRoutingService aggregates secondary stores with value-stable _requestsJson so unrelated edits do not disturb live AudioOutput.
+const audioRoutingSrc = read('modules/audio/AudioRoutingService.qml');
+assert.match(audioRoutingSrc, /property var extraStores:\s*\[\]/);
+assert.match(audioRoutingSrc, /property int extraRevision:\s*0/);
+assert.match(audioRoutingSrc, /readonly property string _requestsJson:/);
 assert.match(shellSrc, /DeckCanvas\s*\{/);
 assert.match(shellSrc, /FloatingWindow\s*\{[\s\S]*?id:\s*windowedDeck[\s\S]*?onClosed:\s*\{[\s\S]*?setDisplayDeckEnabled\(deckOutputName,\s*false/);
 assert.match(deckCanvasSrc, /width:canvasRoot\.deckStore\.canvasCols\*20; height:canvasRoot\.deckStore\.canvasRows\*20/);
@@ -515,5 +537,6 @@ assert.match(read('studio/StudioPreferences.qml'), /property alias deckOutput: s
 assert.match(read('studio/StudioTabHost.qml'), /setDisplayDeckEnabled:\s*host\.setDisplayDeckEnabled/);
 assert.match(read('studio/StudioTabHost.qml'), /setDisplayFullscreen:\s*host\.setDisplayFullscreen/);
 assert.match(read('studio/StudioWindow.qml'), /function applyDeckOutput\(name\)/);
+assert.ok(read('studio/StudioPreferences.qml').includes('\\/displays\\/[^/]+\\.json'), 'StudioPreferences maps per-display JSON to profile studio.ini');
 assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
-console.log('PASS Devices: configuration multi-écrans, plein écran/fenêtre avec auto-OFF, sélecteur Pages & Widgets adaptatif.');
+console.log('PASS Devices: pool multi-écrans stable (zéro déco Twitch / routage audio préservé), sans bandeau haut, sélecteur Pages adaptatif.');

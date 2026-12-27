@@ -3,21 +3,37 @@ import QtQml
 QtObject {
     id: requirements
     required property var store
+    property var extraStores: []
+    property int extraRevision: 0
 
     // Read revision even if the list length and current page don't change.
     function needs(kinds) {
         store.revision
-        for (const kind of kinds)
+        extraRevision
+        for (const kind of kinds) {
             if (store.has(kind)) return true
+            if (Array.isArray(extraStores)) {
+                for (let i = 0; i < extraStores.length; ++i) {
+                    const s = extraStores[i]
+                    if (s && typeof s.has === "function" && s.has(kind)) return true
+                }
+            }
+        }
         return false
     }
 
     readonly property bool needsSystem: {
         store.revision
-        for (let i = 0; i < store.widgets.count; ++i) {
-            const kind = store.widgets.get(i).kind
-            if (kind === "system" || store.isMonitor(kind) || store.isSummary(kind))
-                return true
+        extraRevision
+        const all = [store].concat(Array.isArray(extraStores) ? extraStores : [])
+        for (let k = 0; k < all.length; ++k) {
+            const s = all[k]
+            if (!s || !s.widgets) continue
+            for (let i = 0; i < s.widgets.count; ++i) {
+                const kind = s.widgets.get(i).kind
+                if (kind === "system" || s.isMonitor(kind) || s.isSummary(kind))
+                    return true
+            }
         }
         return false
     }

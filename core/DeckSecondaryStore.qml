@@ -1,38 +1,92 @@
 import QtQuick
 
-// Per-display DashboardStore loader used ONLY when a parallel Deck displays
-// a display layout different from the one currently edited in Studio.
+// Shell-level pool of stable DashboardStore instances for secondary displays.
+// Each secondary display keeps one persistent in-memory store for the active
+// profile so switching which display is edited in Studio (or toggling between
+// fullscreen and windowed mode) never tears down live widgets or audio routes.
 Item {
-    id: host
+    id: pool
     visible: false
-    property bool active: false
-    property bool allowEmptyPages: true
-    property string configPath: ""
-    property int syncRevision: 0
-    readonly property var store: active ? storeLoader.item : null
+    property var storesByOutput: ({})
+    property var stores: []
+    property int revision: 0
 
-    Loader {
-        id: storeLoader
-        active: host.active && host.configPath.length > 0
-        source: "DashboardStore.qml"
-        onLoaded: {
-            if (item && host.configPath) {
-                item.allowEmptyPages = host.allowEmptyPages
-                item.reloadFromPath(host.configPath)
+    Component {
+        id: storeComp
+        DashboardStore {}
+    }
+
+    function _bumpRevision() {
+        revision++
+    }
+
+    function _rebuildList() {
+        const list = []
+        const keys = Object.keys(storesByOutput)
+        for (let i = 0; i < keys.length; ++i) {
+            const s = storesByOutput[keys[i]]
+            if (s) list.push(s)
+        }
+        stores = list
+        revision++
+    }
+
+    function storeFor(output) {
+        revision
+        if (!output || typeof output !== "string") return null
+        return Object.prototype.hasOwnProperty.call(storesByOutput, output) ? storesByOutput[output] : null
+    }
+
+    function ensureStore(output, path, allowEmpty) {
+        if (!output || typeof output !== "string" || !path || typeof path !== "string") return null
+        const existing = Object.prototype.hasOwnProperty.call(storesByOutput, output) ? storesByOutput[output] : null
+        if (existing) {
+            existing.allowEmptyPages = allowEmpty !== false
+            if (existing.configPath !== path) {
+                existing.reloadFromPath(path)
+                revision++
             }
+            return existing
+        }
+        const created = storeComp.createObject(pool, {
+            allowEmptyPages: allowEmpty !== false,
+            configPath: ""
+        })
+        if (!created) return null
+        created.revisionChanged.connect(pool._bumpRevision)
+        created.reloadFromPath(path)
+        const next = Object.assign({}, storesByOutput)
+        next[output] = created
+        storesByOutput = next
+        _rebuildList()
+        return created
+    }
+
+    function reloadOutput(output, path, allowEmpty) {
+        if (!output || typeof output !== "string" || !path || typeof path !== "string") return null
+        const existing = Object.prototype.hasOwnProperty.call(storesByOutput, output) ? storesByOutput[output] : null
+        if (!existing) return ensureStore(output, path, allowEmpty)
+        existing.allowEmptyPages = allowEmpty !== false
+        existing.reloadFromPath(path)
+        revision++
+        return existing
+    }
+
+    function flushAll() {
+        for (let i = 0; i < stores.length; ++i) {
+            const s = stores[i]
+            if (s && s.ready && typeof s.flushToDisk === "function") s.flushToDisk()
         }
     }
 
-    onConfigPathChanged: {
-        if (active && storeLoader.item && configPath) {
-            storeLoader.item.allowEmptyPages = allowEmptyPages
-            storeLoader.item.reloadFromPath(configPath)
-        }
-    }
-    onSyncRevisionChanged: {
-        if (active && storeLoader.item && configPath) {
-            storeLoader.item.allowEmptyPages = allowEmptyPages
-            storeLoader.item.reloadFromPath(configPath)
+    function clearAll() {
+        flushAll()
+        const old = stores
+        storesByOutput = ({})
+        stores = []
+        revision++
+        for (let i = 0; i < old.length; ++i) {
+            if (old[i] && typeof old[i].destroy === "function") old[i].destroy()
         }
     }
 }

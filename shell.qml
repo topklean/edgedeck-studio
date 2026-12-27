@@ -99,9 +99,33 @@ ShellRoot {
     ListModel { id: messages }
     QtObject {
         id: deckState
-        property int secondarySyncRevision: 0
         property string editingDisplayOutput: ""
-        function bumpSecondarySync() { secondarySyncRevision++ }
+    }
+    DeckSecondaryStore {
+        id: secondaryStores
+    }
+    function syncSecondaryStores() {
+        if (!profileManager || !profileManager.activeProfileId) return
+        const displays = profileManager.activeDisplays || ({})
+        const names = Object.keys(displays)
+        for (let i = 0; i < names.length; ++i) {
+            const name = names[i]
+            const cfg = displays[name]
+            if (!cfg || !cfg.enabled || isPrimaryDisplay(name)) continue
+            const p = displayLayoutPath(name)
+            if (p) secondaryStores.ensureStore(name, p, true)
+        }
+        const edited = deckState.editingDisplayOutput
+        if (edited && !isPrimaryDisplay(edited)) {
+            const ep = displayLayoutPath(edited)
+            if (ep) secondaryStores.ensureStore(edited, ep, true)
+        }
+    }
+    function studioStore() {
+        const edited = editingDisplay()
+        if (!edited || isPrimaryDisplay(edited)) return dashboard
+        const s = secondaryStores.storeFor(edited)
+        return s || dashboard
     }
     function isPrimaryDisplay(name) {
         if (!name || typeof name !== "string") return true
@@ -189,9 +213,12 @@ ShellRoot {
         const clean = typeof name === "string" ? name.trim() : ""
         if (!clean || !profileManager) return false
         const primary = isPrimaryDisplay(clean)
-        const targetPath = profileManager.displayDashboardPath(clean, primary)
-        if (dashboard && dashboard.ready && targetPath && dashboard.configPath === targetPath)
-            dashboard.flushToDisk()
+        const targetStore = primary ? dashboard : secondaryStores.storeFor(clean)
+        if (targetStore && targetStore.ready) {
+            if (typeof targetStore.setCanvasGrid === "function")
+                targetStore.setCanvasGrid(cols, rows)
+            targetStore.flushToDisk()
+        }
         return profileManager.setDisplayGrid(clean, primary, cols, rows)
     }
     function editDisplayInStudio(name, cols, rows) {
@@ -199,12 +226,13 @@ ShellRoot {
         if (!clean || !profileManager) return false
         const primary = isPrimaryDisplay(clean)
         if (primary) {
-            if (dashboard && dashboard.ready) dashboard.flushToDisk()
             deckState.editingDisplayOutput = ""
-            dashboard.allowEmptyPages = false
-            if (profileManager.activeDashboardPath && dashboard.configPath !== profileManager.activeDashboardPath)
-                dashboard.reloadFromPath(profileManager.activeDashboardPath)
-            deckState.bumpSecondarySync()
+            return true
+        }
+        const existing = secondaryStores.storeFor(clean)
+        const expectedPath = displayLayoutPath(clean)
+        if (existing && expectedPath && existing.configPath === expectedPath) {
+            deckState.editingDisplayOutput = clean
             return true
         }
         return profileManager.ensureDisplayLayout(clean, false, cols, rows)
@@ -235,6 +263,8 @@ ShellRoot {
         id: audioRoutingService
         widgetModel: dashboard.widgets
         widgetRevision: dashboard.revision
+        extraStores: secondaryStores.stores
+        extraRevision: secondaryStores.revision
         routeStore: dashboard
     }
     property alias audioRouting: audioRoutingService
@@ -243,26 +273,39 @@ ShellRoot {
     ProfileManager {
         id: profileManager
         rootDir: root.configDir
-        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
-        onAboutToSwitchProfile: { dashboard.flushToDisk(); musicPlayerService.flushSessionState() }
+        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
+        onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
-        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => { deckState.editingDisplayOutput = ""; root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad); deckState.bumpSecondarySync() }
-        onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => { root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message); deckState.bumpSecondarySync() }
+        onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => {
+            deckState.editingDisplayOutput = ""
+            secondaryStores.clearAll()
+            root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
+            root.syncSecondaryStores()
+        }
+        onActiveProfileMutated: (layoutChanged, accountsChanged, playlistsChanged, message) => { root.applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message) }
         onDisplayLayoutReady: (output, path, primary) => {
-            if (dashboard && dashboard.ready) dashboard.flushToDisk()
-            deckState.editingDisplayOutput = primary ? "" : output
-            dashboard.allowEmptyPages = !primary
-            dashboard.reloadFromPath(path)
-            deckState.bumpSecondarySync()
+            if (primary) {
+                deckState.editingDisplayOutput = ""
+            } else {
+                secondaryStores.ensureStore(output, path, true)
+                deckState.editingDisplayOutput = output
+            }
         }
         onDisplayGridUpdated: (output, path, primary) => {
-            if (dashboard && path && dashboard.configPath === path) {
-                dashboard.allowEmptyPages = !primary
-                dashboard.reloadFromPath(path)
+            if (primary) {
+                if (dashboard && path && dashboard.configPath === path) {
+                    const cfg = profileManager.activeDisplays && profileManager.activeDisplays[output]
+                    if (cfg && (dashboard.canvasCols !== cfg.canvasCols || dashboard.canvasRows !== cfg.canvasRows))
+                        dashboard.reloadFromPath(path)
+                }
+            } else {
+                const s = secondaryStores.storeFor(output)
+                const cfg = profileManager.activeDisplays && profileManager.activeDisplays[output]
+                if (s && path && (!cfg || s.canvasCols !== cfg.canvasCols || s.canvasRows !== cfg.canvasRows))
+                    secondaryStores.reloadOutput(output, path, true)
             }
-            deckState.bumpSecondarySync()
         }
-        onOperationFinished: (action, ok, message) => { if (ok && (action === "set-display-deck" || action === "set-display-grid" || action === "ensure-display-layout" || action === "transfer")) deckState.bumpSecondarySync() }
+        onRevisionChanged: root.syncSecondaryStores()
     }
     function applyActiveProfileMutation(layoutChanged, accountsChanged, playlistsChanged, message) {
         if (layoutChanged && profileManager.activeDashboardPath) {
@@ -308,7 +351,7 @@ ShellRoot {
         Qt.callLater(root.syncOwnChat)
     }
     DashboardStore { id: dashboard; configPath: "" }
-    DashboardRequirements { id: requirements; store: dashboard }
+    DashboardRequirements { id: requirements; store: dashboard; extraStores: secondaryStores.stores; extraRevision: secondaryStores.revision }
     function needs(kinds) { return requirements.needs(kinds) }
     readonly property bool needsSystem: requirements.needsSystem
     readonly property bool needsMedia: requirements.needsMedia
@@ -319,30 +362,44 @@ ShellRoot {
         id: musicPlayerService
         readonly property var _activeMeta: {
             dashboard.revision
-            const curPid = dashboard.currentPage
+            secondaryStores.revision
+            const allStores = [dashboard].concat(secondaryStores.stores || [])
             let firstAny = null
             let onActive = null
-            for (let i = 0; i < dashboard.widgets.count; i++) {
-                const w = dashboard.widgets.get(i)
-                if (!w || w.kind !== "music_player") continue
-                if (!firstAny) firstAny = { wid: w.wid, path: w.path || "" }
-                if (w.pid === curPid && !onActive) onActive = { wid: w.wid, path: w.path || "" }
+            for (let k = 0; k < allStores.length; ++k) {
+                const s = allStores[k]
+                if (!s || !s.widgets) continue
+                const curPid = s.currentPage
+                for (let i = 0; i < s.widgets.count; i++) {
+                    const w = s.widgets.get(i)
+                    if (!w || w.kind !== "music_player") continue
+                    if (!firstAny) firstAny = { wid: w.wid, path: w.path || "", owner: s }
+                    if (w.pid === curPid && !onActive) onActive = { wid: w.wid, path: w.path || "", owner: s }
+                }
             }
-            return onActive || firstAny || { wid: "", path: "" }
+            return onActive || firstAny || { wid: "", path: "", owner: dashboard }
         }
         readonly property bool _anyOnCurrentPage: {
             dashboard.revision
-            const curPid = dashboard.currentPage
-            for (let i = 0; i < dashboard.widgets.count; i++) {
-                const w = dashboard.widgets.get(i)
-                if (w && w.kind === "music_player" && w.pid === curPid) return true
+            secondaryStores.revision
+            const allStores = [dashboard].concat(secondaryStores.stores || [])
+            for (let k = 0; k < allStores.length; ++k) {
+                const s = allStores[k]
+                if (!s || !s.widgets) continue
+                const curPid = s.currentPage
+                for (let i = 0; i < s.widgets.count; i++) {
+                    const w = s.widgets.get(i)
+                    if (w && w.kind === "music_player" && w.pid === curPid) return true
+                }
             }
             return false
         }
         readonly property var _activePrefs: {
             dashboard.revision
+            secondaryStores.revision
             const wid = _activeMeta.wid
-            return wid ? JSON.parse(MusicPlayer.effective(dashboard, wid)) : JSON.parse(MusicPlayer.preferences("{}"))
+            const owner = _activeMeta.owner || dashboard
+            return wid ? JSON.parse(MusicPlayer.effective(owner, wid)) : JSON.parse(MusicPlayer.preferences("{}"))
         }
         audioRouting: audioRoutingService
         enabled: root.needs(["music_player"])
@@ -415,7 +472,7 @@ ShellRoot {
             else if(line==="overview")root.overviewOpen=!root.overviewOpen
             else if(line==="prev")dashboard.nextPage(-1)
             else if(line==="next")dashboard.nextPage(1)
-            else if(line==="quit"){dashboard.save();Qt.quit()}
+            else if(line==="quit"){secondaryStores.flushAll();dashboard.save();Qt.quit()}
             else if(line==="notray"){console.warn("EdgeDeck: hôte tray indisponible");root.studioOpen=true}
         } }
         onExited:(code,status)=>{if(code!==0){console.warn("EdgeDeck: tray indisponible; configuration ouverte");root.studioOpen=true}}
@@ -427,7 +484,7 @@ ShellRoot {
         function hide():void { root.studioOpen=false }
         function next():void { dashboard.nextPage(1) }
         function previous():void { dashboard.nextPage(-1) }
-        function quit():void { musicPlayerService.flushSessionState();dashboard.save();Qt.quit() }
+        function quit():void { musicPlayerService.flushSessionState();secondaryStores.flushAll();dashboard.save();Qt.quit() }
         function audioOutputs():string { return audioRoutingService.snapshot() }
         function audioRoute(playerTarget:string, deviceId:string):string { return audioRoutingService.setRoute(playerTarget, deviceId) }
         function audioReset(playerTarget:string):string { return audioRoutingService.setRoute(playerTarget, "") }
@@ -439,7 +496,7 @@ ShellRoot {
         collectors.checkCollectors()
         if(needsChat)syncOwnChat()
     }
-    StudioWindow { store:dashboard; service:root; screen:root.editorScreen; visible:root.studioOpen; onHideRequested:root.studioOpen=false }
+    StudioWindow { store:root.studioStore(); service:root; screen:root.editorScreen; visible:root.studioOpen; onHideRequested:root.studioOpen=false }
     Variants {
         model: root.targets.filter(s => root.isDisplayFullscreen(s.name))
         PanelWindow {
@@ -448,25 +505,20 @@ ShellRoot {
             screen: modelData
             readonly property string deckOutputName: modelData ? modelData.name : ""
             readonly property bool isPrimary: root.isPrimaryDisplay(deckOutputName)
-            readonly property string deckLayoutPath: { profileManager.revision; return root.displayLayoutPath(deckOutputName) }
-            readonly property bool isStudioEditedDisplay: deckLayoutPath.length > 0 && deckLayoutPath === dashboard.configPath
-            DeckSecondaryStore {
-                id: secondaryDeck
-                active: !panel.isStudioEditedDisplay
-                allowEmptyPages: !panel.isPrimary
-                configPath: panel.isStudioEditedDisplay ? "" : panel.deckLayoutPath
-                syncRevision: deckState.secondarySyncRevision
-            }
-            readonly property var deckStore: (panel.isStudioEditedDisplay || !secondaryDeck.store) ? dashboard : secondaryDeck.store
+            readonly property var deckStore: isPrimary ? dashboard : secondaryStores.storeFor(deckOutputName)
             anchors { top: true; bottom: true; left: true; right: true }
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-            color: panel.deckStore.theme.bg
-            DeckCanvas {
-                service: root
-                deckStore: panel.deckStore
-                deckOutputName: panel.deckOutputName
-                windowedMode: false
+            color: panel.deckStore ? panel.deckStore.theme.bg : dashboard.theme.bg
+            Loader {
+                anchors.fill: parent
+                active: !!panel.deckStore
+                sourceComponent: DeckCanvas {
+                    service: root
+                    deckStore: panel.deckStore
+                    deckOutputName: panel.deckOutputName
+                    windowedMode: false
+                }
             }
         }
     }
@@ -479,18 +531,9 @@ ShellRoot {
             property bool tearingDown: false
             readonly property string deckOutputName: modelData ? modelData.name : ""
             readonly property bool isPrimary: root.isPrimaryDisplay(deckOutputName)
-            readonly property string deckLayoutPath: { profileManager.revision; return root.displayLayoutPath(deckOutputName) }
-            readonly property bool isStudioEditedDisplay: deckLayoutPath.length > 0 && deckLayoutPath === dashboard.configPath
-            DeckSecondaryStore {
-                id: secondaryWindowedDeck
-                active: !windowedDeck.isStudioEditedDisplay
-                allowEmptyPages: !windowedDeck.isPrimary
-                configPath: windowedDeck.isStudioEditedDisplay ? "" : windowedDeck.deckLayoutPath
-                syncRevision: deckState.secondarySyncRevision
-            }
-            readonly property var deckStore: (windowedDeck.isStudioEditedDisplay || !secondaryWindowedDeck.store) ? dashboard : secondaryWindowedDeck.store
-            readonly property real idealW: deckStore.canvasCols * 20
-            readonly property real idealH: deckStore.canvasRows * 20
+            readonly property var deckStore: isPrimary ? dashboard : secondaryStores.storeFor(deckOutputName)
+            readonly property real idealW: (deckStore ? deckStore.canvasCols : 64) * 20
+            readonly property real idealH: (deckStore ? deckStore.canvasRows : 18) * 20
             readonly property real maxInitW: modelData && modelData.width > 0 ? Math.max(480, Math.round(modelData.width * 0.82)) : 1280
             readonly property real maxInitH: modelData && modelData.height > 0 ? Math.max(240, Math.round(modelData.height * 0.82)) : 720
             readonly property real initScale: Math.min(1, maxInitW / Math.max(1, idealW), maxInitH / Math.max(1, idealH))
@@ -498,19 +541,25 @@ ShellRoot {
             implicitWidth: Math.max(360, Math.round(idealW * initScale))
             implicitHeight: Math.max(180, Math.round(idealH * initScale))
             minimumSize: Qt.size(320, 160)
-            color: windowedDeck.deckStore.theme.bg
+            color: windowedDeck.deckStore ? windowedDeck.deckStore.theme.bg : dashboard.theme.bg
             visible: true
             Component.onDestruction: tearingDown = true
             onClosed: {
                 if (!tearingDown && deckOutputName && root.isDeckOutputEnabled(deckOutputName) && !root.isDisplayFullscreen(deckOutputName)) {
-                    root.setDisplayDeckEnabled(deckOutputName, false, deckStore.canvasCols, deckStore.canvasRows)
+                    const cols = deckStore ? deckStore.canvasCols : 64
+                    const rows = deckStore ? deckStore.canvasRows : 18
+                    root.setDisplayDeckEnabled(deckOutputName, false, cols, rows)
                 }
             }
-            DeckCanvas {
-                service: root
-                deckStore: windowedDeck.deckStore
-                deckOutputName: windowedDeck.deckOutputName
-                windowedMode: true
+            Loader {
+                anchors.fill: parent
+                active: !!windowedDeck.deckStore
+                sourceComponent: DeckCanvas {
+                    service: root
+                    deckStore: windowedDeck.deckStore
+                    deckOutputName: windowedDeck.deckOutputName
+                    windowedMode: true
+                }
             }
         }
     }

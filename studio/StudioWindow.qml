@@ -85,10 +85,14 @@ FloatingWindow {
     Connections {
         target: studioPrefs
         function onDeckOutputChanged() { win.syncSavedDeckOutput() }
-    }
-    Connections {
-        target: win.store
         function onConfigPathChanged() { Qt.callLater(win.syncSavedDeckOutput) }
+    }
+    onStoreChanged: {
+        if (store) {
+            store.editSnapStep = effectiveSnapStep
+            store.clearTwitchToolbarPreview()
+            store.clearMonitorSimulationPreview()
+        }
     }
     readonly property real canvasGridStep: effectiveCanvasGridSize === "double" ? 2.0 : (effectiveCanvasGridSize === "normal" ? 1.0 : 0.5)
     readonly property real effectiveSnapStep: canvasSnapToGrid ? canvasGridStep : 0.05

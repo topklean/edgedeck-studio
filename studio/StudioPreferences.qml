@@ -23,8 +23,8 @@ QtObject {
 
     function settingsUrl(path) {
         if (!path || typeof path !== "string") return ""
-        // The dashboard path is a filesystem path, not an already escaped URL.
-        const ini = path.replace(/dashboard\.json$/, "studio.ini")
+        // Both primary dashboard.json and per-display displays/<output>.json share the profile's studio.ini.
+        const ini = path.replace(/(?:\/displays\/[^/]+\.json|dashboard\.json)$/, m => m.startsWith("/") ? "/studio.ini" : "studio.ini")
         const encoded = ini.split("/").map(part => encodeURIComponent(part)).join("/")
         // Relative paths are rooted at the shell directory (launch.sh cwd).
         return ini.startsWith("/") ? "file://" + encoded : Qt.resolvedUrl("../" + encoded)

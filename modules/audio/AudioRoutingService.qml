@@ -7,15 +7,37 @@ QtObject {
     id: routing
     property var widgetModel: null
     property int widgetRevision: 0
+    property var extraStores: []
+    property int extraRevision: 0
     required property var routeStore
-    readonly property var requests: {
+    readonly property string _requestsJson: {
         routing.widgetRevision
-        return Routing.requestsFromModel(routing.widgetModel)
+        routing.extraRevision
+        const merged = Routing.requestsFromModel(routing.widgetModel)
+        const extras = Array.isArray(routing.extraStores) ? routing.extraStores : []
+        for (let i = 0; i < extras.length; ++i) {
+            const s = extras[i]
+            if (!s || !s.widgets) continue
+            const part = Routing.requestsFromModel(s.widgets)
+            const keys = Object.keys(part)
+            for (let k = 0; k < keys.length; ++k) merged[keys[k]] = part[keys[k]]
+        }
+        return JSON.stringify(merged)
     }
+    readonly property var requests: JSON.parse(_requestsJson)
     readonly property QtObject devices: MediaDevices { id: mediaDevices }
     readonly property var instances: {
         routing.widgetRevision
-        return Routing.playerInstances(routing.widgetModel)
+        routing.extraRevision
+        const list = Routing.playerInstances(routing.widgetModel)
+        const extras = Array.isArray(routing.extraStores) ? routing.extraStores : []
+        for (let i = 0; i < extras.length; ++i) {
+            const s = extras[i]
+            if (!s || !s.widgets) continue
+            const part = Routing.playerInstances(s.widgets)
+            for (let j = 0; j < part.length; ++j) list.push(part[j])
+        }
+        return list
     }
 
     // Live handles only; registration does not change the stored route or create a node.
@@ -45,7 +67,16 @@ QtObject {
         // Reject unknown IDs without touching the old route. Empty means system default.
         if (typeof id !== "string" || (id !== "" && !Routing.findOutput(mediaDevices.audioOutputs, id)))
             return JSON.stringify({ok: false, error: "unknown-output"})
-        if (!routeStore || !routeStore.setAudioRoute(match.wid, id))
+        let owner = null
+        if (routeStore && (typeof routeStore.widget !== "function" || routeStore.widget(match.wid)))
+            owner = routeStore
+        if (!owner && typeof extraStores !== "undefined" && Array.isArray(extraStores)) {
+            for (let i = 0; i < extraStores.length; ++i) {
+                const s = extraStores[i]
+                if (s && typeof s.widget === "function" && s.widget(match.wid)) { owner = s; break }
+            }
+        }
+        if (!owner || !owner.setAudioRoute(match.wid, id))
             return JSON.stringify({ok: false, error: "store-unavailable"})
         return JSON.stringify({ok: true, wid: match.wid, role: match.role, requestedId: id})
     }
