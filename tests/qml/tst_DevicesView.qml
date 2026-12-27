@@ -384,16 +384,8 @@ Item {
             compare(gridCalls[0][2], 36)
             verify(!page.selectedGridDiffers)
 
-            // Open DP-1 layout in Pages & Widgets inside the active profile
-            tryVerify(() => {
-                const editBtn = findChild(page, "editDisplayLayoutButton")
-                return !!editBtn && editBtn.visible && editBtn.height >= 44 && editBtn.enabled
-            })
-            mouseClick(findChild(page, "editDisplayLayoutButton"))
-            compare(editCalls.length, 1)
-            compare(editCalls[0][0], "DP-1")
-            compare(editCalls[0][1], 64)
-            compare(editCalls[0][2], 36)
+            // Redundant "editDisplayLayoutButton" is removed (switching is done in Pages & Widgets)
+            verify(!findChild(page, "editDisplayLayoutButton"))
 
             // Turn OFF DP-1 Mode Deck independently -> DP-3 remains active
             verify(page.toggleDisplayDeckMode("DP-1", false))

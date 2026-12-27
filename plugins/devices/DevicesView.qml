@@ -991,29 +991,13 @@ Item {
                                         textFormat: Text.PlainText
                                     }
                                 }
-                            }
-
-                            RowLayout {
-                                Layout.fillWidth: true
-                                spacing: 8
-                                Studio.StudioButton {
-                                    objectName: "editDisplayLayoutButton"
-                                    Layout.fillWidth: true
-                                    Layout.minimumHeight: 44
-                                    font.pixelSize: 13
-                                    text: page.editingDisplayOutput === page.requestedOutput ? "Écran ouvert dans Pages et widgets" : "Configurer pages et widgets de cet écran"
-                                    highlighted: page.selectedDisplayDeckEnabled
-                                    enabled: page.enabled && !!page.editDisplayInStudioReal && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
-                                    onClicked: page.openSelectedDisplayInStudio()
-                                }
                                 Studio.StudioButton {
                                     objectName: "fitGridToScreenButton"
-                                    visible: !!page.setDisplayGridReal && !!page.selectedScreenRow
-                                    Layout.preferredWidth: 168
+                                    visible: !!page.setDisplayGridReal && !!page.selectedScreenRow && page.selectedGridDiffers
                                     Layout.minimumHeight: 44
                                     font.pixelSize: 12
                                     text: "Ajuster la grille"
-                                    highlighted: page.selectedGridDiffers
+                                    highlighted: true
                                     enabled: page.enabled && page.selectedGridDiffers
                                     onClicked: page.fitDisplayGridToSelected()
                                 }
