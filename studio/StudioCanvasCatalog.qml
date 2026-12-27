@@ -8,6 +8,7 @@ import "../core/CanvasDrag.js" as CanvasDrag
 import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
+import "../widgets/ObsSceneGrid.js" as ObsSceneGrid
 import "../widgets/ObsSource.js" as ObsSource
 import "../widgets/ObsFilter.js" as ObsFilter
 import "../widgets/ObsMacro.js" as ObsMacro
@@ -1215,7 +1216,7 @@ ColumnLayout {
                         NumberAnimation { duration: 130; easing.type: Easing.Linear }
                     }
                     readonly property var widgetSpec: win.store.spec(kind)
-                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "music_player" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "group_frame" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_source_show" || widgetSpec.kind === "obs_source_hide" || widgetSpec.kind === "obs_filter_show" || widgetSpec.kind === "obs_filter_hide" || widgetSpec.kind === "obs_filter_toggle" || widgetSpec.kind === "obs_macro")
+                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "music_player" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "group_frame" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_scene_grid" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_source_show" || widgetSpec.kind === "obs_source_hide" || widgetSpec.kind === "obs_filter_show" || widgetSpec.kind === "obs_filter_hide" || widgetSpec.kind === "obs_filter_toggle" || widgetSpec.kind === "obs_macro")
                     Loader {
                         id: livePreview
                         active: win.pagesTab && block.visible && block.graphical && win.visible
@@ -1223,7 +1224,7 @@ ColumnLayout {
                         scale:block.width/(block.gw*20); transformOrigin:Item.TopLeft
                         x:2*scale; y:2*scale
                         enabled:false
-                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "music_player" ? musicPlayerPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "group_frame" ? groupFramePreview : block.kind === "obs_scene" ? obsScenePreview : ObsSource.isSourceKind(block.kind) ? obsSourcePreview : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview : block.kind === "obs_macro" ? obsMacroPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "music_player" ? musicPlayerPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "group_frame" ? groupFramePreview : block.kind === "obs_scene" ? obsScenePreview : block.kind === "obs_scene_grid" ? obsSceneGridPreview : ObsSource.isSourceKind(block.kind) ? obsSourcePreview : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview : block.kind === "obs_macro" ? obsMacroPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
                     }
                     Component {
                         id:groupFramePreview
@@ -1245,6 +1246,14 @@ ColumnLayout {
                         ObsSceneWidget {
                             theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
+                            valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
+                        }
+                    }
+                    Component {
+                        id:obsSceneGridPreview
+                        ObsSceneGridWidget {
+                            theme:win.store.theme; label:block.label; preview:true
+                            preferencesJson:{win.store.revision;return ObsSceneGrid.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
                     }

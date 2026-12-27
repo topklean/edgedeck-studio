@@ -7,6 +7,7 @@ import "core"
 import "modules/audio" as Audio
 import "modules/audio/waveform/Waveform.js" as Waveform
 import "widgets/ObsScene.js" as ObsScene
+import "widgets/ObsSceneGrid.js" as ObsSceneGrid
 import "widgets/ObsSource.js" as ObsSource
 import "widgets/ObsFilter.js" as ObsFilter
 import "widgets/ObsMacro.js" as ObsMacro
@@ -708,6 +709,7 @@ ShellRoot {
                                 favoritePrefs:widget.favoritePrefs
                                 waveformPrefs:{ dashboard.revision; return widget.kind==="audio_waveform" ? Waveform.effective(dashboard,widget.wid,widget.waveformPrefs) : "{}" }
                                 obsScenePrefs:{ dashboard.revision; return widget.kind==="obs_scene" ? ObsScene.effective(dashboard,widget.wid) : "{}" }
+                                obsSceneGridPrefs:{ dashboard.revision; return widget.kind==="obs_scene_grid" ? ObsSceneGrid.effective(dashboard,widget.wid) : "{}" }
                                 obsSourcePrefs:{ dashboard.revision; return ObsSource.isSourceKind(widget.kind) ? ObsSource.effective(dashboard,widget.wid,widget.kind) : "{}" }
                                 obsFilterPrefs:{ dashboard.revision; return ObsFilter.isFilterKind(widget.kind) ? ObsFilter.effective(dashboard,widget.wid,widget.kind) : "{}" }
                                 obsMacroPrefs:{ dashboard.revision; return widget.kind==="obs_macro" ? ObsMacro.effective(dashboard,widget.wid) : "{}" }

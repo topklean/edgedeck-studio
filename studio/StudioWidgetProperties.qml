@@ -691,6 +691,7 @@ StudioSection {
                 }
                 Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioObsSceneProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene" }
+                StudioObsSceneGridProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene_grid" }
                 StudioObsSourceProperties { win: propertiesPanel.win; visible: !!win.selected && ObsSource.isSourceKind(win.selected.kind) }
                 StudioObsFilterProperties { win: propertiesPanel.win; visible: !!win.selected && ObsFilter.isFilterKind(win.selected.kind) }
                 StudioObsMacroProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_macro" }
