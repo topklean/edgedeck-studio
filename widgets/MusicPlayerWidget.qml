@@ -482,14 +482,6 @@ Design.EdgeSurface {
         addSearchQuery = ""
         musicService.ensureLibraryTracksLoaded()
     }
-    function openBuiltInTrackPicker() {
-        if (!liveBound || !currentPlaylistEditable) return
-        addingTracksMode = !addingTracksMode
-        creatingPlaylist = false
-        confirmDeleteId = ""
-        addSearchQuery = ""
-        if (addingTracksMode) musicService.ensureLibraryTracksLoaded()
-    }
     function createPlaylistAction(name) { if (liveBound) musicService.createPlaylist(name) }
     function commitTrackReorder(fromIdx, toIdx) { if (liveBound) musicService.commitTrackReorder(fromIdx, toIdx) }
     function addSingleTrackToPlaylist(playlistId, trackPath) { if (liveBound) musicService.addTracksToPlaylist(playlistId, [trackPath]) }

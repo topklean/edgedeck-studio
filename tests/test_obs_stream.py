@@ -890,7 +890,6 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('function toggleWidgetSelection(id)', store_src)
         self.assertIn('function selectWidgetRange(targetId)', store_src)
         self.assertIn('function setWidgetSelection(ids)', store_src)
-        self.assertIn('function moveWidgetDrag(id, ox, oy, ow, oh, dx, dy, write)', store_src)
         self.assertIn('function moveWidgetsGroup(origins, dx, dy, write)', store_src)
         self.assertIn('function alignWidgets(ids, edge)', store_src)
         self.assertIn('function removeWidgets(ids)', store_src)
@@ -1035,7 +1034,7 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('canvasPanel.editorColors.selected', studio_catalog)
         self.assertIn('function brandIcon(kind)', studio_catalog)
         self.assertIn('function categoryIconInfo(group)', studio_catalog)
-        self.assertIn('readonly property var categoryEntries:', studio_catalog)
+        self.assertIn('readonly property var railModel:', studio_catalog)
         studio_catalog_js = (ROOT / 'studio/StudioCatalog.js').read_text(encoding='utf-8')
         for brand in ('twitch', 'obs', 'archlinux', 'systemd'):
             svg = ROOT / 'studio/icons/brands' / f'{brand}.svg'

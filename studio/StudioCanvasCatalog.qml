@@ -40,7 +40,6 @@ ColumnLayout {
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
     readonly property var railModel: CatalogLogic.buildRailEntries(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], catalogSearchText)
-    readonly property var categoryEntries: railModel ? railModel.flat : []
     readonly property var catalogSections: CatalogLogic.buildSections(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], selectedCategoryId, catalogSearchText)
     readonly property int catalogTotalCount: railModel && railModel.all ? railModel.all.count : 0
     readonly property int catalogVisibleCount: {

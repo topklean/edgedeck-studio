@@ -11,7 +11,6 @@ StudioSection {
     required property var win
     property bool collapsed: false
     property bool overlayMode: false
-    readonly property bool interactionBusy: editingPid.length > 0 || pageListContainer.dragActive || pageListContainer.settling
     readonly property int railScrollBarWidth: 4
     readonly property int railScrollGutter: 8
     theme: listPanel.editorColors

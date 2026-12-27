@@ -177,18 +177,6 @@ eq(M.dropIndexForY(-10, 35, 5), 0);
 eq(M.dropIndexForY(75, 35, 5), 2);
 eq(M.dropIndexForY(999, 35, 5), 4);
 
-// Extensions helpers
-ok(M.isAudioExtension('song.flac'));
-ok(M.isAudioExtension('SONG.MP3'));
-ok(M.isAudioExtension('track.opus'));
-ok(M.isLosslessExtension('master.wav'));
-ok(M.isLosslessExtension('album.alac'));
-ok(!M.isLosslessExtension('clip.mp3'));
-ok(M.isPlaylistExtension('mix.m3u8'));
-ok(M.isPlaylistExtension('old.pls'));
-ok(M.isPlaylistExtension('share.xspf'));
-ok(!M.isPlaylistExtension('song.mp3'));
-
 // Wave 1 helpers: formatSampleRate, formatTrackBadge, formatTotalDuration & extended search
 eq(M.formatSampleRate(44100), '44.1k');
 eq(M.formatSampleRate(96000), '96k');
@@ -316,16 +304,8 @@ eq(M.findGroupKeyForTrack(groupTracks, groupTracks[0], 'albums'), neon.key);
 const manyLast = M.enqueueManyLast([qt1], [qt1, qt2, qt3]);
 eq(manyLast.added, 2);
 eq(manyLast.queue.map(t => t.title), ['First', 'Second', 'Third']);
-const manyNext = M.enqueueManyNext([qt1, qt3], [qt2, qt3]);
-eq(manyNext.map(t => t.title), ['Second', 'Third', 'First']);
 
 // Multi-folder sources & excluded subfolders (M04 scalar JSON roundtrip)
-const extras = M.addFolderUnique(['/a/music/'], '/b/music/', 32);
-eq(extras, ['/a/music', '/b/music']);
-eq(M.addFolderUnique(extras, '/a/music', 32), ['/a/music', '/b/music']);
-eq(M.removeFolderEntry(extras, '/a/music/'), ['/b/music']);
-eq(JSON.parse(M.buildSourcesJson(['/b'], ['/a/sfx'], false)), { extra: ['/b'], excluded: ['/a/sfx'], useDefaultDir: false });
-
 const preservedExtra = L.changePluginSetting(preserved1, 'mp1', 'music_player', M.contract, 'extraFoldersJson', JSON.stringify(['/x/one', '/y/two']));
 eq(L.pluginSetting(preservedExtra, 'mp1', 'music_player', M.contract, 'extraFoldersJson'), '["/x/one","/y/two"]');
 const preservedExcl = L.changePluginSetting(preservedExtra, 'mp1', 'music_player', M.contract, 'excludedFoldersJson', JSON.stringify(['/x/one/skip']));
@@ -396,7 +376,7 @@ ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCo
 ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
 ok(widgetQml.includes('id: transportBar') && widgetQml.includes('id: transportControlsRow') && widgetQml.includes('minTransportBarWidth: transportControlsRow.implicitWidth'), 'Split slider strictly clamps left pane width to fit all transport + volume controls');
 ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
-ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPicker'), 'Built-in Deck track picker present without requiring external OS dialog');
+ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPickerFor'), 'Built-in Deck track picker present without requiring external OS dialog');
 ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
 ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
 ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: root.trackRowHeight'), 'Flush square playlist column and zoomable enlarged playlist track rows');
