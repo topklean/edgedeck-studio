@@ -96,7 +96,7 @@ Item {
         } else if (payload.action === "ensure-display-layout") {
             if (payload.ok && payload.output && payload.dashboardPath)
                 displayLayoutReady(String(payload.output), String(payload.dashboardPath), !!payload.primary)
-        } else if (payload.action === "set-display-grid") {
+        } else if (payload.action === "set-display-grid" || payload.action === "set-display-zoom") {
             if (payload.ok && payload.output && payload.dashboardPath)
                 displayGridUpdated(String(payload.output), String(payload.dashboardPath), !!payload.primary)
         }
@@ -194,6 +194,14 @@ Item {
         if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
         if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
         _run("set-display-fullscreen", args, false, false)
+        return true
+    }
+
+    function setDisplayZoom(output, zoomPercent, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean || !Number.isFinite(zoomPercent) || !Number.isFinite(cols) || !Number.isFinite(rows)) return false
+        const args = ["set-display-zoom", "--output", clean, "--zoom", String(Math.round(zoomPercent)), "--primary", primary ? "1" : "0", "--cols", String(Math.round(cols)), "--rows", String(Math.round(rows))]
+        _run("set-display-zoom", args, false, true)
         return true
     }
 

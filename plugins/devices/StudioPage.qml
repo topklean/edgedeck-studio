@@ -31,5 +31,6 @@ DevicesView {
     setDisplayDeckEnabledReal: studioContext && typeof studioContext.setDisplayDeckEnabled === "function" ? studioContext.setDisplayDeckEnabled : null
     setDisplayFullscreenReal: studioContext && typeof studioContext.setDisplayFullscreen === "function" ? studioContext.setDisplayFullscreen : null
     setDisplayGridReal: studioContext && typeof studioContext.setDisplayGrid === "function" ? studioContext.setDisplayGrid : null
+    setDisplayZoomReal: studioContext && typeof studioContext.setDisplayZoom === "function" ? studioContext.setDisplayZoom : null
     editDisplayInStudioReal: studioContext && typeof studioContext.editDisplayInStudio === "function" ? studioContext.editDisplayInStudio : null
 }

@@ -53,6 +53,17 @@ DEFAULT_COLS = 64
 DEFAULT_ROWS = 18
 MIN_GRID = 12
 MAX_GRID = 256
+DISPLAY_ZOOM_STEPS = (100, 125, 150, 175, 200)
+DEFAULT_EDGE_ZOOM = 100
+DEFAULT_NON_EDGE_ZOOM = 150
+
+
+def _clamp_display_zoom(raw, default: int) -> int:
+    try:
+        val = int(round(float(raw)))
+    except (TypeError, ValueError):
+        return default
+    return min(DISPLAY_ZOOM_STEPS, key=lambda step: (abs(step - val), step))
 
 
 def _clamp_grid(raw, default: int) -> int:
@@ -110,10 +121,12 @@ def _read_profile_displays(pdir: Path) -> dict:
             continue
         primary = bool(val.get("primary", False))
         raw_fs = val.get("fullscreen")
+        def_zoom = DEFAULT_EDGE_ZOOM if primary else DEFAULT_NON_EDGE_ZOOM
         out[name] = {
             "enabled": bool(val.get("enabled", False)),
             "primary": primary,
             "fullscreen": bool(raw_fs) if isinstance(raw_fs, bool) else primary,
+            "zoomPercent": _clamp_display_zoom(val.get("zoomPercent"), def_zoom),
             "canvasCols": _clamp_grid(val.get("canvasCols"), DEFAULT_COLS),
             "canvasRows": _clamp_grid(val.get("canvasRows"), DEFAULT_ROWS),
         }
@@ -152,6 +165,7 @@ def _summarize_profile_displays(pdir: Path) -> dict:
             "enabled": bool(entry.get("enabled", False)),
             "primary": primary,
             "fullscreen": bool(entry["fullscreen"]) if isinstance(entry.get("fullscreen"), bool) else primary,
+            "zoomPercent": _clamp_display_zoom(entry.get("zoomPercent"), DEFAULT_EDGE_ZOOM if primary else DEFAULT_NON_EDGE_ZOOM),
             "dashboardPath": str(layout_path.resolve()),
             "hasFile": layout_path.is_file(),
             "canvasCols": cols,
@@ -844,6 +858,7 @@ def action_set_display_deck(
         "enabled": bool(enabled),
         "primary": is_primary,
         "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        "zoomPercent": _clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }
@@ -899,6 +914,7 @@ def action_ensure_display_layout(
             "enabled": bool(is_primary),
             "primary": is_primary,
             "fullscreen": bool(is_primary),
+            "zoomPercent": DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM,
             "canvasCols": grid_cols,
             "canvasRows": grid_rows,
         }
@@ -971,6 +987,7 @@ def action_set_display_grid(
         "enabled": bool(existing.get("enabled", is_primary)),
         "primary": is_primary,
         "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        "zoomPercent": _clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }
@@ -1018,6 +1035,7 @@ def action_set_display_fullscreen(
         "enabled": bool(existing.get("enabled", is_primary)),
         "primary": is_primary,
         "fullscreen": bool(fullscreen),
+        "zoomPercent": _clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
     }
@@ -1034,6 +1052,85 @@ def action_set_display_fullscreen(
             if fullscreen
             else f"{out_name} réglé en mode fenêtre."
         ),
+    })
+    return state
+
+
+def action_set_display_zoom(
+    output: str,
+    zoom_percent: int,
+    primary: bool,
+    cols: int,
+    rows: int,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    out_name = str(output or "").strip()
+    if not _valid_output_name(out_name):
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-display-zoom", "message": f"Nom de sortie invalide : {output}"})
+        return state
+
+    active_id = index["activeProfileId"]
+    pdir = studio_root / "profiles" / active_id
+    displays = _read_profile_displays(pdir)
+    existing = displays.get(out_name, {})
+    is_primary = bool(primary or existing.get("primary", False))
+    zoom = _clamp_display_zoom(zoom_percent, DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM)
+    grid_cols = _clamp_grid(cols, existing.get("canvasCols", DEFAULT_COLS))
+    grid_rows = _clamp_grid(rows, existing.get("canvasRows", DEFAULT_ROWS))
+    layout_path = _display_layout_path(pdir, out_name, is_primary)
+
+    dash = dict(DEFAULT_DASHBOARD) if is_primary else _empty_display_dashboard(grid_cols, grid_rows)
+    if layout_path.is_file():
+        try:
+            loaded = json.loads(layout_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                dash = loaded
+        except (OSError, ValueError):
+            pass
+
+    if grid_cols == DEFAULT_COLS and grid_rows == DEFAULT_ROWS:
+        dash.pop("canvasCols", None)
+        dash.pop("canvasRows", None)
+    else:
+        dash["canvasCols"] = grid_cols
+        dash["canvasRows"] = grid_rows
+
+    if isinstance(dash.get("widgets"), list):
+        for w in dash["widgets"]:
+            if not isinstance(w, dict):
+                continue
+            gw = max(1, min(grid_cols, w.get("gw", 1)))
+            gh = max(1, min(grid_rows, w.get("gh", 1)))
+            gx = max(0, min(grid_cols - gw, w.get("gx", 0)))
+            gy = max(0, min(grid_rows - gh, w.get("gy", 0)))
+            w["gx"], w["gy"], w["gw"], w["gh"] = gx, gy, gw, gh
+
+    _write_json_atomic(layout_path, dash)
+    displays[out_name] = {
+        "enabled": bool(existing.get("enabled", is_primary)),
+        "primary": is_primary,
+        "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        "zoomPercent": zoom,
+        "canvasCols": grid_cols,
+        "canvasRows": grid_rows,
+    }
+    _write_profile_displays(pdir, displays)
+
+    state = build_state(studio_root, legacy_acct, index)
+    state.update({
+        "ok": True,
+        "action": "set-display-zoom",
+        "output": out_name,
+        "primary": is_primary,
+        "dashboardPath": str(layout_path.resolve()),
+        "zoomPercent": zoom,
+        "canvasCols": grid_cols,
+        "canvasRows": grid_rows,
+        "layoutChanged": True,
+        "message": f"Zoom de {out_name} réglé à {zoom} % (grille {grid_cols} × {grid_rows}).",
     })
     return state
 
@@ -1110,6 +1207,13 @@ def main(argv: list[str] | None = None) -> int:
     p_df.add_argument("--cols", type=int, default=DEFAULT_COLS)
     p_df.add_argument("--rows", type=int, default=DEFAULT_ROWS)
 
+    p_dz = sub.add_parser("set-display-zoom")
+    p_dz.add_argument("--output", required=True)
+    p_dz.add_argument("--zoom", type=int, required=True)
+    p_dz.add_argument("--primary", default="0")
+    p_dz.add_argument("--cols", type=int, required=True)
+    p_dz.add_argument("--rows", type=int, required=True)
+
     args = parser.parse_args(argv)
     root = studio_root_dir(args.root or None)
     legacy = legacy_accounts_dir(args.legacy_accounts_dir or None)
@@ -1185,6 +1289,16 @@ def main(argv: list[str] | None = None) -> int:
         result = action_set_display_fullscreen(
             args.output,
             _bool_arg(args.fullscreen),
+            _bool_arg(args.primary),
+            args.cols,
+            args.rows,
+            root,
+            legacy,
+        )
+    elif args.command == "set-display-zoom":
+        result = action_set_display_zoom(
+            args.output,
+            args.zoom,
             _bool_arg(args.primary),
             args.cols,
             args.rows,

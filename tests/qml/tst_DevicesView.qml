@@ -296,30 +296,38 @@ Item {
             const toggleCalls = []
             const fullscreenCalls = []
             const gridCalls = []
+            const zoomCalls = []
             const editCalls = []
             page.screens = [first, scene.second, scene.third]
             page.activeProfileName = "Principal"
-            page.activeDisplays = ({"DP-3": {enabled:true, primary:true, fullscreen:true, canvasCols:64, canvasRows:18, pageCount:2, widgetCount:5}})
+            page.activeDisplays = ({"DP-3": {enabled:true, primary:true, fullscreen:true, zoomPercent:100, canvasCols:64, canvasRows:18, pageCount:2, widgetCount:5}})
             page.setDisplayDeckEnabledReal = (name, on, cols, rows) => {
                 toggleCalls.push([name, on, cols, rows])
                 const next = Object.assign({}, page.activeDisplays)
                 const prev = next[name] || ({})
                 const isPrimary = name === "DP-3"
-                next[name] = {enabled: !!on, primary: isPrimary, fullscreen: typeof prev.fullscreen === "boolean" ? prev.fullscreen : isPrimary, canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}
+                next[name] = {enabled: !!on, primary: isPrimary, fullscreen: typeof prev.fullscreen === "boolean" ? prev.fullscreen : isPrimary, zoomPercent: Number.isFinite(prev.zoomPercent) ? prev.zoomPercent : (isPrimary ? 100 : 150), canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}
                 page.activeDisplays = next
                 return true
             }
             page.setDisplayFullscreenReal = (name, fs, cols, rows) => {
                 fullscreenCalls.push([name, fs, cols, rows])
                 const next = Object.assign({}, page.activeDisplays)
-                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:name === "DP-3", canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}), {fullscreen: !!fs})
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:name === "DP-3", zoomPercent:name === "DP-3" ? 100 : 150, canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}), {fullscreen: !!fs})
                 page.activeDisplays = next
                 return true
             }
             page.setDisplayGridReal = (name, cols, rows) => {
                 gridCalls.push([name, cols, rows])
                 const next = Object.assign({}, page.activeDisplays)
-                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:false, pageCount:0, widgetCount:0}), {canvasCols: cols, canvasRows: rows})
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:false, zoomPercent:150, pageCount:0, widgetCount:0}), {canvasCols: cols, canvasRows: rows})
+                page.activeDisplays = next
+                return true
+            }
+            page.setDisplayZoomReal = (name, z, cols, rows) => {
+                zoomCalls.push([name, z, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:false, fullscreen:false, pageCount:0, widgetCount:0}), {zoomPercent: z, canvasCols: cols, canvasRows: rows})
                 page.activeDisplays = next
                 return true
             }
@@ -328,16 +336,18 @@ Item {
             // No per-screen profile picker exists
             verify(!findChild(page, "displayProfileCombo"))
 
-            // Initially only DP-3 is in Deck mode (fullscreen by default, 64x18); newly detected non-Edge DP-1 (1920x1080) defaults to windowed (fullscreen=false) with native 96x54 grid and 0 pages & 0 widgets
+            // Initially only DP-3 is in Deck mode (fullscreen by default, 64x18); newly detected non-Edge DP-1 (1920x1080) defaults to windowed (fullscreen=false), 150% zoom -> 64x36 grid, 0 pages & 0 widgets
             compare(page.activeDeckCount, 1)
             verify(page.choose("DP-1"))
             verify(page.selectedIsNonTouch)
+            compare(page.selectedDisplayZoom, 150)
             compare(page.selectedDisplayCfg.pageCount, 0)
             compare(page.selectedDisplayCfg.widgetCount, 0)
-            compare(page.selectedRecommendedGrid.cols, 96)
-            compare(page.selectedRecommendedGrid.rows, 54)
+            compare(page.selectedRecommendedGrid.cols, 64)
+            compare(page.selectedRecommendedGrid.rows, 36)
             verify(!page.selectedDisplayDeckEnabled)
             verify(!page.selectedDisplayFullscreen)
+            verify(findChild(page, "deckZoomControl").visible)
             verify(findChild(page, "selectedDisplayContentSummary").text.includes("Aucune page"))
 
             // Turn ON independent Mode Deck switch on DP-1 inside the active profile -> parallel with DP-3, windowed by default!
@@ -349,11 +359,28 @@ Item {
             compare(toggleCalls.length, 1)
             compare(toggleCalls[0][0], "DP-1")
             compare(toggleCalls[0][1], true)
-            compare(toggleCalls[0][2], 96)
-            compare(toggleCalls[0][3], 54)
+            compare(toggleCalls[0][2], 64)
+            compare(toggleCalls[0][3], 36)
             compare(page.activeDeckCount, 2)
             verify(page.selectedDisplayDeckEnabled)
             verify(!page.selectedDisplayFullscreen)
+
+            // Quick 25%-step zoom presets (100% -> 96x54 on 1920x1080, 125% -> 77x43, back to 150% -> 64x36)
+            const zoom100Btn = findChild(page, "deckZoomBtn_100")
+            verify(!!zoom100Btn && zoom100Btn.height >= 44)
+            verify(page.applyDisplayZoom(100))
+            compare(zoomCalls.length, 1)
+            compare(zoomCalls[0][0], "DP-1")
+            compare(zoomCalls[0][1], 100)
+            compare(zoomCalls[0][2], 96)
+            compare(zoomCalls[0][3], 54)
+            compare(page.selectedDisplayZoom, 100)
+            compare(page.selectedRecommendedGrid.cols, 96)
+            compare(page.selectedRecommendedGrid.rows, 54)
+            verify(page.applyDisplayZoom(150))
+            compare(page.selectedDisplayZoom, 150)
+            compare(page.selectedRecommendedGrid.cols, 64)
+            compare(page.selectedRecommendedGrid.rows, 36)
 
             // Toggle Mode plein écran ON -> fullscreen, then back OFF -> windowed
             verify(page.toggleDisplayFullscreen("DP-1", true))
@@ -370,14 +397,14 @@ Item {
             verify(!fsSwitch.checked)
             verify(page.deckApplyFeedback.includes("fenêtre"))
 
-            // Empty display (0 widgets) with grid mismatch -> silently auto-fits to native 96x54 without showing manual button
+            // Empty display (0 widgets) with grid mismatch -> silently auto-fits to 64x36 (150% zoom) without showing manual button
             const emptyMismatch = Object.assign({}, page.activeDisplays)
             emptyMismatch["DP-1"] = Object.assign({}, emptyMismatch["DP-1"], {canvasCols: 64, canvasRows: 18, widgetCount: 0})
             page.activeDisplays = emptyMismatch
             tryVerify(() => gridCalls.length === 1 && !page.selectedGridDiffers)
             compare(gridCalls[0][0], "DP-1")
-            compare(gridCalls[0][1], 96)
-            compare(gridCalls[0][2], 54)
+            compare(gridCalls[0][1], 64)
+            compare(gridCalls[0][2], 36)
             verify(!findChild(page, "fitGridToScreenButton").visible)
 
             // Display WITH existing widgets (> 0) and grid mismatch -> NEVER auto-fits; shows manual confirmation button
@@ -395,8 +422,8 @@ Item {
             verify(page.fitDisplayGridToSelected())
             compare(gridCalls.length, 2)
             compare(gridCalls[1][0], "DP-1")
-            compare(gridCalls[1][1], 96)
-            compare(gridCalls[1][2], 54)
+            compare(gridCalls[1][1], 64)
+            compare(gridCalls[1][2], 36)
             verify(!page.selectedGridDiffers)
             verify(!findChild(page, "fitGridToScreenButton").visible)
 
@@ -412,6 +439,7 @@ Item {
             page.setDisplayDeckEnabledReal = null
             page.setDisplayFullscreenReal = null
             page.setDisplayGridReal = null
+            page.setDisplayZoomReal = null
             page.editDisplayInStudioReal = null
             page.activeDisplays = ({})
             page.activeProfileName = ""

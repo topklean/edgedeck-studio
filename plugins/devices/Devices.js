@@ -272,7 +272,32 @@ function deckTargetChoices(rows, activeOutput, configuredOutput, studioOutput) {
     })
 }
 
-function gridForResolution(width, height, isEdge) {
+var DISPLAY_ZOOM_STEPS = [100, 125, 150, 175, 200]
+
+function normalizeDisplayZoom(zoomPercent, isEdge) {
+    const fallback = isEdge ? 100 : 150
+    if (!Number.isFinite(zoomPercent)) return fallback
+    let best = DISPLAY_ZOOM_STEPS[0]
+    let bestDist = Math.abs(zoomPercent - best)
+    for (let i = 1; i < DISPLAY_ZOOM_STEPS.length; ++i) {
+        const d = Math.abs(zoomPercent - DISPLAY_ZOOM_STEPS[i])
+        if (d < bestDist) { best = DISPLAY_ZOOM_STEPS[i]; bestDist = d }
+    }
+    return best
+}
+
+function displayZoomPercent(name, activeDisplays, isEdge) {
+    const fallback = isEdge ? 100 : 150
+    if (!name || typeof name !== "string") return fallback
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object" && Number.isFinite(entry.zoomPercent))
+            return normalizeDisplayZoom(entry.zoomPercent, isEdge)
+    }
+    return fallback
+}
+
+function gridForResolution(width, height, isEdge, zoomPercent) {
     if (!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
         return {cols: 64, rows: 18}
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
@@ -281,13 +306,14 @@ function gridForResolution(width, height, isEdge) {
             return {cols: 64, rows: clamp(64 * height / width, 12, 64)}
         return {cols: clamp(64 * width / height, 12, 64), rows: 64}
     }
-    return {cols: clamp(width / 20, 12, 256), rows: clamp(height / 20, 12, 256)}
+    const scale = normalizeDisplayZoom(zoomPercent, false) / 100
+    return {cols: clamp((width / scale) / 20, 12, 256), rows: clamp((height / scale) / 20, 12, 256)}
 }
 
-function gridForRow(row) {
+function gridForRow(row, zoomPercent) {
     const caps = row && row.deck && row.deck.target ? row.deck.target.capabilities : null
     const isEdge = !!(row && row.details && row.details.isEdge === true)
-    return gridForResolution(caps ? caps.width : null, caps ? caps.height : null, isEdge)
+    return gridForResolution(caps ? caps.width : null, caps ? caps.height : null, isEdge, zoomPercent)
 }
 
 function isDisplayDeckEnabled(name, activeDisplays, fallbackActiveOutput) {
@@ -310,6 +336,7 @@ function isDisplayFullscreen(name, activeDisplays, defaultFullscreen) {
 function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
     const defGrid = fallbackGrid || {cols: 64, rows: 18}
     const defFs = defaultFullscreen === undefined ? true : !!defaultFullscreen
+    const defZoom = defFs ? 100 : 150
     if (activeDisplays && typeof activeDisplays === "object" && name && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
         const entry = activeDisplays[name]
         if (entry && typeof entry === "object") {
@@ -318,6 +345,7 @@ function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
                 enabled: entry.enabled === true,
                 primary: entry.primary === true,
                 fullscreen: typeof entry.fullscreen === "boolean" ? entry.fullscreen : defFs,
+                zoomPercent: Number.isFinite(entry.zoomPercent) ? normalizeDisplayZoom(entry.zoomPercent, defFs) : defZoom,
                 hasFile: entry.hasFile === true,
                 canvasCols: Number.isInteger(entry.canvasCols) ? entry.canvasCols : defGrid.cols,
                 canvasRows: Number.isInteger(entry.canvasRows) ? entry.canvasRows : defGrid.rows,
@@ -331,6 +359,7 @@ function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
         enabled: false,
         primary: false,
         fullscreen: defFs,
+        zoomPercent: defZoom,
         hasFile: false,
         canvasCols: defGrid.cols,
         canvasRows: defGrid.rows,

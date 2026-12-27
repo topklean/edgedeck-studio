@@ -444,8 +444,8 @@ assert.match(read('studio/StudioTabHost.qml'), /zoom:\s*host\.zoom/);
 assert.match(read('studio/StudioWindow.qml'), /zoom:\s*win\.uiScale/);
 console.log('PASS Devices Option 3: actions rapides, navigation sections, icônes SVG et StudioComboBox zoomé.');
 
-// Non-touch Deck mode, left-column devices list, per-profile multi-display config & adaptive grid (no per-screen profile picker).
-const {isNonTouchRow, nonTouchRows, deckTargetChoices, gridForResolution, isDisplayDeckEnabled, isDisplayFullscreen, displayConfig, screenInformationRows} = context;
+// Non-touch Deck mode, left-column devices list, per-profile multi-display config & adaptive grid with per-display zoom (150% default non-Edge, 25% steps).
+const {isNonTouchRow, nonTouchRows, deckTargetChoices, normalizeDisplayZoom, displayZoomPercent, gridForResolution, isDisplayDeckEnabled, isDisplayFullscreen, displayConfig, screenInformationRows} = context;
 const mixedDesc = describe([edge, b, c], resolveDeck);
 assert.equal(isNonTouchRow(mixedDesc.rows[0]), false);
 assert.equal(isNonTouchRow(mixedDesc.rows[1]), true);
@@ -458,13 +458,23 @@ assert.equal(targetOpts[0].isActive, true);
 assert.equal(targetOpts[2].value, 'HDMI-A-1');
 assert.equal(targetOpts[2].isNonTouch, true);
 assert.match(targetOpts[2].label, /non tactile/);
+assert.equal(normalizeDisplayZoom(undefined, false), 150);
+assert.equal(normalizeDisplayZoom(undefined, true), 100);
+assert.equal(normalizeDisplayZoom(140, false), 150);
+assert.equal(normalizeDisplayZoom(250, false), 200);
+assert.equal(displayZoomPercent('HDMI-A-1', {}, false), 150);
+assert.equal(displayZoomPercent('DP-3', {}, true), 100);
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true))), {cols: 64, rows: 18});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(720, 2560, true))), {cols: 18, rows: 64});
-assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false))), {cols: 96, rows: 54});
-assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false))), {cols: 128, rows: 72});
-assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1080, false))), {cols: 128, rows: 54});
-assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(3440, 1440, false))), {cols: 172, rows: 72});
-assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1080, 1920, false))), {cols: 54, rows: 96});
+// Default 150% zoom on non-Edge displays
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false))), {cols: 64, rows: 36});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false))), {cols: 85, rows: 48});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(3440, 1440, false))), {cols: 115, rows: 48});
+// Explicit zoom steps (100%, 125%, 200%)
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false, 100))), {cols: 96, rows: 54});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 100))), {cols: 128, rows: 72});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 125))), {cols: 102, rows: 58});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 200))), {cols: 64, rows: 36});
 assert.equal(isDisplayDeckEnabled('DP-3', {}, 'DP-3'), true);
 assert.equal(isDisplayDeckEnabled('HDMI-A-1', {'DP-3':{enabled:true,primary:true},'HDMI-A-1':{enabled:true,primary:false}}, 'DP-3'), true);
 assert.equal(isDisplayDeckEnabled('DP-3', {'DP-3':{enabled:false,primary:true}}, 'DP-3'), false);
@@ -490,6 +500,8 @@ for (const token of [
     'objectName: "devicesLeftListScroll"',
     'objectName: "deckModeSwitch"',
     'objectName: "deckFullscreenSwitch"',
+    'objectName: "deckZoomControl"',
+    'objectName: "deckZoomBtn_"',
     'objectName: "fitGridToScreenButton"'
 ]) {
     assert.ok(view.includes(token), 'DevicesView contextual/multi-Deck token: ' + token);
@@ -504,6 +516,7 @@ const pageListSrc = read('studio/StudioPageList.qml');
 assert.match(shellSrc, /function setDeckOutput\(name\)/);
 assert.match(shellSrc, /function setDisplayDeckEnabled\(/);
 assert.match(shellSrc, /function setDisplayFullscreen\(/);
+assert.match(shellSrc, /function setDisplayZoom\(/);
 assert.match(shellSrc, /function activeDeckDisplayList\(/);
 assert.match(shellSrc, /function editDisplayInStudio\(/);
 assert.match(shellSrc, /function studioStore\(\)/);

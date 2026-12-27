@@ -105,7 +105,16 @@ ShellRoot {
     DeckSecondaryStore {
         id: secondaryStores
     }
-    function recommendedGridForScreen(screenObj, isPrimary) {
+    function displayZoomPercent(name) {
+        const primary = isPrimaryDisplay(name)
+        const defZoom = primary ? 100 : 150
+        if (!name || typeof name !== "string") return defZoom
+        const displays = profileManager && profileManager.activeDisplays ? profileManager.activeDisplays : null
+        if (displays && Object.prototype.hasOwnProperty.call(displays, name) && displays[name] && Number.isFinite(displays[name].zoomPercent))
+            return Math.max(100, Math.min(200, Math.round(displays[name].zoomPercent / 25) * 25))
+        return defZoom
+    }
+    function recommendedGridForScreen(screenObj, isPrimary, zoomPercent) {
         const w = screenObj && screenObj.width > 0 ? screenObj.width : 0
         const h = screenObj && screenObj.height > 0 ? screenObj.height : 0
         if (!(w > 0 && h > 0)) return {cols: 64, rows: 18}
@@ -114,7 +123,9 @@ ShellRoot {
             if (w >= h) return {cols: 64, rows: clamp(64 * h / w, 12, 64)}
             return {cols: clamp(64 * w / h, 12, 64), rows: 64}
         }
-        return {cols: clamp(w / 20, 12, 256), rows: clamp(h / 20, 12, 256)}
+        const z = Number.isFinite(zoomPercent) ? Math.max(100, Math.min(200, Math.round(zoomPercent / 25) * 25)) : 150
+        const scale = z / 100
+        return {cols: clamp((w / scale) / 20, 12, 256), rows: clamp((h / scale) / 20, 12, 256)}
     }
     function autoFitEmptyDisplayGrids() {
         if (!profileManager || !profileManager.activeProfileId || profileManager.busy) return
@@ -133,7 +144,7 @@ ShellRoot {
             const primary = isPrimaryDisplay(s.name)
             const liveStore = primary ? dashboard : secondaryStores.storeFor(s.name)
             if (liveStore && liveStore.ready && liveStore.widgets && liveStore.widgets.count > 0) continue
-            const rec = recommendedGridForScreen(s, primary)
+            const rec = recommendedGridForScreen(s, primary, displayZoomPercent(s.name))
             if (cfg.canvasCols === rec.cols && cfg.canvasRows === rec.rows) continue
             const key = profileManager.activeProfileId + "|" + s.name + "|" + rec.cols + "x" + rec.rows
             if (deckState.autoGridApplied[s.name] === key) continue
@@ -209,7 +220,7 @@ ShellRoot {
             seen[name] = true
             const cfg = displays && Object.prototype.hasOwnProperty.call(displays, name) ? displays[name] : null
             const primary = root.isPrimaryDisplay(name)
-            const rec = root.recommendedGridForScreen(screenObj, primary)
+            const rec = root.recommendedGridForScreen(screenObj, primary, root.displayZoomPercent(name))
             out.push({
                 name: name,
                 model: screenObj && screenObj.model ? String(screenObj.model) : "",
@@ -257,6 +268,18 @@ ShellRoot {
             targetStore.flushToDisk()
         }
         return profileManager.setDisplayGrid(clean, primary, cols, rows)
+    }
+    function setDisplayZoom(name, zoomPercent, cols, rows) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean || !profileManager) return false
+        const primary = isPrimaryDisplay(clean)
+        const targetStore = primary ? dashboard : secondaryStores.storeFor(clean)
+        if (targetStore && targetStore.ready) {
+            if (typeof targetStore.setCanvasGrid === "function")
+                targetStore.setCanvasGrid(cols, rows)
+            targetStore.flushToDisk()
+        }
+        return profileManager.setDisplayZoom(clean, zoomPercent, primary, cols, rows)
     }
     function editDisplayInStudio(name, cols, rows) {
         const clean = typeof name === "string" ? name.trim() : ""
@@ -581,8 +604,9 @@ ShellRoot {
             readonly property string deckOutputName: modelData ? modelData.name : ""
             readonly property bool isPrimary: root.isPrimaryDisplay(deckOutputName)
             readonly property var deckStore: isPrimary ? dashboard : secondaryStores.storeFor(deckOutputName)
-            readonly property real idealW: (deckStore ? deckStore.canvasCols : 64) * 20
-            readonly property real idealH: (deckStore ? deckStore.canvasRows : 18) * 20
+            readonly property real displayZoomFactor: root.displayZoomPercent(deckOutputName) / 100
+            readonly property real idealW: (deckStore ? deckStore.canvasCols : 64) * 20 * displayZoomFactor
+            readonly property real idealH: (deckStore ? deckStore.canvasRows : 18) * 20 * displayZoomFactor
             readonly property real maxInitW: modelData && modelData.width > 0 ? Math.max(480, Math.round(modelData.width * 0.82)) : 1280
             readonly property real maxInitH: modelData && modelData.height > 0 ? Math.max(240, Math.round(modelData.height * 0.82)) : 720
             readonly property real initScale: Math.min(1, maxInitW / Math.max(1, idealW), maxInitH / Math.max(1, idealH))

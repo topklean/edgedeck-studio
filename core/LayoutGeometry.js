@@ -9,7 +9,18 @@ function normalizeBounds(bounds) {
  const r = Number.isInteger(bounds.rows) ? clamp(bounds.rows, MIN_GRID, MAX_GRID) : ROWS;
  return {cols:c, rows:r};
 }
-function gridForResolution(width, height, isEdge) {
+function normalizeDisplayZoom(zoomPercent, isEdge) {
+ const defZoom = isEdge ? 100 : 150;
+ if(!Number.isFinite(zoomPercent)) return defZoom;
+ const steps = [100, 125, 150, 175, 200];
+ let best = steps[0], bestDist = Math.abs(zoomPercent - best);
+ for(let i = 1; i < steps.length; ++i) {
+  const d = Math.abs(zoomPercent - steps[i]);
+  if(d < bestDist) { best = steps[i]; bestDist = d; }
+ }
+ return best;
+}
+function gridForResolution(width, height, isEdge, zoomPercent) {
  if(!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
   return {cols:COLS, rows:ROWS};
  if(isEdge) {
@@ -17,7 +28,8 @@ function gridForResolution(width, height, isEdge) {
    return {cols:COLS, rows:clamp(Math.round(COLS * height / width), MIN_GRID, COLS)};
   return {cols:clamp(Math.round(COLS * width / height), MIN_GRID, COLS), rows:COLS};
  }
- return {cols:clamp(Math.round(width / 20), MIN_GRID, MAX_GRID), rows:clamp(Math.round(height / 20), MIN_GRID, MAX_GRID)};
+ const scale = normalizeDisplayZoom(zoomPercent, false) / 100;
+ return {cols:clamp(Math.round((width / scale) / 20), MIN_GRID, MAX_GRID), rows:clamp(Math.round((height / scale) / 20), MIN_GRID, MAX_GRID)};
 }
 function roundGrid(v,step) {
  let s = Number.isFinite(step) && step > 0 ? step : 0.05;

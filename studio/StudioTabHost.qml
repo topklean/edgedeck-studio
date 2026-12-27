@@ -18,6 +18,7 @@ FocusScope {
     property var setDisplayDeckEnabled: null
     property var setDisplayFullscreen: null
     property var setDisplayGrid: null
+    property var setDisplayZoom: null
     property var editDisplayInStudio: null
     property url projectRoot: Qt.resolvedUrl("../")
     readonly property Item view: loader.item
@@ -47,6 +48,7 @@ FocusScope {
                             setDisplayDeckEnabled: host.setDisplayDeckEnabled,
                             setDisplayFullscreen: host.setDisplayFullscreen,
                             setDisplayGrid: host.setDisplayGrid,
+                            setDisplayZoom: host.setDisplayZoom,
                             editDisplayInStudio: host.editDisplayInStudio}
                 })
             })

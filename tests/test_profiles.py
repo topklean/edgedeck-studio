@@ -396,20 +396,29 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertLessEqual(reloaded["widgets"][0]["gx"] + reloaded["widgets"][0]["gw"], 64)
             self.assertLessEqual(reloaded["widgets"][0]["gy"] + reloaded["widgets"][0]["gh"], 18)
 
-            # Primary (Edge) defaults to fullscreen=True; non-Edge secondary defaults to windowed (fullscreen=False)
+            # Primary (Edge) defaults to fullscreen=True, zoom=100%; non-Edge secondary defaults to windowed (fullscreen=False) and zoom=150%
             self.assertTrue(r1["activeDisplays"]["DP-3"]["fullscreen"])
+            self.assertEqual(r1["activeDisplays"]["DP-3"]["zoomPercent"], 100)
             self.assertFalse(r_grid["activeDisplays"]["HDMI-A-1"]["fullscreen"])
-            # Explicit toggle to fullscreen ON on HDMI-A-1 works and updates displays.json
-            r_fs = profiles.action_set_display_fullscreen("HDMI-A-1", True, False, 64, 18, root, legacy)
+            self.assertEqual(r_grid["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 150)
+            # Explicit zoom change (125%) updates both zoomPercent and grid atomically
+            r_zoom = profiles.action_set_display_zoom("HDMI-A-1", 125, False, 102, 58, root, legacy)
+            self.assertTrue(r_zoom["ok"])
+            self.assertEqual(r_zoom["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
+            self.assertEqual((r_zoom["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_zoom["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (102, 58))
+            # Explicit toggle to fullscreen ON on HDMI-A-1 preserves zoomPercent=125
+            r_fs = profiles.action_set_display_fullscreen("HDMI-A-1", True, False, 102, 58, root, legacy)
             self.assertTrue(r_fs["ok"])
             self.assertTrue(r_fs["activeDisplays"]["HDMI-A-1"]["fullscreen"])
-            # Switching back to windowed mode works and is preserved when cloning the profile
-            r_win = profiles.action_set_display_fullscreen("HDMI-A-1", False, False, 64, 18, root, legacy)
+            self.assertEqual(r_fs["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
+            # Switching back to windowed mode works and zoomPercent + fullscreen are preserved when cloning
+            r_win = profiles.action_set_display_fullscreen("HDMI-A-1", False, False, 102, 58, root, legacy)
             self.assertTrue(r_win["ok"])
             self.assertFalse(r_win["activeDisplays"]["HDMI-A-1"]["fullscreen"])
             r_clone2 = profiles.action_clone(clone_id, "Copie Fenetre", "", True, False, False, False, True, root, legacy)
             self.assertTrue(r_clone2["ok"])
             self.assertFalse(r_clone2["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            self.assertEqual(r_clone2["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
 
 
 if __name__ == "__main__":

@@ -23,6 +23,7 @@ Item {
     property var setDisplayDeckEnabledReal: null
     property var setDisplayFullscreenReal: null
     property var setDisplayGridReal: null
+    property var setDisplayZoomReal: null
     property var editDisplayInStudioReal: null
     property string deckApplyFeedback: ""
     readonly property var colors: studioContext.colors
@@ -125,7 +126,8 @@ Item {
         || (!!selectedScreenRow.details && selectedScreenRow.details.isEdge === true)
     readonly property bool selectedIsNonTouch: !!selectedScreenRow && Devices.isNonTouchRow(selectedScreenRow)
     readonly property bool activeDeckIsNonTouch: !!activeDeckRow && Devices.isNonTouchRow(activeDeckRow)
-    readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow)
+    readonly property int selectedDisplayZoom: Devices.displayZoomPercent(requestedOutput, activeDisplays, selectedIsEdge)
+    readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow, selectedDisplayZoom)
     readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, activeDisplays, activeDeckOutput)
     readonly property bool selectedDisplayFullscreen: Devices.isDisplayFullscreen(requestedOutput, activeDisplays, selectedIsEdge)
     readonly property var selectedDisplayCfg: Devices.displayConfig(requestedOutput, activeDisplays, selectedRecommendedGrid, selectedIsEdge)
@@ -162,7 +164,9 @@ Item {
             deckApplyFeedback = "Impossible d’activer " + targetName + " : sortie absente ou ambiguë."
             return false
         }
-        const grid = Devices.gridForRow(row)
+        const rowIsEdge = !!(row && row.details && row.details.isEdge === true)
+        const zoom = Devices.displayZoomPercent(targetName, activeDisplays, rowIsEdge)
+        const grid = Devices.gridForRow(row, zoom)
         if (setDisplayDeckEnabledReal) {
             const ok = !!setDisplayDeckEnabledReal(targetName, !!nextEnabled, grid.cols, grid.rows)
             if (ok) {
@@ -182,13 +186,23 @@ Item {
         const targetName = typeof name === "string" ? name.trim() : ""
         if (!targetName) return false
         const row = inventory.rows.find(r => r.name === targetName) || null
-        const grid = Devices.gridForRow(row)
+        const rowIsEdge = !!(row && row.details && row.details.isEdge === true)
+        const zoom = Devices.displayZoomPercent(targetName, activeDisplays, rowIsEdge)
+        const grid = Devices.gridForRow(row, zoom)
         const ok = !!setDisplayFullscreenReal(targetName, !!nextFullscreen, grid.cols, grid.rows)
         if (ok) {
             deckApplyFeedback = nextFullscreen
                 ? targetName + " basculé en mode plein écran."
                 : targetName + " basculé en mode fenêtre redimensionnable."
         }
+        return ok
+    }
+    function applyDisplayZoom(zoomPercent) {
+        if (!enabled || !setDisplayZoomReal || !requestedOutput || !selectedScreenRow) return false
+        const z = Devices.normalizeDisplayZoom(zoomPercent, selectedIsEdge)
+        const grid = Devices.gridForRow(selectedScreenRow, z)
+        const ok = !!setDisplayZoomReal(requestedOutput, z, grid.cols, grid.rows)
+        if (ok) deckApplyFeedback = "Zoom de " + requestedOutput + " réglé à " + z + " % (grille " + grid.cols + " × " + grid.rows + ")."
         return ok
     }
     function fitDisplayGridToSelected() {
@@ -582,7 +596,8 @@ Item {
                                 readonly property bool isSelected: page.requestedOutput === modelData.name
                                 readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
                                 readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.activeDisplays, page.activeDeckOutput)
-                                readonly property var recGrid: Devices.gridForRow(modelData)
+                                readonly property int cardZoom: Devices.displayZoomPercent(modelData.name, page.activeDisplays, isEdgeScreen)
+                                readonly property var recGrid: Devices.gridForRow(modelData, cardZoom)
                                 readonly property var dispCfg: Devices.displayConfig(modelData.name, page.activeDisplays, recGrid, isEdgeScreen)
                                 Layout.fillWidth: true
                                 // Preserve the 44 px action plus the two 10 px row margins.
@@ -963,6 +978,59 @@ Item {
                                     wrapMode: Text.Wrap
                                     textFormat: Text.PlainText
                                 }
+                            }
+                        }
+
+                        // Display zoom presets (25 % steps, default 150 % on non-Edge displays)
+                        ColumnLayout {
+                            objectName: "deckZoomControl"
+                            visible: page.selectedIsNonTouch && !!page.selectedScreenRow
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: "Zoom d’affichage du Deck"
+                                    color: page.colors.text
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+                                StatusBadge {
+                                    objectName: "deckZoomBadge"
+                                    label: page.selectedDisplayZoom + " % · " + page.selectedRecommendedGrid.cols + "×" + page.selectedRecommendedGrid.rows
+                                    tone: "accent"
+                                }
+                            }
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                Repeater {
+                                    model: Devices.DISPLAY_ZOOM_STEPS
+                                    delegate: Studio.StudioButton {
+                                        required property int modelData
+                                        objectName: "deckZoomBtn_" + modelData
+                                        Layout.fillWidth: true
+                                        Layout.minimumHeight: 44
+                                        font.pixelSize: 13
+                                        text: modelData + " %"
+                                        highlighted: page.selectedDisplayZoom === modelData
+                                        enabled: page.enabled && !!page.setDisplayZoomReal && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
+                                        onClicked: page.applyDisplayZoom(modelData)
+                                    }
+                                }
+                            }
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "Agrandit harmonieusement tous les widgets et textes sur cet écran (150 % recommandé ; 100 % = densité maximale 1:1)."
+                                color: page.colors.muted
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
+                                textFormat: Text.PlainText
                             }
                         }
 
