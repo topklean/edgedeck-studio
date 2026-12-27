@@ -63,10 +63,15 @@ Item {
         readonly property bool wrapPages: canvasRoot.deckStore.globalSettings.wrapPages
         readonly property bool chromeAutoHideEnabled: canvasRoot.deckStore.globalSettings.chromeAutoHide === true
         readonly property int chromeAutoHideMs: Math.max(1000, Math.min(15000, (canvasRoot.deckStore.globalSettings.chromeAutoHideSeconds || 2) * 1000))
+        readonly property bool showOverviewButtonEnabled: canvasRoot.deckStore.globalSettings.showOverviewButton === true
+        readonly property bool showPageIndicatorEnabled: canvasRoot.deckStore.globalSettings.showPageIndicator === true
         property bool chromeAwake: true
         readonly property bool chromeIndicatorsVisible: !chromeAutoHideEnabled || chromeAwake || dragging || inOverview || (drawer && drawer.shown)
+        property real _lastHoverX: -1
+        property real _lastHoverY: -1
         function wakeChrome() {
             chromeAwake = true
+            chromeHideTimer.interval = chromeAutoHideMs
             if (chromeAutoHideEnabled) chromeHideTimer.restart()
             else chromeHideTimer.stop()
         }
@@ -81,18 +86,27 @@ Item {
         }
         onChromeAutoHideEnabledChanged: wakeChrome()
         onChromeAutoHideMsChanged: if (chromeAutoHideEnabled) wakeChrome()
+        onShowOverviewButtonEnabledChanged: if (showOverviewButtonEnabled) wakeChrome()
+        onShowPageIndicatorEnabledChanged: if (showPageIndicatorEnabled) wakeChrome()
         onDraggingChanged: wakeChrome()
         onInOverviewChanged: wakeChrome()
         onCommittedIndexChanged: wakeChrome()
-        // Passive interaction observers: wake indicators without ever stealing taps or gestures.
+        onCommittedPageChanged: wakeChrome()
+        onKnownCountChanged: wakeChrome()
+        // Passive hover observer: ignore stationary synthetic hover updates triggered by child repaints/relayouts.
         HoverHandler {
             acceptedDevices: PointerDevice.AllDevices
-            onPointChanged: canvas.wakeChrome()
-        }
-        PointHandler {
-            grabPermissions: PointerHandler.ApprovesTakeOverByAnything
-            onActiveChanged: if (active) canvas.wakeChrome()
-            onPointChanged: if (active) canvas.wakeChrome()
+            onHoveredChanged: if (!hovered) { canvas._lastHoverX = -1; canvas._lastHoverY = -1 }
+            onPointChanged: {
+                if (!hovered) return
+                const px = point.scenePosition.x
+                const py = point.scenePosition.y
+                if (canvas._lastHoverX < 0 || Math.abs(px - canvas._lastHoverX) >= 2 || Math.abs(py - canvas._lastHoverY) >= 2) {
+                    canvas._lastHoverX = px
+                    canvas._lastHoverY = py
+                    canvas.wakeChrome()
+                }
+            }
         }
         readonly property real topGestureStripHeight: DrawerLogic.edgeHeight(canvasRoot.deckStore.globalSettings.gestureStripHeight,drawer.available)
         property int dockRevision: 0
@@ -576,6 +590,7 @@ Item {
         Button {
             objectName: "overviewEntryButton"
             z:110; visible:!canvas.inOverview && canvasRoot.deckStore.globalSettings.showOverviewButton
+            enabled: canvas.chromeIndicatorsVisible || opacity > 0.05
             x: DrawerLogic.overviewButtonX(canvas.width, canvas.topDockRects)
             anchors.top:parent.top; anchors.topMargin:3
             width:28; height:24; text:"▦"; font.pixelSize:15
@@ -602,6 +617,19 @@ Item {
                         color:index===canvas.committedIndex?canvasRoot.deckStore.theme.accent:canvasRoot.deckStore.theme.muted
                     }
                 }
+            }
+        }
+        // Passive top-level pointer observer: wakes chrome on any click/tap over widgets without stealing input.
+        Item {
+            objectName: "chromePointerObserver"
+            anchors.fill: parent
+            z: 190
+            visible: !canvas.inOverview
+            PointHandler {
+                acceptedButtons: Qt.AllButtons
+                grabPermissions: PointerHandler.ApprovesTakeOverByAnything
+                onActiveChanged: if (active) canvas.wakeChrome()
+                onPointChanged: if (active) canvas.wakeChrome()
             }
         }
         Item {

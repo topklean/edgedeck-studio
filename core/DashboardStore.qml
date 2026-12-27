@@ -311,10 +311,12 @@ Item {
         if (preservedJson !== state.preserved) preservedJson = state.preserved
         _reconcilePages(d.pages)
         _reconcileWidgets(d.widgets)
-        if (JSON.stringify(globalSettings) !== JSON.stringify(d.globalSettings))
-            globalSettings = d.globalSettings
-        if (themeIndex !== d.themeIndex)
-            themeIndex = d.themeIndex
+        if (!allowEmptyPages) {
+            if (JSON.stringify(globalSettings) !== JSON.stringify(d.globalSettings))
+                globalSettings = d.globalSettings
+            if (themeIndex !== d.themeIndex)
+                themeIndex = d.themeIndex
+        }
         const nextCols = Number.isInteger(d.canvasCols) ? d.canvasCols : L.COLS
         const nextRows = Number.isInteger(d.canvasRows) ? d.canvasRows : L.ROWS
         if (canvasCols !== nextCols) canvasCols = nextCols

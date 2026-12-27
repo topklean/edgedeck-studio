@@ -517,6 +517,14 @@ assert.match(read('studio/StudioWindow.qml'), /GlobalSettings\s*\{[\s\S]*?store:
 assert.match(read('studio/StudioWindow.qml'), /DrawerSettings\s*\{[\s\S]*?store:\s*win\.globalStore/);
 assert.match(deckCanvasSrc, /readonly property bool chromeIndicatorsVisible:/);
 assert.match(deckCanvasSrc, /function wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /chromeHideTimer\.interval = chromeAutoHideMs/);
+assert.match(deckCanvasSrc, /onCommittedPageChanged:\s*wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /onKnownCountChanged:\s*wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /onShowOverviewButtonEnabledChanged:\s*if \(showOverviewButtonEnabled\) wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /onShowPageIndicatorEnabledChanged:\s*if \(showPageIndicatorEnabled\) wakeChrome\(\)/);
+assert.match(deckCanvasSrc, /point\.scenePosition\.x/);
+assert.match(deckCanvasSrc, /objectName:\s*"chromePointerObserver"[\s\S]*?z:\s*190[\s\S]*?PointHandler\s*\{/);
+assert.match(deckCanvasSrc, /objectName:\s*"overviewEntryButton"[\s\S]*?enabled:\s*canvas\.chromeIndicatorsVisible \|\| opacity > 0\.05/);
 assert.match(read('widgets/MusicPlayerWidget.qml'), /navigation\.chromeIndicatorsVisible !== false/);
 assert.match(read('pages/FavoritesPage.qml'), /page\.navigation\.chromeIndicatorsVisible !== false/);
 // Composite widgets (Twitch/Favorites, Video, System) must fill their widget bounds instead of forcing 1280x360 Edge aspect ratio.

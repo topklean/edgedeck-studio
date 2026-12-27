@@ -21,8 +21,12 @@ Item {
         if (!s || !globalSource) return
         if (typeof globalSource.themeIndex === "number" && s.themeIndex !== globalSource.themeIndex)
             s.themeIndex = globalSource.themeIndex
-        if (globalSource.globalSettings && typeof globalSource.globalSettings === "object")
-            s.globalSettings = Object.assign({}, globalSource.globalSettings)
+        if (globalSource.globalSettings && typeof globalSource.globalSettings === "object") {
+            const nextJson = JSON.stringify(globalSource.globalSettings)
+            const curJson = s.globalSettings && typeof s.globalSettings === "object" ? JSON.stringify(s.globalSettings) : ""
+            if (curJson !== nextJson)
+                s.globalSettings = Object.assign({}, globalSource.globalSettings)
+        }
     }
 
     function syncGlobals() {
@@ -60,9 +64,9 @@ Item {
             existing.allowEmptyPages = allowEmpty !== false
             if (existing.configPath !== path) {
                 existing.reloadFromPath(path)
-                _applyGlobalsToStore(existing)
                 revision++
             }
+            _applyGlobalsToStore(existing)
             return existing
         }
         const created = storeComp.createObject(pool, {
