@@ -580,20 +580,10 @@ Item {
                                 border.width: screenCard.isSelected ? 2 : 1
                                 border.color: screenCard.isSelected ? page.colors.accent : screenCard.isDeckOn ? page.colors.focus : page.colors.border
 
-                                Rectangle {
-                                    visible: screenCard.isSelected
-                                    anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 4 }
-                                    width: 3
-                                    height: Math.max(16, parent.height - 16)
-                                    radius: 1.5
-                                    color: page.colors.accent
-                                }
-
                                 ColumnLayout {
                                     id: entry
                                     anchors.fill: parent
                                     anchors.margins: 10
-                                    anchors.leftMargin: screenCard.isSelected ? 13 : 10
                                     spacing: 5
 
                                     RowLayout {
@@ -1027,34 +1017,6 @@ Item {
                                     enabled: page.enabled && page.selectedGridDiffers
                                     onClicked: page.fitDisplayGridToSelected()
                                 }
-                            }
-                        }
-
-                        SectionRule {}
-
-                        // Launch target info & quick reset
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 8
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                spacing: 2
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: "Lancement (EDGE_OUTPUT) : " + page.configuredOutput + " · Studio attendu : " + (page.predictedStudio || "aucun")
-                                    color: page.colors.muted
-                                    font.pixelSize: 12
-                                    wrapMode: Text.Wrap
-                                    textFormat: Text.PlainText
-                                }
-                            }
-                            Studio.StudioButton {
-                                objectName: "resetDevices"
-                                text: "Sélectionner " + page.configuredOutput
-                                Layout.minimumHeight: 44
-                                font.pixelSize: 12
-                                enabled: page.requestedOutput !== page.configuredOutput
-                                onClicked: page.resetChoice()
                             }
                         }
                     }

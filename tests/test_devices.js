@@ -493,6 +493,8 @@ for (const token of [
     assert.ok(view.includes(token), 'DevicesView contextual/multi-Deck token: ' + token);
 }
 assert.ok(!view.includes('displayProfileCombo'), 'No per-screen profile selector in DevicesView');
+assert.ok(!view.includes('objectName: "resetDevices"'), 'No legacy launch-reset banner in DevicesView');
+assert.ok(!view.includes('Lancement (EDGE_OUTPUT)'), 'No legacy EDGE_OUTPUT footer banner in DevicesView');
 const shellSrc = read('shell.qml');
 const deckCanvasSrc = read('core/DeckCanvas.qml');
 const pageListSrc = read('studio/StudioPageList.qml');
