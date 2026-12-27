@@ -74,5 +74,12 @@ assert.ok(read('widgets/AudioMixer.qml').includes('mixer.tr("widget.audio.title"
 assert.ok(read('pages/VideoPage.qml').includes('page.tr("page.video.libraryTitle"'));
 assert.ok(read('pages/SystemPage.qml').includes('page.tr("page.system.networkLabel"'));
 assert.ok(read('pages/TwitchPage.qml').includes('page.tr("page.twitch.chatTitle"'));
+// Lot 3a Studio core wiring
+assert.ok(read('studio/StudioWindow.qml').includes('win.tr("studio.status.saved"'));
+assert.ok(read('studio/StudioWindow.qml').includes('win.tr("studio.resetInvalidTitle"'));
+assert.ok(read('studio/StudioPageList.qml').includes('listPanel.tr("studio.pages.deckDisplaysTitle"'));
+assert.ok(read('studio/StudioPageList.qml').includes('listPanel.trn("studio.pages.widgetCount"'));
+assert.ok(read('studio/DrawerSettings.qml').includes('panel.tr("studio.drawer.title"'));
+assert.ok(read('studio/StudioThemeSettings.qml').includes('screenSettings.tr("studio.themes.dashboardHeading"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2 wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3a wiring PASS');

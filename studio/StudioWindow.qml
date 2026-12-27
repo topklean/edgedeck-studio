@@ -231,6 +231,7 @@ FloatingWindow {
                 }
                 DrawerSettings {
                     id: drawerSettings
+                    i18n: win.i18n
                     anchors.fill:parent; anchors.margins:12
                     visible:win.drawerTab; store:win.globalStore; service:win.service
                 }
@@ -308,7 +309,7 @@ FloatingWindow {
                             textFormat: Text.PlainText
                             text: statusMusicIndex.musicSvc
                                 ? ("♫ " + statusMusicIndex.musicSvc.indexStatusText)
-                                : "♫ Indexation…"
+                                : win.tr("studio.status.indexing", null, "♫ Indexation…")
                             color: editorTheme.colors.accentText
                             font.pixelSize: 11
                             font.bold: true
@@ -349,7 +350,9 @@ FloatingWindow {
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: win.canvasSnapToGrid !== false ? "Aimant actif" : "Placement libre"
+                    text: win.canvasSnapToGrid !== false
+                        ? win.tr("studio.status.snapOn", null, "Aimant actif")
+                        : win.tr("studio.status.freePlace", null, "Placement libre")
                     color: win.canvasSnapToGrid !== false ? editorTheme.colors.accentText : editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -378,7 +381,11 @@ FloatingWindow {
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: (win.effectiveCanvasGridSize === "double" ? "Grille ×2" : (win.effectiveCanvasGridSize === "normal" ? "Grille 1×" : "Grille ÷2"))
+                    text: (win.effectiveCanvasGridSize === "double"
+                            ? win.tr("studio.status.gridDouble", null, "Grille ×2")
+                            : (win.effectiveCanvasGridSize === "normal"
+                                ? win.tr("studio.status.gridNormal", null, "Grille 1×")
+                                : win.tr("studio.status.gridHalf", null, "Grille ÷2")))
                         + " (" + Math.round(64 / win.canvasGridStep) + " × " + Math.round(18 / win.canvasGridStep) + ")"
                     color: editorTheme.colors.muted
                     font.pixelSize: 11
@@ -394,7 +401,9 @@ FloatingWindow {
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: win.inspectorAutoCollapse ? "Repli auto : actif" : "Repli auto : inactif"
+                    text: win.inspectorAutoCollapse
+                        ? win.tr("studio.status.autoCollapseOn", null, "Repli auto : actif")
+                        : win.tr("studio.status.autoCollapseOff", null, "Repli auto : inactif")
                     color: win.inspectorAutoCollapse ? editorTheme.colors.accentText : editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -407,7 +416,7 @@ FloatingWindow {
                     objectName: "statusZoomState"
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: "Zoom " + win.zoomPercent + " %"
+                    text: win.tr("studio.status.zoom", { percent: win.zoomPercent }, "Zoom " + win.zoomPercent + " %")
                     color: editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -435,14 +444,14 @@ FloatingWindow {
                         verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
                         text: !win.store.ready
-                            ? "Sauvegarde suspendue"
+                            ? win.tr("studio.status.saveSuspended", null, "Sauvegarde suspendue")
                             : win.store.saveState === "error"
-                                ? "Échec d’enregistrement"
+                                ? win.tr("studio.status.saveError", null, "Échec d’enregistrement")
                                 : win.store.saveState === "pending"
-                                    ? "À enregistrer"
+                                    ? win.tr("studio.status.savePending", null, "À enregistrer")
                                     : win.store.saveState === "saving"
-                                        ? "Enregistrement…"
-                                        : "Enregistré"
+                                        ? win.tr("studio.status.saving", null, "Enregistrement…")
+                                        : win.tr("studio.status.saved", null, "Enregistré")
                         color: !win.store.ready || win.store.saveState === "error"
                             ? editorTheme.colors.danger
                             : (win.store.saveState === "pending" || win.store.saveState === "saving")
@@ -470,7 +479,7 @@ FloatingWindow {
     function exportDashboard() {
         if (!visible || !store || !store.ready || exportProc.running) return false
         exportProc.payload = JSON.stringify(store.snapshot()) + "\n"
-        store.status = "Sélection du fichier d’export…"
+        store.status = win.tr("studio.status.exportPick", null, "Sélection du fichier d’export…")
         exportProc.running = true
         return true
     }
@@ -686,5 +695,5 @@ FloatingWindow {
         id: profileTransferDialog
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
     }
-    Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
+    Dialog { id:resetDialog; palette:studioRoot.palette; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

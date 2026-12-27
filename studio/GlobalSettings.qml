@@ -175,7 +175,7 @@ Item {
             Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumWidth: 0; spacing: 10
             Text { text: panel.categoryLabel; color: panel.editorColors.text; font.pixelSize: 24; font.bold: true; Layout.fillWidth:true }
             Note { text: panel.tr("studio.global.autoSaveNote", null, "Réglages globaux · Application et sauvegarde automatiques.") }
-            AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory; editorThemeContext:panel.editorThemeContext; Layout.fillHeight:true }
+            AppearanceSettings { store:panel.store; category:panel.category; visible:panel.appearanceCategory; editorThemeContext:panel.editorThemeContext; i18n:panel.i18n; Layout.fillHeight:true }
             StudioIconThemeSettings {
                 objectName: "globalIconThemeSettings"
                 visible: panel.pageIconsCategory

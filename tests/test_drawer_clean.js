@@ -20,7 +20,7 @@ ok(host.includes('property bool frameless: false'), 'Page host default unchanged
 ok(audio.includes('property bool frameless: false'), 'Page Audio default unchanged');
 ok(audio.includes('color: Tokens.widgetFill(theme, theme.panel, frameless)'), 'Transparent mixer background in drawer');
 ok(audio.includes('border.width: Tokens.widgetBorder(theme, 1, frameless)'), 'Mixer outer border disabled only in drawer');
-ok(audio.includes('visible: !mixer.frameless; text: "MIXEUR AUDIO'), 'Page Audio title preserved, drawer title hidden');
+ok(audio.includes('visible: !mixer.frameless; text: mixer.tr("widget.audio.title", { count: mixer.visibleNodes.length }, "MIXEUR AUDIO'), 'Page Audio title preserved, drawer title hidden');
 ok(audio.includes('border.width: mixer.frameless ? 0 : 1'), 'Track borders suppressed only in drawer');
 ok(!audio.includes('CoqueRim'), 'No decorative inner rims');
 // The drawer never reserves a row for arrows; page arrows still appear on overflow.

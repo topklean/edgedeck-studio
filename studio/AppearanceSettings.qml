@@ -10,6 +10,7 @@ SplitView {
     readonly property var editorColors: StudioPalette.forItem(settings)
     required property var editorThemeContext
     required property var store
+    property var i18n: null
     property string category: "themes"
     Layout.fillWidth: true
     orientation:Qt.Horizontal
@@ -124,6 +125,7 @@ SplitView {
                 StudioThemeSettings {
                     Layout.fillWidth: true
                     controller: settings.editorThemeContext
+                    i18n: settings.i18n
                 }
             }
             ColumnLayout {
