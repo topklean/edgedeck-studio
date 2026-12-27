@@ -229,11 +229,6 @@ function nextRotation(currentDegrees) {
     return null
 }
 
-function sourceTone(status) {
-    if (status === "ok") return "accent"
-    return "muted"
-}
-
 function isNonTouchRow(row) {
     return !!row && (!row.details || row.details.isEdge !== true)
 }

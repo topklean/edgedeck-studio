@@ -199,7 +199,6 @@ Item {
             scene.studioZoom = 1.25
             scene.colors = Palette.fallback
             page.screens = [first, scene.second, scene.third]
-            page.activeSection = "all"
             page.probeResult = {schema:1,status:"resolved",displayBackend:"Niri",sources:{display:"ok",edid:"ok",ddc:"ok"},target:{
                 name:"DP-3",model:"XENEON EDGE",serial:"fixture",edid:null,
                 display:{backend:"Niri",manufacturer:"Fixture",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"other",vrrSupported:true,vrrEnabled:false,
@@ -297,7 +296,6 @@ Item {
             const fullscreenCalls = []
             const gridCalls = []
             const zoomCalls = []
-            const editCalls = []
             page.screens = [first, scene.second, scene.third]
             page.activeProfileName = "Principal"
             page.activeDisplays = ({"DP-3": {enabled:true, primary:true, fullscreen:true, zoomPercent:100, canvasCols:64, canvasRows:18, pageCount:2, widgetCount:5}})
@@ -331,7 +329,6 @@ Item {
                 page.activeDisplays = next
                 return true
             }
-            page.editDisplayInStudioReal = (name, cols, rows) => { editCalls.push([name, cols, rows]); return true }
 
             // No per-screen profile picker exists
             verify(!findChild(page, "displayProfileCombo"))
@@ -440,7 +437,6 @@ Item {
             page.setDisplayFullscreenReal = null
             page.setDisplayGridReal = null
             page.setDisplayZoomReal = null
-            page.editDisplayInStudioReal = null
             page.activeDisplays = ({})
             page.activeProfileName = ""
             page.requestedOutput = page.configuredOutput

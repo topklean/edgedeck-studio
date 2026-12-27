@@ -400,8 +400,8 @@ const drmRows=informationRows(recognized.target,null,{drmModes:['2560x720'],year
 assert.equal(drmRows.characteristics.find(r=>r.label==='Résolutions DRM (sans fréquence)').value,'2560x720');
 console.log('PASS Devices: scan automatique borné, source portable et correspondance série unique.');
 
-// Option 3: two-column layout, quick actions bar, section navigation, themed StudioComboBox + zoom.
-const {preferredMode, modeChoices, choiceFeatureOptions, nextRotation, sourceTone} = context;
+// Option 3: two-column layout, quick actions bar, themed StudioComboBox + zoom.
+const {preferredMode, modeChoices, choiceFeatureOptions, nextRotation} = context;
 const altMode = {id:'1920x1080@60000', width:1920, height:1080, refreshMilliHz:60000, preferred:false};
 assert.equal(preferredMode([altMode, nativeMode]).id, nativeMode.id);
 assert.equal(preferredMode([altMode]), null);
@@ -417,8 +417,6 @@ assert.equal(nextRotation(90), 180);
 assert.equal(nextRotation(180), -90);
 assert.equal(nextRotation(270), 0);
 assert.equal(nextRotation(null), null);
-assert.equal(sourceTone('ok'), 'accent');
-assert.equal(sourceTone('partial'), 'muted');
 
 for (const icon of ['scan.svg','preferred-mode.svg','rotate-cw.svg','reset-drafts.svg','expand-all.svg','collapse-all.svg']) {
     const svg = read('plugins/devices/icons/' + icon);

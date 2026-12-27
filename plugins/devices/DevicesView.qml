@@ -19,12 +19,10 @@ Item {
     property var applyDeckOutputReal: null
     property var activeDisplays: ({})
     property string activeProfileName: ""
-    property string editingDisplayOutput: ""
     property var setDisplayDeckEnabledReal: null
     property var setDisplayFullscreenReal: null
     property var setDisplayGridReal: null
     property var setDisplayZoomReal: null
-    property var editDisplayInStudioReal: null
     property string deckApplyFeedback: ""
     readonly property var colors: studioContext.colors
     readonly property var studioThemeScope: page
@@ -49,7 +47,6 @@ Item {
     property string draftModeId: display && display.currentMode ? display.currentMode : ""
     property int draftResetRevision: 0
     property var ddcDraftDirtyMap: ({})
-    property string activeSection: "all"
     property bool deckSectionOpen: true
     property bool displaySectionOpen: true
     property bool hardwareSectionOpen: true
@@ -211,11 +208,6 @@ Item {
         const ok = !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
         if (ok) deckApplyFeedback = "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques)."
         return ok
-    }
-    function openSelectedDisplayInStudio() {
-        if (!enabled || !editDisplayInStudioReal || !requestedOutput) return false
-        const g = selectedRecommendedGrid
-        return !!editDisplayInStudioReal(requestedOutput, g.cols, g.rows)
     }
     function applyDeckTarget(name) {
         if (!enabled || !applyDeckOutputReal) return false

@@ -14,12 +14,10 @@ FocusScope {
     property var applyDeckOutput: null
     property var activeDisplays: ({})
     property string activeProfileName: ""
-    property string editingDisplayOutput: ""
     property var setDisplayDeckEnabled: null
     property var setDisplayFullscreen: null
     property var setDisplayGrid: null
     property var setDisplayZoom: null
-    property var editDisplayInStudio: null
     property url projectRoot: Qt.resolvedUrl("../")
     readonly property Item view: loader.item
     readonly property bool active: selected && windowVisible && visible && enabled
@@ -44,12 +42,10 @@ FocusScope {
                             applyDeckOutput: host.applyDeckOutput,
                             activeDisplays: host.activeDisplays,
                             activeProfileName: host.activeProfileName,
-                            editingDisplayOutput: host.editingDisplayOutput,
                             setDisplayDeckEnabled: host.setDisplayDeckEnabled,
                             setDisplayFullscreen: host.setDisplayFullscreen,
                             setDisplayGrid: host.setDisplayGrid,
-                            setDisplayZoom: host.setDisplayZoom,
-                            editDisplayInStudio: host.editDisplayInStudio}
+                            setDisplayZoom: host.setDisplayZoom}
                 })
             })
         }

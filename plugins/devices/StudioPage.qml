@@ -27,10 +27,8 @@ DevicesView {
     applyDeckOutputReal: studioContext && typeof studioContext.applyDeckOutput === "function" ? studioContext.applyDeckOutput : null
     activeDisplays: studioContext && studioContext.activeDisplays ? studioContext.activeDisplays : ({})
     activeProfileName: studioContext && studioContext.activeProfileName ? studioContext.activeProfileName : ""
-    editingDisplayOutput: studioContext && studioContext.editingDisplayOutput ? studioContext.editingDisplayOutput : ""
     setDisplayDeckEnabledReal: studioContext && typeof studioContext.setDisplayDeckEnabled === "function" ? studioContext.setDisplayDeckEnabled : null
     setDisplayFullscreenReal: studioContext && typeof studioContext.setDisplayFullscreen === "function" ? studioContext.setDisplayFullscreen : null
     setDisplayGridReal: studioContext && typeof studioContext.setDisplayGrid === "function" ? studioContext.setDisplayGrid : null
     setDisplayZoomReal: studioContext && typeof studioContext.setDisplayZoom === "function" ? studioContext.setDisplayZoom : null
-    editDisplayInStudioReal: studioContext && typeof studioContext.editDisplayInStudio === "function" ? studioContext.editDisplayInStudio : null
 }
