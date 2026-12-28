@@ -2,7 +2,7 @@
 
 EdgeDeck Studio intègre un onglet **Stream Deck** (Mini `3×2`, Original/MK.2 `5×3`, XL `8×4`, Neo `4×2`) fonctionnant :
 - **sans aucune dépendance supplémentaire** en **mode aperçu virtuel** dans Studio ;
-- avec un appareil USB physique via le worker Python M06 (`plugins/streamdeck/streamdeck_worker.py`).
+- avec un appareil USB physique via le worker Python M06 (`modules/streamdeck/streamdeck_worker.py`).
 
 ## 1. Prérequis système (Arch Linux)
 

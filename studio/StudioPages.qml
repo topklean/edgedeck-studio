@@ -1,5 +1,6 @@
 import QtQuick
 import "StudioPalette.js" as StudioPalette
+import "../modules/streamdeck" as StreamDeckUI
 import QtQuick.Controls
 import QtQuick.Layouts
 
@@ -17,6 +18,32 @@ ColumnLayout {
     property bool pagesCollapsed: !!(win && win.pageListCollapsed)
     property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
     readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
+    readonly property var sdRuntime: win && win.service ? win.service.streamDeckRuntime : null
+    readonly property string editingStreamDeckSerial: {
+        if (!win || !win.service || typeof win.service.editingStreamDeckSerial !== "function") return ""
+        if (win.service.profiles) win.service.profiles.revision
+        if (sdRuntime) { sdRuntime.configRevision; sdRuntime.physicalDevices }
+        return String(win.service.editingStreamDeckSerial() || "")
+    }
+    readonly property bool isEditingStreamDeck: editingStreamDeckSerial.length > 0
+    readonly property var unifiedDeckDisplays: {
+        if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
+        if (win.service.profiles) win.service.profiles.revision
+        if (sdRuntime) { sdRuntime.configRevision; sdRuntime.physicalDevices }
+        const list = win.service.activeDeckDisplayList()
+        return Array.isArray(list) ? list : []
+    }
+    readonly property var editedStreamDeckObj: {
+        if (!isEditingStreamDeck || !sdRuntime) return null
+        sdRuntime.configRevision; sdRuntime.physicalDevices
+        const all = sdRuntime.allDevices()
+        return all.find(d => d && d.serial === editingStreamDeckSerial) || null
+    }
+    readonly property var editedStreamDeckCfg: {
+        if (!isEditingStreamDeck || !sdRuntime || !sdRuntime.config || !sdRuntime.config.devices) return null
+        sdRuntime.configRevision
+        return sdRuntime.config.devices[editingStreamDeckSerial] || null
+    }
     property bool pagesAnimating: false
     property bool inspectorMovedToLeft: false
 
@@ -113,6 +140,7 @@ ColumnLayout {
             id: pagesSplit
             objectName: "studioPagesSplit"
             anchors.fill: parent
+            visible: !editorPage.isEditingStreamDeck
             orientation: Qt.Horizontal
             handle: Rectangle {
                 readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
@@ -150,6 +178,40 @@ ColumnLayout {
                 SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462
                 transform: Translate { id: inspectorShift; x: 0 }
             }
+        }
+
+        StreamDeckUI.StreamDeckPagesEditor {
+            id: streamDeckPagesEditor
+            anchors.fill: parent
+            visible: editorPage.isEditingStreamDeck
+            colors: editorPage.editorColors
+            i18n: editorPage.win ? editorPage.win.i18n : null
+            zoom: editorPage.win ? editorPage.win.uiScale : 1
+            deckDisplays: editorPage.unifiedDeckDisplays
+            editedDeckDisplay: editorPage.isEditingStreamDeck ? ("sd:" + editorPage.editingStreamDeckSerial) : ""
+            onSelectDeviceRequested: entry => {
+                if (entry && editorPage.win && editorPage.win.service && typeof editorPage.win.service.editDisplayInStudio === "function")
+                    editorPage.win.service.editDisplayInStudio(entry.name, entry.canvasCols || 64, entry.canvasRows || 18)
+            }
+            serial: editorPage.editingStreamDeckSerial
+            device: editorPage.editedStreamDeckObj
+            deviceCfg: editorPage.editedStreamDeckCfg
+            configRevision: editorPage.sdRuntime ? editorPage.sdRuntime.configRevision : 0
+            liveRevision: editorPage.sdRuntime ? editorPage.sdRuntime.liveRevision : 0
+            liveStateProvider: editorPage.sdRuntime ? (s => editorPage.sdRuntime.liveStateSnapshot(s)) : null
+            obsScenesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsScenes()) : []
+            obsSceneSourcesProvider: editorPage.sdRuntime ? (sc => editorPage.sdRuntime.obsSceneSources(sc)) : null
+            obsSourceFiltersProvider: editorPage.sdRuntime ? (sr => editorPage.sdRuntime.obsSourceFilters(sr)) : null
+            obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsMacros()) : []
+            audioNodesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.audioNodesList()) : []
+            deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.deckPagesList()) : []
+            setDevicePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.setDevicePage(s, pid)) : null
+            addPageReal: editorPage.sdRuntime ? ((s, n) => editorPage.sdRuntime.addPage(s, n)) : null
+            removePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.removePage(s, pid)) : null
+            renamePageReal: editorPage.sdRuntime ? ((s, pid, n) => editorPage.sdRuntime.renamePage(s, pid, n)) : null
+            setKeyReal: editorPage.sdRuntime ? ((s, pid, idx, p) => editorPage.sdRuntime.setKey(s, pid, idx, p)) : null
+            clearKeyReal: editorPage.sdRuntime ? ((s, pid, idx) => editorPage.sdRuntime.clearKey(s, pid, idx)) : null
+            triggerKeyReal: editorPage.sdRuntime ? ((s, idx) => editorPage.sdRuntime.triggerKey(s, idx)) : null
         }
     }
 }

@@ -7,8 +7,8 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG_SCRIPT = ROOT / "plugins" / "streamdeck" / "streamdeck_config.py"
-WORKER_SCRIPT = ROOT / "plugins" / "streamdeck" / "streamdeck_worker.py"
+CONFIG_SCRIPT = ROOT / "modules" / "streamdeck" / "streamdeck_config.py"
+WORKER_SCRIPT = ROOT / "modules" / "streamdeck" / "streamdeck_worker.py"
 PROFILES_SCRIPT = ROOT / "backend" / "profiles.py"
 
 

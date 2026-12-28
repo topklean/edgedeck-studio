@@ -12,7 +12,7 @@ function loadQmlJs(relPath) {
     return ctx;
 }
 
-const SD = loadQmlJs("plugins/streamdeck/StreamDeck.js");
+const SD = loadQmlJs("modules/streamdeck/StreamDeck.js");
 let passed = 0;
 function check(cond, msg) {
     assert.ok(cond, msg);

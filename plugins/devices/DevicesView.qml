@@ -6,6 +6,7 @@ import "../../core/DeckTarget.js" as Targets
 import "../../design" as Design
 import "../../design/Tokens.js" as Tokens
 import "../../studio" as Studio
+import "../../modules/streamdeck" as StreamDeckUI
 import "Devices.js" as Devices
 
 Item {
@@ -23,6 +24,24 @@ Item {
     property var setDisplayGridReal: null
     property var setDisplayZoomReal: null
     property var setDisplayLabelReal: null
+    property var streamDeckDevices: []
+    property var streamDeckWorkerStatus: ({ available: false, missing: [], udevWarning: false, error: "" })
+    property string selectedStreamDeckSerial: ""
+    property var sdRescanReal: null
+    property var sdAddVirtualReal: null
+    property var sdRemoveVirtualReal: null
+    property var sdSetLabelReal: null
+    property var sdSetBrightnessReal: null
+    property var sdSetEnabledReal: null
+    property var sdOpenEditorReal: null
+    readonly property var selectedStreamDeckDevice: {
+        if (!selectedStreamDeckSerial || !Array.isArray(streamDeckDevices)) return null
+        for (let i = 0; i < streamDeckDevices.length; ++i) {
+            if (streamDeckDevices[i] && streamDeckDevices[i].serial === selectedStreamDeckSerial)
+                return streamDeckDevices[i]
+        }
+        return null
+    }
     property string renamingOutput: ""
     property var _deckFeedbackSpec: null
     property string deckApplyFeedback: ""
@@ -286,6 +305,7 @@ Item {
         if (!enabled) return false
         const deck = Targets.resolveDeck("primary", name, screens)
         if (!deck || deck.status !== "resolved") return false
+        selectedStreamDeckSerial = ""
         requestedOutput = name
         return true
     }
@@ -612,7 +632,7 @@ Item {
                             delegate: Design.EdgeSurface {
                                 id: screenCard
                                 required property var modelData
-                                readonly property bool isSelected: page.requestedOutput === modelData.name
+                                readonly property bool isSelected: !page.selectedStreamDeckDevice && page.requestedOutput === modelData.name
                                 readonly property bool isEdgeScreen: !!modelData.details && modelData.details.isEdge === true
                                 readonly property bool isDeckOn: Devices.isDisplayDeckEnabled(modelData.name, page.activeDisplays, page.activeDeckOutput)
                                 readonly property int cardZoom: Devices.displayZoomPercent(modelData.name, page.activeDisplays, isEdgeScreen)
@@ -933,6 +953,36 @@ Item {
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
                         }
+
+                        StreamDeckUI.StreamDeckDevicesSection {
+                            Layout.fillWidth: true
+                            colors: page.colors
+                            i18n: page.i18n
+                            zoom: page.studioZoom
+                            devices: page.streamDeckDevices
+                            selectedSerial: page.selectedStreamDeckSerial
+                            workerStatus: page.streamDeckWorkerStatus
+                            onDeviceSelected: serial => {
+                                page.renamingOutput = ""
+                                page.selectedStreamDeckSerial = serial
+                            }
+                            onRescanRequested: if (typeof page.sdRescanReal === "function") page.sdRescanReal()
+                            onAddVirtualRequested: modelId => {
+                                if (typeof page.sdAddVirtualReal === "function") {
+                                    const s = page.sdAddVirtualReal(modelId, "")
+                                    if (s) page.selectedStreamDeckSerial = s
+                                }
+                            }
+                            onRemoveVirtualRequested: serial => {
+                                if (typeof page.sdRemoveVirtualReal === "function") {
+                                    page.sdRemoveVirtualReal(serial)
+                                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
+                                }
+                            }
+                            onToggleEnabledRequested: (serial, en) => {
+                                if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en)
+                            }
+                        }
                     }
                 }
 
@@ -995,8 +1045,32 @@ Item {
             }
         }
 
+        // Column 2: Contextual configuration for the selected Stream Deck
+        StreamDeckUI.StreamDeckHardwarePanel {
+            visible: !!page.selectedStreamDeckDevice
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: 0
+            colors: page.colors
+            i18n: page.i18n
+            device: page.selectedStreamDeckDevice
+            workerStatus: page.streamDeckWorkerStatus
+            onRenameRequested: (serial, label) => { if (typeof page.sdSetLabelReal === "function") page.sdSetLabelReal(serial, label) }
+            onBrightnessChanged: (serial, b) => { if (typeof page.sdSetBrightnessReal === "function") page.sdSetBrightnessReal(serial, b) }
+            onToggleEnabledRequested: (serial, en) => { if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en) }
+            onConfigureKeysRequested: serial => { if (typeof page.sdOpenEditorReal === "function") page.sdOpenEditorReal(serial) }
+            onRemoveVirtualRequested: serial => {
+                if (typeof page.sdRemoveVirtualReal === "function") {
+                    page.sdRemoveVirtualReal(serial)
+                    if (page.selectedStreamDeckSerial === serial) page.selectedStreamDeckSerial = ""
+                }
+            }
+            onRescanRequested: if (typeof page.sdRescanReal === "function") page.sdRescanReal()
+        }
+
         // Column 2: Contextual configuration for the selected display
         ColumnLayout {
+            visible: !page.selectedStreamDeckDevice
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0

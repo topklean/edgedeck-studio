@@ -9,7 +9,7 @@ import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
 import "studio"
 import qs.plugins.devices.runtime as DevicePlugin
-import qs.plugins.streamdeck.runtime as StreamDeckPlugin
+import qs.modules.streamdeck.runtime as StreamDeckPlugin
 
 ShellRoot {
     id: root
@@ -85,8 +85,10 @@ ShellRoot {
     QtObject {
         id: deckState
         property string editingDisplayOutput: ""
+        property string editingStreamDeckSerial: ""
         property var autoGridApplied: ({})
     }
+    readonly property var streamDeckRuntime: StreamDeckPlugin.StreamDeckRuntime.instance
     DeckSecondaryStore {
         id: secondaryStores
         globalSource: dashboard
@@ -200,7 +202,15 @@ ShellRoot {
         return profileManager.displayDashboardPath(name, isPrimaryDisplay(name))
     }
     function editingDisplay() {
-        return deckState.editingDisplayOutput || root.outputName
+        return deckState.editingStreamDeckSerial ? ("sd:" + deckState.editingStreamDeckSerial) : (deckState.editingDisplayOutput || root.outputName)
+    }
+    function editingStreamDeckSerial() {
+        const s = deckState.editingStreamDeckSerial
+        if (!s) return ""
+        const sd = StreamDeckPlugin.StreamDeckRuntime.instance
+        if (!sd || typeof sd.activeDevices !== "function") return ""
+        const active = sd.activeDevices()
+        return active.some(d => d && d.serial === s) ? s : ""
     }
     function displayLabel(name) {
         const clean = typeof name === "string" ? name.trim() : ""
@@ -214,6 +224,8 @@ ShellRoot {
     }
     function activeDeckDisplayList() {
         profileManager.revision
+        const sdRt = StreamDeckPlugin.StreamDeckRuntime.instance
+        if (sdRt) { sdRt.configRevision; sdRt.physicalDevices }
         const counts = {}
         for (let s of Quickshell.screens) {
             if (!s || !s.name) continue
@@ -243,10 +255,31 @@ ShellRoot {
             if (root.isDeckOutputEnabled(s.name)) addScreen(s.name, s)
         }
         const curEdit = editingDisplay()
-        if (curEdit && !seen[curEdit]) {
+        if (curEdit && !curEdit.startsWith("sd:") && !seen[curEdit]) {
             let match = null
             for (let s of Quickshell.screens) if (s && s.name === curEdit) { match = s; break }
             addScreen(curEdit, match)
+        }
+        if (sdRt && typeof sdRt.activeDevices === "function") {
+            const sds = sdRt.activeDevices()
+            for (let j = 0; j < sds.length; ++j) {
+                const sd = sds[j]
+                if (!sd || !sd.serial) continue
+                const key = "sd:" + sd.serial
+                if (seen[key]) continue
+                seen[key] = true
+                out.push({
+                    name: key,
+                    serial: sd.serial,
+                    deviceKind: "streamdeck",
+                    label: sd.label || sd.name,
+                    model: sd.name || "Stream Deck",
+                    primary: false,
+                    fullscreen: true,
+                    canvasCols: sd.cols,
+                    canvasRows: sd.rows
+                })
+            }
         }
         return out
     }
@@ -296,7 +329,15 @@ ShellRoot {
     }
     function editDisplayInStudio(name, cols, rows) {
         const clean = typeof name === "string" ? name.trim() : ""
-        if (!clean || !profileManager) return false
+        if (!clean) return false
+        if (clean.startsWith("sd:")) {
+            const serial = clean.slice(3)
+            if (!serial) return false
+            deckState.editingStreamDeckSerial = serial
+            return true
+        }
+        deckState.editingStreamDeckSerial = ""
+        if (!profileManager) return false
         const primary = isPrimaryDisplay(clean)
         if (primary) {
             deckState.editingDisplayOutput = ""
@@ -364,6 +405,7 @@ ShellRoot {
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => {
             deckState.editingDisplayOutput = ""
+            deckState.editingStreamDeckSerial = ""
             deckState.autoGridApplied = ({})
             secondaryStores.clearAll()
             root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)

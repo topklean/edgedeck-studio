@@ -162,6 +162,7 @@ function normalizeDevice(serial, raw) {
         model: model.id,
         label: raw && typeof raw.label === "string" ? raw.label.trim().slice(0, 48) : "",
         virtual: !!(raw && raw.virtual),
+        enabled: raw && typeof raw.enabled === "boolean" ? raw.enabled : true,
         brightness: clampBrightness(raw ? raw.brightness : 75),
         activePageId: activePageId,
         pages: pages
@@ -201,6 +202,7 @@ function ensureDeviceConfig(cfg, serial, modelId, label, isVirtual) {
             model: modelId || "mk2",
             label: label || "",
             virtual: !!isVirtual,
+            enabled: true,
             brightness: 75,
             activePageId: "page-1",
             pages: [defaultPage("page-1", "Page 1")]

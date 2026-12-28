@@ -132,6 +132,7 @@ def normalize_config(raw: object) -> dict:
             "model": model,
             "label": str(dev.get("label") or "").strip()[:48],
             "virtual": bool(dev.get("virtual", False)),
+            "enabled": bool(dev.get("enabled", True)) if isinstance(dev.get("enabled"), bool) else True,
             "brightness": brightness,
             "activePageId": active_pid,
             "pages": pages,

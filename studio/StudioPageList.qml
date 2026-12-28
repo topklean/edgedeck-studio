@@ -83,6 +83,7 @@ StudioSection {
     readonly property var deckDisplays: {
         if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
         if (win.service.profiles) win.service.profiles.revision
+        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
         if (win.store) win.store.configPath
         const list = win.service.activeDeckDisplayList()
         return Array.isArray(list) ? list : []
@@ -90,6 +91,7 @@ StudioSection {
     readonly property string editedDeckDisplay: {
         if (!win || !win.service || typeof win.service.editingDisplay !== "function") return ""
         if (win.service.profiles) win.service.profiles.revision
+        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
         if (win.store) win.store.configPath
         return String(win.service.editingDisplay() || "")
     }

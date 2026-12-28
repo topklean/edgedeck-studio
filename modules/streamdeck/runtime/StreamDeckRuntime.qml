@@ -126,6 +126,7 @@ Singleton {
                 connected: true,
                 supported: p.supported !== false,
                 virtual: false,
+                enabled: devCfg ? devCfg.enabled !== false : true,
                 mock: !!p.mock,
                 brightness: devCfg ? devCfg.brightness : 75
             })
@@ -149,6 +150,7 @@ Singleton {
                 connected: false,
                 supported: true,
                 virtual: !!d.virtual,
+                enabled: d.enabled !== false,
                 mock: false,
                 brightness: d.brightness
             })
@@ -175,6 +177,18 @@ Singleton {
         const next = SD.cloneConfig(config)
         if (!next.devices[serial] || !next.devices[serial].virtual) return false
         delete next.devices[serial]
+        _commitConfig(next)
+        return true
+    }
+
+    function activeDevices() {
+        return allDevices().filter(d => d && d.enabled !== false && d.supported !== false)
+    }
+
+    function setDeviceEnabled(serial, enabled) {
+        const next = SD.cloneConfig(config)
+        if (!next.devices[serial]) return false
+        next.devices[serial].enabled = !!enabled
         _commitConfig(next)
         return true
     }
@@ -538,7 +552,7 @@ Singleton {
     // One-shot profile config loader
     Process {
         id: configLoader
-        command: ["python3", "-B", Quickshell.shellDir + "/plugins/streamdeck/streamdeck_config.py", "load"]
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "load"]
         property string lastLine: ""
         function _consume(line) {
             if (!line || !line.trim()) return
@@ -567,7 +581,7 @@ Singleton {
     Process {
         id: configSaver
         property string payload: ""
-        command: ["python3", "-B", Quickshell.shellDir + "/plugins/streamdeck/streamdeck_config.py", "save", "--stdin"]
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "save", "--stdin"]
         stdinEnabled: true
         onRunningChanged: {
             if (running && payload) {
@@ -582,7 +596,7 @@ Singleton {
     // Persistent M06 HID worker
     Process {
         id: worker
-        command: ["python3", "-u", Quickshell.shellDir + "/plugins/streamdeck/streamdeck_worker.py"]
+        command: ["python3", "-u", Quickshell.shellDir + "/modules/streamdeck/streamdeck_worker.py"]
         stdinEnabled: true
         stdout: SplitParser {
             onRead: line => {

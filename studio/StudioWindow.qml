@@ -218,6 +218,11 @@ FloatingWindow {
                         setDisplayGrid: (name, cols, rows) => win.service && typeof win.service.setDisplayGrid === "function" ? win.service.setDisplayGrid(name, cols, rows) : false
                         setDisplayZoom: (name, zoomPercent, cols, rows) => win.service && typeof win.service.setDisplayZoom === "function" ? win.service.setDisplayZoom(name, zoomPercent, cols, rows) : false
                         setDisplayLabel: (name, label, cols, rows) => win.service && typeof win.service.setDisplayLabel === "function" ? win.service.setDisplayLabel(name, label, cols, rows) : false
+                        openStreamDeckEditor: serial => {
+                            if (win.service && typeof win.service.editDisplayInStudio === "function" && serial)
+                                win.service.editDisplayInStudio("sd:" + serial, 5, 3)
+                            studioHeader.selectTabById("pages")
+                        }
                     }
                 }
                 GlobalSettings {
