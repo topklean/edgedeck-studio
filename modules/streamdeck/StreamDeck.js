@@ -66,10 +66,67 @@ function modelInfo(modelId) {
     return MODELS[id] || MODELS.mk2
 }
 
+var PLUGIN_ACTION_RE = /^[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}$/
+
+function isPluginActionId(id) {
+    return typeof id === "string" && PLUGIN_ACTION_RE.test(id.trim())
+}
+
 function actionInfo(actionType) {
     const id = typeof actionType === "string" ? actionType.trim() : "none"
     for (let i = 0; i < ACTION_TYPES.length; ++i) {
         if (ACTION_TYPES[i].id === id) return ACTION_TYPES[i]
+    }
+    if (isPluginActionId(id)) {
+        return { id: id, group: "plugin", labelKey: "", fallback: id, defaultIcon: "", isPlugin: true }
+    }
+    return ACTION_TYPES[0]
+}
+
+function mergePluginActions(registry) {
+    if (!registry || registry.apiVersion !== 1 || !Array.isArray(registry.plugins)) return []
+    const out = []
+    for (let i = 0; i < registry.plugins.length; ++i) {
+        const plugin = registry.plugins[i]
+        if (!plugin || !Array.isArray(plugin.actions)) continue
+        const services = Array.isArray(plugin.services) ? plugin.services : []
+        for (let j = 0; j < plugin.actions.length; ++j) {
+            const act = plugin.actions[j]
+            if (!act || !isPluginActionId(act.id)) continue
+            const targets = Array.isArray(act.targets) ? act.targets : ["streamdeck"]
+            if (targets.indexOf("streamdeck") < 0) continue
+            const iconRel = typeof act.icon === "string" && act.icon
+                ? (act.icon.indexOf("studio/icons/") === 0 ? act.icon : ("plugins/" + plugin.id + "/" + act.icon))
+                : ""
+            out.push({
+                id: act.id,
+                pluginId: plugin.id,
+                pluginName: plugin.name || plugin.id,
+                group: "plugin",
+                labelKey: "",
+                fallback: act.name || act.id,
+                category: act.category || plugin.name || plugin.id,
+                defaultIcon: iconRel,
+                serviceCommand: typeof act.serviceCommand === "string" ? act.serviceCommand : "",
+                handler: typeof act.handler === "string" ? ("plugins/" + plugin.id + "/" + act.handler) : "",
+                services: services,
+                params: Array.isArray(act.params) ? act.params : [],
+                isPlugin: true
+            })
+        }
+    }
+    return out
+}
+
+function allActions(pluginActions) {
+    const extra = Array.isArray(pluginActions) ? pluginActions : []
+    return ACTION_TYPES.concat(extra)
+}
+
+function findActionDef(actionId, pluginActions) {
+    const all = allActions(pluginActions)
+    for (let i = 0; i < all.length; ++i) {
+        if (all[i] && all[i].id === actionId) return all[i]
     }
     return ACTION_TYPES[0]
 }
@@ -301,8 +358,17 @@ function stepDevicePage(devCfg, delta) {
     return devCfg.pages[nextIdx].id
 }
 
-function configNeedsObs(cfg) {
+function configNeedsObs(cfg, pluginActions) {
     const norm = normalizeConfig(cfg)
+    const pList = Array.isArray(pluginActions) ? pluginActions : []
+    const obsPluginIds = {}
+    for (let a = 0; a < pList.length; ++a) {
+        const def = pList[a]
+        if (!def) continue
+        if ((Array.isArray(def.services) && def.services.indexOf("obs") >= 0)
+            || (typeof def.serviceCommand === "string" && def.serviceCommand.indexOf("obs.") === 0))
+            obsPluginIds[def.id] = true
+    }
     const serials = Object.keys(norm.devices)
     for (let i = 0; i < serials.length; ++i) {
         const dev = norm.devices[serials[i]]
@@ -311,7 +377,8 @@ function configNeedsObs(cfg) {
             const slots = Object.keys(keys)
             for (let k = 0; k < slots.length; ++k) {
                 const t = keys[slots[k]].actionType
-                if (t === "obs_scene" || t === "obs_source_toggle" || t === "obs_filter_toggle" || t === "obs_macro")
+                if (t === "obs_scene" || t === "obs_source_toggle" || t === "obs_filter_toggle" || t === "obs_macro"
+                    || obsPluginIds[t] || t.indexOf("obs_actions.") === 0)
                     return true
             }
         }
@@ -337,14 +404,14 @@ function configNeedsMusic(cfg) {
     return false
 }
 
-function resolveKeyVisual(keyCfg, live, palette, i18n) {
+function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions) {
     const k = normalizeKey(keyCfg)
     const pal = palette || {}
-    const baseBg = k.bgColor || pal.card || "#181b29"
+    const baseBg = k.bgColor || pal.surface || "#181b29"
     const baseFg = pal.text || "#f3f5ff"
     const baseAccent = k.activeColor || pal.accent || "#8552f5"
     const mutedFg = pal.muted || "#98a2bd"
-    const info = actionInfo(k.actionType)
+    const info = findActionDef(k.actionType, pluginActions)
     const iconPath = k.iconPath || info.defaultIcon || ""
     const st = live || {}
 
@@ -499,6 +566,44 @@ function resolveKeyVisual(keyCfg, live, palette, i18n) {
         if (!label) label = _tr(i18n, "streamdeck.tile.sdPrev", null, "SD préc.")
     } else if (k.actionType === "sd_next_page") {
         if (!label) label = _tr(i18n, "streamdeck.tile.sdNext", null, "SD suiv.")
+    } else if (info && info.isPlugin) {
+        const cmd = info.serviceCommand || ""
+        const obs = st.obs || {}
+        if (!label) label = info.fallback || k.actionType
+        if (cmd === "obs.reconnect") {
+            if (obs.obs_connected) { badge = "OK"; accent = "#30a46c"; active = true; state = "active" }
+            else { badge = "OFF"; state = "disconnected" }
+        } else if (cmd === "obs.show_source" || cmd === "obs.hide_source") {
+            const scene = String(k.params.sceneName || "")
+            const src = String(k.params.sourceName || "")
+            if (!k.label && src) label = src
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else {
+                const items = obs.scene_items && scene && Array.isArray(obs.scene_items[scene]) ? obs.scene_items[scene] : []
+                const found = items.find(it => it && it.name === src)
+                if (found) {
+                    const isShown = !!found.enabled
+                    active = (cmd === "obs.show_source") ? isShown : !isShown
+                    badge = isShown ? "ON" : "OFF"
+                    if (active) { accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                }
+            }
+        } else if (cmd === "obs.enable_filter" || cmd === "obs.disable_filter") {
+            const src = String(k.params.sourceName || "")
+            const flt = String(k.params.filterName || "")
+            if (!k.label && flt) label = flt
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else {
+                const filters = obs.source_filters && src && Array.isArray(obs.source_filters[src]) ? obs.source_filters[src] : []
+                const found = filters.find(f => f && f.name === flt)
+                if (found) {
+                    const isOn = !!found.enabled
+                    active = (cmd === "obs.enable_filter") ? isOn : !isOn
+                    badge = isOn ? "ON" : "OFF"
+                    if (active) { accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                }
+            }
+        }
     }
 
     return {

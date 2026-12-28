@@ -22,6 +22,7 @@ Singleton {
     property int liveRevision: 0
 
     property var physicalDevices: []
+    property var pluginActions: []
     property var workerStatus: ({
         available: false,
         mock: false,
@@ -32,11 +33,10 @@ Singleton {
         venvPath: "",
         rsvgAvailable: false
     })
-    property string lastActionFeedback: ""
 
     readonly property bool needsObs: {
         void configRevision
-        return SD.configNeedsObs(config)
+        return SD.configNeedsObs(config, pluginActions)
     }
     readonly property bool needsMusic: {
         void configRevision
@@ -47,6 +47,7 @@ Singleton {
         host = shellHost || null
         if (!lab) {
             started = true
+            pluginDiscovery.running = true
             reloadForProfile()
             worker.running = true
         }
@@ -156,13 +157,6 @@ Singleton {
             })
         }
         return list
-    }
-
-    function ensureDevice(serial, modelId, label, isVirtual) {
-        if (!serial) return false
-        if (config.devices && config.devices[serial]) return true
-        _commitConfig(SD.ensureDeviceConfig(config, serial, modelId, label, isVirtual))
-        return true
     }
 
     function addVirtualDevice(modelId, label) {
@@ -466,6 +460,36 @@ Singleton {
         if (t === "sd_next_page") {
             return setDevicePage(serial, SD.stepDevicePage(devCfg, 1))
         }
+        // M07 plugin action dispatch (M05 bounded service commands or M06 Python handler)
+        const def = SD.findActionDef(t, pluginActions)
+        if (def && def.isPlugin) {
+            const cmd = def.serviceCommand || ""
+            if (cmd === "obs.switch_scene" && h && typeof h.switchObsScene === "function" && p.sceneName)
+                return !!h.switchObsScene(String(p.sceneName))
+            if (cmd === "obs.show_source" && h && typeof h.setObsSceneItem === "function" && p.sceneName && p.sourceName)
+                return !!h.setObsSceneItem(String(p.sceneName), String(p.sourceName), true)
+            if (cmd === "obs.hide_source" && h && typeof h.setObsSceneItem === "function" && p.sceneName && p.sourceName)
+                return !!h.setObsSceneItem(String(p.sceneName), String(p.sourceName), false)
+            if (cmd === "obs.enable_filter" && h && typeof h.setObsSourceFilter === "function" && p.sourceName && p.filterName)
+                return !!h.setObsSourceFilter(String(p.sourceName), String(p.filterName), true)
+            if (cmd === "obs.disable_filter" && h && typeof h.setObsSourceFilter === "function" && p.sourceName && p.filterName)
+                return !!h.setObsSourceFilter(String(p.sourceName), String(p.filterName), false)
+            if (cmd === "obs.reconnect" && h && typeof h.reconnectObs === "function")
+                return !!h.reconnectObs()
+            if (def.handler) {
+                pluginActionRunner.scriptPath = Quickshell.shellDir + "/" + def.handler
+                pluginActionRunner.payload = JSON.stringify({
+                    type: "trigger",
+                    actionId: def.id,
+                    params: p,
+                    key: keyIndex,
+                    serial: serial
+                }) + "\n"
+                pluginActionRunner.running = false
+                pluginActionRunner.running = true
+                return true
+            }
+        }
         return false
     }
 
@@ -497,7 +521,7 @@ Singleton {
             const totalKeys = p.keys || SD.modelInfo(devCfg.model).keys
             for (let k = 0; k < totalKeys; ++k) {
                 const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, k)
-                const vis = SD.resolveKeyVisual(keyCfg, live, null, i18n)
+                const vis = SD.resolveKeyVisual(keyCfg, live, null, i18n, pluginActions)
                 batch.push({ key: k, spec: vis })
             }
             _sendWorker({ type: "set_keys", serial: p.serial, keys: batch })
@@ -593,6 +617,46 @@ Singleton {
         stderr: SplitParser { onRead: line => {} }
     }
 
+    // One-shot M01/M07 plugin action discovery (passive, zero plugin code executed)
+    Process {
+        id: pluginDiscovery
+        command: ["python3", "-B", Quickshell.shellDir + "/core/plugin_registry.py"]
+        property string buffer: ""
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: chunk => { pluginDiscovery.buffer += chunk }
+        }
+        onExited: (code, status) => {
+            Qt.callLater(() => {
+                try {
+                    const reg = JSON.parse(pluginDiscovery.buffer)
+                    runtime.pluginActions = SD.mergePluginActions(reg)
+                    runtime.scheduleSyncKeys()
+                } catch (_) {
+                    runtime.pluginActions = []
+                }
+                pluginDiscovery.buffer = ""
+            })
+        }
+    }
+
+    // Generic M06 isolated Python action runner for handler-based M07 plugins
+    Process {
+        id: pluginActionRunner
+        property string scriptPath: ""
+        property string payload: ""
+        command: scriptPath ? ["python3", "-B", scriptPath] : ["true"]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running && payload) {
+                write(payload)
+                payload = ""
+            }
+        }
+        stdout: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => {} }
+    }
+
     // Persistent M06 HID worker
     Process {
         id: worker
@@ -631,8 +695,6 @@ Singleton {
                         if (msg.pressed === true && msg.serial) {
                             runtime.triggerKey(String(msg.serial), Number(msg.key))
                         }
-                    } else if (msg.type === "error" && msg.message) {
-                        runtime.lastActionFeedback = String(msg.message)
                     }
                 } catch (_) {}
             }

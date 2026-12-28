@@ -28,6 +28,7 @@ SplitView {
     property var deviceCfg: null
     property int configRevision: 0
     property int liveRevision: 0
+    property var pluginActions: []
     property var liveStateProvider: null
     property var obsScenesList: []
     property var obsSceneSourcesProvider: null
@@ -67,12 +68,31 @@ SplitView {
         if (!deviceCfg || !activePageObj) return SD.defaultKey()
         return SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndex)
     }
+    readonly property var unifiedActions: SD.allActions(pluginActions)
+    readonly property var activeActionDef: SD.findActionDef(activeKeyCfg.actionType, pluginActions)
     readonly property var currentLiveState: {
         void liveRevision
         void configRevision
         if (typeof liveStateProvider === "function" && serial)
             return liveStateProvider(serial)
         return ({})
+    }
+
+    function optionsForParamSource(source) {
+        if (source === "obs_scenes") return Array.isArray(obsScenesList) ? obsScenesList : []
+        if (source === "obs_sources") {
+            const sc = String(activeKeyCfg.params.sceneName || "")
+            return (typeof obsSceneSourcesProvider === "function" && sc) ? obsSceneSourcesProvider(sc) : []
+        }
+        if (source === "obs_filters") {
+            const sr = String(activeKeyCfg.params.sourceName || "")
+            return (typeof obsSourceFiltersProvider === "function" && sr) ? obsSourceFiltersProvider(sr) : []
+        }
+        if (source === "obs_macros") return Array.isArray(obsMacrosList) ? obsMacrosList.map(m => m.wid) : []
+        if (source === "audio_nodes") return Array.isArray(audioNodesList) ? audioNodesList.map(n => n.key) : []
+        if (source === "deck_pages") return Array.isArray(deckPagesList) ? deckPagesList.map(p => p.pid) : []
+        if (source === "sd_pages") return (deviceCfg && Array.isArray(deviceCfg.pages)) ? deviceCfg.pages.map(p => p.id) : []
+        return []
     }
 
     onSerialChanged: {
@@ -383,7 +403,7 @@ SplitView {
                                         ? SD.getKeyConfig(editor.deviceCfg, editor.activePageObj.id, index)
                                         : SD.defaultKey()
                                 }
-                                readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n)
+                                readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions)
                                 readonly property bool isSelected: index === editor.selectedKeyIndex
 
                                 color: vis.bg
@@ -556,14 +576,14 @@ SplitView {
                         objectName: "sdActionCombo"
                         Layout.fillWidth: true
                         popupZoom: editor.zoom
-                        model: SD.ACTION_TYPES.map(a => editor.tr(a.labelKey, null, a.fallback))
+                        model: editor.unifiedActions.map(a => a.labelKey ? editor.tr(a.labelKey, null, a.fallback) : a.fallback)
                         currentIndex: {
-                            const idx = SD.ACTION_TYPES.findIndex(a => a.id === editor.activeKeyCfg.actionType)
+                            const idx = editor.unifiedActions.findIndex(a => a.id === editor.activeKeyCfg.actionType)
                             return idx >= 0 ? idx : 0
                         }
                         onActivated: idx => {
-                            if (idx >= 0 && idx < SD.ACTION_TYPES.length)
-                                editor.updateSelectedKey({ actionType: SD.ACTION_TYPES[idx].id })
+                            if (idx >= 0 && idx < editor.unifiedActions.length)
+                                editor.updateSelectedKey({ actionType: editor.unifiedActions[idx].id })
                         }
                     }
                 }
@@ -747,6 +767,89 @@ SplitView {
                         onActivated: idx => {
                             if (idx >= 0 && idx < parent.sdPages.length)
                                 editor.updateSelectedKey({ params: { targetPageId: parent.sdPages[idx].id, targetPageName: parent.sdPages[idx].name } })
+                        }
+                    }
+                }
+
+                // Declarative auto-generated parameters for M07 plugin actions
+                Repeater {
+                    model: (editor.activeActionDef && editor.activeActionDef.isPlugin && Array.isArray(editor.activeActionDef.params))
+                        ? editor.activeActionDef.params : []
+                    delegate: ColumnLayout {
+                        id: dynParam
+                        required property var modelData
+                        Layout.fillWidth: true
+                        spacing: 4
+                        readonly property string pKey: String(modelData.key || "")
+                        readonly property string pType: String(modelData.type || "string")
+                        readonly property var sourceOpts: modelData.source ? editor.optionsForParamSource(modelData.source) : []
+                        readonly property var curVal: editor.activeKeyCfg.params && editor.activeKeyCfg.params[pKey] !== undefined
+                            ? editor.activeKeyCfg.params[pKey]
+                            : (modelData.default !== undefined ? modelData.default : (pType === "bool" ? false : (pType === "int" ? 0 : "")))
+
+                        function commitParam(val) {
+                            const patch = {}
+                            patch[pKey] = val
+                            editor.updateSelectedKey({ params: patch })
+                        }
+
+                        Text {
+                            text: String(dynParam.modelData.label || dynParam.pKey)
+                            font.pixelSize: 12
+                            color: editor.colors.muted
+                            textFormat: Text.PlainText
+                        }
+
+                        Studio.StudioComboBox {
+                            visible: dynParam.pType === "string" && dynParam.sourceOpts.length > 0
+                            Layout.fillWidth: true
+                            popupZoom: editor.zoom
+                            model: dynParam.sourceOpts
+                            currentIndex: Math.max(0, dynParam.sourceOpts.indexOf(String(dynParam.curVal || "")))
+                            onActivated: idx => {
+                                if (idx >= 0 && idx < dynParam.sourceOpts.length)
+                                    dynParam.commitParam(dynParam.sourceOpts[idx])
+                            }
+                        }
+
+                        TextField {
+                            visible: dynParam.pType === "string" || dynParam.pType === "color"
+                            Layout.fillWidth: true
+                            implicitHeight: 34
+                            font.pixelSize: 13
+                            color: editor.colors.text
+                            placeholderTextColor: editor.colors.muted
+                            placeholderText: String(dynParam.modelData.placeholder || "")
+                            text: String(dynParam.curVal || "")
+                            background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                            onEditingFinished: dynParam.commitParam(text.trim())
+                        }
+
+                        Studio.StudioComboBox {
+                            visible: dynParam.pType === "select" && Array.isArray(dynParam.modelData.options)
+                            Layout.fillWidth: true
+                            popupZoom: editor.zoom
+                            model: Array.isArray(dynParam.modelData.options) ? dynParam.modelData.options : []
+                            currentIndex: Math.max(0, model.indexOf(String(dynParam.curVal || "")))
+                            onActivated: idx => {
+                                if (idx >= 0 && idx < model.length) dynParam.commitParam(model[idx])
+                            }
+                        }
+
+                        Studio.StudioSwitch {
+                            visible: dynParam.pType === "bool"
+                            checked: !!dynParam.curVal
+                            onToggled: dynParam.commitParam(checked)
+                        }
+
+                        Studio.StudioSlider {
+                            visible: dynParam.pType === "int"
+                            Layout.fillWidth: true
+                            from: Number.isFinite(dynParam.modelData.min) ? dynParam.modelData.min : 0
+                            to: Number.isFinite(dynParam.modelData.max) ? dynParam.modelData.max : 100
+                            stepSize: 1
+                            value: Number(dynParam.curVal) || 0
+                            onMoved: dynParam.commitParam(Math.round(value))
                         }
                     }
                 }

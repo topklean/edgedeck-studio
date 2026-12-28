@@ -38,6 +38,10 @@ class StreamDeckTests(unittest.TestCase):
                                         "activeColor": "not-a-color",
                                         "params": {"sceneName": "Main"},
                                     },
+                                    "2": {
+                                        "actionType": "obs_actions.source_show",
+                                        "params": {"sceneName": "Main", "sourceName": "Webcam"},
+                                    },
                                     "99": {"actionType": "obs_scene"},
                                     "1": {"actionType": "invalid_action", "label": ""},
                                 },
@@ -61,6 +65,8 @@ class StreamDeckTests(unittest.TestCase):
             self.assertEqual(dev["model"], "xl")
             keys = dev["pages"][0]["keys"]
             self.assertIn("0", keys)
+            self.assertIn("2", keys)
+            self.assertEqual(keys["2"]["actionType"], "obs_actions.source_show")
             self.assertEqual(keys["0"]["activeColor"], "")
             self.assertNotIn("99", keys)
             self.assertNotIn("1", keys)

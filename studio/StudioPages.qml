@@ -198,6 +198,7 @@ ColumnLayout {
             deviceCfg: editorPage.editedStreamDeckCfg
             configRevision: editorPage.sdRuntime ? editorPage.sdRuntime.configRevision : 0
             liveRevision: editorPage.sdRuntime ? editorPage.sdRuntime.liveRevision : 0
+            pluginActions: editorPage.sdRuntime ? editorPage.sdRuntime.pluginActions : []
             liveStateProvider: editorPage.sdRuntime ? (s => editorPage.sdRuntime.liveStateSnapshot(s)) : null
             obsScenesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsScenes()) : []
             obsSceneSourcesProvider: editorPage.sdRuntime ? (sc => editorPage.sdRuntime.obsSceneSources(sc)) : null

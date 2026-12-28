@@ -45,6 +45,7 @@ VALID_ACTIONS = frozenset({
 })
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 PAGE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,48}$")
+PLUGIN_ACTION_RE = re.compile(r"^[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}$")
 
 
 def config_path(root_override: str | Path | None = None) -> Path:
@@ -55,7 +56,7 @@ def _normalize_key(raw: object) -> dict:
     if not isinstance(raw, dict):
         return {"actionType": "none", "label": "", "iconPath": "", "bgColor": "", "activeColor": "", "params": {}}
     action = str(raw.get("actionType") or "none").strip()
-    if action not in VALID_ACTIONS:
+    if action not in VALID_ACTIONS and not PLUGIN_ACTION_RE.fullmatch(action):
         action = "none"
     params = {}
     raw_params = raw.get("params")

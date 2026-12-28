@@ -2255,8 +2255,6 @@ var data = {
   "streamdeck.diag.readyTitle": "Pont HID prêt",
   "streamdeck.diag.udevHint": "Ajoute /etc/udev/rules.d/50-elgato.rules (VID 0x0fd9, TAG+=\"uaccess\") puis rebranche l'appareil.",
   "streamdeck.diag.udevTitle": "Droits USB (udev) requis",
-  "streamdeck.emptyCenter.body": "Branche un Stream Deck Mini, MK.2, XL ou Neo, ou crée un appareil virtuel pour concevoir et tester tes touches directement dans Studio.",
-  "streamdeck.emptyCenter.title": "Configurer un Elgato Stream Deck",
   "streamdeck.emptyList": "Aucun Stream Deck détecté. Branche un appareil USB ou ajoute un Stream Deck virtuel ci-dessus.",
   "streamdeck.gridHint": "Clic : sélectionner une touche · Double-clic ou « Tester l'appui » : exécuter l'action en direct.",
   "streamdeck.hardware.enabled": "Actif dans Pages et widgets",
@@ -2273,11 +2271,8 @@ var data = {
   "streamdeck.inspector.test": "Tester l'appui",
   "streamdeck.inspector.title": "Touche #{index}",
   "streamdeck.keysCount": "{count} touches",
-  "streamdeck.pages.add": "Page",
   "streamdeck.pages.addNew": "Nouvelle page",
   "streamdeck.pages.heading": "PAGES",
-  "streamdeck.pages.label": "Pages :",
-  "streamdeck.pages.remove": "Suppr.",
   "streamdeck.param.audioNode": "Périphérique / source PipeWire",
   "streamdeck.param.deckPage": "Page EdgeDeck cible",
   "streamdeck.param.filterPlaceholder": "Nom du filtre OBS…",
@@ -2307,8 +2302,6 @@ var data = {
   "streamdeck.tile.sdPage": "Dossier",
   "streamdeck.tile.sdPrev": "SD préc.",
   "streamdeck.tile.source": "Source",
-  "streamdeck.title": "Stream Deck",
   "streamdeck.virtual.add": "+ Virtuel",
-  "streamdeck.virtual.remove": "Supprimer cet appareil virtuel",
-  "streamdeck.virtual.title": "Mode aperçu virtuel"
+  "streamdeck.virtual.remove": "Supprimer cet appareil virtuel"
 }

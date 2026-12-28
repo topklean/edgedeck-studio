@@ -93,4 +93,42 @@ check(musVis.badge === "PLAY" && musVis.active === true && musVis.sublabel === "
 const pageVis = SD.resolveKeyVisual({ actionType: "deck_page", params: { pageId: "p-main", pageName: "Main" } }, { deckCurrentPage: "p-main" }, null, null);
 check(pageVis.active === true && pageVis.badge === "ACTIF", "Deck active page visual");
 
+// 6. M07 plugin actions discovery, needsObs & visual resolution
+check(SD.isPluginActionId("obs_actions.source_show") === true, "valid plugin action id");
+check(SD.isPluginActionId("invalid") === false, "non-prefixed action id rejected");
+const fakeReg = {
+    apiVersion: 1,
+    plugins: [{
+        id: "obs_actions",
+        name: "OBS Studio Actions",
+        services: ["obs"],
+        actions: [
+            { id: "obs_actions.source_show", name: "OBS · Afficher source", category: "OBS Studio", icon: "studio/icons/pages/video.svg", targets: ["streamdeck"], serviceCommand: "obs.show_source", params: [{ key: "sceneName", type: "string", label: "Scène" }] },
+            { id: "obs_actions.reconnect", name: "OBS · Reconnecter", category: "OBS Studio", icon: "studio/icons/pages/obs.svg", targets: ["streamdeck"], serviceCommand: "obs.reconnect", params: [] }
+        ]
+    }]
+};
+const merged = SD.mergePluginActions(fakeReg);
+check(merged.length === 2 && merged[0].isPlugin === true, "mergePluginActions extracts 2 actions");
+check(SD.allActions(merged).length === SD.ACTION_TYPES.length + 2, "allActions combines native + plugin");
+
+let pluginCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "virtual-9", "mk2", "Test", true);
+pluginCfg = SD.setKeyConfig(pluginCfg, "virtual-9", "page-1", 0, {
+    actionType: "obs_actions.source_show",
+    params: { sceneName: "Main", sourceName: "Webcam" }
+});
+check(SD.configNeedsObs(pluginCfg, merged) === true, "plugin obs action sets configNeedsObs");
+const plugVisOn = SD.resolveKeyVisual(
+    SD.getKeyConfig(pluginCfg.devices["virtual-9"], "page-1", 0),
+    { obs: { obs_connected: true, scene_items: { Main: [{ name: "Webcam", enabled: true }] } } },
+    null, null, merged
+);
+check(plugVisOn.badge === "ON" && plugVisOn.active === true && plugVisOn.label === "Webcam", "plugin obs.show_source active visual");
+const reconVis = SD.resolveKeyVisual(
+    { actionType: "obs_actions.reconnect" },
+    { obs: { obs_connected: true } },
+    null, null, merged
+);
+check(reconVis.badge === "OK" && reconVis.active === true, "plugin obs.reconnect connected visual");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

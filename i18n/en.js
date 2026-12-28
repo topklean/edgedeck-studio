@@ -2255,8 +2255,6 @@ var data = {
   "streamdeck.diag.readyTitle": "HID bridge ready",
   "streamdeck.diag.udevHint": "Add /etc/udev/rules.d/50-elgato.rules (VID 0x0fd9, TAG+=\"uaccess\") then replug the device.",
   "streamdeck.diag.udevTitle": "USB permissions (udev) required",
-  "streamdeck.emptyCenter.body": "Plug in a Stream Deck Mini, MK.2, XL or Neo, or create a virtual device to design and test keys directly in Studio.",
-  "streamdeck.emptyCenter.title": "Set up an Elgato Stream Deck",
   "streamdeck.emptyList": "No Stream Deck detected. Plug in a USB device or add a virtual Stream Deck above.",
   "streamdeck.gridHint": "Click: select a key · Double-click or “Test press”: trigger the live action.",
   "streamdeck.hardware.enabled": "Active in Pages & widgets",
@@ -2273,11 +2271,8 @@ var data = {
   "streamdeck.inspector.test": "Test press",
   "streamdeck.inspector.title": "Key #{index}",
   "streamdeck.keysCount": "{count} keys",
-  "streamdeck.pages.add": "Page",
   "streamdeck.pages.addNew": "New page",
   "streamdeck.pages.heading": "PAGES",
-  "streamdeck.pages.label": "Pages:",
-  "streamdeck.pages.remove": "Delete",
   "streamdeck.param.audioNode": "PipeWire device / stream",
   "streamdeck.param.deckPage": "Target EdgeDeck page",
   "streamdeck.param.filterPlaceholder": "OBS filter name…",
@@ -2307,8 +2302,6 @@ var data = {
   "streamdeck.tile.sdPage": "Folder",
   "streamdeck.tile.sdPrev": "SD prev",
   "streamdeck.tile.source": "Source",
-  "streamdeck.title": "Stream Deck",
   "streamdeck.virtual.add": "+ Virtual",
-  "streamdeck.virtual.remove": "Remove this virtual device",
-  "streamdeck.virtual.title": "Virtual preview mode"
+  "streamdeck.virtual.remove": "Remove this virtual device"
 }
