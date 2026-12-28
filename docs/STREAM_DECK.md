@@ -1,8 +1,8 @@
 # Elgato Stream Deck — Guide d’installation (Arch Linux)
 
-EdgeDeck Studio intègre un onglet **Stream Deck** (Mini `3×2`, Original/MK.2 `5×3`, XL `8×4`, Neo `4×2`) fonctionnant :
+EdgeDeck Studio intègre le support des **Elgato Stream Deck** (Mini `3×2`, Original/MK.2 `5×3`, XL `8×4`, Neo `4×2`, **Stream Deck+** `4×2` + 4 molettes rotatives + bande tactile LCD `800×100`) fonctionnant :
 - **sans aucune dépendance supplémentaire** en **mode aperçu virtuel** dans Studio ;
-- avec un appareil USB physique via le worker Python M06 (`modules/streamdeck/streamdeck_worker.py`).
+- avec un ou plusieurs appareils USB physiques simultanés via le worker Python M06 (`modules/streamdeck/streamdeck_worker.py`).
 
 ## 1. Prérequis système (Arch Linux)
 
@@ -44,14 +44,15 @@ sudo udevadm trigger
 
 ## 4. Persistance & Profils
 
-La configuration des appareils et des touches est stockée par profil dans :
+La configuration des appareils, touches et molettes est stockée par profil dans :
 `~/.config/edge-deck-studio/profiles/<id>/streamdecks.json`
 
 Elle est automatiquement clonée avec les profils et ne modifie pas le schéma 1 de `dashboard.json`.
 
-## 5. Actions intégrées (v0.8.1)
+## 5. Actions intégrées (v0.8.2)
 
-- **Stream Deck** : navigation (`Page`, `Précédente`, `Suivante`, `Accueil`, `Retour`, `Dossier` avec bouton Retour auto, `N° de page`), changement de profil EdgeDeck, luminosité (`+` / `−` / palier ou cycle), veille écran LCD (réveil au premier appui), `Multi-action`, `Multi-action bascule` (A/B), `Minuterie` live, `Horloge / Date` live, `Séparateur`.
-- **OBS Studio** (`plugins/obs_actions/plugin.json`, partagées Stream Deck & Deck) : scènes, sources, filtres, macros, Stream ON/OFF, Enregistrement ON/OFF & Pause, Replay Buffer ON/OFF & Sauvegarde, Caméra virtuelle, Mode Studio & Transition, Scène d'aperçu, Collection de scènes, Profil OBS, Mute & Volume audio OBS, Contrôle média, Capture d'écran, Chapitre d'enregistrement et Reconnexion WebSocket.
-- **Système (OS)** (`modules/streamdeck/streamdeck_sysaction.py`) : raccourcis clavier, bascule de raccourci, saisie de texte, ouverture d'application/fichier, ouverture d'URL, commande shell.  
-  *Note Wayland (Niri/Hyprland/Sway)* : installez `wtype` (`sudo pacman -S wtype`) pour l'envoi de raccourcis clavier et la saisie de texte (ou `xdotool` sous X11).
+- **Stream Deck (touches)** : navigation (`Page`, `Précédente`, `Suivante`, `Accueil`, `Retour`, `Dossier` avec bouton Retour auto, `N° de page`), changement de profil EdgeDeck, luminosité (`+` / `−` / palier ou cycle), veille écran LCD (cet appareil ou **tous les Stream Deck** avec **réveil groupé** au premier appui sur n’importe quel appareil), `Multi-action`, `Multi-action bascule` (A/B), `Minuterie` live, `Horloge / Date` live, `Séparateur`.
+- **Stream Deck+ (4 molettes & bande tactile `800×100`)** : Volume audio PipeWire (`audio_volume`), Volume source OBS (`obs_input_volume`), Luminosité Stream Deck (`sd_brightness`), Pages Stream Deck (`sd_page_step`), Pages EdgeDeck (`deck_page_step`), Volume / piste musique (`music_volume_track`) — avec appui molette, tap sur la bande tactile et glissement gauche/droite pour changer de page.
+- **OBS Studio** (`plugins/obs_actions/plugin.json`, partagées Stream Deck & Deck) : scènes, sources, filtres, macros, Stream ON/OFF, Enregistrement ON/OFF & Pause, Replay Buffer ON/OFF & Sauvegarde, Caméra virtuelle, Mode Studio & Transition, Scène d’aperçu, Collection de scènes, Profil OBS, Mute & Volume audio OBS, Contrôle média, Capture d’écran, Chapitre d’enregistrement et Reconnexion WebSocket.
+- **Système (OS)** (`modules/streamdeck/streamdeck_sysaction.py`) : raccourcis clavier, bascule de raccourci, saisie de texte, ouverture d’application/fichier, ouverture d’URL, commande shell.  
+  *Note Wayland (Niri/Hyprland/Sway)* : installez `wtype` (`sudo pacman -S wtype`) pour l’envoi de raccourcis clavier et la saisie de texte (ou `xdotool` sous X11).
