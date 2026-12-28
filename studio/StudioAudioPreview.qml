@@ -10,6 +10,13 @@ import "../widgets" as Widgets
 Rectangle {
     id: sample
     required property var theme
+    property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, params, fallbackText) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     property var names: ["Master", "Music", "Discord", "Micro"]
     property real stripWidth: 90
     property bool compact: false
@@ -76,11 +83,12 @@ Rectangle {
                                 mode:2; active:visible && !strip.muted
                                 levels:[[.68,.52],[.92,.74],[0,0],[.4,.62]][strip.index%4].map(v => v * strip.fraction)
                                 idleColor:sample.theme.border; labelColor:sample.theme.muted
+                                i18n:sample.i18n
                             }
                         }
                         Widgets.AudioMuteButton {
                             Layout.fillWidth:true; Layout.preferredHeight:28
-                            theme:sample.theme; muted:strip.muted
+                            theme:sample.theme; muted:strip.muted; i18n:sample.i18n
                             onClicked:strip.muted=!strip.muted
                         }
                     }
@@ -89,7 +97,7 @@ Rectangle {
         }
         Text {
             anchors.centerIn:parent; visible:sample.names.length===0
-            text:"Aucune piste affichée"; color:sample.theme.muted; font.pixelSize:12
+            text:sample.tr("studio.audioPreview.empty", null, "Aucune piste affichée"); color:sample.theme.muted; font.pixelSize:12
         }
     }
 }

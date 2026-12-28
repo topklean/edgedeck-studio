@@ -7,6 +7,13 @@ Rectangle {
     id: control
     required property var media
     required property var theme
+    property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, fallbackText) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
     property string action: "toggle"
     property var navigation: null
     property bool preview: false
@@ -78,7 +85,10 @@ Rectangle {
         }
     }
     Accessible.role: Accessible.Button
-    Accessible.name: action === "next" ? "Suivant" : action === "previous" ? "Précédent" : playing ? "Pause" : "Lecture"
+    Accessible.name: action === "next" ? tr("widget.media.next", "Suivant")
+        : action === "previous" ? tr("widget.media.previous", "Précédent")
+        : playing ? tr("widget.media.pause", "Pause")
+        : tr("widget.media.play", "Lecture")
     Accessible.onPressAction: if (!preview && media && media.player) media.act(action, media.player.dbusName)
     MouseArea {
         id: gesture

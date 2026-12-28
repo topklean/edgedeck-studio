@@ -33,6 +33,7 @@ function controller(profile){
     wantPlayback:false, generation:0, resettingPlayer:false, resolveProc:{running:false},
     resolveSoon:timer(),resolveTimeout:timer(),playbackTimeout:timer(),retry:timer(),
     audio:{},player:{stop(){this.stopped=true}},timing(){}});
+  vm.runInContext(qml.slice(qml.indexOf('function tr('),qml.indexOf('property string actualQuality:')),c);
   vm.runInContext(qml.slice(qml.indexOf('function stopPlayback()'),qml.indexOf('readonly property Timer resolveSoonTimer')),c);
   c.startPlayback();
   return c;

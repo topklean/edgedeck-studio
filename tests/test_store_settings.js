@@ -31,7 +31,8 @@ function store() {
         revision:0, preservedJson:'{}', selectedWidget:'', selectedWidgets:[], selectionAnchor:'', _syncingSelection:false, status:'', console:{warn:()=>{}},
         disk:{text:()=>fs.readFileSync(file,'utf8'),setText:text=>{writes++;fs.writeFileSync(file,text)}}
     });
-    for (const [start,end] of [['function isWidgetSelected(', 'function clearSelection('],
+    for (const [start,end] of [['function _tr(', 'property bool allowEmptyPages:'],
+        ['function isWidgetSelected(', 'function clearSelection('],
         ['function clearSelection(', 'property string status:'],
         ['function widgetIndex(', 'function spec('],
         ['function snapshot(', 'Component.onCompleted: if (configPath) load()'],

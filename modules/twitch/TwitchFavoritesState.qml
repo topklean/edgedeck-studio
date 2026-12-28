@@ -9,13 +9,22 @@ QtObject {
     required property string script
     required property string profileScript
     property string accountId: ""
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property var activeClients: []
     readonly property bool activePage: activeClients.length > 0
     property bool loaded: false
     property bool receivedState: false
     property string stateAction: ""
     property var requester: null
-    property string notice: "Chargement des favoris…"
+    property string notice: tr("twitch.favState.loading", null, "Chargement des favoris…")
     property string selected: ""
     signal operationStarted(string action)
     signal operationApplied(var client, string action, string channel)
@@ -58,7 +67,7 @@ QtObject {
         stateAction = action
         const prefix = (typeof accountId === "string" && accountId) ? ["--account", accountId] : []
         stateWorker.command = ["python3", "-u", script].concat(prefix, [action], action === "load" ? [] : [value])
-        if (action === "import") notice = "Import en cours…"
+        if (action === "import") notice = tr("twitch.favState.importing", null, "Import en cours…")
         operationStarted(action)
         stateWorker.running = true
         return true
@@ -66,7 +75,7 @@ QtObject {
     function acceptState(line) {
         try {
             const data = JSON.parse(line)
-            if (!data.ok) { receivedState = true; notice = (stateAction === "import" ? "Import : " : "") + data.message; return }
+            if (!data.ok) { receivedState = true; notice = (stateAction === "import" ? tr("twitch.favState.importPrefix", null, "Import : ") : "") + data.message; return }
             if (stateAction === "select" && data.selected !== stateWorker.command[stateWorker.command.length - 1])
                 throw new Error("Unexpected selection")
             if (data.ok !== true || (data.groups !== undefined && !Array.isArray(data.groups)) ||
@@ -90,13 +99,15 @@ QtObject {
             }
             selected = data.selected
             loaded = true
-            notice = (stateAction === "import" ? "Import terminé · " : "") + channels.length + " favori(s)"
+            notice = stateAction === "import"
+                ? tr("twitch.favState.importDone", { count: channels.length }, "Import terminé · " + channels.length + " favori(s)")
+                : tr("twitch.favorites.count", { count: channels.length }, channels.length + " favori(s)")
             operationApplied(requester, stateAction, selected)
-        } catch (e) { notice = (stateAction === "import" ? "Import : " : "") + "Réponse favoris invalide." }
+        } catch (e) { notice = (stateAction === "import" ? tr("twitch.favState.importPrefix", null, "Import : ") : "") + tr("twitch.favState.invalidResponse", null, "Réponse favoris invalide.") }
     }
     function stateExited(code) {
         requester = null
-        if (!receivedState) notice = (stateAction === "import" ? "Import : " : "") + "Service favoris indisponible."
+        if (!receivedState) notice = (stateAction === "import" ? tr("twitch.favState.importPrefix", null, "Import : ") : "") + tr("twitch.favState.serviceUnavailable", null, "Service favoris indisponible.")
         stateSettled()
     }
     property var groups: [{id:"ungrouped", name:"Non classés"}]

@@ -125,7 +125,7 @@ Rectangle {
         if (preview || managementMode || !activePage || !enabled || !favorites || !favorites.profileLive(channel)) return false
         const acctId = resolvedAccount && resolvedAccount.user_id ? resolvedAccount.user_id : ""
         if (!navigation || !navigation.playFavorite(channel, acctId)) {
-            feedback = "Lecteur Twitch absent ou occupé."
+            feedback = root.tr("twitch.favorites.playerUnavailable", null, "Lecteur Twitch absent ou occupé.")
             return false
         }
         feedback = ""

@@ -1,10 +1,25 @@
 // Pure M04 contract, playback/playlist helpers and Canvas waveform renderer for music_player.
 
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback);
+    if (t && typeof t.t === "function") return t.t(key, params, fallback);
+    let text = fallback !== undefined ? String(fallback) : String(key);
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]));
+    }
+    return text;
+}
+
 var WAVEFORM_MODES = [
     { id: "track", label: "Waveform de la piste" },
     { id: "live", label: "Temps réel (lecture)" },
     { id: "both", label: "Piste + temps réel" }
 ];
+
+function waveformModeLabel(id, t) {
+    const found = WAVEFORM_MODES.find(m => m.id === id);
+    return found ? _tr(t, "music.waveformMode." + found.id, null, found.label) : String(id || "");
+}
 
 var WAVEFORM_STYLES = [
     { id: "capsule", label: "Capsules néon (moderne)", shortLabel: "Capsules" },
@@ -16,9 +31,14 @@ var WAVEFORM_STYLES = [
     { id: "line", label: "Courbe oscilloscope", shortLabel: "Oscillo" }
 ];
 
-function styleShortLabel(style) {
+function waveformStyleLabel(id, t) {
+    const found = WAVEFORM_STYLES.find(s => s.id === id);
+    return found ? _tr(t, "music.waveformStyle." + found.id, null, found.label) : String(id || "");
+}
+
+function styleShortLabel(style, t) {
     const found = WAVEFORM_STYLES.find(s => s.id === style);
-    return found ? found.shortLabel : (style || "Capsules");
+    return found ? _tr(t, "music.waveformStyleShort." + found.id, null, found.shortLabel) : (style || _tr(t, "music.waveformStyleShort.capsule", null, "Capsules"));
 }
 
 var REPEAT_MODES = [
@@ -26,6 +46,11 @@ var REPEAT_MODES = [
     { id: "all", label: "Playlist" },
     { id: "one", label: "Piste" }
 ];
+
+function repeatModeLabel(id, t) {
+    const found = REPEAT_MODES.find(r => r.id === id);
+    return found ? _tr(t, "music.repeatMode." + found.id, null, found.label) : String(id || "");
+}
 
 var SORT_MODES = [
     { id: "custom", label: "Ordre personnalisé", shortLabel: "Ordre" },
@@ -36,16 +61,31 @@ var SORT_MODES = [
     { id: "lossless", label: "Lossless d'abord", shortLabel: "Lossless" }
 ];
 
+function sortModeLabel(id, t) {
+    const found = SORT_MODES.find(s => s.id === id);
+    return found ? _tr(t, "music.sortMode." + found.id, null, found.label) : String(id || "");
+}
+
 var VIEW_MODES = [
     { id: "tracks", label: "Liste des pistes", shortLabel: "Pistes" },
     { id: "albums", label: "Albums (jaquettes)", shortLabel: "Albums" },
     { id: "folders", label: "Dossiers (jaquettes)", shortLabel: "Dossiers" }
 ];
 
+function viewModeLabel(id, t) {
+    const found = VIEW_MODES.find(m => m.id === id);
+    return found ? _tr(t, "music.viewMode." + found.id, null, found.label) : String(id || "");
+}
+
 var GROUPS_LAYOUTS = [
     { id: "grid", label: "Grille de jaquettes" },
     { id: "list", label: "Liste détaillée" }
 ];
+
+function groupsLayoutLabel(id, t) {
+    const found = GROUPS_LAYOUTS.find(g => g.id === id);
+    return found ? _tr(t, "music.groupsLayout." + found.id, null, found.label) : String(id || "");
+}
 
 function normalizeGroupsLayout(value) {
     return (value === "grid" || value === "list") ? value : undefined;
@@ -66,9 +106,9 @@ function normalizeViewMode(v) {
     return (v === "tracks" || v === "albums" || v === "folders") ? v : undefined;
 }
 
-function viewModeShortLabel(mode) {
+function viewModeShortLabel(mode, t) {
     const found = VIEW_MODES.find(m => m.id === mode);
-    return found ? found.shortLabel : "Pistes";
+    return found ? _tr(t, "music.viewModeShort." + found.id, null, found.shortLabel) : _tr(t, "music.viewModeShort.tracks", null, "Pistes");
 }
 
 function cycleViewMode(mode) {
@@ -81,9 +121,9 @@ function normalizeSortMode(v) {
     return ["custom", "title", "artist", "album", "duration", "lossless"].indexOf(v) >= 0 ? v : undefined;
 }
 
-function sortModeShortLabel(mode) {
+function sortModeShortLabel(mode, t) {
     const found = SORT_MODES.find(s => s.id === mode);
-    return found ? found.shortLabel : "Ordre";
+    return found ? _tr(t, "music.sortModeShort." + found.id, null, found.shortLabel) : _tr(t, "music.sortModeShort.custom", null, "Ordre");
 }
 
 function cycleSortMode(mode) {
@@ -334,18 +374,28 @@ function isFavoriteTrack(favoritesMap, track) {
     return !!(favoritesMap && track && typeof track.path === "string" && favoritesMap[track.path]);
 }
 
-function formatAddFeedback(playlistName, added, skippedDuplicates) {
+function formatAddFeedback(playlistName, added, skippedDuplicates, t) {
     const a = Math.max(0, Number(added) || 0);
     const s = Math.max(0, Number(skippedDuplicates) || 0);
-    const target = playlistName ? ("« " + playlistName + " »") : "la playlist";
+    const target = playlistName
+        ? _tr(t, "music.addFeedback.namedTarget", { name: playlistName }, "« " + playlistName + " »")
+        : _tr(t, "music.addFeedback.defaultTarget", null, "la playlist");
     if (a === 0 && s > 0) {
-        return s === 1 ? ("Déjà présente dans " + target) : (s + " pistes déjà dans " + target);
+        return s === 1
+            ? _tr(t, "music.addFeedback.alreadyOne", { target: target }, "Déjà présente dans " + target)
+            : _tr(t, "music.addFeedback.alreadyMany", { count: s, target: target }, s + " pistes déjà dans " + target);
     }
-    if (a === 1 && s === 0) return "Ajoutée à " + target;
+    if (a === 1 && s === 0) return _tr(t, "music.addFeedback.addedOne", { target: target }, "Ajoutée à " + target);
     if (a > 0 && s > 0) {
-        return a + " ajoutée" + (a > 1 ? "s" : "") + " · " + s + " doublon" + (s > 1 ? "s" : "") + " ignoré" + (s > 1 ? "s" : "");
+        const addedPart = a === 1
+            ? _tr(t, "music.addFeedback.addedShortOne", { count: a }, a + " ajoutée")
+            : _tr(t, "music.addFeedback.addedShortMany", { count: a }, a + " ajoutées");
+        const skippedPart = s === 1
+            ? _tr(t, "music.addFeedback.skippedShortOne", { count: s }, s + " doublon ignoré")
+            : _tr(t, "music.addFeedback.skippedShortMany", { count: s }, s + " doublons ignorés");
+        return addedPart + " · " + skippedPart;
     }
-    if (a > 1) return a + " pistes ajoutées à " + target;
+    if (a > 1) return _tr(t, "music.addFeedback.addedMany", { count: a, target: target }, a + " pistes ajoutées à " + target);
     return "";
 }
 
@@ -559,18 +609,20 @@ function peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, 
     return null;
 }
 
-function formatUpNext(peek) {
+function formatUpNext(peek, t) {
     if (!peek || !peek.track) return "";
-    const title = peek.track.title || peek.track.fileName || "Piste";
+    const title = peek.track.title || peek.track.fileName || _tr(t, "music.upNext.trackFallback", null, "Piste");
     const artist = peek.track.artist ? (" — " + peek.track.artist) : "";
+    const item = title + artist;
     if (peek.source === "queue") {
-        const badge = peek.queueCount > 1 ? (" (file · " + peek.queueCount + ")") : " (file)";
-        return "À suivre" + badge + " : " + title + artist;
+        return peek.queueCount > 1
+            ? _tr(t, "music.upNext.queueMulti", { count: peek.queueCount, item: item }, "À suivre (file · " + peek.queueCount + ") : " + item)
+            : _tr(t, "music.upNext.queueSingle", { item: item }, "À suivre (file) : " + item);
     }
     if (peek.source === "repeat-one") {
-        return "En boucle : " + title + artist;
+        return _tr(t, "music.upNext.repeatOne", { item: item }, "En boucle : " + item);
     }
-    return "À suivre : " + title + artist;
+    return _tr(t, "music.upNext.next", { item: item }, "À suivre : " + item);
 }
 
 function normalizeSessionState(raw) {

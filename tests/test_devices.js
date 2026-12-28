@@ -578,3 +578,75 @@ assert.ok(read('studio/StudioPreferences.qml').includes('\\/displays\\/[^/]+\\.j
 assert.equal((read('studio/StudioWindow.qml').match(/^    Component\.onCompleted:/gm) || []).length, 1, 'StudioWindow single top-level Component.onCompleted');
 assert.equal((deckCanvasSrc.match(/^        Component\.onCompleted:/gm) || []).length, 1, 'DeckCanvas canvas single Component.onCompleted');
 console.log('PASS Devices: pool multi-écrans stable (zéro déco Twitch / routage audio préservé), sans bandeau haut, sélecteur Pages adaptatif.');
+
+// Full i18n localization of Devices.js helpers (EN + FR) and VCP feature labels.
+const i18nCtx = vm.createContext({});
+vm.runInContext(read('core/I18n.js').replace(/^\.pragma library\s*/m, ''), i18nCtx);
+const loadDict = rel => { const c = vm.createContext({}); vm.runInContext(read(rel).replace(/^\.pragma library\s*/m, ''), c); return c.data; };
+const dicts = { en: loadDict('i18n/en.js'), fr: loadDict('i18n/fr.js') };
+const tEn = (k, p, fb) => i18nCtx.translate(dicts, 'en', 'en', k, p, fb);
+const tFr = (k, p, fb) => i18nCtx.translate(dicts, 'fr', 'en', k, p, fb);
+
+assert.equal(context.status(null, tEn), 'Invalid output name');
+assert.equal(context.status({status:'resolved'}, tEn), 'Unique match');
+assert.equal(context.status({status:'ambiguous'}, tEn), 'Ambiguous name');
+assert.equal(context.status({status:'missing'}, tEn), 'Output missing');
+assert.equal(context.dimensions(null, tEn), 'Unknown dimensions');
+assert.equal(context.dimensions(resolveDeck('primary','DP-3',[{...a,width:0}]).target, tEn), '? × 720 (reported by Qt)');
+assert.equal(context.scanStatus({connected:2,unknownModels:0,unavailable:0}, recognized, tEn), 'Edge recognized: DP-7');
+assert.equal(context.scanStatus({connected:0,unknownModels:0,unavailable:0}, {status:'missing',target:null}, tEn), 'No display detected by Qt.');
+assert.equal(context.scanStatus({connected:1,unknownModels:1,unavailable:0}, {status:'missing',target:null}, tEn), 'Edge unconfirmed: some model information is unavailable.');
+assert.equal(context.scanStatus({connected:1,unknownModels:0,unavailable:0}, {status:'missing',target:null}, tEn), 'No XENEON EDGE detected among models reported by Qt.');
+assert.equal(context.sourceLabel('ok', tEn), 'Available');
+assert.equal(context.sourceLabel('partial', tEn), 'Partial');
+assert.equal(context.sourceLabel('unavailable', tEn), 'Unavailable');
+assert.equal(context.sourceLabel('missing', tEn), 'Not found');
+assert.equal(context.sourceLabel('timeout', tEn), 'Timed out');
+assert.equal(context.sourceLabel('error', tEn), 'Error');
+assert.equal(context.sourceLabel('mismatch', tEn), 'Different identity');
+assert.equal(context.sourceLabel('unsupported', tEn), 'Unavailable for this session');
+assert.equal(context.sourceLabel('other', tEn), 'Not queried');
+assert.equal(context.valueLabel('', tEn), 'Unknown');
+assert.equal(context.modeLabel(null, tEn), 'Unknown');
+assert.equal(context.metric(null, '×', tEn), 'Unknown');
+const enChoices = context.modeChoices([nativeMode, altMode], nativeMode.id, tEn);
+assert.match(enChoices[0].label, /current · preferred/);
+const enVcpOpts = JSON.parse(JSON.stringify(context.choiceFeatureOptions(colour, tEn)));
+assert.deepEqual(enVcpOpts, [{value:'01', label:'0x01'}, {value:'05', label:'0x05 · current'}]);
+for (const [code, enName, frName] of [
+    ['10','Brightness','Luminosité'], ['12','Contrast','Contraste'], ['13','Backlight','Rétroéclairage'],
+    ['16','Red gain','Gain rouge'], ['18','Green gain','Gain vert'], ['1A','Blue gain','Gain bleu'],
+    ['6B','White backlight','Rétroéclairage blanc'], ['87','Sharpness','Netteté'],
+    ['14','Color preset','Préréglage couleur'], ['60','Video input','Entrée vidéo']
+]) {
+    assert.equal(context.featureLabel({code, label:frName}, tEn), enName);
+    assert.equal(context.featureLabel({code, label:frName}, tFr), frName);
+}
+assert.equal(context.featureLabel({code:'FF', label:'VCP FF'}, tEn), 'VCP FF');
+
+const enOtherInfo = JSON.parse(JSON.stringify(screenInformationRows(mixedDesc.rows[1], {cols: 64, rows: 36}, tEn)));
+assert.equal(enOtherInfo.identity.find(r => r.label === 'Connector').value, 'DP-1');
+assert.equal(enOtherInfo.identity.find(r => r.label === 'Model (Qt)').value, 'Not provided');
+assert.equal(enOtherInfo.identity.find(r => r.label === 'Interaction type').value, 'Standard display (non-touch · mouse)');
+assert.equal(enOtherInfo.characteristics.find(r => r.label === 'Dimensions (Qt)').value, '1920 × 1080 px');
+assert.equal(enOtherInfo.characteristics.find(r => r.label === 'Adapted Deck grid').value, '64 × 36 (1280 × 720 logical px)');
+
+const enFullRows = informationRows(recognized.target, {
+    modes:[nativeMode], currentMode:nativeMode.id, manufacturer:'Fixture',
+    physicalMm:[360,110], logicalSize:[2560,720], position:[0,1800], scale:1,
+    transform:'Normal', vrrSupported:true, vrrEnabled:false, maxBpc:8
+}, {manufacturerId:'CRX', productCode:12345, binarySerial:42, year:2011, week:23,
+    version:'1.4', digital:true, validExtensions:1, extensionCount:1, gamma:2.2},
+    {bus:8,connector:'card1-DP-7',vcpVersion:'2.2'}, tEn);
+assert.equal(enFullRows.identity.find(r => r.label === 'Declared manufacturer').value, 'Fixture');
+assert.equal(enFullRows.identity.find(r => r.label === 'Serial number').value, 'fixture · Qt');
+assert.equal(enFullRows.identity.find(r => r.label === 'Declared manufacture').value, '2011 · week 23');
+assert.equal(enFullRows.identity.find(r => r.label === 'EDID').value, '1.4 · digital');
+assert.equal(enFullRows.characteristics.find(r => r.label === 'Current & preferred mode').value, '2560 × 720 @ 60.266 Hz');
+assert.equal(enFullRows.characteristics.find(r => r.label === 'Physical size').value, '360 × 110 mm');
+assert.equal(enFullRows.characteristics.find(r => r.label === 'VRR').value, 'Supported · disabled');
+assert.equal(enFullRows.characteristics.find(r => r.label === 'Maximum depth').value, '8 bits/channel');
+const enQtOnlyRows = informationRows(recognized.target, null, null, null, tEn);
+assert.ok(enQtOnlyRows.missing.includes('Current mode (compositor)'));
+assert.ok(enQtOnlyRows.missing.includes('Declared manufacturer'));
+console.log('PASS Devices: localisation complète EN/FR de Devices.js (statuts, sources, modes, VCP, fiches techniques).');

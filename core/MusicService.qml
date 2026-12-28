@@ -11,6 +11,17 @@ Item {
     visible: false
 
     property var audioRouting: null
+    property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, params, fallbackText) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property bool enabled: false
     property string activeWidgetId: ""
     property string fallbackFolderPath: ""
@@ -103,15 +114,17 @@ Item {
     readonly property string indexStatusText: {
         if (indexing) {
             if (indexPhase === "discovering")
-                return indexDiscovered > 0 ? ("Découverte · " + indexDiscovered + " fichiers…") : "Découverte des dossiers…"
+                return indexDiscovered > 0
+                    ? tr("musicService.discoveringCount", { count: indexDiscovered }, "Découverte · " + indexDiscovered + " fichiers…")
+                    : tr("musicService.discoveringFolders", null, "Découverte des dossiers…")
             if (indexTotal > 0)
-                return "Indexation · " + indexProcessed + " / " + indexTotal + " (" + Math.max(0, indexPercent) + " %)"
-            return "Indexation en cours…"
+                return tr("musicService.indexingProgress", { processed: indexProcessed, total: indexTotal, pct: Math.max(0, indexPercent) }, "Indexation · " + indexProcessed + " / " + indexTotal + " (" + Math.max(0, indexPercent) + " %)")
+            return tr("musicService.indexingRunning", null, "Indexation en cours…")
         }
         if (enriching) {
             if (enrichTotal > 0)
-                return "Enrichissement · " + enrichProcessed + " / " + enrichTotal + " (" + Math.max(0, enrichPercent) + " %)"
-            return "Enrichissement en ligne…"
+                return tr("musicService.enrichingProgress", { processed: enrichProcessed, total: enrichTotal, pct: Math.max(0, enrichPercent) }, "Enrichissement · " + enrichProcessed + " / " + enrichTotal + " (" + Math.max(0, enrichPercent) + " %)")
+            return tr("musicService.enrichingRunning", null, "Enrichissement en ligne…")
         }
         return ""
     }
@@ -187,7 +200,7 @@ Item {
     readonly property string displayTitle: {
         if (engine && engine.metaTitle) return engine.metaTitle
         if (currentTrack && currentTrack.title) return currentTrack.title
-        return tracks.length > 0 ? "Sélectionne une piste" : "Aucune piste chargée"
+        return tracks.length > 0 ? tr("musicService.selectTrack", null, "Sélectionne une piste") : tr("music.noTrackLoaded", null, "Aucune piste chargée")
     }
     readonly property string displayArtist: {
         const a = (engine && engine.metaArtist) || (currentTrack ? currentTrack.artist : "")
@@ -195,7 +208,7 @@ Item {
         if (a && al) return a + " · " + al
         if (a) return a
         if (al) return al
-        return currentPlaylistName || effectiveFolder || "Dossier musical"
+        return currentPlaylistName || effectiveFolder || tr("music.musicFolderFallback", null, "Dossier musical")
     }
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
@@ -224,7 +237,10 @@ Item {
         }
         return MusicLogic.peekNextTrack(tracks, currentIndex, repeatMode, shuffle, shuffleOrder, playQueue)
     }
-    readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
+    readonly property string upNextText: {
+        void activeLocale
+        return MusicLogic.formatUpNext(upNextInfo, i18n)
+    }
     readonly property bool currentTrackIsFavorite: MusicLogic.isFavoriteTrack(favoritesMap, currentTrack)
 
     onEnabledChanged: {
@@ -315,7 +331,7 @@ Item {
         onStatusChanged: {
             if (status === Loader.Error) {
                 console.warn("[EdgeDeck music] failed to load MusicPlayerEngine.qml")
-                svc.statusMessage = "Moteur QtMultimedia indisponible."
+                svc.statusMessage = svc.tr("musicService.qtMultimediaUnavailable", null, "Moteur QtMultimedia indisponible.")
             }
         }
     }
@@ -330,7 +346,7 @@ Item {
             svc.statusMessage = msg
             svc.consecutiveErrors++
             if (svc.tracks.length > 1 && svc.consecutiveErrors < Math.min(5, svc.tracks.length)) {
-                svc.statusMessage = "Piste illisible, passage à la suivante…"
+                svc.statusMessage = svc.tr("musicService.unreadableSkipping", null, "Piste illisible, passage à la suivante…")
                 skipBrokenTimer.restart()
             }
         }
@@ -434,7 +450,7 @@ Item {
                 }
                 svc.loadPlaylistById(chosen, false)
             } else {
-                svc.statusMessage = "Impossible de lire la bibliothèque."
+                svc.statusMessage = svc.tr("musicService.libraryReadError", null, "Impossible de lire la bibliothèque.")
             }
         }
         onExited: (code) => Qt.callLater(() => {
@@ -444,7 +460,7 @@ Item {
                     listProc.handled = true
                     listProc.applyResult(data)
                 } catch (e) {
-                    svc.statusMessage = "Erreur bibliothèque audio."
+                    svc.statusMessage = svc.tr("musicService.audioLibraryError", null, "Erreur bibliothèque audio.")
                 }
             }
             if (listProc.pendingRefresh) {
@@ -570,7 +586,7 @@ Item {
                 loadProc.handled = true
                 loadProc.applyResult(data)
             } catch (e) {
-                svc.statusMessage = "Erreur chargement playlist."
+                svc.statusMessage = svc.tr("musicService.playlistLoadError", null, "Erreur chargement playlist.")
             }
         })
     }
@@ -632,7 +648,7 @@ Item {
             if (scanIndexProc.cancelled) return
             if (data.ok) {
                 if ((data.added || 0) > 0 || (data.updated || 0) > 0 || (data.removed || 0) > 0) {
-                    svc.showFeedback("Bibliothèque indexée : " + (data.total || 0) + " pistes")
+                    svc.showFeedback(svc.tr("musicService.libraryIndexed", { total: data.total || 0 }, "Bibliothèque indexée : " + (data.total || 0) + " pistes"))
                 }
                 svc.refreshLibrary()
                 svc.notifySharedLibraryChanged()
@@ -718,17 +734,19 @@ Item {
                 const alb = Number(data.enrichedAlbums) || 0
                 const cov = Number(data.coversAdded) || 0
                 if (alb > 0)
-                    svc.showFeedback("Enrichi : " + alb + " album(s)" + (cov > 0 ? (" · " + cov + " jaquette(s)") : ""))
+                    svc.showFeedback(cov > 0
+                        ? svc.tr("musicService.enrichedAlbumsCovers", { albums: alb, covers: cov }, "Enrichi : " + alb + " album(s) · " + cov + " jaquette(s)")
+                        : svc.tr("musicService.enrichedAlbums", { albums: alb }, "Enrichi : " + alb + " album(s)"))
                 else if ((Number(data.total) || 0) === 0)
-                    svc.showFeedback("Bibliothèque déjà enrichie.")
+                    svc.showFeedback(svc.tr("musicService.alreadyEnriched", null, "Bibliothèque déjà enrichie."))
                 else
-                    svc.showFeedback("Aucune nouvelle info trouvée en ligne.")
+                    svc.showFeedback(svc.tr("musicService.noNewOnlineInfo", null, "Aucune nouvelle info trouvée en ligne."))
                 svc.refreshLibrary()
                 svc.notifySharedLibraryChanged()
             } else if (data.error === "enrichment-disabled") {
-                svc.showFeedback("Enrichissement en ligne désactivé (activer dans Studio).")
+                svc.showFeedback(svc.tr("musicService.enrichmentDisabled", null, "Enrichissement en ligne désactivé (activer dans Studio)."))
             } else if (data.error) {
-                svc.showFeedback("Enrichissement : " + data.error)
+                svc.showFeedback(svc.tr("musicService.enrichmentError", { error: data.error }, "Enrichissement : " + data.error))
             }
             svc.enrichFinished()
         }
@@ -790,18 +808,20 @@ Item {
                 if (data.matched) {
                     const src = data.source ? (" (" + data.source + ")") : ""
                     const label = [data.artist || "", data.title || ""].filter(Boolean).join(" — ")
-                    svc.showFeedback("Piste enrichie" + src + (label ? (" : " + label) : ""))
+                    svc.showFeedback(svc.tr("musicService.trackEnriched", { source: src, detail: label ? (" : " + label) : "" }, "Piste enrichie" + src + (label ? (" : " + label) : "")))
                     svc.refreshLibrary()
                     svc.notifySharedLibraryChanged()
                 } else {
-                    svc.showFeedback(enrichTrackProc.usedFingerprint ? "Empreinte non reconnue sur AcoustID." : "Aucune correspondance en ligne.")
+                    svc.showFeedback(enrichTrackProc.usedFingerprint
+                        ? svc.tr("musicService.fingerprintUnmatched", null, "Empreinte non reconnue sur AcoustID.")
+                        : svc.tr("musicService.noOnlineMatch", null, "Aucune correspondance en ligne."))
                 }
             } else if (data.error === "missing-acoustid-key") {
-                svc.showFeedback("Clé API AcoustID requise (Studio → Enrichissement en ligne).")
+                svc.showFeedback(svc.tr("musicService.missingAcoustidKey", null, "Clé API AcoustID requise (Studio → Enrichissement en ligne)."))
             } else if (data.error === "fpcalc-unavailable") {
-                svc.showFeedback("Outil fpcalc absent (installer chromaprint).")
+                svc.showFeedback(svc.tr("musicService.fpcalcUnavailable", null, "Outil fpcalc absent (installer chromaprint)."))
             } else if (data.error) {
-                svc.showFeedback("Enrichissement impossible : " + data.error)
+                svc.showFeedback(svc.tr("musicService.enrichmentFailed", { error: data.error }, "Enrichissement impossible : " + data.error))
             }
             svc.enrichFinished()
         }
@@ -813,7 +833,7 @@ Item {
                 enrichTrackProc.handled = true
                 enrichTrackProc.applyResult(data)
             } catch (e) {
-                svc.showFeedback("Erreur enrichissement piste.")
+                svc.showFeedback(svc.tr("musicService.trackEnrichError", null, "Erreur enrichissement piste."))
             }
         })
     }
@@ -1481,7 +1501,7 @@ Item {
         enriching = false
         enrichPercent = -1
         enrichCurrentItem = ""
-        showFeedback("Enrichissement interrompu")
+        showFeedback(tr("musicService.enrichmentStopped", null, "Enrichissement interrompu"))
         refreshLibrary()
         enrichFinished()
     }
@@ -1858,7 +1878,7 @@ Item {
                     selectedGroupKey = ""
                 }
                 if (kind === "duplicate" && data.name)
-                    showFeedback("Dupliquée : « " + data.name + " »")
+                    showFeedback(tr("musicService.playlistDuplicated", { name: data.name }, "Dupliquée : « " + data.name + " »"))
                 refreshLibrary()
                 notifySharedLibraryChanged()
                 scheduleSaveSession(false)
@@ -1867,20 +1887,20 @@ Item {
                     currentPlaylistId = data.playlistId
                     currentPlaylistName = data.name || currentPlaylistName
                 }
-                if (data.name) showFeedback("Renommée : « " + data.name + " »")
+                if (data.name) showFeedback(tr("musicService.playlistRenamed", { name: data.name }, "Renommée : « " + data.name + " »"))
                 refreshLibrary()
                 notifySharedLibraryChanged()
                 scheduleSaveSession(false)
             } else if (kind === "toggle-favorite") {
                 if (Array.isArray(data.favoritesPaths))
                     favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                showFeedback(data.favorited ? "Ajoutée aux Favoris" : "Retirée des Favoris")
+                showFeedback(data.favorited ? tr("musicService.addedToFavorites", null, "Ajoutée aux Favoris") : tr("musicService.removedFromFavorites", null, "Retirée des Favoris"))
                 if (currentPlaylistId === data.playlistId)
                     loadPlaylistById(currentPlaylistId, false)
                 refreshLibrary()
                 notifySharedLibraryChanged()
             } else if (kind === "exclude-folder") {
-                showFeedback("Dossier masqué (réversible dans Studio)")
+                showFeedback(tr("musicService.folderHidden", null, "Dossier masqué (réversible dans Studio)"))
                 refreshLibrary()
                 notifySharedLibraryChanged()
             } else if (kind === "delete") {
@@ -1889,7 +1909,7 @@ Item {
             } else if (kind === "reorder") {
                 notifySharedLibraryChanged()
             } else if (kind === "add") {
-                const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates)
+                const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates, i18n)
                 if (msg) showFeedback(msg)
                 if (data.playlistId === currentPlaylistId && (data.added || 0) > 0)
                     loadPlaylistById(currentPlaylistId, false)
@@ -1904,9 +1924,9 @@ Item {
             }
         } else if (data.error) {
             if (data.error === "already-exists")
-                showFeedback("Une playlist porte déjà ce nom.")
+                showFeedback(tr("musicService.playlistExists", null, "Une playlist porte déjà ce nom."))
             else
-                statusMessage = "Opération playlist : " + data.error
+                statusMessage = tr("musicService.playlistOpError", { error: data.error }, "Opération playlist : " + data.error)
             if (kind === "delete" || kind === "toggle-favorite") refreshLibrary()
         }
     }
@@ -2093,7 +2113,7 @@ Item {
     function enqueueTrackNext(track) {
         if (!track || !track.path) return
         playQueue = MusicLogic.enqueueNext(playQueue, track)
-        showFeedback("Jouera juste après : " + (track.title || track.fileName || "piste"))
+        showFeedback(tr("musicService.playNext", { title: track.title || track.fileName || tr("music.upNext.trackFallback", null, "piste") }, "Jouera juste après : " + (track.title || track.fileName || "piste")))
         scheduleSaveSession(false)
     }
 
@@ -2101,7 +2121,9 @@ Item {
         if (!track || !track.path) return
         const res = MusicLogic.enqueueLast(playQueue, track)
         playQueue = res.queue
-        showFeedback(res.added ? ("Ajoutée à la file (" + playQueue.length + ")") : "Déjà dans la file « À suivre »")
+        showFeedback(res.added
+            ? tr("musicService.addedToQueue", { count: playQueue.length }, "Ajoutée à la file (" + playQueue.length + ")")
+            : tr("musicService.alreadyInQueue", null, "Déjà dans la file « À suivre »"))
         scheduleSaveSession(false)
     }
 
@@ -2118,7 +2140,7 @@ Item {
     function clearQueue() {
         if (playQueue.length === 0) return
         playQueue = []
-        showFeedback("File « À suivre » vidée")
+        showFeedback(tr("musicService.queueCleared", null, "File « À suivre » vidée"))
         scheduleSaveSession(false)
     }
 
@@ -2132,8 +2154,8 @@ Item {
         if (first) playQueuedTrack(first, true)
         if (idx === 0 && _groupContextTracks.length > 1) {
             showFeedback(shuffle
-                ? ("Lecture aléatoire · " + _groupContextTracks.length + " pistes")
-                : ("Lecture lancée · " + (_groupContextTracks.length - 1) + " piste(s) à suivre"))
+                ? tr("musicService.shufflePlayback", { count: _groupContextTracks.length }, "Lecture aléatoire · " + _groupContextTracks.length + " pistes")
+                : tr("musicService.playbackStarted", { count: _groupContextTracks.length - 1 }, "Lecture lancée · " + (_groupContextTracks.length - 1) + " piste(s) à suivre"))
         }
         scheduleSaveSession(false)
     }
@@ -2219,7 +2241,9 @@ Item {
         if (!Array.isArray(groupTracks) || groupTracks.length === 0) return
         const res = MusicLogic.enqueueManyLast(playQueue, groupTracks)
         playQueue = res.queue
-        showFeedback(res.added > 0 ? (res.added + " piste(s) ajoutée(s) à la file") : "Déjà dans la file « À suivre »")
+        showFeedback(res.added > 0
+            ? tr("musicService.tracksAddedToQueue", { count: res.added }, res.added + " piste(s) ajoutée(s) à la file")
+            : tr("musicService.alreadyInQueue", null, "Déjà dans la file « À suivre »"))
         scheduleSaveSession(false)
     }
 
@@ -2274,7 +2298,7 @@ Item {
             engine.loadAndPlay(track.url, startImmediately !== false)
             if (startImmediately !== false && track.path) recordTrackPlay(track.path)
         } else {
-            statusMessage = "Moteur audio non initialisé."
+            statusMessage = tr("musicService.audioEngineNotInit", null, "Moteur audio non initialisé.")
         }
         scheduleSaveSession(true)
         waveformFrameTick()
@@ -2318,7 +2342,7 @@ Item {
             engine.loadAndPlay(tr.url, startImmediately !== false)
             if (startImmediately !== false && tr.path) recordTrackPlay(tr.path)
         } else {
-            statusMessage = "Moteur audio non initialisé."
+            statusMessage = tr("musicService.audioEngineNotInit", null, "Moteur audio non initialisé.")
         }
         scheduleSaveSession(true)
         waveformFrameTick()
@@ -2327,7 +2351,7 @@ Item {
 
     function togglePlayPause() {
         if (!engine) {
-            statusMessage = "Moteur audio non initialisé."
+            statusMessage = tr("musicService.audioEngineNotInit", null, "Moteur audio non initialisé.")
             return
         }
         if (engine.playing) {

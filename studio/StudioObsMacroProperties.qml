@@ -8,7 +8,9 @@ StudioFold {
     id: panel
     required property var win
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -152,7 +154,10 @@ StudioFold {
                         spacing: 4
                         Text {
                             Layout.fillWidth: true
-                            text: "#" + (stepCard.index + 1) + " · " + ObsMacro.stepSummary(stepCard.modelData)
+                            text: {
+                                void panel.activeLocale
+                                return "#" + (stepCard.index + 1) + " · " + ObsMacro.stepSummary(stepCard.modelData, panel.i18n)
+                            }
                             color: panel.editorColors.text
                             font.pixelSize: 12
                             font.bold: true

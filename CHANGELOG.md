@@ -2,6 +2,21 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.1` (2026-12-28)
+
+### Améliorations & Localisation intégrale (zéro chaîne en dur)
+- **Onglet `Périphériques` (`DevicesView.qml`, `Devices.js`) & `StudioHeader.qml`** :
+  - Extraction et traduction EN/FR complète des encarts d’écrans (badges, statuts, résolutions, grille, pieds de diagnostic) et des propriétés de droite (modes d’affichage, sources, 10 réglages VCP DDC/CI, fiches techniques, retours d’action) avec réactivité en direct lors du changement de langue.
+  - Localisation des infobulles, titres et compteurs de `StudioHeader.qml`.
+- **Lot 1 — Composants UI QML & helpers JS purs** :
+  - Extraction de toutes les chaînes résiduelles dans Studio (`StudioBehaviorPreview`, `GlobalSettings`, `StudioAudioPreview`, `AppearanceSettings`, `DrawerSettings`, `StudioFold`, `StudioCanvasCatalog`), le tiroir (`DashboardStore.overlayChoices`), le Deck/Chat/Widgets (`ChatGesture`, `TwitchChat`, `TwitchFavoriteDrawer`, `VirtualKeyboardOverlay`, `TwitchPage`, `ChatWidget`, `AudioMuteButton`, `AudioMixer`, `MediaButton`, `MediaWidget`, `EdgeStereoMeter`, `ObsSceneGridWidget`, `AudioWaveformWidget`, `WidgetHost`) et les helpers JS (`Audio.js`, `AudioRouting.js`, `Waveform.js`, `MusicPlayer.js`, `ObsMacro.js`, `ObsSceneGrid.js`, `PlaybackStats.js`).
+- **Lot 2 — Services/contrôleurs QML & backends Python** :
+  - Localisation des messages dynamiques (statuts, toasts, erreurs, retours d’opérations) dans tous les services/contrôleurs QML (`shell.qml`, `DashboardStore`, `DashboardCollectors`, `ObsAccount`, `ObsMacroRunner`, `ProfileManager`, `TwitchAccount`, `MusicService`, `StudioIconThemes`, `StudioWindow`, `StudioMusicPlayerProperties`, `ChatComposer`, `TwitchChatController`, `TwitchFavoritesState`, `TwitchPlaybackController`, `TwitchFavoritesWidget`).
+  - `backend/i18n.py` lit automatiquement la langue configurée dans `app.ini` (`EDGE_LANG` > `app.ini` > locale système) ; localisation complète des 16 backends Python (`profiles.py`, `profile_transfer.py`, `obs_config.py`, `obs_stream.py`, `twitch_account.py`, `chat.py`, `chat_auth.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `export_dashboard.py`, `pick_image.py`, `music_library.py`, `icon_themes.py`, `collector.py`) tout en préservant les données persistées (`"Principal"`, `'Non classés'`).
+- **Dictionnaires & tests** :
+  - `i18n/en.js` et `i18n/fr.js` étendus à **`2 177` clés** (`+685` clés) en parité stricte de clés et de `{placeholders}`.
+  - Ajout de tests automatisés de non-régression EN/FR dans `tests/test_devices.js`, `tests/qml/tst_DevicesView.qml` (`test_live_i18n_en_fr`), `tests/test_i18n.js`, `tests/test_i18n.py` (détection `app.ini`, messages backends réels, zéro clé `tr()` manquante) et `tests/test_obs_stream.py`.
+
 ## `0.7.0` (2026-12-28)
 
 ### Nouvelles fonctionnalités

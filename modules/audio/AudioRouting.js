@@ -2,6 +2,15 @@
 // QByteArray is exposed to QML JS as ArrayBuffer. Encode every byte, including
 // zero and non-UTF8 bytes, before crossing the JSON/IPC boundary. Keep strings
 // in a distinct namespace for backends exposing a string instead.
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback);
+    if (t && typeof t.t === "function") return t.t(key, params, fallback);
+    let text = fallback !== undefined ? String(fallback) : String(key);
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]));
+    }
+    return text;
+}
 function encodeId(id) {
     if (typeof id === "string") return id.length ? "text:" + id : "";
     if (!(id instanceof ArrayBuffer) || !id.byteLength) return "";
@@ -69,14 +78,16 @@ function writePlayerMute(handle, muted) {
 }
 
 // Only integrated media players are routable. MPRIS and Twitch statistics have no local audio.
-function playerInstances(model) {
+function playerInstances(model, t) {
     const result = [];
     if (!model) return result;
     for (let i = 0; i < model.count; i++) {
         const w = model.get(i);
         const role = w.kind === "favorites" ? "twitch" : w.kind === "video" ? "video" : w.kind === "music_player" ? "music" : "";
         if (role) result.push({wid: w.wid, target: "widget:" + w.wid, role: role,
-            pageId: w.pid, label: w.label || (role === "twitch" ? "Twitch Favoris" : role === "video" ? "Vidéo locale" : "Lecteur de musique")});
+            pageId: w.pid, label: w.label || (role === "twitch" ? _tr(t, "audio.route.twitchFavorites", null, "Twitch Favoris")
+                : role === "video" ? _tr(t, "audio.route.localVideo", null, "Vidéo locale")
+                : _tr(t, "audio.route.musicPlayer", null, "Lecteur de musique"))});
     }
     return result;
 }
@@ -102,19 +113,19 @@ function requestsFromModel(model) {
     }
     return result;
 }
-function outputChoices(outputs, requestedId) {
+function outputChoices(outputs, requestedId, t) {
     const described=describeOutputs(outputs).filter(d=>d.id);
-    const choices=[{id:"", label:"Défaut système"}];
+    const choices=[{id:"", label:_tr(t, "studio.audioRoute.systemDefault", null, "Défaut système")}];
     const counts=new Map();
     for(const d of described) counts.set(d.description,(counts.get(d.description)||0)+1);
     for(const d of described) {
         if(choices.some(c=>c.id===d.id))continue;
         let label=d.description||d.id;
         if(counts.get(d.description)>1)label+=" · "+d.id;
-        if(d.isDefault)label+=" (défaut actuel)";
+        if(d.isDefault)label+=_tr(t, "audio.route.currentDefaultSuffix", null, " (défaut actuel)");
         choices.push({id:d.id,label:label});
     }
     if(requestedId&&!choices.some(c=>c.id===requestedId))
-        choices.push({id:requestedId,label:"Indisponible · "+requestedId});
+        choices.push({id:requestedId,label:_tr(t, "audio.unavailablePrefix", {name:requestedId}, "Indisponible · "+requestedId)});
     return choices;
 }

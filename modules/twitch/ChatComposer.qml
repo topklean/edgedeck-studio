@@ -34,11 +34,15 @@ Item {
     function insertReaction(text) {
         insertText((draft.text.length && !/\s$/.test(draft.text.slice(0,draft.selectionStart)) ? " " : "") + text + " ")
     }
+    function tr(key, fallbackText) {
+        if (typeof page !== "undefined" && page && typeof page.tr === "function") return page.tr(key, null, fallbackText)
+        return fallbackText
+    }
     function clearReply() { replyId = ""; replySender = ""; replyBody = "" }
     function openFor(id, sender, body, reaction) {
         if (!available || sending) return
         replyId = id; replySender = sender; replyBody = body
-        feedback = reaction ? "Choisis une réaction, puis envoie la réponse." : ""
+        feedback = reaction ? tr("twitch.composer.pickReaction", "Choisis une réaction, puis envoie la réponse.") : ""
         keyboard = true
         draft.forceActiveFocus()
     }
@@ -58,7 +62,7 @@ Item {
     function submit() {
         if (!available || sending || !validDraft) return
         request = { channel: channel, message: draft.text.trim(), reply: replyId, revision: contextRevision, expected_user_id: senderId }
-        feedback = "Envoi en cours…"; sending = true; gotResult = false
+        feedback = tr("twitch.composer.sending", "Envoi en cours…"); sending = true; gotResult = false
         senderProc.running = true
     }
     function acceptResult(data) {
@@ -95,7 +99,7 @@ Item {
         onExited: (code, status) => {
             Qt.callLater(function() {
                 if (!composer.gotResult && composer.request && composer.request.revision === composer.contextRevision)
-                    composer.feedback = "Envoi non confirmé : vérifier le chat avant de réessayer."
+                    composer.feedback = composer.tr("twitch.composer.sendUnconfirmed", "Envoi non confirmé : vérifier le chat avant de réessayer.")
                 composer.sending = false; composer.request = null
             })
         }

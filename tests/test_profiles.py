@@ -299,7 +299,7 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertEqual(res_move["counts"]["twitchAccounts"], 1)
             self.assertEqual(res_move["counts"]["obs"], 1)
             self.assertEqual(res_move["counts"]["playlists"], 1)
-            self.assertTrue(any("unique" in w.lower() for w in res_move["warnings"]))
+            self.assertTrue(any("unique" in w.lower() or "singleton" in w.lower() for w in res_move["warnings"]))
 
             # Verify source updated & target permissions strictly 0600
             s_dash_after = json.loads((root / "profiles" / "principal" / "dashboard.json").read_text(encoding="utf-8"))
@@ -322,7 +322,7 @@ class ConfigProfilesTests(unittest.TestCase):
                 "pages": ["page-1"],
             }, root, legacy)
             self.assertFalse(res_last["ok"])
-            self.assertTrue(any("dernière page" in w.lower() for w in res_last["warnings"]))
+            self.assertTrue(any("dernière page" in w.lower() or "last page" in w.lower() for w in res_last["warnings"]))
 
     def test_profile_scoped_multi_displays_empty_default_and_migration(self):
         with tempfile.TemporaryDirectory() as tmp:

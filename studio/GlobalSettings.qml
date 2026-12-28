@@ -313,7 +313,7 @@ Item {
                 }
                 StudioBehaviorPreview {
                     Layout.preferredWidth:350; Layout.minimumWidth:315; Layout.fillHeight:true
-                    theme:panel.store.theme; settings:panel.store.globalSettings; category:panel.category; zoom:panel.zoom
+                    theme:panel.store.theme; settings:panel.store.globalSettings; category:panel.category; zoom:panel.zoom; i18n:panel.i18n
                 }
             }
         }

@@ -104,12 +104,24 @@ function computeColumns(width, configuredColumns, itemCount, compact) {
     return Math.max(1, Math.min(fit, count));
 }
 
-function demoSnapshot() {
+function _tr(t, key, fallback) {
+    if (typeof t === "function") return t(key, null, fallback);
+    if (t && typeof t.t === "function") return t.t(key, null, fallback);
+    return fallback;
+}
+
+function demoSnapshot(t) {
+    const intro = _tr(t, "obs.sceneGrid.demo.intro", "Intro");
+    const game = _tr(t, "obs.sceneGrid.demo.game", "Jeu");
+    const chat = _tr(t, "obs.sceneGrid.demo.chat", "Discussion");
+    const cam = _tr(t, "obs.sceneGrid.demo.camera", "Caméra");
+    const brb = _tr(t, "obs.sceneGrid.demo.brb", "Pause");
+    const end = _tr(t, "obs.sceneGrid.demo.end", "Fin");
     return {
         obs_connected: true,
-        scenes: ["Intro", "Jeu", "Discussion", "Caméra", "Pause", "Fin"],
-        current_scene: "Jeu",
-        preview_scene: "Discussion"
+        scenes: [intro, game, chat, cam, brb, end],
+        current_scene: game,
+        preview_scene: chat
     };
 }
 

@@ -12,7 +12,7 @@ function fn(name) {
 const Draft=vm.createContext({});
 vm.runInContext(fs.readFileSync('modules/twitch/ChatDraft.js','utf8'),Draft);
 const ctx=vm.createContext({available:true,senderId:'1234',sending:false,validDraft:true,channel:'first',replyId:'id',replySender:'Name',replyBody:'Body',contextRevision:0,draft:{text:'  Hi  '},senderProc:{running:false},gotResult:false});
-for(const name of ['clearReply','submit','acceptResult'])vm.runInContext(fn(name),ctx);
+for(const name of ['tr','clearReply','submit','acceptResult'])vm.runInContext(fn(name),ctx);
 ctx.submit(); eq(ctx.sending,true); eq(ctx.senderProc.running,true); eq(JSON.stringify(ctx.request),JSON.stringify({channel:'first',message:'Hi',reply:'id',revision:0,expected_user_id:'1234'}));
 ctx.channel='second'; ctx.contextRevision=1; ctx.draft.text='new'; ctx.acceptResult({ok:true,message:'sent'}); eq(ctx.draft.text,'new');
 ctx.sending=false; ctx.submit(); ctx.acceptResult({ok:false,message:'refused'}); eq(ctx.draft.text,'new'); eq(ctx.feedback,'refused');

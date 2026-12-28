@@ -26,7 +26,7 @@ class AccountTests(unittest.TestCase):
     def test_existing_token_without_migration(self):
         chat.save_token(self.token, self.cfg)
         before = self.path.read_bytes()
-        with patch.object(chat, 'validate', return_value=self.info):
+        with patch.dict('os.environ', {'EDGE_LANG': 'fr'}), patch.object(chat, 'validate', return_value=self.info):
             info = account.inspect()
         expected_entry = {'connected':True,'has_token':True,'login':'viewer','user_id':'123','read':True,'write':True,'follows':False,'message':'Compte Twitch vérifié.'}
         self.assertEqual(info, {'type':'account','configured':True,'accounts':[expected_entry],**expected_entry})

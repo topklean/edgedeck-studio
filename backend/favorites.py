@@ -12,6 +12,11 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlsplit, urlencode
 from profile_paths import accounts_config_dir
 
+try:
+    from i18n import tr, get_translator
+except ImportError:
+    from backend.i18n import tr, get_translator
+
 CONFIG = accounts_config_dir() / 'favorites.json'
 LOGIN = re.compile(r'[a-z0-9_]{1,25}\Z')
 ACCOUNT_ID = re.compile(r'[0-9]{1,32}\Z')
@@ -24,7 +29,7 @@ def favorites_path(account_id=None, base_config=None):
     if account_id is None or account_id == '':
         return base
     if not isinstance(account_id, str) or not ACCOUNT_ID.fullmatch(account_id):
-        raise ValueError('Identifiant de compte Twitch invalide')
+        raise ValueError(tr('backend.twitchAccount.invalidAccountId', 'Identifiant de compte Twitch invalide'))
     return base.with_name(f'favorites-{account_id}.json')
 
 
@@ -69,29 +74,29 @@ def ensure_account_favorites(account_id, base_config=None):
 
 
 def normalize(value):
-    if not isinstance(value, str): raise ValueError("Pseudo invalide")
+    if not isinstance(value, str): raise ValueError(tr('backend.favorites.invalidLogin', 'Pseudo invalide'))
     value = value.strip().lower()
     if value.startswith(('https://', 'http://')):
         u = urlsplit(value)
         if u.netloc not in ('www.twitch.tv', 'twitch.tv'):
-            raise ValueError('URL Twitch invalide')
+            raise ValueError(tr('backend.favorites.invalidUrl', 'URL Twitch invalide'))
         value = u.path.strip('/')
     value = value.lstrip('@')
     if not LOGIN.fullmatch(value):
-        raise ValueError('Saisis un pseudo Twitch valide (lettres, chiffres, _).')
+        raise ValueError(tr('backend.favorites.enterValidLogin', 'Saisis un pseudo Twitch valide (lettres, chiffres, _).'))
     return value
 
 
 def model(data):
     """Convert legacy state without dropping unresolved logins or their order."""
     if not isinstance(data, dict):
-        raise ValueError('Fichier de favoris invalide')
+        raise ValueError(tr('backend.favorites.invalidFile', 'Fichier de favoris invalide'))
     if 'schemaVersion' in data:
         if data['schemaVersion'] != 1 or not isinstance(data.get('favorites'), list):
-            raise ValueError('Schema de favoris invalide')
+            raise ValueError(tr('backend.favorites.invalidSchema', 'Schema de favoris invalide'))
         return data
     if not isinstance(data.get('channels'), list):
-        raise ValueError('Fichier de favoris invalide')
+        raise ValueError(tr('backend.favorites.invalidFile', 'Fichier de favoris invalide'))
     channels = list(dict.fromkeys(normalize(x) for x in data['channels']))
     selected = data.get('selected', '')
     return {'schemaVersion': 1, 'groups': [{'id': 'ungrouped', 'name': 'Non classés'}],
@@ -139,7 +144,7 @@ def change(data, action, value):
         channels.remove(channel)
         if selected == channel: selected = channels[0] if channels else ''
     else:
-        raise ValueError('Action ou chaîne invalide')
+        raise ValueError(tr('backend.favorites.invalidActionOrChannel', 'Action ou chaîne invalide'))
     return {'channels': channels, 'selected': selected}
 
 
@@ -167,14 +172,14 @@ def merge_followed(data, rows):
     by_id = {r['id']: r for r in favorites if r['id']}
     by_login = {r['login']: r for r in favorites}
     if len(by_login) != len(favorites) or len(by_id) != sum(bool(r['id']) for r in favorites):
-        raise ValueError('Favoris locaux ambigus')
+        raise ValueError(tr('backend.favorites.ambiguousLocal', 'Favoris locaux ambigus'))
     hints = data.setdefault('excludedLogins', {})
     for identity, login in rows:
         current = by_id.get(identity)
         named = by_login.get(login)
         if current is not None:
             if named is not None and named is not current:
-                raise ValueError('Collision de favoris Twitch')
+                raise ValueError(tr('backend.favorites.collision', 'Collision de favoris Twitch'))
             if current['login'] != login:
                 old = current['login']
                 del by_login[old]
@@ -185,7 +190,7 @@ def merge_followed(data, rows):
             continue
         if named is not None:
             if named['id'] is not None:
-                raise ValueError('Collision de favoris Twitch')
+                raise ValueError(tr('backend.favorites.collision', 'Collision de favoris Twitch'))
             # An explicitly added unresolved login takes precedence over exclusion.
             named['id'] = identity
             by_id[identity] = named
@@ -209,7 +214,7 @@ ORGANIZE = {'group_create', 'group_rename', 'group_delete', 'group_move',
 
 def organize(data, action, payload):
     if not isinstance(payload, dict):
-        raise ValueError('Opération invalide')
+        raise ValueError(tr('backend.favorites.invalidOperation', 'Opération invalide'))
     groups, rows = data['groups'], data['favorites']
     by_group = {g['id']: g for g in groups}
     by_login = {r['login']: r for r in rows}
@@ -217,19 +222,19 @@ def organize(data, action, payload):
     if action in ('group_create', 'group_rename'):
         name = payload.get('name')
         if not isinstance(name, str) or not name.strip() or len(name.strip()) > 80:
-            raise ValueError('Nom de groupe invalide')
+            raise ValueError(tr('backend.favorites.invalidGroupName', 'Nom de groupe invalide'))
         name = name.strip()
         if any(g['name'].casefold() == name.casefold() and (action == 'group_create' or g['id'] != gid) for g in groups):
-            raise ValueError('Groupe déjà présent')
+            raise ValueError(tr('backend.favorites.groupExists', 'Groupe déjà présent'))
         if action == 'group_create':
             groups.append({'id': secrets.token_hex(12), 'name': name})
         elif gid in by_group and gid != 'ungrouped':
             by_group[gid]['name'] = name
         else:
-            raise ValueError('Groupe invalide')
+            raise ValueError(tr('backend.favorites.invalidGroup', 'Groupe invalide'))
     elif action == 'group_delete':
         if gid not in by_group or gid == 'ungrouped':
-            raise ValueError('Groupe protégé ou inconnu')
+            raise ValueError(tr('backend.favorites.protectedGroup', 'Groupe protégé ou inconnu'))
         groups.remove(by_group[gid])
         for row in rows:
             if row['groupId'] == gid:
@@ -237,7 +242,7 @@ def organize(data, action, payload):
     elif action == 'group_move':
         before = payload.get('before')
         if gid not in by_group or before == gid or (before is not None and before not in by_group):
-            raise ValueError('Position invalide')
+            raise ValueError(tr('backend.favorites.invalidPosition', 'Position invalide'))
         group = by_group[gid]
         groups.remove(group)
         groups.insert(len(groups) if before is None else groups.index(by_group[before]), group)
@@ -251,7 +256,7 @@ def organize(data, action, payload):
     elif action in ('move_many', 'remove_many'):
         logins = payload.get('logins')
         if not isinstance(logins, list) or not logins or any(not isinstance(x, str) or x not in by_login for x in logins) or len(set(logins)) != len(logins):
-            raise ValueError('Sélection périmée ou invalide')
+            raise ValueError(tr('backend.favorites.staleSelection', 'Sélection périmée ou invalide'))
         chosen = set(logins)
         moving = [r for r in rows if r['login'] in chosen]
         remaining = [r for r in rows if r['login'] not in chosen]
@@ -266,14 +271,14 @@ def organize(data, action, payload):
         else:
             before = payload.get('before')
             if gid not in by_group or (before is not None and (before in chosen or before not in by_login or by_login[before]['groupId'] != gid)):
-                raise ValueError('Destination invalide')
+                raise ValueError(tr('backend.favorites.invalidDestination', 'Destination invalide'))
             for row in moving:
                 row['groupId'] = gid
             index = len(remaining) if before is None else remaining.index(by_login[before])
             remaining[index:index] = moving
         data['favorites'] = remaining
     else:
-        raise ValueError('Action invalide')
+        raise ValueError(tr('backend.favorites.invalidAction', 'Action invalide'))
 
 
 def transact(path, action, value='', detailed=False):
@@ -327,18 +332,31 @@ def transact(path, action, value='', detailed=False):
 
 def render(data, message=''):
     selected = data['selected']
+    lang = get_translator().locale
     options = ''.join(f'<option value="{html.escape(c)}"{" selected" if c == selected else ""}>{html.escape(c)}</option>' for c in data['channels'])
     if selected:
         player = 'https://player.twitch.tv/?' + urlencode({'channel': selected, 'parent': '127.0.0.1', 'autoplay': 'false', 'muted': 'true'})
         chat = f'https://www.twitch.tv/embed/{selected}/chat?' + urlencode({'parent': '127.0.0.1', 'darkpopout': ''})
-        content = f'''<section class="panes"><article><h2>LIVE · {html.escape(selected)}</h2><iframe title="Lecteur Twitch" src="{html.escape(player, quote=True)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="origin"></iframe></article><article><h2>CHAT · {html.escape(selected)}</h2><iframe title="Chat Twitch" src="{html.escape(chat, quote=True)}" referrerpolicy="origin"></iframe></article></section><div class="small">Fenêtre trop petite : agrandis-la pour respecter la taille minimale du lecteur Twitch (400 × 300).</div>'''
+        player_title = html.escape(tr('backend.favorites.html.playerTitle', 'Lecteur Twitch'), quote=True)
+        chat_title = html.escape(tr('backend.favorites.html.chatTitle', 'Chat Twitch'), quote=True)
+        small_msg = html.escape(tr('backend.favorites.html.windowTooSmall', 'Fenêtre trop petite : agrandis-la pour respecter la taille minimale du lecteur Twitch (400 × 300).'))
+        content = f'''<section class="panes"><article><h2>LIVE · {html.escape(selected)}</h2><iframe title="{player_title}" src="{html.escape(player, quote=True)}" allow="autoplay; fullscreen" allowfullscreen referrerpolicy="origin"></iframe></article><article><h2>CHAT · {html.escape(selected)}</h2><iframe title="{chat_title}" src="{html.escape(chat, quote=True)}" referrerpolicy="origin"></iframe></article></section><div class="small">{small_msg}</div>'''
     else:
-        content = '<section class="empty">Ajoute ton premier favori pour afficher le stream et le chat côte à côte.</section>'
-    controls = f'''<form method="post"><select name="channel" aria-label="Chaînes favorites">{options}</select><button name="action" value="select">Regarder</button><button name="action" value="remove" class="remove">Retirer</button></form>''' if options else ''
-    return f'''<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>EdgeDeck Favoris</title><style>
+        empty_msg = html.escape(tr('backend.favorites.html.empty', 'Ajoute ton premier favori pour afficher le stream et le chat côte à côte.'))
+        content = f'<section class="empty">{empty_msg}</section>'
+    fav_aria = html.escape(tr('backend.favorites.html.favoritesAria', 'Chaînes favorites'), quote=True)
+    watch_lbl = html.escape(tr('backend.favorites.html.watch', 'Regarder'))
+    remove_lbl = html.escape(tr('backend.favorites.html.remove', 'Retirer'))
+    controls = f'''<form method="post"><select name="channel" aria-label="{fav_aria}">{options}</select><button name="action" value="select">{watch_lbl}</button><button name="action" value="remove" class="remove">{remove_lbl}</button></form>''' if options else ''
+    page_title = html.escape(tr('backend.favorites.html.title', 'EdgeDeck Favoris'))
+    placeholder = html.escape(tr('backend.favorites.html.inputPlaceholder', 'Pseudo ou URL Twitch'), quote=True)
+    add_aria = html.escape(tr('backend.favorites.html.addAria', 'Ajouter un favori'), quote=True)
+    add_btn = html.escape(tr('backend.favorites.html.addButton', '+ Ajouter'))
+    status_txt = html.escape(tr('backend.favorites.html.statusCount', f"{len(data['channels'])} favori(s) · lecture manuelle", count=len(data['channels'])))
+    return f'''<!doctype html><html lang="{html.escape(lang, quote=True)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{page_title}</title><style>
 *{{box-sizing:border-box}}html,body{{margin:0;width:100%;height:100%;color:#e2edf9;background:#090e18;font-family:system-ui,sans-serif}}body{{display:flex;flex-direction:column;gap:8px;padding:8px}}header{{display:flex;align-items:center;gap:12px;flex-wrap:wrap;background:#121c2c;border:1px solid #26364d;border-radius:8px;padding:8px}}form{{display:flex;gap:6px;align-items:center;margin:0}}input,select,button{{font:inherit;border:1px solid #40516a;background:#192437;color:#e2edf9;border-radius:6px;padding:7px 10px;min-height:36px}}input{{width:235px;max-width:48vw}}button{{background:#63e6e2;color:#07131d;font-weight:650;cursor:pointer}}button.remove{{background:#192437;color:#e2edf9}}select{{max-width:230px}}.status{{margin-left:auto;color:#b7a0ff}}.panes{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;flex:1;min-height:0}}article{{display:flex;flex-direction:column;min-width:0;min-height:0;background:#121c2c;border:1px solid #26364d;border-radius:8px;padding:6px}}h2{{font-size:14px;color:#b7a0ff;margin:3px 4px 7px}}iframe{{display:block;border:0;width:100%;flex:1;min-height:0;background:#0e0e10}}.empty,.small{{flex:1;display:grid;place-items:center;text-align:center;padding:20px;color:#9baec8}}.small{{display:none}}.error{{color:#ff9baa;margin:0}}
 @media(max-width:899px),(max-height:499px){{.panes{{display:none}}.small{{display:grid}}}}
-</style></head><body><header><form method="post"><input name="channel" placeholder="Pseudo ou URL Twitch" aria-label="Ajouter un favori" required maxlength="120" autocomplete="off"><button name="action" value="add">+ Ajouter</button></form>{controls}<span class="status">{len(data['channels'])} favori(s) · lecture manuelle</span></header>{'<p class="error">'+html.escape(message)+'</p>' if message else ''}{content}</body></html>'''
+</style></head><body><header><form method="post"><input name="channel" placeholder="{placeholder}" aria-label="{add_aria}" required maxlength="120" autocomplete="off"><button name="action" value="add">{add_btn}</button></form>{controls}<span class="status">{status_txt}</span></header>{'<p class="error">'+html.escape(message)+'</p>' if message else ''}{content}</body></html>'''
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -362,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if not self.valid(): return self.reply('Not found', 404)
         try: self.reply(render(load(self.server.config)))
-        except (ValueError, TypeError, OSError): self.reply('Fichier de favoris illisible. Vérifier favorites.json.', 500)
+        except (ValueError, TypeError, OSError): self.reply(tr('backend.favorites.html.unreadableFileCheck', 'Fichier de favoris illisible. Vérifier favorites.json.'), 500)
 
     def do_POST(self):
         if not self.valid(): return self.reply('Not found', 404)
@@ -374,8 +392,8 @@ class Handler(BaseHTTPRequestHandler):
             form = parse_qs(self.rfile.read(n).decode(), max_num_fields=4)
             transact(self.server.config, form.get('action', [''])[0], form.get('channel', [''])[0])
         except (ValueError, TypeError, OSError) as exc:
-            try: return self.reply(render(load(self.server.config), 'Action impossible : vérifie le pseudo ou le fichier local.'), 400)
-            except (ValueError, TypeError, OSError): return self.reply('Fichier de favoris illisible.', 500)
+            try: return self.reply(render(load(self.server.config), tr('backend.favorites.html.actionFailed', 'Action impossible : vérifie le pseudo ou le fichier local.')), 400)
+            except (ValueError, TypeError, OSError): return self.reply(tr('backend.favorites.html.unreadableFile', 'Fichier de favoris illisible.'), 500)
         self.send_response(303); self.send_header('Location', self.server.route); self.send_header('Content-Length', '0'); self.end_headers()
 
 

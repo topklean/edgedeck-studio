@@ -7,6 +7,15 @@ Item {
     id: manager
     visible: false
     required property var store
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
 
     property var themes: []
     property var categories: [
@@ -81,7 +90,7 @@ Item {
 
     function previewTheme(themeId, force) {
         if (!themeId) return
-        statusMessage = "Chargement de l’aperçu…"
+        statusMessage = tr("iconThemes.loadingPreview", null, "Chargement de l’aperçu…")
         statusError = false
         const args = ["preview", "--theme", themeId]
         if (force) args.push("--force")
@@ -91,7 +100,7 @@ Item {
     function installTheme(themeId, force, autoActivate) {
         if (!themeId) return
         _autoActivateAfterInstall = !!autoActivate
-        statusMessage = "Téléchargement et installation du thème…"
+        statusMessage = tr("iconThemes.downloadingInstalling", null, "Téléchargement et installation du thème…")
         statusError = false
         const args = ["install", "--theme", themeId]
         if (force) args.push("--force")
@@ -100,7 +109,7 @@ Item {
 
     function uninstallTheme(themeId) {
         if (!themeId || themeId === "builtin") return
-        statusMessage = "Désinstallation du thème…"
+        statusMessage = tr("iconThemes.uninstalling", null, "Désinstallation du thème…")
         statusError = false
         _run("uninstall", themeId, ["uninstall", "--theme", themeId])
     }
@@ -110,7 +119,7 @@ Item {
         if (!target || !target.installed) return false
         if (store && store.setGlobal) {
             store.setGlobal("pageIconTheme", target.id)
-            statusMessage = "Thème actif : " + target.name
+            statusMessage = tr("iconThemes.activeTheme", { name: target.name }, "Thème actif : " + target.name)
             statusError = false
             revision++
             return true
@@ -120,7 +129,7 @@ Item {
 
     function importFromPath(sourcePath, monochrome) {
         if (!sourcePath) return
-        statusMessage = "Importation du thème local…"
+        statusMessage = tr("iconThemes.importingLocal", null, "Importation du thème local…")
         statusError = false
         const args = ["import", "--source", sourcePath]
         if (monochrome) args.push("--monochrome")
@@ -167,7 +176,7 @@ Item {
                 const payload = JSON.parse(trimmed)
                 manager._applyPayload(payload)
             } catch (e) {
-                manager.statusMessage = "Réponse invalide du gestionnaire de thèmes d’icônes."
+                manager.statusMessage = manager.tr("iconThemes.invalidResponse", null, "Réponse invalide du gestionnaire de thèmes d’icônes.")
                 manager.statusError = true
             }
         }
@@ -183,7 +192,7 @@ Item {
             Qt.callLater(function() {
                 if (!worker.handled && worker.lastRaw) worker.consume(worker.lastRaw)
                 if (!worker.handled && code !== 0) {
-                    manager.statusMessage = "Erreur du gestionnaire de thèmes d’icônes (code " + code + ")."
+                    manager.statusMessage = manager.tr("iconThemes.managerError", { code: code }, "Erreur du gestionnaire de thèmes d’icônes (code " + code + ").")
                     manager.statusError = true
                 }
                 manager.busyAction = ""
@@ -216,7 +225,7 @@ Item {
                     manager.statusError = true
                 }
             } catch (e) {
-                manager.statusMessage = "Erreur lors de la sélection du thème local."
+                manager.statusMessage = manager.tr("iconThemes.pickerError", null, "Erreur lors de la sélection du thème local.")
                 manager.statusError = true
             }
         }

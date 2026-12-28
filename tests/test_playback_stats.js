@@ -49,7 +49,7 @@ const input=["[hls @ 0x123] Opening 'https://example.invalid/a.ts' for reading",
 const output=execFileSync('sed',['-uE','-f',require('path').join(__dirname,'../scripts/hls-console.sed')],{input,encoding:'utf8'});
 assert.equal(output,"[hls @ 0x123] Failed to open '[URL masquée]'\nunrelated warning\n[EdgeDeck latency] first_video_frame");
 assert.match(read('launch.sh'),/hls-console\.sed/);
-assert.match(read('modules/twitch/TwitchPlaybackController.qml'),/videoStatus = "Recherche du flux…"\s+resolveStream\(\)/);
+assert.match(read('modules/twitch/TwitchPlaybackController.qml'),/videoStatus = (?:tr\("twitch\.playback\.resolving", null, )?"Recherche du flux…"(?:\))?\s+resolveStream\(\)/);
 assert.doesNotMatch(read('modules/twitch/TwitchStats.qml'),/MediaPlayer\s*\{|\.source\b|\.url\b/);
 
 page.wantPlayback=true;

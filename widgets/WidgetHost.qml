@@ -162,12 +162,13 @@ Item {
         AudioMixer { frameless:host.frameless; coqueStyle:host.coqueStyle; navigation:host.navigation; theme:host.theme; i18n:host.i18n; nodes:host.service.audioNodes; keyFor:host.service.audioKey; hiddenJson:host.hiddenJson; selectionJson:host.audioSelectionJson; orderJson:host.audioOrderJson; onOrderRequested: order => host.audioOrderRequested(order); showInputs:host.showInputs; showOutputs:host.showOutputs; showApps:host.showApps; peakActive:host.activePage; peakBroker:host.service.audioPeakBroker || null }
     }
     Component { id:waveformComp
-        Wave.AudioWaveformWidget { audioNodes:host.service.audioNodes; peakBroker:host.service.audioPeakBroker || null; theme:host.theme; label:host.label; preferencesJson:host.waveformPrefs; activePage:host.activePage }
+        Wave.AudioWaveformWidget { audioNodes:host.service.audioNodes; peakBroker:host.service.audioPeakBroker || null; theme:host.theme; i18n:host.i18n; label:host.label; preferencesJson:host.waveformPrefs; activePage:host.activePage }
     }
     Component { id:chatComp
         Item {
             Twitch.TwitchChatController {
                 id: secondaryChat
+                i18n: host.i18n
                 selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
                 ownChatChannel: ""
                 accountId: host.usesSecondaryOwnChat ? host.resolvedTwitchAccountId : ""
@@ -179,7 +180,7 @@ Item {
             ListModel { id: emptyChatModel }
             ChatWidget {
                 anchors.fill: parent
-                navigation: host.navigation; theme: host.theme
+                navigation: host.navigation; theme: host.theme; i18n: host.i18n
                 messages: host.twitchAccountUnselected ? emptyChatModel : (host.usesSecondaryOwnChat ? secondaryChat.chatMessages : host.service.chatModel)
                 channel: host.twitchAccountUnselected ? "" : (host.usesSecondaryOwnChat ? secondaryChat.chatFor : host.service.chatChannel)
                 status: host.twitchAccountUnselected ? host.tr("widget.twitch.selectAccount", null, "Sélectionne un compte Twitch dans Studio.") : (host.usesSecondaryOwnChat ? secondaryChat.chatStatus : host.service.chatStatus)
@@ -243,6 +244,7 @@ Item {
         Item {
             Twitch.TwitchChatController {
                 id: secondaryTwitchChat
+                i18n: host.i18n
                 selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
                 ownChatChannel: ""
                 accountId: host.usesSecondaryOwnChat ? host.resolvedTwitchAccountId : ""

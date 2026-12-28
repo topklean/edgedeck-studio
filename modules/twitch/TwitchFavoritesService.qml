@@ -18,7 +18,7 @@ TwitchFavoritesState {
         if (!serviceComponent)
             serviceComponent = Qt.createComponent(Qt.resolvedUrl("TwitchFavoritesService.qml"))
         if (!serviceComponent || serviceComponent.status !== Component.Ready) return service
-        const instance = serviceComponent.createObject(service, { accountId: id })
+        const instance = serviceComponent.createObject(service, { accountId: id, i18n: Qt.binding(() => service.i18n) })
         if (!instance) return service
         accountServices[id] = instance
         return instance

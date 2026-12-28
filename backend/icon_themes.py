@@ -22,6 +22,11 @@ import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 APP_DIR_NAME = "edgedeck-studio"
 CATALOG_PATH = Path(__file__).resolve().parent / "icon_theme_catalog.json"
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -63,42 +68,42 @@ def sanitize_key(raw: str) -> str:
 
 def validate_svg_bytes(data: bytes) -> tuple[bool, str]:
     if not data or len(data) < 24:
-        return False, "Fichier SVG vide ou trop court"
+        return False, tr("backend.iconThemes.svgEmptyOrShort", "Fichier SVG vide ou trop court")
     if len(data) > MAX_SVG_BYTES:
-        return False, f"SVG trop volumineux (> {MAX_SVG_BYTES // 1024} Ko)"
+        return False, tr("backend.iconThemes.svgTooLarge", f"SVG trop volumineux (> {MAX_SVG_BYTES // 1024} Ko)", maxKb=MAX_SVG_BYTES // 1024)
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
         text = data.decode("utf-8", errors="replace")
     lower = text.lower()
     if "<!entity" in lower:
-        return False, "Déclaration XML ENTITY refusée"
+        return False, tr("backend.iconThemes.svgEntityRefused", "Déclaration XML ENTITY refusée")
     # Reject DOCTYPE with internal subset ([...]) which could declare entities; standard W3C SVG DOCTYPE without subset is safe.
     if re.search(r"<!doctype[^>]*\[", lower):
-        return False, "DOCTYPE avec sous-ensemble interne refusé"
+        return False, tr("backend.iconThemes.svgDoctypeSubsetRefused", "DOCTYPE avec sous-ensemble interne refusé")
     if "<script" in lower or "<foreignobject" in lower or "javascript:" in lower or "data:text/html" in lower:
-        return False, "Contenu actif interdit dans le SVG"
+        return False, tr("backend.iconThemes.svgActiveContent", "Contenu actif interdit dans le SVG")
     try:
         root = ET.fromstring(data)
     except ET.ParseError:
-        return False, "XML SVG invalide"
+        return False, tr("backend.iconThemes.svgInvalidXml", "XML SVG invalide")
     root_tag = root.tag.split("}")[-1].lower()
     if root_tag != "svg":
-        return False, "Balise racine non SVG"
+        return False, tr("backend.iconThemes.svgNotSvgRoot", "Balise racine non SVG")
     for elem in root.iter():
         elem_ns = elem.tag.split("}")[0][1:] if "}" in elem.tag else ""
         tag = elem.tag.split("}")[-1].lower()
         if tag in ("script", "foreignobject"):
-            return False, f"Élément interdit <{tag}>"
+            return False, tr("backend.iconThemes.svgForbiddenElement", f"Élément interdit <{tag}>", tag=tag)
         is_svg_elem = (not elem_ns) or ("w3.org/2000/svg" in elem_ns)
         for attr_name, attr_val in elem.attrib.items():
             has_ns = "}" in attr_name
             clean_attr = attr_name.split("}")[-1].lower()
             val_low = str(attr_val or "").strip().lower()
             if is_svg_elem and not has_ns and re.match(r"^on[a-z]+$", clean_attr):
-                return False, f"Attribut événementiel interdit ({clean_attr})"
+                return False, tr("backend.iconThemes.svgForbiddenEventAttr", f"Attribut événementiel interdit ({clean_attr})", attr=clean_attr)
             if "javascript:" in val_low or "data:text/html" in val_low:
-                return False, f"URI interdite dans {clean_attr}"
+                return False, tr("backend.iconThemes.svgForbiddenUri", f"URI interdite dans {clean_attr}", attr=clean_attr)
     return True, ""
 
 
@@ -134,7 +139,7 @@ def validate_remote_url(url: str) -> bool:
 
 def fetch_svg_url(url: str, timeout: float = 12.0) -> tuple[bytes | None, str]:
     if not validate_remote_url(url):
-        return None, "URL distante non autorisée"
+        return None, tr("backend.iconThemes.remoteUrlDisallowed", "URL distante non autorisée")
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=timeout) as resp:
@@ -323,10 +328,10 @@ def build_state(data_dir: Path, cache_dir: Path, catalog: dict | None = None) ->
             themes_out.append({
                 "id": tid,
                 "name": str(manifest.get("name") or tid),
-                "description": str(manifest.get("description") or "Thème d’icônes importé localement."),
-                "author": str(manifest.get("author") or "Import local"),
-                "license": str(manifest.get("license") or "Locale"),
-                "sourceName": str(manifest.get("sourceName") or "Import local"),
+                "description": str(manifest.get("description") or tr("backend.iconThemes.localImportedDesc", "Thème d’icônes importé localement.")),
+                "author": str(manifest.get("author") or tr("backend.iconThemes.localImportLabel", "Import local")),
+                "license": str(manifest.get("license") or tr("backend.iconThemes.localLicense", "Locale")),
+                "sourceName": str(manifest.get("sourceName") or tr("backend.iconThemes.localImportLabel", "Import local")),
                 "sourceUrl": str(manifest.get("sourceUrl") or ""),
                 "version": str(manifest.get("version") or "1.0"),
                 "builtin": False,
@@ -341,7 +346,7 @@ def build_state(data_dir: Path, cache_dir: Path, catalog: dict | None = None) ->
             })
 
     if has_custom_category and not any(c["id"] == "custom" for c in categories):
-        categories.append({"id": "custom", "label": "Personnalisées"})
+        categories.append({"id": "custom", "label": tr("backend.iconThemes.customCategory", "Personnalisées")})
 
     return {
         "ok": True,
@@ -411,11 +416,11 @@ def action_preview(theme_id: str, data_dir: Path, cache_dir: Path, force: bool =
     entry = _find_catalog_theme(catalog, theme_id)
     if entry is None:
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": False, "action": "preview", "themeId": theme_id, "message": f"Thème inconnu : {theme_id}"})
+        state.update({"ok": False, "action": "preview", "themeId": theme_id, "message": tr("backend.iconThemes.unknownTheme", f"Thème inconnu : {theme_id}", id=theme_id)})
         return state
     if entry.get("builtin"):
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": True, "action": "preview", "themeId": theme_id, "message": "Thème intégré déjà prêt."})
+        state.update({"ok": True, "action": "preview", "themeId": theme_id, "message": tr("backend.iconThemes.builtinReady", "Thème intégré déjà prêt.")})
         return state
 
     inst_icons = data_dir / theme_id / "icons"
@@ -423,13 +428,14 @@ def action_preview(theme_id: str, data_dir: Path, cache_dir: Path, force: bool =
     downloaded, failed = _download_theme_svgs(entry, cache_theme_dir, reuse_dir=inst_icons, force=force)
     state = build_state(data_dir, cache_dir, catalog)
     ok = downloaded > 0
+    total = len(entry.get("icons", {}))
     msg = (
-        f"Aperçu prêt ({downloaded}/{len(entry.get('icons', {}))} icônes)."
+        tr("backend.iconThemes.previewReady", f"Aperçu prêt ({downloaded}/{total} icônes).", downloaded=downloaded, total=total)
         if not failed
-        else f"Aperçu partiel ({downloaded}/{len(entry.get('icons', {}))} icônes, {len(failed)} échec(s))."
+        else tr("backend.iconThemes.previewPartial", f"Aperçu partiel ({downloaded}/{total} icônes, {len(failed)} échec(s)).", downloaded=downloaded, total=total, failed=len(failed))
     )
     if not ok:
-        msg = "Impossible de télécharger l’aperçu (vérifie la connexion à openclipart.org)."
+        msg = tr("backend.iconThemes.previewFailed", "Impossible de télécharger l’aperçu (vérifie la connexion à openclipart.org).")
     state.update({
         "ok": ok,
         "action": "preview",
@@ -446,11 +452,11 @@ def action_install(theme_id: str, data_dir: Path, cache_dir: Path, force: bool =
     entry = _find_catalog_theme(catalog, theme_id)
     if entry is None:
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": False, "action": "install", "themeId": theme_id, "message": f"Thème inconnu : {theme_id}"})
+        state.update({"ok": False, "action": "install", "themeId": theme_id, "message": tr("backend.iconThemes.unknownTheme", f"Thème inconnu : {theme_id}", id=theme_id)})
         return state
     if entry.get("builtin"):
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": True, "action": "install", "themeId": theme_id, "message": "Le thème intégré est toujours installé."})
+        state.update({"ok": True, "action": "install", "themeId": theme_id, "message": tr("backend.iconThemes.builtinAlwaysInstalled", "Le thème intégré est toujours installé.")})
         return state
 
     theme_dir = data_dir / theme_id
@@ -465,7 +471,7 @@ def action_install(theme_id: str, data_dir: Path, cache_dir: Path, force: bool =
             "themeId": theme_id,
             "downloaded": 0,
             "failed": failed,
-            "message": "Téléchargement impossible : aucune icône SVG valide récupérée.",
+            "message": tr("backend.iconThemes.installFailed", "Téléchargement impossible : aucune icône SVG valide récupérée."),
         })
         return state
 
@@ -487,9 +493,9 @@ def action_install(theme_id: str, data_dir: Path, cache_dir: Path, force: bool =
     state = build_state(data_dir, cache_dir, catalog)
     total = len(entry.get("icons", {}))
     msg = (
-        f"Thème « {manifest['name']} » installé ({downloaded}/{total} icônes)."
+        tr("backend.iconThemes.installed", f"Thème « {manifest['name']} » installé ({downloaded}/{total} icônes).", name=manifest["name"], downloaded=downloaded, total=total)
         if not failed
-        else f"Thème « {manifest['name']} » installé ({downloaded}/{total} icônes, {len(failed)} échec(s))."
+        else tr("backend.iconThemes.installedPartial", f"Thème « {manifest['name']} » installé ({downloaded}/{total} icônes, {len(failed)} échec(s)).", name=manifest["name"], downloaded=downloaded, total=total, failed=len(failed))
     )
     state.update({
         "ok": True,
@@ -506,16 +512,16 @@ def action_uninstall(theme_id: str, data_dir: Path, cache_dir: Path) -> dict:
     catalog = load_catalog()
     if not SAFE_ID_RE.match(theme_id) or theme_id == "builtin":
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": False, "action": "uninstall", "themeId": theme_id, "message": "Ce thème ne peut pas être désinstallé."})
+        state.update({"ok": False, "action": "uninstall", "themeId": theme_id, "message": tr("backend.iconThemes.cannotUninstall", "Ce thème ne peut pas être désinstallé.")})
         return state
 
     theme_dir = data_dir / theme_id
     if theme_dir.exists() and is_within_dir(theme_dir, data_dir):
         shutil.rmtree(theme_dir)
-        msg = f"Thème « {theme_id} » désinstallé."
+        msg = tr("backend.iconThemes.uninstalled", f"Thème « {theme_id} » désinstallé.", id=theme_id)
         ok = True
     else:
-        msg = "Thème non installé localement."
+        msg = tr("backend.iconThemes.notInstalledLocally", "Thème non installé localement.")
         ok = False
 
     state = build_state(data_dir, cache_dir, catalog)
@@ -542,7 +548,7 @@ def action_import(source_str: str, data_dir: Path, cache_dir: Path, name: str = 
     src = Path(source_str).expanduser()
     if not src.exists():
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": False, "action": "import", "message": "Source introuvable."})
+        state.update({"ok": False, "action": "import", "message": tr("backend.iconThemes.sourceNotFound", "Source introuvable.")})
         return state
 
     svgs: dict[str, bytes] = {}
@@ -595,7 +601,7 @@ def action_import(source_str: str, data_dir: Path, cache_dir: Path, name: str = 
                     if rel.suffix.lower() != ".svg":
                         continue
                     if info.file_size > MAX_SVG_BYTES:
-                        rejected.append(f"{rel.name}: trop volumineux")
+                        rejected.append(f"{rel.name}: {tr('backend.iconThemes.tooLargeShort', 'trop volumineux')}")
                         continue
                     key = sanitize_key(rel.stem)
                     if not key or key in svgs:
@@ -610,11 +616,11 @@ def action_import(source_str: str, data_dir: Path, cache_dir: Path, name: str = 
                         rejected.append(f"{rel.name}: {reason}")
         except zipfile.BadZipFile:
             state = build_state(data_dir, cache_dir, catalog)
-            state.update({"ok": False, "action": "import", "message": "Archive ZIP invalide."})
+            state.update({"ok": False, "action": "import", "message": tr("backend.iconThemes.invalidZip", "Archive ZIP invalide.")})
             return state
     else:
         state = build_state(data_dir, cache_dir, catalog)
-        state.update({"ok": False, "action": "import", "message": "Choisis un dossier de SVG ou une archive .zip."})
+        state.update({"ok": False, "action": "import", "message": tr("backend.iconThemes.chooseSvgDirOrZip", "Choisis un dossier de SVG ou une archive .zip.")})
         return state
 
     if not svgs:
@@ -623,11 +629,11 @@ def action_import(source_str: str, data_dir: Path, cache_dir: Path, name: str = 
             "ok": False,
             "action": "import",
             "rejected": rejected,
-            "message": "Aucune icône SVG valide trouvée dans la source.",
+            "message": tr("backend.iconThemes.noValidSvgFound", "Aucune icône SVG valide trouvée dans la source."),
         })
         return state
 
-    display_name = (name or str(source_manifest.get("name") or src.stem)).strip()[:64] or "Pack local"
+    display_name = (name or str(source_manifest.get("name") or src.stem)).strip()[:64] or tr("backend.iconThemes.localPackDefault", "Pack local")
     theme_id = _unique_local_id(data_dir, display_name, catalog_ids)
     theme_dir = data_dir / theme_id
     icons_dir = theme_dir / "icons"
@@ -640,9 +646,9 @@ def action_import(source_str: str, data_dir: Path, cache_dir: Path, name: str = 
         "schemaVersion": 1,
         "id": theme_id,
         "name": display_name,
-        "description": str(source_manifest.get("description") or f"Thème importé depuis {src.name} ({len(svgs)} icônes SVG)."),
-        "author": str(source_manifest.get("author") or "Import local"),
-        "license": str(source_manifest.get("license") or "Locale"),
+        "description": str(source_manifest.get("description") or tr("backend.iconThemes.importedFromDesc", f"Thème importé depuis {src.name} ({len(svgs)} icônes SVG).", source=src.name, count=len(svgs))),
+        "author": str(source_manifest.get("author") or tr("backend.iconThemes.localImportLabel", "Import local")),
+        "license": str(source_manifest.get("license") or tr("backend.iconThemes.localLicense", "Locale")),
         "sourceName": src.name,
         "sourceUrl": "",
         "version": str(source_manifest.get("version") or "1.0"),
@@ -658,7 +664,7 @@ def action_import(source_str: str, data_dir: Path, cache_dir: Path, name: str = 
         "themeId": theme_id,
         "importedCount": len(svgs),
         "rejected": rejected,
-        "message": f"Thème « {display_name} » importé ({len(svgs)} icônes SVG).",
+        "message": tr("backend.iconThemes.imported", f"Thème « {display_name} » importé ({len(svgs)} icônes SVG).", name=display_name, count=len(svgs)),
     })
     return state
 
@@ -670,18 +676,21 @@ def action_pick_source(mode: str) -> dict:
     cmd: list[str] = []
 
     if mode == "dir":
+        dir_title = tr("backend.iconThemes.pickDirTitle", "Choisir un dossier d’icônes SVG")
         if zenity:
-            cmd = [zenity, "--file-selection", "--directory", "--title=Choisir un dossier d’icônes SVG", f"--filename={start_dir}/"]
+            cmd = [zenity, "--file-selection", "--directory", f"--title={dir_title}", f"--filename={start_dir}/"]
         elif kdialog:
-            cmd = [kdialog, "--getexistingdirectory", start_dir, "--title", "Choisir un dossier d’icônes SVG"]
+            cmd = [kdialog, "--getexistingdirectory", start_dir, "--title", dir_title]
     else:
+        zip_title = tr("backend.iconThemes.pickZipTitle", "Choisir une archive ZIP d’icônes SVG")
+        zip_filter = tr("backend.iconThemes.zipFilter", "Archives ZIP")
         if zenity:
-            cmd = [zenity, "--file-selection", "--title=Choisir une archive ZIP d’icônes SVG", f"--filename={start_dir}/", "--file-filter=Archives ZIP | *.zip"]
+            cmd = [zenity, "--file-selection", f"--title={zip_title}", f"--filename={start_dir}/", f"--file-filter={zip_filter} | *.zip"]
         elif kdialog:
-            cmd = [kdialog, "--getopenfilename", start_dir, "*.zip|Archives ZIP", "--title", "Choisir une archive ZIP d’icônes SVG"]
+            cmd = [kdialog, "--getopenfilename", start_dir, f"*.zip|{zip_filter}", "--title", zip_title]
 
     if not cmd:
-        return {"ok": False, "cancelled": False, "path": "", "message": "Aucun sélecteur de fichiers natif (zenity/kdialog) disponible."}
+        return {"ok": False, "cancelled": False, "path": "", "message": tr("backend.iconThemes.noPicker", "Aucun sélecteur de fichiers natif (zenity/kdialog) disponible.")}
 
     try:
         proc = subprocess.run(cmd, capture_output=True, text=True, timeout=180)
@@ -738,7 +747,7 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "pick-source":
         result = action_pick_source(args.mode)
     else:
-        result = {"ok": False, "message": "Commande inconnue"}
+        result = {"ok": False, "message": tr("backend.profiles.unknownCommand", "Commande inconnue")}
 
     sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
     sys.stdout.flush()

@@ -173,7 +173,7 @@ class BackendBoundaryTests(unittest.TestCase):
         ]
         for script, args, stdin, rc, expected in cases:
             with self.subTest(script=script, args=args), tempfile.TemporaryDirectory() as tmp:
-                env = dict(os.environ, XDG_CONFIG_HOME=tmp, PYTHONDONTWRITEBYTECODE='1')
+                env = dict(os.environ, XDG_CONFIG_HOME=tmp, PYTHONDONTWRITEBYTECODE='1', EDGE_LANG='fr')
                 proc = subprocess.run([sys.executable, '-B', str(BACKEND / script), *args], input=stdin,
                                       cwd=tmp, env=env, capture_output=True, text=True, timeout=10)
                 self.assertEqual(proc.returncode, rc, proc.stderr)

@@ -7,6 +7,11 @@ import urllib.error
 import chat_auth as auth
 from backend_protocol import emit
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 
 account_lock = auth.account_lock
 
@@ -15,11 +20,11 @@ def account_entry(info):
     login = info.get('login', '')
     uid = info.get('user_id', '')
     if not isinstance(login, str) or not re.fullmatch(r'[a-z0-9_]{1,25}', login) or not isinstance(uid, str) or not uid.isdecimal():
-        raise auth.AuthRequired('Identité Twitch non vérifiable.')
+        raise auth.AuthRequired(tr('backend.twitchAccount.identityUnverifiable', 'Identité Twitch non vérifiable.'))
     scopes = info.get('scopes', [])
     return dict(connected=True, has_token=True, login=login, user_id=uid,
                 read=auth.SCOPE in scopes, write=auth.WRITE_SCOPE in scopes, follows=auth.FOLLOWS_SCOPE in scopes,
-                message='Compte Twitch vérifié.')
+                message=tr('backend.twitchAccount.verified', 'Compte Twitch vérifié.'))
 
 
 def identity(info, accounts=None):
@@ -43,14 +48,14 @@ def _offline_entry(uid, login, message):
 
 def _summarize(entries, configured=True):
     if not entries:
-        return disconnected('Aucun compte chat connecté.', configured=configured, accounts=[])
+        return disconnected(tr('backend.twitchAccount.noneConnected', 'Aucun compte chat connecté.'), configured=configured, accounts=[])
     primary = next((e for e in entries if e.get('connected')), entries[0])
     if primary.get('connected'):
         return dict(type='account', configured=configured, accounts=entries, **primary)
     return dict(type='account', configured=configured, connected=False, has_token=True,
                 login=primary.get('login', ''), user_id=primary.get('user_id', ''),
                 read=False, write=False, follows=False,
-                message=primary.get('message', 'Autorisation Twitch à renouveler.'), accounts=entries)
+                message=primary.get('message', tr('backend.twitchAccount.renewAuth', 'Autorisation Twitch à renouveler.')), accounts=entries)
 
 
 def _inspect_single_account(cfg, uid, login_hint=''):
@@ -58,29 +63,29 @@ def _inspect_single_account(cfg, uid, login_hint=''):
         _, info = auth.token_info(cfg, account_id=uid)
         return account_entry(info)
     except auth.AuthRequired:
-        return _offline_entry(uid, login_hint, 'Autorisation Twitch à renouveler ou fichier de jeton inaccessible.')
+        return _offline_entry(uid, login_hint, tr('backend.twitchAccount.renewOrInaccessible', 'Autorisation Twitch à renouveler ou fichier de jeton inaccessible.'))
     except urllib.error.HTTPError as error:
         with error:
-            return _offline_entry(uid, login_hint, 'Identité non vérifiable actuellement. Réessayer.')
+            return _offline_entry(uid, login_hint, tr('backend.twitchAccount.retryIdentity', 'Identité non vérifiable actuellement. Réessayer.'))
     except Exception:
-        return _offline_entry(uid, login_hint, 'Identité non vérifiable actuellement. Réessayer.')
+        return _offline_entry(uid, login_hint, tr('backend.twitchAccount.retryIdentity', 'Identité non vérifiable actuellement. Réessayer.'))
 
 
 def inspect():
     try:
         cfg = auth.config()
     except auth.AuthRequired:
-        return disconnected('Application Twitch à configurer : python3 backend/configure_twitch.py', False)
+        return disconnected(tr('backend.twitchAccount.configureApp', 'Application Twitch à configurer : python3 backend/configure_twitch.py'), False)
     except Exception:
-        return disconnected('Configuration Twitch invalide ou inaccessible.', False)
+        return disconnected(tr('backend.twitchAccount.invalidConfig', 'Configuration Twitch invalide ou inaccessible.'), False)
     store = None
     try:
         if auth.accounts_file().exists():
             store = auth.load_accounts_store()
     except auth.AuthRequired:
-        return disconnected('Autorisation Twitch à renouveler ou fichier de jeton inaccessible.')
+        return disconnected(tr('backend.twitchAccount.renewOrInaccessible', 'Autorisation Twitch à renouveler ou fichier de jeton inaccessible.'))
     except Exception:
-        return disconnected('Identité non vérifiable actuellement. Réessayer.')
+        return disconnected(tr('backend.twitchAccount.retryIdentity', 'Identité non vérifiable actuellement. Réessayer.'))
     entries = []
     seen = set()
     if store and store['order']:
@@ -99,14 +104,14 @@ def inspect():
                 seen.add(legacy['user_id'])
         except auth.AuthRequired:
             if not entries:
-                return disconnected('Autorisation Twitch à renouveler ou fichier de jeton inaccessible.')
+                return disconnected(tr('backend.twitchAccount.renewOrInaccessible', 'Autorisation Twitch à renouveler ou fichier de jeton inaccessible.'))
         except urllib.error.HTTPError as error:
             with error:
                 if not entries:
-                    return disconnected('Identité non vérifiable actuellement. Réessayer.')
+                    return disconnected(tr('backend.twitchAccount.retryIdentity', 'Identité non vérifiable actuellement. Réessayer.'))
         except Exception:
             if not entries:
-                return disconnected('Identité non vérifiable actuellement. Réessayer.')
+                return disconnected(tr('backend.twitchAccount.retryIdentity', 'Identité non vérifiable actuellement. Réessayer.'))
     return _summarize(entries, configured=True)
 
 
@@ -138,7 +143,7 @@ def change(operation, account_id=None):
     # Wait for existing sends and both EventSub workers to exit; refuse if another
     # instance still owns them. Keep existing tokens until authorization succeeds.
     if account_id is not None and account_id != '' and not auth.valid_account_id(account_id):
-        raise auth.AuthRequired('Identifiant de compte Twitch invalide.')
+        raise auth.AuthRequired(tr('backend.twitchAccount.invalidAccountId', 'Identifiant de compte Twitch invalide.'))
     with account_lock('.account.lock'), account_lock('.lock'), account_lock('.favorite.lock'):
         if operation == 'disconnect':
             with account_lock('.refresh.lock'):
@@ -180,7 +185,7 @@ def change(operation, account_id=None):
                 return identity(info, [entry])
     result = inspect()
     if operation == 'disconnect' and not result['accounts']:
-        return disconnected('Compte chat déconnecté localement.', configured=result['configured'], accounts=[])
+        return disconnected(tr('backend.twitchAccount.disconnectedLocally', 'Compte chat déconnecté localement.'), configured=result['configured'], accounts=[])
     return result
 
 
@@ -194,14 +199,14 @@ def main():
         elif len(operation) == 2 and operation[0] in ('authorize', 'disconnect'):
             emit(change(operation[0], operation[1]))
         else:
-            emit(dict(type='error', message='Commande compte invalide.')); return 2
+            emit(dict(type='error', message=tr('backend.twitchAccount.invalidCommand', 'Commande compte invalide.'))); return 2
     except auth.AuthRequired:
-        emit(dict(type='error', message='Autorisation impossible ou expirée, ou chat occupé. Réessayer.')); return 1
+        emit(dict(type='error', message=tr('backend.twitchAccount.authFailedOrBusy', 'Autorisation impossible ou expirée, ou chat occupé. Réessayer.'))); return 1
     except urllib.error.HTTPError as error:
         with error:
-            emit(dict(type='error', message=f'Twitch HTTP {error.code} : opération non confirmée.')); return 1
+            emit(dict(type='error', message=tr('backend.twitchAccount.httpError', f'Twitch HTTP {error.code} : opération non confirmée.', code=error.code))); return 1
     except Exception:
-        emit(dict(type='error', message='Opération compte non confirmée. Réessayer.')); return 1
+        emit(dict(type='error', message=tr('backend.twitchAccount.opUnconfirmed', 'Opération compte non confirmée. Réessayer.'))); return 1
     return 0
 
 

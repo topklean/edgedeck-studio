@@ -16,6 +16,11 @@ from chat_auth import AuthRequired, HELIX, SCOPE, WRITE_SCOPE, authorize, config
 from twitch_transport import http
 from chat_icons import BadgeCache, message_icons
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 BADGES = BadgeCache()
 
 WS = 'wss://eventsub.wss.twitch.tv/ws?keepalive_timeout_seconds=30'
@@ -51,7 +56,7 @@ def session(cfg, seen, connect, account_id=None, explicit_channel=False):
     channel = cfg['channel'] if explicit_channel or not account_id else (info.get('login') or cfg['channel'])
     h = headers(cfg, token)
     users = http(HELIX + 'users?' + urllib.parse.urlencode({'login': channel}), headers=h)['data']
-    if not users: raise AuthRequired('Chaîne Twitch introuvable • vérifier twitch.json')
+    if not users: raise AuthRequired(tr('backend.chat.channelNotFound', 'Chaîne Twitch introuvable • vérifier twitch.json'))
     condition = {'broadcaster_user_id': users[0]['id'], 'user_id': info['user_id']}
     # Preload outside the WebSocket welcome/subscription deadline.
     badge_catalog = BADGES.load(http, HELIX, h, condition['broadcaster_user_id'], cfg['client_id'])
@@ -61,7 +66,7 @@ def session(cfg, seen, connect, account_id=None, explicit_channel=False):
         response = http(HELIX + 'eventsub/subscriptions', headers=h, body={'type': 'channel.chat.message', 'version': '1', 'condition': condition,
                       'transport': {'method': 'websocket', 'session_id': ws['id']}})
         if not response.get('data'): raise ValueError('Subscription missing')
-        status('Connecté • messages en direct', channel)
+        status(tr('backend.chat.connectedLive', 'Connecté • messages en direct'), channel)
         checked = time.monotonic()
         while True:
             packet = json.loads(socket.recv(timeout=int(ws.get('keepalive_timeout_seconds') or 30)+5))
@@ -81,7 +86,7 @@ def session(cfg, seen, connect, account_id=None, explicit_channel=False):
                     new.close(); raise
                 socket.close(); socket, ws = new, new_ws
             elif kind == 'revocation':
-                raise Revoked('Abonnement chat révoqué • vérifier les autorisations Twitch')
+                raise Revoked(tr('backend.chat.revoked', 'Abonnement chat révoqué • vérifier les autorisations Twitch'))
             if time.monotonic() - checked >= 1800:
                 token, info = token_info(cfg, account_id=account_id) if account_id else token_info(cfg)
                 checked = time.monotonic()
@@ -93,7 +98,7 @@ def run(channel_override=None, account_id=None):
     try:
         from websockets.sync.client import connect
     except ImportError:
-        status('Dépendance manquante : python-websockets'); return
+        status(tr('backend.obsStream.missingWebsockets', 'Dépendance manquante : python-websockets')); return
     seen = collections.OrderedDict(); delay = 5; previous = None
     while True:
         try:
@@ -102,24 +107,24 @@ def run(channel_override=None, account_id=None):
             target_key = (account_id or '', cfg['channel'])
             if target_key != previous:
                 seen.clear(); previous = target_key
-            status('Connexion au chat…', channel_override or ('' if account_id else cfg['channel']))
+            status(tr('backend.chat.connecting', 'Connexion au chat…'), channel_override or ('' if account_id else cfg['channel']))
             session(cfg, seen, connect, account_id=account_id, explicit_channel=bool(channel_override))
         except (AuthRequired, Revoked) as e:
             status(str(e), channel_override or ''); time.sleep(30); delay = 5
         except urllib.error.HTTPError as e:
             e.close()  # code and headers remain available; the response body is not needed.
             if e.code in (401, 403):
-                status('Accès Twitch refusé • relancer chat.py authorize', channel_override or '')
+                status(tr('backend.chat.accessDenied', 'Accès Twitch refusé • relancer chat.py authorize'), channel_override or '')
                 time.sleep(60); continue
             reset = e.headers.get('Ratelimit-Reset')
             try: retry = max(0, int(reset) - int(time.time())) if reset else 0
             except ValueError: retry = 0
             wait = max(delay, min(3600, retry)) if e.code == 429 else delay
-            status(f'Twitch HTTP {e.code} • reconnexion dans {wait} s', channel_override or '')
+            status(tr('backend.chat.httpReconnect', f'Twitch HTTP {e.code} • reconnexion dans {wait} s', code=e.code, seconds=wait), channel_override or '')
             time.sleep(wait); delay = min(60, delay * 2)
         except Exception as e:
             # Never log exception strings: they may contain request credentials.
-            status(f'Chat indisponible ({type(e).__name__}) • nouvel essai dans {delay} s', channel_override or '')
+            status(tr('backend.chat.unavailableRetry', f'Chat indisponible ({type(e).__name__}) • nouvel essai dans {delay} s', error=type(e).__name__, seconds=delay), channel_override or '')
             time.sleep(delay); delay = min(60, delay * 2)
 
 
@@ -134,12 +139,12 @@ def main():
             if args[i] == '--channel' and i + 1 < len(args) and override is None:
                 override = args[i + 1].lower()
                 if not re.fullmatch(r'[a-z0-9_]{1,25}', override):
-                    status('Pseudo Twitch invalide'); return 1
+                    status(tr('backend.chat.invalidLogin', 'Pseudo Twitch invalide')); return 1
                 i += 2
             elif args[i] == '--account' and i + 1 < len(args) and account_id is None:
                 account_id = args[i + 1]
                 if not auth.valid_account_id(account_id):
-                    status('Compte Twitch invalide'); return 1
+                    status(tr('backend.chat.invalidAccount', 'Compte Twitch invalide')); return 1
                 i += 2
             else:
                 print('Usage: chat.py [authorize [--write] | [--account ID] [--channel LOGIN]]', file=sys.stderr); return 2
@@ -155,15 +160,15 @@ def main():
     with os.fdopen(fd, 'w') as lock:
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
-            if is_authorize: print('Arrête EdgeDeck avant de lancer l’autorisation.'); return 1
-            status('Chat déjà actif dans une autre instance'); return 0
+            if is_authorize: print(tr('backend.chat.stopEdgeDeckBeforeAuth', 'Arrête EdgeDeck avant de lancer l’autorisation.')); return 1
+            status(tr('backend.chat.alreadyActive', 'Chat déjà actif dans une autre instance')); return 0
         try:
             if is_authorize:
                 fd2 = os.open(auth.TOKEN_FILE.with_suffix('.favorite.lock'), os.O_CREAT | os.O_RDWR, 0o600)
                 with os.fdopen(fd2, 'w') as favorite_lock:
                     try: fcntl.flock(favorite_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
                     except BlockingIOError:
-                        print('Arrête EdgeDeck avant de lancer l’autorisation.'); return 1
+                        print(tr('backend.chat.stopEdgeDeckBeforeAuth', 'Arrête EdgeDeck avant de lancer l’autorisation.')); return 1
                     # Fail immediately if an import or account change is running.
                     with auth.account_lock('.account.lock', timeout=0), auth.account_lock('.refresh.lock'):
                         authorize(write='--write' in args)

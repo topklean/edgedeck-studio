@@ -9,6 +9,11 @@ import time
 import urllib.error
 from twitch_transport import CONFIG, load_config, http
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 TOKEN_FILE = CONFIG.with_name('chat-token.json')
 AUTH = 'https://id.twitch.tv/oauth2/'
 HELIX = 'https://api.twitch.tv/helix/'
@@ -43,7 +48,7 @@ def account_lock(suffix, exclusive=True, timeout=15):
                 break
             except BlockingIOError:
                 if time.monotonic() >= until:
-                    raise AuthRequired('Chat occupé : fermer les autres instances ou réessayer.') from None
+                    raise AuthRequired(tr('backend.chatAuth.busy', 'Chat occupé : fermer les autres instances ou réessayer.')) from None
                 time.sleep(.1)
         yield
 
@@ -78,10 +83,10 @@ def load_accounts_store():
     if not path.exists():
         return {'schemaVersion': 1, 'order': [], 'accounts': {}, 'legacyFavoritesOwner': ''}
     if path.stat().st_mode & 0o077:
-        raise AuthRequired('Permissions twitch-accounts.json : utiliser chmod 600')
+        raise AuthRequired(tr('backend.chatAuth.accountsPerms', 'Permissions twitch-accounts.json : utiliser chmod 600'))
     raw = json.loads(path.read_text(encoding='utf-8'))
     if not isinstance(raw, dict) or not isinstance(raw.get('accounts'), dict):
-        raise AuthRequired('Fichier twitch-accounts.json invalide.')
+        raise AuthRequired(tr('backend.chatAuth.accountsInvalid', 'Fichier twitch-accounts.json invalide.'))
     accounts = {}
     for uid, entry in raw['accounts'].items():
         if not valid_account_id(uid) or not isinstance(entry, dict):
@@ -120,7 +125,7 @@ def save_accounts_store(store):
 
 def save_account_token(user_id, login, data, cfg, *, update_legacy=False, legacy_owner=None):
     if not valid_account_id(user_id):
-        raise AuthRequired('Identifiant de compte Twitch invalide.')
+        raise AuthRequired(tr('backend.twitchAccount.invalidAccountId', 'Identifiant de compte Twitch invalide.'))
     store = load_accounts_store()
     entry = {
         'user_id': user_id,
@@ -143,7 +148,7 @@ def save_account_token(user_id, login, data, cfg, *, update_legacy=False, legacy
 
 def remove_account_token(user_id):
     if not valid_account_id(user_id):
-        raise AuthRequired('Identifiant de compte Twitch invalide.')
+        raise AuthRequired(tr('backend.twitchAccount.invalidAccountId', 'Identifiant de compte Twitch invalide.'))
     store = load_accounts_store()
     removed = user_id in store['accounts']
     store['accounts'].pop(user_id, None)
@@ -155,14 +160,14 @@ def remove_account_token(user_id):
 
 def config():
     cfg = load_config()
-    if not cfg: raise AuthRequired('Configure Twitch : python3 backend/configure_twitch.py')
+    if not cfg: raise AuthRequired(tr('backend.chatAuth.configureTwitch', 'Configure Twitch : python3 backend/configure_twitch.py'))
     return cfg
 
 
 def validate(token, cfg):
     result = http(AUTH + 'validate', headers={'Authorization': 'OAuth ' + token['access_token']})
     if result.get('client_id') != cfg['client_id'] or SCOPE not in result.get('scopes', []) or not result.get('user_id'):
-        raise AuthRequired('Autorisation chat invalide • relancer chat.py authorize')
+        raise AuthRequired(tr('backend.chatAuth.invalidChatAuth', 'Autorisation chat invalide • relancer chat.py authorize'))
     return result
 
 
@@ -172,9 +177,9 @@ def _device_authorize(cfg, write=False, report=None, check_info=None, follows=Fa
     if report is not None:
         report(dict(type='device', code=str(device['user_code']), expires_in=int(device['expires_in'])))
     else:
-        print('Ouvre https://www.twitch.tv/activate et saisis ce code :', device['user_code'], flush=True)
-        print('Autorise la lecture et l’écriture du chat.' if write else 'Autorise uniquement la lecture du chat.', flush=True)
-        print('Ctrl+C pour annuler.', flush=True)
+        print(tr('backend.chatAuth.activatePrompt', 'Ouvre https://www.twitch.tv/activate et saisis ce code :'), device['user_code'], flush=True)
+        print(tr('backend.chatAuth.allowReadWrite', 'Autorise la lecture et l’écriture du chat.') if write else tr('backend.chatAuth.allowReadOnly', 'Autorise uniquement la lecture du chat.'), flush=True)
+        print(tr('backend.chatAuth.ctrlCCancel', 'Ctrl+C pour annuler.'), flush=True)
     interval = max(5, int(device['interval']))
     end = time.monotonic() + int(device['expires_in'])
     while time.monotonic() < end:
@@ -188,15 +193,15 @@ def _device_authorize(cfg, write=False, report=None, check_info=None, follows=Fa
             if msg == 'authorization_pending': continue
             if msg == 'slow_down' or e.code == 429:
                 interval += 5; continue
-            raise AuthRequired('Autorisation refusée ou expirée.') from None
+            raise AuthRequired(tr('backend.chatAuth.deniedOrExpired', 'Autorisation refusée ou expirée.')) from None
         info = validate(data, cfg)
         if write and WRITE_SCOPE not in info.get('scopes', []):
-            raise AuthRequired('Autorisation d’écriture absente.')
+            raise AuthRequired(tr('backend.chatAuth.missingWriteScope', 'Autorisation d’écriture absente.'))
         if follows and FOLLOWS_SCOPE not in info.get('scopes', []):
-            raise AuthRequired('Autorisation de lecture des suivis absente.')
+            raise AuthRequired(tr('backend.chatAuth.missingFollowsScope', 'Autorisation de lecture des suivis absente.'))
         if check_info is not None: check_info(info)
         return data, info
-    raise AuthRequired('Code expiré, relance la commande.')
+    raise AuthRequired(tr('backend.chatAuth.codeExpired', 'Code expiré, relance la commande.'))
 
 
 def authorize(write=False, report=None, check_info=None, follows=False, save_legacy=True, return_token=False):
@@ -204,13 +209,13 @@ def authorize(write=False, report=None, check_info=None, follows=False, save_leg
     data, info = _device_authorize(cfg, write=write, report=report, check_info=check_info, follows=follows)
     if save_legacy:
         save_token(data, cfg)
-    if report is None: print('Chat autorisé. Relance EdgeDeck. Jetons stockés en mode 0600.')
+    if report is None: print(tr('backend.chatAuth.authorizedRestart', 'Chat autorisé. Relance EdgeDeck. Jetons stockés en mode 0600.'))
     return (data, info) if return_token else info
 
 
 def _validate_or_refresh_raw(token, cfg, force, persist):
     if token['client_id'] != cfg['client_id']:
-        raise AuthRequired('Client ID modifié • relancer chat.py authorize')
+        raise AuthRequired(tr('backend.chatAuth.clientIdChanged', 'Client ID modifié • relancer chat.py authorize'))
     try:
         info = validate(token, cfg)
         if not force and int(info.get('expires_in', 0)) > 120:
@@ -224,7 +229,7 @@ def _validate_or_refresh_raw(token, cfg, force, persist):
     except urllib.error.HTTPError as e:
         if e.code in (400, 401, 403):
             e.close()
-            raise AuthRequired('Autorisation expirée • relancer chat.py authorize') from None
+            raise AuthRequired(tr('backend.chatAuth.authExpired', 'Autorisation expirée • relancer chat.py authorize')) from None
         raise
     new_info = validate(data, cfg)
     saved = persist(data, new_info)
@@ -232,8 +237,8 @@ def _validate_or_refresh_raw(token, cfg, force, persist):
 
 
 def _legacy_token_info(cfg, force=False):
-    if not TOKEN_FILE.exists(): raise AuthRequired('Chat non autorisé • python3 backend/chat.py authorize')
-    if TOKEN_FILE.stat().st_mode & 0o077: raise AuthRequired('Permissions chat-token.json : utiliser chmod 600')
+    if not TOKEN_FILE.exists(): raise AuthRequired(tr('backend.chatAuth.chatNotAuthorized', 'Chat non autorisé • python3 backend/chat.py authorize'))
+    if TOKEN_FILE.stat().st_mode & 0o077: raise AuthRequired(tr('backend.chatAuth.tokenPerms', 'Permissions chat-token.json : utiliser chmod 600'))
     token = json.loads(TOKEN_FILE.read_text())
     return _validate_or_refresh_raw(token, cfg, force, lambda data, _info: save_token(data, cfg))
 
@@ -241,7 +246,7 @@ def _legacy_token_info(cfg, force=False):
 def _token_info(cfg, force=False, account_id=None):
     if account_id is not None and account_id != '':
         if not valid_account_id(account_id):
-            raise AuthRequired('Identifiant de compte Twitch invalide.')
+            raise AuthRequired(tr('backend.twitchAccount.invalidAccountId', 'Identifiant de compte Twitch invalide.'))
         store = load_accounts_store()
         entry = store['accounts'].get(account_id)
         if entry is not None:
@@ -255,13 +260,13 @@ def _token_info(cfg, force=False, account_id=None):
             token, info = _legacy_token_info(cfg, force)
             if info.get('user_id') == account_id:
                 return token, info
-        raise AuthRequired('Compte Twitch introuvable ou déconnecté.')
+        raise AuthRequired(tr('backend.chatAuth.accountNotFound', 'Compte Twitch introuvable ou déconnecté.'))
     if TOKEN_FILE.exists():
         return _legacy_token_info(cfg, force)
     store = load_accounts_store()
     if store['order']:
         return _token_info(cfg, force=force, account_id=store['order'][0])
-    raise AuthRequired('Chat non autorisé • python3 backend/chat.py authorize')
+    raise AuthRequired(tr('backend.chatAuth.chatNotAuthorized', 'Chat non autorisé • python3 backend/chat.py authorize'))
 
 
 def token_info(cfg, force=False, account_id=None):

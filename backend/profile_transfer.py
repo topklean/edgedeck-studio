@@ -19,6 +19,11 @@ import os
 from pathlib import Path
 import time
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 SINGLE_KINDS = {"favorites", "twitch"}
 BACKDROP_KINDS = {"group_frame"}
 PLAYLIST_EXTS = {".m3u", ".m3u8", ".pls", ".xspf"}
@@ -245,7 +250,7 @@ def transfer_elements(
         src_dash = _read_json(src_dir / "dashboard.json", None)
         dst_dash = _read_json(dst_dir / "dashboard.json", None)
         if not isinstance(src_dash, dict) or not isinstance(dst_dash, dict):
-            return {"ok": False, "message": "Impossible de lire dashboard.json sur le profil source ou destination."}
+            return {"ok": False, "message": tr("backend.transfer.dashboardReadFailed", "Impossible de lire dashboard.json sur le profil source ou destination.")}
 
         src_pages = list(src_dash.get("pages") or [])
         src_widgets = list(src_dash.get("widgets") or [])
@@ -265,12 +270,12 @@ def transfer_elements(
         if req_pages:
             valid_req_pages = [pid for pid in req_pages if pid in page_by_pid]
             if mode == "move" and len(valid_req_pages) >= len(src_pages):
-                warnings.append("La dernière page du profil source ne peut pas être déplacée (au moins 1 page requise).")
+                warnings.append(tr("backend.transfer.cannotMoveLastPage", "La dernière page du profil source ne peut pas être déplacée (au moins 1 page requise)."))
                 valid_req_pages = valid_req_pages[: max(0, len(src_pages) - 1)]
 
             for spid in valid_req_pages:
                 if len(dst_pages) >= MAX_PAGES:
-                    warnings.append(f"Limite de {MAX_PAGES} pages atteinte dans le profil destination.")
+                    warnings.append(tr("backend.transfer.maxPagesReached", f"Limite de {MAX_PAGES} pages atteinte dans le profil destination.", max=MAX_PAGES))
                     break
                 spage = page_by_pid[spid]
                 page_widgets = [w for w in src_widgets if isinstance(w, dict) and w.get("pid") == spid]
@@ -285,7 +290,7 @@ def transfer_elements(
                     eligible_widgets.append(w)
 
                 if len(dst_widgets) + len(eligible_widgets) > MAX_WIDGETS:
-                    warnings.append(f"Page « {spage.get('name', spid)} » ignorée : limite de {MAX_WIDGETS} widgets dépassée.")
+                    warnings.append(tr("backend.transfer.pageSkippedMaxWidgets", f"Page « {spage.get('name', spid)} » ignorée : limite de {MAX_WIDGETS} widgets dépassée.", name=spage.get("name", spid), max=MAX_WIDGETS))
                     continue
 
                 new_pid = _fresh_id("page", dst_page_ids, id_counter)
@@ -302,7 +307,7 @@ def transfer_elements(
                         dst_single_kinds.add(new_w.get("kind"))
 
                 if skipped_single > 0:
-                    warnings.append(f"Page « {spage.get('name', spid)} » : {skipped_single} module(s) unique(s) déjà présent(s) ignoré(s).")
+                    warnings.append(tr("backend.transfer.pageSkippedSingles", f"Page « {spage.get('name', spid)} » : {skipped_single} module(s) unique(s) déjà présent(s) ignoré(s).", name=spage.get("name", spid), count=skipped_single))
 
                 transferred_page_pids.add(spid)
                 counts["pages"] += 1
@@ -318,7 +323,7 @@ def transfer_elements(
         # 1b. Individual widgets (skip those already transferred via their parent page)
         if req_widgets:
             if not dst_pages:
-                warnings.append("Aucune page disponible dans le profil destination pour recevoir les widgets.")
+                warnings.append(tr("backend.transfer.noTargetPage", "Aucune page disponible dans le profil destination pour recevoir les widgets."))
             else:
                 dest_pid = target_page_id if target_page_id in dst_page_ids else dst_pages[0]["pid"]
                 dest_page_widgets = [w for w in dst_widgets if isinstance(w, dict) and w.get("pid") == dest_pid]
@@ -330,10 +335,11 @@ def transfer_elements(
                         continue
                     kind = str(sw.get("kind") or "")
                     if len(dst_widgets) >= MAX_WIDGETS:
-                        warnings.append(f"Limite de {MAX_WIDGETS} widgets atteinte dans le profil destination.")
+                        warnings.append(tr("backend.transfer.maxWidgetsReached", f"Limite de {MAX_WIDGETS} widgets atteinte dans le profil destination.", max=MAX_WIDGETS))
                         break
                     if kind in SINGLE_KINDS and kind in dst_single_kinds:
-                        warnings.append(f"Widget unique « {sw.get('label') or kind} » déjà présent dans le profil destination.")
+                        wname = sw.get("label") or kind
+                        warnings.append(tr("backend.transfer.singleWidgetExists", f"Widget unique « {wname} » déjà présent dans le profil destination.", name=wname))
                         continue
 
                     dst_cols = dst_dash.get("canvasCols") if isinstance(dst_dash.get("canvasCols"), int) and 12 <= dst_dash.get("canvasCols") <= 256 else COLS
@@ -341,7 +347,8 @@ def transfer_elements(
                     desired = {"gx": sw.get("gx", 0), "gy": sw.get("gy", 0), "gw": sw.get("gw", 1), "gh": sw.get("gh", 1)}
                     slot = desired if _fits(desired, dest_page_widgets, kind, dst_cols, dst_rows) else _find_free(desired["gw"], desired["gh"], dest_page_widgets, kind, dst_cols, dst_rows)
                     if slot is None:
-                        warnings.append(f"Pas assez de place sur la page cible pour « {sw.get('label') or kind} ».")
+                        wname = sw.get("label") or kind
+                        warnings.append(tr("backend.transfer.noSpaceOnPage", f"Pas assez de place sur la page cible pour « {wname} ».", name=wname))
                         continue
 
                     new_w = copy.deepcopy(sw)
@@ -451,7 +458,7 @@ def transfer_elements(
                 except OSError:
                     pass
         else:
-            warnings.append("Aucune configuration OBS trouvée dans le profil source.")
+            warnings.append(tr("backend.transfer.noObsInSource", "Aucune configuration OBS trouvée dans le profil source."))
 
     # 4. Managed music playlists + track orders
     if req_playlists:
@@ -500,27 +507,27 @@ def transfer_elements(
             write_json_atomic(src_dir / "playlist-orders.json", src_orders)
 
     total = sum(counts.values())
-    verb = "déplacé(s)" if mode == "move" else "copié(s)"
+    verb = tr("backend.transfer.verbMoved", "déplacé(s)") if mode == "move" else tr("backend.transfer.verbCopied", "copié(s)")
     parts = []
     if counts["pages"]:
-        parts.append(f"{counts['pages']} page(s)")
+        parts.append(tr("backend.transfer.partPages", f"{counts['pages']} page(s)", count=counts["pages"]))
     if counts["widgets"]:
-        parts.append(f"{counts['widgets']} widget(s)")
+        parts.append(tr("backend.transfer.partWidgets", f"{counts['widgets']} widget(s)", count=counts["widgets"]))
     if counts["twitchAccounts"]:
-        parts.append(f"{counts['twitchAccounts']} compte(s) Twitch")
+        parts.append(tr("backend.transfer.partTwitch", f"{counts['twitchAccounts']} compte(s) Twitch", count=counts["twitchAccounts"]))
     if counts["obs"]:
-        parts.append("OBS")
+        parts.append(tr("backend.transfer.partObs", "OBS"))
     if counts["playlists"]:
-        parts.append(f"{counts['playlists']} playlist(s)")
+        parts.append(tr("backend.transfer.partPlaylists", f"{counts['playlists']} playlist(s)", count=counts["playlists"]))
     if counts["settings"]:
-        parts.append("réglages globaux")
+        parts.append(tr("backend.transfer.partSettings", "réglages globaux"))
 
     if total > 0:
-        msg = f"{', '.join(parts)} {verb}."
+        msg = tr("backend.transfer.summary", f"{', '.join(parts)} {verb}.", items=", ".join(parts), verb=verb)
         if warnings:
-            msg += f" ({len(warnings)} avertissement(s))"
+            msg += tr("backend.transfer.warningsSuffix", f" ({len(warnings)} avertissement(s))", count=len(warnings))
     else:
-        msg = warnings[0] if warnings else "Aucun élément sélectionné à transférer."
+        msg = warnings[0] if warnings else tr("backend.transfer.nothingSelected", "Aucun élément sélectionné à transférer.")
 
     return {
         "ok": total > 0,

@@ -7,10 +7,15 @@ QtObject {
     required property bool needsSystem
     required property bool needsTwitch
     required property bool needsObs
+    property var i18n: null
+    function tr(key, fallbackText) {
+        if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
     property var metrics: ({})
     property var cpuHistory: []
-    property var stream: ({status:"loading",message:"Connexion au collecteur…"})
-    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
+    property var stream: ({status:"loading",message:tr("collectors.connecting", "Connexion au collecteur…")})
+    property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:tr("collectors.obsConnecting", "Connexion à OBS…")})
     property bool obsBusy: false
     property string obsCommandError: ""
     signal obsCommandFinished(bool ok, string message)
@@ -84,7 +89,7 @@ QtObject {
                     }
                     obsCommandFinished(true, "")
                 } else {
-                    obsCommandError = typeof sample.message === "string" && sample.message.length > 0 ? sample.message : "Commande OBS refusée."
+                    obsCommandError = typeof sample.message === "string" && sample.message.length > 0 ? sample.message : tr("collectors.obsCommandRefused", "Commande OBS refusée.")
                     obsCommandFinished(false, obsCommandError)
                 }
                 return
@@ -121,7 +126,7 @@ QtObject {
             } else {
                 const wasBusy = obsBusy
                 obsBusy = false
-                if (wasBusy) obsCommandFinished(false, "OBS Studio déconnecté.")
+                if (wasBusy) obsCommandFinished(false, tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
             }
         } catch (e) {
             console.warn("EdgeDeck: invalid OBS sample")
@@ -247,8 +252,8 @@ QtObject {
         if (obsProc && obsProc.running) obsProc.running = false
         obsBusy = false
         obsCommandError = ""
-        stream = ({status:"loading", message:"Connexion au collecteur…"})
-        obs = ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:"Connexion à OBS…"})
+        stream = ({status:"loading", message:tr("collectors.connecting", "Connexion au collecteur…")})
+        obs = ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:tr("collectors.obsConnecting", "Connexion à OBS…")})
         Qt.callLater(checkCollectors)
     }
 

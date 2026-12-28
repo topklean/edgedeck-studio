@@ -10,6 +10,13 @@ import "../../../design" as Design
 Rectangle {
     id: visualizer
     required property var theme
+    property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, fallbackText) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
     property var audioNodes: []
     property var peakBroker: null
     property string label: ""
@@ -79,7 +86,7 @@ Rectangle {
         ColumnLayout {
             anchors.fill: parent; anchors.margins: 5; spacing: 2
         Text {
-            Layout.fillWidth:true; text:visualizer.label || "WAVEFORM AUDIO"; color:visualizer.theme.accent
+            Layout.fillWidth:true; text:visualizer.label || visualizer.tr("widget.waveform.defaultTitle", "WAVEFORM AUDIO"); color:visualizer.theme.accent
             font.pixelSize:13; font.bold:true; textFormat:Text.PlainText; elide:Text.ElideRight
         }
         Canvas {

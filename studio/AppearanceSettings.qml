@@ -435,7 +435,7 @@ SplitView {
                         Layout.fillWidth: true; spacing: 12; visible: settings.category === "audio"
                         StudioAudioPreview {
                             Layout.fillWidth:true; Layout.preferredHeight:300
-                            theme:settings.theme; stripWidth:stripWidthSlider.value
+                            theme:settings.theme; i18n:settings.i18n; stripWidth:stripWidthSlider.value
                             names:["Master","Music","Discord","Micro"]
                         }
                         Caption { text:settings.tr("studio.appearance.previewAudioNote", null, "Signal et volumes simulés. Le dessin suit les paramètres du dashboard. Largeur Auto illustrée à 90 px. Les icônes Son/Muet sont interactives localement."); font.pixelSize:12 }

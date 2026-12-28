@@ -10,7 +10,9 @@ StudioFold {
     required property string widgetId
     required property bool canEdit
     property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -24,7 +26,10 @@ StudioFold {
     title: panel.tr("studio.audioRoute.fold", null, "Sortie audio")
     expanded: true
     readonly property var route: widgetId && routing ? routing.routeFor(widgetId) : null
-    readonly property var choices: widgetId && routing ? routing.outputChoices(widgetId) : []
+    readonly property var choices: {
+        void panel.activeLocale
+        return widgetId && routing ? routing.outputChoices(widgetId) : []
+    }
     readonly property string selectedId: route ? route.requestedId : ""
     property string errorMessage: ""
     onWidgetIdChanged: errorMessage = ""

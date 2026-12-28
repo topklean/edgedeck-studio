@@ -1,5 +1,6 @@
 import QtQuick
 import QtTest
+import "../../core" as Core
 import "../../plugins/devices" as Devices
 import "../../studio/StudioPalette.js" as Palette
 
@@ -12,6 +13,11 @@ Item {
     property var deckMoves: []
     property string liveDeckOutput: "DP-3"
     property var colors: Palette.fallback
+    property var activeI18n: null
+    Core.I18n {
+        id: testI18n
+        preference: "fr"
+    }
     QtObject {
         id: first
         property string name: "DP-3"
@@ -27,7 +33,7 @@ Item {
     Devices.DevicesView {
         id: page
         anchors.fill: parent
-        studioContext: ({tabId:"devices", colors:scene.colors, active:scene.active, windowVisible:scene.active, zoom:scene.studioZoom})
+        studioContext: ({tabId:"devices", colors:scene.colors, active:scene.active, windowVisible:scene.active, zoom:scene.studioZoom, i18n:scene.activeI18n})
         configuredOutput: "DP-3"
         configuredStudio: "DP-1"
         screens: [first, scene.second, scene.third]
@@ -441,6 +447,94 @@ Item {
             page.requestedOutput = page.configuredOutput
             page.deckApplyFeedback = ""
             scene.studioZoom = 1
+        }
+        function collectTexts(item, out) {
+            if (!item) return
+            if (item.hasOwnProperty("text") && typeof item.text === "string" && item.text.trim().length > 0)
+                out.push(item.text)
+            if (item.children) {
+                for (let i = 0; i < item.children.length; ++i) collectTexts(item.children[i], out)
+            }
+        }
+        function test_live_i18n_en_fr() {
+            failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
+            scene.active = true
+            scene.activeI18n = testI18n
+            testI18n.setLanguage("en")
+            page.screens = [first, scene.second, scene.third]
+            page.activeProfileName = "Stream"
+            page.activeDisplays = ({"DP-3": {enabled:true, primary:true, fullscreen:true, zoomPercent:100, canvasCols:64, canvasRows:18, pageCount:2, widgetCount:5}})
+            page.setDisplayFullscreenReal = (name, fs, cols, rows) => true
+            page.probeResult = {schema:1,status:"resolved",displayBackend:"Niri",sources:{display:"ok",edid:"ok",ddc:"ok"},target:{
+                name:"DP-3",model:"XENEON EDGE",serial:"fixture",
+                edid:{manufacturerId:"CRX",productCode:12345,binarySerial:42,year:2024,week:12,version:"1.4",digital:true,validExtensions:1,extensionCount:1,gamma:2.2,physicalMm:[360,110]},
+                display:{backend:"Niri",manufacturer:"Corsair",physicalMm:[360,110],scale:1,transform:"Normal",currentMode:"native",vrrSupported:true,vrrEnabled:false,
+                    logicalSize:[2560,720],position:[0,0],maxBpc:8,modes:[
+                      {id:"native",width:2560,height:720,refreshMilliHz:60266,preferred:true},
+                      {id:"other",width:1920,height:1080,refreshMilliHz:59939,preferred:false}]},
+                ddc:{serial:"fixture",bus:8,connector:"card1-DP-3",manufacturer:"Corsair",vcpVersion:"2.2",capabilityStatus:"ok",valueStatus:"ok",features:[
+                    {code:"10",label:"Luminosité",kind:"continuous",current:50,maximum:100,declared:true,choices:[]},
+                    {code:"14",label:"Préréglage couleur",kind:"choice",current:"05",declared:true,choices:["01","05"]},
+                    {code:"12",label:"Contraste",declared:false,choices:[]}]}}}
+
+            // Trigger feedback in EN, then verify live switch to FR and back to EN
+            verify(page.toggleDisplayFullscreen("DP-3", false))
+            verify(page.deckApplyFeedback.includes("resizable window mode"))
+
+            // Left column footer & screen cards in EN
+            compare(findChild(page, "edgeStatus").text, "Edge recognized: DP-3")
+            compare(findChild(page, "probeStatus").text, "Niri: Available · EDID: Available · DDC/CI: Available")
+
+            // Right column Edge mode choices, DDC/CI & specs in EN
+            verify(page.modeOptions[0].label.includes("current · preferred"))
+            tryVerify(() => !!findChild(page, "value_Current & preferred mode"))
+            compare(findChild(page, "value_Physical size").text, "360 × 110 mm")
+            compare(findChild(page, "value_VRR").text, "Supported · disabled")
+            compare(findChild(page, "value_Maximum depth").text, "8 bits/channel")
+
+            const enEdgeTexts = []
+            collectTexts(page, enEdgeTexts)
+            const enEdgeJoined = enEdgeTexts.join("\n")
+            verify(enEdgeJoined.includes("Brightness (0x10)"))
+            verify(enEdgeJoined.includes("Color preset (0x14)"))
+            verify(enEdgeJoined.includes("Unconfirmed: Contrast"))
+            verify(enEdgeJoined.includes("Capabilities: Available"))
+            for (const leakedFr of ["Edge reconnu", "Disponible", "Luminosité", "Contraste", "Préréglage", "actuel", "préféré", "Fabricant déclaré", "Taille physique", "Non supporté", "bits/canal"]) {
+                verify(!enEdgeJoined.includes(leakedFr), "French text leaked in EN Edge view: " + leakedFr)
+            }
+
+            // Switch to non-touch display DP-1 in EN -> verify left & right specs
+            verify(page.choose("DP-1"))
+            tryVerify(() => !!findChild(page, "value_Connector"))
+            compare(findChild(page, "value_Connector").text, "DP-1")
+            compare(findChild(page, "value_Interaction type").text, "Standard display (non-touch · mouse)")
+            verify(findChild(page, "value_Adapted Deck grid").text.includes("logical px"))
+            const enNonTouchTexts = []
+            collectTexts(page, enNonTouchTexts)
+            const enNonTouchJoined = enNonTouchTexts.join("\n")
+            for (const leakedFr of ["Connecteur", "Modèle (Qt)", "Non renseigné", "Type d’interaction", "Grille Deck adaptée", "px logiques", "Non tactile"]) {
+                verify(!enNonTouchJoined.includes(leakedFr), "French text leaked in EN non-touch view: " + leakedFr)
+            }
+
+            // Live hot-switch EN -> FR updates feedback, left column and right column immediately
+            testI18n.setLanguage("fr")
+            compare(findChild(page, "edgeStatus").text, "Edge reconnu : DP-3")
+            compare(findChild(page, "probeStatus").text, "Niri : Disponible · EDID : Disponible · DDC/CI : Disponible")
+            verify(page.deckApplyFeedback.includes("mode fenêtre redimensionnable"))
+            tryVerify(() => !!findChild(page, "value_Connecteur"))
+            compare(findChild(page, "value_Connecteur").text, "DP-1")
+            verify(page.choose("DP-3"))
+            tryVerify(() => !!findChild(page, "value_Mode actuel et préféré"))
+            verify(page.modeOptions[0].label.includes("actuel · préféré"))
+
+            // Restore defaults for other tests
+            page.probeResult = null
+            page.setDisplayFullscreenReal = null
+            page.activeDisplays = ({})
+            page.activeProfileName = ""
+            page.deckApplyFeedback = ""
+            scene.activeI18n = null
+            testI18n.setLanguage("fr")
         }
     }
 }

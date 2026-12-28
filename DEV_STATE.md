@@ -1,13 +1,26 @@
-# État de développement — v0.7.0
+# État de développement — v0.7.1
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.0` · **Tag release** : `v0.7.0` (précédent : `v0.6.11` `f26d828`) · **Dérogations actives** : aucune.
-- **`main`** : release `0.7.0` après fusions `--no-ff` de `chore/dead-code-cleanup` (`9936ca6`, candidat `e447564`), `fix/qa-green-suite` (`c24685a`, candidat `8a41cd0`) et `feat/i18n` (`5001e28`, candidat `bc49e35`) — prise en charge multilangue complète (`1 492` clés, `system`/EN/FR, bascule à chaud Studio+Deck+tray, 131 widgets + catalogue + icônes OBS/pages), purge code mort (`-379` L), `./scripts/test.sh` 100 % **PASS**, zéro `SyntaxWarning` Python 3.14 et registre [docs/TECH_DEBT.md](docs/TECH_DEBT.md).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.1` · **Tag release** : `v0.7.1` (précédent : `v0.7.0` `8e048ba`) · **Dérogations actives** : aucune.
+- **`main`** : release `0.7.1` — élimination complète des chaînes codées en dur (onglet `Périphériques`, `StudioHeader`, Lot 1 UI QML & helpers JS purs, Lot 2 services/contrôleurs QML & 17 backends Python via `backend/i18n.py` + `app.ini`), **`2 177` clés** `en`/`fr` en parité stricte (`+685` clés, `0` doublon, `0` clé `tr()` manquante).
 - **Branche candidate active** : aucune.
 
-## Dernier lot fusionné — Multilangue (i18n), nettoyage code mort & QA 100 % verte (`0.7.0`)
+## Dernier lot livré — Localisation intégrale Périphériques, UI, services QML & backends Python (`0.7.1`)
+- **Onglet `Périphériques` & `StudioHeader`** (`plugins/devices/Devices.js`, `plugins/devices/DevicesView.qml`, `studio/StudioHeader.qml`) :
+  - Extraction et traduction EN/FR de tous les textes des cartes d’écrans, du pied de statut, des propriétés contextuelles, des modes d’affichage, des 10 codes VCP DDC/CI et des fiches techniques ; réactivité en direct (`activeLocale` + `_deckFeedbackSpec`) sans redémarrage.
+  - Extraction des infobulles, en-tête et compteurs de profils/pages de `StudioHeader.qml`.
+- **Lot 1 — UI visible QML & helpers JS purs** :
+  - Studio & Store : `StudioBehaviorPreview`, `GlobalSettings`, `StudioAudioPreview`, `AppearanceSettings`, `DrawerSettings`, `StudioFold`, `StudioCanvasCatalog`, `DashboardStore.overlayChoices`.
+  - Deck, Chat & Widgets : `ChatGesture`, `TwitchChat`, `TwitchFavoriteDrawer`, `VirtualKeyboardOverlay`, `TwitchPage`, `ChatWidget`, `AudioMuteButton`, `AudioMixer`, `MediaButton`, `MediaWidget`, `EdgeStereoMeter`, `ObsSceneGridWidget`, `AudioWaveformWidget`, `WidgetHost`.
+  - Helpers JS : `core/Audio.js`, `modules/audio/AudioRouting.js`, `modules/audio/waveform/Waveform.js`, `widgets/MusicPlayer.js`, `widgets/ObsMacro.js`, `widgets/ObsSceneGrid.js`, `modules/twitch/PlaybackStats.js`.
+- **Lot 2 — Services/contrôleurs QML & backends Python** :
+  - Câblage `i18n: i18nService` depuis `shell.qml` vers tous les services (`DashboardStore`, `DashboardCollectors`, `ObsAccount`, `ObsMacroRunner`, `ProfileManager`, `TwitchAccount`, `MusicService`, `StudioIconThemes`, `StudioWindow`, `StudioMusicPlayerProperties`, `ChatComposer`, `TwitchChatController`, `TwitchFavoritesState`, `TwitchFavoritesService`, `TwitchPlaybackController`, `TwitchFavoritesWidget`).
+  - `backend/i18n.py` lit désormais `[App] language=` dans `app.ini` (priorité `EDGE_LANG` > `app.ini` > locale système) et expose `tr(...)` ; localisation des 16 backends UI (`profiles.py`, `profile_transfer.py`, `obs_config.py`, `obs_stream.py`, `twitch_account.py`, `chat.py`, `chat_auth.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `export_dashboard.py`, `pick_image.py`, `music_library.py`, `icon_themes.py`, `collector.py`) tout en préservant les invariants de données persistées (`"Principal"`, `'Non classés'`).
+- **Validation réelle (`0.7.1`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `276/276` **PASS**, **100 % suites JS** **PASS**, Bash **PASS**, AST/JSON/`238` SVG **PASS** ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; `qmltestrunner` offscreen (`10` suites dont `tst_I18n` `3/3`, `tst_DevicesView` `8/8` avec `test_live_i18n_en_fr`) **PASS** ; smoke Quickshell / Wayland réel : **SKIP** (non disponible en sandbox, à vérifier sur machine cible).
+
+## Lot précédent — Multilangue (i18n), nettoyage code mort & QA 100 % verte (`0.7.0`)
 - **Multilangue (`feat/i18n` → `main` `5001e28`)** :
   - Socle source unique `i18n/{languages,en,fr}.js` (`1 492` clés en parité stricte `en`/`fr`), `core/I18n.js`, `core/I18n.qml` (préférence globale `app.ini`, détection système par défaut `system`, `qtLocale` `en_US`/`fr_FR`), `backend/i18n.py` et `backend/tray.py` (bascule à chaud via `stdin`).
   - Traduction complète Deck + Studio + `Périphériques` + catalogue (`All`/`Tout`, catégories, 131 noms de widgets, descriptions/badges/infobulles, recherche bilingue) + inspecteur & sous-inspecteurs + noms des icônes Stream Deck OBS / étapes Macro / 24 icônes de pages + widgets Monitoring (`GiB`/`MiB`/`MB/s`), OBS, Twitch et Lecteur Musique.
@@ -73,5 +86,5 @@
 - **Studio** : catalogue Option A+C (`SplitView`, rail 2 blocs `48 px`), rail Pages rétractable `48 px` sans flyout, bulles haute visibilité, icônes de pages éditables (`pages[].icon`, clic droit immédiat sur barre d’actions, dialogue sélecteur, thèmes d’icônes téléchargeables Openclipart CC0 + import local dans *Réglages globaux*), inspecteur Option B (`StudioFold` + accordéon), scrollbars fines auto-masquées `4–5 px`, export JSON, barre d’état avec zoom et statut sauvegarde.
 
 ## Dettes & points ouverts
-1. **Qualification `0.7.0` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
+1. **Qualification `0.7.1` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
 2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).

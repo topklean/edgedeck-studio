@@ -14,9 +14,15 @@ Rectangle {
     readonly property string currentId: studioTabs.currentItem ? studioTabs.currentItem.tabId : "pages"
     readonly property var profileManager: win && win.service && win.service.profiles ? win.service.profiles : null
     readonly property var i18n: win && win.i18n ? win.i18n : (win && win.service && win.service.i18n ? win.service.i18n : null)
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
-        return typeof fallbackText === "string" ? fallbackText : key
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
     }
     readonly property string activeProfileName: {
         if (profileManager) {
@@ -177,7 +183,7 @@ Rectangle {
             delay: 250
             y: profileSelector.height + 6
             padding: 0
-            text: "Profil actif : " + studioHeader.activeProfileName
+            text: studioHeader.tr("studio.header.activeProfileAccessible", { name: studioHeader.activeProfileName }, "Profil actif : " + studioHeader.activeProfileName)
             background: Rectangle {
                 color: colors.surface
                 border.width: 2
@@ -218,7 +224,7 @@ Rectangle {
                     Layout.fillWidth: true
                     Layout.leftMargin: 6
                     Layout.bottomMargin: 2
-                    text: "PROFILS DE CONFIGURATION"
+                    text: studioHeader.tr("studio.header.profilesHeading", null, "PROFILS DE CONFIGURATION")
                     color: colors.muted
                     font.pixelSize: 11
                     font.bold: true
@@ -299,11 +305,12 @@ Rectangle {
                                                     const pCount = win.store.pages ? win.store.pages.count : (profRowBtn.modelData.pageCount || 0)
                                                     const tCount = win.service && win.service.twitchAccount ? win.service.twitchAccount.accountCount : (profRowBtn.modelData.twitchAccountCount || 0)
                                                     const obsOn = win.service && win.service.obsAccount && win.service.obsAccount.info ? !!win.service.obsAccount.info.configured : !!profRowBtn.modelData.obsConfigured
-                                                    return pCount + " p."
+                                                    return studioHeader.tr("studio.header.pagesShort", { count: pCount }, pCount + " p.")
                                                         + (tCount > 0 ? " · Twitch (" + tCount + ")" : "")
                                                         + (obsOn ? " · OBS" : "")
                                                 }
-                                                return (profRowBtn.modelData.pageCount || 0) + " p."
+                                                const pCount = profRowBtn.modelData.pageCount || 0
+                                                return studioHeader.tr("studio.header.pagesShort", { count: pCount }, pCount + " p.")
                                                     + (profRowBtn.modelData.twitchAccountCount > 0 ? " · Twitch (" + profRowBtn.modelData.twitchAccountCount + ")" : "")
                                                     + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
                                             }

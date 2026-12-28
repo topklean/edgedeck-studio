@@ -17,6 +17,11 @@ from obs_config import (
     load_config,
 )
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 POLL_INTERVAL = 2.0
 COMMAND_SLICE = 0.05
 RPC_VERSION = 1
@@ -49,7 +54,7 @@ def _recv_json(sock, timeout=5):
     raw = sock.recv(timeout=timeout)
     data = json.loads(raw)
     if not isinstance(data, dict) or 'op' not in data:
-        raise ObsProtocolError('Trame OBS WebSocket invalide.')
+        raise ObsProtocolError(tr('backend.obsStream.invalidFrame', 'Trame OBS WebSocket invalide.'))
     return data
 
 
@@ -60,7 +65,7 @@ def _send_json(sock, payload):
 def handshake(sock, password=''):
     hello = _recv_json(sock, timeout=5)
     if hello.get('op') != 0 or not isinstance(hello.get('d'), dict):
-        raise ObsProtocolError('Hello OBS WebSocket manquant.')
+        raise ObsProtocolError(tr('backend.obsStream.missingHello', 'Hello OBS WebSocket manquant.'))
     hello_data = hello['d']
     auth_info = hello_data.get('authentication')
     identify_data = {
@@ -71,14 +76,14 @@ def handshake(sock, password=''):
         challenge = auth_info.get('challenge')
         salt = auth_info.get('salt')
         if not isinstance(challenge, str) or not isinstance(salt, str):
-            raise ObsProtocolError('Défi d’authentification OBS invalide.')
+            raise ObsProtocolError(tr('backend.obsStream.invalidChallenge', 'Défi d’authentification OBS invalide.'))
         if not password:
-            raise ObsAuthError('Mot de passe OBS WebSocket requis.')
+            raise ObsAuthError(tr('backend.obsStream.passwordRequired', 'Mot de passe OBS WebSocket requis.'))
         identify_data['authentication'] = compute_auth(password, salt, challenge)
     _send_json(sock, {'op': 1, 'd': identify_data})
     reply = _recv_json(sock, timeout=5)
     if reply.get('op') != 2:
-        raise ObsAuthError('Authentification OBS WebSocket refusée.')
+        raise ObsAuthError(tr('backend.obsStream.authRefused', 'Authentification OBS WebSocket refusée.'))
     return hello_data
 
 
@@ -96,10 +101,10 @@ def rpc_request(sock, request_type, request_id, request_data=None):
             if d.get('requestId') == request_id:
                 status = d.get('requestStatus') or {}
                 if status.get('result') is not True:
-                    raise ObsProtocolError(f'Requête OBS {request_type} refusée.')
+                    raise ObsProtocolError(tr('backend.obsStream.requestRefused', f'Requête OBS {request_type} refusée.', requestType=request_type))
                 return d.get('responseData') or {}
         if time.monotonic() >= deadline:
-            raise ObsProtocolError(f'Délai dépassé sur {request_type}.')
+            raise ObsProtocolError(tr('backend.obsStream.requestTimeout', f'Délai dépassé sur {request_type}.', requestType=request_type))
 
 
 def valid_scene_name(name):
@@ -325,13 +330,13 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_item
     clean_filters = source_filters if isinstance(source_filters, dict) else {}
     if active and reconnecting:
         state = 'reconnecting'
-        message = 'Reconnexion du stream…'
+        message = tr('backend.obsStream.reconnectingStream', 'Reconnexion du stream…')
     elif active:
         state = 'live'
-        message = 'OBS Studio · En direct'
+        message = tr('backend.obsStream.live', 'OBS Studio · En direct')
     else:
         state = 'idle'
-        message = 'OBS connecté · Stream hors ligne'
+        message = tr('backend.obsStream.connectedOffline', 'OBS connecté · Stream hors ligne')
     return {
         'status': state,
         'obs_connected': True,
@@ -396,7 +401,7 @@ def probe_once(cfg, connect=None):
         try:
             from websockets.sync.client import connect as ws_connect
         except ImportError:
-            return {'type': 'obs_test', 'ok': False, 'message': 'Dépendance manquante : python-websockets.'}
+            return {'type': 'obs_test', 'ok': False, 'message': tr('backend.obsStream.missingWebsockets', 'Dépendance manquante : python-websockets.')}
         connect = ws_connect
     url = obs_ws_url(cfg['host'], cfg['port'])
     sock = None
@@ -406,15 +411,23 @@ def probe_once(cfg, connect=None):
         version = rpc_request(sock, 'GetVersion', 'test-ver')
         stream = rpc_request(sock, 'GetStreamStatus', 'test-stream')
         obs_ver = version.get('obsVersion') or ''
-        live_txt = 'stream en direct' if stream.get('outputActive') else 'stream hors ligne'
-        detail = f'OBS {obs_ver} · {live_txt}' if obs_ver else f'OBS connecté · {live_txt}'
+        live_txt = (
+            tr('backend.obsStream.streamLive', 'stream en direct')
+            if stream.get('outputActive')
+            else tr('backend.obsStream.streamOffline', 'stream hors ligne')
+        )
+        detail = (
+            tr('backend.obsStream.probeVersion', f'OBS {obs_ver} · {live_txt}', version=obs_ver, status=live_txt)
+            if obs_ver
+            else tr('backend.obsStream.probeConnected', f'OBS connecté · {live_txt}', status=live_txt)
+        )
         return {'type': 'obs_test', 'ok': True, 'message': detail}
     except ObsAuthError as exc:
         return {'type': 'obs_test', 'ok': False, 'message': str(exc)}
     except Exception as exc:
         if _is_auth_close(exc):
-            return {'type': 'obs_test', 'ok': False, 'message': 'Mot de passe OBS WebSocket refusé.'}
-        return {'type': 'obs_test', 'ok': False, 'message': f"Impossible de joindre OBS sur {cfg['host']}:{cfg['port']}."}
+            return {'type': 'obs_test', 'ok': False, 'message': tr('backend.obsStream.passwordRefused', 'Mot de passe OBS WebSocket refusé.')}
+        return {'type': 'obs_test', 'ok': False, 'message': tr('backend.obsStream.unreachableHost', f"Impossible de joindre OBS sur {cfg['host']}:{cfg['port']}.", host=cfg['host'], port=cfg['port'])}
     finally:
         if sock is not None:
             try:
@@ -493,7 +506,7 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, 
     if action == 'set_scene':
         scene = req.get('scene')
         if not valid_scene_name(scene):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSceneName', 'Nom de scène OBS invalide.')})
             return False
         if current_scene and scene == current_scene:
             emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
@@ -503,25 +516,25 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, 
             emit({'type': 'obs_command', 'ok': True, 'current_scene': scene, 'message': ''})
             return True
         except ObsProtocolError:
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de scène refusé par OBS.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.sceneChangeRefused', 'Changement de scène refusé par OBS.')})
             return False
     if action in ('set_scene_item', 'toggle_scene_item'):
         scene = req.get('scene')
         source = req.get('source')
         if not valid_scene_name(scene):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de scène OBS invalide.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSceneName', 'Nom de scène OBS invalide.')})
             return False
         if not valid_scene_name(source):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom d’objet OBS invalide.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
             return False
         if action == 'set_scene_item':
             enabled = req.get('enabled')
             if not isinstance(enabled, bool):
-                emit({'type': 'obs_command', 'ok': False, 'message': 'État de visibilité OBS invalide.'})
+                emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidVisibility', 'État de visibilité OBS invalide.')})
                 return False
         entry = _resolve_scene_item(sock, scene, source, seq, scene_items, req.get('item_id'))
         if entry is None:
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Objet introuvable dans cette scène OBS.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.sourceNotFound', 'Objet introuvable dans cette scène OBS.')})
             return False
         item_id = entry['id']
         target_enabled = (not bool(entry.get('enabled'))) if action == 'toggle_scene_item' else enabled
@@ -542,25 +555,25 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, 
             })
             return True
         except ObsProtocolError:
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de visibilité refusé par OBS.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.visibilityRefused', 'Changement de visibilité refusé par OBS.')})
             return False
     if action in ('set_source_filter', 'toggle_source_filter'):
         source = req.get('source')
         filter_name = req.get('filter')
         if not valid_scene_name(source):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom d’objet OBS invalide.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
             return False
         if not valid_scene_name(filter_name):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Nom de filtre OBS invalide.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidFilterName', 'Nom de filtre OBS invalide.')})
             return False
         if action == 'set_source_filter':
             enabled = req.get('enabled')
             if not isinstance(enabled, bool):
-                emit({'type': 'obs_command', 'ok': False, 'message': 'État du filtre OBS invalide.'})
+                emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidFilterState', 'État du filtre OBS invalide.')})
                 return False
         entry = _resolve_source_filter(sock, source, filter_name, seq, source_filters)
         if entry is None:
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Filtre introuvable sur cet objet OBS.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.filterNotFound', 'Filtre introuvable sur cet objet OBS.')})
             return False
         target_enabled = (not bool(entry.get('enabled'))) if action == 'toggle_source_filter' else enabled
         try:
@@ -579,9 +592,9 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, 
             })
             return True
         except ObsProtocolError:
-            emit({'type': 'obs_command', 'ok': False, 'message': 'Changement de filtre refusé par OBS.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.filterRefused', 'Changement de filtre refusé par OBS.')})
             return False
-    emit({'type': 'obs_command', 'ok': False, 'message': 'Action OBS inconnue.'})
+    emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.unknownAction', 'Action OBS inconnue.')})
     return False
 
 
@@ -596,7 +609,7 @@ def _drain_disconnected_commands(cmd_queue):
         if action == 'reconnect':
             reconnect_requested = True
         elif action in ('set_scene', 'set_scene_item', 'toggle_scene_item', 'set_source_filter', 'toggle_source_filter'):
-            emit({'type': 'obs_command', 'ok': False, 'message': 'OBS Studio déconnecté.'})
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.disconnected', 'OBS Studio déconnecté.')})
 
 
 def _wait_interruptible(duration, cmd_queue, config_loader, expected_cfg, sleep=time.sleep):
@@ -711,7 +724,7 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
         try:
             from websockets.sync.client import connect as ws_connect
         except ImportError:
-            emit(disconnected_snapshot('missing_dependency', 'Dépendance manquante : python-websockets.'))
+            emit(disconnected_snapshot('missing_dependency', tr('backend.obsStream.missingWebsockets', 'Dépendance manquante : python-websockets.')))
             return
         connect = ws_connect
 
@@ -741,7 +754,7 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
             if cfg is None:
                 attempts = 0
                 was_connected = False
-                emit(disconnected_snapshot('unconfigured', 'Configurer dans Studio → Comptes → OBS Studio.'))
+                emit(disconnected_snapshot('unconfigured', tr('backend.obsStream.configureHint', 'Configurer dans Studio → Comptes → OBS Studio.')))
                 _wait_interruptible(5.0, q, _load, None, sleep=sleep)
                 delay = 2.0
                 continue
@@ -752,7 +765,7 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
             continue
         except PermissionError:
             attempts = 0
-            emit(disconnected_snapshot('error', 'obs.json doit être privé (chmod 600).'))
+            emit(disconnected_snapshot('error', tr('backend.obsConfig.mustBePrivate', 'obs.json doit être privé (chmod 600).')))
             _wait_interruptible(10.0, q, _load, None, sleep=sleep)
             delay = 2.0
             continue
@@ -764,14 +777,14 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
             continue
         except ValueError:
             attempts = 0
-            emit(disconnected_snapshot('error', 'Configuration OBS invalide.'))
+            emit(disconnected_snapshot('error', tr('backend.obsConfig.invalidConfig', 'Configuration OBS invalide.')))
             _wait_interruptible(10.0, q, _load, None, sleep=sleep)
             delay = 2.0
             continue
         except Exception as exc:
             if _is_auth_close(exc):
                 attempts = 0
-                emit(disconnected_snapshot('auth_error', 'Mot de passe OBS WebSocket refusé.'))
+                emit(disconnected_snapshot('auth_error', tr('backend.obsStream.passwordRefused', 'Mot de passe OBS WebSocket refusé.')))
                 _wait_interruptible(10.0, q, _load, cfg, sleep=sleep)
                 delay = 2.0
                 continue
@@ -781,7 +794,11 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
         max_attempts = cfg.get('reconnect_attempts', DEFAULT_RECONNECT_ATTEMPTS) if isinstance(cfg, dict) else DEFAULT_RECONNECT_ATTEMPTS
 
         if not auto_reconnect:
-            msg = 'Connexion OBS perdue (reconnexion automatique désactivée).' if was_connected else 'OBS Studio hors ligne (reconnexion automatique désactivée).'
+            msg = (
+                tr('backend.obsStream.lostAutoDisabled', 'Connexion OBS perdue (reconnexion automatique désactivée).')
+                if was_connected
+                else tr('backend.obsStream.offlineAutoDisabled', 'OBS Studio hors ligne (reconnexion automatique désactivée).')
+            )
             emit(disconnected_snapshot('disconnected', msg, reconnect_attempt=0, reconnect_max=0, reconnect_exhausted=True))
             # Idle until user clicks Reconnect or edits obs.json.
             while max_cycles is None or cycles < max_cycles:
@@ -797,7 +814,7 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
         if max_attempts > 0 and attempts >= max_attempts:
             emit(disconnected_snapshot(
                 'disconnected',
-                f'OBS injoignable après {attempts}/{max_attempts} tentative(s).',
+                tr('backend.obsStream.unreachableAfterAttempts', f'OBS injoignable après {attempts}/{max_attempts} tentative(s).', attempts=attempts, max=max_attempts),
                 reconnect_attempt=attempts,
                 reconnect_max=max_attempts,
                 reconnect_exhausted=True,
@@ -813,7 +830,11 @@ def run(connect=None, sleep=time.sleep, config_path=None, cmd_queue=None, max_cy
             continue
 
         attempts += 1
-        retry_label = f'Reconnexion à OBS… ({attempts}/{max_attempts})' if max_attempts > 0 else f'Reconnexion à OBS… (tentative {attempts})'
+        retry_label = (
+            tr('backend.obsStream.reconnectingCount', f'Reconnexion à OBS… ({attempts}/{max_attempts})', attempts=attempts, max=max_attempts)
+            if max_attempts > 0
+            else tr('backend.obsStream.reconnectingAttempt', f'Reconnexion à OBS… (tentative {attempts})', attempts=attempts)
+        )
         emit(disconnected_snapshot(
             'reconnecting',
             retry_label,

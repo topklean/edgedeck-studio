@@ -4,6 +4,11 @@ import "../widgets/ObsMacro.js" as ObsMacro
 QtObject {
     id: runner
     required property var obsCollectors
+    property var i18n: null
+    function tr(key, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
 
     property var state: ({
         running: false,
@@ -47,7 +52,7 @@ QtObject {
             stepIndex: _index,
             totalSteps: _queue.length,
             stepType: step ? step.type : "",
-            stepLabel: step ? ObsMacro.stepSummary(step) : "",
+            stepLabel: step ? ObsMacro.stepSummary(step, i18n) : "",
             remainingMs: Math.max(0, Math.round(remainingMs || 0)),
             delayTotalMs: Math.max(0, Math.round(delayTotalMs || 0)),
             errorWid: "",
@@ -76,7 +81,7 @@ QtObject {
         if (validSteps.length === 0) return false
         const needsObsNow = validSteps.some(s => s.type !== "delay")
         if (needsObsNow && (!obsCollectors.obs || obsCollectors.obs.obs_connected !== true)) {
-            state = _idleState(wid, "OBS Studio déconnecté.")
+            state = _idleState(wid, tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
             return false
         }
         _queue = validSteps
@@ -109,7 +114,7 @@ QtObject {
             return
         }
         if (!obsCollectors || !obsCollectors.obs || obsCollectors.obs.obs_connected !== true) {
-            cancel("OBS Studio déconnecté.")
+            cancel(tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
             return
         }
         _updateRunning(step, 0, 0)
@@ -121,21 +126,21 @@ QtObject {
             }
             _waitingObs = true
             if (!obsCollectors.switchObsScene(step.scene)) {
-                cancel("Changement de scène impossible.")
+                cancel(tr("obsMacroRunner.sceneFailed", "Changement de scène impossible."))
             }
             return
         }
         if (step.type === "source_show" || step.type === "source_hide") {
             _waitingObs = true
             if (!obsCollectors.setObsSceneItem(step.scene, step.source, step.type === "source_show")) {
-                cancel("Action sur l’objet impossible.")
+                cancel(tr("obsMacroRunner.sourceFailed", "Action sur l’objet impossible."))
             }
             return
         }
         if (step.type === "source_toggle") {
             _waitingObs = true
             if (!obsCollectors.toggleObsSceneItem(step.scene, step.source)) {
-                cancel("Bascule de l’objet impossible.")
+                cancel(tr("obsMacroRunner.toggleFailed", "Bascule de l’objet impossible."))
             }
             return
         }
@@ -166,7 +171,7 @@ QtObject {
             if (!runner._waitingObs) return
             runner._waitingObs = false
             if (!ok) {
-                runner.cancel(message || "Commande OBS refusée.")
+                runner.cancel(message || runner.tr("collectors.obsCommandRefused", "Commande OBS refusée."))
             } else {
                 runner._advance()
             }
@@ -176,7 +181,7 @@ QtObject {
             if (!runner.obsCollectors || !runner.obsCollectors.obs || runner.obsCollectors.obs.obs_connected !== true) {
                 const remainingNeedsObs = runner._queue.slice(Math.max(0, runner._index)).some(s => s.type !== "delay")
                 if (remainingNeedsObs || runner._waitingObs)
-                    runner.cancel("OBS Studio déconnecté.")
+                    runner.cancel(runner.tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
             }
         }
     }

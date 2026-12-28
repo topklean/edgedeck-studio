@@ -260,13 +260,33 @@ function totalDelayMs(steps) {
     return normalizeSteps(steps).reduce((acc, s) => acc + (s.type === "delay" || s.type === "source_pulse" ? s.ms : 0), 0);
 }
 
-function stepSummary(step) {
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback);
+    if (t && typeof t.t === "function") return t.t(key, params, fallback);
+    let text = fallback !== undefined ? String(fallback) : String(key);
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]));
+    }
+    return text;
+}
+
+function stepSummary(step, t) {
     if (!step) return "";
-    if (step.type === "scene") return step.scene ? "Scène : " + step.scene : "Changer de scène";
-    if (step.type === "source_show") return step.source ? "Afficher : " + step.source : "Afficher un objet";
-    if (step.type === "source_hide") return step.source ? "Masquer : " + step.source : "Masquer un objet";
-    if (step.type === "source_toggle") return step.source ? "Basculer : " + step.source : "Basculer un objet";
-    if (step.type === "source_pulse") return (step.source ? "Aller-retour : " + step.source : "Basculer · timer · basculer") + " (" + formatDuration(step.ms) + ")";
-    if (step.type === "delay") return "Pause " + formatDuration(step.ms);
+    if (step.type === "scene")
+        return step.scene ? _tr(t, "obs.macroSummary.sceneNamed", { name: step.scene }, "Scène : " + step.scene) : _tr(t, "studio.obs.macroStep.scene", null, "Changer de scène");
+    if (step.type === "source_show")
+        return step.source ? _tr(t, "obs.macroSummary.sourceShowNamed", { name: step.source }, "Afficher : " + step.source) : _tr(t, "studio.obs.macroStep.source_show", null, "Afficher un objet");
+    if (step.type === "source_hide")
+        return step.source ? _tr(t, "obs.macroSummary.sourceHideNamed", { name: step.source }, "Masquer : " + step.source) : _tr(t, "studio.obs.macroStep.source_hide", null, "Masquer un objet");
+    if (step.type === "source_toggle")
+        return step.source ? _tr(t, "obs.macroSummary.sourceToggleNamed", { name: step.source }, "Basculer : " + step.source) : _tr(t, "studio.obs.macroStep.source_toggle", null, "Basculer un objet");
+    if (step.type === "source_pulse") {
+        const dur = formatDuration(step.ms);
+        return step.source
+            ? _tr(t, "obs.macroSummary.sourcePulseNamed", { name: step.source, duration: dur }, "Aller-retour : " + step.source + " (" + dur + ")")
+            : _tr(t, "obs.macroSummary.sourcePulseDefault", { duration: dur }, "Basculer · timer · basculer (" + dur + ")");
+    }
+    if (step.type === "delay")
+        return _tr(t, "obs.macroSummary.delay", { duration: formatDuration(step.ms) }, "Pause " + formatDuration(step.ms));
     return "";
 }

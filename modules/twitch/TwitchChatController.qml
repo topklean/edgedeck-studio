@@ -14,6 +14,11 @@ QtObject {
     required property var fallbackColor
     property string accountId: ""
     property string ownChatAccountId: ""
+    property var i18n: null
+    function tr(key, fallbackText) {
+        if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
 
     property bool visited: false
     onActivePageChanged: if (activePage) visited = true
@@ -24,12 +29,12 @@ QtObject {
     readonly property string desiredKey: desiredChat ? (accountId + "|" + desiredChat) : ""
     property string chatFor: ""
     property string chatForKey: ""
-    property string chatStatus: "Sélectionne une chaîne."
+    property string chatStatus: tr("twitch.chatCtrl.selectChannel", "Sélectionne une chaîne.")
     readonly property ListModel chatMessages: ListModel { id: messages }
 
     function changeChannel() {
         messages.clear()
-        chatStatus = "Connexion au chat…"
+        chatStatus = tr("shell.chatConnecting", "Connexion au chat…")
         chatFor = ""
         chatForKey = ""
         if (chatProc.running) chatProc.running = false
@@ -43,7 +48,7 @@ QtObject {
             chatFor = desiredChat
             chatForKey = desiredKey
             messages.clear()
-            chatStatus = "Connexion au chat…"
+            chatStatus = tr("shell.chatConnecting", "Connexion au chat…")
             const cmd = ["python3", "-u", Quickshell.shellDir + "/backend/chat.py"]
             if (accountId) cmd.push("--account", accountId)
             cmd.push("--channel", chatFor)
@@ -66,11 +71,11 @@ QtObject {
                 })
                 if (messages.count > 100) messages.remove(0)
             }
-        } catch (e) { chatStatus = "Message invalide." }
+        } catch (e) { chatStatus = tr("twitch.chatCtrl.invalidMessage", "Message invalide.") }
     }
     function chatExited() {
         // A permanent failure must not trigger an automatic restart loop.
-        if (chatForKey === desiredKey && desiredChat) chatStatus += " • Chat arrêté"
+        if (chatForKey === desiredKey && desiredChat) chatStatus += tr("twitch.chatCtrl.stoppedSuffix", " • Chat arrêté")
         else { chatFor = ""; chatForKey = ""; chatSync.restart() }
     }
     readonly property Timer syncTimer: Timer {

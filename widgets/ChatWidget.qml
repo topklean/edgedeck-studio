@@ -7,6 +7,7 @@ import "../design" as Design
 Rectangle {
     id: chat
     required property var theme
+    property var i18n: null
     property var navigation: null
     property var messages
     property string channel: ""
@@ -50,7 +51,7 @@ Rectangle {
                     }
                 }
             }
-            CoreUi.ChatGesture { id: chatGestures; view: list; navigation: chat.navigation; panelColor: chat.theme.panel; textColor: chat.theme.text; accentColor: chat.theme.accent; borderColor: chat.theme.border }
+            CoreUi.ChatGesture { id: chatGestures; i18n: chat.i18n; view: list; navigation: chat.navigation; panelColor: chat.theme.panel; textColor: chat.theme.text; accentColor: chat.theme.accent; borderColor: chat.theme.border }
         }
         }
     }

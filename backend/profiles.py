@@ -31,6 +31,11 @@ from profile_paths import (
 )
 import profile_transfer
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 PRIVATE_ACCOUNT_FILES = (
     "twitch-accounts.json",
     "twitch.json",
@@ -450,7 +455,7 @@ def ensure_initialized(studio_root: Path, legacy_acct: Path) -> tuple[dict, bool
         pdir,
         pid,
         "Principal",
-        "Profil migré depuis la configuration existante." if had_legacy else "",
+        tr("backend.profiles.migratedDesc", "Profil migré depuis la configuration existante.") if had_legacy else "",
     )
     index = {
         "schemaVersion": 1,
@@ -577,7 +582,7 @@ def action_switch(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if not valid_profile_id(profile_id) or profile_id not in index["profiles"]:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "switch", "message": f"Profil introuvable : {profile_id}"})
+        state.update({"ok": False, "action": "switch", "message": tr("backend.profiles.notFound", f"Profil introuvable : {profile_id}", id=profile_id)})
         return state
     index["activeProfileId"] = profile_id
     _write_index(studio_root, index)
@@ -586,7 +591,7 @@ def action_switch(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
         "ok": True,
         "action": "switch",
         "profileId": profile_id,
-        "message": f"Profil actif : « {state['activeProfileName']} »",
+        "message": tr("backend.profiles.switched", f"Profil actif : « {state['activeProfileName']} »", name=state["activeProfileName"]),
     })
     return state
 
@@ -595,12 +600,12 @@ def action_create(name: str, description: str, switch_now: bool, studio_root: Pa
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if len(index["profiles"]) >= MAX_PROFILES:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "create", "message": f"Limite atteinte ({MAX_PROFILES} profils maximum)."})
+        state.update({"ok": False, "action": "create", "message": tr("backend.profiles.limitReached", f"Limite atteinte ({MAX_PROFILES} profils maximum).", max=MAX_PROFILES)})
         return state
     clean = _clean_name(name, "")
     if not clean:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "create", "message": "Le nom du profil ne peut pas être vide."})
+        state.update({"ok": False, "action": "create", "message": tr("backend.profiles.emptyName", "Le nom du profil ne peut pas être vide.")})
         return state
 
     profiles_dir = studio_root / "profiles"
@@ -617,7 +622,7 @@ def action_create(name: str, description: str, switch_now: bool, studio_root: Pa
         "action": "create",
         "profileId": pid,
         "switched": bool(switch_now),
-        "message": f"Profil « {clean} » créé.",
+        "message": tr("backend.profiles.created", f"Profil « {clean} » créé.", name=clean),
     })
     return state
 
@@ -637,17 +642,17 @@ def action_clone(
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if len(index["profiles"]) >= MAX_PROFILES:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "clone", "message": f"Limite atteinte ({MAX_PROFILES} profils maximum)."})
+        state.update({"ok": False, "action": "clone", "message": tr("backend.profiles.limitReached", f"Limite atteinte ({MAX_PROFILES} profils maximum).", max=MAX_PROFILES)})
         return state
     if not valid_profile_id(source_id) or source_id not in index["profiles"]:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "clone", "message": f"Profil source introuvable : {source_id}"})
+        state.update({"ok": False, "action": "clone", "message": tr("backend.profiles.sourceNotFound", f"Profil source introuvable : {source_id}", id=source_id)})
         return state
 
     profiles_dir = studio_root / "profiles"
     src_dir = profiles_dir / source_id
     src_summary = _summarize_profile(src_dir, source_id, index["activeProfileId"])
-    clean = _clean_name(name, f"{src_summary['name']} (copie)")
+    clean = _clean_name(name, tr("backend.profiles.copySuffix", f"{src_summary['name']} (copie)", name=src_summary["name"]))
     pid = _unique_profile_id(profiles_dir, clean, set(index["profiles"]))
     dest_dir = profiles_dir / pid
     dest_dir.mkdir(parents=True, exist_ok=True)
@@ -684,7 +689,7 @@ def action_clone(
         "sourceId": source_id,
         "profileId": pid,
         "switched": bool(switch_now),
-        "message": f"Profil « {clean} » cloné depuis « {src_summary['name']} ».",
+        "message": tr("backend.profiles.cloned", f"Profil « {clean} » cloné depuis « {src_summary['name']} ».", name=clean, source=src_summary["name"]),
     })
     return state
 
@@ -693,12 +698,12 @@ def action_rename(profile_id: str, name: str, description: str | None, studio_ro
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if not valid_profile_id(profile_id) or profile_id not in index["profiles"]:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "rename", "message": f"Profil introuvable : {profile_id}"})
+        state.update({"ok": False, "action": "rename", "message": tr("backend.profiles.notFound", f"Profil introuvable : {profile_id}", id=profile_id)})
         return state
     clean = _clean_name(name, "")
     if not clean:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "rename", "message": "Le nom du profil ne peut pas être vide."})
+        state.update({"ok": False, "action": "rename", "message": tr("backend.profiles.emptyName", "Le nom du profil ne peut pas être vide.")})
         return state
 
     meta_path = studio_root / "profiles" / profile_id / "profile.json"
@@ -725,7 +730,7 @@ def action_rename(profile_id: str, name: str, description: str | None, studio_ro
         "ok": True,
         "action": "rename",
         "profileId": profile_id,
-        "message": f"Profil renommé en « {clean} ».",
+        "message": tr("backend.profiles.renamed", f"Profil renommé en « {clean} ».", name=clean),
     })
     return state
 
@@ -734,18 +739,18 @@ def action_delete(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if not valid_profile_id(profile_id) or profile_id not in index["profiles"]:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "delete", "message": f"Profil introuvable : {profile_id}"})
+        state.update({"ok": False, "action": "delete", "message": tr("backend.profiles.notFound", f"Profil introuvable : {profile_id}", id=profile_id)})
         return state
     if len(index["profiles"]) <= 1:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "delete", "message": "Impossible de supprimer le dernier profil."})
+        state.update({"ok": False, "action": "delete", "message": tr("backend.profiles.cannotDeleteLast", "Impossible de supprimer le dernier profil.")})
         return state
 
     profiles_dir = studio_root / "profiles"
     target = profiles_dir / profile_id
     if not _is_within(target, profiles_dir):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "delete", "message": "Chemin de profil invalide."})
+        state.update({"ok": False, "action": "delete", "message": tr("backend.profiles.invalidPath", "Chemin de profil invalide.")})
         return state
 
     summary = _summarize_profile(target, profile_id, index["activeProfileId"])
@@ -764,7 +769,7 @@ def action_delete(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
         "action": "delete",
         "deletedId": profile_id,
         "switched": was_active,
-        "message": f"Profil « {summary['name']} » supprimé.",
+        "message": tr("backend.profiles.deleted", f"Profil « {summary['name']} » supprimé.", name=summary["name"]),
     })
     return state
 
@@ -772,7 +777,7 @@ def action_delete(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
 def action_inspect(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict:
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if not valid_profile_id(profile_id) or profile_id not in index["profiles"]:
-        return {"ok": False, "action": "inspect", "profileId": profile_id, "message": f"Profil introuvable : {profile_id}"}
+        return {"ok": False, "action": "inspect", "profileId": profile_id, "message": tr("backend.profiles.notFound", f"Profil introuvable : {profile_id}", id=profile_id)}
     pdir = studio_root / "profiles" / profile_id
     summary = _summarize_profile(pdir, profile_id, index["activeProfileId"])
     inventory = profile_transfer.inspect_profile(pdir, profile_id, summary["name"])
@@ -785,15 +790,15 @@ def action_transfer(spec: dict, studio_root: Path, legacy_acct: Path) -> dict:
     target_id = str(spec.get("targetId") or "")
     if not valid_profile_id(source_id) or source_id not in index["profiles"]:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "transfer", "message": f"Profil source introuvable : {source_id}"})
+        state.update({"ok": False, "action": "transfer", "message": tr("backend.profiles.sourceNotFound", f"Profil source introuvable : {source_id}", id=source_id)})
         return state
     if not valid_profile_id(target_id) or target_id not in index["profiles"]:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "transfer", "message": f"Profil destination introuvable : {target_id}"})
+        state.update({"ok": False, "action": "transfer", "message": tr("backend.profiles.targetNotFound", f"Profil destination introuvable : {target_id}", id=target_id)})
         return state
     if source_id == target_id:
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "transfer", "message": "Le profil source et le profil destination doivent être différents."})
+        state.update({"ok": False, "action": "transfer", "message": tr("backend.profiles.sameSourceTarget", "Le profil source et le profil destination doivent être différents.")})
         return state
 
     profiles_dir = studio_root / "profiles"
@@ -836,7 +841,7 @@ def action_set_display_deck(
     out_name = str(output or "").strip()
     if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-display-deck", "message": f"Nom de sortie invalide : {output}"})
+        state.update({"ok": False, "action": "set-display-deck", "message": tr("backend.profiles.invalidOutput", f"Nom de sortie invalide : {output}", output=output)})
         return state
 
     active_id = index["activeProfileId"]
@@ -864,9 +869,9 @@ def action_set_display_deck(
 
     state = build_state(studio_root, legacy_acct, index)
     msg = (
-        f"Mode Deck activé sur {out_name} dans le profil « {state['activeProfileName']} »."
+        tr("backend.profiles.deckEnabled", f"Mode Deck activé sur {out_name} dans le profil « {state['activeProfileName']} ».", output=out_name, profile=state["activeProfileName"])
         if enabled
-        else f"Mode Deck désactivé sur {out_name} dans le profil « {state['activeProfileName']} »."
+        else tr("backend.profiles.deckDisabled", f"Mode Deck désactivé sur {out_name} dans le profil « {state['activeProfileName']} ».", output=out_name, profile=state["activeProfileName"])
     )
     state.update({
         "ok": True,
@@ -892,7 +897,7 @@ def action_ensure_display_layout(
     out_name = str(output or "").strip()
     if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "ensure-display-layout", "message": f"Nom de sortie invalide : {output}"})
+        state.update({"ok": False, "action": "ensure-display-layout", "message": tr("backend.profiles.invalidOutput", f"Nom de sortie invalide : {output}", output=output)})
         return state
 
     active_id = index["activeProfileId"]
@@ -925,7 +930,7 @@ def action_ensure_display_layout(
         "output": out_name,
         "primary": is_primary,
         "dashboardPath": str(layout_path.resolve()),
-        "message": f"Édition de l’affichage {out_name} prête.",
+        "message": tr("backend.profiles.displayReady", f"Édition de l’affichage {out_name} prête.", output=out_name),
     })
     return state
 
@@ -942,7 +947,7 @@ def action_set_display_grid(
     out_name = str(output or "").strip()
     if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-display-grid", "message": f"Nom de sortie invalide : {output}"})
+        state.update({"ok": False, "action": "set-display-grid", "message": tr("backend.profiles.invalidOutput", f"Nom de sortie invalide : {output}", output=output)})
         return state
 
     active_id = index["activeProfileId"]
@@ -1001,7 +1006,7 @@ def action_set_display_grid(
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
         "layoutChanged": True,
-        "message": f"Grille de {out_name} ajustée à {grid_cols} × {grid_rows}.",
+        "message": tr("backend.profiles.gridUpdated", f"Grille de {out_name} ajustée à {grid_cols} × {grid_rows}.", output=out_name, cols=grid_cols, rows=grid_rows),
     })
     return state
 
@@ -1019,7 +1024,7 @@ def action_set_display_fullscreen(
     out_name = str(output or "").strip()
     if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-display-fullscreen", "message": f"Nom de sortie invalide : {output}"})
+        state.update({"ok": False, "action": "set-display-fullscreen", "message": tr("backend.profiles.invalidOutput", f"Nom de sortie invalide : {output}", output=output)})
         return state
 
     active_id = index["activeProfileId"]
@@ -1046,9 +1051,9 @@ def action_set_display_fullscreen(
         "output": out_name,
         "fullscreen": bool(fullscreen),
         "message": (
-            f"{out_name} réglé en mode plein écran."
+            tr("backend.profiles.fullscreenMode", f"{out_name} réglé en mode plein écran.", output=out_name)
             if fullscreen
-            else f"{out_name} réglé en mode fenêtre."
+            else tr("backend.profiles.windowedMode", f"{out_name} réglé en mode fenêtre.", output=out_name)
         ),
     })
     return state
@@ -1067,7 +1072,7 @@ def action_set_display_zoom(
     out_name = str(output or "").strip()
     if not _valid_output_name(out_name):
         state = build_state(studio_root, legacy_acct, index)
-        state.update({"ok": False, "action": "set-display-zoom", "message": f"Nom de sortie invalide : {output}"})
+        state.update({"ok": False, "action": "set-display-zoom", "message": tr("backend.profiles.invalidOutput", f"Nom de sortie invalide : {output}", output=output)})
         return state
 
     active_id = index["activeProfileId"]
@@ -1128,7 +1133,7 @@ def action_set_display_zoom(
         "canvasCols": grid_cols,
         "canvasRows": grid_rows,
         "layoutChanged": True,
-        "message": f"Zoom de {out_name} réglé à {zoom} % (grille {grid_cols} × {grid_rows}).",
+        "message": tr("backend.profiles.zoomUpdated", f"Zoom de {out_name} réglé à {zoom} % (grille {grid_cols} × {grid_rows}).", output=out_name, zoom=zoom, cols=grid_cols, rows=grid_rows),
     })
     return state
 
@@ -1221,7 +1226,7 @@ def main(argv: list[str] | None = None) -> int:
         result = build_state(root, legacy, index, migrated=migrated)
         result["action"] = args.command
         if migrated:
-            result["message"] = "Configuration existante migrée dans le profil « Principal » (fichiers d’origine conservés)."
+            result["message"] = tr("backend.profiles.migratedLegacy", "Configuration existante migrée dans le profil « Principal » (fichiers d’origine conservés).")
     elif args.command == "switch":
         result = action_switch(args.id, root, legacy)
     elif args.command == "create":
@@ -1252,7 +1257,7 @@ def main(argv: list[str] | None = None) -> int:
             if not isinstance(spec_obj, dict):
                 raise ValueError("Spec invalide")
         except ValueError:
-            result = {"ok": False, "action": "transfer", "message": "Paramètres de transfert JSON invalides."}
+            result = {"ok": False, "action": "transfer", "message": tr("backend.profiles.invalidTransferJson", "Paramètres de transfert JSON invalides.")}
         else:
             result = action_transfer(spec_obj, root, legacy)
     elif args.command == "set-display-deck":
@@ -1304,7 +1309,7 @@ def main(argv: list[str] | None = None) -> int:
             legacy,
         )
     else:
-        result = {"ok": False, "message": "Commande inconnue"}
+        result = {"ok": False, "message": tr("backend.profiles.unknownCommand", "Commande inconnue")}
 
     sys.stdout.write(json.dumps(result, ensure_ascii=False) + "\n")
     sys.stdout.flush()

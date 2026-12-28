@@ -14,8 +14,8 @@ QtObject {
     required property var audio
     signal frameConfirmed()
 
-    function statistics(pane, windowSize, now, fps) {
-        return Stats.read(controller, video, pane, now, fps, windowSize)
+    function statistics(pane, windowSize, now, fps, t) {
+        return Stats.read(controller, video, pane, now, fps, windowSize, t)
     }
     // Snapshot the options for each new source; changing Studio does not interrupt a live.
     property string appliedLatencyProfile: "low"
@@ -68,8 +68,17 @@ QtObject {
         playbackTimeout.stop()
         videoStatus = ""
     }
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property string actualQuality: ""
-    property string videoStatus: "Sélectionne une chaîne pour démarrer."
+    property string videoStatus: tr("twitch.playback.selectChannel", null, "Sélectionne une chaîne pour démarrer.")
     property bool wantPlayback: false
     property int generation: 0
     property int retryCount: 0
@@ -96,7 +105,7 @@ QtObject {
         if (!keepMute) audio.userMuted = false
         retryCount = 0
         wantPlayback = true
-        videoStatus = "Recherche du flux…"
+        videoStatus = tr("twitch.playback.resolving", null, "Recherche du flux…")
         resolveStream()
     }
     function resolveStream() {
@@ -127,23 +136,23 @@ QtObject {
         resettingPlayer = false
         if (relayActive) {
             relayActive = false; directFallback = true; relayBps = 0
-            videoStatus = "Repli sur le flux HLS direct…"
+            videoStatus = tr("twitch.playback.hlsFallback", null, "Repli sur le flux HLS direct…")
             resolveSoon.restart()
             return
         }
         if (retryCount >= 3) {
-            wantPlayback = false; videoStatus = message + " • Relance manuellement."
+            wantPlayback = false; videoStatus = tr("twitch.playback.manualRetry", { message: message }, message + " • Relance manuellement.")
             return
         }
         retryCount++
         retry.interval = 5000 * retryCount
-        videoStatus = message + " • Nouvel essai dans " + retry.interval/1000 + " s"
+        videoStatus = tr("twitch.playback.retryIn", { message: message, seconds: retry.interval/1000 }, message + " • Nouvel essai dans " + retry.interval/1000 + " s")
         retry.restart()
     }
     readonly property Timer resolveSoonTimer: Timer { id: resolveSoon; interval: 200; onTriggered: controller.resolveStream() }
     readonly property Timer retryTimer: Timer { id: retry; interval: 5000; onTriggered: controller.resolveStream() }
-    readonly property Timer resolveTimeoutTimer: Timer { id: resolveTimeout; interval: 35000; onTriggered: { if (resolveProc.running) { controller.resolvingGeneration = -1; resolveProc.running = false; controller.retryPlayback("Recherche trop longue") } } }
-    readonly property Timer playbackTimeoutTimer: Timer { id: playbackTimeout; interval: controller.relayActive ? 15000 : 45000; onTriggered: controller.retryPlayback("Délai première image dépassé") }
+    readonly property Timer resolveTimeoutTimer: Timer { id: resolveTimeout; interval: 35000; onTriggered: { if (resolveProc.running) { controller.resolvingGeneration = -1; resolveProc.running = false; controller.retryPlayback(controller.tr("twitch.playback.resolveTimeout", null, "Recherche trop longue")) } } }
+    readonly property Timer playbackTimeoutTimer: Timer { id: playbackTimeout; interval: controller.relayActive ? 15000 : 45000; onTriggered: controller.retryPlayback(controller.tr("twitch.playback.firstFrameTimeout", null, "Délai première image dépassé")) }
     readonly property Process resolver: Process {
         id: resolveProc
         stdout: SplitParser {
@@ -159,11 +168,11 @@ QtObject {
                     if (controller.receivedResolve) return
                     controller.receivedResolve = true; resolveTimeout.stop()
                     if (controller.relayActive && (!data.ok || !data.relay)) {
-                        controller.retryPlayback("Relais indisponible")
+                        controller.retryPlayback(controller.tr("twitch.playback.relayUnavailable", null, "Relais indisponible"))
                         return
                     }
                     if (!data.ok) { controller.wantPlayback = false; controller.videoStatus = data.message; return }
-                    controller.actualQuality = data.quality; controller.videoStatus = "Connexion vidéo…"
+                    controller.actualQuality = data.quality; controller.videoStatus = controller.tr("twitch.playback.connectingVideo", null, "Connexion vidéo…")
                     controller.timing("resolve_done")
                     video.clearOutput()
                     controller.sourceStarted = Date.now()
@@ -172,12 +181,12 @@ QtObject {
                     playbackTimeout.restart()
                     player.source = data.url
                     if (controller.waitingForFrame && controller.resolvingGeneration === controller.generation) player.play()
-                } catch (e) { controller.retryPlayback("Réponse vidéo invalide") }
+                } catch (e) { controller.retryPlayback(controller.tr("twitch.playback.invalidResponse", null, "Réponse vidéo invalide")) }
             }
         }
         onExited: (code, status) => {
             if (controller.resolvingGeneration === controller.generation && controller.wantPlayback && (!controller.receivedResolve || controller.relayActive)) {
-                resolveTimeout.stop(); controller.retryPlayback("Service vidéo indisponible")
+                resolveTimeout.stop(); controller.retryPlayback(controller.tr("twitch.playback.serviceUnavailable", null, "Service vidéo indisponible"))
             }
         }
     }

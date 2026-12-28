@@ -77,6 +77,11 @@ import music_metadata
 import music_index
 import music_enrich
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 
 def config_dir():
     return studio_config_dir()
@@ -1255,13 +1260,13 @@ def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom'
     )
     res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
     if lossless_only:
-        res['name'] = 'Lossless'
+        res['name'] = tr('backend.music.smartLossless', 'Lossless')
     elif len(source_folders) > 1:
-        res['name'] = f'Bibliothèque ({len(source_folders)} dossiers)'
+        res['name'] = tr('backend.music.libraryFoldersCount', f'Bibliothèque ({len(source_folders)} dossiers)', count=len(source_folders))
     elif len(source_folders) == 1:
-        res['name'] = Path(source_folders[0]).name or 'Dossier musical'
+        res['name'] = Path(source_folders[0]).name or tr('backend.music.musicFolder', 'Dossier musical')
     else:
-        res['name'] = 'Bibliothèque (aucun dossier)'
+        res['name'] = tr('backend.music.libraryNoFolders', 'Bibliothèque (aucun dossier)')
     res['editable'] = False
     res['isSmart'] = lossless_only
     res['favoritesPaths'] = favorites_paths(pl_dir=pl_dir)
@@ -1364,11 +1369,11 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
         })
 
     if len(source_folders) > 1:
-        folder_label = f'Bibliothèque ({len(source_folders)} dossiers)'
+        folder_label = tr('backend.music.libraryFoldersCount', f'Bibliothèque ({len(source_folders)} dossiers)', count=len(source_folders))
     elif len(source_folders) == 1:
-        folder_label = Path(source_folders[0]).name or 'Dossier musical'
+        folder_label = Path(source_folders[0]).name or tr('backend.music.musicFolder', 'Dossier musical')
     else:
-        folder_label = 'Bibliothèque (aucun dossier)'
+        folder_label = tr('backend.music.libraryNoFolders', 'Bibliothèque (aucun dossier)')
     folder_count = idx_stats['totalCount'] if source_folders else 0
     folder_dur = idx_stats['totalDuration'] if source_folders else 0.0
     items.append({
@@ -1417,7 +1422,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
     items.extend([
         {
             'id': SMART_RECENT_ID,
-            'name': 'Récemment écoutés',
+            'name': tr('backend.music.smartRecent', 'Récemment écoutés'),
             'kind': 'smart',
             'smartKind': 'recent',
             'path': '',
@@ -1430,7 +1435,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
         },
         {
             'id': SMART_MOST_PLAYED_ID,
-            'name': 'Les plus joués',
+            'name': tr('backend.music.smartMostPlayed', 'Les plus joués'),
             'kind': 'smart',
             'smartKind': 'most_played',
             'path': '',
@@ -1443,7 +1448,7 @@ def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=N
         },
         {
             'id': SMART_LOSSLESS_ID,
-            'name': 'Lossless',
+            'name': tr('backend.music.smartLossless', 'Lossless'),
             'kind': 'smart',
             'smartKind': 'lossless',
             'path': folder,
@@ -1517,7 +1522,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, ext
         return {
             'ok': True,
             'playlistId': SMART_RECENT_ID,
-            'name': 'Récemment écoutés',
+            'name': tr('backend.music.smartRecent', 'Récemment écoutés'),
             'editable': False,
             'isSmart': True,
             'smartKind': 'recent',
@@ -1531,14 +1536,14 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, ext
         entries = _smart_most_played_entries(pl_dir=pl_dir)
         tracks = []
         for (f, cnt) in entries:
-            tr = probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache)
-            tr['playCount'] = cnt
-            tracks.append(tr)
+            track = probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache)
+            track['playCount'] = cnt
+            tracks.append(track)
         meta_cache.save()
         return {
             'ok': True,
             'playlistId': SMART_MOST_PLAYED_ID,
-            'name': 'Les plus joués',
+            'name': tr('backend.music.smartMostPlayed', 'Les plus joués'),
             'editable': False,
             'isSmart': True,
             'smartKind': 'most_played',
@@ -1556,7 +1561,7 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, ext
         return {
             'ok': True,
             'playlistId': SMART_LOSSLESS_ID,
-            'name': 'Lossless',
+            'name': tr('backend.music.smartLossless', 'Lossless'),
             'editable': False,
             'isSmart': True,
             'smartKind': 'lossless',
@@ -1573,11 +1578,11 @@ def load_playlist(playlist_id, folder_path='', pl_dir=None, cache_root=None, ext
         tracks = [probe_track(f, cover_cache=cover_cache, meta_cache=meta_cache) for f in files]
         meta_cache.save()
         if len(source_folders) > 1:
-            folder_name = f'Bibliothèque ({len(source_folders)} dossiers)'
+            folder_name = tr('backend.music.libraryFoldersCount', f'Bibliothèque ({len(source_folders)} dossiers)', count=len(source_folders))
         elif len(source_folders) == 1:
-            folder_name = Path(source_folders[0]).name or 'Dossier musical'
+            folder_name = Path(source_folders[0]).name or tr('backend.music.musicFolder', 'Dossier musical')
         else:
-            folder_name = 'Bibliothèque (aucun dossier)'
+            folder_name = tr('backend.music.libraryNoFolders', 'Bibliothèque (aucun dossier)')
         return {
             'ok': True,
             'playlistId': '__folder__',
@@ -2148,10 +2153,11 @@ def pick_folder(start_dir='', runner=None, which=None):
     tried = False
     cancelled = False
     last_err = ''
+    dir_title = tr('backend.music.pickFolderTitle', 'Choisir un dossier musical')
     for tool, cmd in (
-        ('zenity', ['zenity', '--file-selection', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}']),
-        ('kdialog', ['kdialog', '--title', 'Choisir un dossier musical', '--getexistingdirectory', initial]),
-        ('yad', ['yad', '--file', '--directory', '--title=Choisir un dossier musical', f'--filename={initial_slash}']),
+        ('zenity', ['zenity', '--file-selection', '--directory', f'--title={dir_title}', f'--filename={initial_slash}']),
+        ('kdialog', ['kdialog', '--title', dir_title, '--getexistingdirectory', initial]),
+        ('yad', ['yad', '--file', '--directory', f'--title={dir_title}', f'--filename={initial_slash}']),
     ):
         if not find_bin(tool):
             continue
@@ -2172,21 +2178,21 @@ def pick_folder(start_dir='', runner=None, which=None):
             root = tk.Tk()
             root.withdraw()
             try:
-                chosen = filedialog.askdirectory(title='Choisir un dossier musical', initialdir=initial) or ''
+                chosen = filedialog.askdirectory(title=dir_title, initialdir=initial) or ''
                 if not chosen:
                     cancelled = True
             finally:
                 root.destroy()
         except Exception as exc:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': f'Aucun sélecteur graphique disponible ({exc}).'}
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPickerWithErr', f'Aucun sélecteur graphique disponible ({exc}).', error=str(exc))}
 
     cleaned = clean_path(chosen)
     if not cleaned:
         if cancelled:
             return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or 'Sélecteur de dossier indisponible.'}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.folderPickerUnavailable', 'Sélecteur de dossier indisponible.')}
     if not os.path.isdir(cleaned):
-        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': 'Dossier invalide.'}
+        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': tr('backend.music.invalidFolder', 'Dossier invalide.')}
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
 
 
@@ -2203,10 +2209,13 @@ def pick_playlist(start_dir='', runner=None, which=None):
     tried = False
     cancelled = False
     last_err = ''
+    pl_title = tr('backend.music.pickPlaylistTitle', 'Importer une playlist')
+    all_files_lbl = tr('backend.music.allFilesFilter', 'Tous les fichiers')
+    std_pl_lbl = tr('backend.music.standardPlaylistsFilter', 'Playlists standard')
     for tool, cmd in (
-        ('zenity', ['zenity', '--file-selection', '--title=Importer une playlist', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}', '--file-filter=Tous les fichiers | *']),
-        ('kdialog', ['kdialog', '--title', 'Importer une playlist', '--getopenfilename', initial, f'{pl_patterns}|Playlists']),
-        ('yad', ['yad', '--file', '--title=Importer une playlist', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}']),
+        ('zenity', ['zenity', '--file-selection', f'--title={pl_title}', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}', f'--file-filter={all_files_lbl} | *']),
+        ('kdialog', ['kdialog', '--title', pl_title, '--getopenfilename', initial, f'{pl_patterns}|Playlists']),
+        ('yad', ['yad', '--file', f'--title={pl_title}', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}']),
     ):
         if not find_bin(tool):
             continue
@@ -2228,24 +2237,24 @@ def pick_playlist(start_dir='', runner=None, which=None):
             root.withdraw()
             try:
                 chosen = filedialog.askopenfilename(
-                    title='Importer une playlist',
+                    title=pl_title,
                     initialdir=initial,
-                    filetypes=[('Playlists standard', '*.m3u *.m3u8 *.pls *.xspf')],
+                    filetypes=[(std_pl_lbl, '*.m3u *.m3u8 *.pls *.xspf')],
                 ) or ''
                 if not chosen:
                     cancelled = True
             finally:
                 root.destroy()
         except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': 'Aucun sélecteur graphique disponible.'}
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
 
     cleaned = clean_path(chosen)
     if not cleaned:
         if cancelled:
             return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or 'Sélecteur de fichier indisponible.'}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.filePickerUnavailable', 'Sélecteur de fichier indisponible.')}
     if not os.path.isfile(cleaned) or not is_playlist_file(cleaned):
-        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': 'Format de playlist non supporté.'}
+        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': tr('backend.music.unsupportedPlaylistFormat', 'Format de playlist non supporté.')}
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
 
 
@@ -2262,10 +2271,13 @@ def pick_audio_files(start_dir='', runner=None, which=None):
     tried = False
     cancelled = False
     last_err = ''
+    tracks_title = tr('backend.music.pickAudioTitle', 'Ajouter des pistes audio')
+    audio_lbl = tr('backend.music.audioFilesFilter', 'Fichiers audio')
+    all_files_lbl = tr('backend.music.allFilesFilter', 'Tous les fichiers')
     for tool, sep, cmd in (
-        ('zenity', '|', ['zenity', '--file-selection', '--multiple', '--separator=|', '--title=Ajouter des pistes audio', f'--filename={initial_slash}', f'--file-filter=Fichiers audio | {patterns}', '--file-filter=Tous les fichiers | *']),
-        ('kdialog', '\n', ['kdialog', '--title', 'Ajouter des pistes audio', '--multiple', '--separate-output', '--getopenfilename', initial, f'{patterns}|Fichiers audio']),
-        ('yad', '|', ['yad', '--file', '--multiple', '--separator=|', '--title=Ajouter des pistes audio', f'--filename={initial_slash}', f'--file-filter=Fichiers audio | {patterns}']),
+        ('zenity', '|', ['zenity', '--file-selection', '--multiple', '--separator=|', f'--title={tracks_title}', f'--filename={initial_slash}', f'--file-filter={audio_lbl} | {patterns}', f'--file-filter={all_files_lbl} | *']),
+        ('kdialog', '\n', ['kdialog', '--title', tracks_title, '--multiple', '--separate-output', '--getopenfilename', initial, f'{patterns}|{audio_lbl}']),
+        ('yad', '|', ['yad', '--file', '--multiple', '--separator=|', f'--title={tracks_title}', f'--filename={initial_slash}', f'--file-filter={audio_lbl} | {patterns}']),
     ):
         if not find_bin(tool):
             continue
@@ -2288,22 +2300,22 @@ def pick_audio_files(start_dir='', runner=None, which=None):
             root.withdraw()
             try:
                 chosen_list = list(filedialog.askopenfilenames(
-                    title='Ajouter des pistes audio',
+                    title=tracks_title,
                     initialdir=initial,
-                    filetypes=[('Fichiers audio', patterns)],
+                    filetypes=[(audio_lbl, patterns)],
                 ) or [])
                 if not chosen_list:
                     cancelled = True
             finally:
                 root.destroy()
         except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': 'Aucun sélecteur graphique disponible.'}
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
 
     valid = [clean_path(p) for p in chosen_list if clean_path(p) and os.path.isfile(clean_path(p)) and is_audio_file(clean_path(p))]
     if not chosen_list:
         if cancelled:
             return {'ok': False, 'cancelled': True, 'unavailable': False, 'paths': [], 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': last_err or 'Sélecteur de fichiers indisponible.'}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': last_err or tr('backend.music.filesPickerUnavailable', 'Sélecteur de fichiers indisponible.')}
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'paths': valid, 'message': ''}
 
 
@@ -2323,22 +2335,24 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
     tried = False
     cancelled = False
     last_err = ''
+    exp_title = tr('backend.music.exportPlaylistTitle', f'Exporter la playlist (.{ext})', ext=ext)
+    std_pl_lbl = tr('backend.music.standardPlaylistsFilter', 'Playlists standard')
     for tool, cmd in (
         ('zenity', [
             'zenity', '--file-selection', '--save', '--confirm-overwrite',
-            f'--title=Exporter la playlist (.{ext})',
+            f'--title={exp_title}',
             f'--filename={suggested}',
             f'--file-filter=Playlist {ext.upper()} | *.{ext}',
-            '--file-filter=Playlists standard | *.m3u8 *.m3u *.pls *.xspf',
+            f'--file-filter={std_pl_lbl} | *.m3u8 *.m3u *.pls *.xspf',
         ]),
         ('kdialog', [
-            'kdialog', '--title', f'Exporter la playlist (.{ext})',
+            'kdialog', '--title', exp_title,
             '--getsavefilename', suggested,
-            f'*.{ext} *.m3u8 *.pls *.xspf|Playlists standard',
+            f'*.{ext} *.m3u8 *.pls *.xspf|{std_pl_lbl}',
         ]),
         ('yad', [
             'yad', '--file', '--save', '--confirm-overwrite',
-            f'--title=Exporter la playlist (.{ext})',
+            f'--title={exp_title}',
             f'--filename={suggested}',
         ]),
     ):
@@ -2362,7 +2376,7 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
             root.withdraw()
             try:
                 chosen = filedialog.asksaveasfilename(
-                    title=f'Exporter la playlist (.{ext})',
+                    title=exp_title,
                     initialdir=initial_dir,
                     initialfile=f'{slug}.{ext}',
                     defaultextension=f'.{ext}',
@@ -2377,13 +2391,13 @@ def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=N
             finally:
                 root.destroy()
         except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': 'Aucun sélecteur graphique disponible.'}
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
 
     cleaned = clean_path(chosen)
     if not cleaned:
         if cancelled:
             return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or 'Sélecteur de fichier indisponible.'}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.filePickerUnavailable', 'Sélecteur de fichier indisponible.')}
     if os.path.splitext(cleaned)[1].lower() not in ('.m3u', '.m3u8', '.pls', '.xspf'):
         cleaned += f'.{ext}'
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}

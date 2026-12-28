@@ -12,6 +12,11 @@ VALID_EXTS = ('.jpg', '.jpeg', '.png')
 
 from profile_paths import studio_config_dir
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 
 def state_file_path():
     return studio_config_dir() / 'image-picker.json'
@@ -91,27 +96,30 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
     find_bin = shutil.which if which is None else which
     initial_slash = initial.rstrip('/') + '/'
 
+    title = tr('backend.pickImage.dialogTitle', 'Choisir une image (JPG / PNG)')
+    images_lbl = tr('backend.pickImage.imagesFilter', 'Images')
+    images_jpg_png = tr('backend.pickImage.imagesJpgPng', 'Images JPG / PNG')
     if find_bin('zenity'):
         chosen = run_cmd([
             'zenity', '--file-selection',
-            '--title=Choisir une image (JPG / PNG)',
+            f'--title={title}',
             f'--filename={initial_slash}',
-            '--file-filter=Images (*.jpg *.jpeg *.png) | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
+            f'--file-filter={images_lbl} (*.jpg *.jpeg *.png) | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
         ])
         return _finish(chosen, state_path=state_path)
 
     if find_bin('kdialog'):
         chosen = run_cmd([
-            'kdialog', '--title', 'Choisir une image (JPG / PNG)',
-            '--getopenfilename', initial, '*.jpg *.jpeg *.png|Images JPG et PNG',
+            'kdialog', '--title', title,
+            '--getopenfilename', initial, f'*.jpg *.jpeg *.png|{images_jpg_png}',
         ])
         return _finish(chosen, state_path=state_path)
 
     if find_bin('yad'):
         chosen = run_cmd([
-            'yad', '--file', '--title=Choisir une image (JPG / PNG)',
+            'yad', '--file', f'--title={title}',
             f'--filename={initial_slash}',
-            '--file-filter=Images | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
+            f'--file-filter={images_lbl} | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
         ])
         return _finish(chosen, state_path=state_path)
 
@@ -122,9 +130,9 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
         root.withdraw()
         try:
             chosen = filedialog.askopenfilename(
-                title='Choisir une image (JPG / PNG)',
+                title=title,
                 initialdir=initial,
-                filetypes=[('Images JPG / PNG', '*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG')],
+                filetypes=[(images_jpg_png, '*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG')],
             )
         finally:
             root.destroy()
@@ -135,7 +143,7 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
             'cancelled': False,
             'unavailable': True,
             'path': '',
-            'message': 'Aucun sélecteur graphique disponible : saisis le chemin absolu du fichier .jpg ou .png.',
+            'message': tr('backend.pickImage.noPicker', 'Aucun sélecteur graphique disponible : saisis le chemin absolu du fichier .jpg ou .png.'),
         }
 
 
@@ -163,7 +171,7 @@ def _finish(chosen, state_path=None):
             'cancelled': False,
             'unavailable': False,
             'path': '',
-            'message': 'Format non supporté : choisis une image .jpg, .jpeg ou .png.',
+            'message': tr('backend.pickImage.unsupportedFormat', 'Format non supporté : choisis une image .jpg, .jpeg ou .png.'),
         }
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': norm, 'message': ''}
 

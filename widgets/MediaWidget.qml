@@ -30,7 +30,7 @@ Item {
     Component {
         id: single
         MediaButton {
-            frameless:widget.frameless; media:widget.media; theme:widget.theme; preview:widget.preview; navigation:widget.navigation
+            frameless:widget.frameless; media:widget.media; theme:widget.theme; i18n:widget.i18n; preview:widget.preview; navigation:widget.navigation
             action:widget.kind === "media_next" ? "next" : widget.kind === "media_previous" ? "previous" : "toggle"
         }
     }
@@ -51,9 +51,9 @@ Item {
                         RowLayout {
                             anchors.fill:parent; spacing:6
                             visible:!widget.infoOnly
-                            MediaButton { Layout.fillWidth:true; Layout.fillHeight:true; media:widget.media; theme:widget.theme; action:"previous"; preview:widget.preview; navigation:widget.navigation }
-                            MediaButton { Layout.fillWidth:true; Layout.fillHeight:true; Layout.preferredWidth: 140; media:widget.media; theme:widget.theme; action:"toggle"; preview:widget.preview; navigation:widget.navigation }
-                            MediaButton { Layout.fillWidth:true; Layout.fillHeight:true; media:widget.media; theme:widget.theme; action:"next"; preview:widget.preview; navigation:widget.navigation }
+                            MediaButton { Layout.fillWidth:true; Layout.fillHeight:true; media:widget.media; theme:widget.theme; i18n:widget.i18n; action:"previous"; preview:widget.preview; navigation:widget.navigation }
+                            MediaButton { Layout.fillWidth:true; Layout.fillHeight:true; Layout.preferredWidth: 140; media:widget.media; theme:widget.theme; i18n:widget.i18n; action:"toggle"; preview:widget.preview; navigation:widget.navigation }
+                            MediaButton { Layout.fillWidth:true; Layout.fillHeight:true; media:widget.media; theme:widget.theme; i18n:widget.i18n; action:"next"; preview:widget.preview; navigation:widget.navigation }
                         }
                         Column {
                             visible:widget.infoOnly

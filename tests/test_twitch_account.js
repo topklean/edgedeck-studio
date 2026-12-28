@@ -6,7 +6,7 @@ function ok(v){assert.ok(v);count++;} function eq(a,b){assert.equal(a,b);count++
 function fn(name){const start=source.indexOf('function '+name+'('),open=source.indexOf('{',start);let d=1,end=open+1;while(d){if(source[end]==='{')d++;else if(source[end]==='}')d--;end++;}return source.slice(start,end);}
 const c=vm.createContext({info:{connected:true,user_id:'1',login:'old',write:true},accounts:[{connected:true,user_id:'1',login:'old',write:true}],operation:'',targetAccountId:'',changing:false,gotResult:false,deviceCode:'',feedback:'',revision:0,worker:{running:false},Quickshell:{shellDir:'/test'}});
 Object.defineProperty(c,'busy',{get:()=>c.operation!==''});
-for(const name of ['accountById','effectiveAccountId','effectiveAccount','updateInfo','start','refresh','cancel','receive','finish'])vm.runInContext(fn(name),c);
+for(const name of ['tr','accountById','effectiveAccountId','effectiveAccount','updateInfo','start','refresh','cancel','receive','finish'])vm.runInContext(fn(name),c);
 eq(c.effectiveAccountId(''), '1');
 c.start('authorize');eq(c.changing,true);eq(c.operation,'authorize');eq(c.revision,1);eq(c.worker.running,true);
 c.receive({type:'device',code:'ABCD1234'});eq(c.deviceCode,'ABCD1234');c.refresh();eq(c.operation,'authorize');

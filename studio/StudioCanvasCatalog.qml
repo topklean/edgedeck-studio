@@ -1312,7 +1312,7 @@ ColumnLayout {
                     Component {
                         id:waveformPreview
                         Wave.AudioWaveformWidget {
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; label:block.label; preview:true; i18n:canvasPanel.i18n
                             preferencesJson:{win.store.revision;let w=win.store.widget(block.wid);return w?Waveform.effective(win.store,w.wid,w.waveformPrefs):"{}"}
                         }
                     }

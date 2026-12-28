@@ -140,11 +140,11 @@ Item {
                     }
                 }
             }
-            CoreUi.ChatGesture { id: chatGestures; view: chatList; navigation: page.navigation; panelColor: page.shade("#121c2c","panel"); textColor: page.shade("#e2edf9","text"); accentColor: page.shade("#63e6e2","accent"); borderColor: page.shade("#26364d","border") }
+            CoreUi.ChatGesture { id: chatGestures; i18n: page.i18n; view: chatList; navigation: page.navigation; panelColor: page.shade("#121c2c","panel"); textColor: page.shade("#e2edf9","text"); accentColor: page.shade("#63e6e2","accent"); borderColor: page.shade("#26364d","border") }
             Text {
                 anchors.centerIn: chatList; width: chatList.width - 20
                 visible: chatList.count === 0
-                text: "Les nouveaux messages apparaîtront ici.\nGlisse horizontalement pour changer de page."
+                text: page.tr("page.twitch.chatEmpty", null, "Les nouveaux messages apparaîtront ici.\nGlisse horizontalement pour changer de page.")
                 color: page.shade("#8193ad","muted"); font.pixelSize: 14; horizontalAlignment: Text.AlignHCenter; wrapMode: Text.WordWrap
             }
         }

@@ -66,6 +66,10 @@ assert.ok(read('core/I18n.qml').includes('"/app.ini"'));
 assert.ok(read('studio/StudioWindow.qml').includes('i18n: win.i18n'));
 assert.ok(read('studio/GlobalSettings.qml').includes('objectName: "globalLanguageCombo"'));
 assert.ok(read('studio/StudioHeader.qml').includes('studioHeader.i18n.tabTitle'));
+assert.ok(read('studio/StudioHeader.qml').includes('studioHeader.tr("studio.header.profilesHeading"'));
+assert.ok(read('studio/StudioHeader.qml').includes('studioHeader.tr("studio.header.pagesShort"'));
+assert.equal(I.translate(dicts, 'en', 'en', 'studio.header.profilesHeading'), 'CONFIGURATION PROFILES');
+assert.equal(I.translate(dicts, 'fr', 'en', 'studio.header.profilesHeading'), 'PROFILS DE CONFIGURATION');
 // Lot 2 Deck runtime & core widgets wiring
 assert.ok(read('core/DeckCanvas.qml').includes('canvasRoot.tr("deck.overview.title"'));
 assert.ok(read('core/DeletionDialog.qml').includes('box.localizedTitle(box.pending)'));
@@ -223,5 +227,117 @@ assert.ok(read('studio/StudioObsMacroProperties.qml').includes('studio.obs.macro
 assert.ok(read('studio/StudioPageIconDialog.qml').includes('pageIcons.icon.'));
 assert.ok(read('widgets/MonitorWidget.qml').includes('catalog.widget.'));
 assert.ok(read('widgets/MonitorSummary.qml').includes('catalog.widget.'));
+
+// Lot 1 UI + pure JS helpers localization checks (Audio, AudioRouting, Waveform, MusicPlayer, ObsMacro, ObsSceneGrid, PlaybackStats)
+const AudioJS = loadPlain('core/Audio.js');
+const AudioRoutingJS = loadPlain('modules/audio/AudioRouting.js');
+const WaveformJS = loadPlain('modules/audio/waveform/Waveform.js');
+const MusicPlayerJS = loadPlain('widgets/MusicPlayer.js');
+const ObsSceneGridJS = loadPlain('widgets/ObsSceneGrid.js');
+const PlaybackStatsJS = loadPlain('modules/twitch/PlaybackStats.js');
+
+const audioEn = AudioJS.selectionRows([{ id: 1, name: 'mic', description: 'Mic', isStream: false, isSink: false }, { id: 2, name: 'spk', description: 'Speakers', isStream: false, isSink: true }], '["out:gone"]', tEn);
+assert.equal(audioEn[0].label, 'Input · Mic');
+assert.equal(audioEn[1].label, 'Output · Speakers');
+assert.equal(audioEn[2].label, 'Unavailable · out:gone');
+
+const routeEn = AudioRoutingJS.outputChoices([{ id: 'hw1', description: 'Headset', isDefault: true }], 'text:missing', tEn);
+assert.equal(routeEn[0].label, 'System default');
+assert.equal(routeEn[1].label, 'Headset (current default)');
+assert.equal(routeEn[2].label, 'Unavailable · text:missing');
+
+const waveEn = WaveformJS.sourceRows([{ name: 'spk', description: 'Speakers', isStream: false, isSink: true, audio: {} }], AudioJS.key, 'out:gone', tEn);
+assert.equal(waveEn[0].label, 'Automatic — playback stream');
+assert.equal(waveEn[1].label, 'Output · Speakers');
+assert.equal(waveEn[2].label, 'Unavailable · out:gone');
+
+assert.equal(MusicPlayerJS.waveformModeLabel('live', tEn), 'Real-time (playback)');
+assert.equal(MusicPlayerJS.waveformStyleLabel('aurora', tEn), 'Aurora wave (smooth)');
+assert.equal(MusicPlayerJS.styleShortLabel('bars', tEn), 'Bars');
+assert.equal(MusicPlayerJS.repeatModeLabel('none', tEn), 'Off');
+assert.equal(MusicPlayerJS.sortModeLabel('duration', tEn), 'Duration');
+assert.equal(MusicPlayerJS.sortModeShortLabel('title', tEn), 'Title');
+assert.equal(MusicPlayerJS.viewModeLabel('folders', tEn), 'Folders (covers)');
+assert.equal(MusicPlayerJS.viewModeShortLabel('tracks', tEn), 'Tracks');
+assert.equal(MusicPlayerJS.groupsLayoutLabel('grid', tEn), 'Cover grid');
+assert.equal(MusicPlayerJS.formatAddFeedback('Chill', 1, 0, tEn), 'Added to “Chill”');
+assert.equal(MusicPlayerJS.formatAddFeedback('Chill', 2, 1, tEn), '2 added · 1 duplicate skipped');
+assert.equal(MusicPlayerJS.formatUpNext({ source: 'queue', queueCount: 2, track: { title: 'Song', artist: 'Band' } }, tEn), 'Up next (queue · 2): Song — Band');
+
+assert.equal(ObsMacro.stepSummary({ type: 'scene', scene: 'Game' }, tEn), 'Scene: Game');
+assert.equal(ObsMacro.stepSummary({ type: 'source_toggle', source: 'Cam' }, tEn), 'Toggle: Cam');
+assert.equal(ObsMacro.stepSummary({ type: 'delay', ms: 2000 }, tEn), 'Delay 2 s');
+
+const gridDemoEn = ObsSceneGridJS.demoSnapshot(tEn);
+assert.equal(gridDemoEn.current_scene, 'Game');
+assert.equal(gridDemoEn.preview_scene, 'Chatting');
+
+const statsEn = PlaybackStatsJS.read(
+    { mediaController: { metaData: null, bufferProgress: 0.5 }, wantPlayback: true, sourceStarted: 100, frameStarted: 200, attemptStarted: 50, loggedLoaded: true, appliedLatencyProfile: 'low', relayActive: false, directFallback: true, retryCount: 0, widgetId: 'w1', quality: 'best' },
+    { videoSink: { videoSize: { width: 1280, height: 720 } }, contentRect: { width: 640, height: 360 } },
+    { width: 640, height: 360 }, 300, 60, { width: 1280, height: 360 }, tEn
+);
+assert.equal(statsEn[0][0], 'Latency mode');
+assert.equal(statsEn[1][1], 'Direct HLS · fallback');
+assert.equal(statsEn.find(r => r[0] === 'HLS')[1], 'Yes');
+assert.equal(statsEn.find(r => r[0] === 'Requested quality')[1], 'Auto');
+
+assert.ok(read('studio/StudioBehaviorPreview.qml').includes('studio.behaviorPreview.heading'));
+assert.ok(read('studio/StudioAudioPreview.qml').includes('studio.audioPreview.empty'));
+assert.ok(read('core/ChatGesture.qml').includes('chat.gesture.resumeLive'));
+assert.ok(read('modules/twitch/VirtualKeyboardOverlay.qml').includes('twitch.keyboard.space'));
+assert.ok(read('widgets/AudioMuteButton.qml').includes('widget.audio.mute'));
+assert.ok(read('widgets/MediaButton.qml').includes('widget.media.play'));
+assert.ok(read('design/EdgeStereoMeter.qml').includes('meter.stereo'));
+assert.ok(read('modules/audio/waveform/AudioWaveformWidget.qml').includes('widget.waveform.defaultTitle'));
+
+// Lot 2 QML services/controllers + Python backend key wiring & zero missing tr() keys check
+assert.ok(read('shell.qml').includes('shell.accountSwitching'));
+assert.ok(read('core/DashboardStore.qml').includes('store.savedLocally'));
+assert.ok(read('core/DashboardCollectors.qml').includes('collectors.obsConnecting'));
+assert.ok(read('core/ObsAccount.qml').includes('obsAccount.saved'));
+assert.ok(read('core/ObsMacroRunner.qml').includes('obsMacroRunner.sceneFailed'));
+assert.ok(read('core/ProfileManager.qml').includes('profiles.managerError'));
+assert.ok(read('core/TwitchAccount.qml').includes('twitchAccount.authCancelled'));
+assert.ok(read('core/MusicService.qml').includes('musicService.libraryIndexed'));
+assert.ok(read('studio/StudioIconThemes.qml').includes('iconThemes.activeTheme'));
+assert.ok(read('studio/StudioWindow.qml').includes('studio.export.done'));
+assert.ok(read('studio/StudioMusicPlayerProperties.qml').includes('studio.music.playlistCreated'));
+assert.ok(read('modules/twitch/ChatComposer.qml').includes('twitch.composer.sending'));
+assert.ok(read('modules/twitch/TwitchChatController.qml').includes('twitch.chatCtrl.selectChannel'));
+assert.ok(read('modules/twitch/TwitchFavoritesState.qml').includes('twitch.favState.importDone'));
+assert.ok(read('modules/twitch/TwitchPlaybackController.qml').includes('twitch.playback.resolving'));
+assert.ok(read('widgets/TwitchFavoritesWidget.qml').includes('twitch.favorites.playerUnavailable'));
+
+assert.equal(tEn('store.savedLocally'), 'Configuration saved locally');
+assert.equal(tFr('store.savedLocally'), 'Configuration enregistrée localement');
+assert.equal(tEn('musicService.libraryIndexed', { total: 42 }), 'Library indexed: 42 tracks');
+assert.equal(tFr('musicService.libraryIndexed', { total: 42 }), 'Bibliothèque indexée : 42 pistes');
+assert.equal(tEn('twitch.playback.retryIn', { message: 'Timeout', seconds: 5 }), 'Timeout • Retrying in 5 s');
+assert.equal(tFr('twitch.playback.retryIn', { message: 'Timeout', seconds: 5 }), 'Timeout • Nouvel essai dans 5 s');
+
+// Verify every static tr() / _tr() / i18n.t() key in QML and JS exists in EN & FR catalogs
+const scanRoots = ['shell.qml', 'core', 'studio', 'modules', 'widgets', 'pages', 'design', 'plugins'];
+const scanFiles = [];
+function collectFiles(rel) {
+    const full = path.join(root, rel);
+    const st = fs.statSync(full);
+    if (st.isFile()) { scanFiles.push(full); return; }
+    for (const entry of fs.readdirSync(full)) collectFiles(path.join(rel, entry));
+}
+for (const r of scanRoots) collectFiles(r);
+const trCallRe = /(?:^|[^A-Za-z0-9_])(?:_?tr|i18n\.t|t\.t)\s*\(\s*(?:(?:t|i18n)\s*,\s*)?(["'])([a-zA-Z][a-zA-Z0-9_.-]+)\1/g;
+const missingKeys = [];
+for (const file of scanFiles) {
+    if (!/\.(qml|js)$/.test(file) || /test/i.test(path.basename(file))) continue;
+    const src = fs.readFileSync(file, 'utf8');
+    let m;
+    while ((m = trCallRe.exec(src)) !== null) {
+        const key = m[2];
+        if (!key.includes('.') || key.endsWith('.')) continue;
+        if (!(key in enDict) || !(key in frDict)) missingKeys.push(`${key} (${path.relative(root, file)})`);
+    }
+}
+assert.deepEqual(missingKeys, [], 'Missing i18n keys in QML/JS: ' + missingKeys.join(', '));
 
 console.log('i18n: locale detection, fallback, interpolation, plurals, choices, 131 catalog widgets, icons and Lots 1+2+3+4 wiring PASS');

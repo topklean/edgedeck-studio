@@ -11,6 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 BACKEND = ROOT / 'backend'
@@ -246,25 +247,44 @@ class ObsStreamTests(unittest.TestCase):
 
     def test_probe_once_and_session(self):
         cfg = {'host': '127.0.0.1', 'port': 4455, 'password': 'pw'}
-        fake = FakeWebSocket([
-            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
-            {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
-            {'op': 7, 'd': {'requestId': 'test-ver', 'requestStatus': {'result': True}, 'responseData': {'obsVersion': '30.2.3'}}},
-            {'op': 7, 'd': {'requestId': 'test-stream', 'requestStatus': {'result': True}, 'responseData': {'outputActive': True}}},
-        ])
-        res = obs_stream.probe_once(cfg, connect=lambda *a, **k: fake)
-        self.assertTrue(res['ok'])
-        self.assertIn('30.2.3', res['message'])
-        self.assertIn('en direct', res['message'])
-        self.assertTrue(fake.closed)
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'fr'}):
+            fake = FakeWebSocket([
+                {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+                {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+                {'op': 7, 'd': {'requestId': 'test-ver', 'requestStatus': {'result': True}, 'responseData': {'obsVersion': '30.2.3'}}},
+                {'op': 7, 'd': {'requestId': 'test-stream', 'requestStatus': {'result': True}, 'responseData': {'outputActive': True}}},
+            ])
+            res = obs_stream.probe_once(cfg, connect=lambda *a, **k: fake)
+            self.assertTrue(res['ok'])
+            self.assertIn('30.2.3', res['message'])
+            self.assertIn('en direct', res['message'])
+            self.assertTrue(fake.closed)
 
-        bad_auth = FakeWebSocket([
-            {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
-            Close4009('Auth failed'),
-        ])
-        res_bad = obs_stream.probe_once(cfg, connect=lambda *a, **k: bad_auth)
-        self.assertFalse(res_bad['ok'])
-        self.assertIn('refusé', res_bad['message'])
+            bad_auth = FakeWebSocket([
+                {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+                Close4009('Auth failed'),
+            ])
+            res_bad = obs_stream.probe_once(cfg, connect=lambda *a, **k: bad_auth)
+            self.assertFalse(res_bad['ok'])
+            self.assertIn('refusé', res_bad['message'])
+
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'en'}):
+            fake_en = FakeWebSocket([
+                {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+                {'op': 2, 'd': {'negotiatedRpcVersion': 1}},
+                {'op': 7, 'd': {'requestId': 'test-ver', 'requestStatus': {'result': True}, 'responseData': {'obsVersion': '30.2.3'}}},
+                {'op': 7, 'd': {'requestId': 'test-stream', 'requestStatus': {'result': True}, 'responseData': {'outputActive': True}}},
+            ])
+            res_en = obs_stream.probe_once(cfg, connect=lambda *a, **k: fake_en)
+            self.assertTrue(res_en['ok'])
+            self.assertIn('stream live', res_en['message'])
+            bad_auth_en = FakeWebSocket([
+                {'op': 0, 'd': {'rpcVersion': 1, 'authentication': {'challenge': 'c', 'salt': 's'}}},
+                Close4009('Auth failed'),
+            ])
+            res_bad_en = obs_stream.probe_once(cfg, connect=lambda *a, **k: bad_auth_en)
+            self.assertFalse(res_bad_en['ok'])
+            self.assertIn('refused', res_bad_en['message'].lower())
 
         sess_sock = FakeWebSocket([
             {'op': 0, 'd': {'rpcVersion': 1}},
@@ -495,7 +515,7 @@ class ObsStreamTests(unittest.TestCase):
         q.put({'action': 'set_scene_item', 'scene': 'Jeu', 'source': 'Inexistant', 'enabled': True})
 
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'fr'}), contextlib.redirect_stdout(out):
             obs_stream.session(
                 {'host': '127.0.0.1', 'port': 4455, 'password': ''},
                 connect=fake_connect,
@@ -635,7 +655,7 @@ class ObsStreamTests(unittest.TestCase):
         q.put({'action': 'set_source_filter', 'source': 'Webcam', 'filter': 'Inexistant', 'enabled': True})
 
         out = io.StringIO()
-        with contextlib.redirect_stdout(out):
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'fr'}), contextlib.redirect_stdout(out):
             obs_stream.session(
                 {'host': '127.0.0.1', 'port': 4455, 'password': ''},
                 connect=fake_connect,
@@ -669,16 +689,26 @@ class ObsStreamTests(unittest.TestCase):
         self.assertFalse(replies[2]['ok'])
         self.assertIn('introuvable', replies[2]['message'].lower())
 
-        # Disconnected queue rejects filter commands cleanly.
+        # Disconnected queue rejects filter commands cleanly (FR & EN).
         dq = queue.Queue()
         dq.put({'action': 'set_source_filter', 'source': 'Webcam', 'filter': 'Flou', 'enabled': True})
         dq.put({'action': 'toggle_source_filter', 'source': 'Webcam', 'filter': 'Flou'})
         out_disc = io.StringIO()
-        with contextlib.redirect_stdout(out_disc):
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'fr'}), contextlib.redirect_stdout(out_disc):
             obs_stream._drain_disconnected_commands(dq)
         disc_replies = [json.loads(line) for line in out_disc.getvalue().splitlines()]
         self.assertEqual(len(disc_replies), 2)
         self.assertTrue(all(r['ok'] is False and 'déconnecté' in r['message'].lower() for r in disc_replies))
+
+        dq_en = queue.Queue()
+        dq_en.put({'action': 'toggle_source_filter', 'source': 'Webcam', 'filter': 'Flou'})
+        out_disc_en = io.StringIO()
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'en'}), contextlib.redirect_stdout(out_disc_en):
+            obs_stream._drain_disconnected_commands(dq_en)
+        disc_replies_en = [json.loads(line) for line in out_disc_en.getvalue().splitlines()]
+        self.assertEqual(len(disc_replies_en), 1)
+        self.assertFalse(disc_replies_en[0]['ok'])
+        self.assertIn('disconnected', disc_replies_en[0]['message'].lower())
 
     def test_auto_reconnect_and_attempt_limit(self):
         with tempfile.TemporaryDirectory() as tmp:

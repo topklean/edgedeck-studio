@@ -32,7 +32,7 @@ function extract(name){let start=source.indexOf('function '+name+'('), i=source.
 function model(rows){return {rows,get count(){return this.rows.length},get(i){return this.rows[i]},move(from,to,len){this.rows.splice(to,0,...this.rows.splice(from,len))},set(i,v){Object.assign(this.rows[i],v)}}}
 const pages=model([{pid:'p1'},{pid:'p2'},{pid:'p3'}]),widgets=model([{wid:'a',pid:'p1',kind:'cpu',gx:0,gy:0,gw:14,gh:8,label:'my cpu'},{wid:'b',pid:'p2',kind:'ram',gx:0,gy:0,gw:14,gh:8}]);
 const store=vm.createContext({pages,widgets,O:ctx,L,ready:true,revision:0,status:'',saves:0,currentPage:'p1',gridBounds:{cols:64,rows:18},save(){this.saves++}});
-vm.runInContext('function save(){saves++}\n'+['pageIndex','widgetIndex','items','movePageTo','canMoveWidgetTo','moveWidgetTo'].map(extract).join('\n'),store);
+vm.runInContext('function save(){saves++}\n'+['_tr','pageIndex','widgetIndex','items','movePageTo','canMoveWidgetTo','moveWidgetTo'].map(extract).join('\n'),store);
 eq(store.movePageTo('p1',2),true);eq(pages.get(2).pid,'p1');eq(store.currentPage,'p1');eq(store.saves,1);
 eq(store.movePageTo('p1',2),false);eq(store.movePageTo('missing',0),false);eq(store.saves,1);
 eq(store.moveWidgetTo('a','p2',0,0),false);eq(widgets.get(0).pid,'p1');eq(store.saves,1);

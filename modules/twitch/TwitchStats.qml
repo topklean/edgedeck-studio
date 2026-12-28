@@ -51,10 +51,12 @@ Popup {
     property double sampleStart: 0
     property var rows: []
     readonly property double sourceStamp: page.sourceStarted
+    readonly property string activeLocale: page && page.i18n ? page.i18n.effectiveLocale : ""
+    onActiveLocaleChanged: if (visible) reset()
     function reset() {
         frames = 0
         sampleStart = Date.now()
-        rows = page.playbackController.statistics(pane, pane.Window.window, sampleStart, -1)
+        rows = page.playbackController.statistics(pane, pane.Window.window, sampleStart, -1, page.i18n)
     }
     onSourceStampChanged: if (visible) reset()
     onAboutToShow: { reset(); list.positionViewAtBeginning() }
@@ -68,7 +70,7 @@ Popup {
         onTriggered: {
             const now = Date.now()
             const elapsed = now - stats.sampleStart
-            stats.rows = stats.page.playbackController.statistics(stats.pane, stats.pane.Window.window, now, elapsed > 0 ? stats.frames*1000/elapsed : -1)
+            stats.rows = stats.page.playbackController.statistics(stats.pane, stats.pane.Window.window, now, elapsed > 0 ? stats.frames*1000/elapsed : -1, stats.page.i18n)
             stats.frames = 0
             stats.sampleStart = now
         }

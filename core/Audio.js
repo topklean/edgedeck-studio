@@ -1,4 +1,13 @@
 // A stable hardware node name is preferred to its transient PipeWire object ID.
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback);
+    if (t && typeof t.t === "function") return t.t(key, params, fallback);
+    let text = fallback !== undefined ? String(fallback) : String(key);
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]));
+    }
+    return text;
+}
 function key(node) {
     return (node.isStream?(node.isSink?'capture:':'app:'):node.isSink?'out:':'in:')+(node.name||node.description||String(node.id));
 }
@@ -20,15 +29,17 @@ function toggleSelection(json, nodeKey, checked) {
     return JSON.stringify([...keys]);
 }
 // Plain snapshots, no retained references to disappearing PipeWire objects.
-function selectionRows(nodes, json) {
+function selectionRows(nodes, json, t) {
     let rows=[], seen=new Set();
     for(let n of nodes){
         if(!n)continue;
         let k=key(n);if(seen.has(k))continue;seen.add(k);
-        let category=n.isStream?(n.isSink?'Capture':'Application'):n.isSink?'Sortie':'Entrée';
+        let category=n.isStream
+            ?(n.isSink?_tr(t,'audio.cat.capture',null,'Capture'):_tr(t,'audio.cat.application',null,'Application'))
+            :n.isSink?_tr(t,'audio.cat.output',null,'Sortie'):_tr(t,'audio.cat.input',null,'Entrée');
         rows.push({key:k,label:category+' · '+(n.description||n.nickname||n.name||k),present:true});
     }
-    for(let k of parseKeys(json))if(!seen.has(k)){seen.add(k);rows.push({key:k,label:'Indisponible · '+k,present:false});}
+    for(let k of parseKeys(json))if(!seen.has(k)){seen.add(k);rows.push({key:k,label:_tr(t,'audio.unavailablePrefix',{name:k},'Indisponible · '+k),present:false});}
     let counts=new Map();
     for(let row of rows)counts.set(row.label,(counts.get(row.label)||0)+1);
     for(let row of rows)if(counts.get(row.label)>1)row.label+=' · '+row.key.slice(row.key.indexOf(':')+1);

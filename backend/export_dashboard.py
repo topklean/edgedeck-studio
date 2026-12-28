@@ -13,6 +13,11 @@ DEFAULT_FILENAME = 'edgedeck-dashboard.json'
 
 from profile_paths import studio_config_dir
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 
 def state_file_path():
     return studio_config_dir() / 'export-picker.json'
@@ -83,28 +88,30 @@ def pick_export_path(start_dir=None, state_path=None, runner=None, which=None):
     run_cmd = _run_picker if runner is None else runner
     find_bin = shutil.which if which is None else which
 
+    title = tr('backend.export.dialogTitle', 'Exporter la configuration EdgeDeck (JSON)')
+    json_filter_label = tr('backend.export.jsonFilter', 'Configuration JSON')
     if find_bin('zenity'):
         chosen = run_cmd([
             'zenity', '--file-selection', '--save', '--confirm-overwrite',
-            '--title=Exporter la configuration EdgeDeck (JSON)',
+            f'--title={title}',
             f'--filename={initial_file}',
-            '--file-filter=Configuration JSON (*.json) | *.json *.JSON',
+            f'--file-filter={json_filter_label} (*.json) | *.json *.JSON',
         ])
         return chosen, False
 
     if find_bin('kdialog'):
         chosen = run_cmd([
-            'kdialog', '--title', 'Exporter la configuration EdgeDeck (JSON)',
-            '--getsavefilename', initial_file, '*.json|Configuration JSON',
+            'kdialog', '--title', title,
+            '--getsavefilename', initial_file, f'*.json|{json_filter_label}',
         ])
         return chosen, False
 
     if find_bin('yad'):
         chosen = run_cmd([
             'yad', '--file', '--save', '--confirm-overwrite',
-            '--title=Exporter la configuration EdgeDeck (JSON)',
+            f'--title={title}',
             f'--filename={initial_file}',
-            '--file-filter=Configuration JSON | *.json *.JSON',
+            f'--file-filter={json_filter_label} | *.json *.JSON',
         ])
         return chosen, False
 
@@ -115,11 +122,11 @@ def pick_export_path(start_dir=None, state_path=None, runner=None, which=None):
         root.withdraw()
         try:
             chosen = filedialog.asksaveasfilename(
-                title='Exporter la configuration EdgeDeck (JSON)',
+                title=title,
                 initialdir=initial_dir,
                 initialfile=DEFAULT_FILENAME,
                 defaultextension='.json',
-                filetypes=[('Configuration JSON', '*.json')],
+                filetypes=[(json_filter_label, '*.json')],
             )
         finally:
             root.destroy()
@@ -132,12 +139,12 @@ def write_export(payload_text, target_path, state_path=None):
     try:
         parsed = json.loads(payload_text)
     except Exception:
-        return {'ok': False, 'cancelled': False, 'path': '', 'message': 'Configuration JSON invalide.'}
+        return {'ok': False, 'cancelled': False, 'path': '', 'message': tr('backend.export.invalidJson', 'Configuration JSON invalide.')}
     if not isinstance(parsed, dict) or parsed.get('schemaVersion') != 1:
-        return {'ok': False, 'cancelled': False, 'path': '', 'message': 'Format de configuration non reconnu.'}
+        return {'ok': False, 'cancelled': False, 'path': '', 'message': tr('backend.export.unknownFormat', 'Format de configuration non reconnu.')}
     norm = normalize_export_path(target_path)
     if not norm:
-        return {'ok': False, 'cancelled': False, 'path': '', 'message': 'Chemin d’export invalide.'}
+        return {'ok': False, 'cancelled': False, 'path': '', 'message': tr('backend.export.invalidPath', 'Chemin d’export invalide.')}
     dest = Path(norm)
     try:
         dest.parent.mkdir(parents=True, exist_ok=True)
@@ -151,18 +158,19 @@ def write_export(payload_text, target_path, state_path=None):
             if os.path.exists(tmp):
                 os.unlink(tmp)
         save_last_dir(str(dest.parent), state_path=state_path)
-        return {'ok': True, 'cancelled': False, 'path': str(dest), 'message': 'Configuration exportée.'}
+        return {'ok': True, 'cancelled': False, 'path': str(dest), 'message': tr('backend.export.exported', 'Configuration exportée.')}
     except OSError as exc:
-        return {'ok': False, 'cancelled': False, 'path': '', 'message': f'Échec d’écriture ({exc.strerror or type(exc).__name__}).'}
+        err = exc.strerror or type(exc).__name__
+        return {'ok': False, 'cancelled': False, 'path': '', 'message': tr('backend.export.writeFailed', f'Échec d’écriture ({err}).', error=err)}
 
 
 def export_dashboard(payload_text, start_dir=None, state_path=None, runner=None, which=None):
     try:
         parsed = json.loads(payload_text)
         if not isinstance(parsed, dict) or parsed.get('schemaVersion') != 1:
-            return {'ok': False, 'cancelled': False, 'path': '', 'message': 'Format de configuration non reconnu.'}
+            return {'ok': False, 'cancelled': False, 'path': '', 'message': tr('backend.export.unknownFormat', 'Format de configuration non reconnu.')}
     except Exception:
-        return {'ok': False, 'cancelled': False, 'path': '', 'message': 'Configuration JSON invalide.'}
+        return {'ok': False, 'cancelled': False, 'path': '', 'message': tr('backend.export.invalidJson', 'Configuration JSON invalide.')}
 
     chosen, unavailable = pick_export_path(start_dir=start_dir, state_path=state_path, runner=runner, which=which)
     if unavailable:
@@ -170,7 +178,7 @@ def export_dashboard(payload_text, start_dir=None, state_path=None, runner=None,
             'ok': False,
             'cancelled': False,
             'path': '',
-            'message': 'Aucun sélecteur de fichiers graphique disponible (zenity/kdialog/yad/tk).',
+            'message': tr('backend.export.noPicker', 'Aucun sélecteur de fichiers graphique disponible (zenity/kdialog/yad/tk).'),
         }
     if not chosen:
         return {'ok': False, 'cancelled': True, 'path': '', 'message': ''}

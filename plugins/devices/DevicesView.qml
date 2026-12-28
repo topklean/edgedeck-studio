@@ -22,10 +22,22 @@ Item {
     property var setDisplayFullscreenReal: null
     property var setDisplayGridReal: null
     property var setDisplayZoomReal: null
+    property var _deckFeedbackSpec: null
     property string deckApplyFeedback: ""
+    onDeckApplyFeedbackChanged: if (deckApplyFeedback === "") _deckFeedbackSpec = null
+    function setDeckFeedback(key, params, fallbackText) {
+        _deckFeedbackSpec = { key: key, params: params || null, fallback: fallbackText }
+        deckApplyFeedback = tr(key, params, fallbackText)
+    }
     readonly property var colors: studioContext.colors
     readonly property var i18n: studioContext && studioContext.i18n ? studioContext.i18n : null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    onActiveLocaleChanged: {
+        if (_deckFeedbackSpec)
+            deckApplyFeedback = tr(_deckFeedbackSpec.key, _deckFeedbackSpec.params, _deckFeedbackSpec.fallback)
+    }
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -34,6 +46,7 @@ Item {
         return text
     }
     function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        void activeLocale
         if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
         const p = Object.assign({ count: count }, params || {})
         return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
@@ -67,10 +80,16 @@ Item {
     readonly property bool allSectionsOpen: selectedIsEdge
         ? (deckSectionOpen && displaySectionOpen && hardwareSectionOpen && specsSectionOpen)
         : (deckSectionOpen && specsSectionOpen)
-    readonly property var information: Devices.informationRows(edge.target, display, edid, ddc)
+    readonly property var information: {
+        void activeLocale
+        return Devices.informationRows(edge.target, display, edid, ddc, i18n)
+    }
     readonly property var selectedMode: Devices.modeById(modes, display && display.currentMode)
     readonly property var preferredModeObj: Devices.preferredMode(modes)
-    readonly property var modeOptions: Devices.modeChoices(modes, display && display.currentMode)
+    readonly property var modeOptions: {
+        void activeLocale
+        return Devices.modeChoices(modes, display && display.currentMode, i18n)
+    }
     readonly property var rotationDegrees: Devices.orientation(display && display.transform)
     readonly property var nextRotationAngle: Devices.nextRotation(rotationDegrees)
     readonly property var rotationGeometry: rotationDegrees === null ? null : Devices.rotationGeometry(
@@ -152,7 +171,10 @@ Item {
     onSelectedCanAutoFitGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
     onRequestedOutputChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
     onSelectedRecommendedGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
-    readonly property var contextualInfo: selectedIsEdge ? information : Devices.screenInformationRows(selectedScreenRow, selectedRecommendedGrid)
+    readonly property var contextualInfo: {
+        void activeLocale
+        return selectedIsEdge ? information : Devices.screenInformationRows(selectedScreenRow, selectedRecommendedGrid, i18n)
+    }
     readonly property int activeDeckCount: inventory.rows.filter(r => r.deck.status === "resolved" && Devices.isDisplayDeckEnabled(r.name, activeDisplays, activeDeckOutput)).length
     enabled: studioContext.active && studioContext.windowVisible
     onActiveDeckOutputChanged: {
@@ -164,7 +186,7 @@ Item {
         if (!targetName) return false
         const row = inventory.rows.find(r => r.name === targetName) || null
         if (nextEnabled && (!row || row.deck.status !== "resolved")) {
-            deckApplyFeedback = tr("devices.feedbackCannotEnable", { name: targetName }, "Impossible d’activer " + targetName + " : sortie absente ou ambiguë.")
+            setDeckFeedback("devices.feedbackCannotEnable", { name: targetName }, "Impossible d’activer " + targetName + " : sortie absente ou ambiguë.")
             return false
         }
         const rowIsEdge = !!(row && row.details && row.details.isEdge === true)
@@ -173,11 +195,12 @@ Item {
         if (setDisplayDeckEnabledReal) {
             const ok = !!setDisplayDeckEnabledReal(targetName, !!nextEnabled, grid.cols, grid.rows)
             if (ok) {
-                deckApplyFeedback = nextEnabled
-                    ? tr("devices.feedbackDeckOn", { name: targetName, cols: grid.cols, rows: grid.rows }, "Mode Deck activé sur " + targetName + " dans ce profil (grille " + grid.cols + " × " + grid.rows + ").")
-                    : tr("devices.feedbackDeckOff", { name: targetName }, "Mode Deck désactivé sur " + targetName + " dans ce profil.")
+                if (nextEnabled)
+                    setDeckFeedback("devices.feedbackDeckOn", { name: targetName, cols: grid.cols, rows: grid.rows }, "Mode Deck activé sur " + targetName + " dans ce profil (grille " + grid.cols + " × " + grid.rows + ").")
+                else
+                    setDeckFeedback("devices.feedbackDeckOff", { name: targetName }, "Mode Deck désactivé sur " + targetName + " dans ce profil.")
             } else {
-                deckApplyFeedback = tr("devices.feedbackDeckError", { name: targetName }, "Impossible de modifier le mode Deck pour " + targetName + ".")
+                setDeckFeedback("devices.feedbackDeckError", { name: targetName }, "Impossible de modifier le mode Deck pour " + targetName + ".")
             }
             return ok
         }
@@ -193,9 +216,10 @@ Item {
         const grid = Devices.gridForRow(row, zoom)
         const ok = !!setDisplayFullscreenReal(targetName, !!nextFullscreen, grid.cols, grid.rows)
         if (ok) {
-            deckApplyFeedback = nextFullscreen
-                ? tr("devices.feedbackFullscreenOn", { name: targetName }, targetName + " basculé en mode plein écran.")
-                : tr("devices.feedbackFullscreenOff", { name: targetName }, targetName + " basculé en mode fenêtre redimensionnable.")
+            if (nextFullscreen)
+                setDeckFeedback("devices.feedbackFullscreenOn", { name: targetName }, targetName + " basculé en mode plein écran.")
+            else
+                setDeckFeedback("devices.feedbackFullscreenOff", { name: targetName }, targetName + " basculé en mode fenêtre redimensionnable.")
         }
         return ok
     }
@@ -204,14 +228,14 @@ Item {
         const z = Devices.normalizeDisplayZoom(zoomPercent, selectedIsEdge)
         const grid = Devices.gridForRow(selectedScreenRow, z)
         const ok = !!setDisplayZoomReal(requestedOutput, z, grid.cols, grid.rows)
-        if (ok) deckApplyFeedback = tr("devices.feedbackZoom", { name: requestedOutput, zoom: z, cols: grid.cols, rows: grid.rows }, "Zoom de " + requestedOutput + " réglé à " + z + " % (grille " + grid.cols + " × " + grid.rows + ").")
+        if (ok) setDeckFeedback("devices.feedbackZoom", { name: requestedOutput, zoom: z, cols: grid.cols, rows: grid.rows }, "Zoom de " + requestedOutput + " réglé à " + z + " % (grille " + grid.cols + " × " + grid.rows + ").")
         return ok
     }
     function fitDisplayGridToSelected() {
         if (!enabled || !setDisplayGridReal || !requestedOutput) return false
         const g = selectedRecommendedGrid
         const ok = !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
-        if (ok) deckApplyFeedback = tr("devices.feedbackGridFit", { name: requestedOutput, cols: g.cols, rows: g.rows, w: g.cols * 20, h: g.rows * 20 }, "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques).")
+        if (ok) setDeckFeedback("devices.feedbackGridFit", { name: requestedOutput, cols: g.cols, rows: g.rows, w: g.cols * 20, h: g.rows * 20 }, "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques).")
         return ok
     }
 
@@ -474,7 +498,7 @@ Item {
                         iconFile: "preferred-mode.svg"
                         enabled: page.canApplyPreferredMode
                         tip: page.preferredModeObj
-                            ? page.tr("devices.preferredModeTip", { mode: Devices.modeLabel(page.preferredModeObj) }, "Appliquer le mode préféré (" + Devices.modeLabel(page.preferredModeObj) + ") · confirmation 20 s")
+                            ? page.tr("devices.preferredModeTip", { mode: Devices.modeLabel(page.preferredModeObj, page.i18n) }, "Appliquer le mode préféré (" + Devices.modeLabel(page.preferredModeObj, page.i18n) + ") · confirmation 20 s")
                             : page.tr("devices.preferredModeUnavailable", null, "Mode natif préféré indisponible")
                         onClicked: if (page.preferredModeObj) page.setMode(page.preferredModeObj.id)
                     }
@@ -614,7 +638,7 @@ Item {
                                         Layout.fillWidth: true
                                         color: page.colors.muted
                                         font.pixelSize: 11
-                                        text: (Devices.shortDimensions(screenCard.modelData.deck.target) || Devices.status(screenCard.modelData.deck))
+                                        text: (Devices.shortDimensions(screenCard.modelData.deck.target) || Devices.status(screenCard.modelData.deck, page.i18n))
                                               + " · " + page.tr("devices.cardGrid", { cols: screenCard.dispCfg.canvasCols, rows: screenCard.dispCfg.canvasRows }, "grille " + screenCard.dispCfg.canvasCols + "×" + screenCard.dispCfg.canvasRows)
                                               + (screenCard.dispCfg.configured
                                                  ? "\n" + page.tr("devices.cardConfigured", { pages: screenCard.dispCfg.pageCount, widgets: screenCard.dispCfg.widgetCount }, screenCard.dispCfg.pageCount + " page(s) · " + screenCard.dispCfg.widgetCount + " widget(s)")
@@ -670,7 +694,10 @@ Item {
                     Text {
                         objectName: "edgeStatus"
                         Layout.fillWidth: true
-                        text: Devices.scanStatus(page.scanStats, page.edge)
+                        text: {
+                            void page.activeLocale
+                            return Devices.scanStatus(page.scanStats, page.edge, page.i18n)
+                        }
                         color: page.edge.status === "resolved" ? page.colors.accentText : page.colors.muted
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
@@ -694,19 +721,19 @@ Item {
                               : page.writeState === "restoring" ? page.tr("devices.probeRestoring", null, "Restauration en cours…")
                               : page.writeState === "confirming" ? page.tr("devices.probeConfirming", null, "Confirmation en cours…")
                               : page.probeBusy ? page.tr("devices.probeBusy", null, "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)")
-                              : page.probeState === "unavailable" ? page.tr("devices.probeUnavailable", null, "Service Devices indisponible. Redémarrer EdgeDeck.")
+                              : page.probeState === "unavailable" ? page.tr("devices.probeUnavailable", null, "Service Périphériques indisponible. Redémarrer EdgeDeck.")
                               : page.probeState === "timeout" ? page.tr("devices.probeTimeout", null, "Délai dépassé. Relancer le scan.")
                               : page.probeState === "error" ? page.tr("devices.probeError", null, "Lecture matérielle indisponible. Relancer le scan.")
                               : page.probeState === "scheduled" ? page.tr("devices.probeScheduled", null, "Scan automatique imminent…")
                               : page.probeResult ? page.tr("devices.probeSummary", {
                                     backend: page.probeResult.displayBackend || page.tr("devices.probeCompositor", null, "Compositeur"),
-                                    display: Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri),
-                                    edid: Devices.sourceLabel(page.probeResult.sources.edid),
-                                    ddc: Devices.sourceLabel(page.probeResult.sources.ddc)
+                                    display: Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri, page.i18n),
+                                    edid: Devices.sourceLabel(page.probeResult.sources.edid, page.i18n),
+                                    ddc: Devices.sourceLabel(page.probeResult.sources.ddc, page.i18n)
                                 }, (page.probeResult.displayBackend || "Compositeur") + " : "
-                                  + Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri)
-                                  + " · EDID : " + Devices.sourceLabel(page.probeResult.sources.edid)
-                                  + " · DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc))
+                                  + Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri, page.i18n)
+                                  + " · EDID : " + Devices.sourceLabel(page.probeResult.sources.edid, page.i18n)
+                                  + " · DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc, page.i18n))
                               : page.tr("devices.probeIdle", null, "Scan détaillé non lancé. Seules les données Qt sont disponibles.")
                         color: page.colors.muted
                         font.pixelSize: 11
@@ -1311,12 +1338,12 @@ Item {
                         title: page.tr("devices.sectionHardwareTitle", null, "Réglages matériels réels (DDC/CI)")
                         subtitle: page.ddc
                             ? page.tr("devices.ddcSummary", {
-                                caps: Devices.sourceLabel(page.ddc.capabilityStatus),
-                                vals: Devices.sourceLabel(page.ddc.valueStatus),
+                                caps: Devices.sourceLabel(page.ddc.capabilityStatus, page.i18n),
+                                vals: Devices.sourceLabel(page.ddc.valueStatus, page.i18n),
                                 read: page.ddc.features.filter(f => f.kind).length,
                                 declared: page.ddc.features.filter(f => f.declared).length
-                            }, "Capacités : " + Devices.sourceLabel(page.ddc.capabilityStatus)
-                              + " · valeurs : " + Devices.sourceLabel(page.ddc.valueStatus)
+                            }, "Capacités : " + Devices.sourceLabel(page.ddc.capabilityStatus, page.i18n)
+                              + " · valeurs : " + Devices.sourceLabel(page.ddc.valueStatus, page.i18n)
                               + " · " + page.ddc.features.filter(f => f.kind).length + " lue(s) / "
                               + page.ddc.features.filter(f => f.declared).length + " annoncée(s)")
                             : page.probeResult
@@ -1346,7 +1373,14 @@ Item {
                                 required property int index
                                 property real draft: modelData.kind === "continuous" ? modelData.current : 0
                                 property string choiceDraft: modelData.kind === "choice" && typeof modelData.current === "string" ? modelData.current : ""
-                                readonly property var choiceOptions: Devices.choiceFeatureOptions(modelData)
+                                readonly property var choiceOptions: {
+                                    void page.activeLocale
+                                    return Devices.choiceFeatureOptions(modelData, page.i18n)
+                                }
+                                readonly property string localizedLabel: {
+                                    void page.activeLocale
+                                    return Devices.featureLabel(modelData, page.i18n)
+                                }
                                 readonly property bool isReadOnlyInput: modelData.code === "60"
                                 readonly property bool isDirty: modelData.kind === "continuous"
                                     ? Math.round(draft) !== modelData.current
@@ -1370,7 +1404,7 @@ Item {
                                     spacing: 8
                                     Text {
                                         Layout.fillWidth: true
-                                        text: featureRow.modelData.label + " (0x" + featureRow.modelData.code + ")"
+                                        text: featureRow.localizedLabel + " (0x" + featureRow.modelData.code + ")"
                                         color: page.colors.text
                                         font.pixelSize: 14
                                         font.bold: true
@@ -1384,7 +1418,7 @@ Item {
                                     }
                                     Text {
                                         text: featureRow.modelData.kind
-                                            ? page.tr("devices.vcpRealValue", { value: Devices.valueLabel(featureRow.modelData.current) }, "Réel : " + Devices.valueLabel(featureRow.modelData.current))
+                                            ? page.tr("devices.vcpRealValue", { value: Devices.valueLabel(featureRow.modelData.current, page.i18n) }, "Réel : " + Devices.valueLabel(featureRow.modelData.current, page.i18n))
                                               + (featureRow.modelData.kind === "continuous" ? " / " + featureRow.modelData.maximum : "")
                                             : page.tr("devices.vcpDeclared", null, "Annoncé")
                                         color: page.colors.muted
@@ -1453,7 +1487,7 @@ Item {
                                         Layout.minimumHeight: 44
                                         font.pixelSize: 13
                                         popupZoom: page.studioZoom
-                                        Accessible.name: featureRow.modelData.label
+                                        Accessible.name: featureRow.localizedLabel
                                         model: featureRow.choiceOptions
                                         textRole: "label"
                                         valueRole: "value"
@@ -1487,7 +1521,11 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             visible: page.ddcFeaturesUnconfirmed.length > 0
-                            text: page.tr("devices.vcpUnconfirmedList", { items: page.ddcFeaturesUnconfirmed.map(f => f.label).join(", ") }, "Non confirmés : " + page.ddcFeaturesUnconfirmed.map(f => f.label).join(", "))
+                            text: {
+                                void page.activeLocale
+                                const labels = page.ddcFeaturesUnconfirmed.map(f => Devices.featureLabel(f, page.i18n)).join(", ")
+                                return page.tr("devices.vcpUnconfirmedList", { items: labels }, "Non confirmés : " + labels)
+                            }
                             color: page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap

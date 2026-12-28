@@ -42,11 +42,11 @@ ShellRoot {
     function reconnectObs() { return collectors.reconnectObs() }
     property alias cpuHistory: collectors.cpuHistory
     property date now: new Date()
-    property string chatStatus: "Connexion au chat…"
+    property string chatStatus: i18nService.t("shell.chatConnecting", null, "Connexion au chat…")
     property string chatChannel: ""
     property alias chatModel: messages
     property alias twitchAccount: twitchAccountService
-    TwitchAccount { id: twitchAccountService }
+    TwitchAccount { id: twitchAccountService; i18n: i18nService }
     function twitchAccountIdFor(requestedId) {
         return twitchAccountService ? twitchAccountService.effectiveAccountId(requestedId) : ""
     }
@@ -67,19 +67,19 @@ ShellRoot {
                 return collectors.stream.by_channel[key]
             if (collectors.stream && (collectors.stream.status === "unconfigured" || collectors.stream.status === "loading" || collectors.stream.status === "error"))
                 return collectors.stream
-            return {status:"offline", channel:acct.login, message:"Aucun live en cours."}
+            return {status:"offline", channel:acct.login, message:i18nService.t("shell.noLiveStream", null, "Aucun live en cours.")}
         }
         if (twitchAccountService && twitchAccountService.accountCount > 1)
-            return {status:"unselected", channel:"", message:"Sélectionne un compte Twitch dans Studio."}
+            return {status:"unselected", channel:"", message:i18nService.t("widget.twitch.selectAccount", null, "Sélectionne un compte Twitch dans Studio.")}
         return collectors.stream
     }
     function primaryChatAccountId() {
         return chatProc ? chatProc.accountId : ""
     }
     property alias obsAccount: obsAccountService
-    ObsAccount { id: obsAccountService }
+    ObsAccount { id: obsAccountService; i18n: i18nService }
     property alias twitchFavorites: twitchFavoritesService
-    Twitch.TwitchFavoritesService { id: twitchFavoritesService }
+    Twitch.TwitchFavoritesService { id: twitchFavoritesService; i18n: i18nService }
     ListModel { id: messages }
     QtObject {
         id: deckState
@@ -326,6 +326,7 @@ ShellRoot {
     property alias audioPeakBroker: audioService.peakBroker
     Audio.AudioRoutingService {
         id: audioRoutingService
+        i18n: i18nService
         widgetModel: dashboard.widgets
         widgetRevision: dashboard.revision
         extraStores: secondaryStores.stores
@@ -337,6 +338,7 @@ ShellRoot {
     property alias profiles: profileManager
     ProfileManager {
         id: profileManager
+        i18n: i18nService
         rootDir: root.configDir
         onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
         onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
@@ -416,7 +418,7 @@ ShellRoot {
         collectors.restartProfileCollectors()
         Qt.callLater(root.syncOwnChat)
     }
-    DashboardStore { id: dashboard; configPath: "" }
+    DashboardStore { id: dashboard; i18n: i18nService; configPath: "" }
     DashboardRequirements { id: requirements; store: dashboard; extraStores: secondaryStores.stores; extraRevision: secondaryStores.revision }
     function needs(kinds) { return requirements.needs(kinds) }
     readonly property bool needsSystem: requirements.needsSystem
@@ -426,6 +428,7 @@ ShellRoot {
     property alias musicService: musicPlayerService
     MusicService {
         id: musicPlayerService
+        i18n: i18nService
         readonly property var _activeMeta: {
             dashboard.revision
             secondaryStores.revision
@@ -487,12 +490,14 @@ ShellRoot {
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
     DashboardCollectors {
         id: collectors
+        i18n: i18nService
         needsSystem: root.needsSystem
         needsTwitch: root.needsTwitch
         needsObs: root.obsActive
     }
     ObsMacroRunner {
         id: obsMacroRunner
+        i18n: i18nService
         obsCollectors: collectors
     }
     Process {
@@ -503,12 +508,12 @@ ShellRoot {
             if(root.twitchAccount.changing)return; try{let d=JSON.parse(line);if(d.type==="status"){root.chatStatus=d.message;if(d.channel&&d.channel!==root.chatChannel){messages.clear();root.chatChannel=d.channel}}
             else if(d.type==="message"){messages.append({messageId:d.message_id||"",replySender:d.reply_sender||"",sender:d.sender,body:d.body,stamp:d.stamp,nameColor:d.color||"#b7a0ff",fragmentsJson:JSON.stringify(d.fragments||[]),badgesJson:JSON.stringify(d.badges||[])});if(messages.count>100)messages.remove(0)}}catch(e){console.warn("EdgeDeck: invalid chat sample")}
         } }
-        onExited:(code,status)=>{if(code!==0)root.chatStatus="Chat arrêté • vérifier l'autorisation OAuth"}
+        onExited:(code,status)=>{if(code!==0)root.chatStatus=i18nService.t("shell.chatStoppedOAuth", null, "Chat arrêté • vérifier l'autorisation OAuth")}
     }
     // Do not repeatedly restart chat on permanent authorization failures.
     function syncOwnChat() {
         if (!chatProc) return
-        if (twitchAccount.changing) { chatProc.running = false; messages.clear(); root.chatStatus = "Changement de compte…" }
+        if (twitchAccount.changing) { chatProc.running = false; messages.clear(); root.chatStatus = i18nService.t("shell.accountSwitching", null, "Changement de compte…") }
         else {
             const primaryId = twitchAccount.accounts && twitchAccount.accounts.length > 0 ? twitchAccount.accounts[0].user_id : ""
             if (chatProc.accountId !== primaryId) {

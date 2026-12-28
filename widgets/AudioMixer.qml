@@ -172,6 +172,7 @@ Design.EdgeSurface {
                                     active: faderGroup.monitorActive
                                     levels: active && faderGroup.sharedMonitor ? AudioLogic.peakValues(faderGroup.sharedMonitor.channels, faderGroup.sharedMonitor.peaks, mode, PwAudioChannel.Mono, PwAudioChannel.FrontLeft, PwAudioChannel.FrontRight, fader.level) : []
                                     idleColor: mixer.theme.muted; labelColor: mixer.theme.muted
+                                    i18n: mixer.i18n
                                 }
                                 Item {
                                     id: fader
@@ -254,6 +255,7 @@ Design.EdgeSurface {
                                 id: muteButton
                                 Layout.fillWidth: true; Layout.preferredHeight: 28; enabled: strip.usable && mixer.dragIndex < 0
                                 theme: mixer.theme
+                                i18n: mixer.i18n
                                 muted: strip.usable && strip.node.audio.muted
                                 onClicked: if (strip.usable) strip.node.audio.muted = !strip.node.audio.muted
                             }

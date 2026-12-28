@@ -338,6 +338,7 @@ Item {
     Audio.RoutedAudioOutput { route: page.audioRouting.routeFor(page.widgetId); id: audio; volume: 0.50; routingService: page.audioRouting; widgetId: page.widgetId; volumeWriter: level => page.saveVolume(level) }
     Twitch.TwitchPlaybackController {
         id: playback
+        i18n: page.i18n
         selected: page.playbackChannel
         quality: page.quality
         latencyProfile: page.latencyProfile
@@ -427,6 +428,7 @@ Item {
     }
     Twitch.TwitchChatController {
         id: chat
+        i18n: page.i18n
         selected: page.chatChannel
         ownChatChannel: page.ownChatChannel
         accountId: page.resolvedAccountId

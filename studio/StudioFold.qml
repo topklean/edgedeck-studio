@@ -10,13 +10,26 @@ ColumnLayout {
     property bool expanded: true
     default property alias fields: body.data
     property var foldController: null
+    property var foldI18n: null
     function _findFoldController(item) {
         for (let p = item ? item.parent : null; p; p = p.parent)
             if (p.inspectorFoldController) return p.inspectorFoldController
         return null
     }
-    Component.onCompleted: foldController = _findFoldController(section)
-    onParentChanged: foldController = _findFoldController(section)
+    function _findI18n(item) {
+        for (let p = item; p; p = p.parent) {
+            if (p.i18n && typeof p.i18n.t === "function") return p.i18n
+            if (p.win && p.win.i18n && typeof p.win.i18n.t === "function") return p.win.i18n
+        }
+        return null
+    }
+    function _foldTr(key, fallbackText) {
+        const svc = foldI18n
+        if (svc && typeof svc.t === "function") return svc.t(key, null, fallbackText)
+        return fallbackText
+    }
+    Component.onCompleted: { foldController = _findFoldController(section); foldI18n = _findI18n(section) }
+    onParentChanged: { foldController = _findFoldController(section); foldI18n = _findI18n(section) }
     Connections {
         target: section.foldController
         enabled: !!section.foldController
@@ -47,7 +60,9 @@ ColumnLayout {
         bottomPadding: 0
         hoverEnabled: true
         text: section.title
-        Accessible.name: section.title + (section.expanded ? " — replier" : " — déplier")
+        Accessible.name: section.title + (section.expanded
+            ? section._foldTr("studio.fold.collapseSuffix", " — replier")
+            : section._foldTr("studio.fold.expandSuffix", " — déplier"))
         onClicked: {
             const opening = !section.expanded
             section.expanded = opening

@@ -60,14 +60,42 @@ def normalize_locale(raw: str | None, codes: list[str] | None = None, fallback: 
     return ''
 
 
+def _read_app_ini_language(config_dir: Path | None = None) -> str:
+    base = config_dir
+    if base is None:
+        raw_dir = os.environ.get('EDGE_STUDIO_CONFIG', '').strip()
+        base = Path(raw_dir) if raw_dir else (Path.home() / '.config' / 'edge-deck-studio')
+    ini_path = base / 'app.ini'
+    try:
+        if not ini_path.is_file():
+            return ''
+        in_app = False
+        for raw_line in ini_path.read_text(encoding='utf-8', errors='replace').splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith(('#', ';')):
+                continue
+            if line.startswith('[') and line.endswith(']'):
+                in_app = line[1:-1].strip().lower() == 'app'
+                continue
+            if in_app and '=' in line:
+                k, v = line.split('=', 1)
+                if k.strip().lower() == 'language':
+                    return v.strip().strip('"\'')
+    except OSError:
+        return ''
+    return ''
+
+
 def detect_locale(explicit: str | None = None, env: dict[str, str] | None = None, i18n_dir: Path | None = None) -> str:
     manifest = load_manifest(i18n_dir)
     fallback = manifest.get('defaultFallback', 'en') or 'en'
     codes = [item['code'] for item in manifest.get('languages', []) if isinstance(item, dict) and item.get('code')] or [fallback]
     environ = os.environ if env is None else env
+    app_pref = _read_app_ini_language() if (env is None and not explicit and not environ.get('EDGE_LANG')) else ''
     candidates = [
         explicit,
         environ.get('EDGE_LANG'),
+        app_pref,
         environ.get('LC_ALL'),
         environ.get('LC_MESSAGES'),
         environ.get('LANG'),
@@ -110,3 +138,41 @@ class Translator:
         if not params:
             return template
         return _PLACEHOLDER_RE.sub(lambda m: str(params[m.group(1)]) if m.group(1) in params else m.group(0), template)
+
+
+_DEFAULT_TRANSLATOR: Translator | None = None
+_DEFAULT_SIGNATURE: tuple[Any, ...] | None = None
+
+
+def _runtime_signature() -> tuple[Any, ...]:
+    cfg_dir = os.environ.get('EDGE_STUDIO_CONFIG', '').strip()
+    base = Path(cfg_dir) if cfg_dir else (Path.home() / '.config' / 'edge-deck-studio')
+    ini_path = base / 'app.ini'
+    try:
+        mtime = ini_path.stat().st_mtime_ns if ini_path.is_file() else 0
+    except OSError:
+        mtime = 0
+    return (
+        os.environ.get('EDGE_LANG', ''),
+        os.environ.get('LC_ALL', ''),
+        os.environ.get('LC_MESSAGES', ''),
+        os.environ.get('LANG', ''),
+        cfg_dir,
+        mtime,
+    )
+
+
+def get_translator() -> Translator:
+    global _DEFAULT_TRANSLATOR, _DEFAULT_SIGNATURE
+    sig = _runtime_signature()
+    if _DEFAULT_TRANSLATOR is None:
+        _DEFAULT_TRANSLATOR = Translator()
+        _DEFAULT_SIGNATURE = sig
+    elif sig != _DEFAULT_SIGNATURE:
+        _DEFAULT_TRANSLATOR.locale = detect_locale(i18n_dir=_DEFAULT_TRANSLATOR.i18n_dir)
+        _DEFAULT_SIGNATURE = sig
+    return _DEFAULT_TRANSLATOR
+
+
+def tr(key: str, default: str | None = None, **params: Any) -> str:
+    return get_translator().t(key, default=default, **params)

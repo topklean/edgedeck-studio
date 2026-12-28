@@ -5,6 +5,7 @@ from pathlib import Path
 import struct
 import tempfile
 import unittest
+from unittest import mock
 import wave
 
 from backend import music_library as ml
@@ -403,11 +404,12 @@ class TestMusicLibrary(unittest.TestCase):
 
         # Multi-selection separated by '|' and clean short filter label for zenity
         seen_cmds = []
-        res_multi = ml.pick_audio_files(
-            str(self.music_dir),
-            runner=lambda cmd: (seen_cmds.append(cmd) or (0, f'{t1}|{t1}', '')),
-            which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
-        )
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'fr'}):
+            res_multi = ml.pick_audio_files(
+                str(self.music_dir),
+                runner=lambda cmd: (seen_cmds.append(cmd) or (0, f'{t1}|{t1}', '')),
+                which=lambda b: '/usr/bin/zenity' if b == 'zenity' else None,
+            )
         self.assertTrue(res_multi['ok'])
         self.assertEqual(len(res_multi['paths']), 2)
         self.assertIn('--separator=|', seen_cmds[0])
@@ -598,14 +600,15 @@ class TestMusicLibrary(unittest.TestCase):
         _write_minimal_flac(t_b, title='Extra Folder Track')
 
         # Multi-folder scan merges dir_a + dir_b while excluding hidden_sub (never deletes files on disk)
-        listed = ml.list_playlists(
-            str(dir_a),
-            pl_dir=self.pl_dir,
-            cache_root=self.cache_dir,
-            extra_folders=[str(dir_b), str(dir_a)],
-            excluded_folders=[str(hidden_sub)],
-            use_default_dir=False,
-        )
+        with mock.patch.dict(os.environ, {'EDGE_LANG': 'fr'}):
+            listed = ml.list_playlists(
+                str(dir_a),
+                pl_dir=self.pl_dir,
+                cache_root=self.cache_dir,
+                extra_folders=[str(dir_b), str(dir_a)],
+                excluded_folders=[str(hidden_sub)],
+                use_default_dir=False,
+            )
         self.assertTrue(listed['ok'])
         self.assertEqual(listed['folders'], [str(dir_a), str(dir_b)])
         folder_item = [p for p in listed['playlists'] if p['id'] == '__folder__'][0]

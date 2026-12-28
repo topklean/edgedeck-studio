@@ -1,4 +1,14 @@
 // Local projections only. Use the existing DeckTarget resolver supplied by the view.
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback)
+    if (t && typeof t.t === "function") return t.t(key, params, fallback)
+    let text = fallback !== undefined ? String(fallback) : String(key)
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+    }
+    return text
+}
+
 function describe(screens, resolveDeck) {
     const names = []
     let unnamed = 0
@@ -49,18 +59,19 @@ function prerequisites(rows, studio, candidate) {
     }
 }
 
-function status(deck) {
-    if (!deck) return "Nom de sortie invalide"
-    if (deck.status === "resolved") return "Correspondance unique"
-    if (deck.status === "ambiguous") return "Nom ambigu"
-    return "Sortie absente"
+function status(deck, t) {
+    if (!deck) return _tr(t, "devices.statusInvalid", null, "Nom de sortie invalide")
+    if (deck.status === "resolved") return _tr(t, "devices.statusResolved", null, "Correspondance unique")
+    if (deck.status === "ambiguous") return _tr(t, "devices.statusAmbiguous", null, "Nom ambigu")
+    return _tr(t, "devices.statusMissing", null, "Sortie absente")
 }
 
-function dimensions(target) {
-    if (!target) return "Dimensions inconnues"
+function dimensions(target, t) {
+    if (!target) return _tr(t, "devices.dimensionsUnknown", null, "Dimensions inconnues")
     const caps = target.capabilities
-    return (caps.width === null ? "?" : caps.width) + " × "
-         + (caps.height === null ? "?" : caps.height) + " (rapportées par Qt)"
+    const w = caps.width === null ? "?" : caps.width
+    const h = caps.height === null ? "?" : caps.height
+    return _tr(t, "devices.dimensionsQt", { w: w, h: h }, w + " × " + h + " (rapportées par Qt)")
 }
 
 // Recognise the product from native model metadata, never from connector or geometry.
@@ -113,17 +124,20 @@ function scanStats(screens) {
     }
 }
 
-function scanStatus(stats, edge) {
-    if (edge.status === "resolved") return "Edge reconnu : " + edge.target.name
-    if (edge.status === "ambiguous") return "Identification ambiguë : plusieurs correspondances ou nom non unique."
-    if (!stats.connected && !stats.unavailable) return "Aucun écran détecté par Qt."
+function scanStatus(stats, edge, t) {
+    if (edge.status === "resolved")
+        return _tr(t, "devices.scanEdgeResolved", { name: edge.target.name }, "Edge reconnu : " + edge.target.name)
+    if (edge.status === "ambiguous")
+        return _tr(t, "devices.scanEdgeAmbiguous", null, "Identification ambiguë : plusieurs correspondances ou nom non unique.")
+    if (!stats.connected && !stats.unavailable)
+        return _tr(t, "devices.noQtDisplay", null, "Aucun écran détecté par Qt.")
     if (stats.unknownModels || stats.unavailable)
-        return "Edge non confirmé : certaines informations de modèle sont indisponibles."
-    return "Aucun XENEON EDGE détecté parmi les modèles rapportés par Qt."
+        return _tr(t, "devices.scanEdgeUnconfirmed", null, "Edge non confirmé : certaines informations de modèle sont indisponibles.")
+    return _tr(t, "devices.scanEdgeNone", null, "Aucun XENEON EDGE détecté parmi les modèles rapportés par Qt.")
 }
 
-function metric(value, unit) {
-    return value === null ? "Inconnu" : Number(value.toFixed(2)) + unit
+function metric(value, unit, t) {
+    return value === null ? _tr(t, "devices.unknown", null, "Inconnu") : Number(value.toFixed(2)) + unit
 }
 
 function validRotation(degrees) {
@@ -176,17 +190,28 @@ function combinedEdge(screens, resolveDeck, probe) {
                                           capabilities: deck.target.capabilities}}
 }
 
-function sourceLabel(status) {
-    return ({ok:"Disponible", partial:"Partiel", unavailable:"Indisponible", missing:"Non trouvé",
-             timeout:"Délai dépassé", error:"Erreur", mismatch:"Identité différente", unsupported:"Non disponible pour cette session"})[status] || "Non interrogé"
+function sourceLabel(status, t) {
+    const map = {
+        ok: ["devices.sourceOk", "Disponible"],
+        partial: ["devices.sourcePartial", "Partiel"],
+        unavailable: ["devices.sourceUnavailable", "Indisponible"],
+        missing: ["devices.sourceMissing", "Non trouvé"],
+        timeout: ["devices.sourceTimeout", "Délai dépassé"],
+        error: ["devices.sourceError", "Erreur"],
+        mismatch: ["devices.sourceMismatch", "Identité différente"],
+        unsupported: ["devices.sourceUnsupported", "Non disponible pour cette session"]
+    }
+    const entry = Object.prototype.hasOwnProperty.call(map, status) ? map[status] : null
+    if (entry) return _tr(t, entry[0], null, entry[1])
+    return _tr(t, "devices.sourceUnqueried", null, "Non interrogé")
 }
 
-function valueLabel(value) {
-    return value === null || value === undefined || value === "" ? "Inconnu" : String(value)
+function valueLabel(value, t) {
+    return value === null || value === undefined || value === "" ? _tr(t, "devices.unknown", null, "Inconnu") : String(value)
 }
 
-function modeLabel(mode) {
-    return mode ? mode.width + " × " + mode.height + " @ " + (mode.refreshMilliHz / 1000).toFixed(3) + " Hz" : "Inconnu"
+function modeLabel(mode, t) {
+    return mode ? mode.width + " × " + mode.height + " @ " + (mode.refreshMilliHz / 1000).toFixed(3) + " Hz" : _tr(t, "devices.unknown", null, "Inconnu")
 }
 
 function modeById(modes, id) {
@@ -197,24 +222,46 @@ function preferredMode(modes) {
     return (modes || []).find(m => m && m.preferred === true) || null
 }
 
-function modeChoices(modes, currentModeId) {
+function modeChoices(modes, currentModeId, t) {
     return (modes || []).map(m => {
         const tags = []
-        if (m.id === currentModeId) tags.push("actuel")
-        if (m.preferred === true) tags.push("préféré")
+        if (m.id === currentModeId) tags.push(_tr(t, "devices.tagCurrent", null, "actuel"))
+        if (m.preferred === true) tags.push(_tr(t, "devices.tagPreferred", null, "préféré"))
         return {
             value: m.id,
-            label: modeLabel(m) + (tags.length ? " · " + tags.join(" · ") : "")
+            label: modeLabel(m, t) + (tags.length ? " · " + tags.join(" · ") : "")
         }
     })
 }
 
-function choiceFeatureOptions(feature) {
+function choiceFeatureOptions(feature, t) {
     if (!feature || feature.kind !== "choice" || !Array.isArray(feature.choices)) return []
+    const currentTag = _tr(t, "devices.tagCurrent", null, "actuel")
     return feature.choices.map(c => ({
         value: c,
-        label: "0x" + c + (c === feature.current ? " · actuel" : "")
+        label: "0x" + c + (c === feature.current ? " · " + currentTag : "")
     }))
+}
+
+var VCP_FEATURE_DEFAULTS = {
+    "10": "Luminosité",
+    "12": "Contraste",
+    "13": "Rétroéclairage",
+    "16": "Gain rouge",
+    "18": "Gain vert",
+    "1A": "Gain bleu",
+    "6B": "Rétroéclairage blanc",
+    "87": "Netteté",
+    "14": "Préréglage couleur",
+    "60": "Entrée vidéo"
+}
+
+function featureLabel(feature, t) {
+    if (!feature) return ""
+    const code = typeof feature.code === "string" ? feature.code.toUpperCase() : ""
+    if (code && Object.prototype.hasOwnProperty.call(VCP_FEATURE_DEFAULTS, code))
+        return _tr(t, "devices.vcpFeature." + code, null, feature.label || VCP_FEATURE_DEFAULTS[code])
+    return feature.label || (code ? "VCP " + code : "")
 }
 
 function nextRotation(currentDegrees) {
@@ -331,7 +378,7 @@ function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
     }
 }
 
-function screenInformationRows(row, recommendedGrid) {
+function screenInformationRows(row, recommendedGrid, t) {
     const identity = [], characteristics = [], missing = []
     if (!row) return {identity, characteristics, missing}
     const details = row.details || {}
@@ -340,16 +387,24 @@ function screenInformationRows(row, recommendedGrid) {
         if (value !== null && value !== undefined && value !== "")
             rows.push({label, value: String(value)})
     }
-    add(identity, "Connecteur", row.name)
-    add(identity, "Modèle (Qt)", details.model || "Non renseigné")
-    add(identity, "N° de série (Qt)", details.serialNumber)
-    add(identity, "Type d’interaction", details.isEdge ? "Corsair XENEON EDGE" : "Écran standard (non tactile · souris)")
-    add(characteristics, "Dimensions (Qt)", caps.width && caps.height ? caps.width + " × " + caps.height + " px" : "Inconnues")
-    add(characteristics, "Échelle (Qt)", details.scale != null ? metric(details.scale, "×") : null)
-    add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
-    add(characteristics, "Position logique (Qt)", Array.isArray(details.position) ? details.position.join(", ") : null)
+    add(identity, _tr(t, "devices.info.connector", null, "Connecteur"), row.name)
+    add(identity, _tr(t, "devices.info.modelQt", null, "Modèle (Qt)"), details.model || _tr(t, "devices.info.notProvided", null, "Non renseigné"))
+    add(identity, _tr(t, "devices.info.serialQt", null, "N° de série (Qt)"), details.serialNumber)
+    add(identity, _tr(t, "devices.info.interactionType", null, "Type d’interaction"),
+        details.isEdge ? "Corsair XENEON EDGE" : _tr(t, "devices.info.standardNonTouch", null, "Écran standard (non tactile · souris)"))
+    add(characteristics, _tr(t, "devices.info.dimensionsQt", null, "Dimensions (Qt)"),
+        caps.width && caps.height ? caps.width + " × " + caps.height + " px" : _tr(t, "devices.info.unknownPlural", null, "Inconnues"))
+    add(characteristics, _tr(t, "devices.info.scaleQt", null, "Échelle (Qt)"), details.scale != null ? metric(details.scale, "×", t) : null)
+    add(characteristics, _tr(t, "devices.info.densityQt", null, "Densité physique (Qt)"), details.density != null ? metric(details.density, " px/mm", t) : null)
+    add(characteristics, _tr(t, "devices.info.positionQt", null, "Position logique (Qt)"), Array.isArray(details.position) ? details.position.join(", ") : null)
     if (recommendedGrid)
-        add(characteristics, "Grille Deck adaptée", recommendedGrid.cols + " × " + recommendedGrid.rows + " (" + (recommendedGrid.cols * 20) + " × " + (recommendedGrid.rows * 20) + " px logiques)")
+        add(characteristics, _tr(t, "devices.info.adaptedDeckGrid", null, "Grille Deck adaptée"),
+            _tr(t, "devices.info.adaptedDeckGridValue", {
+                cols: recommendedGrid.cols,
+                rows: recommendedGrid.rows,
+                w: recommendedGrid.cols * 20,
+                h: recommendedGrid.rows * 20
+            }, recommendedGrid.cols + " × " + recommendedGrid.rows + " (" + (recommendedGrid.cols * 20) + " × " + (recommendedGrid.rows * 20) + " px logiques)"))
     return {identity, characteristics, missing}
 }
 
@@ -365,12 +420,12 @@ function validFeatureValue(feature, value) {
 
 // Present actual values once, with their origin where it affects interpretation.
 // Unknown details are grouped after a scan instead of filling the page with placeholders.
-function informationRows(target, display, edid, ddc) {
+function informationRows(target, display, edid, ddc, t) {
     const identity = [], characteristics = [], missing = []
     const result = {identity, characteristics, missing}
     if (!target) return result
     const details = target.details, caps = target.capabilities
-    const backend = display ? (display.backend || "Niri") : "compositeur"
+    const backend = display ? (display.backend || "Niri") : _tr(t, "devices.info.compositorLower", null, "compositeur")
     const add = (rows, label, value, important) => {
         if (value !== null && value !== undefined && value !== "") rows.push({label, value: String(value)})
         else if (important) missing.push(label)
@@ -378,39 +433,54 @@ function informationRows(target, display, edid, ddc) {
     const pair = (v, suffix) => Array.isArray(v) && v.length === 2 ? v.join(" × ") + suffix : null
     const hex = v => Number.isInteger(v) ? v + " (0x" + v.toString(16).toUpperCase() + ")" : null
     const first = (...values) => values.find(v => v !== null && v !== undefined && v !== "")
-    add(identity, "Fabricant déclaré", first(display && display.manufacturer, ddc && ddc.manufacturer), true)
-    add(identity, "N° de série" , details.serialNumber ? details.serialNumber + (details.serialSource ? " · " + details.serialSource : "") : null, true)
-    add(identity, "ID fabricant EDID", edid && edid.manufacturerId)
-    add(identity, "Code produit", hex(first(edid && edid.productCode, ddc && ddc.productCode)), true)
-    add(identity, "Série binaire", hex(first(edid && edid.binarySerial, ddc && ddc.binarySerial)))
-    add(identity, "Fabrication déclarée", edid ? String(edid.year) + (edid.week ? " · semaine " + edid.week : "") : ddc && ddc.manufactureDate)
+    add(identity, _tr(t, "devices.info.declaredManufacturer", null, "Fabricant déclaré"), first(display && display.manufacturer, ddc && ddc.manufacturer), true)
+    add(identity, _tr(t, "devices.info.serialNumber", null, "N° de série"), details.serialNumber ? details.serialNumber + (details.serialSource ? " · " + details.serialSource : "") : null, true)
+    add(identity, _tr(t, "devices.info.edidManufacturerId", null, "ID fabricant EDID"), edid && edid.manufacturerId)
+    add(identity, _tr(t, "devices.info.productCode", null, "Code produit"), hex(first(edid && edid.productCode, ddc && ddc.productCode)), true)
+    add(identity, _tr(t, "devices.info.binarySerial", null, "Série binaire"), hex(first(edid && edid.binarySerial, ddc && ddc.binarySerial)))
+    add(identity, _tr(t, "devices.info.declaredManufacture", null, "Fabrication déclarée"),
+        edid ? (edid.week ? _tr(t, "devices.info.manufactureYearWeek", { year: edid.year, week: edid.week }, String(edid.year) + " · semaine " + edid.week) : String(edid.year))
+             : ddc && ddc.manufactureDate)
     if (edid) {
-        add(identity, "EDID", edid.version + " · " + (edid.digital ? "numérique" : "analogique"))
-        add(identity, "Extensions EDID valides", edid.validExtensions + " / " + edid.extensionCount)
-        add(identity, "Gamma déclaré", edid.gamma)
+        add(identity, "EDID", edid.version + " · " + (edid.digital ? _tr(t, "devices.info.edidDigital", null, "numérique") : _tr(t, "devices.info.edidAnalog", null, "analogique")))
+        add(identity, _tr(t, "devices.info.edidValidExtensions", null, "Extensions EDID valides"), edid.validExtensions + " / " + edid.extensionCount)
+        add(identity, _tr(t, "devices.info.declaredGamma", null, "Gamma déclaré"), edid.gamma)
     }
     if (ddc) {
-        add(identity, "Bus DDC/CI", Number.isInteger(ddc.bus) ? "/dev/i2c-" + ddc.bus : null)
-        add(identity, "Connecteur DRM", ddc.connector)
-        add(identity, "Version MCCS/VCP", ddc.vcpVersion)
+        add(identity, _tr(t, "devices.info.ddcBus", null, "Bus DDC/CI"), Number.isInteger(ddc.bus) ? "/dev/i2c-" + ddc.bus : null)
+        add(identity, _tr(t, "devices.info.drmConnector", null, "Connecteur DRM"), ddc.connector)
+        add(identity, _tr(t, "devices.info.vcpVersion", null, "Version MCCS/VCP"), ddc.vcpVersion)
     }
     const current = display && modeById(display.modes, display.currentMode)
     const preferred = (display && display.modes.find(m => m.preferred)) || (edid && edid.preferredTiming)
-    const sameMode = current && preferred && modeLabel(current) === modeLabel(preferred)
-    add(characteristics, sameMode ? "Mode actuel et préféré" : "Mode actuel (" + backend + ")", current ? modeLabel(current) : null, true)
-    if (!sameMode) add(characteristics, "Mode préféré", preferred ? modeLabel(preferred) : null, true)
-    add(characteristics, "Taille physique", pair(display && display.physicalMm, " mm") || pair(edid && edid.physicalMm, " mm"), true)
-    add(characteristics, display && display.logicalSize ? "Taille logique (" + backend + ")" : "Dimensions logiques (Qt)",
+    const sameMode = current && preferred && modeLabel(current, t) === modeLabel(preferred, t)
+    add(characteristics, sameMode
+        ? _tr(t, "devices.info.currentAndPreferredMode", null, "Mode actuel et préféré")
+        : _tr(t, "devices.info.currentModeBackend", { backend: backend }, "Mode actuel (" + backend + ")"), current ? modeLabel(current, t) : null, true)
+    if (!sameMode) add(characteristics, _tr(t, "devices.info.preferredMode", null, "Mode préféré"), preferred ? modeLabel(preferred, t) : null, true)
+    add(characteristics, _tr(t, "devices.info.physicalSize", null, "Taille physique"), pair(display && display.physicalMm, " mm") || pair(edid && edid.physicalMm, " mm"), true)
+    add(characteristics, display && display.logicalSize
+        ? _tr(t, "devices.info.logicalSizeBackend", { backend: backend }, "Taille logique (" + backend + ")")
+        : _tr(t, "devices.info.logicalDimensionsQt", null, "Dimensions logiques (Qt)"),
         pair(display && display.logicalSize, " px") || (caps.width && caps.height ? caps.width + " × " + caps.height + " px" : null), true)
     const scale = first(display && display.scale, details.scale)
-    add(characteristics, display && display.scale != null ? "Échelle réelle (" + backend + ")" : "Échelle (Qt)", scale != null ? metric(scale, "×") : null, true)
-    add(characteristics, "Position logique", display && Array.isArray(display.position) ? display.position.join(", ") + " · " + backend : Array.isArray(details.position) ? details.position.join(", ") + " · Qt" : null, true)
-    add(characteristics, "Orientation réelle", display && display.transform, true)
-    add(characteristics, "Densité physique (Qt)", details.density != null ? metric(details.density, " px/mm") : null)
-    add(characteristics, "VRR", display && display.vrrSupported != null ? (display.vrrSupported ? (display.vrrEnabled === true ? "Activé" : display.vrrEnabled === false ? "Supporté · désactivé" : "Supporté") : "Non supporté") : null, true)
+    add(characteristics, display && display.scale != null
+        ? _tr(t, "devices.info.realScaleBackend", { backend: backend }, "Échelle réelle (" + backend + ")")
+        : _tr(t, "devices.info.scaleQt", null, "Échelle (Qt)"), scale != null ? metric(scale, "×", t) : null, true)
+    add(characteristics, _tr(t, "devices.info.logicalPosition", null, "Position logique"), display && Array.isArray(display.position) ? display.position.join(", ") + " · " + backend : Array.isArray(details.position) ? details.position.join(", ") + " · Qt" : null, true)
+    add(characteristics, _tr(t, "devices.info.realOrientation", null, "Orientation réelle"), display && display.transform, true)
+    add(characteristics, _tr(t, "devices.info.densityQt", null, "Densité physique (Qt)"), details.density != null ? metric(details.density, " px/mm", t) : null)
+    add(characteristics, "VRR", display && display.vrrSupported != null
+        ? (display.vrrSupported
+            ? (display.vrrEnabled === true ? _tr(t, "devices.info.vrrEnabled", null, "Activé")
+                : display.vrrEnabled === false ? _tr(t, "devices.info.vrrSupportedDisabled", null, "Supporté · désactivé")
+                : _tr(t, "devices.info.vrrSupported", null, "Supporté"))
+            : _tr(t, "devices.info.vrrUnsupported", null, "Non supporté"))
+        : null, true)
     if (edid && Array.isArray(edid.drmModes) && edid.drmModes.length && (!display || !display.modes.length))
-        add(characteristics, "Résolutions DRM (sans fréquence)", edid.drmModes.join(", "))
-    add(characteristics, "Profondeur maximale", display && display.maxBpc ? display.maxBpc + " bits/canal" : null)
+        add(characteristics, _tr(t, "devices.info.drmResolutions", null, "Résolutions DRM (sans fréquence)"), edid.drmModes.join(", "))
+    add(characteristics, _tr(t, "devices.info.maxDepth", null, "Profondeur maximale"),
+        display && display.maxBpc ? _tr(t, "devices.info.bitsPerChannel", { bpc: display.maxBpc }, display.maxBpc + " bits/canal") : null)
     return result
 }
 

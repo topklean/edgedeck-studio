@@ -45,6 +45,7 @@ function mutableModel(initial) { let rows=serial(initial); return {get count(){r
 const H=vm.createContext({}); vm.runInContext(read('core/UndoHistory.js').replace(/^\.pragma library\s*/m,''),H);
 const store2=vm.createContext({L,H,preservedJson:"{}",ready:true,revision:0,themeIndex:restored.themeIndex,globalSettings:restored.globalSettings,currentPage:restored.currentPage,canvasCols:64,canvasRows:18,allowEmptyPages:false,configPath:'',historyState:H.create('',H.MAX_STEPS),_historyByPath:{},_applyingHistory:false,saveState:'saved',saveSettleTimer:{restart(){},stop(){}},pages:mutableModel(restored.pages),widgets:mutableModel(restored.widgets),status:'',console:{warn:()=>{}}});
 let persisted=''; store2.disk={setText:text=>{persisted=text},text:()=>persisted}; store2.widgetIndex=id=>Array.from({length:store2.widgets.count},(_,i)=>i).find(i=>store2.widgets.get(i).wid===id)??-1;
+vm.runInContext(source.slice(source.indexOf('    function _tr('),source.indexOf('    property bool allowEmptyPages:')),store2);
 vm.runInContext(source.slice(source.indexOf('    function snapshot('),source.indexOf('    Component.onCompleted: if (configPath) load()')),store2);
 vm.runInContext(source.slice(source.indexOf('    function setAudioRoute('),source.indexOf('    function setOption(')),store2);
 eq(store2.setAudioRoute('tw',routeA),true); eq(JSON.parse(persisted).widgets[0].audioDeviceId,routeA);

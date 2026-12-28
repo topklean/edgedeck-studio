@@ -9,6 +9,16 @@ Item {
     id: store
     visible: false
     property string configPath
+    property var i18n: null
+    function _tr(key, params, fallbackText) {
+        const svc = (typeof store !== "undefined" && store) ? store.i18n : null
+        if (svc && typeof svc.t === "function") return svc.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property bool allowEmptyPages: false
     property alias pages: pageModel
     property alias widgets: widgetModel
@@ -174,7 +184,7 @@ Item {
         onSaveFailed: error => {
             saveSettleTimer.stop()
             store.saveState = "error"
-            store.status = "Échec de sauvegarde : " + error
+            store.status = store._tr("store.saveError", { error: error }, "Échec de sauvegarde : " + error)
         }
     }
     function uid(prefix) { return prefix + "-" + Date.now() + "-" + (++serial) }
@@ -184,13 +194,16 @@ Item {
     function spec(kind) { return L.spec(kind) }
     function isMonitor(kind) { let s=L.spec(kind);return !!(s && s.monitor) }
     function isSummary(kind) { let s=L.spec(kind);return !!(s && s.summary) }
-    function overlayChoices() {
-        let choices=[{label:"Mixeur audio (global)",value:"audio"},{label:"Désactivé",value:"off"}]
+    function overlayChoices(t) {
+        const translator = t || (typeof store !== "undefined" && store ? store.i18n : null)
+        const tr = (key, fb) => (typeof translator === "function" ? translator(key, null, fb) : (translator && typeof translator.t === "function" ? translator.t(key, null, fb) : fb))
+        let choices=[{label:tr("studio.drawer.choiceAudio", "Mixeur audio (global)"),value:"audio"},{label:tr("studio.drawer.choiceOff", "Désactivé"),value:"off"}]
         for(let i=0;i<widgets.count;i++) {
             let w=widgets.get(i)
             if(!L.overlayEligible(w.kind))continue
             let pi=pageIndex(w.pid), name=pi>=0?pages.get(pi).name:""
-            choices.push({label:name+" · "+(w.label||L.spec(w.kind).name),value:"widget:"+w.wid})
+            const specName = tr("catalog.widget." + w.kind, L.spec(w.kind).name)
+            choices.push({label:name+" · "+(w.label||specName),value:"widget:"+w.wid})
         }
         return choices
     }
@@ -236,7 +249,7 @@ Item {
             saveState = "saving"
             saveSettleTimer.restart()
         }
-        status = "Configuration enregistrée localement"
+        status = _tr("store.savedLocally", null, "Configuration enregistrée localement")
         disk.setText(text)
     }
     function flushToDisk() {
@@ -338,7 +351,7 @@ Item {
         if (!step) return false
         historyState = step.state
         if (configPath) _historyByPath[configPath] = historyState
-        return _applyHistorySnapshot(step.snapshot, "Action annulée")
+        return _applyHistorySnapshot(step.snapshot, _tr("store.undone", null, "Action annulée"))
     }
     function redo() {
         if (!ready) return false
@@ -346,7 +359,7 @@ Item {
         if (!step) return false
         historyState = step.state
         if (configPath) _historyByPath[configPath] = historyState
-        return _applyHistorySnapshot(step.snapshot, "Action rétablie")
+        return _applyHistorySnapshot(step.snapshot, _tr("store.redone", null, "Action rétablie"))
     }
     function load() {
         ready = false
@@ -383,7 +396,9 @@ Item {
         }
         saveSettleTimer.stop()
         saveState = ready ? "saved" : "error"
-        status=bad?"JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.":"Prêt"
+        status = bad
+            ? _tr("store.invalidJson", null, "JSON invalide : sauvegarde suspendue. Restaurer dashboard.json ou confirmer la réinitialisation.")
+            : _tr("store.ready", null, "Prêt")
     }
     function reloadFromPath(newPath) {
         if (typeof newPath !== "string" || !newPath) return
@@ -442,11 +457,11 @@ Item {
         if(target>=0 && target!==i)choosePage(pages.get(target).pid,delta)
     }
     function addPage() {
-        if(pages.count>=32){status="Limite : 32 pages";return}
+        if(pages.count>=32){status=_tr("store.limitPages", null, "Limite : 32 pages");return}
         let id=uid("page");pages.append({pid:id,name:"Page "+(pages.count+1),icon:""});currentPage=id;selectedWidget="";revision++;save()
     }
     function addMonitoringPreset() {
-        if(!ready){status="Restaure la configuration avant d’ajouter un modèle";return false}
+        if(!ready){status=_tr("store.restoreBeforeTemplate", null, "Restaure la configuration avant d’ajouter un modèle");return false}
         let d
         try { d=L.withMonitoringPreset(snapshot(),uid("page")) }
         catch(e) {status=String(e.message || e);return false}
@@ -481,7 +496,7 @@ Item {
     }
     function duplicatePage(id) {
         if (!ready) return ""
-        if (pages.count >= 32) { status = "Limite : 32 pages"; return "" }
+        if (pages.count >= 32) { status = _tr("store.limitPages", null, "Limite : 32 pages"); return "" }
         const pid = id === undefined ? currentPage : id
         const srcIdx = pageIndex(pid)
         if (srcIdx < 0) return ""
@@ -495,7 +510,7 @@ Item {
             if (s.single) { skippedSingle++; continue }
             clips.push(_snapshotClipboardItem(w))
         }
-        if (widgets.count + clips.length > 128) { status = "Limite : 128 widgets"; return "" }
+        if (widgets.count + clips.length > 128) { status = _tr("store.limitWidgets", null, "Limite : 128 widgets"); return "" }
         const newPid = uid("page")
         const copyName = (srcPage.name + " (copie)").slice(0, 80)
         pages.insert(srcIdx + 1, {pid: newPid, name: copyName, icon: L.pageIcon(srcPage.icon)})
@@ -532,7 +547,9 @@ Item {
         selectedWidgets = []
         revision++
         save()
-        status = skippedSingle > 0 ? "Page dupliquée (module unique non dupliqué)" : "Page dupliquée"
+        status = skippedSingle > 0
+            ? _tr("store.pageDuplicatedSkippedSingle", null, "Page dupliquée (module unique non dupliqué)")
+            : _tr("store.pageDuplicated", null, "Page dupliquée")
         return newPid
     }
     function movePageTo(id, to) {
@@ -545,7 +562,7 @@ Item {
     function deletePage(id) {
         const pid = id === undefined ? currentPage : id
         if (!ready) return
-        if (!allowEmptyPages && pages.count <= 1) { status = "Conserver au moins une page"; return }
+        if (!allowEmptyPages && pages.count <= 1) { status = _tr("store.keepOnePage", null, "Conserver au moins une page"); return }
         const i = pageIndex(pid)
         if (i < 0) return
         for (let j = widgets.count - 1; j >= 0; --j)
@@ -558,10 +575,10 @@ Item {
     }
     function addWidget(kind) {
         let s=spec(kind);if(!s)return
-        if(pages.count===0 || pageIndex(currentPage)<0){status="Ajoute d’abord une page sur cet écran.";return}
-        if(widgets.count>=128){status="Limite : 128 widgets";return}
-        if(s.single&&has(kind)){status="Une seule instance de ce module Twitch est autorisée";return}
-        let r=L.findFree(kind,items(currentPage),gridBounds);if(!r){status="Pas assez de place. Libère une zone ou ajoute une page.";return}
+        if(pages.count===0 || pageIndex(currentPage)<0){status=_tr("store.addPageFirst", null, "Ajoute d’abord une page sur cet écran.");return}
+        if(widgets.count>=128){status=_tr("store.limitWidgets", null, "Limite : 128 widgets");return}
+        if(s.single&&has(kind)){status=_tr("store.singleTwitchOnly", null, "Une seule instance de ce module Twitch est autorisée");return}
+        let r=L.findFree(kind,items(currentPage),gridBounds);if(!r){status=_tr("store.noSpace", null, "Pas assez de place. Libère une zone ou ajoute une page.");return}
         let id=uid("widget")
         widgets.append(Object.assign({wid:id,pid:currentPage,kind:kind,label:"",titleVAlign:"",path:"",hiddenJson:"[]",audioOrderJson:"[]",showInputs:true,showOutputs:true,showApps:true,fontSize:24,latencyProfile:"low",audioDeviceId:"",twitchAccountId:"",waveformPrefs:"",favoritePrefs:L.favoritePreferences("")},r,L.monitorOptions({monitorUseGlobalDesign:true}),L.twitchToolbarOptions({})))
         selectWidget(id);revision++;save()
@@ -608,9 +625,9 @@ Item {
         clipboardWidgets = list
         if (list.length === 1) {
             const s = spec(list[0].kind)
-            status = "Widget copié : " + (list[0].label || s.name)
+            status = _tr("store.widgetCopied", { label: list[0].label || _tr("catalog.widget." + list[0].kind, null, s.name) }, "Widget copié : " + (list[0].label || s.name))
         } else {
-            status = list.length + " widgets copiés"
+            status = _tr("store.widgetsCopied", { count: list.length }, list.length + " widgets copiés")
         }
         return true
     }
@@ -632,11 +649,13 @@ Item {
             eligible.push(clip)
         }
         if (eligible.length === 0) {
-            status = skippedSingle > 0 ? "Une seule instance de ce module Twitch est autorisée" : "Aucun widget à coller"
+            status = skippedSingle > 0
+                ? _tr("store.singleTwitchOnly", null, "Une seule instance de ce module Twitch est autorisée")
+                : _tr("store.nothingToPaste", null, "Aucun widget à coller")
             return []
         }
         if (widgets.count + eligible.length > 128) {
-            status = "Limite : 128 widgets"
+            status = _tr("store.limitWidgets", null, "Limite : 128 widgets")
             return []
         }
         const pageItems = items(currentPage)
@@ -662,7 +681,7 @@ Item {
             }
         }
         if (!placements) {
-            status = "Pas assez de place sur cette page pour coller la sélection."
+            status = _tr("store.noSpacePaste", null, "Pas assez de place sur cette page pour coller la sélection.")
             return []
         }
         const createdIds = []
@@ -698,9 +717,9 @@ Item {
         save()
         if (createdIds.length === 1) {
             const s = spec(eligible[0].kind)
-            status = "Widget collé : " + (eligible[0].label || s.name)
+            status = _tr("store.widgetPasted", { label: eligible[0].label || _tr("catalog.widget." + eligible[0].kind, null, s.name) }, "Widget collé : " + (eligible[0].label || s.name))
         } else {
-            status = createdIds.length + " widgets collés"
+            status = _tr("store.widgetsPasted", { count: createdIds.length }, createdIds.length + " widgets collés")
         }
         return createdIds
     }
@@ -719,7 +738,7 @@ Item {
         let moved = L.moveGroupDelta(origins, dx, dy, pageItems, st, gridBounds)
         if (!moved && Math.abs(dx - curDx) > 1e-6) moved = L.moveGroupDelta(origins, dx, curDy, pageItems, st, gridBounds)
         if (!moved && Math.abs(dy - curDy) > 1e-6) moved = L.moveGroupDelta(origins, curDx, dy, pageItems, st, gridBounds)
-        if (!moved) { status = "Déplacement refusé : chevauchement"; return false }
+        if (!moved) { status = _tr("store.moveOverlap", null, "Déplacement refusé : chevauchement"); return false }
         let changed = false
         for (const m of moved) {
             const idx = widgetIndex(m.wid)
@@ -757,7 +776,7 @@ Item {
             }
         }
         if (!L.fitsGroup(nextRects, [], [], gridBounds)) {
-            status = "Placement refusé : chevauchement"
+            status = _tr("store.placementOverlap", null, "Placement refusé : chevauchement")
             return false
         }
         let changed = false
@@ -795,7 +814,7 @@ Item {
             if (w && w.pid === currentPage) origins.push({wid: w.wid, kind: w.kind, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh})
         }
         const aligned = L.alignGroup(origins, edge, items(currentPage), gridBounds)
-        if (!aligned) { status = "Alignement refusé : chevauchement"; return false }
+        if (!aligned) { status = _tr("store.alignOverlap", null, "Alignement refusé : chevauchement"); return false }
         let changed = false
         for (const m of aligned) {
             const idx = widgetIndex(m.wid)
@@ -806,7 +825,7 @@ Item {
                 changed = true
             }
         }
-        if (changed) { revision++; save(); status = "Widgets alignés" }
+        if (changed) { revision++; save(); status = _tr("store.widgetsAligned", null, "Widgets alignés") }
         return true
     }
     function setOptionMany(ids, key, value) {
@@ -839,7 +858,7 @@ Item {
     }
     function moveWidgetTo(id,pid,x,y) {
         let i=widgetIndex(id),r=canMoveWidgetTo(id,pid,x,y)
-        if(!r){status="Déplacement refusé : emplacement occupé ou invalide";return false}
+        if(!r){status=_tr("store.moveOccupied", null, "Déplacement refusé : emplacement occupé ou invalide");return false}
         let w=widgets.get(i)
         if(w.pid===pid&&w.gx===r.gx&&w.gy===r.gy)return true
         // Mutate the existing model row, preserving widget ID, settings and Loader.
@@ -848,7 +867,7 @@ Item {
     function setGeometry(id,x,y,w,h,write) {
         let i=widgetIndex(id);if(i<0)return false
         let old=widgets.get(i),r=L.rect(old.kind,x,y,w,h,0.05,gridBounds)
-        if(!r||!L.fits(r,items(old.pid),id,old.kind)){status="Placement refusé : chevauchement";return false}
+        if(!r||!L.fits(r,items(old.pid),id,old.kind)){status=_tr("store.placementOverlap", null, "Placement refusé : chevauchement");return false}
         if(old.gx===r.gx&&old.gy===r.gy&&old.gw===r.gw&&old.gh===r.gh)return true
         widgets.set(i,r);revision++;if(write)save();else markPendingSave();return true
     }

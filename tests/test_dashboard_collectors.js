@@ -6,10 +6,10 @@ const src = read('core/DashboardCollectors.qml');
 const warnings = [];
 const commandEvents = [];
 const ctx = vm.createContext({needsSystem:false, needsTwitch:false, needsObs:false, obsBusy:false, obsCommandError:"", obsCommandFinished:(ok, message) => commandEvents.push({ok, message}), console:{warn: s => warnings.push(s)}});
-for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
-    ctx[name] = vm.runInContext(value, ctx);
 for (const [fn] of src.matchAll(/function \w+\(.*?\) \{[\s\S]*?\n    \}/g))
     vm.runInContext(fn, ctx);
+for (const [,name,value] of src.matchAll(/property var (\w+): (.+)/g))
+    ctx[name] = vm.runInContext(value, ctx);
 assert.equal(ctx.stream.status,'loading');
 assert.equal(ctx.stream.message,'Connexion au collecteur…');
 assert.equal(Object.keys(ctx.metrics).length,0);

@@ -8,6 +8,17 @@ MouseArea {
     id: gesture
     required property var view
     property var navigation: null
+    property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, params, fallbackText) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property bool replyEnabled: false
     signal replyRequested(string messageId, string sender, string snapshot, bool reaction)
     property point origin
@@ -177,7 +188,7 @@ MouseArea {
         highlighted: true
         hoverEnabled: true
         padding: 6
-        text: "\u2193 Reprendre le direct (" + (gesture.pendingMessages > 999 ? "999+" : gesture.pendingMessages) + ")"
+        text: gesture.tr("chat.gesture.resumeLive", { count: gesture.pendingMessages > 999 ? "999+" : gesture.pendingMessages }, "\u2193 Reprendre le direct (" + (gesture.pendingMessages > 999 ? "999+" : gesture.pendingMessages) + ")")
         font.pixelSize: 13
         font.bold: true
         onClicked: gesture.resumeLive()
@@ -232,7 +243,9 @@ MouseArea {
             spacing: 6
             Text {
                 Layout.fillWidth: true
-                text: (gesture.replyEnabled ? "Message de " : "Copier le message de ") + selection.sender
+                text: gesture.replyEnabled
+                    ? gesture.tr("chat.gesture.messageFrom", { sender: selection.sender }, "Message de " + selection.sender)
+                    : gesture.tr("chat.gesture.copyMessageFrom", { sender: selection.sender }, "Copier le message de " + selection.sender)
                 textFormat: Text.PlainText
                 elide: Text.ElideRight
                 color: gesture.accentColor
@@ -291,7 +304,9 @@ MouseArea {
             }
             Text {
                 Layout.fillWidth: true
-                text: selection.copied ? "Copie demandée au presse-papiers." : "Glisse sur le texte pour le sélectionner, puis copie."
+                text: selection.copied
+                    ? gesture.tr("chat.gesture.copied", null, "Copie demandée au presse-papiers.")
+                    : gesture.tr("chat.gesture.selectHint", null, "Glisse sur le texte pour le sélectionner, puis copie.")
                 color: gesture.textColor
                 font.pixelSize: 12
                 wrapMode: Text.Wrap
@@ -300,7 +315,7 @@ MouseArea {
                 Layout.fillWidth: true
                 visible: gesture.replyEnabled && selection.messageId.length > 0
                 Button {
-                    Layout.fillWidth: true; text: "Répondre"
+                    Layout.fillWidth: true; text: gesture.tr("chat.gesture.reply", null, "Répondre")
                     onClicked: {
                         const id = selection.messageId, sender = selection.sender, body = selection.snapshot
                         selection.close()
@@ -308,7 +323,7 @@ MouseArea {
                     }
                 }
                 Button {
-                    Layout.fillWidth: true; text: "Réagir"
+                    Layout.fillWidth: true; text: gesture.tr("chat.gesture.react", null, "Réagir")
                     onClicked: {
                         const id = selection.messageId, sender = selection.sender, body = selection.snapshot
                         selection.close()
@@ -319,16 +334,16 @@ MouseArea {
             RowLayout {
                 Layout.fillWidth: true
                 Button {
-                    text: "Copier la sélection"
+                    text: gesture.tr("chat.gesture.copySelection", null, "Copier la sélection")
                     enabled: editor.selectedText.length > 0
                     onClicked: { editor.copy(); selection.copied = true }
                 }
                 Button {
-                    text: "Tout copier"
+                    text: gesture.tr("chat.gesture.copyAll", null, "Tout copier")
                     onClicked: { editor.selectAll(); editor.copy(); selection.copied = true }
                 }
                 Item { Layout.fillWidth: true }
-                Button { text: "Fermer"; onClicked: selection.close() }
+                Button { text: gesture.tr("chat.gesture.close", null, "Fermer"); onClicked: selection.close() }
             }
         }
     }

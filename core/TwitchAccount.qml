@@ -5,7 +5,12 @@ import QtQuick
 Item {
     id: account
     visible: false
-    property var info: ({configured:false, connected:false, has_token:false, login:"", user_id:"", read:false, write:false, follows:false, message:"Vérification du compte…", accounts:[]})
+    property var i18n: null
+    function tr(key, fallbackText) {
+        if (typeof i18n !== "undefined" && i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
+    property var info: ({configured:false, connected:false, has_token:false, login:"", user_id:"", read:false, write:false, follows:false, message:tr("twitchAccount.checking", "Vérification du compte…"), accounts:[]})
     property var accounts: []
     readonly property int accountCount: accounts ? accounts.length : 0
     property string operation: ""
@@ -78,7 +83,7 @@ Item {
     }
     function refresh() { if (!busy) start("status") }
     function cancel() {
-        if (operation === "authorize" || operation === "add") { feedback = "Autorisation annulée. Vérification des comptes…"; worker.running = false }
+        if (operation === "authorize" || operation === "add") { feedback = tr("twitchAccount.authCancelled", "Autorisation annulée. Vérification des comptes…"); worker.running = false }
     }
     function receive(data) {
         if (data.type === "device" && (operation === "authorize" || operation === "add") && typeof data.code === "string" && /^[A-Z0-9-]{4,32}$/i.test(data.code)) {
@@ -93,11 +98,11 @@ Item {
         const was = operation
         operation = ""; deviceCode = ""; targetAccountId = ""
         if (was !== "status") {
-            if (!gotResult && !feedback) feedback = "Opération non confirmée."
+            if (!gotResult && !feedback) feedback = tr("twitchAccount.opUnconfirmed", "Opération non confirmée.")
             // Verify disk state even on cancellation (which may race with commit).
             start("status")
         } else {
-            if (!gotResult) updateInfo({configured:false, connected:false, has_token:false, login:"", user_id:"", read:false, write:false, follows:false, message:"Identité non vérifiable. Réessayer.", accounts:[]})
+            if (!gotResult) updateInfo({configured:false, connected:false, has_token:false, login:"", user_id:"", read:false, write:false, follows:false, message:tr("twitchAccount.identityUnverifiable", "Identité non vérifiable. Réessayer."), accounts:[]})
             changing = false
         }
     }

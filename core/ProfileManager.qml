@@ -6,6 +6,15 @@ Item {
     id: manager
     visible: false
     property string rootDir: ""
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
 
     property string activeProfileId: ""
     property string activeProfileName: "Principal"
@@ -269,7 +278,7 @@ Item {
                 manager._applyPayload(JSON.parse(trimmed))
             } catch (e) {
                 manager.lastError = true
-                manager.lastMessage = "Réponse invalide du gestionnaire de profils."
+                manager.lastMessage = manager.tr("profiles.invalidResponse", null, "Réponse invalide du gestionnaire de profils.")
                 manager.operationFinished(manager.busyAction, false, manager.lastMessage)
             }
         }
@@ -286,7 +295,7 @@ Item {
                 if (!worker.handled && worker.lastRaw) worker.consume(worker.lastRaw)
                 if (!worker.handled && code !== 0) {
                     manager.lastError = true
-                    manager.lastMessage = "Erreur du gestionnaire de profils (code " + code + ")."
+                    manager.lastMessage = manager.tr("profiles.managerError", { code: code }, "Erreur du gestionnaire de profils (code " + code + ").")
                     if (manager.busyAction === "transfer")
                         manager.transferCompleted(false, manager.lastMessage, [], ({}))
                     manager.operationFinished(manager.busyAction, false, manager.lastMessage)

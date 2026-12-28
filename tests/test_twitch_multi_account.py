@@ -194,7 +194,7 @@ class MultiAccountBackendTests(unittest.TestCase):
 
     def test_chat_cli_rejects_invalid_account_id(self):
         out = io.StringIO()
-        with patch.object(sys, 'argv', ['chat.py', '--account', '../bad']), redirect_stdout(out):
+        with patch.dict('os.environ', {'EDGE_LANG': 'fr'}), patch.object(sys, 'argv', ['chat.py', '--account', '../bad']), redirect_stdout(out):
             rc = chat.main()
         self.assertEqual(rc, 1)
         self.assertIn('invalide', out.getvalue().lower())

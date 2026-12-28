@@ -13,10 +13,13 @@ Design.EdgeSurface {
     property var audioRouting: null
     property var musicService: null
     property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         return i18n ? i18n.t(key, params, fallbackText) : (fallbackText !== undefined ? fallbackText : key)
     }
     function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        void activeLocale
         if (i18n) return i18n.tn(baseKey, count, params)
         const fb = Number(count) === 1 ? fallbackOne : fallbackOther
         return fb.replace(/\{count\}/g, String(count))
@@ -174,8 +177,8 @@ Design.EdgeSurface {
         return durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0
     }
     readonly property var currentTrack: preview ? MusicLogic.demoTracks()[0] : (liveBound ? musicService.currentTrack : null)
-    readonly property string displayTitle: preview ? "Midnight Pulse" : (liveBound ? musicService.displayTitle : "Aucune piste chargée")
-    readonly property string displayArtist: preview ? "EdgeDeck Audio · Playlist Studio" : (liveBound ? musicService.displayArtist : "Dossier musical")
+    readonly property string displayTitle: preview ? "Midnight Pulse" : (liveBound ? musicService.displayTitle : tr("music.noTrackLoaded", null, "Aucune piste chargée"))
+    readonly property string displayArtist: preview ? "EdgeDeck Audio · Playlist Studio" : (liveBound ? musicService.displayArtist : tr("music.musicFolderFallback", null, "Dossier musical"))
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: preview ? "" : (liveBound ? musicService.currentCoverUrl : "")
     readonly property bool currentTrackIsFavorite: !preview && liveBound && musicService.currentTrackIsFavorite
@@ -183,7 +186,10 @@ Design.EdgeSurface {
         if (preview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])
         return liveBound ? musicService.upNextInfo : null
     }
-    readonly property string upNextText: MusicLogic.formatUpNext(upNextInfo)
+    readonly property string upNextText: {
+        void activeLocale
+        return MusicLogic.formatUpNext(upNextInfo, i18n)
+    }
 
     readonly property bool canReorderTracks: !preview && !addingTracksMode && viewMode === "tracks" && !currentPlaylistIsSmart && searchQuery.length === 0 && sortMode === "custom" && tracks.length > 1
     readonly property var currentTrackPathsSet: {
@@ -1328,7 +1334,10 @@ Design.EdgeSurface {
                         Text {
                             id: styleChipTxt
                             anchors.centerIn: parent
-                            text: MusicLogic.styleShortLabel(root.activeWaveformStyle)
+                            text: {
+                                void root.activeLocale
+                                return MusicLogic.styleShortLabel(root.activeWaveformStyle, root.i18n)
+                            }
                             color: styleChipArea.containsMouse ? root.theme.accent : root.theme.muted
                             font.pixelSize: 9
                             font.bold: true
@@ -1818,7 +1827,10 @@ Design.EdgeSurface {
                                         ink: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
                                     }
                                     Text {
-                                        text: MusicLogic.viewModeShortLabel(root.viewMode)
+                                        text: {
+                                            void root.activeLocale
+                                            return MusicLogic.viewModeShortLabel(root.viewMode, root.i18n)
+                                        }
                                         color: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
                                         font.pixelSize: 11
                                         font.bold: viewModePill.inGroupBackMode || root.viewMode !== "tracks"
@@ -2015,7 +2027,10 @@ Design.EdgeSurface {
                                         ink: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
                                     }
                                     Text {
-                                        text: MusicLogic.sortModeShortLabel(root.sortMode)
+                                        text: {
+                                            void root.activeLocale
+                                            return MusicLogic.sortModeShortLabel(root.sortMode, root.i18n)
+                                        }
                                         color: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
                                         font.pixelSize: 11
                                         font.bold: root.sortMode !== "custom"

@@ -10,7 +10,9 @@ Item {
     id: root
     required property var theme
     property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -36,7 +38,10 @@ Item {
     readonly property bool compactPref: prefs.compact === true
     readonly property string hiddenScenesJson: prefs.hiddenScenesJson
 
-    readonly property var sourceData: preview ? ObsSceneGrid.demoSnapshot() : (obs || ({}))
+    readonly property var sourceData: {
+        void activeLocale
+        return preview ? ObsSceneGrid.demoSnapshot(i18n) : (obs || ({}))
+    }
     readonly property bool obsConnected: sourceData.obs_connected === true
     readonly property bool obsDisconnected: !preview && !obsConnected
     readonly property var allScenes: Array.isArray(sourceData.scenes) ? sourceData.scenes : []
@@ -239,8 +244,10 @@ Item {
                                     hoverEnabled: !root.preview
 
                                     Accessible.name: isCurrent
-                                        ? ("Scène OBS active : " + modelData)
-                                        : (isPreview ? ("Scène OBS en aperçu : " + modelData + " — activer") : ("Activer la scène OBS " + modelData))
+                                        ? root.tr("widget.obs.sceneGridActiveAccessible", { name: modelData }, "Scène OBS active : " + modelData)
+                                        : (isPreview
+                                            ? root.tr("widget.obs.sceneGridPreviewAccessible", { name: modelData }, "Scène OBS en aperçu : " + modelData + " — activer")
+                                            : root.tr("widget.obs.sceneGridActivateAccessible", { name: modelData }, "Activer la scène OBS " + modelData))
 
                                     onClicked: {
                                         if (canActivate && !isCurrent) root.sceneRequested(modelData)

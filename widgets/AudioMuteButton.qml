@@ -8,8 +8,17 @@ import "../design" as Design
 Button {
     id: control
     required property var theme
+    property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, fallbackText) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
     property bool muted: false
-    readonly property string actionLabel: muted ? "Réactiver le son" : "Couper le son"
+    readonly property string actionLabel: muted
+        ? tr("widget.audio.unmute", "Réactiver le son")
+        : tr("widget.audio.mute", "Couper le son")
     readonly property var iconAppearance: Object.assign({}, theme, {
         iconColor: muted ? "muted" : (theme.iconColor && theme.iconColor !== "original" ? theme.iconColor : "accent")
     })
@@ -17,7 +26,9 @@ Button {
     padding: 2
     hoverEnabled: true
     Accessible.name: actionLabel
-    Accessible.description: muted ? "Son coupé" : "Son actif"
+    Accessible.description: muted
+        ? tr("widget.audio.mutedState", "Son coupé")
+        : tr("widget.audio.activeState", "Son actif")
     ToolTip.visible: hovered && enabled
     ToolTip.text: actionLabel
     contentItem: Item {

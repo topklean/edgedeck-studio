@@ -132,7 +132,7 @@ Item {
             }
             Text {
                 anchors.centerIn: parent; visible: grid.count === 0
-                text: "Aucun favori"; color: drawer.page.shade("#e2edf9","text")
+                text: (drawer.page && typeof drawer.page.tr === "function") ? drawer.page.tr("twitch.drawer.empty", null, "Aucun favori") : "Aucun favori"; color: drawer.page.shade("#e2edf9","text")
             }
         }
     }

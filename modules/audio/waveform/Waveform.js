@@ -16,16 +16,27 @@ function preferences(value) {
         hold:p.hold!==false, glow:p.glow!==false, symmetric:p.symmetric!==false,
         density:[32,64].includes(p.density)?p.density:64});
 }
-function sourceRows(nodes, keyFor, saved) {
-    const rows=[{key:"",label:"Automatique — flux de lecture",available:true}];
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback);
+    if (t && typeof t.t === "function") return t.t(key, params, fallback);
+    let text = fallback !== undefined ? String(fallback) : String(key);
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]));
+    }
+    return text;
+}
+function sourceRows(nodes, keyFor, saved, t) {
+    const rows=[{key:"",label:_tr(t,"waveform.source.auto",null,"Automatique — flux de lecture"),available:true}];
     const counts=new Map();
     for (const n of new Set(nodes)) if(n && n.audio && !(n.isStream && n.isSink) && (n.name || n.description)) {
         const k=keyFor(n);
         counts.set(k,(counts.get(k)||0)+1);
-        if(counts.get(k)===1) rows.push({key:k,label:(n.isStream?"Application":n.isSink?"Sortie":"Entrée")+" · "+(n.description||n.name),available:true});
+        const cat = n.isStream ? _tr(t,"audio.cat.application",null,"Application") : n.isSink ? _tr(t,"audio.cat.output",null,"Sortie") : _tr(t,"audio.cat.input",null,"Entrée");
+        if(counts.get(k)===1) rows.push({key:k,label:cat+" · "+(n.description||n.name),available:true});
     }
-    for(const row of rows) if(counts.get(row.key)>1) { row.available=false; row.label+=" (ambiguë)"; }
-    if(saved && !rows.some(r=>r.key===saved)) rows.push({key:saved,label:"Indisponible · "+saved,available:false});
+    const ambig = _tr(t,"waveform.source.ambiguousSuffix",null," (ambiguë)");
+    for(const row of rows) if(counts.get(row.key)>1) { row.available=false; row.label+=ambig; }
+    if(saved && !rows.some(r=>r.key===saved)) rows.push({key:saved,label:_tr(t,"audio.unavailablePrefix",{name:saved},"Indisponible · "+saved),available:false});
     return rows;
 }
 function selectNodes(nodes, source, keyFor) {

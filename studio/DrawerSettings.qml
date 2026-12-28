@@ -13,7 +13,9 @@ Item {
     required property var store
     required property var service
     property var i18n: (service && service.i18n) ? service.i18n : null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -25,7 +27,10 @@ Item {
     readonly property bool isAudio: audioSource !== null && audioSource.kind === "audio"
     readonly property string drawerAudioSelection: store.globalSettings.drawerAudioSelection
     readonly property bool customAudio: drawerAudioSelection !== ""
-    readonly property var audioRows: isAudio ? AudioLogic.selectionRows(service.audioNodes, drawerAudioSelection) : []
+    readonly property var audioRows: {
+        void panel.activeLocale
+        return isAudio ? AudioLogic.selectionRows(service.audioNodes, drawerAudioSelection, panel.i18n) : []
+    }
     readonly property var previewNodes: isAudio ? AudioLogic.ordered(AudioLogic.visible(service.audioNodes, audioSource.hiddenJson, audioSource.showInputs, audioSource.showOutputs, audioSource.showApps, audioSource.audioSelectionJson), store.globalSettings.drawerAudioOrder) : []
     readonly property var previewNames: previewNodes.map(n => n.description || n.nickname || n.name || AudioLogic.key(n))
     readonly property real previewLogicalWidth: isAudio ? Tokens.audioDrawerWidth(store.theme,2560,previewNodes.length) : 800
@@ -37,7 +42,7 @@ Item {
         for (let k of AudioLogic.selectionKeys(service.audioNodes)) keys.add(k)
         store.setGlobal("drawerAudioSelection", JSON.stringify([...keys]))
     }
-    readonly property var overlayChoices: { panel.store.revision; return panel.store.overlayChoices() }
+    readonly property var overlayChoices: { void panel.activeLocale; panel.store.revision; return panel.store.overlayChoices() }
     readonly property bool drawerEnabled: store.globalSettings.overlayWidget !== "off"
     readonly property int scrollBarWidth: 5
     readonly property int scrollGutter: 10
@@ -282,7 +287,7 @@ Item {
                             StudioAudioPreview {
                                 visible:panel.isAudio
                                 anchors { left:parent.left; right:parent.right; top:parent.top; bottom:parent.bottom; leftMargin:8; rightMargin:8; topMargin:32; bottomMargin:8 }
-                                theme:panel.store.theme; names:panel.previewNames; compact:true
+                                theme:panel.store.theme; names:panel.previewNames; i18n:panel.i18n; compact:true
                                 stripWidth:Tokens.audioStripWidth(theme,976,panel.previewNames.length)
                                 color:"transparent"
                             }

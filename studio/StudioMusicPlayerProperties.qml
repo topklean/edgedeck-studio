@@ -10,7 +10,9 @@ ColumnLayout {
     id: panel
     required property var win
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -73,29 +75,29 @@ ColumnLayout {
     function addSourceFolder(rawPath) {
         const cleaned = (rawPath || "").trim()
         if (!cleaned) return
-        runLibraryConfigMutation("lib-config", ["add-folder", cleaned, primaryPath], "Dossier ajouté au profil : " + cleaned)
+        runLibraryConfigMutation("lib-config", ["add-folder", cleaned, primaryPath], tr("studio.music.folderAdded", { path: cleaned }, "Dossier ajouté au profil : " + cleaned))
     }
 
     function removeSourceFolder(folderPath) {
         if (!folderPath) return
-        runLibraryConfigMutation("lib-config", ["remove-folder", folderPath, primaryPath], "Dossier retiré du profil (fichiers locaux conservés).")
+        runLibraryConfigMutation("lib-config", ["remove-folder", folderPath, primaryPath], tr("studio.music.folderRemoved", null, "Dossier retiré du profil (fichiers locaux conservés)."))
     }
 
     function removeDefaultMusicDir() {
-        runLibraryConfigMutation("lib-config", ["set-default-dir", "false", primaryPath], "Dossier ~/Music retiré du profil (fichiers locaux conservés).")
+        runLibraryConfigMutation("lib-config", ["set-default-dir", "false", primaryPath], tr("studio.music.defaultDirRemoved", null, "Dossier ~/Music retiré du profil (fichiers locaux conservés)."))
     }
 
     function restoreDefaultMusicDir() {
-        runLibraryConfigMutation("lib-config", ["set-default-dir", "true", primaryPath], "Dossier ~/Music réactivé pour ce profil.")
+        runLibraryConfigMutation("lib-config", ["set-default-dir", "true", primaryPath], tr("studio.music.defaultDirRestored", null, "Dossier ~/Music réactivé pour ce profil."))
     }
 
     function restoreExcludedFolder(dirPath) {
         if (!dirPath) return
-        runLibraryConfigMutation("lib-config", ["restore-excluded", dirPath], "Dossier réaffiché.")
+        runLibraryConfigMutation("lib-config", ["restore-excluded", dirPath], tr("studio.music.folderRestored", null, "Dossier réaffiché."))
     }
 
     function clearExcludedFolders() {
-        runLibraryConfigMutation("lib-config", ["clear-excluded"], "Tous les dossiers masqués ont été réaffichés.")
+        runLibraryConfigMutation("lib-config", ["clear-excluded"], tr("studio.music.allFoldersRestored", null, "Tous les dossiers masqués ont été réaffichés."))
     }
 
     function notifyDeckLibraryChanged() {
@@ -257,7 +259,7 @@ ColumnLayout {
             try {
                 const data = JSON.parse(enrichResetProc.buffer.trim() || "{}")
                 if (data && data.ok) {
-                    panel.enrichMessage = "Cache d’échecs vidé (" + (data.clearedCache || 0) + " entrée(s))."
+                    panel.enrichMessage = panel.tr("studio.music.cacheCleared", { count: data.clearedCache || 0 }, "Cache d’échecs vidé (" + (data.clearedCache || 0) + " entrée(s)).")
                     panel.refreshEnrichStatus()
                 }
             } catch (e) {}
@@ -343,14 +345,14 @@ ColumnLayout {
                     panel.refreshPlaylists()
                     panel.notifyDeckLibraryChanged()
                 } else {
-                    panel.pickerMessage = "Erreur configuration bibliothèque : " + (data.error || "erreur")
+                    panel.pickerMessage = panel.tr("studio.music.libConfigError", { error: data.error || panel.tr("studio.music.genericError", null, "erreur") }, "Erreur configuration bibliothèque : " + (data.error || "erreur"))
                 }
             } else if (actionProc.mode === "pick-folder") {
                 if (data.ok && data.path && panel.editable) {
                     actionProc.queuedAction = {
                         mode: "lib-config",
                         args: ["add-folder", data.path, panel.primaryPath],
-                        msg: "Dossier ajouté au profil : " + data.path
+                        msg: panel.tr("studio.music.folderAdded", { path: data.path }, "Dossier ajouté au profil : " + data.path)
                     }
                 } else if (data.message) {
                     panel.pickerMessage = data.message
@@ -360,7 +362,7 @@ ColumnLayout {
                     actionProc.queuedAction = {
                         mode: "lib-config",
                         args: ["exclude-folder", data.path, panel.primaryPath],
-                        msg: "Sous-dossier masqué pour ce profil (fichiers locaux conservés)."
+                        msg: panel.tr("studio.music.subfolderHidden", null, "Sous-dossier masqué pour ce profil (fichiers locaux conservés).")
                     }
                 } else if (data.message) {
                     panel.pickerMessage = data.message
@@ -376,21 +378,21 @@ ColumnLayout {
                 }
             } else if (actionProc.mode === "import") {
                 if (data.ok) {
-                    panel.pickerMessage = "Playlist importée : " + data.name + " (" + data.count + " pistes)"
+                    panel.pickerMessage = panel.tr("studio.music.playlistImported", { name: data.name, count: data.count }, "Playlist importée : " + data.name + " (" + data.count + " pistes)")
                     if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
                     panel.refreshPlaylists()
                     panel.notifyDeckLibraryChanged()
                 } else {
-                    panel.pickerMessage = "Import impossible : " + (data.error || "erreur")
+                    panel.pickerMessage = panel.tr("studio.music.importFailed", { error: data.error || panel.tr("studio.music.genericError", null, "erreur") }, "Import impossible : " + (data.error || "erreur"))
                 }
             } else if (actionProc.mode === "create") {
                 if (data.ok) {
-                    panel.pickerMessage = "Playlist créée : " + data.name + " (.m3u8)"
+                    panel.pickerMessage = panel.tr("studio.music.playlistCreated", { name: data.name }, "Playlist créée : " + data.name + " (.m3u8)")
                     if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
                     panel.refreshPlaylists()
                     panel.notifyDeckLibraryChanged()
                 } else {
-                    panel.pickerMessage = "Création impossible : " + (data.error || "nom invalide")
+                    panel.pickerMessage = panel.tr("studio.music.createFailed", { error: data.error || panel.tr("studio.music.invalidName", null, "nom invalide") }, "Création impossible : " + (data.error || "nom invalide"))
                 }
             } else if (actionProc.mode === "pick-files") {
                 if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && actionProc.targetPlaylistId) {
@@ -403,23 +405,23 @@ ColumnLayout {
                 }
             } else if (actionProc.mode === "add-tracks") {
                 if (data.ok) {
-                    const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates)
-                    panel.pickerMessage = msg || (data.added + " piste(s) ajoutée(s) (" + data.count + " au total).")
+                    const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates, panel.i18n)
+                    panel.pickerMessage = msg || panel.tr("studio.music.tracksAddedSummary", { added: data.added, total: data.count }, data.added + " piste(s) ajoutée(s) (" + data.count + " au total).")
                     panel.refreshPlaylists()
                     panel.notifyDeckLibraryChanged()
                 } else {
-                    panel.pickerMessage = "Ajout impossible : " + (data.error || "erreur")
+                    panel.pickerMessage = panel.tr("studio.music.addFailed", { error: data.error || panel.tr("studio.music.genericError", null, "erreur") }, "Ajout impossible : " + (data.error || "erreur"))
                 }
             } else if (actionProc.mode === "delete") {
                 if (data.ok) {
-                    panel.pickerMessage = "Playlist supprimée."
+                    panel.pickerMessage = panel.tr("studio.music.playlistDeleted", null, "Playlist supprimée.")
                     panel.managedPlaylists = panel.managedPlaylists.filter(p => p.id !== data.playlistId)
                     if (panel.prefs.activePlaylist === data.playlistId)
                         panel.setSetting("activePlaylist", "__folder__")
                     panel.refreshPlaylists()
                     panel.notifyDeckLibraryChanged()
                 } else if (data.error) {
-                    panel.pickerMessage = "Suppression impossible : " + data.error
+                    panel.pickerMessage = panel.tr("studio.music.deleteFailed", { error: data.error }, "Suppression impossible : " + data.error)
                 }
             }
         }
@@ -430,7 +432,7 @@ ColumnLayout {
                     actionProc.handled = true
                     actionProc.applyResult(data)
                 } catch (e) {
-                    panel.pickerMessage = "Erreur opération bibliothèque."
+                    panel.pickerMessage = panel.tr("studio.music.libraryOpError", null, "Erreur opération bibliothèque.")
                 }
             }
             if (actionProc.queuedAction) {
@@ -1131,7 +1133,7 @@ ColumnLayout {
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             enabled: panel.editable
-            model: MusicLogic.WAVEFORM_MODES.map(m => m.label)
+            model: { void panel.activeLocale; return MusicLogic.WAVEFORM_MODES.map(m => MusicLogic.waveformModeLabel(m.id, panel.i18n)) }
             readonly property var ids: MusicLogic.WAVEFORM_MODES.map(m => m.id)
             Binding {
                 target: waveModeCombo
@@ -1147,7 +1149,7 @@ ColumnLayout {
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             enabled: panel.editable
-            model: MusicLogic.WAVEFORM_STYLES.map(s => s.label)
+            model: { void panel.activeLocale; return MusicLogic.WAVEFORM_STYLES.map(s => MusicLogic.waveformStyleLabel(s.id, panel.i18n)) }
             readonly property var ids: MusicLogic.WAVEFORM_STYLES.map(s => s.id)
             Binding {
                 target: waveStyleCombo
@@ -1163,7 +1165,7 @@ ColumnLayout {
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             enabled: panel.editable
-            model: MusicLogic.VIEW_MODES.map(m => m.label)
+            model: { void panel.activeLocale; return MusicLogic.VIEW_MODES.map(m => MusicLogic.viewModeLabel(m.id, panel.i18n)) }
             readonly property var ids: MusicLogic.VIEW_MODES.map(m => m.id)
             Binding {
                 target: viewModeCombo
@@ -1179,7 +1181,7 @@ ColumnLayout {
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             enabled: panel.editable
-            model: MusicLogic.GROUPS_LAYOUTS.map(m => m.label)
+            model: { void panel.activeLocale; return MusicLogic.GROUPS_LAYOUTS.map(m => MusicLogic.groupsLayoutLabel(m.id, panel.i18n)) }
             readonly property var ids: MusicLogic.GROUPS_LAYOUTS.map(m => m.id)
             Binding {
                 target: groupsLayoutCombo
@@ -1205,7 +1207,7 @@ ColumnLayout {
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             enabled: panel.editable
-            model: MusicLogic.SORT_MODES.map(s => s.label)
+            model: { void panel.activeLocale; return MusicLogic.SORT_MODES.map(s => MusicLogic.sortModeLabel(s.id, panel.i18n)) }
             readonly property var ids: MusicLogic.SORT_MODES.map(s => s.id)
             Binding {
                 target: sortModeCombo
@@ -1221,7 +1223,7 @@ ColumnLayout {
             Layout.fillWidth: true
             popupZoom: panel.win ? panel.win.uiScale : 1
             enabled: panel.editable
-            model: MusicLogic.REPEAT_MODES.map(r => r.label)
+            model: { void panel.activeLocale; return MusicLogic.REPEAT_MODES.map(r => MusicLogic.repeatModeLabel(r.id, panel.i18n)) }
             readonly property var ids: MusicLogic.REPEAT_MODES.map(r => r.id)
             Binding {
                 target: repeatCombo

@@ -8,6 +8,11 @@ from backend_protocol import emit
 from system_io import read_strict as read
 from twitch_transport import CONFIG, load_config as _load_config, load_account_logins, request
 
+try:
+    from i18n import tr
+except ImportError:
+    from backend.i18n import tr
+
 def cpu():
     vals = list(map(int, read('/proc/stat').splitlines()[0].split()[1:9]))
     return sum(vals), vals[3]+vals[4]
@@ -42,7 +47,7 @@ def gpu():
             n,u,m,t = [x.strip() for x in out.splitlines()[0].split(',')]
             return {'gpu':int(u),'gpu_name':n,'vram':round(float(m)/1024,1),'vram_total':round(float(t)/1024,1)}
         except (OSError,ValueError,IndexError,subprocess.SubprocessError): pass
-    return {'gpu':None,'gpu_name':'GPU non disponible','vram':None,'vram_total':None}
+    return {'gpu':None,'gpu_name':tr('backend.collector.gpuUnavailable', 'GPU non disponible'),'vram':None,'vram_total':None}
 
 def system_loop():
     old_cpu, old_net, old_t = cpu(), net(), time.monotonic()
@@ -56,7 +61,7 @@ def system_loop():
             mem={r.split(':')[0]:int(r.split()[1]) for r in read('/proc/meminfo').splitlines() if ':' in r}
             total=mem['MemTotal']; used=total-mem['MemAvailable']; disk=shutil.disk_usage('/')
             emit(dict(cpu=percent,ram=round(100*used/total,1),ram_used=round(used/2**20,1),ram_total=round(total/2**20,1),temp=temperature(),disk=round(100*disk.used/disk.total,1),disk_free=round(disk.free/2**30,1),rx=rx,tx=tx,uptime=int(float(read('/proc/uptime').split()[0])),**gpu()))
-        except (OSError,ValueError,KeyError,IndexError): emit({'error':'Collecte système indisponible'})
+        except (OSError,ValueError,KeyError,IndexError): emit({'error':tr('backend.collector.systemUnavailable', 'Collecte système indisponible')})
 
 class Samples:
     def __init__(self): self.reset(None)
@@ -80,7 +85,7 @@ def twitch_loop():
             if cfg!=previous:
                 token=None; stats_by_channel.clear(); previous=cfg
             if cfg is None:
-                emit({'status':'unconfigured','message':'Configure twitch.json pour connecter ta chaîne.'})
+                emit({'status':'unconfigured','message':tr('backend.collector.configureTwitch', 'Configure twitch.json pour connecter ta chaîne.')})
             else:
                 now=time.monotonic()
                 if token is None or now>=expiry:
@@ -112,7 +117,7 @@ def twitch_loop():
                     s = live_by_login.get(login)
                     if not s:
                         tracker.reset(None)
-                        by_channel[login] = {'status':'offline','channel':login,'message':'Aucun live en cours.'}
+                        by_channel[login] = {'status':'offline','channel':login,'message':tr('backend.collector.noLiveStream', 'Aucun live en cours.')}
                     else:
                         viewers = int(s['viewer_count'])
                         by_channel[login] = dict(status='live',channel=s['user_name'],title=s['title'],category=s['game_name'],started=s['started_at'],viewers=viewers,updated=now_iso,**tracker.add(s['id'],viewers))
@@ -127,10 +132,10 @@ def twitch_loop():
                 try: wait=max(30,int(e.headers.get('Ratelimit-Reset','0'))-int(time.time()),int(e.headers.get('Retry-After','0')))
                 except ValueError: wait=60
             else: wait=delay; delay=min(delay*2,300)
-            emit({'status':'error','message':f'Twitch HTTP {e.code} — nouvelle tentative automatique.'})
-        except PermissionError: emit({'status':'error','message':'twitch.json doit être privé (chmod 600).'})
+            emit({'status':'error','message':tr('backend.collector.twitchHttpRetry', f'Twitch HTTP {e.code} — nouvelle tentative automatique.', code=e.code)})
+        except PermissionError: emit({'status':'error','message':tr('backend.collector.twitchJsonPerms', 'twitch.json doit être privé (chmod 600).')})
         except (OSError,ValueError,KeyError,TypeError,AttributeError):
-            emit({'status':'error','message':'Configuration ou connexion Twitch indisponible.'}); wait=delay; delay=min(delay*2,300)
+            emit({'status':'error','message':tr('backend.collector.twitchUnavailable', 'Configuration ou connexion Twitch indisponible.')}); wait=delay; delay=min(delay*2,300)
         time.sleep(wait)
 
 if __name__=='__main__':

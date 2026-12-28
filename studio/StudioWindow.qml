@@ -22,7 +22,7 @@ FloatingWindow {
     title: "EdgeDeck Studio"
     color: editorTheme.colors.bg
     StudioTheme { id: editorTheme; store: win.globalStore; preferences: studioPrefs; zoom: win.uiScale }
-    StudioIconThemes { id: pageIconThemes; store: win.globalStore }
+    StudioIconThemes { id: pageIconThemes; store: win.globalStore; i18n: win.i18n }
     readonly property alias iconThemes: pageIconThemes
     function openPageIconPicker(pid) {
         if (pageIconDialog && pid) pageIconDialog.openForPage(pid)
@@ -496,14 +496,14 @@ FloatingWindow {
                 try {
                     const res = JSON.parse(text)
                     if (res && res.ok && typeof res.path === "string") {
-                        win.store.status = "Configuration exportée : " + res.path
+                        win.store.status = win.tr("studio.export.done", { path: res.path }, "Configuration exportée : " + res.path)
                     } else if (res && res.cancelled) {
-                        win.store.status = "Export annulé"
+                        win.store.status = win.tr("studio.export.cancelled", null, "Export annulé")
                     } else if (res && typeof res.message === "string" && res.message) {
                         win.store.status = res.message
                     }
                 } catch (e) {
-                    win.store.status = "Échec de l’export de la configuration."
+                    win.store.status = win.tr("studio.export.failed", null, "Échec de l’export de la configuration.")
                 }
             }
         }

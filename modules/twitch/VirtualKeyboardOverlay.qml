@@ -7,6 +7,10 @@ Item {
     id: keyboardPanel
     required property var page
     required property var controller
+    function tr(key, fallbackText) {
+        if (page && typeof page.tr === "function") return page.tr(key, null, fallbackText)
+        return fallbackText
+    }
     height: Math.max(0, Math.min(Tokens.chatKeyboardHeight, parent ? parent.height * .64 : 0))
     readonly property real keyHeight: Math.max(0, (height - 2 * Tokens.chatKeyboardPadding - 4 * Tokens.chatKeyboardGap) / 5)
     readonly property color panelTone: page.shade("#121c2c","panel")
@@ -47,7 +51,7 @@ Item {
                 }
             }
             DeckIconButton {
-                page: keyboardPanel.page; objectName: "keyboardHide"; glyph: "chevron-down"; text: "Masquer le clavier"
+                page: keyboardPanel.page; objectName: "keyboardHide"; glyph: "chevron-down"; text: keyboardPanel.tr("twitch.keyboard.hide", "Masquer le clavier")
                 focusPolicy: Qt.NoFocus; x: reactionRow.width - width; width: reactionRow.hideWidth; height: keyboardPanel.keyHeight
                 onClicked: keyboardPanel.controller.hideKeyboard()
             }
@@ -90,7 +94,7 @@ Item {
             readonly property real sideWidth: Math.min(50, Math.max(0, (width - 3 * keyArea.gap) / 5))
             readonly property real spaceWidth: Math.max(0, width - 3 * sideWidth - 3 * keyArea.gap)
             DeckButton {
-                page: keyboardPanel.page; faceOpacity: Tokens.chatKeyboardKeyOpacity; objectName: "keyboardShift"; text: "⇧"; Accessible.name: "Majuscules"
+                page: keyboardPanel.page; faceOpacity: Tokens.chatKeyboardKeyOpacity; objectName: "keyboardShift"; text: "⇧"; Accessible.name: keyboardPanel.tr("twitch.keyboard.shift", "Majuscules")
                 selectedMode: keyboardPanel.controller.capitals; focusPolicy: Qt.NoFocus
                 x: 0; width: actionRow.sideWidth; height: keyboardPanel.keyHeight
                 enabled: !keyboardPanel.controller.sending; onClicked: keyboardPanel.controller.capitals = !keyboardPanel.controller.capitals
@@ -102,12 +106,12 @@ Item {
                 enabled: !keyboardPanel.controller.sending; onClicked: keyboardPanel.controller.symbols = !keyboardPanel.controller.symbols
             }
             DeckButton {
-                page: keyboardPanel.page; faceOpacity: Tokens.chatKeyboardKeyOpacity; objectName: "keyboardSpace"; text: "Espace"; focusPolicy: Qt.NoFocus
+                page: keyboardPanel.page; faceOpacity: Tokens.chatKeyboardKeyOpacity; objectName: "keyboardSpace"; text: keyboardPanel.tr("twitch.keyboard.space", "Espace"); focusPolicy: Qt.NoFocus
                 x: 2 * (actionRow.sideWidth + keyArea.gap); width: actionRow.spaceWidth; height: keyboardPanel.keyHeight
                 enabled: !keyboardPanel.controller.sending; onClicked: keyboardPanel.controller.insertText(" ")
             }
             DeckButton {
-                page: keyboardPanel.page; faceOpacity: Tokens.chatKeyboardKeyOpacity; objectName: "keyboardErase"; text: "⌫"; Accessible.name: "Effacer"
+                page: keyboardPanel.page; faceOpacity: Tokens.chatKeyboardKeyOpacity; objectName: "keyboardErase"; text: "⌫"; Accessible.name: keyboardPanel.tr("twitch.keyboard.erase", "Effacer")
                 focusPolicy: Qt.NoFocus; x: actionRow.width - width; width: actionRow.sideWidth; height: keyboardPanel.keyHeight
                 enabled: !keyboardPanel.controller.sending; onClicked: keyboardPanel.controller.erase()
             }

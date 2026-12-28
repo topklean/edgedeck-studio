@@ -11,7 +11,9 @@ StudioFold {
     property var selected: null
     property var audioNodes: []
     property var i18n: null
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
+        void activeLocale
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
         if (params && typeof params === "object") {
@@ -25,7 +27,10 @@ StudioFold {
         store.revision
         return JSON.parse(editable ? Waveform.effective(store,selected.wid,selected.waveformPrefs) : Waveform.preferences("{}"))
     }
-    readonly property var sources: editable ? Waveform.sourceRows(audioNodes || [],AudioLogic.key,prefs.source) : []
+    readonly property var sources: {
+        void panel.activeLocale
+        return editable ? Waveform.sourceRows(audioNodes || [],AudioLogic.key,prefs.source,panel.i18n) : []
+    }
     enabled: editable
     function setPreference(key,value) {
         if (!editable || prefs[key]===value) return

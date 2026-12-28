@@ -5,7 +5,12 @@ import QtQuick
 Item {
     id: obsAccount
     visible: false
-    property var info: ({configured:false, host:"127.0.0.1", port:4455, has_password:false, auto_reconnect:true, reconnect_attempts:5, message:"Vérification OBS WebSocket…"})
+    property var i18n: null
+    function tr(key, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, null, fallbackText)
+        return fallbackText
+    }
+    property var info: ({configured:false, host:"127.0.0.1", port:4455, has_password:false, auto_reconnect:true, reconnect_attempts:5, message:tr("obsAccount.checking", "Vérification OBS WebSocket…")})
     property string operation: ""
     property bool gotResult: false
     property string feedback: ""
@@ -21,7 +26,7 @@ Item {
         gotResult = false
         pendingPayload = mode === "save" ? (payload || {}) : null
         if (mode !== "status") feedback = ""
-        if (mode === "test") { testOk = false; testMessage = "Test de connexion OBS WebSocket…" }
+        if (mode === "test") { testOk = false; testMessage = tr("obsAccount.testing", "Test de connexion OBS WebSocket…") }
         worker.stdinEnabled = (mode === "save")
         worker.command = ["python3", "-u", Quickshell.shellDir + "/backend/obs_config.py", mode]
         worker.running = true
@@ -48,8 +53,8 @@ Item {
         if (data.type === "obs_config" && typeof data.configured === "boolean") {
             info = data
             gotResult = true
-            if (operation === "save") feedback = "Configuration OBS enregistrée (chmod 600)."
-            else if (operation === "clear") feedback = data.message || "Configuration OBS effacée."
+            if (operation === "save") feedback = tr("obsAccount.saved", "Configuration OBS enregistrée (chmod 600).")
+            else if (operation === "clear") feedback = data.message || tr("obsAccount.cleared", "Configuration OBS effacée.")
         } else if (data.type === "obs_test" && typeof data.ok === "boolean" && typeof data.message === "string") {
             testOk = data.ok
             testMessage = data.message
@@ -65,8 +70,8 @@ Item {
         operation = ""
         pendingPayload = null
         if (!gotResult) {
-            if (was === "test") { testOk = false; testMessage = "Test OBS non confirmé." }
-            else if (was !== "status") feedback = "Opération OBS non confirmée."
+            if (was === "test") { testOk = false; testMessage = tr("obsAccount.testUnconfirmed", "Test OBS non confirmé.") }
+            else if (was !== "status") feedback = tr("obsAccount.opUnconfirmed", "Opération OBS non confirmée.")
         }
     }
 

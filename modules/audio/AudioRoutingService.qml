@@ -9,6 +9,7 @@ QtObject {
     property int widgetRevision: 0
     property var extraStores: []
     property int extraRevision: 0
+    property var i18n: null
     required property var routeStore
     readonly property string _requestsJson: {
         routing.widgetRevision
@@ -80,8 +81,8 @@ QtObject {
             return JSON.stringify({ok: false, error: "store-unavailable"})
         return JSON.stringify({ok: true, wid: match.wid, role: match.role, requestedId: id})
     }
-    function outputChoices(wid) {
-        return Routing.outputChoices(mediaDevices.audioOutputs, Routing.requestFor(routing.requests, wid))
+    function outputChoices(wid, t) {
+        return Routing.outputChoices(mediaDevices.audioOutputs, Routing.requestFor(routing.requests, wid), t || routing.i18n)
     }
     function snapshot() {
         const players = instances.map(p => Object.assign({}, p, Routing.describe(routeFor(p.wid))))
