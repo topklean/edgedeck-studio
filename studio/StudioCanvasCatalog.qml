@@ -1361,6 +1361,24 @@ ColumnLayout {
             }
             property string hoveredHandleId: ""
             property string activeHandleId: ""
+            function cursorForHandle(hid) {
+                switch (hid) {
+                case "nw":
+                case "se":
+                    return Qt.SizeFDiagCursor
+                case "ne":
+                case "sw":
+                    return Qt.SizeBDiagCursor
+                case "n":
+                case "s":
+                    return Qt.SizeVerCursor
+                case "w":
+                case "e":
+                    return Qt.SizeHorCursor
+                default:
+                    return Qt.ArrowCursor
+                }
+            }
             readonly property var resizeHandlesSpec: [
                 { id: "nw", fx: 0, fy: 0, dx: -1, dy: -1, cursor: Qt.SizeFDiagCursor },
                 { id: "ne", fx: 1, fy: 0, dx: 1, dy: -1, cursor: Qt.SizeBDiagCursor },
@@ -1778,12 +1796,13 @@ ColumnLayout {
                 }
             }
         }
-            // Border-centered interactive resize handles rendered outside `preview`'s clip so
-            // handles on canvas edges are never clipped, and hidden cleanly while dragging.
+            // Border-centered interactive resize handles rendered above `canvasMouse` (passive
+            // HoverHandler sets Wayland/Qt directional cursor directly without stealing clicks),
+            // outside `preview`'s clip so edge handles are never clipped, and hidden while dragging.
             Item {
                 id: selectionHandlesLayer
                 objectName: "studioSelectionHandlesLayer"
-                z: 35
+                z: 45
                 readonly property var selectedItem: {
                     win.store.revision
                     if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
@@ -1803,40 +1822,61 @@ ColumnLayout {
                         required property var modelData
                         readonly property bool isCorner: modelData.dx !== 0 && modelData.dy !== 0
                         readonly property bool isHorizEdge: modelData.dx === 0 && modelData.dy !== 0
-                        readonly property bool isHovered: preview.hoveredHandleId === modelData.id
+                        readonly property bool isHovered: handleHover.hovered || preview.hoveredHandleId === modelData.id
                         readonly property bool isActive: preview.activeHandleId === modelData.id
                         readonly property bool highlighted: isHovered || isActive
-                        readonly property real baseW: isCorner ? 9 : (isHorizEdge ? Math.min(16, Math.max(9, selectionHandlesLayer.width * 0.28)) : 7)
-                        readonly property real baseH: isCorner ? 9 : (isHorizEdge ? 7 : Math.min(16, Math.max(9, selectionHandlesLayer.height * 0.28)))
+                        readonly property int visualW: Math.round(isCorner ? 9 : (isHorizEdge ? Math.min(16, Math.max(9, selectionHandlesLayer.width * 0.28)) : 7))
+                        readonly property int visualH: Math.round(isCorner ? 9 : (isHorizEdge ? 7 : Math.min(16, Math.max(9, selectionHandlesLayer.height * 0.28))))
+                        readonly property int hitW: Math.max(18, visualW + 8)
+                        readonly property int hitH: Math.max(18, visualH + 8)
                         objectName: "canvasResizeHandle_" + modelData.id
-                        width: Math.round(baseW)
-                        height: Math.round(baseH)
+                        width: hitW
+                        height: hitH
                         x: Math.round(modelData.fx * selectionHandlesLayer.width - width / 2)
                         y: Math.round(modelData.fy * selectionHandlesLayer.height - height / 2)
-                        z: highlighted ? 5 : 1
-                        scale: isActive ? 1.32 : isHovered ? 1.24 : 1.0
-                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        z: highlighted ? 10 : (isCorner ? 4 : 2)
 
-                        // Soft accent glow halo on hover/active
-                        Rectangle {
-                            anchors.centerIn: parent
-                            width: parent.width + 8
-                            height: parent.height + 8
-                            radius: Math.round(Math.min(width, height) / 2)
-                            color: canvasPanel.editorColors.accent
-                            opacity: handleItem.isActive ? 0.36 : handleItem.isHovered ? 0.28 : 0.0
-                            Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        // Native per-handle HoverHandler updates the Wayland cursor reliably on hover.
+                        HoverHandler {
+                            id: handleHover
+                            cursorShape: preview.cursorForHandle(handleItem.modelData.id)
+                            onHoveredChanged: {
+                                if (hovered) {
+                                    preview.hoveredHandleId = handleItem.modelData.id
+                                } else if (preview.hoveredHandleId === handleItem.modelData.id && preview.activeHandleId !== handleItem.modelData.id) {
+                                    preview.hoveredHandleId = ""
+                                }
+                            }
                         }
 
-                        // Crisp border-centered handle body
-                        Rectangle {
-                            anchors.fill: parent
-                            radius: handleItem.isCorner ? 3 : Math.round(Math.min(width, height) / 2)
-                            color: handleItem.highlighted ? canvasPanel.editorColors.accent : "#ffffff"
-                            border.width: 2
-                            border.color: handleItem.highlighted ? "#ffffff" : canvasPanel.editorColors.accent
-                            Behavior on color { ColorAnimation { duration: 110 } }
-                            Behavior on border.color { ColorAnimation { duration: 110 } }
+                        Item {
+                            anchors.centerIn: parent
+                            width: handleItem.visualW
+                            height: handleItem.visualH
+                            scale: handleItem.isActive ? 1.32 : handleItem.isHovered ? 1.24 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+
+                            // Soft accent glow halo on hover/active
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width + 8
+                                height: parent.height + 8
+                                radius: Math.round(Math.min(width, height) / 2)
+                                color: canvasPanel.editorColors.accent
+                                opacity: handleItem.isActive ? 0.36 : handleItem.isHovered ? 0.28 : 0.0
+                                Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            }
+
+                            // Crisp border-centered handle body
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: handleItem.isCorner ? 3 : Math.round(Math.min(width, height) / 2)
+                                color: handleItem.highlighted ? canvasPanel.editorColors.accent : "#ffffff"
+                                border.width: 2
+                                border.color: handleItem.highlighted ? "#ffffff" : canvasPanel.editorColors.accent
+                                Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on border.color { ColorAnimation { duration: 110 } }
+                            }
                         }
                     }
                 }
@@ -1869,9 +1909,10 @@ ColumnLayout {
                 property var baseSelection: []
                 property int hoverCursor: Qt.ArrowCursor
 
-                cursorShape: mode === "resize" ? activeResizeCursor
+                cursorShape: mode === "resize" ? preview.cursorForHandle(preview.activeHandleId)
                     : mode === "drag" ? Qt.SizeAllCursor
                     : mode === "marquee" ? Qt.CrossCursor
+                    : preview.hoveredHandleId.length > 0 ? preview.cursorForHandle(preview.hoveredHandleId)
                     : hoverCursor
 
                 Keys.onPressed: event => {

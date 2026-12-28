@@ -27,9 +27,10 @@ for (const token of [
     'visible: !!selectedItem && !preview.dragVisualActive && !preview.dragSettling',
     'x: Math.round(modelData.fx * selectionHandlesLayer.width - width / 2)',
     'y: Math.round(modelData.fy * selectionHandlesLayer.height - height / 2)',
-    'scale: isActive ? 1.32 : isHovered ? 1.24 : 1.0',
+    'scale: handleItem.isActive ? 1.32 : handleItem.isHovered ? 1.24 : 1.0',
     'objectName: "canvasResizeHandle_" + modelData.id',
-    'cursorShape: mode === "resize" ? activeResizeCursor',
+    'cursorShape: preview.cursorForHandle(handleItem.modelData.id)',
+    'cursorShape: mode === "resize" ? preview.cursorForHandle(preview.activeHandleId)',
     'const rightEdge = ox + ow',
     'const bottomEdge = oy + oh'
 ]) ok(catalog.includes(token), 'Selection handles layer & resize behavior: ' + token);
