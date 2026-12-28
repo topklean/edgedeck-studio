@@ -43,6 +43,7 @@ SplitView {
     property var obsMacrosList: []
     property var audioNodesList: []
     property var deckPagesList: []
+    property var profilesList: []
 
     property var setDevicePageReal: null
     property var addPageReal: null
@@ -2082,7 +2083,7 @@ SplitView {
                                                     ? SD.getKeyConfig(editor.deviceCfg, editor.activePageObj.id, index)
                                                     : SD.defaultKey()
                                             }
-                                            readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions)
+                                            readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions, editor.serial + ":" + (editor.activePageObj ? editor.activePageObj.id : "") + ":" + index)
                                             readonly property bool isSelected: editor.isKeySelected(index)
                                             readonly property bool isDragOrigin: editor.dragActive && editor.dragSourceIndex === index
                                             readonly property bool isDragTarget: editor.dragActive && editor.dragTargetIndex === index && editor.dragSourceIndex !== index
@@ -3155,15 +3156,343 @@ SplitView {
                                 }
                             }
 
-                            // SD internal page
+                            // SD internal page / folder
                             ColumnLayout {
-                                visible: editor.activeKeyCfg.actionType === "sd_page"
-                                Layout.fillWidth: true; spacing: 4
+                                visible: editor.activeKeyCfg.actionType === "sd_page" || editor.activeKeyCfg.actionType === "sd_folder"
+                                Layout.fillWidth: true; spacing: 6
                                 Text { text: editor.tr("streamdeck.param.sdPage", null, "Page interne Stream Deck"); font.pixelSize: 12; color: editor.colors.muted }
                                 Studio.StudioComboBox {
                                     visible: editor.pagesList.length > 0; Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.pagesList.map(p => p.name)
                                     currentIndex: Math.max(0, editor.pagesList.findIndex(p => p.id === String(editor.activeKeyCfg.params.targetPageId || "")))
                                     onActivated: idx => { if (idx >= 0 && idx < editor.pagesList.length) editor.updateSelectedKey({ params: { targetPageId: editor.pagesList[idx].id, targetPageName: editor.pagesList[idx].name } }) }
+                                }
+                                Studio.StudioSwitch {
+                                    visible: editor.activeKeyCfg.actionType === "sd_folder"
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.autoBack", null, "Bouton Retour auto en case 1")
+                                    checked: editor.activeKeyCfg.params.autoBack !== false
+                                    onToggled: editor.updateSelectedKey({ params: { autoBack: checked } })
+                                }
+                            }
+
+                            // SD Page indicator click behavior
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_page_indicator"
+                                Layout.fillWidth: true; spacing: 4
+                                readonly property var modes: [
+                                    { id: "next", label: editor.tr("streamdeck.param.indicatorNext", null, "Page suivante au clic") },
+                                    { id: "home", label: editor.tr("streamdeck.param.indicatorHome", null, "Accueil au clic") },
+                                    { id: "none", label: editor.tr("streamdeck.param.indicatorNone", null, "Affichage seul") }
+                                ]
+                                Text { text: editor.tr("streamdeck.param.onPress", null, "Action au clic"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: parent.modes.map(m => m.label)
+                                    currentIndex: Math.max(0, parent.modes.findIndex(m => m.id === String(editor.activeKeyCfg.params.onPress || "next")))
+                                    onActivated: idx => { if (idx >= 0 && idx < parent.modes.length) editor.updateSelectedKey({ params: { onPress: parent.modes[idx].id } }) }
+                                }
+                            }
+
+                            // SD Profile switch
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_profile"
+                                Layout.fillWidth: true; spacing: 4
+                                readonly property var opts: [{ id: "", name: editor.tr("streamdeck.param.profileNext", null, "Profil suivant (cycle)") }].concat(Array.isArray(editor.profilesList) ? editor.profilesList : [])
+                                Text { text: editor.tr("streamdeck.param.profile", null, "Profil EdgeDeck cible"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: parent.opts.map(p => p.name)
+                                    currentIndex: Math.max(0, parent.opts.findIndex(p => p.id === String(editor.activeKeyCfg.params.profileId || "")))
+                                    onActivated: idx => {
+                                        if (idx >= 0 && idx < parent.opts.length)
+                                            editor.updateSelectedKey({ params: { profileId: parent.opts[idx].id, profileName: parent.opts[idx].id ? parent.opts[idx].name : "" } })
+                                    }
+                                }
+                            }
+
+                            // SD Brightness step (+/-)
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_brightness_up" || editor.activeKeyCfg.actionType === "sd_brightness_down"
+                                Layout.fillWidth: true; spacing: 4
+                                Text {
+                                    text: editor.tr("streamdeck.param.brightStep", null, "Pas de luminosité") + " (" + Math.round(Number(editor.activeKeyCfg.params.step) || 15) + "%)"
+                                    font.pixelSize: 12; color: editor.colors.muted
+                                }
+                                Studio.StudioSlider {
+                                    Layout.fillWidth: true; from: 5; to: 50; stepSize: 5
+                                    value: Math.max(5, Math.min(50, Math.round(Number(editor.activeKeyCfg.params.step) || 15)))
+                                    onMoved: editor.updateSelectedKey({ params: { step: Math.round(value) } })
+                                }
+                            }
+
+                            // SD Brightness set / cycle presets
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_brightness_set"
+                                Layout.fillWidth: true; spacing: 6
+                                Text {
+                                    text: editor.tr("streamdeck.param.brightLevel", null, "Niveau fixe") + " (" + SD.clampBrightness(editor.activeKeyCfg.params.level !== undefined ? editor.activeKeyCfg.params.level : 75) + "%)"
+                                    font.pixelSize: 12; color: editor.colors.muted
+                                }
+                                Studio.StudioSlider {
+                                    Layout.fillWidth: true; from: 0; to: 100; stepSize: 5
+                                    value: SD.clampBrightness(editor.activeKeyCfg.params.level !== undefined ? editor.activeKeyCfg.params.level : 75)
+                                    onMoved: editor.updateSelectedKey({ params: { level: Math.round(value) } })
+                                }
+                                Text { text: editor.tr("streamdeck.param.brightPresets", null, "Ou paliers cycliques (optionnel)"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "25,75,100"
+                                    text: String(editor.activeKeyCfg.params.presets || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { presets: text.trim() } })
+                                }
+                            }
+
+                            // SD Timer
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_timer"
+                                Layout.fillWidth: true; spacing: 6
+                                readonly property int curSec: Math.max(1, Math.round(Number(editor.activeKeyCfg.params.durationSec) || 60))
+                                Text {
+                                    text: editor.tr("streamdeck.param.timerDuration", null, "Durée") + " (" + SD.formatDuration(parent.curSec) + ")"
+                                    font.pixelSize: 12; color: editor.colors.muted
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 4
+                                    Repeater {
+                                        model: [30, 60, 300, 600]
+                                        delegate: Studio.StudioButton {
+                                            required property int modelData
+                                            Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 11
+                                            text: SD.formatDuration(modelData)
+                                            highlighted: Math.max(1, Math.round(Number(editor.activeKeyCfg.params.durationSec) || 60)) === modelData
+                                            onClicked: editor.updateSelectedKey({ params: { durationSec: modelData } })
+                                        }
+                                    }
+                                }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.param.timerSecondsPlaceholder", null, "Durée en secondes (ex. 90)…")
+                                    text: String(parent.curSec)
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: {
+                                        const v = Math.max(1, Math.min(86400, Math.round(Number(text) || 60)))
+                                        editor.updateSelectedKey({ params: { durationSec: v } })
+                                    }
+                                }
+                            }
+
+                            // SD Clock
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_clock"
+                                Layout.fillWidth: true; spacing: 4
+                                Studio.StudioSwitch {
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.showSeconds", null, "Afficher les secondes")
+                                    checked: !!editor.activeKeyCfg.params.showSeconds
+                                    onToggled: editor.updateSelectedKey({ params: { showSeconds: checked } })
+                                }
+                                Studio.StudioSwitch {
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.showDate", null, "Afficher la date")
+                                    checked: !!editor.activeKeyCfg.params.showDate
+                                    onToggled: editor.updateSelectedKey({ params: { showDate: checked } })
+                                }
+                            }
+
+                            // SD Multi-action & Multi-switch steps
+                            ColumnLayout {
+                                id: multiActionEditor
+                                visible: editor.activeKeyCfg.actionType === "sd_multi_action" || editor.activeKeyCfg.actionType === "sd_multi_switch"
+                                Layout.fillWidth: true; spacing: 6
+                                readonly property bool isSwitch: editor.activeKeyCfg.actionType === "sd_multi_switch"
+                                property bool editingStateB: false
+                                readonly property string activeParamKey: isSwitch ? (editingStateB ? "stepsBJson" : "stepsAJson") : "stepsJson"
+                                readonly property var stepCandidates: editor.unifiedActions.filter(a => a && a.id !== "none" && a.id !== "sd_multi_action" && a.id !== "sd_multi_switch")
+                                readonly property var currentSteps: SD.parseMultiSteps(editor.activeKeyCfg.params[activeParamKey])
+
+                                function saveSteps(nextArr) {
+                                    const patch = {}
+                                    patch[activeParamKey] = JSON.stringify(nextArr)
+                                    editor.updateSelectedKey({ params: patch })
+                                }
+
+                                RowLayout {
+                                    visible: multiActionEditor.isSwitch
+                                    Layout.fillWidth: true; spacing: 4
+                                    Studio.StudioButton {
+                                        Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                                        text: editor.tr("streamdeck.param.stateA", null, "État A (OFF)")
+                                        highlighted: !multiActionEditor.editingStateB
+                                        onClicked: multiActionEditor.editingStateB = false
+                                    }
+                                    Studio.StudioButton {
+                                        Layout.fillWidth: true; implicitHeight: 28; font.pixelSize: 12
+                                        text: editor.tr("streamdeck.param.stateB", null, "État B (ON)")
+                                        highlighted: multiActionEditor.editingStateB
+                                        onClicked: multiActionEditor.editingStateB = true
+                                    }
+                                }
+
+                                TextField {
+                                    visible: multiActionEditor.isSwitch
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: multiActionEditor.editingStateB
+                                        ? editor.tr("streamdeck.param.labelB", null, "Libellé État B…")
+                                        : editor.tr("streamdeck.param.labelA", null, "Libellé État A…")
+                                    text: String(editor.activeKeyCfg.params[multiActionEditor.editingStateB ? "labelB" : "labelA"] || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: {
+                                        const patch = {}
+                                        patch[multiActionEditor.editingStateB ? "labelB" : "labelA"] = text.trim()
+                                        editor.updateSelectedKey({ params: patch })
+                                    }
+                                }
+
+                                Repeater {
+                                    model: multiActionEditor.currentSteps
+                                    delegate: RowLayout {
+                                        required property var modelData
+                                        required property int index
+                                        Layout.fillWidth: true; spacing: 4
+                                        Studio.StudioComboBox {
+                                            Layout.fillWidth: true; popupZoom: editor.zoom
+                                            model: multiActionEditor.stepCandidates.map(a => a.labelKey ? editor.tr(a.labelKey, null, a.fallback) : a.fallback)
+                                            currentIndex: Math.max(0, multiActionEditor.stepCandidates.findIndex(a => a.id === modelData.actionType))
+                                            onActivated: idx => {
+                                                if (idx < 0 || idx >= multiActionEditor.stepCandidates.length) return
+                                                const next = multiActionEditor.currentSteps.slice()
+                                                next[index] = Object.assign({}, next[index], { actionType: multiActionEditor.stepCandidates[idx].id })
+                                                multiActionEditor.saveSteps(next)
+                                            }
+                                        }
+                                        TextField {
+                                            Layout.preferredWidth: 56; implicitHeight: 32; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                            placeholderText: "ms"
+                                            text: String(modelData.delayMs || 0)
+                                            background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 6 }
+                                            onEditingFinished: {
+                                                const next = multiActionEditor.currentSteps.slice()
+                                                next[index] = Object.assign({}, next[index], { delayMs: Math.max(0, Math.min(30000, Math.round(Number(text) || 0))) })
+                                                multiActionEditor.saveSteps(next)
+                                            }
+                                        }
+                                        Studio.StudioButton {
+                                            implicitWidth: 28; implicitHeight: 32; text: "×"; font.pixelSize: 13
+                                            onClicked: {
+                                                const next = multiActionEditor.currentSteps.slice()
+                                                next.splice(index, 1)
+                                                multiActionEditor.saveSteps(next)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                Studio.StudioButton {
+                                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12
+                                    text: "+ " + editor.tr("streamdeck.param.addStep", null, "Ajouter une étape")
+                                    enabled: multiActionEditor.currentSteps.length < 16
+                                    onClicked: {
+                                        const next = multiActionEditor.currentSteps.slice()
+                                        next.push({ actionType: "music_play_pause", params: {}, delayMs: 0 })
+                                        multiActionEditor.saveSteps(next)
+                                    }
+                                }
+                            }
+
+                            // System: Hotkey
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sys_hotkey"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.hotkey", null, "Raccourci clavier"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "ctrl+shift+m"
+                                    text: String(editor.activeKeyCfg.params.keys || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { keys: text.trim() } })
+                                }
+                            }
+
+                            // System: Hotkey Switch (A / B)
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sys_hotkey_switch"
+                                Layout.fillWidth: true; spacing: 6
+                                Text { text: editor.tr("streamdeck.param.hotkeyA", null, "Raccourci A"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "ctrl+shift+1"
+                                    text: String(editor.activeKeyCfg.params.keysA || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { keysA: text.trim() } })
+                                }
+                                Text { text: editor.tr("streamdeck.param.hotkeyB", null, "Raccourci B"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "ctrl+shift+2"
+                                    text: String(editor.activeKeyCfg.params.keysB || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { keysB: text.trim() } })
+                                }
+                            }
+
+                            // System: Text
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sys_text"
+                                Layout.fillWidth: true; spacing: 6
+                                Text { text: editor.tr("streamdeck.param.text", null, "Texte à saisir"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.param.textPlaceholder", null, "Texte prédéfini…")
+                                    text: String(editor.activeKeyCfg.params.text || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { text: text } })
+                                }
+                                Studio.StudioSwitch {
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.pressEnter", null, "Appuyer sur Entrée après saisie")
+                                    checked: !!editor.activeKeyCfg.params.pressEnter
+                                    onToggled: editor.updateSelectedKey({ params: { pressEnter: checked } })
+                                }
+                            }
+
+                            // System: Open app / file
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sys_open"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.openTarget", null, "Application ou fichier"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "firefox / ~/Documents/notes.md"
+                                    text: String(editor.activeKeyCfg.params.target || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { target: text.trim() } })
+                                }
+                            }
+
+                            // System: Open URL
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sys_url"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.url", null, "Adresse web (URL)"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "https://..."
+                                    text: String(editor.activeKeyCfg.params.url || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { url: text.trim() } })
+                                }
+                            }
+
+                            // System: Command / script
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sys_command"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.command", null, "Commande / script"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "notify-send 'Hello'"
+                                    text: String(editor.activeKeyCfg.params.command || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { command: text.trim() } })
                                 }
                             }
 

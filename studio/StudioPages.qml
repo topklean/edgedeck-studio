@@ -211,6 +211,7 @@ ColumnLayout {
             obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsMacros()) : []
             audioNodesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.audioNodesList()) : []
             deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.deckPagesList()) : []
+            profilesList: editorPage.sdRuntime ? (editorPage.win && editorPage.win.service && editorPage.win.service.profiles ? editorPage.win.service.profiles.revision : 0, editorPage.sdRuntime.profilesList()) : []
             setDevicePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.setDevicePage(s, pid)) : null
             addPageReal: editorPage.sdRuntime ? ((s, n) => editorPage.sdRuntime.addPage(s, n)) : null
             duplicatePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.duplicatePage(s, pid)) : null

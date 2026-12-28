@@ -26,9 +26,29 @@ var ACTION_TYPES = [
     { id: "deck_next_page",    group: "deck",    labelKey: "streamdeck.action.deckNextPage",     fallback: "Deck · Page suivante",     descFallback: "Page suivante sur le Deck",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
     { id: "deck_overview",     group: "deck",    labelKey: "streamdeck.action.deckOverview",     fallback: "Deck · Vue d'ensemble",    descFallback: "Ouvrir/fermer la vue globale",         defaultIcon: "studio/icons/actions/grid.svg" },
     { id: "deck_studio",       group: "deck",    labelKey: "streamdeck.action.deckStudio",       fallback: "Deck · Ouvrir Studio",     descFallback: "Afficher/masquer EdgeDeck Studio",     defaultIcon: "studio/icons/pages/settings.svg" },
-    { id: "sd_page",           group: "sd",      labelKey: "streamdeck.action.sdPage",           fallback: "Stream Deck · Page",       descFallback: "Aller à un dossier Stream Deck",       defaultIcon: "studio/icons/pages/folder.svg" },
+    { id: "sd_page",           group: "sd",      labelKey: "streamdeck.action.sdPage",           fallback: "Stream Deck · Page",       descFallback: "Aller à une page Stream Deck",         defaultIcon: "studio/icons/actions/page.svg" },
     { id: "sd_prev_page",      group: "sd",      labelKey: "streamdeck.action.sdPrevPage",       fallback: "Stream Deck · Page préc.", descFallback: "Page Stream Deck précédente",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
-    { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Stream Deck · Page suiv.", descFallback: "Page Stream Deck suivante",            defaultIcon: "studio/icons/actions/arrow-down.svg" }
+    { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Stream Deck · Page suiv.", descFallback: "Page Stream Deck suivante",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
+    { id: "sd_home",           group: "sd",      labelKey: "streamdeck.action.sdHome",           fallback: "Stream Deck · Accueil",    descFallback: "Revenir à la première page",           defaultIcon: "studio/icons/pages/home.svg" },
+    { id: "sd_back",           group: "sd",      labelKey: "streamdeck.action.sdBack",           fallback: "Stream Deck · Retour",     descFallback: "Revenir à la page précédente",         defaultIcon: "studio/icons/actions/undo.svg" },
+    { id: "sd_folder",         group: "sd",      labelKey: "streamdeck.action.sdFolder",         fallback: "Stream Deck · Dossier",    descFallback: "Ouvrir une sous-page avec Retour",     defaultIcon: "studio/icons/pages/folder.svg" },
+    { id: "sd_page_indicator", group: "sd",      labelKey: "streamdeck.action.sdPageIndicator",  fallback: "Stream Deck · N° de page", descFallback: "Affiche la page courante (X / N)",     defaultIcon: "studio/icons/actions/grid.svg" },
+    { id: "sd_profile",        group: "sd",      labelKey: "streamdeck.action.sdProfile",        fallback: "Stream Deck · Profil",     descFallback: "Changer de profil EdgeDeck",           defaultIcon: "studio/icons/actions/profile.svg" },
+    { id: "sd_brightness_up",  group: "sd",      labelKey: "streamdeck.action.sdBrightnessUp",   fallback: "Luminosité +",             descFallback: "Augmenter la luminosité LCD",          defaultIcon: "studio/icons/pages/lights.svg" },
+    { id: "sd_brightness_down",group: "sd",      labelKey: "streamdeck.action.sdBrightnessDown", fallback: "Luminosité −",             descFallback: "Réduire la luminosité LCD",            defaultIcon: "studio/icons/pages/lights.svg" },
+    { id: "sd_brightness_set", group: "sd",      labelKey: "streamdeck.action.sdBrightnessSet",  fallback: "Luminosité (palier)",      descFallback: "Fixer ou cycler la luminosité LCD",    defaultIcon: "studio/icons/pages/lights.svg" },
+    { id: "sd_sleep",          group: "sd",      labelKey: "streamdeck.action.sdSleep",          fallback: "Veille écran",             descFallback: "Éteindre les LCD (appui = réveil)",    defaultIcon: "studio/icons/actions/eye.svg" },
+    { id: "sd_multi_action",   group: "sd",      labelKey: "streamdeck.action.sdMultiAction",    fallback: "Multi-action",             descFallback: "Exécuter une séquence d'actions",      defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "sd_multi_switch",   group: "sd",      labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
+    { id: "sd_timer",          group: "sd",      labelKey: "streamdeck.action.sdTimer",          fallback: "Minuterie",                descFallback: "Compte à rebours en direct",           defaultIcon: "studio/icons/pages/clock.svg" },
+    { id: "sd_clock",          group: "sd",      labelKey: "streamdeck.action.sdClock",          fallback: "Horloge / Date",           descFallback: "Heure et date en direct sur LCD",      defaultIcon: "studio/icons/pages/clock.svg" },
+    { id: "sd_separator",      group: "sd",      labelKey: "streamdeck.action.sdSeparator",      fallback: "Séparateur / Étiquette",   descFallback: "Touche visuelle passive",              defaultIcon: "studio/icons/pages/star.svg" },
+    { id: "sys_hotkey",        group: "system",  labelKey: "streamdeck.action.sysHotkey",        fallback: "Système · Raccourci",      descFallback: "Envoyer un raccourci clavier",         defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "sys_hotkey_switch", group: "system",  labelKey: "streamdeck.action.sysHotkeySwitch",  fallback: "Système · Bascule racc.",  descFallback: "Alterner entre deux raccourcis",       defaultIcon: "studio/icons/actions/transfer.svg" },
+    { id: "sys_text",          group: "system",  labelKey: "streamdeck.action.sysText",          fallback: "Système · Saisie texte",   descFallback: "Taper un texte prédéfini",             defaultIcon: "studio/icons/actions/edit.svg" },
+    { id: "sys_open",          group: "system",  labelKey: "streamdeck.action.sysOpen",          fallback: "Système · Ouvrir app",     descFallback: "Ouvrir une application ou fichier",    defaultIcon: "studio/icons/pages/apps.svg" },
+    { id: "sys_url",           group: "system",  labelKey: "streamdeck.action.sysUrl",           fallback: "Système · Site web",       descFallback: "Ouvrir une URL dans le navigateur",    defaultIcon: "studio/icons/pages/web.svg" },
+    { id: "sys_command",       group: "system",  labelKey: "streamdeck.action.sysCommand",       fallback: "Système · Commande",       descFallback: "Exécuter une commande ou script",      defaultIcon: "studio/icons/categories/system.svg" }
 ]
 
 var ACTION_CATEGORIES = [
@@ -38,6 +58,7 @@ var ACTION_CATEGORIES = [
     { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Musique",     icon: "studio/icons/pages/music.svg" },
     { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck",        icon: "studio/icons/pages/dashboard.svg" },
     { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck", icon: "studio/icons/pages/folder.svg" },
+    { id: "system",  labelKey: "streamdeck.cat.system",  fallback: "Système",     icon: "studio/icons/categories/system.svg" },
     { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins",     icon: "studio/icons/pages/shortcuts.svg" }
 ]
 
@@ -601,7 +622,69 @@ function configNeedsMusic(cfg) {
     return false
 }
 
-function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions) {
+function parseMultiSteps(rawJson) {
+    if (typeof rawJson !== "string" || !rawJson.trim()) return []
+    try {
+        const arr = JSON.parse(rawJson)
+        if (!Array.isArray(arr)) return []
+        const out = []
+        for (let i = 0; i < arr.length && out.length < 16; ++i) {
+            const s = arr[i]
+            if (!s || typeof s !== "object") continue
+            const act = typeof s.actionType === "string" ? s.actionType.trim() : ""
+            if (!act || act === "none" || act === "sd_multi_action" || act === "sd_multi_switch") continue
+            const delay = Number.isFinite(Number(s.delayMs)) ? Math.max(0, Math.min(30000, Math.round(Number(s.delayMs)))) : 0
+            out.push({
+                actionType: act,
+                params: (s.params && typeof s.params === "object") ? s.params : {},
+                delayMs: delay
+            })
+        }
+        return out
+    } catch (_) {
+        return []
+    }
+}
+
+function nextBrightnessLevel(current, params) {
+    const p = params && typeof params === "object" ? params : {}
+    const rawPresets = typeof p.presets === "string" ? p.presets.trim() : ""
+    if (rawPresets) {
+        const list = rawPresets.split(",").map(s => Number(s.trim())).filter(n => Number.isFinite(n)).map(clampBrightness)
+        if (list.length > 0) {
+            const cur = clampBrightness(current)
+            for (let i = 0; i < list.length; ++i) {
+                if (list[i] > cur) return list[i]
+            }
+            return list[0]
+        }
+    }
+    return clampBrightness(p.level !== undefined ? p.level : 75)
+}
+
+function formatDuration(sec) {
+    const s = Math.max(0, Math.round(Number(sec) || 0))
+    const h = Math.floor(s / 3600)
+    const m = Math.floor((s % 3600) / 60)
+    const r = s % 60
+    const pad = n => (n < 10 ? "0" + n : String(n))
+    return h > 0 ? (h + ":" + pad(m) + ":" + pad(r)) : (pad(m) + ":" + pad(r))
+}
+
+function formatClock(nowMs, showSeconds) {
+    const d = new Date(Number.isFinite(nowMs) && nowMs > 0 ? nowMs : Date.now())
+    const pad = n => (n < 10 ? "0" + n : String(n))
+    const hm = pad(d.getHours()) + ":" + pad(d.getMinutes())
+    return showSeconds ? (hm + ":" + pad(d.getSeconds())) : hm
+}
+
+function formatShortDate(nowMs) {
+    const d = new Date(Number.isFinite(nowMs) && nowMs > 0 ? nowMs : Date.now())
+    const pad = n => (n < 10 ? "0" + n : String(n))
+    return pad(d.getDate()) + "/" + pad(d.getMonth() + 1)
+}
+
+function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
     const k = normalizeKey(keyCfg)
     const pal = palette || {}
     const baseBg = k.bgColor || pal.surface || "#181b29"
@@ -763,6 +846,98 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions) {
         if (!label) label = _tr(i18n, "streamdeck.tile.sdPrev", null, "SD préc.")
     } else if (k.actionType === "sd_next_page") {
         if (!label) label = _tr(i18n, "streamdeck.tile.sdNext", null, "SD suiv.")
+    } else if (k.actionType === "sd_home") {
+        if (!label) label = _tr(i18n, "streamdeck.tile.sdHome", null, "Accueil")
+        if (st.sdCurrentPageIndex === 0) { active = true; bg = "#251c45"; state = "active" }
+    } else if (k.actionType === "sd_back") {
+        if (!label) label = _tr(i18n, "streamdeck.tile.sdBack", null, "Retour")
+        if (st.sdCanBack) { badge = "←" }
+    } else if (k.actionType === "sd_folder") {
+        const target = String(k.params.targetPageId || "")
+        if (!label) label = k.params.targetPageName ? String(k.params.targetPageName) : _tr(i18n, "streamdeck.tile.sdFolder", null, "Dossier")
+        if (target && st.sdCurrentPageId === target) { active = true; badge = "OUVERT"; bg = "#251c45"; state = "active" }
+    } else if (k.actionType === "sd_page_indicator") {
+        const idx = Number.isInteger(st.sdCurrentPageIndex) ? st.sdCurrentPageIndex : 0
+        const total = Number.isInteger(st.sdPageCount) && st.sdPageCount > 0 ? st.sdPageCount : 1
+        if (!label) label = (idx + 1) + " / " + total
+        sublabel = st.sdCurrentPageName ? String(st.sdCurrentPageName).slice(0, 14) : ""
+        badge = "P" + (idx + 1)
+    } else if (k.actionType === "sd_profile") {
+        const pid = String(k.params.profileId || "")
+        if (!label) label = k.params.profileName ? String(k.params.profileName) : _tr(i18n, "streamdeck.tile.sdProfile", null, "Profil")
+        if (pid && st.activeProfileId === pid) { active = true; badge = "ACTIF"; bg = "#251c45"; state = "active" }
+    } else if (k.actionType === "sd_brightness_up") {
+        if (!label) label = _tr(i18n, "streamdeck.tile.brightUp", null, "Lum. +")
+        if (Number.isFinite(st.sdBrightness)) badge = Math.round(st.sdBrightness) + "%"
+    } else if (k.actionType === "sd_brightness_down") {
+        if (!label) label = _tr(i18n, "streamdeck.tile.brightDown", null, "Lum. −")
+        if (Number.isFinite(st.sdBrightness)) badge = Math.round(st.sdBrightness) + "%"
+    } else if (k.actionType === "sd_brightness_set") {
+        const lvl = clampBrightness(k.params.level !== undefined ? k.params.level : 75)
+        if (!label) label = k.params.presets ? _tr(i18n, "streamdeck.tile.brightCycle", null, "Luminosité") : (lvl + "%")
+        if (Number.isFinite(st.sdBrightness)) {
+            badge = Math.round(st.sdBrightness) + "%"
+            if (!k.params.presets && Math.round(st.sdBrightness) === lvl) { active = true; bg = "#251c45"; state = "active" }
+        }
+    } else if (k.actionType === "sd_sleep") {
+        if (!label) label = _tr(i18n, "streamdeck.tile.sdSleep", null, "Veille")
+        if (st.sdSleeping) { active = true; badge = "ZZZ"; bg = "#0b0d14"; state = "active" }
+    } else if (k.actionType === "sd_multi_action") {
+        const steps = parseMultiSteps(k.params.stepsJson)
+        if (!label) label = _tr(i18n, "streamdeck.tile.multiAction", null, "Multi")
+        badge = steps.length > 0 ? (steps.length + "×") : ""
+    } else if (k.actionType === "sd_multi_switch") {
+        const swMap = st.switchStates || {}
+        const isB = !!(slotKey && swMap[slotKey])
+        if (!label) label = isB
+            ? (k.params.labelB ? String(k.params.labelB) : _tr(i18n, "streamdeck.tile.stateB", null, "État B"))
+            : (k.params.labelA ? String(k.params.labelA) : _tr(i18n, "streamdeck.tile.stateA", null, "État A"))
+        badge = isB ? "ON" : "OFF"
+        if (isB) { active = true; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+    } else if (k.actionType === "sd_timer") {
+        const timers = st.timers || {}
+        const tState = slotKey && timers[slotKey] ? timers[slotKey] : null
+        const defSec = Math.max(1, Math.round(Number(k.params.durationSec) || 60))
+        const rem = tState ? tState.remaining : defSec
+        const running = !!(tState && tState.running)
+        const done = !!(tState && tState.done)
+        if (!label) label = formatDuration(rem)
+        else sublabel = formatDuration(rem)
+        if (done) { active = true; badge = "FIN"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
+        else if (running) { active = true; badge = "RUN"; accent = k.activeColor || "#f59e0b"; bg = "#332611"; state = "running" }
+        else if (tState && rem < defSec) { badge = "PAUSE" }
+    } else if (k.actionType === "sd_clock") {
+        const nowMs = st.nowMs || Date.now()
+        const timeStr = formatClock(nowMs, !!k.params.showSeconds)
+        if (!label) label = timeStr
+        else sublabel = timeStr
+        if (k.params.showDate) badge = formatShortDate(nowMs)
+    } else if (k.actionType === "sd_separator") {
+        if (!label) label = "—"
+        bg = k.bgColor || "#121520"
+        fg = mutedFg
+        state = "idle"
+    } else if (k.actionType === "sys_hotkey") {
+        if (!label) label = k.params.keys ? String(k.params.keys).slice(0, 14) : _tr(i18n, "streamdeck.tile.hotkey", null, "Raccourci")
+    } else if (k.actionType === "sys_hotkey_switch") {
+        const swMap = st.switchStates || {}
+        const isB = !!(slotKey && swMap[slotKey])
+        if (!label) label = isB
+            ? (k.params.labelB ? String(k.params.labelB) : (k.params.keysB ? String(k.params.keysB).slice(0, 14) : "B"))
+            : (k.params.labelA ? String(k.params.labelA) : (k.params.keysA ? String(k.params.keysA).slice(0, 14) : "A"))
+        badge = isB ? "B" : "A"
+        if (isB) { active = true; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+    } else if (k.actionType === "sys_text") {
+        if (!label) label = k.params.text ? String(k.params.text).slice(0, 14) : _tr(i18n, "streamdeck.tile.text", null, "Texte")
+    } else if (k.actionType === "sys_open") {
+        if (!label) label = k.params.target ? String(k.params.target).split("/").pop().slice(0, 14) : _tr(i18n, "streamdeck.tile.open", null, "Ouvrir")
+    } else if (k.actionType === "sys_url") {
+        if (!label) {
+            const u = String(k.params.url || "").replace(/^https?:\/\//i, "").split("/")[0]
+            label = u ? u.slice(0, 14) : _tr(i18n, "streamdeck.tile.url", null, "Web")
+        }
+    } else if (k.actionType === "sys_command") {
+        if (!label) label = k.params.command ? String(k.params.command).split(/\s+/)[0].slice(0, 14) : _tr(i18n, "streamdeck.tile.command", null, "Cmd")
     } else if (info && info.isPlugin) {
         const cmd = info.serviceCommand || ""
         const obs = st.obs || {}

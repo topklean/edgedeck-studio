@@ -159,6 +159,78 @@ class StreamDeckTests(unittest.TestCase):
             self.assertTrue(dest_sd.is_file())
             self.assertEqual(json.loads(dest_sd.read_text(encoding="utf-8")), sd_data)
 
+    def test_standard_actions_config_and_sysaction_runner(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, EDGE_STUDIO_CONFIG=tmp)
+            env.pop("EDGE_PROFILE_DIR", None)
+            long_steps = json.dumps([
+                {"actionType": "music_play_pause", "params": {}, "delayMs": 100},
+                {"actionType": "sd_brightness_set", "params": {"level": 80}, "delayMs": 200},
+                {"actionType": "sys_url", "params": {"url": "https://example.com/" + "a" * 120}, "delayMs": 0},
+            ])
+            self.assertGreater(len(long_steps), 256)
+            payload = {
+                "schemaVersion": 1,
+                "devices": {
+                    "virtual-1": {
+                        "model": "mk2",
+                        "virtual": True,
+                        "pages": [{
+                            "id": "page-1",
+                            "name": "P1",
+                            "keys": {
+                                "0": {"actionType": "sd_home"},
+                                "1": {"actionType": "sd_multi_action", "params": {"stepsJson": long_steps}},
+                                "2": {"actionType": "sys_hotkey", "params": {"keys": "ctrl+shift+m"}},
+                                "3": {"actionType": "sd_timer", "params": {"durationSec": 90}},
+                            },
+                        }],
+                    }
+                },
+            }
+            save = subprocess.run(
+                [sys.executable, str(CONFIG_SCRIPT), "save", "--stdin"],
+                input=json.dumps(payload) + "\n",
+                text=True,
+                capture_output=True,
+                env=env,
+                check=True,
+            )
+            saved = json.loads(save.stdout.strip().splitlines()[-1])
+            keys = saved["config"]["devices"]["virtual-1"]["pages"][0]["keys"]
+            self.assertEqual(keys["0"]["actionType"], "sd_home")
+            self.assertEqual(keys["1"]["params"]["stepsJson"], long_steps)
+            self.assertEqual(keys["2"]["actionType"], "sys_hotkey")
+            self.assertEqual(keys["3"]["actionType"], "sd_timer")
+
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("streamdeck_sysaction", ROOT / "modules" / "streamdeck" / "streamdeck_sysaction.py")
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        launched = []
+        fake_which = lambda name: f"/usr/bin/{name}" if name in ("wtype", "xdg-open", "bash") else None
+        fake_popen = lambda cmd, **kw: launched.append((cmd, kw))
+
+        res_hk = mod.run_sys_action({"kind": "hotkey", "params": {"keys": "ctrl+shift+m"}}, which=fake_which, popen=fake_popen)
+        self.assertTrue(res_hk["ok"])
+        self.assertEqual(launched[-1][0], ["wtype", "-M", "ctrl", "-M", "shift", "-k", "m", "-m", "shift", "-m", "ctrl"])
+
+        res_txt = mod.run_sys_action({"kind": "text", "params": {"text": "Hello", "pressEnter": True}}, which=fake_which, popen=fake_popen)
+        self.assertTrue(res_txt["ok"])
+        self.assertEqual(launched[-1][0], ["wtype", "--", "Hello", "-k", "Return"])
+
+        res_url = mod.run_sys_action({"kind": "url", "params": {"url": "https://example.com"}}, which=fake_which, popen=fake_popen)
+        self.assertTrue(res_url["ok"])
+        self.assertEqual(launched[-1][0], ["/usr/bin/xdg-open", "https://example.com"])
+
+        res_bad_url = mod.run_sys_action({"kind": "url", "params": {"url": "javascript:alert(1)"}}, which=fake_which, popen=fake_popen)
+        self.assertFalse(res_bad_url["ok"])
+
+        res_cmd = mod.run_sys_action({"kind": "command", "params": {"command": "echo hi"}}, which=fake_which, popen=fake_popen)
+        self.assertTrue(res_cmd["ok"])
+        self.assertEqual(launched[-1][0], ["/usr/bin/bash", "-c", "echo hi"])
+
 
 if __name__ == "__main__":
     unittest.main()

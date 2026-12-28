@@ -29,6 +29,13 @@ Singleton {
     readonly property bool canUndo: _undoStack.length > 0
     readonly property bool canRedo: _redoStack.length > 0
 
+    property var _pageHistoryBySerial: ({})
+    property var _sleepingBySerial: ({})
+    property var _switchStateByKey: ({})
+    property var _timersByKey: ({})
+    property var _multiQueue: []
+    property var _sysQueue: []
+
     property var physicalDevices: []
     property var pluginActions: []
     property var workerStatus: ({
@@ -251,12 +258,20 @@ Singleton {
         return true
     }
 
-    function setDevicePage(serial, pageId) {
+    function setDevicePage(serial, pageId, recordHistory) {
         const next = SD.cloneConfig(config)
         const dev = next.devices[serial]
         if (!dev) return false
         const found = dev.pages.find(p => p.id === pageId)
         if (!found) return false
+        if (recordHistory && dev.activePageId && dev.activePageId !== found.id) {
+            const hist = Object.assign({}, _pageHistoryBySerial)
+            const stack = Array.isArray(hist[serial]) ? hist[serial].slice() : []
+            stack.push(dev.activePageId)
+            if (stack.length > 16) stack.shift()
+            hist[serial] = stack
+            _pageHistoryBySerial = hist
+        }
         dev.activePageId = found.id
         _commitConfig(next, false)
         return true
@@ -340,6 +355,18 @@ Singleton {
             }
         }
         const devCfg = serial && config.devices ? config.devices[serial] : null
+        const pages = devCfg && Array.isArray(devCfg.pages) ? devCfg.pages : []
+        const curPid = devCfg ? String(devCfg.activePageId || "page-1") : "page-1"
+        let curPageIdx = 0
+        let curPageName = ""
+        for (let pi = 0; pi < pages.length; ++pi) {
+            if (pages[pi] && pages[pi].id === curPid) {
+                curPageIdx = pi
+                curPageName = String(pages[pi].name || "")
+                break
+            }
+        }
+        const histStack = serial && Array.isArray(_pageHistoryBySerial[serial]) ? _pageHistoryBySerial[serial] : []
         const music = h && h.musicService ? h.musicService : null
         const track = music && music.currentTrack ? music.currentTrack : null
         const dash = h && typeof h.profileGlobalStore === "function" ? h.profileGlobalStore() : null
@@ -352,8 +379,23 @@ Singleton {
             deckCurrentPage: dash ? String(dash.currentPage || "") : "",
             overviewOpen: !!(h && h.overviewOpen),
             studioOpen: !!(h && h.studioOpen),
-            sdCurrentPageId: devCfg ? String(devCfg.activePageId || "page-1") : "page-1"
+            sdCurrentPageId: curPid,
+            sdCurrentPageIndex: curPageIdx,
+            sdCurrentPageName: curPageName,
+            sdPageCount: pages.length,
+            sdCanBack: histStack.length > 0,
+            sdBrightness: devCfg ? devCfg.brightness : 75,
+            sdSleeping: !!(serial && _sleepingBySerial[serial]),
+            activeProfileId: h && h.profiles ? String(h.profiles.activeId || "") : "",
+            switchStates: _switchStateByKey,
+            timers: _timersByKey,
+            nowMs: Date.now()
         }
+    }
+
+    function profilesList() {
+        const list = host && host.profiles && Array.isArray(host.profiles.profiles) ? host.profiles.profiles : []
+        return list.map(p => ({ id: String(p.id || ""), name: String(p.name || p.id || "") })).filter(p => p.id.length > 0)
     }
 
     // --- Context lists for Studio key inspector ---
@@ -532,15 +574,144 @@ Singleton {
             return false
         }
         if (ctx.serial && t === "sd_page") {
-            return p.targetPageId ? setDevicePage(ctx.serial, String(p.targetPageId)) : false
+            return p.targetPageId ? setDevicePage(ctx.serial, String(p.targetPageId), true) : false
         }
         if (ctx.serial && t === "sd_prev_page") {
             const devCfg = config && config.devices ? config.devices[ctx.serial] : null
-            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, -1)) : false
+            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, -1), true) : false
         }
         if (ctx.serial && t === "sd_next_page") {
             const devCfg = config && config.devices ? config.devices[ctx.serial] : null
-            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, 1)) : false
+            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, 1), true) : false
+        }
+        if (ctx.serial && t === "sd_home") {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            return devCfg && devCfg.pages.length > 0 ? setDevicePage(ctx.serial, devCfg.pages[0].id, true) : false
+        }
+        if (ctx.serial && t === "sd_back") {
+            const hist = Object.assign({}, _pageHistoryBySerial)
+            const stack = Array.isArray(hist[ctx.serial]) ? hist[ctx.serial].slice() : []
+            if (stack.length === 0) return false
+            const prevPid = stack.pop()
+            hist[ctx.serial] = stack
+            _pageHistoryBySerial = hist
+            return setDevicePage(ctx.serial, prevPid, false)
+        }
+        if (ctx.serial && t === "sd_folder") {
+            const targetPid = p.targetPageId ? String(p.targetPageId) : ""
+            if (!targetPid) return false
+            if (p.autoBack !== false) {
+                const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+                const targetPage = devCfg ? devCfg.pages.find(pg => pg.id === targetPid) : null
+                if (targetPage && (!targetPage.keys || !targetPage.keys["0"])) {
+                    const next = SD.setKeyConfig(config, ctx.serial, targetPid, 0, { actionType: "sd_back" })
+                    _commitConfig(next, false)
+                }
+            }
+            return setDevicePage(ctx.serial, targetPid, true)
+        }
+        if (ctx.serial && t === "sd_page_indicator") {
+            const mode = String(p.onPress || "next")
+            if (mode === "none") return true
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            if (!devCfg || devCfg.pages.length === 0) return false
+            if (mode === "home") return setDevicePage(ctx.serial, devCfg.pages[0].id, true)
+            return setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, 1), true)
+        }
+        if (t === "sd_profile") {
+            if (!h || !h.profiles || typeof h.profiles.switchProfile !== "function") return false
+            const list = profilesList()
+            if (list.length === 0) return false
+            let targetId = p.profileId ? String(p.profileId) : ""
+            if (!targetId) {
+                const idx = list.findIndex(pr => pr.id === String(h.profiles.activeId || ""))
+                targetId = list[(idx + 1 + list.length) % list.length].id
+            }
+            if (!targetId) return false
+            h.profiles.switchProfile(targetId)
+            scheduleSyncKeys()
+            return true
+        }
+        if (ctx.serial && (t === "sd_brightness_up" || t === "sd_brightness_down")) {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            if (!devCfg) return false
+            const step = Math.max(1, Math.min(50, Math.round(Number(p.step) || 15)))
+            const nextVal = devCfg.brightness + (t === "sd_brightness_up" ? step : -step)
+            return setDeviceBrightness(ctx.serial, nextVal)
+        }
+        if (ctx.serial && t === "sd_brightness_set") {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            if (!devCfg) return false
+            return setDeviceBrightness(ctx.serial, SD.nextBrightnessLevel(devCfg.brightness, p))
+        }
+        if (ctx.serial && t === "sd_sleep") {
+            const sl = Object.assign({}, _sleepingBySerial)
+            sl[ctx.serial] = true
+            _sleepingBySerial = sl
+            _sendWorker({ type: "set_brightness", serial: ctx.serial, brightness: 0 })
+            _sendWorker({ type: "clear", serial: ctx.serial })
+            liveRevision += 1
+            return true
+        }
+        if (t === "sd_separator" || t === "sd_clock") {
+            return true
+        }
+        if (t === "sd_timer") {
+            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const defSec = Math.max(1, Math.round(Number(p.durationSec) || 60))
+            const map = Object.assign({}, _timersByKey)
+            const cur = map[slotKey]
+            if (!cur || cur.done) {
+                map[slotKey] = { remaining: defSec, duration: defSec, running: true, done: false, lastTickMs: Date.now() }
+            } else if (cur.running) {
+                map[slotKey] = Object.assign({}, cur, { running: false })
+            } else {
+                map[slotKey] = Object.assign({}, cur, { running: true, lastTickMs: Date.now() })
+            }
+            _timersByKey = map
+            scheduleSyncKeys()
+            return true
+        }
+        if (t === "sd_multi_action") {
+            const steps = SD.parseMultiSteps(p.stepsJson)
+            if (steps.length === 0) return false
+            _enqueueMultiSteps(steps, ctx)
+            return true
+        }
+        if (t === "sd_multi_switch") {
+            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const map = Object.assign({}, _switchStateByKey)
+            const nextB = !map[slotKey]
+            map[slotKey] = nextB
+            _switchStateByKey = map
+            const steps = SD.parseMultiSteps(nextB ? p.stepsBJson : p.stepsAJson)
+            if (steps.length > 0) _enqueueMultiSteps(steps, ctx)
+            scheduleSyncKeys()
+            return true
+        }
+        if (t === "sys_hotkey") {
+            return _enqueueSysAction("hotkey", { keys: String(p.keys || "") })
+        }
+        if (t === "sys_hotkey_switch") {
+            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const map = Object.assign({}, _switchStateByKey)
+            const nextB = !map[slotKey]
+            map[slotKey] = nextB
+            _switchStateByKey = map
+            scheduleSyncKeys()
+            return _enqueueSysAction("hotkey", { keys: String(nextB ? (p.keysB || "") : (p.keysA || "")) })
+        }
+        if (t === "sys_text") {
+            return _enqueueSysAction("text", { text: String(p.text || ""), pressEnter: !!p.pressEnter })
+        }
+        if (t === "sys_open") {
+            return _enqueueSysAction("open", { target: String(p.target || "") })
+        }
+        if (t === "sys_url") {
+            return _enqueueSysAction("url", { url: String(p.url || "") })
+        }
+        if (t === "sys_command") {
+            return _enqueueSysAction("command", { command: String(p.command || "") })
         }
         // M07 plugin action dispatch (M05 bounded service commands or M06 Python handler)
         const def = SD.findActionDef(t, pluginActions)
@@ -575,12 +746,86 @@ Singleton {
         return false
     }
 
+    function _enqueueMultiSteps(steps, ctx) {
+        const q = _multiQueue.slice()
+        for (let i = 0; i < steps.length; ++i) q.push({ step: steps[i], ctx: ctx })
+        _multiQueue = q
+        if (!multiActionTimer.running) _drainMultiQueue()
+    }
+
+    function _drainMultiQueue() {
+        while (_multiQueue.length > 0) {
+            const q = _multiQueue.slice()
+            const item = q.shift()
+            _multiQueue = q
+            if (item && item.step) {
+                triggerAction(item.step.actionType, item.step.params, item.ctx)
+                if (item.step.delayMs > 0 && _multiQueue.length > 0) {
+                    multiActionTimer.interval = item.step.delayMs
+                    multiActionTimer.restart()
+                    return
+                }
+            }
+        }
+    }
+
+    function _enqueueSysAction(kind, params) {
+        if (lab) return false
+        const q = _sysQueue.slice()
+        q.push({ kind: kind, params: params })
+        _sysQueue = q
+        if (!sysActionRunner.running) _drainSysQueue()
+        return true
+    }
+
+    function _drainSysQueue() {
+        if (sysActionRunner.running || _sysQueue.length === 0) return
+        const q = _sysQueue.slice()
+        const next = q.shift()
+        _sysQueue = q
+        sysActionRunner.payload = JSON.stringify(next) + "\n"
+        sysActionRunner.running = true
+    }
+
+    function _tickTimers() {
+        const keys = Object.keys(_timersByKey)
+        if (keys.length === 0) return
+        const now = Date.now()
+        let changed = false
+        const map = Object.assign({}, _timersByKey)
+        for (let i = 0; i < keys.length; ++i) {
+            const k = keys[i]
+            const t = map[k]
+            if (!t || !t.running || t.done) continue
+            const elapsed = Math.floor((now - t.lastTickMs) / 1000)
+            if (elapsed <= 0) continue
+            const rem = Math.max(0, t.remaining - elapsed)
+            map[k] = {
+                remaining: rem,
+                duration: t.duration,
+                running: rem > 0,
+                done: rem === 0,
+                lastTickMs: t.lastTickMs + elapsed * 1000
+            }
+            changed = true
+        }
+        if (changed) _timersByKey = map
+    }
+
     function triggerKey(serial, keyIndex) {
         const devCfg = config && config.devices ? config.devices[serial] : null
         if (!devCfg) return false
+        if (_sleepingBySerial[serial]) {
+            const sl = Object.assign({}, _sleepingBySerial)
+            delete sl[serial]
+            _sleepingBySerial = sl
+            _sendWorker({ type: "set_brightness", serial: serial, brightness: devCfg.brightness })
+            scheduleSyncKeys()
+            return true
+        }
         const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, keyIndex)
         if (!keyCfg || keyCfg.actionType === "none") return false
-        return triggerAction(keyCfg.actionType, keyCfg.params, { serial: serial, key: keyIndex })
+        return triggerAction(keyCfg.actionType, keyCfg.params, { serial: serial, pageId: devCfg.activePageId, key: keyIndex })
     }
 
     function _sendWorker(obj) {
@@ -605,13 +850,14 @@ Singleton {
             const p = physicalDevices[i]
             if (!p || !p.serial || p.supported === false) continue
             const devCfg = config.devices && config.devices[p.serial] ? config.devices[p.serial] : null
-            if (!devCfg) continue
+            if (!devCfg || _sleepingBySerial[p.serial]) continue
             const live = liveStateSnapshot(p.serial)
             const batch = []
             const totalKeys = p.keys || SD.modelInfo(devCfg.model).keys
             for (let k = 0; k < totalKeys; ++k) {
                 const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, k)
-                const vis = SD.resolveKeyVisual(keyCfg, live, null, i18n, pluginActions)
+                const slotKey = p.serial + ":" + devCfg.activePageId + ":" + k
+                const vis = SD.resolveKeyVisual(keyCfg, live, null, i18n, pluginActions, slotKey)
                 batch.push({ key: k, spec: vis })
             }
             _sendWorker({ type: "set_keys", serial: p.serial, keys: batch })
@@ -655,12 +901,39 @@ Singleton {
         function onRevisionChanged() { runtime.scheduleSyncKeys() }
     }
 
-    // Periodic lightweight sync for PipeWire mute state (node.audio.muted changes without audioNodes array change)
+    // Periodic lightweight sync for PipeWire mute state, live clocks & countdown timers
     Timer {
         interval: 500
         repeat: true
         running: runtime.available && (runtime.physicalDevices.length > 0 || (runtime.host && runtime.host.studioOpen))
-        onTriggered: runtime.scheduleSyncKeys()
+        onTriggered: {
+            runtime._tickTimers()
+            runtime.scheduleSyncKeys()
+        }
+    }
+
+    Timer {
+        id: multiActionTimer
+        interval: 100
+        repeat: false
+        onTriggered: runtime._drainMultiQueue()
+    }
+
+    // M06 isolated runner for standard OS actions (hotkey, text, open, url, command)
+    Process {
+        id: sysActionRunner
+        property string payload: ""
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_sysaction.py"]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running && payload) {
+                write(payload)
+                payload = ""
+            }
+        }
+        onExited: Qt.callLater(() => runtime._drainSysQueue())
+        stdout: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => {} }
     }
 
     // One-shot profile config loader

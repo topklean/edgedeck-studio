@@ -178,11 +178,54 @@ check(pgCfg.devices["v-pg"].pages[0].id === p3Id, "moveDevicePageTo(0) moves pag
 
 // 10. buildCategoryPills & describeAction
 const pills = SD.buildCategoryPills(SD.allActions([]), "", null);
-check(pills.length >= 5 && pills[0].id === "all" && pills[0].count === 16, "buildCategoryPills computes counts");
+check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 36, "buildCategoryPills computes counts");
 const pillsSearch = SD.buildCategoryPills(SD.allActions([]), "obs", null);
 check(pillsSearch[0].matchCount === 4, "buildCategoryPills computes search matchCount");
 const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
 check(desc.title.length > 0 && desc.subtitle.length > 0 && desc.tooltip.indexOf("—") >= 0, "describeAction provides title, subtitle, tooltip");
+
+// 10b. Standard Stream Deck & System actions helpers and visuals
+const parsedSteps = SD.parseMultiSteps(JSON.stringify([
+    { actionType: "music_play_pause", params: {}, delayMs: 250 },
+    { actionType: "sd_multi_action", params: {}, delayMs: 0 }, // recursion blocked
+    { actionType: "obs_scene", params: { sceneName: "Main" }, delayMs: -5 }
+]));
+check(parsedSteps.length === 2 && parsedSteps[0].delayMs === 250 && parsedSteps[1].delayMs === 0, "parseMultiSteps filters recursion and clamps delay");
+check(SD.nextBrightnessLevel(25, { presets: "25,75,100" }) === 75, "nextBrightnessLevel advances cycle");
+check(SD.nextBrightnessLevel(100, { presets: "25,75,100" }) === 25, "nextBrightnessLevel wraps cycle");
+check(SD.nextBrightnessLevel(40, { level: 90 }) === 90, "nextBrightnessLevel uses fixed level");
+check(SD.formatDuration(65) === "01:05" && SD.formatDuration(3661) === "1:01:01", "formatDuration formats mm:ss and h:mm:ss");
+const sampleDate = new Date(2026, 11, 28, 9, 5, 7).getTime();
+check(SD.formatClock(sampleDate, false) === "09:05" && SD.formatClock(sampleDate, true) === "09:05:07", "formatClock formats HH:MM and HH:MM:SS");
+check(SD.formatShortDate(sampleDate) === "28/12", "formatShortDate formats DD/MM");
+
+const homeVis = SD.resolveKeyVisual({ actionType: "sd_home" }, { sdCurrentPageIndex: 0 }, null, null);
+check(homeVis.active === true, "sd_home active on page 0");
+const indVis = SD.resolveKeyVisual({ actionType: "sd_page_indicator" }, { sdCurrentPageIndex: 1, sdPageCount: 4, sdCurrentPageName: "Audio" }, null, null);
+check(indVis.label === "2 / 4" && indVis.sublabel === "Audio" && indVis.badge === "P2", "sd_page_indicator shows index/total and page name");
+const profVis = SD.resolveKeyVisual({ actionType: "sd_profile", params: { profileId: "p2", profileName: "Stream" } }, { activeProfileId: "p2" }, null, null);
+check(profVis.active === true && profVis.badge === "ACTIF", "sd_profile shows active badge");
+const sleepVis = SD.resolveKeyVisual({ actionType: "sd_sleep" }, { sdSleeping: true }, null, null);
+check(sleepVis.active === true && sleepVis.badge === "ZZZ", "sd_sleep shows ZZZ when sleeping");
+const swVis = SD.resolveKeyVisual(
+    { actionType: "sd_multi_switch", params: { labelA: "OFF", labelB: "ON" } },
+    { switchStates: { "v1:p1:0": true } }, null, null, null, "v1:p1:0"
+);
+check(swVis.active === true && swVis.label === "ON" && swVis.badge === "ON", "sd_multi_switch reflects state B");
+const timerVis = SD.resolveKeyVisual(
+    { actionType: "sd_timer", params: { durationSec: 120 } },
+    { timers: { "v1:p1:1": { remaining: 45, duration: 120, running: true, done: false } } }, null, null, null, "v1:p1:1"
+);
+check(timerVis.label === "00:45" && timerVis.badge === "RUN" && timerVis.active === true, "sd_timer displays live remaining time");
+const clockVis = SD.resolveKeyVisual({ actionType: "sd_clock", params: { showSeconds: false, showDate: true } }, { nowMs: sampleDate }, null, null);
+check(clockVis.label === "09:05" && clockVis.badge === "28/12", "sd_clock displays live time and date");
+const urlVis = SD.resolveKeyVisual({ actionType: "sys_url", params: { url: "https://obsproject.com/docs" } }, {}, null, null);
+check(urlVis.label === "obsproject.com", "sys_url derives domain label");
+const hkSwVis = SD.resolveKeyVisual(
+    { actionType: "sys_hotkey_switch", params: { keysA: "ctrl+1", keysB: "ctrl+2" } },
+    { switchStates: { "v1:p1:2": true } }, null, null, null, "v1:p1:2"
+);
+check(hkSwVis.active === true && hkSwVis.badge === "B" && hkSwVis.label === "ctrl+2", "sys_hotkey_switch reflects state B");
 
 // 11. setKeysBatch & clearKeysBatch (single atomic config mutation for batch undo)
 let batchCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "v-batch", "mk2", "Batch", true);
