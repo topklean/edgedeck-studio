@@ -239,9 +239,10 @@ ColumnLayout {
         Field { visible:!panel.summary; title:panel.tr("studio.monitor.unitLabel", null, "Unité (vide = auto)"); keyName:"monitorUnit"; numeric:false }
     }
     StudioFold {
+        objectName: "monitorAppearanceInfoFold"
         title:panel.tr("studio.monitor.appearanceFold", null, "Apparence et informations"); expanded:false
         Field { title:panel.tr("studio.monitor.colorHex", null, "Couleur #RRGGBB"); keyName:"monitorColor"; numeric:false }
-        StudioSwitch { text:panel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global"); checked:panel.value("monitorUseGlobalDesign")===true; onToggled:panel.set("monitorUseGlobalDesign",checked) }
+        StudioSwitch { objectName: "monitorInheritGlobalSwitch"; text:panel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global"); checked:panel.value("monitorUseGlobalDesign")===true; onToggled:panel.set("monitorUseGlobalDesign",checked) }
         LabelText { text: panel.tr("studio.monitor.inheritGlobalNote", null, "Le fond, la forme et la bordure globaux remplacent temporairement les réglages ci-dessous. Les couleurs de métrique et les seuils restent locaux."); visible:panel.value("monitorUseGlobalDesign")===true }
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.bgHex", null, "Fond #RRGGBB"); keyName:"monitorBg"; numeric:false }
         Field { enabled:panel.value("monitorUseGlobalDesign")!==true; title:panel.tr("studio.monitor.borderHex", null, "Bordure #RRGGBB"); keyName:"monitorBorder"; numeric:false }

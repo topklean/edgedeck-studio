@@ -1,6 +1,6 @@
 .pragma library
 // Editor chrome only. Dashboard previews always receive the actual store theme.
-var colors = Object.freeze({bg:"#111318", panel:"#1b1f27", surface:"#252b35", border:"#303642", accent:"#78d8ce", text:"#e5e9f0", muted:"#a1aab8", secondary:"#85909f", selected:"#293a40"})
+var colors = Object.freeze({bg:"#0e1018", panel:"#141722", surface:"#181b29", border:"#292f45", accent:"#8552f5", text:"#eef1f8", muted:"#959cb8", secondary:"#7c839e", selected:"#261f42"})
 
 // Stable INI values. Reordering the dashboard catalogue must not change a saved choice.
 var ids = Object.freeze({

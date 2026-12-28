@@ -11,7 +11,7 @@ Rectangle {
     property bool focused: owner.visualFocus
     property bool down: owner.down
     readonly property bool showFocus: owner.enabled && focused
-    radius: 6
+    radius: 8
     color: StudioPalette.controlFill(ink, owner.enabled, down, selected, owner.hovered, flat)
     border.width: showFocus ? 2 : outlined ? 1 : 0
     border.color: showFocus || (selected && owner.enabled) ? ink.focus : ink.border

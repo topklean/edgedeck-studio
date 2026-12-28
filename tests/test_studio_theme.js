@@ -38,7 +38,7 @@ assert.equal(palette.forItem(child).bg,themes[1].bg);
 pane.parent={studioThemeScope:{colors:palette.resolve(themes[7])}};
 assert.equal(palette.forItem(child).bg,themes[7].bg);
 pane.parent=null;
-assert.equal(palette.forItem(child).bg,'#111318');
+assert.equal(palette.forItem(child).bg,'#0e1018');
 for (const file of fs.readdirSync(__dirname+'/../studio').filter(f=>f.endsWith('.qml')))
     assert.ok(!read(file).includes('StudioPalette.colors'),file);
 assert.match(read('StudioWindow.qml'),/studioThemeScope: editorTheme/);

@@ -488,13 +488,6 @@ SplitView {
                         color: root.editorColors.selected
                         border.width: 1
                         border.color: root.editorColors.border
-                        Rectangle {
-                            width: 3
-                            height: 20
-                            radius: 2
-                            anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
-                            color: root.editorColors.accent
-                        }
                         Image {
                             anchors.centerIn: parent
                             visible: sampleStrip.sampleSource !== ""

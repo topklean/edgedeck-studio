@@ -4,6 +4,7 @@ import QtQuick.Effects
 import QtQuick.Templates as T
 import QtQuick.Layouts
 import "../design/Tokens.js" as Tokens
+import "StudioPalette.js" as StudioPalette
 
 Rectangle {
     id: studioHeader
@@ -39,6 +40,26 @@ Rectangle {
         return []
     }
     readonly property bool compactProfileSelector: studioHeader.width < 1050 || win.uiScale > 1.5
+    readonly property bool lightChrome: StudioPalette.luminance(colors.bg) > 0.45
+    readonly property string saveState: (win && win.store)
+        ? (!win.store.ready ? "suspended" : String(win.store.saveState || "saved"))
+        : "saved"
+    readonly property color savedGreenText: lightChrome ? "#15803d" : "#4ade80"
+    readonly property color savedGreenBorder: lightChrome ? "#22c55e" : "#24573b"
+    readonly property color savedGreenFill: lightChrome ? "#dcfce7" : "#12261c"
+    readonly property var deckDisplays: {
+        if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
+        if (win.service.profiles) win.service.profiles.revision
+        if (win.store) win.store.configPath
+        const list = win.service.activeDeckDisplayList()
+        return Array.isArray(list) ? list : []
+    }
+    readonly property string editedDeckDisplay: {
+        if (!win || !win.service || typeof win.service.editingDisplay !== "function") return ""
+        if (win.service.profiles) win.service.profiles.revision
+        if (win.store) win.store.configPath
+        return String(win.service.editingDisplay() || "")
+    }
     signal pagesClicked()
 
     component StudioTab: T.TabButton {
@@ -121,7 +142,7 @@ Rectangle {
         }
 
         background: Rectangle {
-            radius: 6
+            radius: 8
             color: profileMenu.opened ? colors.selected
                 : profileSelector.down ? colors.pressed
                 : profileSelector.hovered ? colors.hover : colors.surface
@@ -136,9 +157,9 @@ Rectangle {
             spacing: 6
 
             Rectangle {
-                Layout.preferredWidth: 20
-                Layout.preferredHeight: 20
-                radius: 5
+                Layout.preferredWidth: 22
+                Layout.preferredHeight: 22
+                radius: 6
                 color: colors.accent
                 Image {
                     anchors.centerIn: parent
@@ -151,7 +172,7 @@ Rectangle {
                     layer.enabled: visible
                     layer.effect: MultiEffect {
                         colorization: 1
-                        colorizationColor: colors.bg
+                        colorizationColor: colors.onAccent
                         autoPaddingEnabled: false
                     }
                 }
@@ -270,19 +291,11 @@ Rectangle {
                                     color: profRowBtn.isCurrent ? colors.selected
                                         : profRowBtn.down ? colors.pressed
                                         : profRowBtn.hovered ? colors.hover : "transparent"
-                                    Rectangle {
-                                        visible: profRowBtn.isCurrent
-                                        width: 3
-                                        height: Math.max(10, parent.height - 12)
-                                        radius: 2
-                                        anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
-                                        color: colors.accent
-                                    }
                                 }
 
                                 contentItem: RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 12
+                                    anchors.leftMargin: 10
                                     anchors.rightMargin: 10
                                     spacing: 6
                                     ColumnLayout {
@@ -479,6 +492,124 @@ Rectangle {
         width: implicitWidth
         height: implicitHeight
         spacing: 8
+
+        // Quick Deck display pill switcher when multiple Deck displays are active (compact).
+        Rectangle {
+            id: headerDeckSwitcher
+            objectName: "headerDeckSwitcher"
+            visible: studioHeader.deckDisplays.length > 1 && studioHeader.width >= 1180 && win.uiScale <= 1.35
+            Layout.preferredHeight: 30
+            implicitWidth: headerDeckRow.implicitWidth + 6
+            radius: 8
+            color: studioHeader.colors.surface
+            border.width: 1
+            border.color: studioHeader.colors.border
+
+            RowLayout {
+                id: headerDeckRow
+                anchors.centerIn: parent
+                spacing: 3
+                Repeater {
+                    model: studioHeader.deckDisplays.slice(0, 3)
+                    delegate: Button {
+                        id: hdrDeckBtn
+                        required property var modelData
+                        readonly property bool isActive: modelData.name === studioHeader.editedDeckDisplay
+                        implicitHeight: 24
+                        leftPadding: 8
+                        rightPadding: 8
+                        topPadding: 0
+                        bottomPadding: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+                        onClicked: {
+                            if (!isActive && win && win.service && typeof win.service.editDisplayInStudio === "function")
+                                win.service.editDisplayInStudio(modelData.name, modelData.canvasCols || 64, modelData.canvasRows || 18)
+                        }
+                        background: Rectangle {
+                            radius: 6
+                            color: hdrDeckBtn.isActive ? studioHeader.colors.accent
+                                : hdrDeckBtn.hovered ? studioHeader.colors.hover : "transparent"
+                        }
+                        contentItem: Text {
+                            text: hdrDeckBtn.modelData.name
+                            color: hdrDeckBtn.isActive ? studioHeader.colors.onAccent : studioHeader.colors.muted
+                            font.pixelSize: 11
+                            font.bold: hdrDeckBtn.isActive
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+        }
+
+        // Live auto-save status pill (matches the green "Sauvegardé" pill UX).
+        Rectangle {
+            id: headerSaveBadge
+            objectName: "headerSaveBadge"
+            visible: !!(win && win.store) && studioHeader.width >= 960
+            Layout.preferredHeight: 30
+            implicitWidth: headerSaveRow.implicitWidth + 18
+            radius: 8
+            readonly property bool isSaved: studioHeader.saveState === "saved"
+            readonly property bool isPending: studioHeader.saveState === "pending" || studioHeader.saveState === "saving"
+            readonly property bool isError: studioHeader.saveState === "error" || studioHeader.saveState === "suspended"
+            color: isError ? studioHeader.colors.danger
+                : isPending ? studioHeader.colors.selected
+                : studioHeader.savedGreenFill
+            border.width: 1
+            border.color: isError ? studioHeader.colors.danger
+                : isPending ? studioHeader.colors.accent
+                : studioHeader.savedGreenBorder
+
+            RowLayout {
+                id: headerSaveRow
+                anchors.centerIn: parent
+                spacing: 6
+                Image {
+                    visible: headerSaveBadge.isSaved
+                    Layout.preferredWidth: 13
+                    Layout.preferredHeight: 13
+                    source: Qt.resolvedUrl("icons/actions/check.svg")
+                    sourceSize: Qt.size(26, 26)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: studioHeader.savedGreenText
+                        autoPaddingEnabled: false
+                    }
+                }
+                Rectangle {
+                    visible: !headerSaveBadge.isSaved
+                    Layout.preferredWidth: 7
+                    Layout.preferredHeight: 7
+                    radius: 4
+                    color: headerSaveBadge.isError ? studioHeader.colors.dangerText : studioHeader.colors.accent
+                }
+                Text {
+                    text: studioHeader.saveState === "suspended"
+                        ? studioHeader.tr("studio.status.saveSuspended", null, "Sauvegarde suspendue")
+                        : studioHeader.saveState === "error"
+                            ? studioHeader.tr("studio.status.saveError", null, "Échec d’enregistrement")
+                            : studioHeader.saveState === "pending"
+                                ? studioHeader.tr("studio.status.savePending", null, "À enregistrer")
+                                : studioHeader.saveState === "saving"
+                                    ? studioHeader.tr("studio.status.saving", null, "Enregistrement…")
+                                    : studioHeader.tr("studio.header.savedPill", null, "Sauvegardé")
+                    color: headerSaveBadge.isError ? studioHeader.colors.dangerText
+                        : headerSaveBadge.isPending ? studioHeader.colors.accentText
+                        : studioHeader.savedGreenText
+                    font.pixelSize: 12
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
         Button {
             id: hideTrayBtn
             objectName: "hideToTrayButton"
@@ -493,7 +624,7 @@ Rectangle {
             background: StudioControlBackground {
                 owner: hideTrayBtn
                 ink: studioHeader.colors
-                flat: true
+                flat: false
             }
             contentItem: Item {
                 Image {

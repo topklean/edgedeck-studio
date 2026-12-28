@@ -373,14 +373,6 @@ Item {
                 background: Rectangle {
                     radius: Tokens.cardRadius
                     color: cardHeader.down ? page.colors.pressed : cardHeader.hovered ? page.colors.hover : "transparent"
-                    Rectangle {
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 5 }
-                        width: 3
-                        height: Math.max(12, parent.height - 16)
-                        radius: 1.5
-                        color: page.colors.accent
-                        opacity: card.expanded ? 1.0 : 0.25
-                    }
                 }
                 contentItem: RowLayout {
                     spacing: 10

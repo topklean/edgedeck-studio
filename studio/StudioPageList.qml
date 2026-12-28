@@ -32,9 +32,19 @@ StudioSection {
     signal deletePageRequested()
     signal collapseToggled()
 
-    readonly property int rowHeight: 40
+    readonly property int rowHeight: 54
     readonly property int rowSpacing: 6
     readonly property int rowStride: rowHeight + rowSpacing
+    readonly property string pageSearchText: pageSearchField ? pageSearchField.text : ""
+    readonly property string pageSearchNormalized: normalizePageSearch(pageSearchText)
+    readonly property bool pageSearchActive: pageSearchNormalized.length > 0
+    function normalizePageSearch(value) {
+        if (!value) return ""
+        let s = String(value).trim().toLowerCase()
+        if (typeof s.normalize === "function")
+            s = s.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+        return s
+    }
     readonly property int hoverActionsDelayMs: (win && typeof win.pageHoverActionsDelayMs === "number" && isFinite(win.pageHoverActionsDelayMs))
         ? Math.max(0, Math.min(10000, Math.round(win.pageHoverActionsDelayMs)))
         : 2000
@@ -354,15 +364,6 @@ StudioSection {
             ink: listPanel.editorColors
             flat: true
             selected: pageRailBtn.selected
-
-            Rectangle {
-                visible: pageRailBtn.selected
-                width: 3
-                height: Math.max(8, parent.height - 10)
-                radius: 2
-                anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
-                color: listPanel.editorColors.accent
-            }
         }
 
         contentItem: Item {
@@ -397,15 +398,9 @@ StudioSection {
                 border.width: 2
                 border.color: listPanel.editorColors.accent
                 radius: 6
-                Rectangle {
-                    width: 3
-                    anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                    radius: 2
-                    color: listPanel.editorColors.accent
-                }
             }
             contentItem: Text {
-                leftPadding: 13
+                leftPadding: 10
                 rightPadding: 10
                 topPadding: 6
                 bottomPadding: 6
@@ -478,15 +473,9 @@ StudioSection {
                         border.width: 2
                         border.color: listPanel.editorColors.accent
                         radius: 6
-                        Rectangle {
-                            width: 3
-                            anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                            radius: 2
-                            color: listPanel.editorColors.accent
-                        }
                     }
                     contentItem: Text {
-                        leftPadding: 13
+                        leftPadding: 10
                         rightPadding: 10
                         topPadding: 6
                         bottomPadding: 6
@@ -539,15 +528,9 @@ StudioSection {
                         border.width: 2
                         border.color: listPanel.editorColors.accent
                         radius: 6
-                        Rectangle {
-                            width: 3
-                            anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                            radius: 2
-                            color: listPanel.editorColors.accent
-                        }
                     }
                     contentItem: Text {
-                        leftPadding: 13
+                        leftPadding: 10
                         rightPadding: 10
                         topPadding: 6
                         bottomPadding: 6
@@ -823,6 +806,94 @@ StudioSection {
                         font.pixelSize: 11
                         textFormat: Text.PlainText
                     }
+                }
+            }
+        }
+
+        // Page search field (live filter, matching ui.png).
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 32
+
+            TextField {
+                id: pageSearchField
+                objectName: "pageSearchField"
+                anchors.fill: parent
+                font.pixelSize: 12
+                leftPadding: 30
+                rightPadding: clearPageSearchBtn.visible ? 26 : 10
+                topPadding: 0
+                bottomPadding: 0
+                verticalAlignment: TextInput.AlignVCenter
+                color: listPanel.editorColors.text
+                placeholderTextColor: listPanel.editorColors.muted
+                selectionColor: listPanel.editorColors.accent
+                selectedTextColor: listPanel.editorColors.onAccent
+                selectByMouse: true
+                placeholderText: listPanel.tr("studio.pages.searchPlaceholder", null, "Rechercher une page…")
+                background: Rectangle {
+                    radius: 8
+                    color: listPanel.editorColors.bg
+                    border.width: pageSearchField.activeFocus ? 1.5 : 1
+                    border.color: pageSearchField.activeFocus
+                        ? listPanel.editorColors.accent
+                        : listPanel.editorColors.border
+                }
+                Keys.onEscapePressed: event => {
+                    if (text.length > 0) {
+                        text = ""
+                        event.accepted = true
+                    } else if (win && win.restoreSelectionFocus) {
+                        win.restoreSelectionFocus()
+                        event.accepted = true
+                    }
+                }
+            }
+
+            Image {
+                anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                width: 14
+                height: 14
+                source: Qt.resolvedUrl("icons/actions/search.svg")
+                sourceSize: Qt.size(28, 28)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: visible
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: pageSearchField.activeFocus ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                    autoPaddingEnabled: false
+                }
+            }
+
+            Button {
+                id: clearPageSearchBtn
+                objectName: "pageSearchClearButton"
+                visible: pageSearchField.text.length > 0
+                anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                width: 20
+                height: 20
+                padding: 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                Accessible.name: listPanel.tr("studio.catalog.clearSearch", null, "Effacer la recherche")
+                onClicked: {
+                    pageSearchField.text = ""
+                    pageSearchField.forceActiveFocus()
+                }
+                background: Rectangle {
+                    radius: 5
+                    color: clearPageSearchBtn.down ? listPanel.editorColors.pressed
+                        : clearPageSearchBtn.hovered ? listPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Text {
+                    text: "×"
+                    font.pixelSize: 13
+                    font.bold: true
+                    color: clearPageSearchBtn.hovered ? listPanel.editorColors.accent : listPanel.editorColors.muted
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                    textFormat: Text.PlainText
                 }
             }
         }
@@ -1160,7 +1231,15 @@ StudioSection {
                     readonly property bool isSelected: pid === win.store.currentPage
                     readonly property bool isEditing: listPanel.editingPid === pid
                     readonly property bool isDragged: pageListContainer.dragVisualActive && pageListContainer.dragPid === pid
-                    readonly property bool canReorder: win.store.ready && win.store.pages.count > 1 && !isEditing
+                    readonly property bool matchesFilter: !listPanel.pageSearchActive || listPanel.normalizePageSearch(name).indexOf(listPanel.pageSearchNormalized) >= 0
+                    readonly property bool canReorder: win.store.ready && win.store.pages.count > 1 && !isEditing && !listPanel.pageSearchActive
+                    readonly property var pageItemsList: {
+                        win.store.revision
+                        return win.store.items ? win.store.items(pid) : []
+                    }
+                    readonly property int widgetCount: Array.isArray(pageItemsList) ? pageItemsList.length : 0
+                    readonly property int thumbCols: win.store && win.store.canvasCols ? win.store.canvasCols : 64
+                    readonly property int thumbRows: win.store && win.store.canvasRows ? win.store.canvasRows : 18
                     readonly property bool hoverEligible: rowHover.hovered && !isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
                     readonly property bool quickActionsOpen: listPanel.quickActionsPid === pid && !isEditing && !pageListContainer.dragActive && !pageListContainer.settling && win.store.ready
                     readonly property bool hoverActionsVisible: hoverActionsShown || quickActionsOpen
@@ -1175,8 +1254,9 @@ StudioSection {
                         : 0
                     property bool hoverActionsShown: false
 
+                    visible: matchesFilter
                     width: pageListContainer.rowWidth
-                    height: listPanel.rowHeight
+                    height: matchesFilter ? listPanel.rowHeight : 0
                     ListView.delayRemove: ((pageListContainer.dragActive || pageListContainer.settling) && pageListContainer.dragPid === pid) || isEditing
 
                     HoverHandler { id: rowHover }
@@ -1237,6 +1317,92 @@ StudioSection {
                             rightPadding: pageRow.hasPageIcon ? 50 : 28
                             text: pageRow.name
                             selected: pageRow.isSelected
+                            background: Rectangle {
+                                radius: 10
+                                color: pageButton.selected ? listPanel.editorColors.selected
+                                    : pageButton.down ? listPanel.editorColors.pressed
+                                    : pageButton.hovered ? listPanel.editorColors.hover
+                                    : listPanel.editorColors.bg
+                                border.width: pageButton.visualFocus ? 2 : 1
+                                border.color: (pageButton.visualFocus || pageButton.selected)
+                                    ? listPanel.editorColors.accent
+                                    : pageButton.hovered ? listPanel.editorColors.border : "transparent"
+                                Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on border.color { ColorAnimation { duration: 110 } }
+                            }
+                            contentItem: RowLayout {
+                                spacing: 8
+                                // Passive live miniature layout thumbnail (uses only editorColors for palette isolation).
+                                Rectangle {
+                                    id: pageThumb
+                                    objectName: "pageThumb_" + pageRow.pid
+                                    Layout.preferredWidth: 40
+                                    Layout.preferredHeight: 28
+                                    Layout.alignment: Qt.AlignVCenter
+                                    radius: 5
+                                    color: listPanel.editorColors.panel
+                                    border.width: 1
+                                    border.color: pageRow.isSelected ? listPanel.editorColors.accent : listPanel.editorColors.border
+                                    clip: true
+
+                                    Item {
+                                        anchors.fill: parent
+                                        anchors.margins: 3
+                                        Repeater {
+                                            model: pageRow.pageItemsList.slice(0, 12)
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                required property int index
+                                                readonly property real rx: Number.isFinite(modelData && modelData.gx) ? modelData.gx : 0
+                                                readonly property real ry: Number.isFinite(modelData && modelData.gy) ? modelData.gy : 0
+                                                readonly property real rw: Number.isFinite(modelData && modelData.gw) ? modelData.gw : 8
+                                                readonly property real rh: Number.isFinite(modelData && modelData.gh) ? modelData.gh : 6
+                                                x: Math.round(rx / Math.max(1, pageRow.thumbCols) * parent.width)
+                                                y: Math.round(ry / Math.max(1, pageRow.thumbRows) * parent.height)
+                                                width: Math.max(3, Math.round(rw / Math.max(1, pageRow.thumbCols) * parent.width) - 1)
+                                                height: Math.max(3, Math.round(rh / Math.max(1, pageRow.thumbRows) * parent.height) - 1)
+                                                radius: 1.5
+                                                color: index === 0 ? listPanel.editorColors.accent : listPanel.editorColors.surface
+                                                opacity: index === 0 ? (pageRow.isSelected ? 0.85 : 0.55) : 0.9
+                                                border.width: index === 0 ? 0 : 1
+                                                border.color: listPanel.editorColors.border
+                                            }
+                                        }
+                                        // Subtle empty-page placeholder bars.
+                                        Row {
+                                            visible: pageRow.widgetCount === 0
+                                            anchors.centerIn: parent
+                                            spacing: 3
+                                            opacity: 0.35
+                                            Rectangle { width: 12; height: 8; radius: 1.5; color: listPanel.editorColors.border }
+                                            Rectangle { width: 10; height: 8; radius: 1.5; color: listPanel.editorColors.border }
+                                        }
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    spacing: 1
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: pageRow.name
+                                        font.pixelSize: 13
+                                        font.bold: true
+                                        color: pageButton.selected ? listPanel.editorColors.text : listPanel.editorColors.text
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: listPanel.trn("studio.pages.widgetCount", pageRow.widgetCount, null, pageRow.widgetCount + " widget", pageRow.widgetCount + " widgets")
+                                        font.pixelSize: 11
+                                        color: pageButton.selected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
                             onClicked: {
                                 listPanel.editingPid = ""
                                 listPanel.clearQuickHoverActions()
@@ -1697,6 +1863,67 @@ StudioSection {
                 onFinished: pageListContainer.completeSettle()
             }
         }
-        StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:listPanel.tr("studio.pages.addMonitoring", null, "+ Exemple Monitoring"); enabled:win.store.ready; onClicked:listPanel.createPage(true) }
+        StudioButton {
+            objectName: "footerNewPageButton"
+            Layout.fillWidth: true
+            implicitHeight: 34
+            text: "+ " + listPanel.tr("studio.pages.newPage", null, "Nouvelle page")
+            enabled: win.store.ready && win.store.pages.count < 32
+            onClicked: listPanel.createPage(false)
+        }
+        StudioButton {
+            Layout.fillWidth: true
+            implicitHeight: 32
+            objectName: "monitoringPageButton"
+            text: listPanel.tr("studio.pages.addMonitoring", null, "+ Exemple Monitoring")
+            enabled: win.store.ready
+            onClicked: listPanel.createPage(true)
+        }
+        // Quick navigation footer card (inspired by ui.png bottom toggle card, wired to real wrapPages global option).
+        Rectangle {
+            id: wrapSwipeCard
+            objectName: "pageListWrapSwipeCard"
+            visible: !!(win && win.globalStore && win.globalStore.globalSettings)
+            Layout.fillWidth: true
+            implicitHeight: 42
+            radius: 10
+            color: listPanel.editorColors.bg
+            border.width: 1
+            border.color: wrapSwipeSwitch.checked ? listPanel.editorColors.accent : listPanel.editorColors.border
+
+            RowLayout {
+                anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                spacing: 8
+                Image {
+                    Layout.preferredWidth: 16
+                    Layout.preferredHeight: 16
+                    source: Qt.resolvedUrl("icons/actions/swipe.svg")
+                    sourceSize: Qt.size(32, 32)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: wrapSwipeSwitch.checked ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                        autoPaddingEnabled: false
+                    }
+                }
+                StudioSwitch {
+                    id: wrapSwipeSwitch
+                    objectName: "pageListWrapSwipeSwitch"
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    font.pixelSize: 12
+                    text: listPanel.tr("studio.pages.wrapSwipeToggle", null, "Boucler le swipe")
+                    enabled: !!(win && win.globalStore && win.globalStore.ready)
+                    checked: {
+                        if (!win || !win.globalStore) return false
+                        win.globalStore.revision
+                        return !!(win.globalStore.globalSettings && win.globalStore.globalSettings.wrapPages)
+                    }
+                    onToggled: if (win && win.globalStore && win.globalStore.setGlobal) win.globalStore.setGlobal("wrapPages", checked)
+                }
+            }
+        }
     }
 }

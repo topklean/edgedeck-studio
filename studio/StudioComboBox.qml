@@ -108,7 +108,7 @@ ComboBox {
             }
         }
         background: Rectangle {
-            radius: 6
+            radius: 8
             color: control.editorColors.panel
             border.color: control.editorColors.border
         }
