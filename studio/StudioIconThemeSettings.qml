@@ -10,6 +10,20 @@ SplitView {
     readonly property var editorColors: StudioPalette.forItem(root)
     required property var store
     property var iconThemes: null
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
 
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -81,11 +95,11 @@ SplitView {
                 StudioHeading {
                     Layout.fillWidth: true
                     theme: root.editorColors
-                    text: "THÈMES DISPONIBLES"
+                    text: root.tr("studio.pageIcons.availableThemes", null, "THÈMES DISPONIBLES")
                 }
                 StudioButton {
                     objectName: "iconThemesRefreshButton"
-                    text: "Actualiser"
+                    text: root.tr("studio.pageIcons.refresh", null, "Actualiser")
                     enabled: !!root.iconThemes && !root.iconThemes.busy
                     onClicked: root.iconThemes.refresh()
                 }
@@ -103,7 +117,7 @@ SplitView {
                 Text {
                     id: statusText
                     anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
-                    text: root.iconThemes ? (root.iconThemes.statusMessage || (root.iconThemes.busy ? "Opération en cours…" : "")) : ""
+                    text: root.iconThemes ? (root.iconThemes.statusMessage || (root.iconThemes.busy ? root.tr("studio.pageIcons.operationInProgress", null, "Opération en cours…") : "")) : ""
                     color: root.iconThemes && root.iconThemes.statusError ? root.editorColors.danger : root.editorColors.accentText
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
@@ -211,7 +225,7 @@ SplitView {
                                         Text {
                                             id: badgeTxt
                                             anchors.centerIn: parent
-                                            text: themeCard.isActive ? "Actif" : themeCard.modelData.installed ? "Installé" : "Disponible"
+                                            text: themeCard.isActive ? root.tr("studio.pageIcons.badgeActive", null, "Actif") : themeCard.modelData.installed ? root.tr("studio.pageIcons.badgeInstalled", null, "Installé") : root.tr("studio.pageIcons.badgeAvailable", null, "Disponible")
                                             color: themeCard.isActive ? root.editorColors.onAccent : themeCard.modelData.installed ? root.editorColors.accentText : root.editorColors.muted
                                             font.pixelSize: 11
                                             font.bold: themeCard.isActive
@@ -225,14 +239,14 @@ SplitView {
                                     spacing: 6
                                     Text {
                                         Layout.fillWidth: true
-                                        text: (themeCard.modelData.sourceName || "Local") + " · " + themeCard.modelData.iconCount + " icônes"
+                                        text: (themeCard.modelData.sourceName || root.tr("studio.pageIcons.sourceLocal", null, "Local")) + " · " + root.trn("studio.pageIcons.iconCount", themeCard.modelData.iconCount || 0, null, "{count} icône", "{count} icônes")
                                         color: root.editorColors.muted
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
                                     Text {
-                                        text: themeCard.modelData.monochrome ? "Monochrome" : "Couleur"
+                                        text: themeCard.modelData.monochrome ? root.tr("studio.pageIcons.monochrome", null, "Monochrome") : root.tr("studio.pageIcons.color", null, "Couleur")
                                         color: root.editorColors.muted
                                         font.pixelSize: 11
                                         textFormat: Text.PlainText
@@ -258,11 +272,11 @@ SplitView {
                 StudioHeading {
                     Layout.fillWidth: true
                     theme: root.editorColors
-                    text: "IMPORTER UN PACK LOCAL"
+                    text: root.tr("studio.pageIcons.importLocalHeading", null, "IMPORTER UN PACK LOCAL")
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Importe un dossier de fichiers SVG ou une archive .zip (avec ou sans manifest.json)."
+                    text: root.tr("studio.pageIcons.importLocalNote", null, "Importe un dossier de fichiers SVG ou une archive .zip (avec ou sans manifest.json).")
                     color: root.editorColors.muted
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
@@ -270,7 +284,7 @@ SplitView {
                 }
                 StudioSwitch {
                     Layout.fillWidth: true
-                    text: "Teinter en monochrome (pack SVG uni)"
+                    text: root.tr("studio.pageIcons.importMonochromeSwitch", null, "Teinter en monochrome (pack SVG uni)")
                     checked: root.importMonochrome
                     onToggled: root.importMonochrome = checked
                 }
@@ -280,14 +294,14 @@ SplitView {
                     StudioButton {
                         objectName: "iconThemesImportDirButton"
                         Layout.fillWidth: true
-                        text: "Dossier SVG…"
+                        text: root.tr("studio.pageIcons.importDir", null, "Dossier SVG…")
                         enabled: !!root.iconThemes && !root.iconThemes.busy && root.store.ready
                         onClicked: root.iconThemes.pickAndImport("dir", root.importMonochrome)
                     }
                     StudioButton {
                         objectName: "iconThemesImportZipButton"
                         Layout.fillWidth: true
-                        text: "Archive .zip…"
+                        text: root.tr("studio.pageIcons.importZip", null, "Archive .zip…")
                         enabled: !!root.iconThemes && !root.iconThemes.busy && root.store.ready
                         onClicked: root.iconThemes.pickAndImport("zip", root.importMonochrome)
                     }
@@ -345,7 +359,7 @@ SplitView {
                     StudioButton {
                         objectName: "iconThemePreviewButton"
                         visible: !!root.selectedTheme && !root.selectedTheme.installed && !root.selectedTheme.builtin
-                        text: root.selectedTheme && root.selectedTheme.previewCached ? "Recharger l’aperçu" : "Prévisualiser"
+                        text: root.selectedTheme && root.selectedTheme.previewCached ? root.tr("studio.pageIcons.reloadPreview", null, "Recharger l’aperçu") : root.tr("studio.pageIcons.preview", null, "Prévisualiser")
                         enabled: !!root.iconThemes && !root.iconThemes.busy
                         onClicked: root.iconThemes.previewTheme(root.selectedTheme.id, !!root.selectedTheme.previewCached)
                     }
@@ -354,8 +368,8 @@ SplitView {
                         visible: !!root.selectedTheme && !root.selectedTheme.installed && !root.selectedTheme.builtin
                         highlighted: true
                         text: root.iconThemes && root.iconThemes.busy && root.iconThemes.busyAction === "install" && root.iconThemes.busyThemeId === root.selectedTheme.id
-                            ? "Téléchargement…"
-                            : "Télécharger et activer"
+                            ? root.tr("studio.pageIcons.downloading", null, "Téléchargement…")
+                            : root.tr("studio.pageIcons.downloadAndActivate", null, "Télécharger et activer")
                         enabled: !!root.iconThemes && !root.iconThemes.busy && root.store.ready
                         onClicked: root.iconThemes.installTheme(root.selectedTheme.id, false, true)
                     }
@@ -363,21 +377,21 @@ SplitView {
                         objectName: "iconThemeActivateButton"
                         visible: !!root.selectedTheme && !!root.selectedTheme.installed && root.activeThemeId !== root.selectedTheme.id
                         highlighted: true
-                        text: "Activer ce thème"
+                        text: root.tr("studio.pageIcons.activateTheme", null, "Activer ce thème")
                         enabled: !!root.iconThemes && !root.iconThemes.busy && root.store.ready
                         onClicked: root.iconThemes.activateTheme(root.selectedTheme.id)
                     }
                     StudioButton {
                         objectName: "iconThemeUpdateButton"
                         visible: !!root.selectedTheme && !!root.selectedTheme.installed && !root.selectedTheme.builtin && !root.selectedTheme.localImport
-                        text: "Mettre à jour"
+                        text: root.tr("studio.pageIcons.update", null, "Mettre à jour")
                         enabled: !!root.iconThemes && !root.iconThemes.busy && root.store.ready
                         onClicked: root.iconThemes.installTheme(root.selectedTheme.id, true, false)
                     }
                     StudioButton {
                         objectName: "iconThemeUninstallButton"
                         visible: !!root.selectedTheme && !!root.selectedTheme.installed && !root.selectedTheme.builtin
-                        text: "Désinstaller"
+                        text: root.tr("studio.pageIcons.uninstall", null, "Désinstaller")
                         enabled: !!root.iconThemes && !root.iconThemes.busy && root.store.ready
                         onClicked: root.iconThemes.uninstallTheme(root.selectedTheme.id)
                     }
@@ -423,7 +437,7 @@ SplitView {
                     anchors.margins: 8
                     spacing: 12
                     Text {
-                        text: "APERÇU COLONNE"
+                        text: root.tr("studio.pageIcons.columnPreviewHeading", null, "APERÇU COLONNE")
                         color: root.editorColors.muted
                         font.pixelSize: 11
                         font.bold: true
@@ -443,7 +457,7 @@ SplitView {
                             spacing: 6
                             Text {
                                 Layout.fillWidth: true
-                                text: "Musique"
+                                text: root.tr("studio.pageIcons.samplePageName", null, "Musique")
                                 color: root.editorColors.text
                                 font.pixelSize: 13
                                 font.bold: true
@@ -501,8 +515,8 @@ SplitView {
                     Text {
                         Layout.fillWidth: true
                         text: root.selectedTheme && root.selectedTheme.monochrome
-                            ? "Rendu monochrome adapté au thème actif."
-                            : "Couleurs d’origine conservées."
+                            ? root.tr("studio.pageIcons.monochromeRenderNote", null, "Rendu monochrome adapté au thème actif.")
+                            : root.tr("studio.pageIcons.colorRenderNote", null, "Couleurs d’origine conservées.")
                         color: root.editorColors.muted
                         font.pixelSize: 12
                         elide: Text.ElideRight
@@ -626,7 +640,7 @@ SplitView {
 
             Text {
                 Layout.fillWidth: true
-                text: "Changer le thème actif met instantanément à jour les icônes de toutes les pages (repli automatique sur EdgeDeck Minimal si une icône manque)."
+                text: root.tr("studio.pageIcons.footerNote", null, "Changer le thème actif met instantanément à jour les icônes de toutes les pages (repli automatique sur EdgeDeck Minimal si une icône manque).")
                 color: root.editorColors.muted
                 font.pixelSize: 12
                 wrapMode: Text.WordWrap

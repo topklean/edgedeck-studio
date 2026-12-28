@@ -181,6 +181,7 @@ Item {
                 visible: panel.pageIconsCategory
                 store: panel.store
                 iconThemes: panel.iconThemes
+                i18n: panel.i18n
                 Layout.fillWidth: true
                 Layout.fillHeight: true
             }

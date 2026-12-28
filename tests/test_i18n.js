@@ -81,5 +81,12 @@ assert.ok(read('studio/StudioPageList.qml').includes('listPanel.tr("studio.pages
 assert.ok(read('studio/StudioPageList.qml').includes('listPanel.trn("studio.pages.widgetCount"'));
 assert.ok(read('studio/DrawerSettings.qml').includes('panel.tr("studio.drawer.title"'));
 assert.ok(read('studio/StudioThemeSettings.qml').includes('screenSettings.tr("studio.themes.dashboardHeading"'));
+// Lot 3b Studio appearance, accounts, profiles & page icons wiring
+assert.ok(read('studio/AppearanceSettings.qml').includes('settings.tr("studio.appearance.livePreview"'));
+assert.ok(read('studio/AccountSettings.qml').includes('panel.tr("studio.accounts.twitchNone"'));
+assert.ok(read('studio/StudioProfileDialog.qml').includes('dlg.tr("studio.profiles.titleManage"'));
+assert.ok(read('studio/StudioProfileTransferDialog.qml').includes('dlg.tr("studio.transfer.title"'));
+assert.ok(read('studio/StudioPageIconDialog.qml').includes('dlg.tr("studio.pageIcons.pickerTitle"'));
+assert.ok(read('studio/StudioIconThemeSettings.qml').includes('root.tr("studio.pageIcons.availableThemes"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3a wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3a+3b wiring PASS');

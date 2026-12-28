@@ -10,6 +10,20 @@ Popup {
     property var profileManager: null
     property var store: null
     property var service: null
+    property var i18n: (service && service.i18n) ? service.i18n : null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
 
     // "create" | "clone" | "manage"
     property string mode: "manage"
@@ -52,7 +66,7 @@ Popup {
         const targetId = sourceId || activeProfileId || (profilesList.length > 0 ? profilesList[0].id : "")
         cloneSourceId = targetId
         const src = profileManager && profileManager.profileById ? profileManager.profileById(targetId) : null
-        cloneNameField.text = src ? (src.name + " (copie)") : "Nouveau profil"
+        cloneNameField.text = src ? tr("studio.profiles.copySuffix", { name: src.name }, src.name + " (copie)") : tr("studio.profiles.defaultNewName", null, "Nouveau profil")
         cloneDescField.text = src && src.description ? src.description : ""
         cloneLayoutSwitch.checked = true
         cloneTwitchSwitch.checked = true
@@ -88,11 +102,11 @@ Popup {
             if (service.obsAccount && service.obsAccount.info) obsOn = !!service.obsAccount.info.configured
         }
         const parts = []
-        parts.push(pCount + (pCount > 1 ? " pages" : " page"))
-        parts.push(wCount + (wCount > 1 ? " widgets" : " widget"))
+        parts.push(trn("studio.profiles.pageCount", pCount, null, "{count} page", "{count} pages"))
+        parts.push(trn("studio.pages.widgetCount", wCount, null, "{count} widget", "{count} widgets"))
         if (tCount > 0) parts.push("Twitch (" + tCount + ")")
         if (obsOn) parts.push("OBS")
-        if (entry.playlistCount > 0) parts.push(entry.playlistCount + " playlist" + (entry.playlistCount > 1 ? "s" : ""))
+        if (entry.playlistCount > 0) parts.push(trn("studio.profiles.playlistCount", entry.playlistCount, null, "{count} playlist", "{count} playlists"))
         return parts.join(" · ")
     }
 
@@ -116,9 +130,9 @@ Popup {
             spacing: 8
             Text {
                 Layout.fillWidth: true
-                text: dlg.mode === "create" ? "Nouveau profil de configuration"
-                    : dlg.mode === "clone" ? "Cloner un profil"
-                    : "Gérer les profils"
+                text: dlg.mode === "create" ? dlg.tr("studio.profiles.titleCreate", null, "Nouveau profil de configuration")
+                    : dlg.mode === "clone" ? dlg.tr("studio.profiles.titleClone", null, "Cloner un profil")
+                    : dlg.tr("studio.profiles.titleManage", null, "Gérer les profils")
                 color: dlg.editorColors.text
                 font.pixelSize: 18
                 font.bold: true
@@ -129,19 +143,19 @@ Popup {
                 spacing: 4
                 StudioButton {
                     objectName: "profileTabManage"
-                    text: "Profils"
+                    text: dlg.tr("studio.profiles.tabProfiles", null, "Profils")
                     highlighted: dlg.mode === "manage"
                     onClicked: dlg.openManage()
                 }
                 StudioButton {
                     objectName: "profileTabCreate"
-                    text: "+ Nouveau"
+                    text: dlg.tr("studio.profiles.tabNew", null, "+ Nouveau")
                     highlighted: dlg.mode === "create"
                     onClicked: dlg.openCreate()
                 }
                 StudioButton {
                     objectName: "profileTabClone"
-                    text: "Cloner"
+                    text: dlg.tr("studio.profiles.tabClone", null, "Cloner")
                     highlighted: dlg.mode === "clone"
                     onClicked: dlg.openClone(dlg.activeProfileId)
                 }
@@ -177,20 +191,20 @@ Popup {
 
             Text {
                 Layout.fillWidth: true
-                text: "Crée un profil vierge et indépendant (pages, widgets, réglages, comptes Twitch/OBS et playlists isolés)."
+                text: dlg.tr("studio.profiles.createIntro", null, "Crée un profil vierge et indépendant (pages, widgets, réglages, comptes Twitch/OBS et playlists isolés).")
                 color: dlg.editorColors.muted
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap
                 textFormat: Text.PlainText
             }
 
-            StudioFieldLabel { text: "Nom du profil"; color: dlg.editorColors.text }
+            StudioFieldLabel { text: dlg.tr("studio.profiles.nameLabel", null, "Nom du profil"); color: dlg.editorColors.text }
             TextField {
                 id: createNameField
                 objectName: "profileCreateNameField"
                 Layout.fillWidth: true
                 implicitHeight: 36
-                placeholderText: "Ex. Streaming, Bureau, Gaming, Invité…"
+                placeholderText: dlg.tr("studio.profiles.namePlaceholder", null, "Ex. Streaming, Bureau, Gaming, Invité…")
                 placeholderTextColor: dlg.editorColors.muted
                 color: dlg.editorColors.text
                 selectionColor: dlg.editorColors.accent
@@ -208,13 +222,13 @@ Popup {
                 onAccepted: if (createNameField.text.trim().length > 0) createConfirmBtn.clicked()
             }
 
-            StudioFieldLabel { text: "Description (facultatif)"; color: dlg.editorColors.text }
+            StudioFieldLabel { text: dlg.tr("studio.profiles.descLabel", null, "Description (facultatif)"); color: dlg.editorColors.text }
             TextField {
                 id: createDescField
                 objectName: "profileCreateDescField"
                 Layout.fillWidth: true
                 implicitHeight: 36
-                placeholderText: "Usage prévu pour ce profil…"
+                placeholderText: dlg.tr("studio.profiles.descPlaceholder", null, "Usage prévu pour ce profil…")
                 placeholderTextColor: dlg.editorColors.muted
                 color: dlg.editorColors.text
                 selectionColor: dlg.editorColors.accent
@@ -234,7 +248,7 @@ Popup {
             StudioSwitch {
                 id: createSwitchToggle
                 Layout.fillWidth: true
-                text: "Basculer immédiatement sur ce profil"
+                text: dlg.tr("studio.profiles.switchNow", null, "Basculer immédiatement sur ce profil")
                 checked: true
             }
 
@@ -244,12 +258,12 @@ Popup {
                 Layout.fillWidth: true
                 spacing: 8
                 Item { Layout.fillWidth: true }
-                StudioButton { text: "Annuler"; onClicked: dlg.close() }
+                StudioButton { text: dlg.tr("studio.profiles.cancel", null, "Annuler"); onClicked: dlg.close() }
                 StudioButton {
                     id: createConfirmBtn
                     objectName: "profileCreateConfirmButton"
                     highlighted: true
-                    text: "Créer le profil"
+                    text: dlg.tr("studio.profiles.createConfirm", null, "Créer le profil")
                     enabled: !!dlg.profileManager && !dlg.profileManager.busy && createNameField.text.trim().length > 0
                     onClicked: {
                         dlg.profileManager.createProfile(createNameField.text.trim(), createDescField.text.trim(), createSwitchToggle.checked)
@@ -269,7 +283,7 @@ Popup {
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 10
-                StudioFieldLabel { text: "Profil source"; color: dlg.editorColors.text }
+                StudioFieldLabel { text: dlg.tr("studio.profiles.sourceLabel", null, "Profil source"); color: dlg.editorColors.text }
                 StudioComboBox {
                     id: cloneSourceCombo
                     objectName: "profileCloneSourceCombo"
@@ -287,19 +301,19 @@ Popup {
                         if (idx >= 0 && idx < dlg.profilesList.length) {
                             const src = dlg.profilesList[idx]
                             dlg.cloneSourceId = src.id
-                            cloneNameField.text = src.name + " (copie)"
+                            cloneNameField.text = dlg.tr("studio.profiles.copySuffix", { name: src.name }, src.name + " (copie)")
                         }
                     }
                 }
             }
 
-            StudioFieldLabel { text: "Nom du nouveau profil"; color: dlg.editorColors.text }
+            StudioFieldLabel { text: dlg.tr("studio.profiles.cloneNameLabel", null, "Nom du nouveau profil"); color: dlg.editorColors.text }
             TextField {
                 id: cloneNameField
                 objectName: "profileCloneNameField"
                 Layout.fillWidth: true
                 implicitHeight: 34
-                placeholderText: "Nom du clone…"
+                placeholderText: dlg.tr("studio.profiles.cloneNamePlaceholder", null, "Nom du clone…")
                 placeholderTextColor: dlg.editorColors.muted
                 color: dlg.editorColors.text
                 selectionColor: dlg.editorColors.accent
@@ -316,12 +330,12 @@ Popup {
                 }
             }
 
-            StudioFieldLabel { text: "Description (facultatif)"; color: dlg.editorColors.text }
+            StudioFieldLabel { text: dlg.tr("studio.profiles.descLabel", null, "Description (facultatif)"); color: dlg.editorColors.text }
             TextField {
                 id: cloneDescField
                 Layout.fillWidth: true
                 implicitHeight: 34
-                placeholderText: "Notes sur ce clone…"
+                placeholderText: dlg.tr("studio.profiles.cloneDescPlaceholder", null, "Notes sur ce clone…")
                 placeholderTextColor: dlg.editorColors.muted
                 color: dlg.editorColors.text
                 selectionColor: dlg.editorColors.accent
@@ -350,7 +364,7 @@ Popup {
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
                     spacing: 4
                     Text {
-                        text: "ÉLÉMENTS À INCLURE DANS LE CLONE"
+                        text: dlg.tr("studio.profiles.cloneIncludeHeading", null, "ÉLÉMENTS À INCLURE DANS LE CLONE")
                         color: dlg.editorColors.muted
                         font.pixelSize: 11
                         font.bold: true
@@ -359,28 +373,28 @@ Popup {
                         id: cloneLayoutSwitch
                         objectName: "profileCloneIncludeLayout"
                         Layout.fillWidth: true
-                        text: "Pages, widgets et réglages (dashboard.json + studio.ini)"
+                        text: dlg.tr("studio.profiles.cloneLayout", null, "Pages, widgets et réglages (dashboard.json + studio.ini)")
                         checked: true
                     }
                     StudioSwitch {
                         id: cloneTwitchSwitch
                         objectName: "profileCloneIncludeTwitch"
                         Layout.fillWidth: true
-                        text: "Comptes Twitch et favoris (permissions privées 600 conservées)"
+                        text: dlg.tr("studio.profiles.cloneTwitch", null, "Comptes Twitch et favoris (permissions privées 600 conservées)")
                         checked: true
                     }
                     StudioSwitch {
                         id: cloneObsSwitch
                         objectName: "profileCloneIncludeObs"
                         Layout.fillWidth: true
-                        text: "Configuration OBS WebSocket (chmod 600 conservé)"
+                        text: dlg.tr("studio.profiles.cloneObs", null, "Configuration OBS WebSocket (chmod 600 conservé)")
                         checked: true
                     }
                     StudioSwitch {
                         id: clonePlaylistsSwitch
                         objectName: "profileCloneIncludePlaylists"
                         Layout.fillWidth: true
-                        text: "Playlists musicales gérées"
+                        text: dlg.tr("studio.profiles.clonePlaylists", null, "Playlists musicales gérées")
                         checked: true
                     }
                 }
@@ -389,7 +403,7 @@ Popup {
             StudioSwitch {
                 id: cloneSwitchToggle
                 Layout.fillWidth: true
-                text: "Basculer immédiatement sur le profil cloné"
+                text: dlg.tr("studio.profiles.cloneSwitchNow", null, "Basculer immédiatement sur le profil cloné")
                 checked: true
             }
 
@@ -399,11 +413,11 @@ Popup {
                 Layout.fillWidth: true
                 spacing: 8
                 Item { Layout.fillWidth: true }
-                StudioButton { text: "Annuler"; onClicked: dlg.close() }
+                StudioButton { text: dlg.tr("studio.profiles.cancel", null, "Annuler"); onClicked: dlg.close() }
                 StudioButton {
                     objectName: "profileCloneConfirmButton"
                     highlighted: true
-                    text: "Cloner le profil"
+                    text: dlg.tr("studio.profiles.cloneConfirm", null, "Cloner le profil")
                     enabled: !!dlg.profileManager && !dlg.profileManager.busy && dlg.cloneSourceId.length > 0 && cloneNameField.text.trim().length > 0
                     onClicked: {
                         dlg.profileManager.cloneProfile(
@@ -530,7 +544,7 @@ Popup {
                                                 Text {
                                                     id: actLabel
                                                     anchors.centerIn: parent
-                                                    text: "Actif"
+                                                    text: dlg.tr("studio.profiles.activeBadge", null, "Actif")
                                                     color: dlg.editorColors.onAccent
                                                     font.pixelSize: 10
                                                     font.bold: true
@@ -561,7 +575,7 @@ Popup {
                                         StudioButton {
                                             visible: !pCard.isActive
                                             highlighted: true
-                                            text: "Activer"
+                                            text: dlg.tr("studio.profiles.activate", null, "Activer")
                                             enabled: !!dlg.profileManager && !dlg.profileManager.busy
                                             onClicked: {
                                                 dlg.profileManager.switchProfile(pCard.modelData.id)
@@ -569,7 +583,7 @@ Popup {
                                             }
                                         }
                                         StudioButton {
-                                            text: "Renommer"
+                                            text: dlg.tr("studio.profiles.rename", null, "Renommer")
                                             enabled: !!dlg.profileManager && !dlg.profileManager.busy
                                             onClicked: {
                                                 dlg.confirmDeleteId = ""
@@ -580,13 +594,13 @@ Popup {
                                             }
                                         }
                                         StudioButton {
-                                            text: "Cloner"
+                                            text: dlg.tr("studio.profiles.clone", null, "Cloner")
                                             enabled: !!dlg.profileManager && !dlg.profileManager.busy
                                             onClicked: dlg.openClone(pCard.modelData.id)
                                         }
                                         StudioButton {
                                             objectName: "profileDeleteBtn_" + pCard.modelData.id
-                                            text: pCard.confirmingDelete ? "Confirmer ?" : "Suppr."
+                                            text: pCard.confirmingDelete ? dlg.tr("studio.profiles.confirmDelete", null, "Confirmer ?") : dlg.tr("studio.profiles.deleteShort", null, "Suppr.")
                                             highlighted: pCard.confirmingDelete
                                             enabled: !!dlg.profileManager && !dlg.profileManager.busy && dlg.profilesList.length > 1
                                             onClicked: {
@@ -613,7 +627,7 @@ Popup {
                                             id: renameNameField
                                             Layout.fillWidth: true
                                             implicitHeight: 32
-                                            placeholderText: "Nom du profil"
+                                            placeholderText: dlg.tr("studio.profiles.nameLabel", null, "Nom du profil")
                                             color: dlg.editorColors.text
                                             selectionColor: dlg.editorColors.accent
                                             selectedTextColor: dlg.editorColors.onAccent
@@ -630,7 +644,7 @@ Popup {
                                         }
                                         StudioButton {
                                             highlighted: true
-                                            text: "Enregistrer"
+                                            text: dlg.tr("studio.profiles.save", null, "Enregistrer")
                                             enabled: renameNameField.text.trim().length > 0
                                             onClicked: {
                                                 dlg.profileManager.renameProfile(pCard.modelData.id, renameNameField.text.trim(), renameDescField.text.trim())
@@ -638,7 +652,7 @@ Popup {
                                             }
                                         }
                                         StudioButton {
-                                            text: "Annuler"
+                                            text: dlg.tr("studio.profiles.cancel", null, "Annuler")
                                             onClicked: dlg.editingProfileId = ""
                                         }
                                     }
@@ -646,7 +660,7 @@ Popup {
                                         id: renameDescField
                                         Layout.fillWidth: true
                                         implicitHeight: 30
-                                        placeholderText: "Description (facultatif)"
+                                        placeholderText: dlg.tr("studio.profiles.descLabel", null, "Description (facultatif)")
                                         placeholderTextColor: dlg.editorColors.muted
                                         color: dlg.editorColors.text
                                         selectionColor: dlg.editorColors.accent
@@ -674,7 +688,7 @@ Popup {
                 spacing: 8
                 Text {
                     Layout.fillWidth: true
-                    text: "Chaque profil conserve ses propres pages, widgets, comptes Twitch/OBS, favoris et playlists."
+                    text: dlg.tr("studio.profiles.manageFooter", null, "Chaque profil conserve ses propres pages, widgets, comptes Twitch/OBS, favoris et playlists.")
                     color: dlg.editorColors.muted
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -682,7 +696,7 @@ Popup {
                 }
                 StudioButton {
                     objectName: "profileManageCloseButton"
-                    text: "Fermer"
+                    text: dlg.tr("studio.profiles.close", null, "Fermer")
                     onClicked: dlg.close()
                 }
             }

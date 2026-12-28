@@ -9,7 +9,19 @@ Item {
     required property var account
     property var obsAccount: null
     property var obsState: null
+    property var i18n: null
     property bool active: false
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function categoryLabel(cat) {
+        return cat === "Autres outils" ? tr("studio.accounts.otherTools", null, "Autres outils") : cat
+    }
     property string category: "Twitch"
     property string pendingDisconnectId: ""
     property string pendingDisconnectLogin: ""
@@ -58,7 +70,7 @@ Item {
         property bool granted: false
         Layout.fillWidth: true
         Text { Layout.fillWidth: true; text: parent.label; color: panel.editorColors.text; font.pixelSize: 14 }
-        Text { text: parent.granted ? "Autorisé" : "Non autorisé"; color: parent.granted ? panel.editorColors.accentText : panel.editorColors.muted; font.pixelSize: 13 }
+        Text { text: parent.granted ? panel.tr("studio.accounts.granted", null, "Autorisé") : panel.tr("studio.accounts.notGranted", null, "Non autorisé"); color: parent.granted ? panel.editorColors.accentText : panel.editorColors.muted; font.pixelSize: 13 }
     }
     RowLayout {
         anchors.fill: parent; spacing: 12
@@ -66,19 +78,19 @@ Item {
             Layout.preferredWidth: 214; Layout.fillHeight: true; radius: 8; color: panel.editorColors.panel
             ColumnLayout {
                 anchors.fill: parent; anchors.margins: 12; spacing: 8
-                Note { text: "PLATEFORMES"; font.bold: true }
+                Note { text: panel.tr("studio.accounts.platformsHeading", null, "PLATEFORMES"); font.bold: true }
                 Repeater {
                     model: ["Twitch", "YouTube"]
-                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: modelData; selected: panel.category === modelData; onClicked: panel.category = modelData }
+                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: panel.categoryLabel(modelData); selected: panel.category === modelData; onClicked: panel.category = modelData }
                 }
                 Rule {}
-                Note { text: "OUTILS"; font.bold: true }
+                Note { text: panel.tr("studio.accounts.toolsHeading", null, "OUTILS"); font.bold: true }
                 Repeater {
                     model: ["OBS Studio", "Autres outils"]
-                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: modelData; selected: panel.category === modelData; onClicked: panel.category = modelData }
+                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: panel.categoryLabel(modelData); selected: panel.category === modelData; onClicked: panel.category = modelData }
                 }
                 Item { Layout.fillHeight: true }
-                Note { text: "Les connexions sont indépendantes des thèmes et des pages." }
+                Note { text: panel.tr("studio.accounts.independentNote", null, "Les connexions sont indépendantes des thèmes et des pages.") }
             }
         }
         ScrollView {
@@ -86,8 +98,8 @@ Item {
             Layout.fillWidth: true; Layout.fillHeight: true; clip: true; contentWidth: availableWidth
             ColumnLayout {
                 width: accountScroll.availableWidth; spacing: 12
-                Heading { text: panel.category; font.pixelSize: 24 }
-                Note { text: panel.category === "Twitch" ? "Connecte un ou plusieurs comptes Twitch et gère les favoris affiliés à chaque compte. Chaque widget Twitch choisit son compte dans l’inspecteur." : panel.category === "OBS Studio" ? "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour les widgets OBS et Streaming (état du stream, sélection de scènes)." : "Cette intégration sera disponible dans une prochaine version." }
+                Heading { text: panel.categoryLabel(panel.category); font.pixelSize: 24 }
+                Note { text: panel.category === "Twitch" ? panel.tr("studio.accounts.twitchIntro", null, "Connecte un ou plusieurs comptes Twitch et gère les favoris affiliés à chaque compte. Chaque widget Twitch choisit son compte dans l’inspecteur.") : panel.category === "OBS Studio" ? panel.tr("studio.accounts.obsIntro", null, "Connexion locale OBS WebSocket v5 (OBS Studio 28+) pour les widgets OBS et Streaming (état du stream, sélection de scènes).") : panel.tr("studio.accounts.comingSoonIntro", null, "Cette intégration sera disponible dans une prochaine version.") }
                 ColumnLayout {
                     visible: panel.category === "Twitch"
                     Layout.fillWidth: true
@@ -105,20 +117,24 @@ Item {
                                     Layout.fillWidth: true; spacing: 2
                                     Heading {
                                         font.pixelSize: 17
-                                        text: panel.twitchAccounts.length === 0 ? "Aucun compte Twitch connecté" : (panel.twitchAccounts.length === 1 ? "1 compte Twitch configuré (sélectionné par défaut)" : panel.twitchAccounts.length + " comptes Twitch configurés")
+                                        text: panel.twitchAccounts.length === 0
+                                            ? panel.tr("studio.accounts.twitchNone", null, "Aucun compte Twitch connecté")
+                                            : (panel.twitchAccounts.length === 1
+                                                ? panel.tr("studio.accounts.twitchOne", null, "1 compte Twitch configuré (sélectionné par défaut)")
+                                                : panel.tr("studio.accounts.twitchMany", { count: panel.twitchAccounts.length }, panel.twitchAccounts.length + " comptes Twitch configurés"))
                                     }
-                                    Note { text: panel.account.changing ? "Mise à jour des comptes en cours…" : (panel.account.info.configured ? "Chaque compte possède ses propres favoris Twitch et autorisations chat." : panel.account.info.message) }
+                                    Note { text: panel.account.changing ? panel.tr("studio.accounts.updatingAccounts", null, "Mise à jour des comptes en cours…") : (panel.account.info.configured ? panel.tr("studio.accounts.twitchPerAccountNote", null, "Chaque compte possède ses propres favoris Twitch et autorisations chat.") : panel.account.info.message) }
                                 }
                                 StudioButton {
                                     objectName: "twitchAddAccountButton"
-                                    text: panel.twitchAccounts.length === 0 ? "Connecter Twitch" : "+ Ajouter un compte"
+                                    text: panel.twitchAccounts.length === 0 ? panel.tr("studio.accounts.connectTwitch", null, "Connecter Twitch") : panel.tr("studio.accounts.addAccount", null, "+ Ajouter un compte")
                                     highlighted: true
                                     enabled: panel.account.info.configured && !panel.account.busy
                                     onClicked: panel.account.start("add")
                                 }
-                                StudioButton { text: "Actualiser"; enabled: !panel.account.busy; onClicked: panel.account.refresh() }
+                                StudioButton { text: panel.tr("studio.accounts.refresh", null, "Actualiser"); enabled: !panel.account.busy; onClicked: panel.account.refresh() }
                             }
-                            Note { visible: !panel.account.info.configured; text: "Configuration initiale requise : python3 backend/configure_twitch.py (Client ID et secret). Aucun secret n’est affiché ici." }
+                            Note { visible: !panel.account.info.configured; text: panel.tr("studio.accounts.twitchConfigRequired", null, "Configuration initiale requise : python3 backend/configure_twitch.py (Client ID et secret). Aucun secret n’est affiché ici.") }
                             Rectangle {
                                 Layout.fillWidth: true; visible: panel.account.operation === "authorize" || panel.account.operation === "add"; implicitHeight: deviceContent.implicitHeight + 24
                                 radius: 6; color: panel.editorColors.bg; border.color: panel.editorColors.border
@@ -126,17 +142,17 @@ Item {
                                     id: deviceContent
                                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
                                     spacing: 8
-                                    Heading { text: panel.account.operation === "add" ? "Ajouter un compte Twitch" : "Autorisation Twitch"; font.pixelSize: 16 }
-                                    Note { text: panel.account.deviceCode ? "Ouvre Twitch, connecte-toi au compte voulu et saisis ce code. Ne le partage pas." : "Préparation du code d’autorisation…" }
+                                    Heading { text: panel.account.operation === "add" ? panel.tr("studio.accounts.addTwitchAccount", null, "Ajouter un compte Twitch") : panel.tr("studio.accounts.twitchAuthTitle", null, "Autorisation Twitch"); font.pixelSize: 16 }
+                                    Note { text: panel.account.deviceCode ? panel.tr("studio.accounts.deviceCodePrompt", null, "Ouvre Twitch, connecte-toi au compte voulu et saisis ce code. Ne le partage pas.") : panel.tr("studio.accounts.deviceCodePreparing", null, "Préparation du code d’autorisation…") }
                                     Text { Layout.fillWidth: true; visible: panel.account.deviceCode !== ""; text: panel.account.deviceCode; font.pixelSize: 26; font.bold: true; color: panel.editorColors.accent; textFormat: Text.PlainText }
                                     RowLayout {
-                                        StudioButton { text: "Ouvrir Twitch"; enabled: panel.account.deviceCode !== ""; onClicked: Qt.openUrlExternally("https://www.twitch.tv/activate") }
-                                        StudioButton { text: "Annuler"; onClicked: panel.account.cancel() }
+                                        StudioButton { text: panel.tr("studio.accounts.openTwitch", null, "Ouvrir Twitch"); enabled: panel.account.deviceCode !== ""; onClicked: Qt.openUrlExternally("https://www.twitch.tv/activate") }
+                                        StudioButton { text: panel.tr("studio.accounts.cancel", null, "Annuler"); onClicked: panel.account.cancel() }
                                     }
                                 }
                             }
                             Note { visible: panel.account.feedback !== ""; text: panel.account.feedback }
-                            Note { visible: panel.account.changing; text: "Le chat et l’envoi sont suspendus. La lecture vidéo continue." }
+                            Note { visible: panel.account.changing; text: panel.tr("studio.accounts.chatPausedNote", null, "Le chat et l’envoi sont suspendus. La lecture vidéo continue.") }
                         }
                     }
                     Repeater {
@@ -163,7 +179,7 @@ Item {
                                         Layout.fillWidth: true; spacing: 3
                                         RowLayout {
                                             Layout.fillWidth: true; spacing: 8
-                                            Heading { Layout.fillWidth: false; text: accountCard.modelData.login ? "@" + accountCard.modelData.login : ("Compte #" + accountCard.modelData.user_id) }
+                                            Heading { Layout.fillWidth: false; text: accountCard.modelData.login ? "@" + accountCard.modelData.login : panel.tr("studio.accounts.accountFallback", { id: accountCard.modelData.user_id }, "Compte #" + accountCard.modelData.user_id) }
                                             Rectangle {
                                                 visible: panel.twitchAccounts.length === 1
                                                 color: panel.editorColors.surface
@@ -175,38 +191,38 @@ Item {
                                                 Text {
                                                     id: defaultBadgeText
                                                     anchors.centerIn: parent
-                                                    text: "Par défaut"
+                                                    text: panel.tr("studio.accounts.defaultBadge", null, "Par défaut")
                                                     color: panel.editorColors.accentText
                                                     font.pixelSize: 11; font.bold: true; textFormat: Text.PlainText
                                                 }
                                             }
                                             Item { Layout.fillWidth: true }
                                         }
-                                        Note { text: panel.account.changing ? "Opération en cours…" : (accountCard.modelData.message || (accountCard.modelData.connected ? "Compte Twitch vérifié." : "Autorisation à renouveler.")) }
+                                        Note { text: panel.account.changing ? panel.tr("studio.accounts.operationInProgress", null, "Opération en cours…") : (accountCard.modelData.message || (accountCard.modelData.connected ? panel.tr("studio.accounts.twitchVerified", null, "Compte Twitch vérifié.") : panel.tr("studio.accounts.authRenewNeeded", null, "Autorisation à renouveler."))) }
                                     }
                                 }
                                 Rule {}
-                                PermissionRow { label: "Lecture du chat"; granted: accountCard.modelData.read === true && !panel.account.changing }
-                                PermissionRow { label: "Écriture et réponses"; granted: accountCard.modelData.write === true && !panel.account.changing }
-                                PermissionRow { label: "Lecture des chaînes suivies"; granted: accountCard.modelData.follows === true && !panel.account.changing }
+                                PermissionRow { label: panel.tr("studio.accounts.permRead", null, "Lecture du chat"); granted: accountCard.modelData.read === true && !panel.account.changing }
+                                PermissionRow { label: panel.tr("studio.accounts.permWrite", null, "Écriture et réponses"); granted: accountCard.modelData.write === true && !panel.account.changing }
+                                PermissionRow { label: panel.tr("studio.accounts.permFollows", null, "Lecture des chaînes suivies"); granted: accountCard.modelData.follows === true && !panel.account.changing }
                                 Rule {}
                                 RowLayout {
                                     Layout.fillWidth: true; spacing: 8
                                     StudioButton {
                                         objectName: "manageFavoritesButton-" + accountCard.modelData.user_id
-                                        text: "Gérer les favoris…"
+                                        text: panel.tr("studio.accounts.manageFavorites", null, "Gérer les favoris…")
                                         highlighted: true
                                         enabled: !panel.account.busy
                                         onClicked: panel.manageFavoritesRequested(accountCard.modelData.user_id)
                                     }
                                     StudioButton {
-                                        text: !accountCard.modelData.connected ? "Reconnecter" : (accountCard.modelData.write && accountCard.modelData.follows === true ? "Renouveler" : "Compléter les autorisations")
+                                        text: !accountCard.modelData.connected ? panel.tr("studio.accounts.reconnect", null, "Reconnecter") : (accountCard.modelData.write && accountCard.modelData.follows === true ? panel.tr("studio.accounts.renew", null, "Renouveler") : panel.tr("studio.accounts.completePerms", null, "Compléter les autorisations"))
                                         enabled: panel.account.info.configured && !panel.account.busy
                                         onClicked: panel.account.start("authorize", accountCard.modelData.user_id)
                                     }
                                     StudioButton {
                                         objectName: "disconnectAccountButton-" + accountCard.modelData.user_id
-                                        text: "Déconnecter localement"
+                                        text: panel.tr("studio.accounts.disconnectLocal", null, "Déconnecter localement")
                                         enabled: !panel.account.busy
                                         onClicked: panel.requestDisconnect(accountCard.modelData.user_id, accountCard.modelData.login)
                                     }
@@ -216,7 +232,7 @@ Item {
                     }
                     Note {
                         visible: panel.twitchAccounts.length > 0
-                        text: "Le compte d’envoi et les favoris sont propres à chaque compte Twitch connecté. Sélectionne le compte voulu sur chaque widget dans Pages et widgets."
+                        text: panel.tr("studio.accounts.twitchMultiNote", null, "Le compte d’envoi et les favoris sont propres à chaque compte Twitch connecté. Sélectionne le compte voulu sur chaque widget dans Pages et widgets.")
                     }
                 }
                 Rectangle {
@@ -234,26 +250,26 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 3
-                                Heading { text: panel.obsAccount && panel.obsAccount.info.configured ? (panel.obsState && panel.obsState.obs_connected ? "OBS WebSocket connecté" : "OBS WebSocket configuré") : "OBS WebSocket non configuré" }
-                                Note { text: panel.obsAccount && panel.obsAccount.info.configured && panel.obsState && panel.obsState.message ? panel.obsState.message : (panel.obsAccount ? panel.obsAccount.info.message : "Service OBS indisponible.") }
+                                Heading { text: panel.obsAccount && panel.obsAccount.info.configured ? (panel.obsState && panel.obsState.obs_connected ? panel.tr("studio.accounts.obsConnected", null, "OBS WebSocket connecté") : panel.tr("studio.accounts.obsConfigured", null, "OBS WebSocket configuré")) : panel.tr("studio.accounts.obsNotConfigured", null, "OBS WebSocket non configuré") }
+                                Note { text: panel.obsAccount && panel.obsAccount.info.configured && panel.obsState && panel.obsState.message ? panel.obsState.message : (panel.obsAccount ? panel.obsAccount.info.message : panel.tr("studio.accounts.obsUnavailable", null, "Service OBS indisponible.")) }
                             }
                             StudioButton {
                                 objectName: "obsReconnectButton"
                                 visible: !!panel.obsAccount && panel.obsAccount.info.configured && !(panel.obsState && panel.obsState.obs_connected)
-                                text: "Reconnecter"
+                                text: panel.tr("studio.accounts.reconnect", null, "Reconnecter")
                                 highlighted: true
                                 enabled: !panel.obsAccount.busy
                                 onClicked: panel.obsReconnectRequested()
                             }
-                            StudioButton { text: "Actualiser"; enabled: !!panel.obsAccount && !panel.obsAccount.busy; onClicked: panel.obsAccount.refresh() }
+                            StudioButton { text: panel.tr("studio.accounts.refresh", null, "Actualiser"); enabled: !!panel.obsAccount && !panel.obsAccount.busy; onClicked: panel.obsAccount.refresh() }
                         }
                         Rule {}
-                        Note { text: "Dans OBS Studio : Outils → Paramètres du serveur WebSocket → Activer le serveur WebSocket. Le mot de passe est enregistré localement en mode 600 (obs.json), jamais dans dashboard.json." }
+                        Note { text: panel.tr("studio.accounts.obsGuide", null, "Dans OBS Studio : Outils → Paramètres du serveur WebSocket → Activer le serveur WebSocket. Le mot de passe est enregistré localement en mode 600 (obs.json), jamais dans dashboard.json.") }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 10
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 4
-                                StudioFieldLabel { theme: panel.editorColors; text: "Adresse hôte" }
+                                StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.obsHost", null, "Adresse hôte") }
                                 TextField {
                                     id: obsHostField
                                     objectName: "obsHostField"
@@ -269,7 +285,7 @@ Item {
                             }
                             ColumnLayout {
                                 Layout.preferredWidth: 120; spacing: 4
-                                StudioFieldLabel { theme: panel.editorColors; text: "Port" }
+                                StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.obsPort", null, "Port") }
                                 TextField {
                                     id: obsPortField
                                     objectName: "obsPortField"
@@ -287,13 +303,13 @@ Item {
                         }
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 4
-                            StudioFieldLabel { theme: panel.editorColors; text: "Mot de passe WebSocket (optionnel)" }
+                            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.accounts.obsPassword", null, "Mot de passe WebSocket (optionnel)") }
                             TextField {
                                 id: obsPasswordField
                                 objectName: "obsPasswordField"
                                 Layout.fillWidth: true; Layout.preferredHeight: 38
                                 echoMode: TextInput.Password
-                                placeholderText: panel.obsAccount && panel.obsAccount.info.has_password ? "Mot de passe enregistré — laisser vide pour conserver" : "Laisser vide si authentification désactivée"
+                                placeholderText: panel.obsAccount && panel.obsAccount.info.has_password ? panel.tr("studio.accounts.obsPasswordSaved", null, "Mot de passe enregistré — laisser vide pour conserver") : panel.tr("studio.accounts.obsPasswordEmpty", null, "Laisser vide si authentification désactivée")
                                 selectByMouse: true
                                 color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
                                 selectionColor: panel.editorColors.accent; selectedTextColor: panel.editorColors.onAccent
@@ -307,7 +323,7 @@ Item {
                             StudioSwitch {
                                 id: obsAutoReconnectSwitch
                                 objectName: "obsAutoReconnectSwitch"
-                                text: "Reconnexion automatique en cas de perte de connexion"
+                                text: panel.tr("studio.accounts.obsAutoReconnect", null, "Reconnexion automatique en cas de perte de connexion")
                                 checked: panel.obsAccount && panel.obsAccount.info.auto_reconnect !== undefined ? panel.obsAccount.info.auto_reconnect : true
                             }
                         }
@@ -315,7 +331,7 @@ Item {
                             Layout.fillWidth: true; spacing: 8
                             enabled: obsAutoReconnectSwitch.checked
                             opacity: enabled ? 1.0 : 0.55
-                            StudioFieldLabel { Layout.fillWidth: true; theme: panel.editorColors; text: "Tentatives de reconnexion (0 = illimité, max 99)" }
+                            StudioFieldLabel { Layout.fillWidth: true; theme: panel.editorColors; text: panel.tr("studio.accounts.obsReconnectAttempts", null, "Tentatives de reconnexion (0 = illimité, max 99)") }
                             StudioButton {
                                 text: "−"
                                 enabled: obsAutoReconnectSwitch.checked && (parseInt(obsReconnectAttemptsField.text, 10) || 0) > 0
@@ -346,12 +362,12 @@ Item {
                                 }
                             }
                         }
-                        Note { text: "Une connexion unique reste ouverte tant qu’un compte OBS est configuré et est réutilisée par tous les widgets OBS." }
+                        Note { text: panel.tr("studio.accounts.obsSingleConnNote", null, "Une connexion unique reste ouverte tant qu’un compte OBS est configuré et est réutilisée par tous les widgets OBS.") }
                         RowLayout {
                             Layout.fillWidth: true; spacing: 8
                             StudioButton {
                                 objectName: "obsSaveButton"
-                                text: "Enregistrer"
+                                text: panel.tr("studio.accounts.save", null, "Enregistrer")
                                 highlighted: true
                                 enabled: !!panel.obsAccount && !panel.obsAccount.busy
                                 onClicked: {
@@ -362,13 +378,13 @@ Item {
                             }
                             StudioButton {
                                 objectName: "obsTestButton"
-                                text: "Tester la connexion"
+                                text: panel.tr("studio.accounts.testConnection", null, "Tester la connexion")
                                 enabled: !!panel.obsAccount && panel.obsAccount.info.configured && !panel.obsAccount.busy
                                 onClicked: panel.obsAccount.testConnection()
                             }
                             StudioButton {
                                 objectName: "obsClearButton"
-                                text: "Effacer"
+                                text: panel.tr("studio.accounts.clear", null, "Effacer")
                                 enabled: !!panel.obsAccount && panel.obsAccount.info.configured && !panel.obsAccount.busy
                                 onClicked: {
                                     obsPasswordField.text = ""
@@ -390,8 +406,8 @@ Item {
                     visible: panel.category !== "Twitch" && panel.category !== "OBS Studio"; Layout.fillWidth: true; implicitHeight: 116; radius: 8; color: panel.editorColors.panel; border.color: panel.editorColors.border
                     ColumnLayout {
                         anchors { left: parent.left; right: parent.right; top: parent.top; margins: 16 }
-                        Heading { text: "À venir"; font.pixelSize: 17 }
-                        Note { text: panel.category === "YouTube" ? "Connexion de compte et chat YouTube." : "Cet espace accueillera de nouvelles intégrations." }
+                        Heading { text: panel.tr("studio.accounts.comingSoonTitle", null, "À venir"); font.pixelSize: 17 }
+                        Note { text: panel.category === "YouTube" ? panel.tr("studio.accounts.youtubeComingSoon", null, "Connexion de compte et chat YouTube.") : panel.tr("studio.accounts.otherComingSoon", null, "Cet espace accueillera de nouvelles intégrations.") }
                     }
                 }
                 Item { Layout.fillHeight: true }
@@ -401,11 +417,11 @@ Item {
     Dialog {
         palette: panel.palette
         id: disconnectDialog
-        title: panel.pendingDisconnectLogin ? ("Déconnecter @" + panel.pendingDisconnectLogin + " ?") : "Déconnecter le compte Twitch ?"; standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
+        title: panel.pendingDisconnectLogin ? panel.tr("studio.accounts.disconnectTitleLogin", { login: panel.pendingDisconnectLogin }, "Déconnecter @" + panel.pendingDisconnectLogin + " ?") : panel.tr("studio.accounts.disconnectTitleGeneric", null, "Déconnecter le compte Twitch ?"); standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
         // Fix the Dialog implicit width itself, independent of wrapped Text sizing.
         implicitWidth: 350 + leftPadding + rightPadding
         objectName: "twitchDisconnectDialog"
-        contentItem: Text { wrapMode: Text.WordWrap; text: "Le jeton chat local de ce compte sera supprimé. Ses favoris enregistrés localement, la lecture vidéo et la configuration de l’application restent intacts. Pour révoquer l’accès distant, utilise les paramètres Twitch."; color: panel.editorColors.text; textFormat: Text.PlainText }
+        contentItem: Text { wrapMode: Text.WordWrap; text: panel.tr("studio.accounts.disconnectBody", null, "Le jeton chat local de ce compte sera supprimé. Ses favoris enregistrés localement, la lecture vidéo et la configuration de l’application restent intacts. Pour révoquer l’accès distant, utilise les paramètres Twitch."); color: panel.editorColors.text; textFormat: Text.PlainText }
         onAccepted: {
             const targetId = panel.pendingDisconnectId
             panel.pendingDisconnectId = ""

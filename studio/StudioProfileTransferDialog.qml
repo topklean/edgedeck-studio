@@ -8,6 +8,20 @@ Popup {
     objectName: "studioProfileTransferDialog"
     readonly property var editorColors: StudioPalette.forItem(dlg)
     property var profileManager: null
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
 
     property string mode: "copy" // "copy" | "move"
     property string activeSection: "pages" // "pages" | "widgets" | "accounts" | "playlists" | "settings"
@@ -129,7 +143,9 @@ Popup {
 
     function executeTransfer() {
         if (!profileManager || !sourceId || !targetId || sourceId === targetId || totalSelectedCount === 0) return
-        feedbackText = mode === "move" ? "Déplacement en cours…" : "Copie en cours…"
+        feedbackText = mode === "move"
+            ? tr("studio.transfer.movingProgress", null, "Déplacement en cours…")
+            : tr("studio.transfer.copyingProgress", null, "Copie en cours…")
         feedbackError = false
         feedbackWarnings = []
         profileManager.transferElements({
@@ -163,7 +179,9 @@ Popup {
         }
         function onTransferCompleted(ok, message, warnings, counts) {
             dlg.feedbackError = !ok
-            dlg.feedbackText = message || (ok ? "Transfert terminé." : "Échec du transfert.")
+            dlg.feedbackText = message || (ok
+                ? dlg.tr("studio.transfer.done", null, "Transfert terminé.")
+                : dlg.tr("studio.transfer.failed", null, "Échec du transfert."))
             dlg.feedbackWarnings = Array.isArray(warnings) ? warnings : []
             if (ok) {
                 dlg.selectedPages = []
@@ -291,7 +309,7 @@ Popup {
             spacing: 10
             Text {
                 Layout.fillWidth: true
-                text: "Transférer des éléments entre profils"
+                text: dlg.tr("studio.transfer.title", null, "Transférer des éléments entre profils")
                 color: dlg.editorColors.text
                 font.pixelSize: 17
                 font.bold: true
@@ -302,13 +320,13 @@ Popup {
                 spacing: 4
                 StudioButton {
                     objectName: "transferModeCopyButton"
-                    text: "Copier"
+                    text: dlg.tr("studio.transfer.copy", null, "Copier")
                     highlighted: dlg.mode === "copy"
                     onClicked: dlg.mode = "copy"
                 }
                 StudioButton {
                     objectName: "transferModeMoveButton"
-                    text: "Déplacer"
+                    text: dlg.tr("studio.transfer.move", null, "Déplacer")
                     highlighted: dlg.mode === "move"
                     onClicked: dlg.mode = "move"
                 }
@@ -332,7 +350,7 @@ Popup {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    Text { text: "PROFIL SOURCE"; color: dlg.editorColors.muted; font.pixelSize: 10; font.bold: true }
+                    Text { text: dlg.tr("studio.transfer.sourceProfile", null, "PROFIL SOURCE"); color: dlg.editorColors.muted; font.pixelSize: 10; font.bold: true }
                     StudioComboBox {
                         id: srcCombo
                         objectName: "transferSourceCombo"
@@ -367,7 +385,7 @@ Popup {
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 2
-                    Text { text: "PROFIL DESTINATION"; color: dlg.editorColors.muted; font.pixelSize: 10; font.bold: true }
+                    Text { text: dlg.tr("studio.transfer.targetProfile", null, "PROFIL DESTINATION"); color: dlg.editorColors.muted; font.pixelSize: 10; font.bold: true }
                     StudioComboBox {
                         id: dstCombo
                         objectName: "transferTargetCombo"
@@ -399,11 +417,11 @@ Popup {
             spacing: 5
             Repeater {
                 model: [
-                    { key: "pages", label: "Pages", count: dlg.selectedPages.length },
-                    { key: "widgets", label: "Widgets", count: dlg.selectedWidgets.length },
-                    { key: "accounts", label: "Comptes", count: dlg.selectedTwitch.length + (dlg.includeObs ? 1 : 0) },
-                    { key: "playlists", label: "Playlists", count: dlg.selectedPlaylists.length },
-                    { key: "settings", label: "Réglages", count: dlg.copySettings ? 1 : 0 }
+                    { key: "pages", label: dlg.tr("studio.transfer.tabPages", null, "Pages"), count: dlg.selectedPages.length },
+                    { key: "widgets", label: dlg.tr("studio.transfer.tabWidgets", null, "Widgets"), count: dlg.selectedWidgets.length },
+                    { key: "accounts", label: dlg.tr("studio.transfer.tabAccounts", null, "Comptes"), count: dlg.selectedTwitch.length + (dlg.includeObs ? 1 : 0) },
+                    { key: "playlists", label: dlg.tr("studio.transfer.tabPlaylists", null, "Playlists"), count: dlg.selectedPlaylists.length },
+                    { key: "settings", label: dlg.tr("studio.transfer.tabSettings", null, "Réglages"), count: dlg.copySettings ? 1 : 0 }
                 ]
                 delegate: Button {
                     id: secBtn
@@ -450,7 +468,7 @@ Popup {
                 anchors.centerIn: parent
                 width: parent.width - 40
                 visible: dlg.profilesList.length < 2
-                text: "Crée au moins un second profil pour pouvoir copier ou déplacer des éléments entre profils."
+                text: dlg.tr("studio.transfer.needTwoProfiles", null, "Crée au moins un second profil pour pouvoir copier ou déplacer des éléments entre profils.")
                 color: dlg.editorColors.muted
                 font.pixelSize: 13
                 wrapMode: Text.WordWrap
@@ -469,11 +487,11 @@ Popup {
                     visible: dlg.activeSection === "widgets"
                     spacing: 8
 
-                    Text { text: "Page source :"; color: dlg.editorColors.muted; font.pixelSize: 12 }
+                    Text { text: dlg.tr("studio.transfer.sourcePage", null, "Page source :"); color: dlg.editorColors.muted; font.pixelSize: 12 }
                     StudioComboBox {
                         Layout.fillWidth: true
                         model: {
-                            const base = [{ pid: "", name: "Toutes les pages" }]
+                            const base = [{ pid: "", name: dlg.tr("studio.transfer.allPages", null, "Toutes les pages") }]
                             const sp = dlg.sourceInventory && Array.isArray(dlg.sourceInventory.pages) ? dlg.sourceInventory.pages : []
                             return base.concat(sp)
                         }
@@ -491,7 +509,7 @@ Popup {
                         }
                     }
 
-                    Text { text: "Vers page cible :"; color: dlg.editorColors.muted; font.pixelSize: 12 }
+                    Text { text: dlg.tr("studio.transfer.targetPage", null, "Vers page cible :"); color: dlg.editorColors.muted; font.pixelSize: 12 }
                     StudioComboBox {
                         objectName: "transferTargetPageCombo"
                         Layout.fillWidth: true
@@ -515,7 +533,7 @@ Popup {
                 Text {
                     Layout.fillWidth: true
                     visible: dlg.activeSection === "pages" && dlg.moveLeavesNoPages
-                    text: "Attention : le profil source doit conserver au moins une page. La dernière page sélectionnée restera dans la source."
+                    text: dlg.tr("studio.transfer.moveAllPagesWarning", null, "Attention : le profil source doit conserver au moins une page. La dernière page sélectionnée restera dans la source.")
                     color: dlg.editorColors.danger
                     font.pixelSize: 12
                     wrapMode: Text.WordWrap
@@ -579,9 +597,9 @@ Popup {
                                 objectName: "transferPageRow_" + modelData.pid
                                 checked: dlg.selectedPages.indexOf(modelData.pid) >= 0
                                 title: modelData.name
-                                subtitle: (modelData.widgetCount || 0) + ((modelData.widgetCount || 0) > 1 ? " widgets" : " widget")
-                                    + (modelData.icon ? " · icône : " + modelData.icon : "")
-                                badge: dlg.mode === "move" ? "Déplacer" : "Copier"
+                                subtitle: dlg.trn("studio.pages.widgetCount", modelData.widgetCount || 0, null, "{count} widget", "{count} widgets")
+                                    + (modelData.icon ? dlg.tr("studio.transfer.iconMeta", { icon: modelData.icon }, " · icône : " + modelData.icon) : "")
+                                badge: dlg.mode === "move" ? dlg.tr("studio.transfer.move", null, "Déplacer") : dlg.tr("studio.transfer.copy", null, "Copier")
                                 onToggled: dlg.selectedPages = dlg._toggleInArray(dlg.selectedPages, modelData.pid)
                             }
                         }
@@ -594,15 +612,15 @@ Popup {
                                 objectName: "transferWidgetRow_" + modelData.wid
                                 checked: dlg.selectedWidgets.indexOf(modelData.wid) >= 0
                                 title: (modelData.label && modelData.label.length > 0 ? modelData.label : modelData.kind)
-                                subtitle: "Page « " + modelData.pageName + " » · " + modelData.kind + " (" + modelData.gw + "×" + modelData.gh + ")"
-                                badge: modelData.single ? "Unique" : ""
+                                subtitle: dlg.tr("studio.transfer.widgetSubtitle", { page: modelData.pageName, kind: modelData.kind, w: modelData.gw, h: modelData.gh }, "Page « " + modelData.pageName + " » · " + modelData.kind + " (" + modelData.gw + "×" + modelData.gh + ")")
+                                badge: modelData.single ? dlg.tr("studio.transfer.uniqueBadge", null, "Unique") : ""
                                 onToggled: dlg.selectedWidgets = dlg._toggleInArray(dlg.selectedWidgets, modelData.wid)
                             }
                         }
                         Text {
                             Layout.fillWidth: true
                             visible: dlg.activeSection === "widgets" && dlg.filteredSourceWidgets.length === 0
-                            text: "Aucun widget dans cette sélection."
+                            text: dlg.tr("studio.transfer.noWidgets", null, "Aucun widget dans cette sélection.")
                             color: dlg.editorColors.muted
                             font.pixelSize: 12
                         }
@@ -616,8 +634,8 @@ Popup {
                                 checked: dlg.selectedTwitch.indexOf(modelData.user_id) >= 0
                                 title: "Twitch · " + modelData.login
                                 subtitle: modelData.hasFavorites
-                                    ? ("Inclut " + modelData.favoriteCount + " favori(s) affilié(s) · permissions privées 600")
-                                    : "Compte Twitch · permissions privées 600"
+                                    ? dlg.tr("studio.transfer.twitchWithFavorites", { count: modelData.favoriteCount }, "Inclut " + modelData.favoriteCount + " favori(s) affilié(s) · permissions privées 600")
+                                    : dlg.tr("studio.transfer.twitchNoFavorites", null, "Compte Twitch · permissions privées 600")
                                 badge: "Twitch"
                                 onToggled: dlg.selectedTwitch = dlg._toggleInArray(dlg.selectedTwitch, modelData.user_id)
                             }
@@ -628,7 +646,7 @@ Popup {
                             checked: dlg.includeObs
                             title: "OBS WebSocket"
                             subtitle: dlg.sourceInventory && dlg.sourceInventory.obs
-                                ? (dlg.sourceInventory.obs.host + ":" + dlg.sourceInventory.obs.port + " · mot de passe conservé en chmod 600")
+                                ? dlg.tr("studio.transfer.obsSubtitle", { host: dlg.sourceInventory.obs.host, port: dlg.sourceInventory.obs.port }, dlg.sourceInventory.obs.host + ":" + dlg.sourceInventory.obs.port + " · mot de passe conservé en chmod 600")
                                 : ""
                             badge: "OBS"
                             onToggled: dlg.includeObs = !dlg.includeObs
@@ -639,7 +657,7 @@ Popup {
                                 && (!dlg.sourceInventory
                                     || ((dlg.sourceInventory.twitchAccounts || []).length === 0
                                         && !(dlg.sourceInventory.obs && dlg.sourceInventory.obs.configured)))
-                            text: "Aucun compte Twitch ou OBS configuré dans le profil source."
+                            text: dlg.tr("studio.transfer.noAccounts", null, "Aucun compte Twitch ou OBS configuré dans le profil source.")
                             color: dlg.editorColors.muted
                             font.pixelSize: 12
                         }
@@ -652,7 +670,7 @@ Popup {
                                 objectName: "transferPlaylistRow_" + modelData.filename
                                 checked: dlg.selectedPlaylists.indexOf(modelData.filename) >= 0
                                 title: modelData.name
-                                subtitle: modelData.filename + " · " + (modelData.trackCount || 0) + " piste(s)"
+                                subtitle: dlg.tr("studio.transfer.tracksCount", { filename: modelData.filename, count: modelData.trackCount || 0 }, modelData.filename + " · " + (modelData.trackCount || 0) + " piste(s)")
                                 badge: "Playlist"
                                 onToggled: dlg.selectedPlaylists = dlg._toggleInArray(dlg.selectedPlaylists, modelData.filename)
                             }
@@ -660,7 +678,7 @@ Popup {
                         Text {
                             Layout.fillWidth: true
                             visible: dlg.activeSection === "playlists" && (!dlg.sourceInventory || (dlg.sourceInventory.playlists || []).length === 0)
-                            text: "Aucune playlist musicale gérée dans le profil source."
+                            text: dlg.tr("studio.transfer.noPlaylists", null, "Aucune playlist musicale gérée dans le profil source.")
                             color: dlg.editorColors.muted
                             font.pixelSize: 12
                         }
@@ -670,9 +688,9 @@ Popup {
                             objectName: "transferSettingsRow"
                             visible: dlg.activeSection === "settings"
                             checked: dlg.copySettings
-                            title: "Apparence et réglages globaux"
-                            subtitle: "Copie le thème du dashboard, le design boutons/widgets/icônes/audio, le tiroir et le thème d’icônes de pages (toujours en copie, jamais retiré de la source)."
-                            badge: "Copie seule"
+                            title: dlg.tr("studio.transfer.settingsTitle", null, "Apparence et réglages globaux")
+                            subtitle: dlg.tr("studio.transfer.settingsSubtitle", null, "Copie le thème du dashboard, le design boutons/widgets/icônes/audio, le tiroir et le thème d’icônes de pages (toujours en copie, jamais retiré de la source).")
+                            badge: dlg.tr("studio.transfer.copyOnlyBadge", null, "Copie seule")
                             onToggled: dlg.copySettings = !dlg.copySettings
                         }
                     }
@@ -724,8 +742,8 @@ Popup {
             Text {
                 Layout.fillWidth: true
                 text: dlg.totalSelectedCount > 0
-                    ? (dlg.totalSelectedCount + " élément(s) sélectionné(s)" + (dlg.mode === "move" ? " · retirés de la source après transfert" : ""))
-                    : "Sélectionne un ou plusieurs éléments dans les onglets ci-dessus."
+                    ? (dlg.tr("studio.transfer.selectedSummary", { count: dlg.totalSelectedCount }, dlg.totalSelectedCount + " élément(s) sélectionné(s)") + (dlg.mode === "move" ? dlg.tr("studio.transfer.moveRemovedSuffix", null, " · retirés de la source après transfert") : ""))
+                    : dlg.tr("studio.transfer.selectPrompt", null, "Sélectionne un ou plusieurs éléments dans les onglets ci-dessus.")
                 color: dlg.editorColors.muted
                 font.pixelSize: 12
                 elide: Text.ElideRight
@@ -733,13 +751,15 @@ Popup {
             }
             StudioButton {
                 objectName: "transferCloseButton"
-                text: "Fermer"
+                text: dlg.tr("studio.profiles.close", null, "Fermer")
                 onClicked: dlg.close()
             }
             StudioButton {
                 objectName: "transferExecuteButton"
                 highlighted: true
-                text: (dlg.mode === "move" ? "Déplacer vers « " : "Copier vers « ") + (dlg.targetName || "…") + " »"
+                text: dlg.mode === "move"
+                    ? dlg.tr("studio.transfer.moveToTarget", { name: dlg.targetName || "…" }, "Déplacer vers « " + (dlg.targetName || "…") + " »")
+                    : dlg.tr("studio.transfer.copyToTarget", { name: dlg.targetName || "…" }, "Copier vers « " + (dlg.targetName || "…") + " »")
                 enabled: !!dlg.profileManager && !dlg.profileManager.busy && dlg.profilesList.length >= 2 && dlg.targetId.length > 0 && dlg.totalSelectedCount > 0
                 onClicked: dlg.executeTransfer()
             }
