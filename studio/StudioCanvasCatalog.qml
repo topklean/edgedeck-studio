@@ -2523,17 +2523,44 @@ ColumnLayout {
                     objectName: "catalogCategoryPills"
                     visible: !canvasPanel.catalogCollapsed && canvasPanel.useCategoryPills
                     readonly property bool canScrollPills: pillsFlick.contentWidth > pillsFlick.width + 1
+                    readonly property bool pillsDragging: pillsDragHandler.active || pillsScrollBar.pressed
                     Layout.fillWidth: true
-                    Layout.preferredHeight: canScrollPills ? 38 : 32
+                    Layout.preferredHeight: canScrollPills ? 44 : 32
                     clip: true
 
                     HoverHandler {
                         id: pillsStripHover
-                        cursorShape: pillsFlick.dragging ? Qt.ClosedHandCursor
+                        cursorShape: catalogPillsStrip.pillsDragging ? Qt.ClosedHandCursor
                             : catalogPillsStrip.canScrollPills ? Qt.OpenHandCursor : Qt.ArrowCursor
                         onHoveredChanged: {
                             if (hovered && catalogPillsStrip.canScrollPills)
                                 pillsScrollBar.reveal()
+                        }
+                    }
+
+                    DragHandler {
+                        id: pillsDragHandler
+                        objectName: "catalogPillsDragHandler"
+                        target: null
+                        enabled: catalogPillsStrip.canScrollPills
+                        xAxis.enabled: true
+                        yAxis.enabled: false
+                        cursorShape: Qt.ClosedHandCursor
+                        grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+                        property real startContentX: 0
+                        onActiveChanged: {
+                            if (active) {
+                                startContentX = pillsFlick.contentX
+                                pillsScrollBar.reveal()
+                            } else {
+                                pillsScrollBar.reveal()
+                            }
+                        }
+                        onActiveTranslationChanged: {
+                            if (!active) return
+                            const maxX = Math.max(0, pillsFlick.contentWidth - pillsFlick.width)
+                            pillsFlick.contentX = Math.max(0, Math.min(maxX, startContentX - activeTranslation.x))
+                            pillsScrollBar.reveal()
                         }
                     }
 
@@ -2544,12 +2571,13 @@ ColumnLayout {
                             right: parent.right
                             top: parent.top
                             bottom: parent.bottom
-                            bottomMargin: catalogPillsStrip.canScrollPills ? 6 : 0
+                            bottomMargin: catalogPillsStrip.canScrollPills ? 14 : 0
                         }
                         contentWidth: pillsRow.implicitWidth
                         contentHeight: height
                         flickableDirection: Flickable.HorizontalFlick
                         boundsBehavior: Flickable.StopAtBounds
+                        interactive: false
                         clip: true
 
                         ScrollBar.horizontal: ScrollBar {
@@ -2557,7 +2585,7 @@ ColumnLayout {
                             objectName: "catalogPillsScrollBar"
                             parent: catalogPillsStrip
                             x: 0
-                            y: catalogPillsStrip.height - height
+                            y: catalogPillsStrip.height - height - 5
                             width: catalogPillsStrip.width
                             height: 4
                             implicitHeight: 4
@@ -2570,7 +2598,7 @@ ColumnLayout {
                             policy: ScrollBar.AsNeeded
                             readonly property bool canScroll: catalogPillsStrip.canScrollPills && size > 0 && size < 0.999
                             property bool scrollingRecent: false
-                            readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed || pillsStripHover.hovered)
+                            readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed || pillsStripHover.hovered || pillsDragHandler.active)
                             visible: canScroll
                             function reveal() {
                                 if (!canScroll) return
@@ -2630,7 +2658,7 @@ ColumnLayout {
                                 selected: canvasPanel.selectedCategoryId === ""
                                 searchActive: canvasPanel.catalogSearchActive
                                 draggable: catalogPillsStrip.canScrollPills
-                                dragging: pillsFlick.dragging
+                                dragging: catalogPillsStrip.pillsDragging
                             }
 
                             Repeater {
@@ -2641,7 +2669,7 @@ ColumnLayout {
                                     selected: canvasPanel.selectedCategoryId === modelData.id
                                     searchActive: canvasPanel.catalogSearchActive
                                     draggable: catalogPillsStrip.canScrollPills
-                                    dragging: pillsFlick.dragging
+                                    dragging: catalogPillsStrip.pillsDragging
                                 }
                             }
 
@@ -2661,7 +2689,7 @@ ColumnLayout {
                                     selected: canvasPanel.selectedCategoryId === modelData.id
                                     searchActive: canvasPanel.catalogSearchActive
                                     draggable: catalogPillsStrip.canScrollPills
-                                    dragging: pillsFlick.dragging
+                                    dragging: catalogPillsStrip.pillsDragging
                                 }
                             }
                         }
