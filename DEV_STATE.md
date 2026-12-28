@@ -1,13 +1,21 @@
-# État de développement — v0.6.11
+# État de développement — v0.7.0
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.11` · **Tag release** : `v0.6.11` (précédent : `v0.6.9-modularisation.1` `672ea6c`) · **Dérogations actives** : aucune.
-- **`main`** : release `0.6.11` après fusion `feat/devices-tab-columns` (`ad3e014`, candidat `665541c` — refonte onglet `Périphériques` 2 colonnes, multi-Deck parallèle par profil, zoom/grille par écran, réglages globaux partagés, auto-masquage indicateurs et adaptation Twitch/Vidéo/Système ; `131` kinds natifs).
-- **Branche candidate active** : aucune (tous les lots `chore/dead-code-cleanup`, `fix/qa-green-suite` et `feat/i18n` intégrés sur `main` pour la release `0.7.0`).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.0` · **Tag release** : `v0.7.0` (précédent : `v0.6.11` `f26d828`) · **Dérogations actives** : aucune.
+- **`main`** : release `0.7.0` après fusions `--no-ff` de `chore/dead-code-cleanup` (`9936ca6`, candidat `e447564`), `fix/qa-green-suite` (`c24685a`, candidat `8a41cd0`) et `feat/i18n` (`5001e28`, candidat `bc49e35`) — prise en charge multilangue complète (`1 492` clés, `system`/EN/FR, bascule à chaud Studio+Deck+tray, 131 widgets + catalogue + icônes OBS/pages), purge code mort (`-379` L), `./scripts/test.sh` 100 % **PASS**, zéro `SyntaxWarning` Python 3.14 et registre [docs/TECH_DEBT.md](docs/TECH_DEBT.md).
+- **Branche candidate active** : aucune.
 
-## Dernier lot fusionné — Refonte onglet `Périphériques`, multi-Deck plein écran/fenêtre & sélecteur Pages (`feat/devices-tab-columns` → `main` `ad3e014`, release `0.6.11`)
+## Dernier lot fusionné — Multilangue (i18n), nettoyage code mort & QA 100 % verte (`0.7.0`)
+- **Multilangue (`feat/i18n` → `main` `5001e28`)** :
+  - Socle source unique `i18n/{languages,en,fr}.js` (`1 492` clés en parité stricte `en`/`fr`), `core/I18n.js`, `core/I18n.qml` (préférence globale `app.ini`, détection système par défaut `system`, `qtLocale` `en_US`/`fr_FR`), `backend/i18n.py` et `backend/tray.py` (bascule à chaud via `stdin`).
+  - Traduction complète Deck + Studio + `Périphériques` + catalogue (`All`/`Tout`, catégories, 131 noms de widgets, descriptions/badges/infobulles, recherche bilingue) + inspecteur & sous-inspecteurs + noms des icônes Stream Deck OBS / étapes Macro / 24 icônes de pages + widgets Monitoring (`GiB`/`MiB`/`MB/s`), OBS, Twitch et Lecteur Musique.
+- **Nettoyage code mort (`chore/dead-code-cleanup` → `main` `9936ca6`)** : 40 fichiers nettoyés (`-379` L nettes, imports inutilisés, 6 SVG `maximize.svg`, fonctions/propriétés/signaux morts).
+- **Qualité & tests (`fix/qa-green-suite` → `main` `c24685a`)** : 9 suites JS préexistantes réalignées sans affaiblir les assertions + 5 `SyntaxWarning` Python 3.14 corrigés dans `plugins/devices/device_apply.py`.
+- **Validation réelle (`0.7.0`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `273/273` **PASS**, **100 % suites JS** **PASS**, Bash **PASS**, AST/JSON/`238` SVG **PASS**, `device_apply.py` `0 SyntaxWarning` ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; `python3 scripts/test-qml.py components` : `110/111` **PASS** (`tst_AudioRouting.qml` **FAIL** uniquement faute de `QtMultimedia` dans l’environnement sandbox) ; `python3 scripts/test-qml.py smoke` **SKIP (`77`)** (`sway`/`swaymsg` absents). Recette matérielle complète machine cible : validée par le mainteneur pour fusion.
+
+## Lot précédent — Refonte onglet `Périphériques`, multi-Deck plein écran/fenêtre & sélecteur Pages (`feat/devices-tab-columns` → `main` `ad3e014`, release `0.6.11`)
 - **Onglet `Devices` 2 colonnes contextuelles** (`plugins/devices/DevicesView.qml`, `plugins/devices/Devices.js`, `plugins/devices/icons/*.svg`) :
   - **Colonne gauche (`274 px`)** : barre d’icônes d’actions rapides (`Scanner/Rescanner`, `Mode natif préféré`, `Pivoter +90°`, `Rétablir les brouillons`, `Tout déplier/replier`, 6 SVG monochromes `24×24` recolorés via `MultiEffect`, boutons `≥ 44 px`), puis **liste de tous les écrans détectés** en cadres cliquables par simple clic (`screenCard`, sans bouton dédié, badges `Deck` / `Fenêtre` / `Edge` / `Non tactile`, résolution, grille et compteur pages/widgets), et pied compact (`edgeStatus`/`scanSummary`/`probeStatus`).
   - **Colonne droite contextuelle à l’écran sélectionné dans le profil actif** : aucun sélecteur de profil par écran ; badge du profil actif, section **Mode Deck & Espace d’affichage** avec switch indépendant **Mode Deck** (`deckModeSwitch`), switch **Mode plein écran** (`deckFullscreenSwitch`, actif par défaut pour Edge et mode fenêtre par défaut pour tout écran non-Edge), auto-ajustement silencieux de la grille sur tout écran vide (`0 widget`) et bouton *Ajuster la grille* affiché uniquement lorsqu’un écart de ratio concerne un écran contenant déjà des widgets ; sections **Affichage réel** & **Matériel DDC/CI** (actives pour le XENEON EDGE vérifié, informatives pour un écran non tactile), et **Fiche technique** contextuelle.

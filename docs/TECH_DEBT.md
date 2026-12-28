@@ -2,12 +2,12 @@
 
 > Document lu **uniquement à la demande** (conformément à [DOCS_GUIDE.md](DOCS_GUIDE.md)). Ne pas charger systématiquement en reprise courante.
 
-## 1. Branches prêtes à fusionner dans `main` (v0.6.11)
+## 1. Branches récemment fusionnées dans `main` (`v0.7.0`)
 
-| Statut | Branche | SHA | Contenu | Validation requise avant fusion |
-|---|---|---|---|---|
-| Prête (non fusionnée) | `chore/dead-code-cleanup` | `e447564` | Suppression du code mort vérifié (40 fichiers, `-379` L : imports inutilisés, 6 SVG `maximize.svg`, fonctions/signaux/propriétés QML/JS/Python morts, `currentDeck`/`resetChoice`, helpers morts musique/Studio/UndoHistory). | Rebase/merge avec `fix/qa-green-suite` et `feat/i18n` + `./scripts/test.sh` + essai `./launch.sh`. |
-| Prête (non fusionnée) | `fix/qa-green-suite` | `8a41cd0` | Remise au vert 100 % de `./scripts/test.sh` (9 suites JS préexistantes réalignées sans affaiblir les assertions) + suppression des 5 `SyntaxWarning` Python 3.14 dans `plugins/devices/device_apply.py`. | `./scripts/test.sh` (`PASS`) + `python3 -W error::SyntaxWarning -m py_compile plugins/devices/device_apply.py`. |
+| Statut | Branche | Merge SHA | Contenu |
+|---|---|---|---|
+| Fusionnée (`v0.7.0`) | `chore/dead-code-cleanup` | `9936ca6` (`e447564`) | Suppression du code mort vérifié (40 fichiers, `-379` L : imports inutilisés, 6 SVG `maximize.svg`, fonctions/signaux/propriétés QML/JS/Python morts, `currentDeck`/`resetChoice`, helpers morts musique/Studio/UndoHistory). |
+| Fusionnée (`v0.7.0`) | `fix/qa-green-suite` | `c24685a` (`8a41cd0`) | Remise au vert 100 % de `./scripts/test.sh` (9 suites JS préexistantes réalignées sans affaiblir les assertions) + suppression des 5 `SyntaxWarning` Python 3.14 dans `plugins/devices/device_apply.py`. |
 
 ## 2. Code mort & éléments hors flux principal restant à arbitrer
 

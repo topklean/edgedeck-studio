@@ -2,6 +2,29 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.0` (2026-12-28)
+
+### Nouvelles fonctionnalités
+- **Prise en charge multilangue complète (i18n) — Système (auto), English (US) & Français** :
+  - **Architecture source unique extensible** : dictionnaires partagés QML/Python (`i18n/languages.js`, `i18n/en.js`, `i18n/fr.js` — `1 492` clés en parité stricte), moteur pur `core/I18n.js`, service `core/I18n.qml` et lecteur Python `backend/i18n.py`.
+  - **Détection automatique de la langue système par défaut** (`system` dans `~/.config/edge-deck-studio/app.ini`, ordre `EDGE_LANG` → `LC_ALL` → `LC_MESSAGES` → `LANG` → `Qt.locale().name`, repli `en`) + sélecteur de langue dans *Réglages globaux → Apparence* avec **bascule à chaud sans redémarrage** dans Studio, tous les écrans Deck et l’icône système (`backend/tray.py` via `stdin`).
+  - **Couverture intégrale de l’interface** :
+    - **Deck & widgets** : barre Overview / sorties d’urgence, tiroir global, boîte de suppression (`DeletionDialog`), formatage localisé horloge/date (`qtLocale` `en_US` / `fr_FR`), mixeur audio, contrôles MPRIS, pages Système/Vidéo/Twitch, widgets Monitoring (`MonitorWidget`, `MonitorSummary` et unités `GiB`/`MiB`/`MB/s`), widgets OBS (`obs_scene`, `obs_scene_grid`, `obs_source*`, `obs_filter*`, `obs_macro`, `stream_status`), Favoris Twitch (`TwitchFavoritesWidget`, `FavoritesPage`, barre flottante, chat, tiroir favoris) et Lecteur de musique (`MusicPlayerWidget`).
+    - **Studio & extensions** : en-tête, barre d’état, colonne Pages, sélecteur d’écrans Deck, profils & transfert inter-profils, comptes Twitch/OBS, thèmes d’interface et d’icônes de pages (catégories et 24 icônes intégrées), tiroir, onglet `Périphériques` (`DevicesView`), inspecteur complet et tous les sous-inspecteurs (OBS + noms des icônes Stream Deck et étapes Macro, Monitoring, Waveform, Musique, Route audio, Favoris, Cadre de regroupement).
+    - **Catalogue complet** : catégories (`All`/`Tout`, `Multimedia`, `Utilities`, `Overview`, `Storage`, `Network`, `Hardware`…), **100 % des `131` noms de widgets**, descriptions/styles/badges (`Back`, `Full`, `Active`), infobulles et **recherche bilingue** (anglais + français).
+- **Registre de dette technique** : ajout de `docs/TECH_DEBT.md` (lu uniquement à la demande) pour suivre les éléments hors flux principal et refactorings différés.
+
+### Changements
+- **Nettoyage global du code mort (`chore/dead-code-cleanup`)** :
+  - Purge de 40 fichiers (`-379` lignes nettes) : suppression des imports inutilisés (QML & Python), des 6 assets SVG orphelins `pages/icons/*/maximize.svg`, des fonctions/signaux/propriétés QML/JS/Python morts (`_is_within_root`, `find_group_key_for_track`, `_clean_tag`, `pairLabel`, `sortModeLabel`, `resetLetterJump`, `currentDeck`, `resetChoice`, `categoryEntries`, `interactionBusy`, `openBuiltInTrackPicker`, helpers obsolètes `MusicPlayer.js`/`PageReorder.js`/`UndoHistory.js`/`DashboardStore.qml`/`TwitchAccount.qml`).
+- **Qualité & compatibilité Python 3.14 (`fix/qa-green-suite`)** :
+  - Suppression des 5 `SyntaxWarning` (`return` dans `finally`) dans `plugins/devices/device_apply.py` en conservant strictement la sémantique de rollback.
+
+### Corrections de bugs
+- **Suite de tests automatisés `./scripts/test.sh` remise à 100 % `PASS`** :
+  - Réalignement sans affaiblissement d’assertion des 9 suites JavaScript préexistantes (`test_audio_persistence`, `test_audio_routing`, `test_canvas_drag`, `test_dashboard_collectors`, `test_deletion`, `test_module_architecture`, `test_store_settings`, `test_studio_theme`, `test_twitch_chat_controller`) sur l’architecture actuelle (multi-comptes Twitch, multi-sélection, `DeckCanvas`, `StudioFold` Option B, `music_player` et `UndoHistory`).
+  - Ajout de `tests/test_i18n.py`, `tests/test_i18n.js` et `tests/qml/tst_I18n.qml` vérifiant la parité stricte des `1 492` clés/placeholders, la couverture intégrale des `131` widgets et icônes, et la bascule de langue à chaud Qt 6.
+
 ## `0.6.11` (2026-12-27)
 
 ### Nouvelles fonctionnalités
