@@ -1099,7 +1099,7 @@ SplitView {
                 }
             }
 
-            // Draggable, searchable page list with animated reorder (PageReorder.js) + timed hover / right-click overlay bar
+            // Draggable, searchable page list — exact same ListView + StudioDragGrip + PageReorder.js architecture as StudioPageList
             Item {
                 id: sdPageListWrap
                 Layout.fillWidth: true; Layout.fillHeight: true; clip: true
@@ -1112,6 +1112,7 @@ SplitView {
                 property bool settling: false
                 property bool settleCommit: false
                 property bool suppressShiftAnim: false
+                property bool suppressMoveTransition: false
                 property string dragPid: ""
                 property string dragName: ""
                 property var dragKeys: ({})
@@ -1125,25 +1126,20 @@ SplitView {
                 readonly property int dragTargetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
                 readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
                 readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
-                readonly property real contentYVal: sdPageScroll.contentItem ? sdPageScroll.contentItem.contentY : 0
-                readonly property real rowWidth: Math.max(0, sdPageScroll.availableWidth - (sdPagesScrollBar.canScroll ? editor.scrollGutter : 0))
-                readonly property real originSlotY: (dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) * rowStride - contentYVal
-                readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * rowStride - contentYVal) : 0
+                readonly property bool listScrollable: sdPageListView.contentHeight > sdPageListView.height + 1
+                readonly property real rowWidth: Math.max(0, sdPageListView.width - 9)
+                readonly property real originSlotY: (dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) * rowStride - sdPageListView.contentY
+                readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * rowStride - sdPageListView.contentY) : 0
 
                 function clampGhostY(rawY) {
-                    const count = editor.pagesList.length
-                    const extraSlot = dragVisualActive ? 1 : 0
-                    const stackMaxTop = Math.max(0, (count + extraSlot) * rowStride - rowSpacing - rowHeight)
-                    const viewportMaxTop = Math.max(0, height - rowHeight)
-                    const maxY = Math.max(0, Math.min(viewportMaxTop, stackMaxTop - contentYVal))
-                    return Math.max(0, Math.min(maxY, Math.round(rawY)))
+                    return PageReorder.clampGhostY(rawY, editor.pagesList.length, dragVisualActive, rowHeight, rowSpacing, height, sdPageListView.contentY)
                 }
 
                 function updateDropTarget(pointerY) {
                     const count = editor.pagesList.length
                     const ghostTop = clampGhostY(pointerY - dragPressOffsetY)
                     if (!settling) sdPageDragGhost.y = ghostTop
-                    dragTargetIndex = PageReorder.targetIndexForTopY(ghostTop + contentYVal, count, rowStride, dragFromIndex)
+                    dragTargetIndex = PageReorder.targetIndexForTopY(ghostTop + sdPageListView.contentY, count, rowStride, dragFromIndex)
                 }
 
                 function beginDrag(pageObj, index, pointerY, offsetY) {
@@ -1165,7 +1161,7 @@ SplitView {
                     dragStartY = pointerY
                     dragPointerY = pointerY
                     dragPressOffsetY = Math.max(0, Math.min(rowHeight, offsetY))
-                    sdPageDragGhost.y = clampGhostY(index * rowStride - contentYVal)
+                    sdPageDragGhost.y = clampGhostY(index * rowStride - sdPageListView.contentY)
                     sdPageDragGhost.scale = 1.0
                     sdPageDragGhost.opacity = 0.0
                     return true
@@ -1197,7 +1193,7 @@ SplitView {
                     settleCommit = commit
                     if (!commit) dragTargetIndex = dragFromIndex
                     const destSlot = PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
-                    sdPageSettleYAnim.to = clampGhostY(destSlot * rowStride - contentYVal)
+                    sdPageSettleYAnim.to = clampGhostY(destSlot * rowStride - sdPageListView.contentY)
                     sdPageSettleAnim.restart()
                 }
 
@@ -1207,16 +1203,38 @@ SplitView {
                     const pid = dragPid
                     const target = dragTargetIndex
                     suppressShiftAnim = true
+                    suppressMoveTransition = true
                     resetDragState()
                     if (doMove && editor.serial && typeof editor.movePageToReal === "function")
                         editor.movePageToReal(editor.serial, pid, target)
-                    Qt.callLater(function() { sdPageListWrap.suppressShiftAnim = false })
+                    const maxNormalY = Math.max(0, editor.pagesList.length * rowStride - rowSpacing - sdPageListView.height)
+                    if (sdPageListView.contentY > maxNormalY) sdPageListView.contentY = maxNormalY
+                    Qt.callLater(function() {
+                        sdPageListWrap.suppressShiftAnim = false
+                        sdPageListWrap.suppressMoveTransition = false
+                    })
                 }
 
                 function resetDragState() {
                     dragActive = false; dragMoved = false; settling = false; settleCommit = false
                     dragPid = ""; dragName = ""; dragKeys = ({}); dragFromIndex = -1; dragTargetIndex = -1
                     sdPageDragGhost.opacity = 0.0; sdPageDragGhost.scale = 1.0
+                }
+
+                Timer {
+                    id: sdAutoScrollTimer
+                    interval: 16; repeat: true
+                    running: sdPageListWrap.dragActive && sdPageListWrap.dragMoved && sdPageListWrap.listScrollable
+                    onTriggered: {
+                        const maxY = Math.max(0, sdPageListView.contentHeight - sdPageListView.height)
+                        const delta = PageReorder.autoScrollDelta(sdPageListWrap.dragPointerY, sdPageListView.height, 26)
+                        if (delta === 0) return
+                        const nextY = Math.max(0, Math.min(maxY, sdPageListView.contentY + delta))
+                        if (nextY !== sdPageListView.contentY) {
+                            sdPageListView.contentY = nextY
+                            sdPageListWrap.updateDropTarget(sdPageListWrap.dragPointerY)
+                        }
+                    }
                 }
 
                 ParallelAnimation {
@@ -1235,6 +1253,7 @@ SplitView {
 
                 // Tinted darker (non-black) origin backdrop behind dimmed original card
                 Rectangle {
+                    objectName: "sdPageOriginShadow"
                     z: 0
                     width: sdPageListWrap.rowWidth; height: sdPageListWrap.rowHeight
                     y: sdPageListWrap.originSlotY; radius: 10
@@ -1249,28 +1268,46 @@ SplitView {
 
                 // Shaded target drop slot indicator
                 Rectangle {
+                    objectName: "sdPageTargetShadow"
                     z: 1
                     width: sdPageListWrap.rowWidth; height: sdPageListWrap.rowHeight
-                    y: sdPageListWrap.targetSlotY; radius: 8
+                    y: sdPageListWrap.targetSlotY; radius: 6
                     color: editor.colors.bg; border.width: 1.5; border.color: editor.colors.accent
                     opacity: sdPageListWrap.hasDistinctTarget ? 0.90 : 0.0
                     visible: opacity > 0.01
                     Behavior on opacity { enabled: !sdPageListWrap.suppressShiftAnim; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                     Behavior on y { enabled: opacity > 0.05 && !sdPageListWrap.suppressShiftAnim; NumberAnimation { duration: 105; easing.type: Easing.OutCubic } }
-                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 7; color: editor.colors.accent; opacity: 0.12 }
+                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 5; color: "#30000000" }
+                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 5; color: editor.colors.accent; opacity: 0.12 }
                 }
 
-                ScrollView {
-                    id: sdPageScroll
+                ListView {
+                    id: sdPageListView
                     z: 2
-                    anchors.fill: parent; clip: true; contentWidth: availableWidth
-                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    anchors.fill: parent
+                    clip: true
+                    model: editor.pagesList
+                    spacing: sdPageListWrap.rowSpacing
+                    flickableDirection: Flickable.VerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: !sdPageListWrap.dragActive && !sdPageListWrap.settling && sdPageListWrap.listScrollable
+                    footer: Item { width: 1; height: sdPageListWrap.dragVisualActive ? sdPageListWrap.rowStride : 0 }
+
+                    move: Transition {
+                        enabled: !sdPageListWrap.suppressMoveTransition
+                        NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+                    }
+                    moveDisplaced: Transition {
+                        enabled: !sdPageListWrap.suppressMoveTransition
+                        NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                    }
+
                     ScrollBar.vertical: ScrollBar {
                         id: sdPagesScrollBar
                         readonly property bool canScroll: size > 0 && size < 0.999
                         property bool scrollingRecent: false
                         readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
-                        parent: sdPageScroll; x: sdPageScroll.width - width; y: sdPageScroll.topPadding; height: sdPageScroll.availableHeight
+                        parent: sdPageListView; x: sdPageListView.width - width; y: 0; height: sdPageListView.height
                         z: 5; width: editor.scrollBarWidth; implicitWidth: editor.scrollBarWidth; padding: 0; policy: ScrollBar.AsNeeded; visible: canScroll; hoverEnabled: true; minimumSize: 0.14
                         onPositionChanged: if (canScroll) { scrollingRecent = true; sdPagesScrollTimer.restart() }
                         Timer { id: sdPagesScrollTimer; interval: 450; repeat: false; onTriggered: sdPagesScrollBar.scrollingRecent = false }
@@ -1283,281 +1320,297 @@ SplitView {
                         background: Item {}
                     }
 
-                    ColumnLayout {
+                    delegate: Item {
+                        id: pageRow
+                        required property var modelData
+                        required property int index
+                        objectName: "sdPageRow_" + modelData.id
+                        readonly property bool matchesFilter: !editor.pageSearchQuery.trim()
+                            || String(modelData.name || "").toLowerCase().indexOf(editor.pageSearchQuery.trim().toLowerCase()) >= 0
+                        readonly property bool isCurrent: editor.activePageObj && modelData.id === editor.activePageObj.id
+                        readonly property bool isRenaming: editor.renamingPageId === modelData.id
+                        readonly property bool isDragged: sdPageListWrap.dragVisualActive && sdPageListWrap.dragPid === modelData.id
+                        readonly property bool canReorder: editor.pagesList.length > 1 && !isRenaming && !editor.pageSearchQuery.trim()
+                        readonly property int usedKeys: modelData.keys ? Object.keys(modelData.keys).length : 0
+                        readonly property int totalKeys: editor.device ? editor.device.keys : 15
+                        readonly property real visualShiftY: sdPageListWrap.dragVisualActive
+                            ? PageReorder.rowShiftY(index, sdPageListWrap.dragFromIndex, sdPageListWrap.dragTargetIndex, sdPageListWrap.rowStride)
+                            : 0
+                        readonly property bool hoverEligible: rowHover.hovered && !isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
+                        readonly property bool quickActionsOpen: editor.pageHoverActionsPid === modelData.id && !isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
+                        readonly property bool hoverActionsVisible: quickActionsOpen || (hoverActionsShown && editor.pageHoverActionsPid === "")
+                        property bool hoverActionsShown: false
+
+                        visible: matchesFilter
                         width: sdPageListWrap.rowWidth
-                        spacing: sdPageListWrap.rowSpacing
+                        height: matchesFilter ? sdPageListWrap.rowHeight : 0
 
-                        Repeater {
-                            model: editor.pagesList
-                            delegate: Item {
-                                id: pageRow
-                                required property var modelData
-                                required property int index
-                                objectName: "sdPageRow_" + modelData.id
-                                readonly property bool matchesFilter: !editor.pageSearchQuery.trim()
-                                    || String(modelData.name || "").toLowerCase().indexOf(editor.pageSearchQuery.trim().toLowerCase()) >= 0
-                                readonly property bool isCurrent: editor.activePageObj && modelData.id === editor.activePageObj.id
-                                readonly property bool isRenaming: editor.renamingPageId === modelData.id
-                                readonly property bool isDragged: sdPageListWrap.dragVisualActive && sdPageListWrap.dragPid === modelData.id
-                                readonly property int usedKeys: modelData.keys ? Object.keys(modelData.keys).length : 0
-                                readonly property int totalKeys: editor.device ? editor.device.keys : 15
-                                readonly property real visualShiftY: sdPageListWrap.dragVisualActive
-                                    ? PageReorder.rowShiftY(index, sdPageListWrap.dragFromIndex, sdPageListWrap.dragTargetIndex, sdPageListWrap.rowStride)
-                                    : 0
-                                readonly property bool hoverEligible: rowHover.hovered && !isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
-                                readonly property bool quickActionsOpen: editor.pageHoverActionsPid === modelData.id && !isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
-                                readonly property bool hoverActionsVisible: quickActionsOpen || (hoverActionsShown && editor.pageHoverActionsPid === "")
-                                property bool hoverActionsShown: false
+                        HoverHandler { id: rowHover }
 
-                                visible: matchesFilter
-                                Layout.fillWidth: true
-                                Layout.preferredHeight: matchesFilter ? sdPageListWrap.rowHeight : 0
-                                implicitHeight: matchesFilter ? sdPageListWrap.rowHeight : 0
+                        // Right-click reveals the hover action bar immediately & hides other rows' bars
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            enabled: !pageRow.isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
+                            onTapped: {
+                                sdRowHoverTimer.stop()
+                                editor.renamingPageId = ""
+                                editor.pageHoverActionsPid = pageRow.modelData.id
+                                pageRow.hoverActionsShown = true
+                            }
+                        }
 
-                                HoverHandler { id: rowHover }
+                        onHoverEligibleChanged: {
+                            if (!hoverEligible) {
+                                hoverActionsShown = false
+                                if (editor.pageHoverActionsPid === pageRow.modelData.id) editor.pageHoverActionsPid = ""
+                            }
+                        }
 
-                                onHoverEligibleChanged: {
-                                    if (!hoverEligible) {
-                                        hoverActionsShown = false
-                                        if (editor.pageHoverActionsPid === pageRow.modelData.id) editor.pageHoverActionsPid = ""
+                        Timer {
+                            id: sdRowHoverTimer
+                            interval: editor.hoverActionsDelayMs
+                            repeat: false
+                            running: pageRow.hoverEligible && !pageRow.hoverActionsVisible && editor.pageHoverActionsPid === ""
+                            onTriggered: if (pageRow.hoverEligible && editor.pageHoverActionsPid === "") pageRow.hoverActionsShown = true
+                        }
+
+                        // Shiftable visual body
+                        Item {
+                            id: rowVisual
+                            z: 1
+                            x: 0; y: pageRow.visualShiftY
+                            width: pageRow.width; height: pageRow.height
+                            opacity: pageRow.isDragged ? 0.62 : 1.0
+                            layer.enabled: pageRow.isDragged
+                            layer.smooth: true
+                            layer.effect: MultiEffect {
+                                saturation: -0.75
+                                brightness: editor.lightChrome ? -0.05 : -0.06
+                                autoPaddingEnabled: false
+                            }
+                            Behavior on y {
+                                enabled: !sdPageListWrap.suppressShiftAnim
+                                NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 10
+                                color: pageRow.isCurrent ? editor.colors.selected
+                                    : (rowHover.hovered ? editor.colors.hover : editor.colors.surface)
+                                border.width: pageRow.isCurrent ? 2 : 1
+                                border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
+                                Behavior on color { ColorAnimation { duration: 110 } }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    visible: !pageRow.isRenaming
+                                    acceptedButtons: Qt.LeftButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        editor.pageHoverActionsPid = ""
+                                        editor.renamingPageId = ""
+                                        if (editor.serial && typeof editor.setDevicePageReal === "function")
+                                            editor.setDevicePageReal(editor.serial, pageRow.modelData.id)
+                                    }
+                                    onDoubleClicked: {
+                                        editor.pageHoverActionsPid = ""
+                                        editor.renamingPageId = pageRow.modelData.id
                                     }
                                 }
 
-                                Timer {
-                                    id: sdRowHoverTimer
-                                    interval: editor.hoverActionsDelayMs
-                                    repeat: false
-                                    running: pageRow.hoverEligible && !pageRow.hoverActionsVisible && editor.pageHoverActionsPid === ""
-                                    onTriggered: if (pageRow.hoverEligible && editor.pageHoverActionsPid === "") pageRow.hoverActionsShown = true
+                                // Shared 6-dot drag grip on the left (matches StudioPageList)
+                                Studio.StudioDragGrip {
+                                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                                    canReorder: pageRow.canReorder
+                                    active: sdDragHandle.containsMouse || pageRow.isDragged
+                                    rowHovered: rowHover.hovered
+                                    activeColor: editor.colors.accent
+                                    mutedColor: editor.colors.muted
                                 }
 
-                                // Shiftable visual body
-                                Item {
-                                    id: rowVisual
-                                    x: 0; y: pageRow.visualShiftY
-                                    width: pageRow.width; height: pageRow.height
-                                    opacity: pageRow.isDragged ? 0.62 : 1.0
-                                    layer.enabled: pageRow.isDragged
-                                    layer.smooth: true
-                                    layer.effect: MultiEffect {
-                                        saturation: -0.75
-                                        brightness: editor.lightChrome ? -0.05 : -0.06
-                                        autoPaddingEnabled: false
-                                    }
-                                    Behavior on y {
-                                        enabled: !sdPageListWrap.suppressShiftAnim
-                                        NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
-                                    }
+                                RowLayout {
+                                    anchors { fill: parent; leftMargin: 27; topMargin: 8; bottomMargin: 8; rightMargin: 30 }
+                                    spacing: 8
+                                    visible: !pageRow.isRenaming
 
+                                    // Mini LCD grid thumbnail
                                     Rectangle {
-                                        anchors.fill: parent
-                                        radius: 10
-                                        color: pageRow.isCurrent ? editor.colors.selected
-                                            : (rowHover.hovered ? editor.colors.hover : editor.colors.surface)
-                                        border.width: pageRow.isCurrent ? 2 : 1
-                                        border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
-                                        Behavior on color { ColorAnimation { duration: 110 } }
-
-                                        MouseArea {
-                                            id: pageRowMouse
-                                            anchors.fill: parent
-                                            visible: !pageRow.isRenaming
-                                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                            cursorShape: sdPageListWrap.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                                            onPressed: mouse => {
-                                                if (mouse.button === Qt.RightButton) {
-                                                    sdRowHoverTimer.stop()
-                                                    editor.renamingPageId = ""
-                                                    editor.pageHoverActionsPid = pageRow.modelData.id
-                                                    pageRow.hoverActionsShown = true
-                                                    return
-                                                }
-                                                const pt = pageRowMouse.mapToItem(sdPageListWrap, mouse.x, mouse.y)
-                                                const rowPt = pageRowMouse.mapToItem(pageRow, mouse.x, mouse.y)
-                                                if (!sdPageListWrap.beginDrag(pageRow.modelData, pageRow.index, pt.y, rowPt.y)) {
-                                                    editor.pageHoverActionsPid = ""
-                                                    if (editor.serial && typeof editor.setDevicePageReal === "function")
-                                                        editor.setDevicePageReal(editor.serial, pageRow.modelData.id)
+                                        Layout.preferredWidth: 38; Layout.preferredHeight: 34; radius: 6
+                                        color: "#0b0d14"; border.width: 1; border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
+                                        Grid {
+                                            anchors.centerIn: parent
+                                            columns: editor.device ? editor.device.cols : 5
+                                            rows: editor.device ? editor.device.rows : 3
+                                            spacing: 1
+                                            readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, rows))))
+                                            Repeater {
+                                                model: editor.device ? editor.device.keys : 15
+                                                delegate: Rectangle {
+                                                    required property int index
+                                                    width: parent.dotPx; height: parent.dotPx; radius: 1
+                                                    readonly property bool filled: !!(pageRow.modelData.keys && pageRow.modelData.keys[String(index)])
+                                                    color: filled ? editor.colors.accent : "#252b3d"
                                                 }
                                             }
-                                            onPositionChanged: mouse => {
-                                                if (!sdPageListWrap.dragActive) return
-                                                const pt = pageRowMouse.mapToItem(sdPageListWrap, mouse.x, mouse.y)
-                                                sdPageListWrap.moveDrag(pt.y)
-                                            }
-                                            onReleased: mouse => {
-                                                if (mouse.button === Qt.RightButton) return
-                                                if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(true)
-                                            }
-                                            onCanceled: if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(false)
-                                            onDoubleClicked: mouse => {
-                                                if (mouse.button !== Qt.LeftButton) return
-                                                sdPageListWrap.resetDragState()
-                                                editor.pageHoverActionsPid = ""
-                                                editor.renamingPageId = pageRow.modelData.id
-                                            }
-                                        }
-
-                                        RowLayout {
-                                            anchors { fill: parent; leftMargin: 8; topMargin: 8; bottomMargin: 8; rightMargin: 30 }
-                                            spacing: 8
-                                            visible: !pageRow.isRenaming
-
-                                            // Mini LCD grid thumbnail
-                                            Rectangle {
-                                                Layout.preferredWidth: 38; Layout.preferredHeight: 34; radius: 6
-                                                color: "#0b0d14"; border.width: 1; border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
-                                                Grid {
-                                                    anchors.centerIn: parent
-                                                    columns: editor.device ? editor.device.cols : 5
-                                                    rows: editor.device ? editor.device.rows : 3
-                                                    spacing: 1
-                                                    readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, rows))))
-                                                    Repeater {
-                                                        model: editor.device ? editor.device.keys : 15
-                                                        delegate: Rectangle {
-                                                            required property int index
-                                                            width: parent.dotPx; height: parent.dotPx; radius: 1
-                                                            readonly property bool filled: !!(pageRow.modelData.keys && pageRow.modelData.keys[String(index)])
-                                                            color: filled ? editor.colors.accent : "#252b3d"
-                                                        }
-                                                    }
-                                                }
-                                            }
-
-                                            ColumnLayout {
-                                                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: pageRow.modelData.name
-                                                    font.pixelSize: 13; font.bold: pageRow.isCurrent
-                                                    color: pageRow.isCurrent ? editor.colors.accentText : editor.colors.text
-                                                    elide: Text.ElideRight; textFormat: Text.PlainText
-                                                }
-                                                Text {
-                                                    Layout.fillWidth: true
-                                                    text: pageRow.usedKeys + " / " + pageRow.totalKeys + " " + editor.tr("streamdeck.pages.keysUnit", null, "touches")
-                                                    font.pixelSize: 10; color: editor.colors.muted
-                                                    elide: Text.ElideRight; textFormat: Text.PlainText
-                                                }
-                                            }
-                                        }
-
-                                        // Timed hover / right-click floating overlay quick action bar (matches StudioPageList)
-                                        Rectangle {
-                                            id: pageQuickOverlay
-                                            objectName: "sdPageHoverActions_" + pageRow.modelData.id
-                                            z: 6
-                                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 30 }
-                                            height: 27
-                                            width: sdOverlayRow.implicitWidth + 8
-                                            radius: 6
-                                            color: editor.colors.panel
-                                            border.width: 1; border.color: editor.colors.border
-                                            opacity: pageRow.hoverActionsVisible ? 0.92 : 0.0
-                                            visible: opacity > 0.01
-                                            enabled: pageRow.hoverActionsVisible
-                                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
-
-                                            Row {
-                                                id: sdOverlayRow
-                                                anchors.centerIn: parent
-                                                spacing: 2
-                                                RowOverlayAction {
-                                                    iconFile: "page-duplicate.svg"
-                                                    tip: editor.tr("studio.pages.duplicateThis", null, "Dupliquer cette page")
-                                                    enabled: editor.pagesList.length < 32
-                                                    onClicked: {
-                                                        editor.pageHoverActionsPid = ""
-                                                        if (editor.serial && typeof editor.duplicatePageReal === "function")
-                                                            editor.duplicatePageReal(editor.serial, pageRow.modelData.id)
-                                                    }
-                                                }
-                                                RowOverlayAction {
-                                                    iconFile: "arrow-down.svg"
-                                                    tip: editor.tr("studio.pages.moveThisDown", null, "Descendre cette page")
-                                                    enabled: pageRow.index < editor.pagesList.length - 1
-                                                    onClicked: {
-                                                        editor.pageHoverActionsPid = ""
-                                                        if (editor.serial && typeof editor.movePageToReal === "function")
-                                                            editor.movePageToReal(editor.serial, pageRow.modelData.id, pageRow.index + 1)
-                                                    }
-                                                }
-                                                RowOverlayAction {
-                                                    iconFile: "arrow-up.svg"
-                                                    tip: editor.tr("studio.pages.moveThisUp", null, "Monter cette page")
-                                                    enabled: pageRow.index > 0
-                                                    onClicked: {
-                                                        editor.pageHoverActionsPid = ""
-                                                        if (editor.serial && typeof editor.movePageToReal === "function")
-                                                            editor.movePageToReal(editor.serial, pageRow.modelData.id, pageRow.index - 1)
-                                                    }
-                                                }
-                                                RowOverlayAction {
-                                                    iconFile: "trash.svg"; destructive: true
-                                                    tip: editor.tr("studio.pages.deleteThis", null, "Supprimer cette page")
-                                                    enabled: editor.pagesList.length > 1
-                                                    onClicked: {
-                                                        editor.pageHoverActionsPid = ""
-                                                        if (editor.serial && typeof editor.removePageReal === "function")
-                                                            editor.removePageReal(editor.serial, pageRow.modelData.id)
-                                                    }
-                                                }
-                                            }
-                                        }
-
-                                        // Subtle inline-rename trigger icon on the right of each page row (matches StudioPageList.editBtn)
-                                        Button {
-                                            id: sdEditPageBtn
-                                            z: 5
-                                            visible: !pageRow.isRenaming && opacity > 0.01
-                                            enabled: !sdPageListWrap.dragActive && !sdPageListWrap.settling && !pageRow.isRenaming
-                                            anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
-                                            width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                                            opacity: (sdPageListWrap.dragActive || sdPageListWrap.settling) ? 0.0
-                                                : sdEditPageBtn.hovered ? 1.0
-                                                : (rowHover.hovered || pageRow.isCurrent) ? 0.62 : 0.24
-                                            Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
-                                            onClicked: { editor.pageHoverActionsPid = ""; editor.renamingPageId = pageRow.modelData.id }
-                                            background: Rectangle { radius: 4; color: sdEditPageBtn.down ? editor.colors.pressed : sdEditPageBtn.hovered ? editor.colors.hover : "transparent" }
-                                            contentItem: Item {
-                                                Image {
-                                                    anchors.centerIn: parent; width: 13; height: 13
-                                                    source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
-                                                    sourceSize: Qt.size(26, 26); fillMode: Image.PreserveAspectFit; smooth: true
-                                                    layer.enabled: sdEditPageBtn.visible
-                                                    layer.effect: MultiEffect { colorization: 1; colorizationColor: sdEditPageBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
-                                                }
-                                            }
-                                            ToolTip {
-                                                id: sdEditPageTip
-                                                visible: sdEditPageBtn.hovered; delay: 350
-                                                text: editor.tr("studio.pages.renameTip", null, "Renommer la page")
-                                                background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-                                                contentItem: Text { text: sdEditPageTip.text; color: editor.colors.text; font.pixelSize: 11 }
-                                            }
-                                        }
-
-                                        TextField {
-                                            visible: pageRow.isRenaming
-                                            anchors.fill: parent; anchors.margins: 6
-                                            font.pixelSize: 13; color: editor.colors.text; text: pageRow.modelData.name; selectByMouse: true
-                                            background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 6 }
-                                            onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
-                                            onAccepted: {
-                                                if (editor.serial && typeof editor.renamePageReal === "function" && text.trim())
-                                                    editor.renamePageReal(editor.serial, pageRow.modelData.id, text.trim())
-                                                editor.renamingPageId = ""
-                                            }
-                                            Keys.onEscapePressed: editor.renamingPageId = ""
                                         }
                                     }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: pageRow.modelData.name
+                                            font.pixelSize: 13; font.bold: pageRow.isCurrent
+                                            color: pageRow.isCurrent ? editor.colors.accentText : editor.colors.text
+                                            elide: Text.ElideRight; textFormat: Text.PlainText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: pageRow.usedKeys + " / " + pageRow.totalKeys + " " + editor.tr("streamdeck.pages.keysUnit", null, "touches")
+                                            font.pixelSize: 10; color: editor.colors.muted
+                                            elide: Text.ElideRight; textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                // Timed hover / right-click floating overlay quick action bar (matches StudioPageList)
+                                Rectangle {
+                                    id: pageQuickOverlay
+                                    objectName: "sdPageHoverActions_" + pageRow.modelData.id
+                                    z: 6
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 30 }
+                                    height: 27
+                                    width: sdOverlayRow.implicitWidth + 8
+                                    radius: 6
+                                    color: editor.colors.panel
+                                    border.width: 1; border.color: editor.colors.border
+                                    opacity: pageRow.hoverActionsVisible ? 0.92 : 0.0
+                                    visible: opacity > 0.01
+                                    enabled: pageRow.hoverActionsVisible
+                                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+
+                                    Row {
+                                        id: sdOverlayRow
+                                        anchors.centerIn: parent
+                                        spacing: 2
+                                        RowOverlayAction {
+                                            iconFile: "page-duplicate.svg"
+                                            tip: editor.tr("studio.pages.duplicateThis", null, "Dupliquer cette page")
+                                            enabled: editor.pagesList.length < 32
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.duplicatePageReal === "function")
+                                                    editor.duplicatePageReal(editor.serial, pageRow.modelData.id)
+                                            }
+                                        }
+                                        RowOverlayAction {
+                                            iconFile: "arrow-down.svg"
+                                            tip: editor.tr("studio.pages.moveThisDown", null, "Descendre cette page")
+                                            enabled: pageRow.index < editor.pagesList.length - 1
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.movePageToReal === "function")
+                                                    editor.movePageToReal(editor.serial, pageRow.modelData.id, pageRow.index + 1)
+                                            }
+                                        }
+                                        RowOverlayAction {
+                                            iconFile: "arrow-up.svg"
+                                            tip: editor.tr("studio.pages.moveThisUp", null, "Monter cette page")
+                                            enabled: pageRow.index > 0
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.movePageToReal === "function")
+                                                    editor.movePageToReal(editor.serial, pageRow.modelData.id, pageRow.index - 1)
+                                            }
+                                        }
+                                        RowOverlayAction {
+                                            iconFile: "trash.svg"; destructive: true
+                                            tip: editor.tr("studio.pages.deleteThis", null, "Supprimer cette page")
+                                            enabled: editor.pagesList.length > 1
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.removePageReal === "function")
+                                                    editor.removePageReal(editor.serial, pageRow.modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Subtle inline-rename trigger icon on the right of each page row
+                                Button {
+                                    id: sdEditPageBtn
+                                    z: 5
+                                    visible: !pageRow.isRenaming && opacity > 0.01
+                                    enabled: !sdPageListWrap.dragActive && !sdPageListWrap.settling && !pageRow.isRenaming
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                                    width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    opacity: (sdPageListWrap.dragActive || sdPageListWrap.settling) ? 0.0
+                                        : sdEditPageBtn.hovered ? 1.0
+                                        : (rowHover.hovered || pageRow.isCurrent) ? 0.62 : 0.24
+                                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+                                    onClicked: { editor.pageHoverActionsPid = ""; editor.renamingPageId = pageRow.modelData.id }
+                                    background: Rectangle { radius: 4; color: sdEditPageBtn.down ? editor.colors.pressed : sdEditPageBtn.hovered ? editor.colors.hover : "transparent" }
+                                    contentItem: Item {
+                                        Image {
+                                            anchors.centerIn: parent; width: 13; height: 13
+                                            source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
+                                            sourceSize: Qt.size(26, 26); fillMode: Image.PreserveAspectFit; smooth: true
+                                            layer.enabled: sdEditPageBtn.visible
+                                            layer.effect: MultiEffect { colorization: 1; colorizationColor: sdEditPageBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                                        }
+                                    }
+                                    ToolTip {
+                                        id: sdEditPageTip
+                                        visible: sdEditPageBtn.hovered; delay: 350
+                                        text: editor.tr("studio.pages.renameTip", null, "Renommer la page")
+                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+                                        contentItem: Text { text: sdEditPageTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                                    }
+                                }
+
+                                TextField {
+                                    visible: pageRow.isRenaming
+                                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 27; rightMargin: 8 }
+                                    height: 28; padding: 4; leftPadding: 6; rightPadding: 6
+                                    font.pixelSize: 13; color: editor.colors.text; text: pageRow.modelData.name; selectByMouse: true
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 6 }
+                                    onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
+                                    onAccepted: {
+                                        if (editor.serial && typeof editor.renamePageReal === "function" && text.trim())
+                                            editor.renamePageReal(editor.serial, pageRow.modelData.id, text.trim())
+                                        editor.renamingPageId = ""
+                                    }
+                                    Keys.onEscapePressed: editor.renamingPageId = ""
                                 }
                             }
                         }
 
-                        // Extra space during drag so last item can shift down cleanly
-                        Item { Layout.fillWidth: true; Layout.preferredHeight: sdPageListWrap.dragVisualActive ? sdPageListWrap.rowStride : 0 }
+                        // Stationary drag handle MouseArea above rowVisual so coordinates never drift & ListView never steals the grab
+                        MouseArea {
+                            id: sdDragHandle
+                            objectName: "sdPageDragHandle_" + pageRow.modelData.id
+                            z: 10
+                            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                            width: 20
+                            enabled: pageRow.canReorder
+                            hoverEnabled: true
+                            preventStealing: true
+                            acceptedButtons: Qt.LeftButton
+                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            onPressed: mouse => {
+                                const pt = sdDragHandle.mapToItem(sdPageListWrap, mouse.x, mouse.y)
+                                const rowPt = sdDragHandle.mapToItem(pageRow, mouse.x, mouse.y)
+                                sdPageListWrap.beginDrag(pageRow.modelData, pageRow.index, pt.y, rowPt.y)
+                            }
+                            onPositionChanged: mouse => {
+                                if (!sdPageListWrap.dragActive) return
+                                const pt = sdDragHandle.mapToItem(sdPageListWrap, mouse.x, mouse.y)
+                                sdPageListWrap.moveDrag(pt.y)
+                            }
+                            onReleased: { if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(true) }
+                            onCanceled: { if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(false) }
+                        }
                     }
                 }
 
@@ -1574,8 +1627,15 @@ SplitView {
                     color: editor.colors.selected
                     border.width: 2; border.color: editor.colors.accent
 
+                    Studio.StudioDragGrip {
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                        canReorder: true; active: true; rowHovered: true
+                        activeColor: editor.colors.accent; mutedColor: editor.colors.muted
+                    }
+
                     RowLayout {
-                        anchors.fill: parent; anchors.margins: 8; spacing: 8
+                        anchors { fill: parent; leftMargin: 27; topMargin: 8; bottomMargin: 8; rightMargin: 8 }
+                        spacing: 8
                         Rectangle {
                             Layout.preferredWidth: 38; Layout.preferredHeight: 34; radius: 6
                             color: "#0b0d14"; border.width: 1; border.color: editor.colors.accent
