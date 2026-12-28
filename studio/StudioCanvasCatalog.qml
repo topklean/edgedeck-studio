@@ -1359,16 +1359,45 @@ ColumnLayout {
                 }
                 return fgFallback || bgSelected || bgFallback
             }
+            property string hoveredHandleId: ""
+            property string activeHandleId: ""
+            readonly property var resizeHandlesSpec: [
+                { id: "nw", fx: 0, fy: 0, dx: -1, dy: -1, cursor: Qt.SizeFDiagCursor },
+                { id: "ne", fx: 1, fy: 0, dx: 1, dy: -1, cursor: Qt.SizeBDiagCursor },
+                { id: "sw", fx: 0, fy: 1, dx: -1, dy: 1, cursor: Qt.SizeBDiagCursor },
+                { id: "se", fx: 1, fy: 1, dx: 1, dy: 1, cursor: Qt.SizeFDiagCursor },
+                { id: "n",  fx: 0.5, fy: 0, dx: 0, dy: -1, cursor: Qt.SizeVerCursor },
+                { id: "s",  fx: 0.5, fy: 1, dx: 0, dy: 1, cursor: Qt.SizeVerCursor },
+                { id: "w",  fx: 0, fy: 0.5, dx: -1, dy: 0, cursor: Qt.SizeHorCursor },
+                { id: "e",  fx: 1, fy: 0.5, dx: 1, dy: 0, cursor: Qt.SizeHorCursor }
+            ]
             function hitResizeHandle(px, py) {
+                if (preview.dragVisualActive || preview.dragSettling) return null
                 if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
                 const w = win.store.widget(win.store.selectedWidget)
                 if (!w || w.pid !== win.store.currentPage) return null
                 const bx = w.gx * cell, by = w.gy * cellY
                 const bw = w.gw * cell, bh = w.gh * cellY
-                const hw = Math.max(12, Math.min(18, bw / 3))
-                const hh = Math.max(12, Math.min(18, bh / 3))
-                if (px >= bx + bw - hw && px <= bx + bw && py >= by + bh - hh && py <= by + bh)
-                    return {wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh}
+                const cornerR = Math.max(7, Math.min(10, Math.min(bw, bh) / 3))
+                const edgeRx = Math.max(7, Math.min(12, bw / 4))
+                const edgeRy = Math.max(7, Math.min(12, bh / 4))
+                for (let i = 0; i < resizeHandlesSpec.length; ++i) {
+                    const h = resizeHandlesSpec[i]
+                    const cx = bx + h.fx * bw
+                    const cy = by + h.fy * bh
+                    const isCorner = h.dx !== 0 && h.dy !== 0
+                    const rx = isCorner ? cornerR : (h.dx === 0 ? edgeRx : cornerR)
+                    const ry = isCorner ? cornerR : (h.dy === 0 ? edgeRy : cornerR)
+                    if (Math.abs(px - cx) <= rx && Math.abs(py - cy) <= ry) {
+                        const spec = win.store.spec(w.kind)
+                        return {
+                            wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh,
+                            minW: spec && spec.mw ? spec.mw : 1,
+                            minH: spec && spec.mh ? spec.mh : 1,
+                            handleId: h.id, dx: h.dx, dy: h.dy, cursor: h.cursor
+                        }
+                    }
+                }
                 return null
             }
             Repeater {
@@ -1722,36 +1751,106 @@ ColumnLayout {
                         border.width:block.isSelected?2:0
                         border.color:canvasPanel.editorColors.accent
                     }
-                    // Eight-point crisp selection handles (matches ui.png selection chrome).
-                    Repeater {
-                        model: block.isSingleSelected ? [
-                            { fx: 0, fy: 0 }, { fx: 0.5, fy: 0 }, { fx: 1, fy: 0 },
-                            { fx: 0, fy: 0.5 }, { fx: 1, fy: 0.5 },
-                            { fx: 0, fy: 1 }, { fx: 0.5, fy: 1 }, { fx: 1, fy: 1 }
-                        ] : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            required property int index
-                            readonly property bool isResizeCorner: index === 7
-                            readonly property int sz: isResizeCorner ? 9 : 7
-                            width: Math.min(sz, Math.max(4, Math.floor(block.width / 4)))
-                            height: Math.min(sz, Math.max(4, Math.floor(block.height / 4)))
-                            x: Math.round(modelData.fx * Math.max(0, block.width - width))
-                            y: Math.round(modelData.fy * Math.max(0, block.height - height))
-                            radius: 2
-                            color: isResizeCorner ? canvasPanel.editorColors.accent : "#ffffff"
-                            border.width: 1.5
-                            border.color: isResizeCorner ? "#ffffff" : canvasPanel.editorColors.accent
+                }
+            }
+            // Translucent rubber-band selection rectangle with bright borders.
+            Rectangle {
+                id: marqueeRect
+                objectName: "studioMarqueeRect"
+                visible: preview.marqueeActive && preview.marqueeW > 0 && preview.marqueeH > 0
+                z: 50
+                x: preview.marqueeX
+                y: preview.marqueeY
+                width: preview.marqueeW
+                height: preview.marqueeH
+                radius: 3
+                readonly property color accentTint: win.store.theme.accent
+                color: Qt.rgba(accentTint.r, accentTint.g, accentTint.b, 0.18)
+                border.width: 2
+                border.color: Qt.lighter(accentTint, 1.38)
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: "#73ffffff"
+                }
+            }
+        }
+            // Border-centered interactive resize handles rendered outside `preview`'s clip so
+            // handles on canvas edges are never clipped, and hidden cleanly while dragging.
+            Item {
+                id: selectionHandlesLayer
+                objectName: "studioSelectionHandlesLayer"
+                z: 35
+                readonly property var selectedItem: {
+                    win.store.revision
+                    if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
+                    const w = win.store.widget(win.store.selectedWidget)
+                    return (w && w.pid === win.store.currentPage) ? w : null
+                }
+                visible: !!selectedItem && !preview.dragVisualActive && !preview.dragSettling
+                x: selectedItem ? preview.x + selectedItem.gx * preview.cell : 0
+                y: selectedItem ? preview.y + selectedItem.gy * preview.cellY : 0
+                width: selectedItem ? selectedItem.gw * preview.cell : 0
+                height: selectedItem ? selectedItem.gh * preview.cellY : 0
+
+                Repeater {
+                    model: selectionHandlesLayer.visible ? preview.resizeHandlesSpec : []
+                    delegate: Item {
+                        id: handleItem
+                        required property var modelData
+                        readonly property bool isCorner: modelData.dx !== 0 && modelData.dy !== 0
+                        readonly property bool isHorizEdge: modelData.dx === 0 && modelData.dy !== 0
+                        readonly property bool isHovered: preview.hoveredHandleId === modelData.id
+                        readonly property bool isActive: preview.activeHandleId === modelData.id
+                        readonly property bool highlighted: isHovered || isActive
+                        readonly property real baseW: isCorner ? 9 : (isHorizEdge ? Math.min(16, Math.max(9, selectionHandlesLayer.width * 0.28)) : 7)
+                        readonly property real baseH: isCorner ? 9 : (isHorizEdge ? 7 : Math.min(16, Math.max(9, selectionHandlesLayer.height * 0.28)))
+                        objectName: "canvasResizeHandle_" + modelData.id
+                        width: Math.round(baseW)
+                        height: Math.round(baseH)
+                        x: Math.round(modelData.fx * selectionHandlesLayer.width - width / 2)
+                        y: Math.round(modelData.fy * selectionHandlesLayer.height - height / 2)
+                        z: highlighted ? 5 : 1
+                        scale: isActive ? 1.32 : isHovered ? 1.24 : 1.0
+                        Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+
+                        // Soft accent glow halo on hover/active
+                        Rectangle {
+                            anchors.centerIn: parent
+                            width: parent.width + 8
+                            height: parent.height + 8
+                            radius: Math.round(Math.min(width, height) / 2)
+                            color: canvasPanel.editorColors.accent
+                            opacity: handleItem.isActive ? 0.36 : handleItem.isHovered ? 0.28 : 0.0
+                            Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                        }
+
+                        // Crisp border-centered handle body
+                        Rectangle {
+                            anchors.fill: parent
+                            radius: handleItem.isCorner ? 3 : Math.round(Math.min(width, height) / 2)
+                            color: handleItem.highlighted ? canvasPanel.editorColors.accent : "#ffffff"
+                            border.width: 2
+                            border.color: handleItem.highlighted ? "#ffffff" : canvasPanel.editorColors.accent
+                            Behavior on color { ColorAnimation { duration: 110 } }
+                            Behavior on border.color { ColorAnimation { duration: 110 } }
                         }
                     }
                 }
             }
-            // Unified canvas mouse handler: coordinates stay anchored on `preview` so dragging/resizing
-            // never stops when the pointer moves fast or leaves the widget bounds.
+            // Unified canvas mouse handler: extends 8 px beyond `preview` so border-centered
+            // handles on canvas edges stay fully hoverable and draggable.
             MouseArea {
                 id: canvasMouse
                 objectName: "studioCanvasMouse"
-                anchors.fill: parent
+                readonly property real pad: 8
+                x: preview.x - pad
+                y: preview.y - pad
+                width: preview.width + pad * 2
+                height: preview.height + pad * 2
                 z: 40
                 acceptedButtons: Qt.LeftButton
                 hoverEnabled: true
@@ -1760,6 +1859,9 @@ ColumnLayout {
                 property point origin: Qt.point(0, 0)
                 property string targetWid: ""
                 property real ox: 0; property real oy: 0; property real ow: 0; property real oh: 0
+                property int resizeDx: 0; property int resizeDy: 0
+                property real resizeMinW: 1; property real resizeMinH: 1
+                property int activeResizeCursor: Qt.SizeFDiagCursor
                 property bool multiDrag: false
                 property bool didMove: false
                 property var groupOrigins: []
@@ -1767,7 +1869,7 @@ ColumnLayout {
                 property var baseSelection: []
                 property int hoverCursor: Qt.ArrowCursor
 
-                cursorShape: mode === "resize" ? Qt.SizeFDiagCursor
+                cursorShape: mode === "resize" ? activeResizeCursor
                     : mode === "drag" ? Qt.SizeAllCursor
                     : mode === "marquee" ? Qt.CrossCursor
                     : hoverCursor
@@ -1782,9 +1884,9 @@ ColumnLayout {
                         win.deleteKey(event, "widget", win.store.selectedWidget)
                 }
 
-                function updateMarquee(mx, my) {
-                    const cx = Math.max(0, Math.min(preview.width, mx))
-                    const cy = Math.max(0, Math.min(preview.height, my))
+                function updateMarquee(px, py) {
+                    const cx = Math.max(0, Math.min(preview.width, px))
+                    const cy = Math.max(0, Math.min(preview.height, py))
                     const rx = Math.min(origin.x, cx)
                     const ry = Math.min(origin.y, cy)
                     const rw = Math.abs(cx - origin.x)
@@ -1807,27 +1909,44 @@ ColumnLayout {
                     win.store.setWidgetSelection(hits)
                 }
 
+                onExited: {
+                    if (!pressed) {
+                        preview.hoveredHandleId = ""
+                        hoverCursor = Qt.ArrowCursor
+                    }
+                }
+
                 onPressed: mouse => {
                     canvasMouse.forceActiveFocus()
                     if (preview.dragSettling) {
                         canvasSettleAnim.stop()
                         preview.finishDragSettle()
                     }
-                    origin = Qt.point(mouse.x, mouse.y)
+                    const px = mouse.x - pad
+                    const py = mouse.y - pad
+                    origin = Qt.point(px, py)
                     didMove = false
                     multiDrag = false
                     groupOrigins = []
                     targetWid = ""
 
-                    const resizeHit = preview.hitResizeHandle(mouse.x, mouse.y)
+                    const resizeHit = preview.hitResizeHandle(px, py)
                     if (resizeHit && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
                         mode = "resize"
                         targetWid = resizeHit.wid
                         ox = resizeHit.gx; oy = resizeHit.gy; ow = resizeHit.gw; oh = resizeHit.gh
+                        resizeDx = resizeHit.dx; resizeDy = resizeHit.dy
+                        resizeMinW = resizeHit.minW; resizeMinH = resizeHit.minH
+                        activeResizeCursor = resizeHit.cursor
+                        preview.activeHandleId = resizeHit.handleId
+                        preview.hoveredHandleId = resizeHit.handleId
                         return
                     }
 
-                    const hit = preview.hitWidgetAt(mouse.x, mouse.y)
+                    preview.hoveredHandleId = ""
+                    preview.activeHandleId = ""
+
+                    const hit = preview.hitWidgetAt(px, py)
                     if (hit) {
                         const ctrlHeld = !!(mouse.modifiers & Qt.ControlModifier)
                         const shiftHeld = !!(mouse.modifiers & Qt.ShiftModifier)
@@ -1858,7 +1977,7 @@ ColumnLayout {
                     }
 
                     mode = "marquee"
-                    origin = Qt.point(Math.max(0, Math.min(preview.width, mouse.x)), Math.max(0, Math.min(preview.height, mouse.y)))
+                    origin = Qt.point(Math.max(0, Math.min(preview.width, px)), Math.max(0, Math.min(preview.height, py)))
                     additive = !!(mouse.modifiers & Qt.ControlModifier)
                     baseSelection = additive ? win.store.selectedWidgets.slice() : []
                     preview.marqueeActive = false
@@ -1869,14 +1988,21 @@ ColumnLayout {
                 }
 
                 onPositionChanged: mouse => {
+                    const px = mouse.x - pad
+                    const py = mouse.y - pad
                     if (!pressed) {
-                        if (preview.hitResizeHandle(mouse.x, mouse.y)) hoverCursor = Qt.SizeFDiagCursor
-                        else if (preview.hitWidgetAt(mouse.x, mouse.y)) hoverCursor = Qt.SizeAllCursor
-                        else hoverCursor = Qt.ArrowCursor
+                        const rHit = preview.hitResizeHandle(px, py)
+                        if (rHit) {
+                            preview.hoveredHandleId = rHit.handleId
+                            hoverCursor = rHit.cursor
+                        } else {
+                            preview.hoveredHandleId = ""
+                            hoverCursor = preview.hitWidgetAt(px, py) ? Qt.SizeAllCursor : Qt.ArrowCursor
+                        }
                         return
                     }
-                    const pxDx = mouse.x - origin.x
-                    const pxDy = mouse.y - origin.y
+                    const pxDx = px - origin.x
+                    const pxDy = py - origin.y
                     if (mode === "drag") {
                         if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3)) {
                             didMove = true
@@ -1887,13 +2013,30 @@ ColumnLayout {
                         preview.updateDragVisual(pxDx, pxDy)
                     } else if (mode === "resize") {
                         didMove = true
-                        const newW = LayoutLogic.roundGrid(ow + pxDx / preview.cell, preview.snapStep)
-                        const newH = LayoutLogic.roundGrid(oh + pxDy / preview.cellY, preview.snapStep)
-                        win.store.setGeometry(targetWid, ox, oy, newW, newH, false)
+                        const deltaCols = pxDx / preview.cell
+                        const deltaRows = pxDy / preview.cellY
+                        let newX = ox, newY = oy, newW = ow, newH = oh
+                        if (resizeDx > 0) {
+                            newW = Math.max(resizeMinW, LayoutLogic.roundGrid(ow + deltaCols, preview.snapStep))
+                        } else if (resizeDx < 0) {
+                            const rightEdge = ox + ow
+                            const rawX = Math.max(0, LayoutLogic.roundGrid(ox + deltaCols, preview.snapStep))
+                            newX = Math.min(rightEdge - resizeMinW, rawX)
+                            newW = rightEdge - newX
+                        }
+                        if (resizeDy > 0) {
+                            newH = Math.max(resizeMinH, LayoutLogic.roundGrid(oh + deltaRows, preview.snapStep))
+                        } else if (resizeDy < 0) {
+                            const bottomEdge = oy + oh
+                            const rawY = Math.max(0, LayoutLogic.roundGrid(oy + deltaRows, preview.snapStep))
+                            newY = Math.min(bottomEdge - resizeMinH, rawY)
+                            newH = bottomEdge - newY
+                        }
+                        win.store.setGeometry(targetWid, newX, newY, newW, newH, false)
                     } else if (mode === "marquee") {
                         if (!preview.marqueeActive && (pxDx * pxDx + pxDy * pxDy >= 16))
                             preview.marqueeActive = true
-                        if (preview.marqueeActive) updateMarquee(mouse.x, mouse.y)
+                        if (preview.marqueeActive) updateMarquee(px, py)
                     }
                 }
 
@@ -1913,6 +2056,7 @@ ColumnLayout {
                         if (!preview.marqueeActive && !additive) win.store.clearSelection()
                         preview.marqueeActive = false
                     }
+                    preview.activeHandleId = ""
                     mode = ""
                     multiDrag = false
                     groupOrigins = []
@@ -1924,37 +2068,14 @@ ColumnLayout {
                     else if (mode === "resize" && didMove) win.store.save()
                     else preview.resetDragVisual()
                     preview.marqueeActive = false
+                    preview.activeHandleId = ""
+                    preview.hoveredHandleId = ""
                     mode = ""
                     multiDrag = false
                     groupOrigins = []
                     targetWid = ""
                 }
             }
-            // Translucent rubber-band selection rectangle with bright borders.
-            Rectangle {
-                id: marqueeRect
-                objectName: "studioMarqueeRect"
-                visible: preview.marqueeActive && preview.marqueeW > 0 && preview.marqueeH > 0
-                z: 50
-                x: preview.marqueeX
-                y: preview.marqueeY
-                width: preview.marqueeW
-                height: preview.marqueeH
-                radius: 3
-                readonly property color accentTint: win.store.theme.accent
-                color: Qt.rgba(accentTint.r, accentTint.g, accentTint.b, 0.18)
-                border.width: 2
-                border.color: Qt.lighter(accentTint, 1.38)
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: 2
-                    color: "transparent"
-                    border.width: 1
-                    border.color: "#73ffffff"
-                }
-            }
-        }
             }
         }
 
