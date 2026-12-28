@@ -143,6 +143,13 @@ check(prvVis.active === true && prvVis.badge === "PRV", "obs_actions.preview_sce
 const colVis = SD.resolveKeyVisual({ actionType: "obs_actions.scene_collection", params: { collectionName: "Stream" } }, { obs: { obs_connected: true, current_collection: "Stream" } }, null, null, extMerged);
 check(colVis.active === true && colVis.badge === "ACTIF", "obs_actions.scene_collection ACTIF badge");
 
+// OBS plugin actions must group under "obs" (never an empty/spurious "plugin" category)
+check(SD.categoryIdForAction(extMerged[0]) === "obs", "obs_actions routes to obs category");
+const obsPills = SD.buildCategoryPills(SD.allActions(extMerged), "", null);
+check(!obsPills.some(p => p.id === "plugin"), "no plugin category pill when all plugin actions match native categories");
+const obsPill = obsPills.find(p => p.id === "obs");
+check(obsPill && obsPill.count === 25, "obs pill aggregates 4 native + 21 obs_actions");
+
 // 7. Lot B: PluginAction.js M04 contract & user plugin rootPath resolution
 const PA = loadQmlJs("widgets/PluginAction.js");
 check(PA.contract.kind === "plugin_action" && PA.contract.version === 1, "PluginAction M04 contract");

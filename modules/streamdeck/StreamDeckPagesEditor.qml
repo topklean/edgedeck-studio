@@ -446,13 +446,7 @@ SplitView {
         const cat = activeCategory
         return unifiedActions.filter(a => {
             if (!a || a.id === "none") return false
-            if (cat !== "all") {
-                if (cat === "plugin") {
-                    if (!a.isPlugin) return false
-                } else if (a.group !== cat) {
-                    return false
-                }
-            }
+            if (cat !== "all" && SD.categoryIdForAction(a) !== cat) return false
             if (!q) return true
             const lbl = (a.labelKey ? tr(a.labelKey, null, a.fallback) : a.fallback).toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()

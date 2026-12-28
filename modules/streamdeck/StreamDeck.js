@@ -57,6 +57,20 @@ function describeAction(actionDef, i18n) {
     }
 }
 
+function categoryIdForAction(actionDef) {
+    if (!actionDef) return "deck"
+    if (!actionDef.isPlugin) return actionDef.group || "deck"
+    const cat = String(actionDef.category || "").trim().toLowerCase()
+    const svcs = Array.isArray(actionDef.services) ? actionDef.services : []
+    if (cat.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) return "obs"
+    if (cat.indexOf("audio") >= 0 || svcs.indexOf("audio") >= 0) return "audio"
+    if (cat.indexOf("musi") >= 0 || svcs.indexOf("music") >= 0) return "music"
+    if (cat === "deck") return "deck"
+    if (cat === "stream deck" || cat === "sd") return "sd"
+    if (cat.indexOf("syst") >= 0) return "system"
+    return "plugin"
+}
+
 function buildCategoryPills(allActionsList, query, i18n) {
     const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none") : []
     const q = typeof query === "string" ? query.trim().toLowerCase() : ""
@@ -64,7 +78,7 @@ function buildCategoryPills(allActionsList, query, i18n) {
     const matches = { all: 0 }
     for (let i = 0; i < list.length; ++i) {
         const a = list[i]
-        const catId = a.isPlugin ? "plugin" : (a.group || "deck")
+        const catId = categoryIdForAction(a)
         totals.all += 1
         totals[catId] = (totals[catId] || 0) + 1
         let ok = true
@@ -102,7 +116,7 @@ function groupActionsByCategory(actions, i18n) {
     for (let i = 0; i < list.length; ++i) {
         const a = list[i]
         if (!a || a.id === "none") continue
-        const catId = a.isPlugin ? "plugin" : (a.group || "deck")
+        const catId = categoryIdForAction(a)
         if (!buckets[catId]) buckets[catId] = []
         buckets[catId].push(a)
     }
