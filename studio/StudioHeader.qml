@@ -13,6 +13,16 @@ Rectangle {
     readonly property alias currentIndex: studioTabs.currentIndex
     property var contributions: []
     readonly property string currentId: studioTabs.currentItem ? studioTabs.currentItem.tabId : "pages"
+    function selectTabById(targetId) {
+        for (let i = 0; i < studioTabs.count; ++i) {
+            const item = studioTabs.itemAt(i)
+            if (item && item.tabId === targetId) {
+                studioTabs.currentIndex = i
+                return true
+            }
+        }
+        return false
+    }
     readonly property var profileManager: win && win.service && win.service.profiles ? win.service.profiles : null
     readonly property var i18n: win && win.i18n ? win.i18n : (win && win.service && win.service.i18n ? win.service.i18n : null)
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
@@ -71,6 +81,7 @@ Rectangle {
     readonly property var deckDisplays: {
         if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
         if (win.service.profiles) win.service.profiles.revision
+        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
         if (win.store) win.store.configPath
         const list = win.service.activeDeckDisplayList()
         return Array.isArray(list) ? list : []
@@ -78,6 +89,7 @@ Rectangle {
     readonly property string editedDeckDisplay: {
         if (!win || !win.service || typeof win.service.editingDisplay !== "function") return ""
         if (win.service.profiles) win.service.profiles.revision
+        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
         if (win.store) win.store.configPath
         return String(win.service.editingDisplay() || "")
     }

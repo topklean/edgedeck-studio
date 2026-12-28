@@ -66,14 +66,14 @@ class RegistryTests(unittest.TestCase):
         self.assertEqual([t["id"] for t in result["plugins"][0]["studioTabs"]], list("abc"))
 
     def test_native_collisions(self):
-        self.assertEqual(len(native_kinds()), 131)
+        self.assertEqual(len(native_kinds()), 132)
         for kind in native_kinds():
             self.add(kind)
         for name in ("pages", "global", "drawer", "accounts"):
             self.add("tab_" + name, studioTabs=[dict(id=name, title="T", order=1, view="View.qml")])
         result = self.scan()
         self.assertFalse(result["plugins"])
-        self.assertEqual(len(result["errors"]), 135)
+        self.assertEqual(len(result["errors"]), 136)
         self.assertTrue(all(v.startswith("collision-") for v in result["errors"].values()))
 
     def test_all_conflicting_owners_rejected(self):
@@ -164,6 +164,47 @@ class RegistryTests(unittest.TestCase):
     def test_repository_registry(self):
         from core.plugin_registry import ROOT
         self.assertEqual(discover(ROOT / "plugins")["errors"], {})
+
+    def test_opt_in_user_plugins_discovery_and_collision(self):
+        from core.plugin_registry import ROOT
+        with tempfile.TemporaryDirectory() as user_tmp:
+            user_root = Path(user_tmp)
+            pdir = user_root / "custom_btn"
+            pdir.mkdir()
+            (pdir / "run.py").write_text("#!/usr/bin/env python3\n", encoding="utf-8")
+            (pdir / "plugin.json").write_text(json.dumps({
+                "id": "custom_btn",
+                "name": "Custom Button",
+                "version": "1.0.0",
+                "apiVersion": 1,
+                "actions": [{
+                    "id": "custom_btn.ping",
+                    "name": "Ping",
+                    "category": "Custom",
+                    "targets": ["streamdeck", "deck"],
+                    "handler": "run.py",
+                    "params": [{"key": "url", "type": "string", "label": "URL"}]
+                }]
+            }), encoding="utf-8")
+            coll = user_root / "obs_actions"
+            coll.mkdir()
+            (coll / "plugin.json").write_text(json.dumps({
+                "id": "obs_actions",
+                "name": "Shadow OBS",
+                "version": "1.0.0",
+                "apiVersion": 1,
+                "services": ["obs"],
+                "actions": [{"id": "obs_actions.fake", "name": "Fake", "category": "OBS", "serviceCommand": "obs.reconnect"}]
+            }), encoding="utf-8")
+
+            reg = discover(ROOT / "plugins", extra_roots=[user_root])
+            ids = [p["id"] for p in reg["plugins"]]
+            self.assertIn("custom_btn", ids)
+            self.assertIn("obs_actions", ids)
+            custom = next(p for p in reg["plugins"] if p["id"] == "custom_btn")
+            self.assertEqual(custom["source"], "user")
+            self.assertEqual(custom["rootPath"], str(pdir.resolve()))
+            self.assertIn("user:obs_actions", reg["errors"])
 
     def test_command_exit_codes(self):
         import shutil

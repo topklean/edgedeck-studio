@@ -218,6 +218,11 @@ FloatingWindow {
                         setDisplayGrid: (name, cols, rows) => win.service && typeof win.service.setDisplayGrid === "function" ? win.service.setDisplayGrid(name, cols, rows) : false
                         setDisplayZoom: (name, zoomPercent, cols, rows) => win.service && typeof win.service.setDisplayZoom === "function" ? win.service.setDisplayZoom(name, zoomPercent, cols, rows) : false
                         setDisplayLabel: (name, label, cols, rows) => win.service && typeof win.service.setDisplayLabel === "function" ? win.service.setDisplayLabel(name, label, cols, rows) : false
+                        openStreamDeckEditor: serial => {
+                            if (win.service && typeof win.service.editDisplayInStudio === "function" && serial)
+                                win.service.editDisplayInStudio("sd:" + serial, 5, 3)
+                            studioHeader.selectTabById("pages")
+                        }
                     }
                 }
                 GlobalSettings {
@@ -608,14 +613,15 @@ FloatingWindow {
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
+    readonly property bool editingStreamDeck: !!(service && typeof service.editingStreamDeckSerial === "function" && String(service.editingStreamDeckSerial() || "").length > 0)
     Shortcut {
         sequence: "Ctrl+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
+        enabled: win.visible && win.pagesTab && !win.editingStreamDeck && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
         onActivated: win.undoAction()
     }
     Shortcut {
         sequence: "Ctrl+Shift+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
+        enabled: win.visible && win.pagesTab && !win.editingStreamDeck && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
         onActivated: win.redoAction()
     }
     function clipboardKey(event) {

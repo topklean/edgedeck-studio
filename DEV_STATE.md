@@ -1,13 +1,23 @@
-# État de développement — v0.7.6
+# État de développement — v0.8.0
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.6` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.7.6` — drag & drop colonne `Pages` (fond d’origine foncé nuancé non noir + bouton complet transparent ~55 %, `style/page-drag-ghost-and-origin` → `main` `8532ef1`), barre de défilement horizontale fade-in/out centrée sous les catégories + `DragHandler` main verrouillée (`feat/catalog-pills-hscrollbar` → `main` `7f054a2`), correctif synchronisation des 8 poignées de redimensionnement après drag/resize + zone centrale drag sur petits widgets (`fix/canvas-handles-sync-after-drag` → `main` `ce4e9b6`) ; **`2 227` clés** `en`/`fr` en parité stricte.
-- **Branche candidate active** : aucune (`fix/splitview-drag-cursor-lock` non fusionnée / abandonnée après test réel Wayland).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.0` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release mineure `0.8.0` — intégration **Elgato Stream Deck** (Lot 1 MVP), socle plugins unifié **M07 `actions[]`** (Lots A & B + pilote `plugins/obs_actions/` + découverte opt-in utilisateur + widget Deck `plugin_action` `132` kinds), parité complète UX/raccourcis/layout dans `Pages et widgets`, factorisation `StudioDragGrip` / `PageReorder.js`, documentation d'installation Stream Deck (`docs/INSTALLATION.md`, `docs/STREAM_DECK.md`), **`2 332` clés** `en`/`fr` en parité stricte.
 
-## Dernier lot livré — Ergonomie Pages, barre catégories & correctif poignées (`0.7.6`)
+## Dernier lot livré — Intégration Elgato Stream Deck & Socle plugins M07 (`0.8.0`)
+- **Stream Deck Lot 1 MVP (`modules/streamdeck/`)** :
+  - Worker Python HID + Pillow (`streamdeck_worker.py`, `streamdeck_config.py`, `StreamDeck.js`), modèles Mini `3×2` / MK.2 `5×3` / XL `8×4` / Neo `4×2` + boîtiers virtuels Studio, auto-détection venv `~/.local/share/edge-deck-studio/streamdeck-venv`, persistance atomique par profil `profiles/<id>/streamdecks.json` (clonage inclus dans `backend/profiles.py`).
+  - Singleton M05 `StreamDeckRuntime.qml` branché sur les services uniques du Deck (OBS, PipeWire Audio, MusicService, navigation Deck/Stream Deck), avec pile **Undo/Redo** 10 états et opérations en lot atomiques (`setKeysBatch`, `clearKeysBatch`).
+- **Socle plugins M07 & widget `plugin_action`** (`core/plugin_registry.py`, `plugins/obs_actions/`, `widgets/PluginAction*`, `studio/StudioPluginActionProperties.qml`, `core/LayoutCatalog.js` `132` kinds) :
+  - Contributions `actions[]` validées passivement, pilote `obs_actions` (`targets: ["streamdeck", "deck"]`), découverte opt-in `~/.local/share/edge-deck-studio/plugins/` (`EDGE_USER_PLUGINS=1`), et widget natif `plugin_action` pont M02↔M07 avec aperçu Studio passif.
+- **UX unifiée & factorisation** (`StreamDeckPagesEditor.qml`, `StudioPageList.qml`, `StudioDragGrip.qml`, `PageReorder.js`, `StudioPages.qml`, `StudioWindow.qml`, `DevicesView.qml`) :
+  - Matériel dans `Périphériques`, édition dans `Pages et widgets` en parité complète avec le Deck (colonne Pages rétractable + recherche + miniatures LCD + barre rapide overlay + poignée 6 points + drag fluide, barre d'outils en pilules, Undo/Redo, Zoom, Maximiser, multi-sélection Ctrl/Shift/Ctrl+A/marquee, bibliothèque d'actions repliable cartes/liste dense, inspecteur `StudioFold` déplaçable gauche/droite).
+- **Documentation** : `docs/STREAM_DECK.md`, section Stream Deck Arch Linux (paquets, venv, règle udev `50-elgato.rules`) ajoutée dans `docs/INSTALLATION.md`, `docs/FUNCTIONALITIES.md` synchronisé (`132` kinds).
+- **Validation réelle (`0.8.0`)** : `test_streamdeck.js` (`54`), `test_i18n.js` (`2 332` clés), `test_layout.js`, `test_page_reorder.js`, `test_studio_catalog.js`, `test_studio_minimal.js` (`3 339`), `test_devices.js`, `test_inherit_global_design.js` (`52`), Python `unittest` (`test_streamdeck.py`, `test_plugin_registry.py`, `test_studio_page_reorder.py`), `./scripts/test-plugin devices --static` & `obs_actions --static`, `qmltestrunner` offscreen (`tst_StreamDeckView.qml` `6/6`, `tst_StudioPageCreation.qml` `6/6`, `tst_DevicesView.qml` `8/8`, `0` warning) et `python3 scripts/test-qml.py lint` **PASS** ; recette visuelle/ergonomique sur machine cible validée par le mainteneur avant fusion dans `main`.
+
+## Lot précédent — Ergonomie Pages, barre catégories & correctif poignées (`0.7.6`)
 - **Colonne `Pages` — drag & drop (`style/page-drag-ghost-and-origin` → `main` `8532ef1`)** :
   - Fond d’origine foncé nuancé dérivé du thème (sans écrasement en noir) et fantôme déplacé (`pageDragGhost`, `opacity: 0.55`) reproduisant le bouton complet (fond, bordure accent, poignée, miniature `pageDragGhostThumb`, titre, compteur widgets, icône `pageDragGhostIcon`).
 - **Bibliothèque de widgets — barre horizontale catégories (`feat/catalog-pills-hscrollbar` → `main` `7f054a2`)** :

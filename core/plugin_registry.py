@@ -1,5 +1,7 @@
 """Discover internal EdgeDeck contributions without loading QML or user data."""
+import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -9,8 +11,19 @@ ROOT = Path(__file__).resolve().parents[1]
 API = 1
 TABS = {"pages", "global", "drawer", "accounts"}
 SERVICES = {"metrics", "stream", "chat", "audio", "audioRouting", "media",
-            "twitchAccount", "twitchFavorites"}
+            "twitchAccount", "twitchFavorites", "obs", "music"}
+NATIVE_ACTIONS = {
+    "none", "obs_scene", "obs_source_toggle", "obs_filter_toggle", "obs_macro",
+    "audio_mute", "music_play_pause", "music_next", "music_prev",
+    "deck_page", "deck_prev_page", "deck_next_page", "deck_overview", "deck_studio",
+    "sd_page", "sd_prev_page", "sd_next_page",
+}
+ACTION_TARGETS = {"streamdeck", "deck"}
+PARAM_TYPES = {"string", "int", "bool", "select", "color"}
+PARAM_SOURCES = {"obs_scenes", "obs_sources", "obs_filters", "obs_macros", "audio_nodes", "deck_pages", "sd_pages"}
+SERVICE_COMMANDS = {"obs.switch_scene", "obs.show_source", "obs.hide_source", "obs.enable_filter", "obs.disable_filter", "obs.reconnect"}
 ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
+ACTION_ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}")
 
 
 class Invalid(ValueError):
@@ -56,8 +69,8 @@ def label(value):
         raise Invalid("label")
 
 
-def file_in(folder, name):
-    if not isinstance(name, str) or not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.qml", name):
+def file_in(folder, name, ext="qml"):
+    if not isinstance(name, str) or not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\." + ext, name):
         raise Invalid("path")
     path = folder
     for part in name.split("/"):
@@ -66,6 +79,69 @@ def file_in(folder, name):
             raise Invalid("symlink")
     if not path.is_file():
         raise Invalid("missing-view")
+
+
+def icon_file(folder, name):
+    if not isinstance(name, str) or not re.fullmatch(r"(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+\.(?:svg|png)", name):
+        raise Invalid("icon-path")
+    base = ROOT if name.startswith("studio/icons/") else folder
+    path = base
+    for part in name.split("/"):
+        path = path / part
+        if path.is_symlink():
+            raise Invalid("symlink")
+    if not path.is_file():
+        raise Invalid("missing-icon")
+
+
+def action_contribution(folder, plugin_id, item):
+    fields(item, {"id", "name", "category"},
+           {"icon", "targets", "handler", "params", "settingsView", "serviceCommand"})
+    if not isinstance(item["id"], str) or not ACTION_ID.fullmatch(item["id"]):
+        raise Invalid("action-id")
+    if not item["id"].startswith(plugin_id + "."):
+        raise Invalid("action-prefix")
+    label(item["name"])
+    label(item["category"])
+    if "icon" in item:
+        icon_file(folder, item["icon"])
+    targets = item.setdefault("targets", ["streamdeck"])
+    if not isinstance(targets, list) or not targets or any(not isinstance(t, str) or t not in ACTION_TARGETS for t in targets):
+        raise Invalid("action-targets")
+    if len(set(targets)) != len(targets):
+        raise Invalid("duplicate-targets")
+    if "handler" in item:
+        file_in(folder, item["handler"], ext="py")
+    if "settingsView" in item:
+        file_in(folder, item["settingsView"], ext="qml")
+    if "serviceCommand" in item:
+        if not isinstance(item["serviceCommand"], str) or item["serviceCommand"] not in SERVICE_COMMANDS:
+            raise Invalid("service-command")
+    if "handler" not in item and "serviceCommand" not in item:
+        raise Invalid("action-executor")
+    params = item.setdefault("params", [])
+    if not isinstance(params, list):
+        raise Invalid("action-params")
+    seen_keys = set()
+    for p in params:
+        fields(p, {"key", "type", "label"},
+               {"required", "default", "min", "max", "options", "placeholder", "source"})
+        if not isinstance(p["key"], str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{0,47}", p["key"]):
+            raise Invalid("param-key")
+        if p["key"] in seen_keys:
+            raise Invalid("duplicate-param")
+        seen_keys.add(p["key"])
+        if not isinstance(p["type"], str) or p["type"] not in PARAM_TYPES:
+            raise Invalid("param-type")
+        label(p["label"])
+        if "required" in p and type(p["required"]) is not bool:
+            raise Invalid("param-required")
+        if "source" in p and (not isinstance(p["source"], str) or p["source"] not in PARAM_SOURCES):
+            raise Invalid("param-source")
+        if "options" in p and (not isinstance(p["options"], list) or any(not isinstance(o, str) or not o.strip() for o in p["options"])):
+            raise Invalid("param-options")
+        if "placeholder" in p and not isinstance(p["placeholder"], str):
+            raise Invalid("param-placeholder")
 
 
 def contribution(folder, item, widget):
@@ -101,7 +177,7 @@ def manifest(folder):
         raise Invalid("missing-manifest")
     data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=unique_keys)
     fields(data, {"id", "name", "version", "apiVersion"},
-           {"dependencies", "services", "widgets", "studioTabs"})
+           {"dependencies", "services", "widgets", "studioTabs", "actions"})
     if identifier(data["id"]) != folder.name:
         raise Invalid("folder-id")
     label(data["name"])
@@ -109,7 +185,7 @@ def manifest(folder):
         raise Invalid("apiVersion")
     if not isinstance(data["version"], str) or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", data["version"]):
         raise Invalid("version")
-    for key in ("dependencies", "services", "widgets", "studioTabs"):
+    for key in ("dependencies", "services", "widgets", "studioTabs", "actions"):
         if not isinstance(data.setdefault(key, []), list):
             raise Invalid(key)
     for dep in data["dependencies"]:
@@ -120,43 +196,79 @@ def manifest(folder):
         if len(set(data[key])) != len(data[key]):
             raise Invalid("duplicate-" + key)
         data[key].sort()
-    if not data["widgets"] and not data["studioTabs"]:
+    if not data["widgets"] and not data["studioTabs"] and not data["actions"]:
         raise Invalid("empty")
     for widget in data["widgets"]:
         contribution(folder, widget, True)
     for tab in data["studioTabs"]:
         contribution(folder, tab, False)
+    seen_actions = set()
+    for act in data["actions"]:
+        action_contribution(folder, data["id"], act)
+        if act["id"] in seen_actions:
+            raise Invalid("duplicate-action")
+        seen_actions.add(act["id"])
     data["widgets"].sort(key=lambda w: w["kind"])
     data["studioTabs"].sort(key=lambda t: (t["order"], t["id"]))
+    data["actions"].sort(key=lambda a: a["id"])
     return data
 
 
-def discover(root):
+def user_plugins_dir():
+    override = os.environ.get("EDGE_USER_PLUGINS_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share")
+    return base / "edge-deck-studio" / "plugins"
+
+
+def discover(root, extra_roots=None):
     """Return accepted plugins in dependency order and stable per-folder errors."""
     kinds = native_kinds()
     if root.is_symlink() or (root.exists() and not root.is_dir()):
         raise Invalid("plugins-root")
     candidates, errors = {}, {}
     owners = defaultdict(list)
-    for folder in sorted(root.iterdir()) if root.exists() else ():
-        if not folder.is_symlink() and not folder.is_dir():
-            continue
-        try:
-            data = manifest(folder)
-        except Invalid as exc:
-            errors[folder.name] = str(exc)
-            continue
-        except (ValueError, RecursionError, OSError):
-            errors[folder.name] = "unreadable-manifest-or-file"
-            continue
-        candidates[folder.name] = data
-        for widget in data["widgets"]:
-            owners["kind", widget["kind"]].append(folder.name)
-        for tab in data["studioTabs"]:
-            owners["tab", tab["id"]].append(folder.name)
+
+    def _scan_root(scan_dir, is_user):
+        if scan_dir.is_symlink() or not scan_dir.is_dir():
+            return
+        for folder in sorted(scan_dir.iterdir()):
+            if not folder.is_symlink() and not folder.is_dir():
+                continue
+            key_name = folder.name
+            if is_user and (key_name in candidates or key_name in errors):
+                errors.setdefault("user:" + key_name, "collision-plugin:" + key_name)
+                continue
+            try:
+                data = manifest(folder)
+            except Invalid as exc:
+                errors[("user:" + key_name) if is_user else key_name] = str(exc)
+                continue
+            except (ValueError, RecursionError, OSError):
+                errors[("user:" + key_name) if is_user else key_name] = "unreadable-manifest-or-file"
+                continue
+            if is_user:
+                data["source"] = "user"
+                data["rootPath"] = str(folder.resolve())
+            candidates[key_name] = data
+            for widget in data["widgets"]:
+                owners["kind", widget["kind"]].append(key_name)
+            for tab in data["studioTabs"]:
+                owners["tab", tab["id"]].append(key_name)
+            for act in data["actions"]:
+                owners["action", act["id"]].append(key_name)
+
+    _scan_root(root, False)
+    if extra_roots:
+        for extra in extra_roots:
+            if extra is not None:
+                _scan_root(Path(extra), True)
 
     for (space, key), names in sorted(owners.items()):
-        if len(names) > 1 or key in (kinds if space == "kind" else TABS):
+        reserved = kinds if space == "kind" else (TABS if space == "tab" else NATIVE_ACTIONS)
+        if len(names) > 1 or key in reserved:
             for name in names:
                 errors.setdefault(name, "collision-" + space + ":" + key)
 
@@ -181,8 +293,13 @@ def discover(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Discover EdgeDeck plugins passively (M01/M07).")
+    parser.add_argument("--include-user", action="store_true", help="Also scan ~/.local/share/edge-deck-studio/plugins")
+    cli_args = parser.parse_args()
+    include_user = cli_args.include_user or os.environ.get("EDGE_USER_PLUGINS") == "1"
+    extra = [user_plugins_dir()] if include_user else None
     try:
-        registry = discover(ROOT / "plugins")
+        registry = discover(ROOT / "plugins", extra_roots=extra)
     except (OSError, Invalid, UnicodeError) as exc:
         print(str(exc) if isinstance(exc, Invalid) else "registry-read-error", file=sys.stderr)
         sys.exit(2)

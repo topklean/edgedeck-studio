@@ -2,6 +2,32 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.0` (2026-12-28)
+
+### Intégration Elgato Stream Deck (Lot 1 MVP)
+- **Worker Python HID + rendu d'icônes M06** (`modules/streamdeck/streamdeck_worker.py`, `modules/streamdeck/streamdeck_config.py`, `modules/streamdeck/StreamDeck.js`) :
+  - Support des grilles LCD standard : **Mini (`3×2`)**, **Original / MK.2 (`5×3`)**, **XL (`8×4`)** et **Neo (`4×2`)**, ainsi que des boîtiers **virtuels** Studio sans matériel USB requis.
+  - Détection automatique du venv dédié `~/.local/share/edge-deck-studio/streamdeck-venv` (ou `EDGE_STREAMDECK_PYTHON`), rendu Pillow + `rsvg-convert`, dégradation gracieuse si `hidapi`/`streamdeck`/`Pillow` ou la règle udev manquent.
+  - Persistance atomique par profil dans `profiles/<id>/streamdecks.json` (cloné automatiquement avec le profil dans `backend/profiles.py`).
+- **Bus d'actions & d'états M05 partagé** (`modules/streamdeck/runtime/StreamDeckRuntime.qml`, `shell.qml`) :
+  - Zéro duplication de service : observe et pilote en direct les services uniques du Deck (**OBS** : scène avec retour PGM/PRV, source toggle, filtre toggle, macro ; **PipeWire Audio** : mute + retour ; **MusicService** : lecture/pause/suivant/précédent ; **EdgeDeck** : page cible, page préc./suiv., Overview, Studio ; **pages internes Stream Deck**).
+  - Pile **Undo / Redo** (10 états) avec opérations en lot atomiques (`setKeysBatch`, `clearKeysBatch`) pour qu'une suppression, un collage ou une édition multi-touches ne crée qu'une seule entrée d'historique.
+
+### Socle plugins unifié M07 (`actions[]`) & pont Deck `plugin_action`
+- **Registre plugins M01/M07 étendu** (`core/plugin_registry.py`, `plugins/obs_actions/`) :
+  - Validation passive hors ligne des contributions `actions[]` (`<pluginId>.<action>`, paramètres déclaratifs `params[]`, dispatch `serviceCommand` M05 ou `handler` M06) + découverte opt-in des plugins utilisateur dans `~/.local/share/edge-deck-studio/plugins/` (`--include-user` / `EDGE_USER_PLUGINS=1`).
+  - Extension pilote `plugins/obs_actions/` API 1 (5 actions OBS déclaratives ciblant `streamdeck` et `deck`).
+- **Widget Deck natif `plugin_action` (`132` kinds)** (`widgets/PluginAction.js`, `widgets/PluginActionWidget.qml`, `studio/StudioPluginActionProperties.qml`, `core/LayoutCatalog.js`, `docs/FUNCTIONALITIES.md`) :
+  - Permet de placer n'importe quelle action de plugin M07 directement sur le Deck tactile (aperçu Studio strictement lecture seule, inspecteur de paramètres auto-généré).
+
+### UX Studio unifiée & factorisation
+- **Matériel intégré dans `Périphériques`** (`plugins/devices/DevicesView.qml`, `modules/streamdeck/StreamDeckDevicesSection.qml`, `StreamDeckHardwarePanel.qml`) : zéro onglet supplémentaire dans `StudioHeader`.
+- **Éditeur `Pages et widgets` aligné sur le Deck** (`modules/streamdeck/StreamDeckPagesEditor.qml`, `studio/StudioPages.qml`, `studio/StudioWindow.qml`) :
+  - Sélecteur d'appareil unifié, colonne Pages rétractable avec recherche, miniatures LCD, barre 5 icônes, barre rapide overlay (survol temporisé / clic droit exclusif), poignée 6 points factorisée (`studio/StudioDragGrip.qml`) et réordonnancement fluide partagé (`studio/PageReorder.js`).
+  - Barre d'outils en pilules (titre inline, Undo/Redo/Suppr, Copier/Coller, Zoom Studio, Maximiser), sélection multiple (Ctrl/Shift/Ctrl+A/rectangle marquee), glisser-déposer fluide entre touches et depuis la bibliothèque d'actions catégorisée (vue cartes / liste dense / repliable), inspecteur déplaçable gauche/droite avec `StudioFold`.
+  - Raccourcis clavier complets : `Ctrl+Z`, `Ctrl+Shift+Z`, `Ctrl+C`, `Ctrl+V`, `Ctrl+A`, `Suppr`/`Retour arrière`, `Échap`, flèches (navigation) et `Shift+Flèches` (échanger).
+- **Documentation & i18n** : guide [docs/STREAM_DECK.md](docs/STREAM_DECK.md), section installation Stream Deck Arch Linux dans [docs/INSTALLATION.md](docs/INSTALLATION.md), **`2 332` clés** `en`/`fr` en parité stricte.
+
 ## `0.7.6` (2026-12-28)
 
 ### Studio — Animation drag & drop Pages, défilement catégories & correctif poignées

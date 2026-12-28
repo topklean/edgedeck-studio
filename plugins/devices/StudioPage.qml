@@ -1,6 +1,7 @@
 import QtQuick
 import Quickshell
 import qs.plugins.devices.runtime as DevicePlugin
+import qs.modules.streamdeck.runtime as StreamDeckPlugin
 
 // Use the same named module as the shell, regardless of the Loader URL.
 DevicesView {
@@ -31,4 +32,16 @@ DevicesView {
     setDisplayGridReal: studioContext && typeof studioContext.setDisplayGrid === "function" ? studioContext.setDisplayGrid : null
     setDisplayZoomReal: studioContext && typeof studioContext.setDisplayZoom === "function" ? studioContext.setDisplayZoom : null
     setDisplayLabelReal: studioContext && typeof studioContext.setDisplayLabel === "function" ? studioContext.setDisplayLabel : null
+
+    readonly property var sdRuntime: StreamDeckPlugin.StreamDeckRuntime.instance
+    readonly property bool sdReady: !!sdRuntime && typeof sdRuntime.allDevices === "function"
+    streamDeckDevices: sdReady ? (sdRuntime.configRevision, sdRuntime.physicalDevices, sdRuntime.allDevices()) : []
+    streamDeckWorkerStatus: sdReady ? sdRuntime.workerStatus : ({ available: false, missing: [], udevWarning: false, error: "" })
+    sdRescanReal: sdReady ? (() => sdRuntime.rescan()) : null
+    sdAddVirtualReal: sdReady ? ((modelId, label) => sdRuntime.addVirtualDevice(modelId, label)) : null
+    sdRemoveVirtualReal: sdReady ? (serial => sdRuntime.removeVirtualDevice(serial)) : null
+    sdSetLabelReal: sdReady ? ((serial, label) => sdRuntime.setDeviceLabel(serial, label)) : null
+    sdSetBrightnessReal: sdReady ? ((serial, b) => sdRuntime.setDeviceBrightness(serial, b)) : null
+    sdSetEnabledReal: sdReady ? ((serial, en) => sdRuntime.setDeviceEnabled(serial, en)) : null
+    sdOpenEditorReal: studioContext && typeof studioContext.openStreamDeckEditor === "function" ? studioContext.openStreamDeckEditor : null
 }

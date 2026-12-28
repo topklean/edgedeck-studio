@@ -1,0 +1,3206 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Effects
+import QtQuick.Layouts
+import "../../studio" as Studio
+import "../../studio/StudioPalette.js" as StudioPalette
+import "../../studio/PageReorder.js" as PageReorder
+import "StreamDeck.js" as SD
+
+// Embedded in StudioPages when a Stream Deck device is selected in the unified device list.
+// 3-pane layout matching Deck screens (StudioPageList · StudioCanvasCatalog · StudioWidgetProperties):
+// collapsible Pages column · Top Toolbar + Preview + collapsible Action Library · dockable Fold Inspector.
+SplitView {
+    id: editor
+    orientation: Qt.Horizontal
+
+    property var colors: StudioPalette.fallback
+    readonly property var studioThemeScope: ({ colors: colors })
+    property var i18n: null
+    property var win: null
+    property real zoom: 1
+
+    // Unified device switcher props (same list as StudioPageList / StudioHeader)
+    property var deckDisplays: []
+    property string editedDeckDisplay: ""
+    signal selectDeviceRequested(var entry)
+
+    // Selected Stream Deck runtime bindings
+    property string serial: ""
+    property var device: null
+    property var deviceCfg: null
+    property int configRevision: 0
+    property int liveRevision: 0
+    property var pluginActions: []
+    property bool canUndo: false
+    property bool canRedo: false
+    property int undoCount: 0
+    property int redoCount: 0
+    property var liveStateProvider: null
+    property var obsScenesList: []
+    property var obsSceneSourcesProvider: null
+    property var obsSourceFiltersProvider: null
+    property var obsMacrosList: []
+    property var audioNodesList: []
+    property var deckPagesList: []
+
+    property var setDevicePageReal: null
+    property var addPageReal: null
+    property var duplicatePageReal: null
+    property var movePageReal: null
+    property var movePageToReal: null
+    property var removePageReal: null
+    property var renamePageReal: null
+    property var setKeyReal: null
+    property var setKeysBatchReal: null
+    property var clearKeyReal: null
+    property var clearKeysBatchReal: null
+    property var swapKeysReal: null
+    property var triggerKeyReal: null
+    property var undoReal: null
+    property var redoReal: null
+    readonly property bool lightChrome: StudioPalette.luminance(colors.bg) > 0.45
+    readonly property int hoverActionsDelayMs: (win && typeof win.pageHoverActionsDelayMs === "number" && isFinite(win.pageHoverActionsDelayMs))
+        ? Math.max(0, Math.min(10000, Math.round(win.pageHoverActionsDelayMs)))
+        : 2000
+
+    // Shared layout state (mirrors StudioPages / StudioCanvasCatalog / StudioWidgetProperties)
+    readonly property int collapsedPagesWidth: 48
+    property real expandedPagesWidth: 224
+    property real animatedPagesWidth: 224
+    property bool pagesCollapsed: !!(win && win.pageListCollapsed)
+    property bool pagesAnimating: false
+    property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
+    property bool inspectorMovedToLeft: false
+    property bool localCanvasMaximized: false
+    readonly property bool canvasMaximized: win && typeof win.canvasMaximized === "boolean" ? win.canvasMaximized : localCanvasMaximized
+    property bool catalogCollapsed: !!(win && win.catalogCollapsed)
+    property bool catalogCompactMode: !!(win && win.catalogCompactMode)
+    property bool localAutoCollapse: false
+    readonly property int collapsedCatalogHeight: 38
+    readonly property int scrollBarWidth: 5
+    readonly property int scrollGutter: 10
+
+    // Selection state (supports empty selection, single selection, multi-selection)
+    property int selectedKeyIndex: 0
+    property var selectedKeyIndices: [0]
+    onSelectedKeyIndexChanged: {
+        if (selectedKeyIndex < 0) {
+            if (Array.isArray(selectedKeyIndices) && selectedKeyIndices.length > 0)
+                selectedKeyIndices = []
+        } else if (!Array.isArray(selectedKeyIndices) || selectedKeyIndices.indexOf(selectedKeyIndex) < 0) {
+            selectedKeyIndices = [selectedKeyIndex]
+        }
+    }
+    readonly property int selectedCount: Array.isArray(selectedKeyIndices) ? selectedKeyIndices.length : 0
+    readonly property bool hasSelection: selectedCount > 0 && selectedKeyIndex >= 0
+    readonly property bool multiSelected: selectedCount > 1
+
+    // Page list UI state
+    property string renamingPageId: ""
+    property bool editingPageTitle: false
+    property string pageSearchQuery: ""
+    property string pageHoverActionsPid: ""
+    property int pageDragFromIdx: -1
+    property int pageDragTargetIdx: -1
+    property real pageDragY: 0
+    property bool pageDragActive: false
+
+    // Quick toolbar clipboard
+    property var clipboardKey: null
+
+    // Action catalog state
+    property string activeCategory: "all"
+    property string catalogQuery: ""
+
+    // Drag & drop state (grid-to-grid swap/move OR catalog-to-grid drop)
+    property bool dragActive: false
+    property int dragSourceIndex: -1
+    property string dragCatalogActionId: ""
+    property var dragVisual: null
+    property int dragTargetIndex: -1
+    property real dragX: 0
+    property real dragY: 0
+    property int justDroppedIndex: -1
+
+    // Marquee selection state on preview canvas
+    property bool marqueeActive: false
+    property real marqueeStartX: 0
+    property real marqueeStartY: 0
+    property real marqueeEndX: 0
+    property real marqueeEndY: 0
+
+    Component.onCompleted: {
+        animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
+        if (inspectorOnLeft && !inspectorMovedToLeft) {
+            editor.moveItem(2, 1)
+            inspectorMovedToLeft = true
+        }
+    }
+
+    function setCanvasMaximized(next) {
+        const val = !!next
+        if (win && typeof win.canvasMaximized === "boolean") win.canvasMaximized = val
+        else localCanvasMaximized = val
+    }
+
+    function togglePagesCollapsed() {
+        const nextCollapsed = !pagesCollapsed
+        if (nextCollapsed && pagesPane.width >= 224)
+            expandedPagesWidth = Math.max(224, Math.min(310, Math.round(pagesPane.width)))
+        pagesWidthAnim.stop()
+        pagesAnimating = true
+        pagesCollapsed = nextCollapsed
+        if (win && typeof win.pageListCollapsed === "boolean")
+            win.pageListCollapsed = nextCollapsed
+        pagesWidthAnim.from = pagesPane.width > 0 ? pagesPane.width : animatedPagesWidth
+        pagesWidthAnim.to = nextCollapsed ? collapsedPagesWidth : expandedPagesWidth
+        pagesWidthAnim.restart()
+    }
+
+    function toggleInspectorSide() {
+        const nextLeft = !inspectorOnLeft
+        const oldInspectorX = inspectorPane.x
+        const oldCenterX = centerPane.x
+        inspectorFlipAnim.stop()
+        inspectorShift.x = 0
+        centerShift.x = 0
+
+        if (nextLeft && !inspectorMovedToLeft) {
+            editor.moveItem(2, 1)
+            inspectorMovedToLeft = true
+        } else if (!nextLeft && inspectorMovedToLeft) {
+            editor.moveItem(1, 2)
+            inspectorMovedToLeft = false
+        }
+        inspectorOnLeft = nextLeft
+        if (win && typeof win.inspectorOnLeft === "boolean")
+            win.inspectorOnLeft = nextLeft
+
+        Qt.callLater(function() {
+            const dxInspector = oldInspectorX - inspectorPane.x
+            const dxCenter = oldCenterX - centerPane.x
+            if (Math.abs(dxInspector) < 1 && Math.abs(dxCenter) < 1) return
+            inspectorShiftAnim.from = dxInspector
+            centerShiftAnim.from = dxCenter
+            inspectorShift.x = dxInspector
+            centerShift.x = dxCenter
+            inspectorFlipAnim.restart()
+        })
+    }
+
+    function toggleCatalogCollapsed() {
+        const next = !catalogCollapsed
+        catalogCollapsed = next
+        if (win && typeof win.catalogCollapsed === "boolean")
+            win.catalogCollapsed = next
+    }
+
+    function setCatalogCompactMode(compact) {
+        const next = !!compact
+        catalogCompactMode = next
+        if (win && typeof win.catalogCompactMode === "boolean")
+            win.catalogCompactMode = next
+    }
+
+    NumberAnimation {
+        id: pagesWidthAnim
+        target: editor
+        property: "animatedPagesWidth"
+        duration: 210
+        easing.type: Easing.OutCubic
+        onFinished: editor.pagesAnimating = false
+    }
+
+    ParallelAnimation {
+        id: inspectorFlipAnim
+        NumberAnimation { id: inspectorShiftAnim; target: inspectorShift; property: "x"; to: 0; duration: 240; easing.type: Easing.OutCubic }
+        NumberAnimation { id: centerShiftAnim; target: centerShift; property: "x"; to: 0; duration: 240; easing.type: Easing.OutCubic }
+    }
+
+    function isKeySelected(idx) {
+        return Array.isArray(selectedKeyIndices) && selectedKeyIndices.indexOf(idx) >= 0
+    }
+
+    function clearSelection() {
+        selectedKeyIndices = []
+        selectedKeyIndex = -1
+    }
+
+    function selectAllKeys() {
+        const total = device ? device.keys : 0
+        if (total <= 0) return
+        const all = []
+        for (let i = 0; i < total; ++i) all.push(i)
+        selectedKeyIndices = all
+        selectedKeyIndex = 0
+    }
+
+    function selectKey(idx, modifiers) {
+        const total = device ? device.keys : 15
+        if (idx < 0 || idx >= total) return
+        const ctrl = !!(modifiers & Qt.ControlModifier)
+        const shift = !!(modifiers & Qt.ShiftModifier)
+        if (ctrl) {
+            const next = Array.isArray(selectedKeyIndices) ? selectedKeyIndices.slice() : []
+            const pos = next.indexOf(idx)
+            if (pos >= 0) next.splice(pos, 1)
+            else next.push(idx)
+            next.sort((a, b) => a - b)
+            selectedKeyIndices = next
+            selectedKeyIndex = next.length === 0 ? -1 : (next.indexOf(idx) >= 0 ? idx : next[0])
+        } else if (shift && selectedKeyIndex >= 0) {
+            const lo = Math.min(selectedKeyIndex, idx)
+            const hi = Math.max(selectedKeyIndex, idx)
+            const range = []
+            for (let i = lo; i <= hi; ++i) range.push(i)
+            selectedKeyIndices = range
+        } else {
+            selectedKeyIndex = idx
+            selectedKeyIndices = [idx]
+        }
+    }
+
+    function moveSelectionByArrow(dCol, dRow, swapWithNeighbor) {
+        const cols = device ? device.cols : 5
+        const rows = device ? device.rows : 3
+        const total = device ? device.keys : (cols * rows)
+        if (total <= 0) return
+        if (!hasSelection) {
+            selectKey(0, 0)
+            return
+        }
+        const cur = selectedKeyIndex
+        const c = cur % cols
+        const r = Math.floor(cur / cols)
+        const nc = Math.max(0, Math.min(cols - 1, c + dCol))
+        const nr = Math.max(0, Math.min(rows - 1, r + dRow))
+        const target = nr * cols + nc
+        if (target === cur || target < 0 || target >= total) return
+        if (swapWithNeighbor && serial && activePageObj && typeof swapKeysReal === "function") {
+            swapKeysReal(serial, activePageObj.id, cur, target)
+            selectedKeyIndex = target
+            selectedKeyIndices = [target]
+            triggerDropPulse(target)
+        } else {
+            selectedKeyIndex = target
+            selectedKeyIndices = [target]
+        }
+    }
+
+    function isTextEditing() {
+        const item = Window.activeFocusItem
+        return !!item && (item instanceof TextInput || item instanceof TextEdit)
+    }
+
+    // Keyboard shortcuts matching Deck Pages & widgets
+    Shortcut {
+        sequences: ["Ctrl+Z"]
+        enabled: editor.visible && !editor.isTextEditing() && editor.canUndo
+        onActivated: if (typeof editor.undoReal === "function") editor.undoReal()
+    }
+    Shortcut {
+        sequences: ["Ctrl+Shift+Z"]
+        enabled: editor.visible && !editor.isTextEditing() && editor.canRedo
+        onActivated: if (typeof editor.redoReal === "function") editor.redoReal()
+    }
+    Shortcut {
+        sequences: [StandardKey.Delete, "Backspace"]
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasAnySelectedKeyContent
+        onActivated: editor.deleteSelectedKey()
+    }
+    Shortcut {
+        sequences: [StandardKey.Copy]
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        onActivated: editor.copySelectedKey()
+    }
+    Shortcut {
+        sequences: [StandardKey.Paste]
+        enabled: editor.visible && !editor.isTextEditing() && editor.clipboardKey !== null && editor.hasSelection
+        onActivated: editor.pasteToSelectedKey()
+    }
+    Shortcut {
+        sequences: ["Ctrl+A"]
+        enabled: editor.visible && !editor.isTextEditing() && !!(editor.device && editor.device.keys > 0)
+        onActivated: editor.selectAllKeys()
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: editor.visible && !editor.isTextEditing() && (editor.selectedCount > 0 || editor.canvasMaximized)
+        onActivated: {
+            if (editor.selectedCount > 0) editor.clearSelection()
+            else if (editor.canvasMaximized) editor.setCanvasMaximized(false)
+        }
+    }
+    Shortcut {
+        sequence: "Left"
+        enabled: editor.visible && !editor.isTextEditing()
+        onActivated: editor.moveSelectionByArrow(-1, 0, false)
+    }
+    Shortcut {
+        sequence: "Right"
+        enabled: editor.visible && !editor.isTextEditing()
+        onActivated: editor.moveSelectionByArrow(1, 0, false)
+    }
+    Shortcut {
+        sequence: "Up"
+        enabled: editor.visible && !editor.isTextEditing()
+        onActivated: editor.moveSelectionByArrow(0, -1, false)
+    }
+    Shortcut {
+        sequence: "Down"
+        enabled: editor.visible && !editor.isTextEditing()
+        onActivated: editor.moveSelectionByArrow(0, 1, false)
+    }
+    Shortcut {
+        sequence: "Shift+Left"
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        onActivated: editor.moveSelectionByArrow(-1, 0, true)
+    }
+    Shortcut {
+        sequence: "Shift+Right"
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        onActivated: editor.moveSelectionByArrow(1, 0, true)
+    }
+    Shortcut {
+        sequence: "Shift+Up"
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        onActivated: editor.moveSelectionByArrow(0, -1, true)
+    }
+    Shortcut {
+        sequence: "Shift+Down"
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        onActivated: editor.moveSelectionByArrow(0, 1, true)
+    }
+
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, params, fallback) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params || null, fallback)
+        let text = fallback !== undefined ? String(fallback) : String(key)
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+
+    readonly property var pagesList: (deviceCfg && Array.isArray(deviceCfg.pages)) ? deviceCfg.pages : []
+    readonly property var activePageObj: {
+        void configRevision
+        return deviceCfg ? SD.getDevicePage(deviceCfg, deviceCfg.activePageId) : null
+    }
+    readonly property int activePageIndex: {
+        void configRevision
+        if (!activePageObj) return -1
+        return pagesList.findIndex(p => p && p.id === activePageObj.id)
+    }
+    readonly property var activeKeyCfg: {
+        void configRevision
+        if (!deviceCfg || !activePageObj || !hasSelection) return SD.defaultKey()
+        return SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndex)
+    }
+    readonly property bool hasSelectedKeyContent: hasSelection && (activeKeyCfg.actionType !== "none" || !!activeKeyCfg.label || !!activeKeyCfg.iconPath)
+    readonly property bool hasAnySelectedKeyContent: {
+        void configRevision
+        if (!deviceCfg || !activePageObj || !Array.isArray(selectedKeyIndices) || selectedKeyIndices.length === 0) return false
+        for (let i = 0; i < selectedKeyIndices.length; ++i) {
+            const k = SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndices[i])
+            if (k.actionType !== "none" || !!k.label || !!k.iconPath) return true
+        }
+        return false
+    }
+    readonly property var pageActionCounts: {
+        void configRevision
+        const map = Object.create(null)
+        if (!activePageObj || !activePageObj.keys) return map
+        const slots = Object.keys(activePageObj.keys)
+        for (let i = 0; i < slots.length; ++i) {
+            const k = activePageObj.keys[slots[i]]
+            if (k && k.actionType && k.actionType !== "none")
+                map[k.actionType] = (map[k.actionType] || 0) + 1
+        }
+        return map
+    }
+    readonly property var unifiedActions: SD.allActions(pluginActions)
+    readonly property var activeActionDef: SD.findActionDef(activeKeyCfg.actionType, pluginActions)
+    readonly property var currentLiveState: {
+        void liveRevision
+        void configRevision
+        if (typeof liveStateProvider === "function" && serial)
+            return liveStateProvider(serial)
+        return ({})
+    }
+
+    readonly property var categoryPills: {
+        void activeLocale
+        return SD.buildCategoryPills(unifiedActions, catalogQuery, i18n)
+    }
+    readonly property int catalogTotalCount: categoryPills.length > 0 ? categoryPills[0].count : 0
+    readonly property bool catalogSearchActive: catalogQuery.trim().length > 0
+    readonly property var filteredCatalogActions: {
+        void activeLocale
+        const q = catalogQuery.trim().toLowerCase()
+        const cat = activeCategory
+        return unifiedActions.filter(a => {
+            if (!a || a.id === "none") return false
+            if (cat !== "all") {
+                if (cat === "plugin") {
+                    if (!a.isPlugin) return false
+                } else if (a.group !== cat) {
+                    return false
+                }
+            }
+            if (!q) return true
+            const lbl = (a.labelKey ? tr(a.labelKey, null, a.fallback) : a.fallback).toLowerCase()
+            const catName = String(a.category || a.group || "").toLowerCase()
+            const desc = String(a.descFallback || "").toLowerCase()
+            return lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || a.id.toLowerCase().indexOf(q) >= 0
+        })
+    }
+    readonly property var actionSections: {
+        void activeLocale
+        return SD.groupActionsByCategory(filteredCatalogActions, i18n)
+    }
+
+    readonly property bool showDeckDisplaySelector: Array.isArray(deckDisplays) && deckDisplays.length > 1
+    readonly property bool useDeckDisplayCombo: {
+        if (!showDeckDisplaySelector) return false
+        const avail = Math.max(120, pagesPane.width - 18)
+        let needed = (deckDisplays.length - 1) * 4
+        for (let i = 0; i < deckDisplays.length; ++i) {
+            const lbl = String(deckDisplays[i].label || deckDisplays[i].name || "")
+            needed += Math.max(66, lbl.length * 8 + 20)
+        }
+        return needed > avail
+    }
+    readonly property string editedDeckDisplayLabel: {
+        const list = Array.isArray(deckDisplays) ? deckDisplays : []
+        const found = list.find(d => d && d.name === editedDeckDisplay)
+        return found && found.label ? String(found.label) : editedDeckDisplay
+    }
+
+    function cycleDeckDisplay() {
+        const list = Array.isArray(deckDisplays) ? deckDisplays : []
+        if (list.length < 2) return
+        const idx = list.findIndex(d => d && d.name === editedDeckDisplay)
+        const next = list[(idx + 1 + list.length) % list.length]
+        if (next) selectDeviceRequested(next)
+    }
+
+    onSerialChanged: {
+        selectedKeyIndex = 0
+        selectedKeyIndices = [0]
+        renamingPageId = ""
+        editingPageTitle = false
+        pageSearchQuery = ""
+        cancelDrag()
+    }
+
+    function updateSelectedKey(patch) {
+        if (!serial || !activePageObj || !hasSelection) return
+        const targets = selectedKeyIndices
+        if (targets.length > 1 && typeof setKeysBatchReal === "function") {
+            const updates = []
+            for (let i = 0; i < targets.length; ++i) {
+                const idx = targets[i]
+                const base = SD.getKeyConfig(deviceCfg, activePageObj.id, idx)
+                const merged = Object.assign({}, base, patch)
+                if (patch.params !== undefined) merged.params = Object.assign({}, base.params || {}, patch.params)
+                updates.push({ index: idx, key: merged })
+            }
+            setKeysBatchReal(serial, activePageObj.id, updates)
+            return
+        }
+        if (typeof setKeyReal !== "function") return
+        for (let i = 0; i < targets.length; ++i) {
+            const idx = targets[i]
+            const base = SD.getKeyConfig(deviceCfg, activePageObj.id, idx)
+            const merged = Object.assign({}, base, patch)
+            if (patch.params !== undefined) merged.params = Object.assign({}, base.params || {}, patch.params)
+            setKeyReal(serial, activePageObj.id, idx, merged)
+        }
+    }
+
+    function assignActionToKey(targetIndex, actionId, applyToSelection) {
+        if (!serial || !activePageObj || !actionId) return
+        let targets
+        if (applyToSelection && selectedCount > 1) {
+            targets = selectedKeyIndices
+        } else {
+            const idx = targetIndex >= 0 ? targetIndex : 0
+            selectedKeyIndex = idx
+            selectedKeyIndices = [idx]
+            targets = [idx]
+        }
+        const blank = { actionType: actionId, label: "", iconPath: "", bgColor: "", activeColor: "", params: {} }
+        if (targets.length > 1 && typeof setKeysBatchReal === "function") {
+            setKeysBatchReal(serial, activePageObj.id, targets.map(idx => ({ index: idx, key: Object.assign({}, blank, { params: {} }) })))
+        } else if (typeof setKeyReal === "function") {
+            for (let i = 0; i < targets.length; ++i)
+                setKeyReal(serial, activePageObj.id, targets[i], Object.assign({}, blank, { params: {} }))
+        }
+        triggerDropPulse(targets[0])
+    }
+
+    function copySelectedKey() {
+        if (!hasSelectedKeyContent) return false
+        clipboardKey = JSON.parse(JSON.stringify(activeKeyCfg))
+        return true
+    }
+
+    function pasteToSelectedKey() {
+        if (!clipboardKey || !serial || !activePageObj || !hasSelection) return false
+        const targets = selectedKeyIndices
+        if (targets.length > 1 && typeof setKeysBatchReal === "function") {
+            setKeysBatchReal(serial, activePageObj.id, targets.map(idx => ({ index: idx, key: JSON.parse(JSON.stringify(clipboardKey)) })))
+        } else if (typeof setKeyReal === "function") {
+            for (let i = 0; i < targets.length; ++i)
+                setKeyReal(serial, activePageObj.id, targets[i], JSON.parse(JSON.stringify(clipboardKey)))
+        } else {
+            return false
+        }
+        triggerDropPulse(targets[0])
+        return true
+    }
+
+    function deleteSelectedKey() {
+        if (!hasAnySelectedKeyContent || !serial || !activePageObj) return false
+        const targets = selectedKeyIndices
+        if (targets.length > 1 && typeof clearKeysBatchReal === "function") {
+            clearKeysBatchReal(serial, activePageObj.id, targets.slice())
+            return true
+        }
+        if (typeof clearKeyReal !== "function") return false
+        for (let i = 0; i < targets.length; ++i)
+            clearKeyReal(serial, activePageObj.id, targets[i])
+        return true
+    }
+
+    function triggerDropPulse(idx) {
+        justDroppedIndex = idx
+        dropPulseTimer.restart()
+    }
+
+    function cancelDrag() {
+        dragActive = false
+        dragSourceIndex = -1
+        dragCatalogActionId = ""
+        dragVisual = null
+        dragTargetIndex = -1
+    }
+
+    function hitKeyIndexAtCenter(cx, cy) {
+        const pt = centerPane.mapToItem(keyGrid, cx, cy)
+        const cols = device ? device.cols : 5
+        const rows = device ? device.rows : 3
+        const step = previewContainer.tilePx + previewContainer.spacingPx
+        if (pt.x < 0 || pt.y < 0 || pt.x > keyGrid.width || pt.y > keyGrid.height) return -1
+        const col = Math.floor(pt.x / step)
+        const row = Math.floor(pt.y / step)
+        if (col < 0 || col >= cols || row < 0 || row >= rows) return -1
+        const idx = row * cols + col
+        return idx >= 0 && idx < (device ? device.keys : 0) ? idx : -1
+    }
+
+    function finishDrag() {
+        if (!dragActive) { cancelDrag(); return }
+        const target = dragTargetIndex
+        const srcIdx = dragSourceIndex
+        const catAct = dragCatalogActionId
+        cancelDrag()
+        if (target < 0 || !serial || !activePageObj) return
+        if (catAct) {
+            assignActionToKey(target, catAct, false)
+        } else if (srcIdx >= 0 && target !== srcIdx && typeof swapKeysReal === "function") {
+            swapKeysReal(serial, activePageObj.id, srcIdx, target)
+            selectedKeyIndex = target
+            selectedKeyIndices = [target]
+            triggerDropPulse(target)
+        }
+    }
+
+    function applyMarqueeSelection() {
+        const rx = Math.min(marqueeStartX, marqueeEndX)
+        const ry = Math.min(marqueeStartY, marqueeEndY)
+        const rw = Math.abs(marqueeEndX - marqueeStartX)
+        const rh = Math.abs(marqueeEndY - marqueeStartY)
+        if (rw < 6 && rh < 6) {
+            clearSelection()
+            return
+        }
+        const cols = device ? device.cols : 5
+        const rows = device ? device.rows : 3
+        const total = device ? device.keys : (cols * rows)
+        const step = previewContainer.tilePx + previewContainer.spacingPx
+        const tl = previewContainer.mapToItem(keyGrid, rx, ry)
+        const br = previewContainer.mapToItem(keyGrid, rx + rw, ry + rh)
+        const hit = []
+        for (let i = 0; i < total; ++i) {
+            const c = i % cols
+            const r = Math.floor(i / cols)
+            const kx = c * step
+            const ky = r * step
+            const kw = previewContainer.tilePx
+            const kh = previewContainer.tilePx
+            if (kx + kw >= tl.x && kx <= br.x && ky + kh >= tl.y && ky <= br.y)
+                hit.push(i)
+        }
+        if (hit.length > 0) {
+            selectedKeyIndices = hit
+            selectedKeyIndex = hit[0]
+        } else {
+            clearSelection()
+        }
+    }
+
+    Timer {
+        id: dropPulseTimer
+        interval: 240
+        repeat: false
+        onTriggered: editor.justDroppedIndex = -1
+    }
+
+    function optionsForParamSource(source) {
+        if (source === "obs_scenes") return Array.isArray(obsScenesList) ? obsScenesList : []
+        if (source === "obs_sources") {
+            const sc = String(activeKeyCfg.params.sceneName || "")
+            return (typeof obsSceneSourcesProvider === "function" && sc) ? obsSceneSourcesProvider(sc) : []
+        }
+        if (source === "obs_filters") {
+            const sr = String(activeKeyCfg.params.sourceName || "")
+            return (typeof obsSourceFiltersProvider === "function" && sr) ? obsSourceFiltersProvider(sr) : []
+        }
+        if (source === "obs_macros") return Array.isArray(obsMacrosList) ? obsMacrosList.map(m => m.wid) : []
+        if (source === "audio_nodes") return Array.isArray(audioNodesList) ? audioNodesList.map(n => n.key) : []
+        if (source === "deck_pages") return Array.isArray(deckPagesList) ? deckPagesList.map(p => p.pid) : []
+        if (source === "sd_pages") return pagesList.map(p => p.id)
+        return []
+    }
+
+    function iconUrlFor(relPath) {
+        if (!relPath) return ""
+        if (relPath.indexOf("://") >= 0) return relPath
+        return Qt.resolvedUrl("../../" + relPath)
+    }
+
+    readonly property var colorSwatches: [
+        "", "#181b29", "#1f2937", "#251c45", "#3d1620", "#133022", "#332611", "#162d47"
+    ]
+    readonly property var accentSwatches: [
+        "", "#8552f5", "#e5484d", "#30a46c", "#3b82f6", "#f59e0b", "#ec4899", "#06b6d4"
+    ]
+
+    handle: Rectangle {
+        readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
+        readonly property bool lockHandle: editor.canvasMaximized || ((editor.pagesCollapsed || editor.pagesAnimating) && isPagesHandle)
+        implicitWidth: 6
+        visible: !editor.canvasMaximized
+        enabled: !lockHandle
+        color: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
+            ? editor.colors.accent : editor.colors.bg
+    }
+
+    // Shared icon tool button matching StudioCanvasCatalog.CanvasToolButton pixel-for-pixel
+    component ActionToolButton: Button {
+        id: toolBtn
+        required property string iconFile
+        required property string tip
+        property bool active: false
+        property bool destructive: false
+        property string badgeText: ""
+        readonly property color glyphColor: !enabled
+            ? editor.colors.disabled
+            : active ? editor.colors.accentText
+            : (destructive && (hovered || down)) ? editor.colors.danger
+            : hovered ? editor.colors.accent : editor.colors.text
+
+        width: 28
+        height: 28
+        implicitWidth: 28
+        implicitHeight: 28
+        padding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        background: Studio.StudioControlBackground {
+            owner: toolBtn
+            ink: editor.colors
+            selected: toolBtn.active
+        }
+        contentItem: Item {
+            Row {
+                anchors.centerIn: parent
+                spacing: 3
+                Image {
+                    anchors.verticalCenter: parent.verticalCenter
+                    width: 15
+                    height: 15
+                    source: Qt.resolvedUrl("../../studio/icons/actions/" + toolBtn.iconFile)
+                    sourceSize: Qt.size(30, 30)
+                    fillMode: Image.PreserveAspectFit
+                    smooth: true
+                    layer.enabled: toolBtn.visible
+                    layer.effect: MultiEffect {
+                        colorization: 1
+                        colorizationColor: toolBtn.glyphColor
+                        autoPaddingEnabled: false
+                    }
+                }
+                Text {
+                    visible: toolBtn.badgeText.length > 0
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: toolBtn.badgeText
+                    color: toolBtn.glyphColor
+                    font.pixelSize: 11
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+        ToolTip {
+            id: toolTip
+            visible: toolBtn.hovered && toolBtn.tip.length > 0
+            delay: 300
+            text: toolBtn.tip
+            background: Rectangle {
+                color: editor.colors.panel
+                border.width: 1
+                border.color: editor.colors.border
+                radius: 5
+            }
+            contentItem: Text {
+                text: toolTip.text
+                color: editor.colors.text
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+        }
+    }
+
+    // Small hover action icon button on page rows (matches StudioPageList.RowOverlayAction)
+    component RowOverlayAction: Button {
+        id: overlayBtn
+        required property string iconFile
+        required property string tip
+        property bool destructive: false
+        readonly property color glyphColor: !enabled
+            ? editor.colors.disabled
+            : (destructive && (hovered || down)) ? editor.colors.danger
+            : hovered ? editor.colors.accent : editor.colors.text
+        width: 21; height: 21; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+        Accessible.name: tip
+        opacity: enabled ? 1.0 : 0.42
+        background: Rectangle {
+            radius: 4
+            color: overlayBtn.down ? editor.colors.pressed : overlayBtn.hovered ? editor.colors.hover : "transparent"
+        }
+        contentItem: Item {
+            Image {
+                anchors.centerIn: parent
+                width: 12; height: 12
+                source: Qt.resolvedUrl("../../studio/icons/actions/" + overlayBtn.iconFile)
+                sourceSize: Qt.size(24, 24)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: overlayBtn.visible
+                layer.effect: MultiEffect { colorization: 1; colorizationColor: overlayBtn.glyphColor; autoPaddingEnabled: false }
+            }
+        }
+        ToolTip {
+            id: overlayTip
+            visible: overlayBtn.hovered && overlayBtn.tip.length > 0
+            delay: 300
+            text: overlayBtn.tip
+            background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+            contentItem: Text { text: overlayTip.text; color: editor.colors.text; font.pixelSize: 11; textFormat: Text.PlainText }
+        }
+    }
+
+    // =========================================================================
+    // PANE 1 (LEFT) — Collapsible Pages Column (matches StudioPageList)
+    // =========================================================================
+    Studio.StudioSection {
+        id: pagesPane
+        theme: editor.colors
+        visible: !editor.canvasMaximized
+        clip: true
+        SplitView.preferredWidth: editor.animatedPagesWidth
+        SplitView.minimumWidth: (editor.pagesCollapsed || editor.pagesAnimating) ? editor.collapsedPagesWidth : 224
+        SplitView.maximumWidth: (!editor.pagesAnimating && editor.pagesCollapsed) ? editor.collapsedPagesWidth : 310
+
+        // --- Collapsed icon rail (matches StudioPageList.collapsedPagesRail) ---
+        Item {
+            anchors.fill: parent
+            opacity: editor.pagesCollapsed ? 1.0 : 0.0
+            visible: opacity > 0.01
+            enabled: editor.pagesCollapsed
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 4
+                spacing: 5
+
+                ActionToolButton {
+                    objectName: "sdExpandPagesBtn"
+                    Layout.alignment: Qt.AlignHCenter
+                    iconFile: "panel-expand-right.svg"
+                    tip: editor.tr("studio.pages.expandColumn", null, "Afficher la colonne des pages")
+                    onClicked: editor.togglePagesCollapsed()
+                }
+
+                Button {
+                    id: collapsedDevBtn
+                    visible: editor.showDeckDisplaySelector
+                    Layout.alignment: Qt.AlignHCenter
+                    implicitWidth: 32; implicitHeight: 26; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    onClicked: editor.cycleDeckDisplay()
+                    background: Studio.StudioControlBackground { owner: collapsedDevBtn; ink: editor.colors; selected: true }
+                    contentItem: Text {
+                        text: "SD"
+                        color: editor.colors.accentText
+                        font.pixelSize: 11; font.bold: true
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                    ToolTip {
+                        id: collapsedDevTip
+                        visible: collapsedDevBtn.hovered; delay: 120
+                        text: editor.editedDeckDisplayLabel + " · " + editor.tr("streamdeck.pages.switchDevice", null, "cliquer pour basculer")
+                        background: Rectangle { color: editor.colors.surface; border.width: 2; border.color: editor.colors.accent; radius: 6 }
+                        contentItem: Text { leftPadding: 8; rightPadding: 8; topPadding: 4; bottomPadding: 4; text: collapsedDevTip.text; color: editor.colors.text; font.pixelSize: 12; font.bold: true }
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; Layout.leftMargin: 4; Layout.rightMargin: 4; height: 1; color: editor.colors.border; opacity: 0.55 }
+
+                ScrollView {
+                    Layout.fillWidth: true; Layout.fillHeight: true; clip: true; contentWidth: availableWidth
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    ColumnLayout {
+                        width: parent.width; spacing: 3
+                        Repeater {
+                            model: editor.pagesList
+                            delegate: Button {
+                                id: railBtn
+                                required property var modelData
+                                required property int index
+                                readonly property bool isCur: editor.activePageObj && modelData.id === editor.activePageObj.id
+                                Layout.fillWidth: true; implicitHeight: 30; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                onClicked: if (editor.serial && typeof editor.setDevicePageReal === "function") editor.setDevicePageReal(editor.serial, modelData.id)
+                                background: Studio.StudioControlBackground { owner: railBtn; ink: editor.colors; flat: true; selected: railBtn.isCur }
+                                contentItem: Item {
+                                    Image {
+                                        anchors.centerIn: parent; width: 16; height: 16
+                                        source: Qt.resolvedUrl("../../studio/icons/actions/page.svg")
+                                        sourceSize: Qt.size(32, 32); fillMode: Image.PreserveAspectFit; smooth: true
+                                        layer.enabled: railBtn.visible
+                                        layer.effect: MultiEffect {
+                                            colorization: 1
+                                            colorizationColor: railBtn.isCur ? editor.colors.accentText : (railBtn.hovered ? editor.colors.text : editor.colors.muted)
+                                            autoPaddingEnabled: false
+                                        }
+                                    }
+                                }
+                                ToolTip {
+                                    id: railBtnTip
+                                    visible: railBtn.hovered; delay: 120
+                                    x: railBtn.width + 6; y: Math.round((railBtn.height - height) / 2)
+                                    text: railBtn.modelData.name + " · " + Object.keys(railBtn.modelData.keys || {}).length + "/" + (editor.device ? editor.device.keys : 0)
+                                    background: Rectangle { color: editor.colors.surface; border.width: 2; border.color: editor.colors.accent; radius: 6 }
+                                    contentItem: Text { leftPadding: 8; rightPadding: 8; topPadding: 4; bottomPadding: 4; text: railBtnTip.text; color: editor.colors.text; font.pixelSize: 12; font.bold: true }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // --- Expanded Pages Column ---
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 9
+            spacing: 6
+            opacity: editor.pagesCollapsed ? 0.0 : 1.0
+            visible: opacity > 0.01
+            enabled: !editor.pagesCollapsed
+            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+
+            // Adaptive device switcher (matches StudioPageList.deckDisplaySelector)
+            ColumnLayout {
+                visible: editor.showDeckDisplaySelector
+                Layout.fillWidth: true
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 4
+                    Text {
+                        Layout.fillWidth: true
+                        text: editor.tr("studio.pages.deckDisplaysTitle", null, "ÉCRANS DECK")
+                        color: editor.colors.muted; font.pixelSize: 10; font.bold: true; textFormat: Text.PlainText
+                    }
+                    Text {
+                        text: editor.tr("studio.pages.deckDisplaysActive", { count: editor.deckDisplays.length }, editor.deckDisplays.length + " actifs")
+                        color: editor.colors.accentText; font.pixelSize: 10; font.bold: true; textFormat: Text.PlainText
+                    }
+                }
+
+                RowLayout {
+                    visible: !editor.useDeckDisplayCombo
+                    Layout.fillWidth: true; spacing: 4
+                    Repeater {
+                        model: editor.deckDisplays
+                        delegate: Studio.StudioButton {
+                            required property var modelData
+                            Layout.fillWidth: true; implicitHeight: 30; leftPadding: 6; rightPadding: 6; topPadding: 4; bottomPadding: 4
+                            font.pixelSize: 12
+                            text: modelData.label || modelData.name
+                            highlighted: modelData.name === editor.editedDeckDisplay
+                            onClicked: editor.selectDeviceRequested(modelData)
+                        }
+                    }
+                }
+
+                Studio.StudioComboBox {
+                    objectName: "sdPagesDeviceCombo"
+                    visible: editor.useDeckDisplayCombo
+                    Layout.fillWidth: true; implicitHeight: 32; font.pixelSize: 12; popupZoom: editor.zoom
+                    model: (Array.isArray(editor.deckDisplays) ? editor.deckDisplays : []).map(d =>
+                        (d.label || d.name) + " · " + d.canvasCols + "×" + d.canvasRows
+                    )
+                    currentIndex: {
+                        const list = Array.isArray(editor.deckDisplays) ? editor.deckDisplays : []
+                        const idx = list.findIndex(d => d.name === editor.editedDeckDisplay)
+                        return idx >= 0 ? idx : 0
+                    }
+                    onActivated: idx => {
+                        const list = Array.isArray(editor.deckDisplays) ? editor.deckDisplays : []
+                        if (idx >= 0 && idx < list.length) editor.selectDeviceRequested(list[idx])
+                    }
+                }
+
+                Rectangle { Layout.fillWidth: true; Layout.topMargin: 2; height: 1; color: editor.colors.border; opacity: 0.7 }
+            }
+
+            // Header: PAGES + collapse button
+            RowLayout {
+                Layout.fillWidth: true; spacing: 4
+                Studio.StudioHeading { Layout.fillWidth: true; theme: editor.colors; text: editor.tr("studio.pages.heading", null, "PAGES") }
+                Button {
+                    id: collapsePagesBtn
+                    objectName: "sdCollapsePagesBtn"
+                    width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    onClicked: editor.togglePagesCollapsed()
+                    background: Rectangle { radius: 4; color: collapsePagesBtn.down ? editor.colors.pressed : collapsePagesBtn.hovered ? editor.colors.hover : "transparent" }
+                    contentItem: Item {
+                        Image {
+                            anchors.centerIn: parent; width: 15; height: 15
+                            source: Qt.resolvedUrl("../../studio/icons/actions/panel-collapse-left.svg")
+                            sourceSize: Qt.size(30, 30); fillMode: Image.PreserveAspectFit; smooth: true
+                            layer.enabled: collapsePagesBtn.visible
+                            layer.effect: MultiEffect { colorization: 1; colorizationColor: collapsePagesBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                        }
+                    }
+                    ToolTip {
+                        id: collapsePagesTip
+                        visible: collapsePagesBtn.hovered; delay: 300
+                        text: editor.tr("studio.pages.collapseColumn", null, "Rétracter la colonne des pages")
+                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+                        contentItem: Text { text: collapsePagesTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                    }
+                }
+            }
+
+            // Page search field (matches StudioPageList.pageSearchField)
+            Item {
+                Layout.fillWidth: true; Layout.preferredHeight: 32
+                TextField {
+                    id: sdPageSearchField
+                    objectName: "sdPageSearchField"
+                    anchors.fill: parent
+                    font.pixelSize: 12; leftPadding: 30; rightPadding: clearPageSearchBtn.visible ? 26 : 10
+                    topPadding: 0; bottomPadding: 0; verticalAlignment: TextInput.AlignVCenter
+                    color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                    selectionColor: editor.colors.accent; selectedTextColor: editor.colors.onAccent; selectByMouse: true
+                    placeholderText: editor.tr("studio.pages.searchPlaceholder", null, "Rechercher une page…")
+                    text: editor.pageSearchQuery
+                    onTextChanged: editor.pageSearchQuery = text
+                    background: Rectangle {
+                        radius: 8; color: editor.colors.bg
+                        border.width: sdPageSearchField.activeFocus ? 1.5 : 1
+                        border.color: sdPageSearchField.activeFocus ? editor.colors.accent : editor.colors.border
+                    }
+                    Keys.onEscapePressed: event => {
+                        if (text.length > 0) { text = ""; event.accepted = true }
+                    }
+                }
+                Image {
+                    anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                    width: 14; height: 14
+                    source: Qt.resolvedUrl("../../studio/icons/actions/search.svg")
+                    sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                    layer.enabled: visible
+                    layer.effect: MultiEffect { colorization: 1; colorizationColor: sdPageSearchField.activeFocus ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                }
+                Button {
+                    id: clearPageSearchBtn
+                    visible: sdPageSearchField.text.length > 0
+                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                    width: 20; height: 20; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    onClicked: { sdPageSearchField.text = ""; sdPageSearchField.forceActiveFocus() }
+                    background: Rectangle { radius: 5; color: clearPageSearchBtn.down ? editor.colors.pressed : clearPageSearchBtn.hovered ? editor.colors.hover : "transparent" }
+                    contentItem: Text { text: "×"; font.pixelSize: 13; font.bold: true; color: clearPageSearchBtn.hovered ? editor.colors.accent : editor.colors.muted; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                }
+            }
+
+            // Quick page action toolbar (5 icon buttons matching StudioPageList.pageActionBar)
+            RowLayout {
+                Layout.fillWidth: true; spacing: 4
+                ActionToolButton {
+                    objectName: "sdAddPageBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "page-add.svg"
+                    tip: editor.tr("studio.pages.newPage", null, "Nouvelle page")
+                    enabled: !!editor.serial && editor.pagesList.length < 32
+                    onClicked: if (editor.serial && typeof editor.addPageReal === "function") editor.addPageReal(editor.serial, "")
+                }
+                ActionToolButton {
+                    objectName: "sdDuplicatePageBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "page-duplicate.svg"
+                    tip: editor.tr("studio.pages.duplicatePage", null, "Dupliquer la page")
+                    enabled: !!editor.serial && !!editor.activePageObj && editor.pagesList.length < 32
+                    onClicked: if (editor.serial && editor.activePageObj && typeof editor.duplicatePageReal === "function") editor.duplicatePageReal(editor.serial, editor.activePageObj.id)
+                }
+                ActionToolButton {
+                    objectName: "sdMovePageUpBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "arrow-up.svg"
+                    tip: editor.tr("studio.pages.moveUp", null, "Monter la page")
+                    enabled: !!editor.serial && editor.activePageIndex > 0
+                    onClicked: if (editor.serial && editor.activePageObj && typeof editor.movePageReal === "function") editor.movePageReal(editor.serial, editor.activePageObj.id, -1)
+                }
+                ActionToolButton {
+                    objectName: "sdMovePageDownBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "arrow-down.svg"
+                    tip: editor.tr("studio.pages.moveDown", null, "Descendre la page")
+                    enabled: !!editor.serial && editor.activePageIndex >= 0 && editor.activePageIndex < editor.pagesList.length - 1
+                    onClicked: if (editor.serial && editor.activePageObj && typeof editor.movePageReal === "function") editor.movePageReal(editor.serial, editor.activePageObj.id, 1)
+                }
+                ActionToolButton {
+                    objectName: "sdDeletePageBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "trash.svg"; destructive: true
+                    tip: editor.tr("studio.pages.deletePage", null, "Supprimer la page")
+                    enabled: !!editor.serial && !!editor.activePageObj && editor.pagesList.length > 1
+                    onClicked: if (editor.serial && editor.activePageObj && typeof editor.removePageReal === "function") editor.removePageReal(editor.serial, editor.activePageObj.id)
+                }
+            }
+
+            // Draggable, searchable page list — exact same ListView + StudioDragGrip + PageReorder.js architecture as StudioPageList
+            Item {
+                id: sdPageListWrap
+                Layout.fillWidth: true; Layout.fillHeight: true; clip: true
+
+                readonly property int rowHeight: 54
+                readonly property int rowSpacing: 6
+                readonly property int rowStride: rowHeight + rowSpacing
+                property bool dragActive: false
+                property bool dragMoved: false
+                property bool settling: false
+                property bool settleCommit: false
+                property bool suppressShiftAnim: false
+                property bool suppressMoveTransition: false
+                property string dragPid: ""
+                property string dragName: ""
+                property var dragKeys: ({})
+                property int dragFromIndex: -1
+                property int lastOriginIndex: 0
+                property int dragTargetIndex: -1
+                property real dragStartY: 0
+                property real dragPointerY: 0
+                property real dragPressOffsetY: 20
+
+                readonly property int dragTargetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
+                readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
+                readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
+                readonly property bool listScrollable: sdPageListView.contentHeight > sdPageListView.height + 1
+                readonly property real rowWidth: Math.max(0, sdPageListView.width - 9)
+                readonly property real originSlotY: (dragFromIndex >= 0 ? dragFromIndex : lastOriginIndex) * rowStride - sdPageListView.contentY
+                readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * rowStride - sdPageListView.contentY) : 0
+
+                function clampGhostY(rawY) {
+                    return PageReorder.clampGhostY(rawY, editor.pagesList.length, dragVisualActive, rowHeight, rowSpacing, height, sdPageListView.contentY)
+                }
+
+                function updateDropTarget(pointerY) {
+                    const count = editor.pagesList.length
+                    const ghostTop = clampGhostY(pointerY - dragPressOffsetY)
+                    if (!settling) sdPageDragGhost.y = ghostTop
+                    dragTargetIndex = PageReorder.targetIndexForTopY(ghostTop + sdPageListView.contentY, count, rowStride, dragFromIndex)
+                }
+
+                function beginDrag(pageObj, index, pointerY, offsetY) {
+                    if (editor.pagesList.length <= 1 || editor.pageSearchQuery.trim()) return false
+                    if (settling) { sdPageSettleAnim.stop(); completeSettle() }
+                    editor.renamingPageId = ""
+                    editor.pageHoverActionsPid = ""
+                    sdPageDragStartAnim.stop()
+                    dragActive = true
+                    dragMoved = false
+                    settling = false
+                    settleCommit = false
+                    dragPid = pageObj.id
+                    dragName = pageObj.name
+                    dragKeys = pageObj.keys || ({})
+                    dragFromIndex = index
+                    lastOriginIndex = index
+                    dragTargetIndex = index
+                    dragStartY = pointerY
+                    dragPointerY = pointerY
+                    dragPressOffsetY = Math.max(0, Math.min(rowHeight, offsetY))
+                    sdPageDragGhost.y = clampGhostY(index * rowStride - sdPageListView.contentY)
+                    sdPageDragGhost.scale = 1.0
+                    sdPageDragGhost.opacity = 0.0
+                    return true
+                }
+
+                function moveDrag(pointerY) {
+                    if (!dragActive) return
+                    dragPointerY = pointerY
+                    if (!dragMoved && Math.abs(pointerY - dragStartY) >= 4) {
+                        dragMoved = true
+                        sdPageDragStartAnim.restart()
+                    }
+                    if (dragMoved) updateDropTarget(pointerY)
+                }
+
+                function finishDrag(commit) {
+                    if (!dragActive) return
+                    const pid = dragPid
+                    const moved = dragMoved
+                    if (!moved) {
+                        resetDragState()
+                        if (commit && pid && editor.serial && typeof editor.setDevicePageReal === "function")
+                            editor.setDevicePageReal(editor.serial, pid)
+                        return
+                    }
+                    sdPageDragStartAnim.stop()
+                    dragActive = false
+                    settling = true
+                    settleCommit = commit
+                    if (!commit) dragTargetIndex = dragFromIndex
+                    const destSlot = PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
+                    sdPageSettleYAnim.to = clampGhostY(destSlot * rowStride - sdPageListView.contentY)
+                    sdPageSettleAnim.restart()
+                }
+
+                function completeSettle() {
+                    if (!settling && !dragActive) return
+                    const doMove = settleCommit && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
+                    const pid = dragPid
+                    const target = dragTargetIndex
+                    suppressShiftAnim = true
+                    suppressMoveTransition = true
+                    resetDragState()
+                    if (doMove && editor.serial && typeof editor.movePageToReal === "function")
+                        editor.movePageToReal(editor.serial, pid, target)
+                    const maxNormalY = Math.max(0, editor.pagesList.length * rowStride - rowSpacing - sdPageListView.height)
+                    if (sdPageListView.contentY > maxNormalY) sdPageListView.contentY = maxNormalY
+                    Qt.callLater(function() {
+                        sdPageListWrap.suppressShiftAnim = false
+                        sdPageListWrap.suppressMoveTransition = false
+                    })
+                }
+
+                function resetDragState() {
+                    dragActive = false; dragMoved = false; settling = false; settleCommit = false
+                    dragPid = ""; dragName = ""; dragKeys = ({}); dragFromIndex = -1; dragTargetIndex = -1
+                    sdPageDragGhost.opacity = 0.0; sdPageDragGhost.scale = 1.0
+                }
+
+                Timer {
+                    id: sdAutoScrollTimer
+                    interval: 16; repeat: true
+                    running: sdPageListWrap.dragActive && sdPageListWrap.dragMoved && sdPageListWrap.listScrollable
+                    onTriggered: {
+                        const maxY = Math.max(0, sdPageListView.contentHeight - sdPageListView.height)
+                        const delta = PageReorder.autoScrollDelta(sdPageListWrap.dragPointerY, sdPageListView.height, 26)
+                        if (delta === 0) return
+                        const nextY = Math.max(0, Math.min(maxY, sdPageListView.contentY + delta))
+                        if (nextY !== sdPageListView.contentY) {
+                            sdPageListView.contentY = nextY
+                            sdPageListWrap.updateDropTarget(sdPageListWrap.dragPointerY)
+                        }
+                    }
+                }
+
+                ParallelAnimation {
+                    id: sdPageDragStartAnim
+                    NumberAnimation { target: sdPageDragGhost; property: "opacity"; to: 0.55; duration: 120; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: sdPageDragGhost; property: "scale"; to: 1.02; duration: 130; easing.type: Easing.OutCubic }
+                }
+
+                ParallelAnimation {
+                    id: sdPageSettleAnim
+                    NumberAnimation { id: sdPageSettleYAnim; target: sdPageDragGhost; property: "y"; duration: 160; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: sdPageDragGhost; property: "scale"; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: sdPageDragGhost; property: "opacity"; to: 0.0; duration: 160; easing.type: Easing.OutQuad }
+                    onFinished: sdPageListWrap.completeSettle()
+                }
+
+                // Tinted darker (non-black) origin backdrop behind dimmed original card
+                Rectangle {
+                    objectName: "sdPageOriginShadow"
+                    z: 0
+                    width: sdPageListWrap.rowWidth; height: sdPageListWrap.rowHeight
+                    y: sdPageListWrap.originSlotY; radius: 10
+                    color: editor.lightChrome
+                        ? StudioPalette.mix(editor.colors.bg, editor.colors.border, 0.25)
+                        : StudioPalette.mix(editor.colors.panel, editor.colors.bg, 0.72)
+                    border.width: 1; border.color: editor.colors.border
+                    opacity: sdPageListWrap.dragVisualActive ? 0.65 : 0.0
+                    visible: opacity > 0.01
+                    Behavior on opacity { enabled: !sdPageListWrap.suppressShiftAnim; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                }
+
+                // Shaded target drop slot indicator
+                Rectangle {
+                    objectName: "sdPageTargetShadow"
+                    z: 1
+                    width: sdPageListWrap.rowWidth; height: sdPageListWrap.rowHeight
+                    y: sdPageListWrap.targetSlotY; radius: 6
+                    color: editor.colors.bg; border.width: 1.5; border.color: editor.colors.accent
+                    opacity: sdPageListWrap.hasDistinctTarget ? 0.90 : 0.0
+                    visible: opacity > 0.01
+                    Behavior on opacity { enabled: !sdPageListWrap.suppressShiftAnim; NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                    Behavior on y { enabled: opacity > 0.05 && !sdPageListWrap.suppressShiftAnim; NumberAnimation { duration: 105; easing.type: Easing.OutCubic } }
+                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 5; color: "#30000000" }
+                    Rectangle { anchors.fill: parent; anchors.margins: 1; radius: 5; color: editor.colors.accent; opacity: 0.12 }
+                }
+
+                ListView {
+                    id: sdPageListView
+                    z: 2
+                    anchors.fill: parent
+                    clip: true
+                    model: editor.pagesList
+                    spacing: sdPageListWrap.rowSpacing
+                    flickableDirection: Flickable.VerticalFlick
+                    boundsBehavior: Flickable.StopAtBounds
+                    interactive: !sdPageListWrap.dragActive && !sdPageListWrap.settling && sdPageListWrap.listScrollable
+                    footer: Item { width: 1; height: sdPageListWrap.dragVisualActive ? sdPageListWrap.rowStride : 0 }
+
+                    move: Transition {
+                        enabled: !sdPageListWrap.suppressMoveTransition
+                        NumberAnimation { property: "y"; duration: 220; easing.type: Easing.OutBack; easing.overshoot: 0.8 }
+                    }
+                    moveDisplaced: Transition {
+                        enabled: !sdPageListWrap.suppressMoveTransition
+                        NumberAnimation { property: "y"; duration: 200; easing.type: Easing.OutCubic }
+                    }
+
+                    ScrollBar.vertical: ScrollBar {
+                        id: sdPagesScrollBar
+                        readonly property bool canScroll: size > 0 && size < 0.999
+                        property bool scrollingRecent: false
+                        readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                        parent: sdPageListView; x: sdPageListView.width - width; y: 0; height: sdPageListView.height
+                        z: 5; width: editor.scrollBarWidth; implicitWidth: editor.scrollBarWidth; padding: 0; policy: ScrollBar.AsNeeded; visible: canScroll; hoverEnabled: true; minimumSize: 0.14
+                        onPositionChanged: if (canScroll) { scrollingRecent = true; sdPagesScrollTimer.restart() }
+                        Timer { id: sdPagesScrollTimer; interval: 450; repeat: false; onTriggered: sdPagesScrollBar.scrollingRecent = false }
+                        contentItem: Rectangle {
+                            implicitWidth: editor.scrollBarWidth; implicitHeight: 24; radius: 2.5
+                            color: sdPagesScrollBar.pressed ? editor.colors.accent : editor.colors.muted
+                            opacity: !sdPagesScrollBar.shown ? 0.0 : sdPagesScrollBar.pressed ? 0.68 : sdPagesScrollBar.hovered ? 0.50 : 0.30
+                            Behavior on opacity { NumberAnimation { duration: sdPagesScrollBar.shown ? 110 : 240; easing.type: Easing.OutCubic } }
+                        }
+                        background: Item {}
+                    }
+
+                    delegate: Item {
+                        id: pageRow
+                        required property var modelData
+                        required property int index
+                        objectName: "sdPageRow_" + modelData.id
+                        readonly property bool matchesFilter: !editor.pageSearchQuery.trim()
+                            || String(modelData.name || "").toLowerCase().indexOf(editor.pageSearchQuery.trim().toLowerCase()) >= 0
+                        readonly property bool isCurrent: editor.activePageObj && modelData.id === editor.activePageObj.id
+                        readonly property bool isRenaming: editor.renamingPageId === modelData.id
+                        readonly property bool isDragged: sdPageListWrap.dragVisualActive && sdPageListWrap.dragPid === modelData.id
+                        readonly property bool canReorder: editor.pagesList.length > 1 && !isRenaming && !editor.pageSearchQuery.trim()
+                        readonly property int usedKeys: modelData.keys ? Object.keys(modelData.keys).length : 0
+                        readonly property int totalKeys: editor.device ? editor.device.keys : 15
+                        readonly property real visualShiftY: sdPageListWrap.dragVisualActive
+                            ? PageReorder.rowShiftY(index, sdPageListWrap.dragFromIndex, sdPageListWrap.dragTargetIndex, sdPageListWrap.rowStride)
+                            : 0
+                        readonly property bool hoverEligible: rowHover.hovered && !isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
+                        readonly property bool quickActionsOpen: editor.pageHoverActionsPid === modelData.id && !isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
+                        readonly property bool hoverActionsVisible: quickActionsOpen || (hoverActionsShown && editor.pageHoverActionsPid === "")
+                        property bool hoverActionsShown: false
+
+                        visible: matchesFilter
+                        width: sdPageListWrap.rowWidth
+                        height: matchesFilter ? sdPageListWrap.rowHeight : 0
+
+                        HoverHandler { id: rowHover }
+
+                        // Right-click reveals the hover action bar immediately & hides other rows' bars
+                        TapHandler {
+                            acceptedButtons: Qt.RightButton
+                            enabled: !pageRow.isRenaming && !sdPageListWrap.dragActive && !sdPageListWrap.settling
+                            onTapped: {
+                                sdRowHoverTimer.stop()
+                                editor.renamingPageId = ""
+                                editor.pageHoverActionsPid = pageRow.modelData.id
+                                pageRow.hoverActionsShown = true
+                            }
+                        }
+
+                        onHoverEligibleChanged: {
+                            if (!hoverEligible) {
+                                hoverActionsShown = false
+                                if (editor.pageHoverActionsPid === pageRow.modelData.id) editor.pageHoverActionsPid = ""
+                            }
+                        }
+
+                        Timer {
+                            id: sdRowHoverTimer
+                            interval: editor.hoverActionsDelayMs
+                            repeat: false
+                            running: pageRow.hoverEligible && !pageRow.hoverActionsVisible && editor.pageHoverActionsPid === ""
+                            onTriggered: if (pageRow.hoverEligible && editor.pageHoverActionsPid === "") pageRow.hoverActionsShown = true
+                        }
+
+                        // Shiftable visual body
+                        Item {
+                            id: rowVisual
+                            z: 1
+                            x: 0; y: pageRow.visualShiftY
+                            width: pageRow.width; height: pageRow.height
+                            opacity: pageRow.isDragged ? 0.62 : 1.0
+                            layer.enabled: pageRow.isDragged
+                            layer.smooth: true
+                            layer.effect: MultiEffect {
+                                saturation: -0.75
+                                brightness: editor.lightChrome ? -0.05 : -0.06
+                                autoPaddingEnabled: false
+                            }
+                            Behavior on y {
+                                enabled: !sdPageListWrap.suppressShiftAnim
+                                NumberAnimation { duration: 115; easing.type: Easing.OutCubic }
+                            }
+
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 10
+                                color: pageRow.isCurrent ? editor.colors.selected
+                                    : (rowHover.hovered ? editor.colors.hover : editor.colors.surface)
+                                border.width: pageRow.isCurrent ? 2 : 1
+                                border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
+                                Behavior on color { ColorAnimation { duration: 110 } }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    visible: !pageRow.isRenaming
+                                    acceptedButtons: Qt.LeftButton
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        editor.pageHoverActionsPid = ""
+                                        editor.renamingPageId = ""
+                                        if (editor.serial && typeof editor.setDevicePageReal === "function")
+                                            editor.setDevicePageReal(editor.serial, pageRow.modelData.id)
+                                    }
+                                    onDoubleClicked: {
+                                        editor.pageHoverActionsPid = ""
+                                        editor.renamingPageId = pageRow.modelData.id
+                                    }
+                                }
+
+                                // Shared 6-dot drag grip on the left (matches StudioPageList)
+                                Studio.StudioDragGrip {
+                                    anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                                    canReorder: pageRow.canReorder
+                                    active: sdDragHandle.containsMouse || pageRow.isDragged
+                                    rowHovered: rowHover.hovered
+                                    activeColor: editor.colors.accent
+                                    mutedColor: editor.colors.muted
+                                }
+
+                                RowLayout {
+                                    anchors { fill: parent; leftMargin: 27; topMargin: 8; bottomMargin: 8; rightMargin: 30 }
+                                    spacing: 8
+                                    visible: !pageRow.isRenaming
+
+                                    // Mini LCD grid thumbnail
+                                    Rectangle {
+                                        Layout.preferredWidth: 38; Layout.preferredHeight: 34; radius: 6
+                                        color: "#0b0d14"; border.width: 1; border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
+                                        Grid {
+                                            anchors.centerIn: parent
+                                            columns: editor.device ? editor.device.cols : 5
+                                            rows: editor.device ? editor.device.rows : 3
+                                            spacing: 1
+                                            readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, rows))))
+                                            Repeater {
+                                                model: editor.device ? editor.device.keys : 15
+                                                delegate: Rectangle {
+                                                    required property int index
+                                                    width: parent.dotPx; height: parent.dotPx; radius: 1
+                                                    readonly property bool filled: !!(pageRow.modelData.keys && pageRow.modelData.keys[String(index)])
+                                                    color: filled ? editor.colors.accent : "#252b3d"
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: pageRow.modelData.name
+                                            font.pixelSize: 13; font.bold: pageRow.isCurrent
+                                            color: pageRow.isCurrent ? editor.colors.accentText : editor.colors.text
+                                            elide: Text.ElideRight; textFormat: Text.PlainText
+                                        }
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: pageRow.usedKeys + " / " + pageRow.totalKeys + " " + editor.tr("streamdeck.pages.keysUnit", null, "touches")
+                                            font.pixelSize: 10; color: editor.colors.muted
+                                            elide: Text.ElideRight; textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                // Timed hover / right-click floating overlay quick action bar (matches StudioPageList)
+                                Rectangle {
+                                    id: pageQuickOverlay
+                                    objectName: "sdPageHoverActions_" + pageRow.modelData.id
+                                    z: 6
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 30 }
+                                    height: 27
+                                    width: sdOverlayRow.implicitWidth + 8
+                                    radius: 6
+                                    color: editor.colors.panel
+                                    border.width: 1; border.color: editor.colors.border
+                                    opacity: pageRow.hoverActionsVisible ? 0.92 : 0.0
+                                    visible: opacity > 0.01
+                                    enabled: pageRow.hoverActionsVisible
+                                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+
+                                    Row {
+                                        id: sdOverlayRow
+                                        anchors.centerIn: parent
+                                        spacing: 2
+                                        RowOverlayAction {
+                                            iconFile: "page-duplicate.svg"
+                                            tip: editor.tr("studio.pages.duplicateThis", null, "Dupliquer cette page")
+                                            enabled: editor.pagesList.length < 32
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.duplicatePageReal === "function")
+                                                    editor.duplicatePageReal(editor.serial, pageRow.modelData.id)
+                                            }
+                                        }
+                                        RowOverlayAction {
+                                            iconFile: "arrow-down.svg"
+                                            tip: editor.tr("studio.pages.moveThisDown", null, "Descendre cette page")
+                                            enabled: pageRow.index < editor.pagesList.length - 1
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.movePageToReal === "function")
+                                                    editor.movePageToReal(editor.serial, pageRow.modelData.id, pageRow.index + 1)
+                                            }
+                                        }
+                                        RowOverlayAction {
+                                            iconFile: "arrow-up.svg"
+                                            tip: editor.tr("studio.pages.moveThisUp", null, "Monter cette page")
+                                            enabled: pageRow.index > 0
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.movePageToReal === "function")
+                                                    editor.movePageToReal(editor.serial, pageRow.modelData.id, pageRow.index - 1)
+                                            }
+                                        }
+                                        RowOverlayAction {
+                                            iconFile: "trash.svg"; destructive: true
+                                            tip: editor.tr("studio.pages.deleteThis", null, "Supprimer cette page")
+                                            enabled: editor.pagesList.length > 1
+                                            onClicked: {
+                                                editor.pageHoverActionsPid = ""
+                                                if (editor.serial && typeof editor.removePageReal === "function")
+                                                    editor.removePageReal(editor.serial, pageRow.modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Subtle inline-rename trigger icon on the right of each page row
+                                Button {
+                                    id: sdEditPageBtn
+                                    z: 5
+                                    visible: !pageRow.isRenaming && opacity > 0.01
+                                    enabled: !sdPageListWrap.dragActive && !sdPageListWrap.settling && !pageRow.isRenaming
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                                    width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    opacity: (sdPageListWrap.dragActive || sdPageListWrap.settling) ? 0.0
+                                        : sdEditPageBtn.hovered ? 1.0
+                                        : (rowHover.hovered || pageRow.isCurrent) ? 0.62 : 0.24
+                                    Behavior on opacity { NumberAnimation { duration: 180; easing.type: Easing.InOutQuad } }
+                                    onClicked: { editor.pageHoverActionsPid = ""; editor.renamingPageId = pageRow.modelData.id }
+                                    background: Rectangle { radius: 4; color: sdEditPageBtn.down ? editor.colors.pressed : sdEditPageBtn.hovered ? editor.colors.hover : "transparent" }
+                                    contentItem: Item {
+                                        Image {
+                                            anchors.centerIn: parent; width: 13; height: 13
+                                            source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
+                                            sourceSize: Qt.size(26, 26); fillMode: Image.PreserveAspectFit; smooth: true
+                                            layer.enabled: sdEditPageBtn.visible
+                                            layer.effect: MultiEffect { colorization: 1; colorizationColor: sdEditPageBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                                        }
+                                    }
+                                    ToolTip {
+                                        id: sdEditPageTip
+                                        visible: sdEditPageBtn.hovered; delay: 350
+                                        text: editor.tr("studio.pages.renameTip", null, "Renommer la page")
+                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+                                        contentItem: Text { text: sdEditPageTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                                    }
+                                }
+
+                                TextField {
+                                    visible: pageRow.isRenaming
+                                    anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 27; rightMargin: 8 }
+                                    height: 28; padding: 4; leftPadding: 6; rightPadding: 6
+                                    font.pixelSize: 13; color: editor.colors.text; text: pageRow.modelData.name; selectByMouse: true
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 6 }
+                                    onVisibleChanged: if (visible) { forceActiveFocus(); selectAll() }
+                                    onAccepted: {
+                                        if (editor.serial && typeof editor.renamePageReal === "function" && text.trim())
+                                            editor.renamePageReal(editor.serial, pageRow.modelData.id, text.trim())
+                                        editor.renamingPageId = ""
+                                    }
+                                    Keys.onEscapePressed: editor.renamingPageId = ""
+                                }
+                            }
+                        }
+
+                        // Stationary drag handle MouseArea above rowVisual so coordinates never drift & ListView never steals the grab
+                        MouseArea {
+                            id: sdDragHandle
+                            objectName: "sdPageDragHandle_" + pageRow.modelData.id
+                            z: 10
+                            anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                            width: 20
+                            enabled: pageRow.canReorder
+                            hoverEnabled: true
+                            preventStealing: true
+                            acceptedButtons: Qt.LeftButton
+                            cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            onPressed: mouse => {
+                                const pt = sdDragHandle.mapToItem(sdPageListWrap, mouse.x, mouse.y)
+                                const rowPt = sdDragHandle.mapToItem(pageRow, mouse.x, mouse.y)
+                                sdPageListWrap.beginDrag(pageRow.modelData, pageRow.index, pt.y, rowPt.y)
+                            }
+                            onPositionChanged: mouse => {
+                                if (!sdPageListWrap.dragActive) return
+                                const pt = sdDragHandle.mapToItem(sdPageListWrap, mouse.x, mouse.y)
+                                sdPageListWrap.moveDrag(pt.y)
+                            }
+                            onReleased: { if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(true) }
+                            onCanceled: { if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(false) }
+                        }
+                    }
+                }
+
+                // Semi-transparent floating page drag ghost (~55% opacity, matches StudioPageList)
+                Rectangle {
+                    id: sdPageDragGhost
+                    z: 20
+                    x: 0
+                    width: sdPageListWrap.rowWidth
+                    height: sdPageListWrap.rowHeight
+                    radius: 10
+                    opacity: 0.0
+                    visible: opacity > 0.01
+                    color: editor.colors.selected
+                    border.width: 2; border.color: editor.colors.accent
+
+                    Studio.StudioDragGrip {
+                        anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
+                        canReorder: true; active: true; rowHovered: true
+                        activeColor: editor.colors.accent; mutedColor: editor.colors.muted
+                    }
+
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 27; topMargin: 8; bottomMargin: 8; rightMargin: 8 }
+                        spacing: 8
+                        Rectangle {
+                            Layout.preferredWidth: 38; Layout.preferredHeight: 34; radius: 6
+                            color: "#0b0d14"; border.width: 1; border.color: editor.colors.accent
+                            Grid {
+                                anchors.centerIn: parent
+                                columns: editor.device ? editor.device.cols : 5
+                                rows: editor.device ? editor.device.rows : 3
+                                spacing: 1
+                                readonly property int dotPx: Math.max(2, Math.min(5, Math.floor(28 / Math.max(columns, rows))))
+                                Repeater {
+                                    model: editor.device ? editor.device.keys : 15
+                                    delegate: Rectangle {
+                                        required property int index
+                                        width: parent.dotPx; height: parent.dotPx; radius: 1
+                                        readonly property bool filled: !!(sdPageListWrap.dragKeys && sdPageListWrap.dragKeys[String(index)])
+                                        color: filled ? editor.colors.accent : "#252b3d"
+                                    }
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.fillWidth: true; text: sdPageListWrap.dragName
+                            font.pixelSize: 13; font.bold: true; color: editor.colors.accentText
+                            elide: Text.ElideRight; textFormat: Text.PlainText
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // =========================================================================
+    // PANE 2 (CENTER) — Top Toolbar (outside card) + Preview + Collapsible Library
+    // =========================================================================
+    Item {
+        id: centerPane
+        SplitView.fillWidth: true
+        SplitView.minimumWidth: 360
+        clip: true
+        transform: Translate { id: centerShift; x: 0 }
+
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 8
+
+            // --- Unified Canvas Toolbar (outside card, matches StudioCanvasCatalog.canvasShortcutBar) ---
+            RowLayout {
+                id: sdShortcutBar
+                objectName: "sdShortcutBar"
+                Layout.fillWidth: true
+                spacing: 6
+
+                // Inline-editable page title (StudioHeading + edit.svg + TextField + check.svg)
+                RowLayout {
+                    spacing: 4
+                    Studio.StudioHeading {
+                        visible: !editor.editingPageTitle
+                        Layout.maximumWidth: Math.max(90, Math.min(240, centerPane.width * 0.28))
+                        theme: editor.colors
+                        text: editor.activePageObj ? editor.activePageObj.name : (editor.device ? (editor.device.label || editor.device.name) : "Stream Deck")
+                    }
+                    Button {
+                        id: titleRenameBtn
+                        objectName: "sdPageTitleRenameBtn"
+                        visible: !editor.editingPageTitle && !!editor.activePageObj
+                        width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                        opacity: hovered ? 1.0 : 0.62
+                        onClicked: editor.editingPageTitle = true
+                        background: Rectangle { radius: 6; color: titleRenameBtn.down ? editor.colors.pressed : titleRenameBtn.hovered ? editor.colors.hover : "transparent" }
+                        contentItem: Item {
+                            Image {
+                                anchors.centerIn: parent; width: 14; height: 14
+                                source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
+                                sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                layer.enabled: titleRenameBtn.visible
+                                layer.effect: MultiEffect { colorization: 1; colorizationColor: titleRenameBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                            }
+                        }
+                        ToolTip {
+                            id: titleRenameTip
+                            visible: titleRenameBtn.hovered; delay: 300
+                            text: editor.tr("studio.catalog.renamePage", null, "Renommer la page")
+                            background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 6 }
+                            contentItem: Text { text: titleRenameTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                        }
+                    }
+                    TextField {
+                        id: titleEditField
+                        visible: editor.editingPageTitle
+                        Layout.preferredWidth: 170; implicitHeight: 28; leftPadding: 8; rightPadding: 8
+                        font.pixelSize: 14; font.bold: true; color: editor.colors.text; selectByMouse: true
+                        background: Rectangle { radius: 7; color: editor.colors.bg; border.width: 1.5; border.color: editor.colors.accent }
+                        onVisibleChanged: if (visible) { text = editor.activePageObj ? editor.activePageObj.name : ""; forceActiveFocus(); selectAll() }
+                        onAccepted: {
+                            if (editor.serial && editor.activePageObj && typeof editor.renamePageReal === "function" && text.trim())
+                                editor.renamePageReal(editor.serial, editor.activePageObj.id, text.trim())
+                            editor.editingPageTitle = false
+                        }
+                        onActiveFocusChanged: if (!activeFocus && editor.editingPageTitle) editor.editingPageTitle = false
+                        Keys.onEscapePressed: { editor.editingPageTitle = false; event.accepted = true }
+                    }
+                    Button {
+                        id: titleConfirmBtn
+                        visible: editor.editingPageTitle
+                        width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                        onClicked: {
+                            if (editor.serial && editor.activePageObj && typeof editor.renamePageReal === "function" && titleEditField.text.trim())
+                                editor.renamePageReal(editor.serial, editor.activePageObj.id, titleEditField.text.trim())
+                            editor.editingPageTitle = false
+                        }
+                        background: Rectangle { radius: 6; color: titleConfirmBtn.down ? editor.colors.pressed : titleConfirmBtn.hovered ? editor.colors.hover : "transparent" }
+                        contentItem: Item {
+                            Image {
+                                anchors.centerIn: parent; width: 14; height: 14
+                                source: Qt.resolvedUrl("../../studio/icons/actions/check.svg")
+                                sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                layer.enabled: titleConfirmBtn.visible
+                                layer.effect: MultiEffect { colorization: 1; colorizationColor: editor.colors.accent; autoPaddingEnabled: false }
+                            }
+                        }
+                    }
+                }
+
+                // Device mode badge
+                Rectangle {
+                    radius: 6
+                    implicitWidth: modeBadgeTxt.implicitWidth + 10
+                    implicitHeight: 22
+                    color: editor.colors.surface
+                    border.width: 1; border.color: editor.colors.border
+                    Text {
+                        id: modeBadgeTxt
+                        anchors.centerIn: parent; font.pixelSize: 11; color: editor.colors.muted; textFormat: Text.PlainText
+                        text: editor.device && editor.device.virtual
+                            ? editor.tr("streamdeck.badge.virtual", null, "Virtuel")
+                            : (editor.device && editor.device.connected
+                                ? editor.tr("streamdeck.badge.usb", null, "USB")
+                                : editor.tr("streamdeck.badge.offline", null, "Hors ligne"))
+                    }
+                }
+
+                Item { Layout.fillWidth: true }
+
+                // Pill 1: Undo / Redo | Delete (matches Deck history pill)
+                Rectangle {
+                    Layout.preferredHeight: 34; implicitWidth: historyPillRow.implicitWidth + 8
+                    radius: 9; color: editor.colors.panel; border.width: 1; border.color: editor.colors.border
+                    RowLayout {
+                        id: historyPillRow
+                        anchors.centerIn: parent; spacing: 4
+                        ActionToolButton {
+                            objectName: "sdUndoBtn"
+                            iconFile: "undo.svg"
+                            enabled: editor.canUndo
+                            tip: editor.canUndo
+                                ? editor.tr("studio.catalog.undoCount", { count: editor.undoCount }, "Annuler (" + editor.undoCount + "/10) · Ctrl+Z")
+                                : editor.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
+                            onClicked: if (typeof editor.undoReal === "function") editor.undoReal()
+                        }
+                        ActionToolButton {
+                            objectName: "sdRedoBtn"
+                            iconFile: "redo.svg"
+                            enabled: editor.canRedo
+                            tip: editor.canRedo
+                                ? editor.tr("studio.catalog.redoCount", { count: editor.redoCount }, "Refaire (" + editor.redoCount + "/10) · Ctrl+Shift+Z")
+                                : editor.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
+                            onClicked: if (typeof editor.redoReal === "function") editor.redoReal()
+                        }
+                        Rectangle { width: 1; height: 16; color: editor.colors.border; opacity: 0.7 }
+                        ActionToolButton {
+                            objectName: "sdDeleteKeyBtn"
+                            iconFile: "trash.svg"; destructive: true
+                            enabled: editor.hasAnySelectedKeyContent
+                            tip: editor.multiSelected
+                                ? editor.tr("streamdeck.toolbar.deleteMany", { count: editor.selectedCount }, "Supprimer les " + editor.selectedCount + " touches sélectionnées (Suppr)")
+                                : editor.tr("streamdeck.toolbar.delete", null, "Supprimer") + " (Suppr)"
+                            onClicked: editor.deleteSelectedKey()
+                        }
+                    }
+                }
+
+                // Pill 2: Copy / Paste
+                Rectangle {
+                    Layout.preferredHeight: 34; implicitWidth: clipPillRow.implicitWidth + 8
+                    radius: 9; color: editor.colors.panel; border.width: 1; border.color: editor.colors.border
+                    RowLayout {
+                        id: clipPillRow
+                        anchors.centerIn: parent; spacing: 4
+                        ActionToolButton {
+                            objectName: "sdCopyKeyBtn"
+                            iconFile: "copy.svg"
+                            enabled: editor.hasSelectedKeyContent
+                            tip: editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
+                            onClicked: editor.copySelectedKey()
+                        }
+                        ActionToolButton {
+                            objectName: "sdPasteKeyBtn"
+                            iconFile: "paste.svg"
+                            active: editor.clipboardKey !== null
+                            enabled: editor.clipboardKey !== null && editor.hasSelection
+                            tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
+                            onClicked: editor.pasteToSelectedKey()
+                        }
+                    }
+                }
+
+                // Pill 3: Studio Zoom (− 100 % +) (matches StudioCanvasCatalog.canvasZoomPill)
+                Rectangle {
+                    objectName: "sdZoomPill"
+                    visible: !!(editor.win && typeof editor.win.changeZoom === "function")
+                    Layout.preferredHeight: 34; implicitWidth: sdZoomRow.implicitWidth + 8
+                    radius: 9; color: editor.colors.panel; border.width: 1; border.color: editor.colors.border
+                    RowLayout {
+                        id: sdZoomRow
+                        anchors.centerIn: parent; spacing: 2
+                        Button {
+                            id: sdZoomOut; width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                            enabled: !!(editor.win && editor.win.zoomPercent > 75)
+                            onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(Math.max(75, editor.win.zoomPercent - 10))
+                            background: Rectangle { radius: 6; color: sdZoomOut.down ? editor.colors.pressed : sdZoomOut.hovered ? editor.colors.hover : "transparent" }
+                            contentItem: Text { text: "−"; font.pixelSize: 14; font.bold: true; color: sdZoomOut.enabled ? editor.colors.text : editor.colors.disabled; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        }
+                        Button {
+                            id: sdZoomReset; implicitHeight: 24; leftPadding: 6; rightPadding: 6; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                            onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(100)
+                            background: Rectangle { radius: 6; color: sdZoomReset.down ? editor.colors.pressed : sdZoomReset.hovered ? editor.colors.hover : "transparent" }
+                            contentItem: Text { text: (editor.win ? editor.win.zoomPercent : 100) + " %"; font.pixelSize: 11; font.bold: true; color: editor.colors.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        }
+                        Button {
+                            id: sdZoomIn; width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                            enabled: !!(editor.win && editor.win.zoomPercent < 200)
+                            onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(Math.min(200, editor.win.zoomPercent + 10))
+                            background: Rectangle { radius: 6; color: sdZoomIn.down ? editor.colors.pressed : sdZoomIn.hovered ? editor.colors.hover : "transparent" }
+                            contentItem: Text { text: "+"; font.pixelSize: 14; font.bold: true; color: sdZoomIn.enabled ? editor.colors.text : editor.colors.disabled; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                        }
+                    }
+                }
+
+                // Pill 4: Maximize / Restore preview (matches StudioCanvasCatalog.canvasMaximizePill)
+                Rectangle {
+                    objectName: "sdMaximizePill"
+                    Layout.preferredHeight: 34; implicitWidth: sdMaxBtn.implicitWidth + 8
+                    radius: 9; color: editor.colors.panel; border.width: 1
+                    border.color: editor.canvasMaximized ? editor.colors.accent : editor.colors.border
+                    ActionToolButton {
+                        id: sdMaxBtn
+                        objectName: "sdMaximizeBtn"
+                        anchors.centerIn: parent
+                        iconFile: editor.canvasMaximized ? "canvas-restore.svg" : "canvas-maximize.svg"
+                        active: editor.canvasMaximized
+                        tip: editor.canvasMaximized
+                            ? editor.tr("studio.catalog.restoreTip", null, "Quitter l’aperçu maximisé et restaurer les panneaux Studio")
+                            : editor.tr("studio.catalog.maximizeTip", null, "Maximiser l’aperçu dans toute la fenêtre Studio")
+                        onClicked: editor.setCanvasMaximized(!editor.canvasMaximized)
+                    }
+                }
+            }
+
+            // --- Vertical SplitView: Preview (top) & Collapsible Action Library (bottom) ---
+            SplitView {
+                id: verticalSplit
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                orientation: Qt.Vertical
+                handle: Rectangle {
+                    implicitHeight: 6
+                    visible: !editor.canvasMaximized && !editor.catalogCollapsed
+                    color: (SplitHandle.pressed || SplitHandle.hovered) ? editor.colors.accent : editor.colors.bg
+                }
+
+                // TOP: Stream Deck Hardware Bezel inside StudioSection
+                Studio.StudioSection {
+                    id: previewSection
+                    theme: editor.colors
+                    SplitView.fillHeight: true
+                    SplitView.minimumHeight: 190
+                    clip: true
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 10
+                        spacing: 6
+
+                        Item {
+                            id: previewContainer
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            clip: true
+
+                            readonly property int cols: editor.device ? editor.device.cols : 5
+                            readonly property int rows: editor.device ? editor.device.rows : 3
+                            readonly property int spacingPx: cols >= 8 || width < 420 ? 6 : 10
+                            readonly property int padPx: width < 420 ? 10 : 18
+                            readonly property int tilePx: {
+                                const availW = Math.max(80, width - padPx * 2 - spacingPx * (cols - 1))
+                                const availH = Math.max(80, height - padPx * 2 - spacingPx * (rows - 1))
+                                return Math.max(28, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
+                            }
+
+                            // Background marquee / click-to-deselect MouseArea
+                            MouseArea {
+                                id: marqueeMouse
+                                anchors.fill: parent
+                                onPressed: mouse => {
+                                    editor.marqueeStartX = mouse.x
+                                    editor.marqueeStartY = mouse.y
+                                    editor.marqueeEndX = mouse.x
+                                    editor.marqueeEndY = mouse.y
+                                    editor.marqueeActive = true
+                                }
+                                onPositionChanged: mouse => {
+                                    if (!editor.marqueeActive) return
+                                    editor.marqueeEndX = mouse.x
+                                    editor.marqueeEndY = mouse.y
+                                }
+                                onReleased: {
+                                    if (!editor.marqueeActive) return
+                                    editor.marqueeActive = false
+                                    editor.applyMarqueeSelection()
+                                }
+                                onCanceled: editor.marqueeActive = false
+                            }
+
+                            Rectangle {
+                                id: hardwareBezel
+                                anchors.centerIn: parent
+                                width: previewContainer.cols * previewContainer.tilePx + (previewContainer.cols - 1) * previewContainer.spacingPx + previewContainer.padPx * 2
+                                height: previewContainer.rows * previewContainer.tilePx + (previewContainer.rows - 1) * previewContainer.spacingPx + previewContainer.padPx * 2
+                                radius: 16
+                                color: "#0b0d14"
+                                border.width: 2
+                                border.color: editor.colors.border
+
+                                Grid {
+                                    id: keyGrid
+                                    anchors.centerIn: parent
+                                    columns: previewContainer.cols
+                                    rows: previewContainer.rows
+                                    spacing: previewContainer.spacingPx
+
+                                    Repeater {
+                                        model: editor.device ? editor.device.keys : 0
+                                        delegate: Rectangle {
+                                            id: keyTile
+                                            required property int index
+                                            objectName: "sdKeyTile_" + index
+                                            width: previewContainer.tilePx
+                                            height: previewContainer.tilePx
+                                            radius: 10
+                                            clip: true
+
+                                            readonly property var kCfg: {
+                                                void editor.configRevision
+                                                return (editor.deviceCfg && editor.activePageObj)
+                                                    ? SD.getKeyConfig(editor.deviceCfg, editor.activePageObj.id, index)
+                                                    : SD.defaultKey()
+                                            }
+                                            readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions)
+                                            readonly property bool isSelected: editor.isKeySelected(index)
+                                            readonly property bool isDragOrigin: editor.dragActive && editor.dragSourceIndex === index
+                                            readonly property bool isDragTarget: editor.dragActive && editor.dragTargetIndex === index && editor.dragSourceIndex !== index
+                                            readonly property bool isSettling: editor.justDroppedIndex === index
+
+                                            color: vis.bg
+                                            opacity: isDragOrigin ? 0.32 : 1.0
+                                            scale: isDragTarget ? 1.06 : (isSettling ? 1.05 : 1.0)
+                                            border.width: (isDragTarget || isSelected || vis.active) ? 2 : 1
+                                            border.color: isDragTarget ? editor.colors.accent
+                                                : isSelected ? editor.colors.accent
+                                                : (vis.active ? vis.accent : "#2a3045")
+
+                                            Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                            Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+
+                                            Rectangle {
+                                                visible: keyTile.vis.actionType !== "none"
+                                                anchors { top: parent.top; left: parent.left; right: parent.right }
+                                                height: 3; color: keyTile.vis.accent
+                                            }
+
+                                            Text {
+                                                anchors { top: parent.top; left: parent.left; topMargin: 5; leftMargin: 6 }
+                                                text: String(keyTile.index + 1); font.pixelSize: 10; color: "#8892b0"; textFormat: Text.PlainText
+                                            }
+
+                                            Rectangle {
+                                                visible: !!keyTile.vis.badge
+                                                anchors { top: parent.top; right: parent.right; topMargin: 5; rightMargin: 5 }
+                                                radius: 4; implicitWidth: tileBadgeTxt.implicitWidth + 6; implicitHeight: 15
+                                                color: keyTile.vis.accent
+                                                Text { id: tileBadgeTxt; anchors.centerIn: parent; text: keyTile.vis.badge; font.pixelSize: 9; font.bold: true; color: "#ffffff"; textFormat: Text.PlainText }
+                                            }
+
+                                            Item {
+                                                visible: !!keyTile.vis.iconPath
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                anchors.verticalCenterOffset: keyTile.vis.label ? -8 : 0
+                                                width: Math.max(18, Math.round(keyTile.width * 0.36)); height: width
+                                                Image {
+                                                    id: tileIconImg; anchors.fill: parent
+                                                    source: editor.iconUrlFor(keyTile.vis.iconPath)
+                                                    sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit; visible: false
+                                                }
+                                                MultiEffect { anchors.fill: tileIconImg; source: tileIconImg; colorization: 1.0; colorizationColor: keyTile.vis.fg }
+                                            }
+
+                                            Text {
+                                                visible: !!keyTile.vis.label
+                                                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4 }
+                                                horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                                                font.pixelSize: keyTile.width >= 76 ? 11 : 10; font.weight: Font.Medium
+                                                color: keyTile.vis.fg; text: keyTile.vis.label; textFormat: Text.PlainText
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: editor.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                                property real pressX: 0
+                                                property real pressY: 0
+                                                onPressed: mouse => { pressX = mouse.x; pressY = mouse.y }
+                                                onPositionChanged: mouse => {
+                                                    if (!(mouse.buttons & Qt.LeftButton)) return
+                                                    if (keyTile.kCfg.actionType === "none" && !keyTile.kCfg.label) return
+                                                    const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
+                                                    if (!editor.dragActive && dist >= 8) {
+                                                        editor.dragActive = true
+                                                        editor.dragSourceIndex = keyTile.index
+                                                        editor.dragCatalogActionId = ""
+                                                        editor.dragVisual = keyTile.vis
+                                                    }
+                                                    if (editor.dragActive) {
+                                                        const pt = keyTile.mapToItem(centerPane, mouse.x, mouse.y)
+                                                        editor.dragX = pt.x; editor.dragY = pt.y
+                                                        editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                                    }
+                                                }
+                                                onReleased: mouse => {
+                                                    if (editor.dragActive) editor.finishDrag()
+                                                    else editor.selectKey(keyTile.index, mouse.modifiers)
+                                                }
+                                                onCanceled: editor.cancelDrag()
+                                                onDoubleClicked: {
+                                                    editor.cancelDrag()
+                                                    editor.selectKey(keyTile.index, 0)
+                                                    if (editor.serial && typeof editor.triggerKeyReal === "function")
+                                                        editor.triggerKeyReal(editor.serial, keyTile.index)
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Marquee rubber-band overlay
+                            Rectangle {
+                                visible: editor.marqueeActive && (Math.abs(editor.marqueeEndX - editor.marqueeStartX) > 4 || Math.abs(editor.marqueeEndY - editor.marqueeStartY) > 4)
+                                x: Math.min(editor.marqueeStartX, editor.marqueeEndX)
+                                y: Math.min(editor.marqueeStartY, editor.marqueeEndY)
+                                width: Math.abs(editor.marqueeEndX - editor.marqueeStartX)
+                                height: Math.abs(editor.marqueeEndY - editor.marqueeStartY)
+                                radius: 4
+                                color: Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.16)
+                                border.width: 1.5
+                                border.color: editor.colors.accent
+                                z: 50
+                            }
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            horizontalAlignment: Text.AlignHCenter
+                            font.pixelSize: 11; color: editor.colors.muted; elide: Text.ElideRight; textFormat: Text.PlainText
+                            text: editor.tr("streamdeck.gridHint", null, "Clic : sélectionner · Ctrl/Shift/Glisser : multi-sélection · Glisser touche : échanger · Double-clic : tester.")
+                        }
+                    }
+                }
+
+                // BOTTOM: Collapsible Actions Library (matches StudioCanvasCatalog widget library)
+                Studio.StudioSection {
+                    id: librarySection
+                    theme: editor.colors
+                    visible: !editor.canvasMaximized
+                    SplitView.preferredHeight: editor.catalogCollapsed ? editor.collapsedCatalogHeight : 250
+                    SplitView.minimumHeight: editor.catalogCollapsed ? editor.collapsedCatalogHeight : 170
+                    SplitView.maximumHeight: editor.catalogCollapsed ? editor.collapsedCatalogHeight : 9999
+                    clip: true
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: editor.catalogCollapsed ? 6 : 10
+                        spacing: 8
+
+                        // Header: Title + Count Badge (click to fold) + Search + Cards/Compact toggle + Fold button
+                        RowLayout {
+                            id: sdCatalogHeaderRow
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Item {
+                                implicitWidth: sdCatTitleRow.implicitWidth
+                                implicitHeight: 26
+                                RowLayout {
+                                    id: sdCatTitleRow
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    spacing: 8
+                                    Studio.StudioHeading {
+                                        theme: editor.colors
+                                        text: editor.tr("streamdeck.catalog.title", null, "Bibliothèque d'actions")
+                                    }
+                                    Rectangle {
+                                        implicitWidth: Math.max(26, sdCatCountTxt.implicitWidth + 10)
+                                        implicitHeight: 20; radius: 10
+                                        readonly property bool filtered: editor.catalogSearchActive || editor.activeCategory !== "all"
+                                        color: filtered ? editor.colors.selected : editor.colors.surface
+                                        border.width: 1
+                                        border.color: filtered ? editor.colors.accent : editor.colors.border
+                                        Text {
+                                            id: sdCatCountTxt
+                                            anchors.centerIn: parent
+                                            text: (editor.catalogSearchActive || editor.activeCategory !== "all")
+                                                ? (editor.filteredCatalogActions.length + " / " + editor.catalogTotalCount)
+                                                : String(editor.catalogTotalCount)
+                                            font.pixelSize: 11; font.bold: true
+                                            color: (editor.catalogSearchActive || editor.activeCategory !== "all") ? editor.colors.accentText : editor.colors.muted
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+                                MouseArea {
+                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                    onClicked: editor.toggleCatalogCollapsed()
+                                }
+                            }
+
+                            // Collapsed prompt
+                            Item {
+                                visible: editor.catalogCollapsed
+                                Layout.fillWidth: true; Layout.preferredHeight: 26
+                                Text {
+                                    anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
+                                    text: editor.tr("studio.catalog.clickToOpen", null, "Cliquer pour ouvrir le catalogue")
+                                    font.pixelSize: 11; color: editor.colors.muted; textFormat: Text.PlainText
+                                }
+                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: editor.toggleCatalogCollapsed() }
+                            }
+
+                            Item { visible: !editor.catalogCollapsed; Layout.fillWidth: true }
+
+                            // Search field
+                            Item {
+                                visible: !editor.catalogCollapsed
+                                Layout.preferredWidth: Math.min(260, Math.max(140, librarySection.width * 0.34))
+                                Layout.preferredHeight: 30
+                                TextField {
+                                    id: catalogSearchField
+                                    objectName: "sdCatalogSearchInput"
+                                    anchors.fill: parent; leftPadding: 30; rightPadding: sdClearSearchBtn.visible ? 26 : 10
+                                    topPadding: 0; bottomPadding: 0; verticalAlignment: TextInput.AlignVCenter
+                                    font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    selectionColor: editor.colors.accent; selectedTextColor: editor.colors.onAccent; selectByMouse: true
+                                    placeholderText: editor.tr("streamdeck.catalog.search", null, "Rechercher une action…")
+                                    text: editor.catalogQuery
+                                    onTextChanged: editor.catalogQuery = text
+                                    background: Rectangle {
+                                        radius: 8; color: editor.colors.bg
+                                        border.width: catalogSearchField.activeFocus ? 1.5 : 1
+                                        border.color: catalogSearchField.activeFocus ? editor.colors.accent : editor.colors.border
+                                    }
+                                    Keys.onEscapePressed: event => { if (text.length > 0) { text = ""; event.accepted = true } }
+                                }
+                                Image {
+                                    anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                                    width: 14; height: 14
+                                    source: Qt.resolvedUrl("../../studio/icons/actions/search.svg")
+                                    sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                    layer.enabled: visible
+                                    layer.effect: MultiEffect { colorization: 1; colorizationColor: catalogSearchField.activeFocus ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                                }
+                                Button {
+                                    id: sdClearSearchBtn
+                                    visible: catalogSearchField.text.length > 0
+                                    anchors { right: parent.right; rightMargin: 4; verticalCenter: parent.verticalCenter }
+                                    width: 20; height: 20; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    onClicked: { catalogSearchField.text = ""; catalogSearchField.forceActiveFocus() }
+                                    background: Rectangle { radius: 5; color: sdClearSearchBtn.down ? editor.colors.pressed : sdClearSearchBtn.hovered ? editor.colors.hover : "transparent" }
+                                    contentItem: Text { text: "×"; font.pixelSize: 14; font.bold: true; color: sdClearSearchBtn.hovered ? editor.colors.accent : editor.colors.muted; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                }
+                            }
+
+                            // Density toggle: Cards vs Compact list (matches StudioCanvasCatalog)
+                            RowLayout {
+                                visible: !editor.catalogCollapsed
+                                spacing: 3
+                                Button {
+                                    id: sdCardsModeBtn
+                                    objectName: "sdCatalogViewCardsBtn"
+                                    width: 28; height: 28; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    onClicked: editor.setCatalogCompactMode(false)
+                                    background: Studio.StudioControlBackground { owner: sdCardsModeBtn; ink: editor.colors; selected: !editor.catalogCompactMode }
+                                    contentItem: Item {
+                                        readonly property color ink: !editor.catalogCompactMode ? editor.colors.accentText : (sdCardsModeBtn.hovered ? editor.colors.accent : editor.colors.muted)
+                                        Grid {
+                                            anchors.centerIn: parent; columns: 2; spacing: 2
+                                            Repeater { model: 4; Rectangle { width: 5; height: 5; radius: 1; color: parent.parent.ink } }
+                                        }
+                                    }
+                                    ToolTip {
+                                        id: sdCardsTip
+                                        visible: sdCardsModeBtn.hovered; delay: 300
+                                        text: editor.tr("studio.catalog.cardsViewTip", null, "Affichage en cartes")
+                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+                                        contentItem: Text { text: sdCardsTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                                    }
+                                }
+                                Button {
+                                    id: sdCompactModeBtn
+                                    objectName: "sdCatalogViewCompactBtn"
+                                    width: 28; height: 28; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    onClicked: editor.setCatalogCompactMode(true)
+                                    background: Studio.StudioControlBackground { owner: sdCompactModeBtn; ink: editor.colors; selected: editor.catalogCompactMode }
+                                    contentItem: Item {
+                                        readonly property color ink: editor.catalogCompactMode ? editor.colors.accentText : (sdCompactModeBtn.hovered ? editor.colors.accent : editor.colors.muted)
+                                        Column {
+                                            anchors.centerIn: parent; spacing: 3
+                                            Repeater { model: 3; Rectangle { width: 12; height: 2; radius: 1; color: parent.parent.ink } }
+                                        }
+                                    }
+                                    ToolTip {
+                                        id: sdCompactTip
+                                        visible: sdCompactModeBtn.hovered; delay: 300
+                                        text: editor.tr("studio.catalog.compactViewTip", null, "Affichage en liste dense")
+                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+                                        contentItem: Text { text: sdCompactTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                                    }
+                                }
+                            }
+
+                            // Collapse catalog button
+                            ActionToolButton {
+                                objectName: "sdCatalogCollapseBtn"
+                                iconFile: editor.catalogCollapsed ? "arrow-up.svg" : "arrow-down.svg"
+                                tip: editor.catalogCollapsed
+                                    ? editor.tr("studio.catalog.showCatalog", null, "Afficher le catalogue")
+                                    : editor.tr("studio.catalog.collapseCatalogTip", null, "Replier le catalogue pour agrandir l'aperçu")
+                                onClicked: editor.toggleCatalogCollapsed()
+                            }
+                        }
+
+                        // Horizontal scrollable category pills (icon + count + WheelHandler + DragHandler + 4px fade scrollbar)
+                        Item {
+                            id: sdPillsStrip
+                            visible: !editor.catalogCollapsed
+                            readonly property bool canScrollPills: sdPillsFlick.contentWidth > sdPillsFlick.width + 1
+                            readonly property bool pillsDragging: sdPillsDragHandler.active || sdPillsScrollBar.pressed
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: canScrollPills ? 46 : 30
+                            Layout.bottomMargin: canScrollPills ? -8 : 0
+                            clip: true
+
+                            HoverHandler {
+                                id: sdPillsHover
+                                cursorShape: sdPillsStrip.pillsDragging ? Qt.ClosedHandCursor
+                                    : sdPillsStrip.canScrollPills ? Qt.OpenHandCursor : Qt.ArrowCursor
+                                onHoveredChanged: if (hovered && sdPillsStrip.canScrollPills) sdPillsScrollBar.reveal()
+                            }
+
+                            DragHandler {
+                                id: sdPillsDragHandler
+                                target: null; enabled: sdPillsStrip.canScrollPills; xAxis.enabled: true; yAxis.enabled: false
+                                cursorShape: Qt.ClosedHandCursor
+                                grabPermissions: PointerHandler.CanTakeOverFromItems | PointerHandler.CanTakeOverFromHandlersOfDifferentType
+                                property real startContentX: 0
+                                onActiveChanged: { if (active) startContentX = sdPillsFlick.contentX; sdPillsScrollBar.reveal() }
+                                onActiveTranslationChanged: {
+                                    if (!active) return
+                                    const maxX = Math.max(0, sdPillsFlick.contentWidth - sdPillsFlick.width)
+                                    sdPillsFlick.contentX = Math.max(0, Math.min(maxX, startContentX - activeTranslation.x))
+                                    sdPillsScrollBar.reveal()
+                                }
+                            }
+
+                            Flickable {
+                                id: sdPillsFlick
+                                anchors { left: parent.left; right: parent.right; top: parent.top; bottom: parent.bottom; bottomMargin: sdPillsStrip.canScrollPills ? 16 : 0 }
+                                contentWidth: catPillsRow.implicitWidth; contentHeight: height
+                                flickableDirection: Flickable.HorizontalFlick; boundsBehavior: Flickable.StopAtBounds; interactive: false; clip: true
+
+                                WheelHandler {
+                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                    onWheel: event => {
+                                        const delta = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y) ? event.angleDelta.x : event.angleDelta.y
+                                        sdPillsFlick.contentX = Math.max(0, Math.min(Math.max(0, sdPillsFlick.contentWidth - sdPillsFlick.width), sdPillsFlick.contentX - delta * 0.5))
+                                        sdPillsScrollBar.reveal()
+                                        event.accepted = true
+                                    }
+                                }
+
+                                ScrollBar.horizontal: ScrollBar {
+                                    id: sdPillsScrollBar
+                                    parent: sdPillsStrip
+                                    x: 0; y: sdPillsFlick.height + Math.round((sdPillsStrip.height - sdPillsFlick.height - height) / 2)
+                                    width: sdPillsStrip.width; height: 4; implicitHeight: 4; padding: 0; leftPadding: 2; rightPadding: 2; minimumSize: 0.14; z: 5; hoverEnabled: true; policy: ScrollBar.AsNeeded
+                                    readonly property bool canScroll: sdPillsStrip.canScrollPills && size > 0 && size < 0.999
+                                    property bool scrollingRecent: false
+                                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed || sdPillsHover.hovered || sdPillsDragHandler.active)
+                                    visible: canScroll
+                                    function reveal() { if (!canScroll) return; scrollingRecent = true; sdPillsHideTimer.restart() }
+                                    onCanScrollChanged: if (!canScroll) { sdPillsHideTimer.stop(); scrollingRecent = false }
+                                    onPositionChanged: if (canScroll) reveal()
+                                    onActiveChanged: if (active && canScroll) reveal()
+                                    Timer { id: sdPillsHideTimer; interval: 1200; repeat: false; onTriggered: sdPillsScrollBar.scrollingRecent = false }
+                                    contentItem: Rectangle {
+                                        implicitHeight: 4; implicitWidth: 28; radius: 2
+                                        color: sdPillsScrollBar.pressed ? editor.colors.accent : editor.colors.muted
+                                        opacity: !sdPillsScrollBar.shown ? 0.0 : sdPillsScrollBar.pressed ? 0.68 : sdPillsScrollBar.hovered ? 0.50 : 0.34
+                                        Behavior on opacity { NumberAnimation { duration: sdPillsScrollBar.shown ? 130 : 280; easing.type: sdPillsScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad } }
+                                    }
+                                    background: Rectangle { implicitHeight: 4; radius: 2; color: "transparent" }
+                                }
+
+                                RowLayout {
+                                    id: catPillsRow
+                                    height: parent.height; spacing: 6
+                                    Repeater {
+                                        model: editor.categoryPills
+                                        delegate: Button {
+                                            id: catPill
+                                            required property var modelData
+                                            objectName: "sdCatPill_" + modelData.id
+                                            readonly property bool isActive: editor.activeCategory === modelData.id
+                                            readonly property int displayCount: editor.catalogSearchActive ? modelData.matchCount : modelData.count
+                                            readonly property bool dimmed: editor.catalogSearchActive && displayCount === 0 && !isActive
+                                            implicitHeight: 30; leftPadding: 11; rightPadding: 11; topPadding: 0; bottomPadding: 0
+                                            hoverEnabled: true; focusPolicy: Qt.NoFocus; opacity: dimmed ? 0.42 : 1.0
+                                            onClicked: {
+                                                editor.activeCategory = modelData.id
+                                                if (sdCatalogScroll.contentItem) sdCatalogScroll.contentItem.contentY = 0
+                                            }
+                                            HoverHandler {
+                                                cursorShape: sdPillsStrip.pillsDragging ? Qt.ClosedHandCursor
+                                                    : sdPillsStrip.canScrollPills ? Qt.OpenHandCursor : Qt.PointingHandCursor
+                                            }
+                                            background: Rectangle {
+                                                radius: 9
+                                                color: catPill.isActive ? editor.colors.accent
+                                                    : catPill.down ? editor.colors.pressed
+                                                    : catPill.hovered ? editor.colors.hover : editor.colors.surface
+                                                border.width: 1
+                                                border.color: (catPill.isActive || catPill.hovered) ? editor.colors.accent : editor.colors.border
+                                                Behavior on color { ColorAnimation { duration: 110 } }
+                                            }
+                                            contentItem: RowLayout {
+                                                spacing: 6
+                                                Image {
+                                                    visible: !!catPill.modelData.icon
+                                                    Layout.preferredWidth: 14; Layout.preferredHeight: 14; Layout.alignment: Qt.AlignVCenter
+                                                    source: catPill.modelData.icon ? editor.iconUrlFor(catPill.modelData.icon) : ""
+                                                    sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                                    layer.enabled: !catPill.modelData.brand && catPill.visible
+                                                    layer.effect: MultiEffect {
+                                                        colorization: 1
+                                                        colorizationColor: catPill.isActive ? editor.colors.onAccent : (catPill.hovered ? editor.colors.text : editor.colors.muted)
+                                                        autoPaddingEnabled: false
+                                                    }
+                                                }
+                                                Text {
+                                                    text: catPill.modelData.label + " (" + catPill.displayCount + ")"
+                                                    font.pixelSize: 12; font.bold: catPill.isActive
+                                                    color: catPill.isActive ? editor.colors.onAccent : (catPill.hovered ? editor.colors.text : editor.colors.muted)
+                                                    verticalAlignment: Text.AlignVCenter; textFormat: Text.PlainText
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Framed grouped actions container (matches Deck widget library)
+                        Rectangle {
+                            visible: !editor.catalogCollapsed
+                            Layout.fillWidth: true; Layout.fillHeight: true
+                            radius: 10; color: editor.colors.bg; border.width: 1; border.color: editor.colors.border; clip: true
+
+                            ScrollView {
+                                id: sdCatalogScroll
+                                anchors.fill: parent; anchors.margins: 6; clip: true; contentWidth: availableWidth
+                                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                                ScrollBar.vertical: ScrollBar {
+                                    id: sdCatalogScrollBar
+                                    readonly property bool canScroll: size > 0 && size < 0.999
+                                    property bool scrollingRecent: false
+                                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                                    parent: sdCatalogScroll; x: sdCatalogScroll.width - width; y: sdCatalogScroll.topPadding; height: sdCatalogScroll.availableHeight
+                                    z: 5; width: editor.scrollBarWidth; implicitWidth: editor.scrollBarWidth; padding: 0; topPadding: 2; bottomPadding: 2; policy: ScrollBar.AsNeeded; visible: canScroll; hoverEnabled: true; minimumSize: 0.12
+                                    onCanScrollChanged: if (!canScroll) { sdCatScrollHideTimer.stop(); scrollingRecent = false }
+                                    onPositionChanged: if (canScroll) { scrollingRecent = true; sdCatScrollHideTimer.restart() }
+                                    onActiveChanged: if (active && canScroll) { scrollingRecent = true; sdCatScrollHideTimer.restart() }
+                                    Timer { id: sdCatScrollHideTimer; interval: 450; repeat: false; onTriggered: sdCatalogScrollBar.scrollingRecent = false }
+                                    contentItem: Rectangle {
+                                        implicitWidth: editor.scrollBarWidth; implicitHeight: 24; radius: 2.5
+                                        color: sdCatalogScrollBar.pressed ? editor.colors.accent : editor.colors.muted
+                                        opacity: !sdCatalogScrollBar.shown ? 0.0 : sdCatalogScrollBar.pressed ? 0.68 : sdCatalogScrollBar.hovered ? 0.50 : 0.30
+                                        Behavior on opacity { NumberAnimation { duration: sdCatalogScrollBar.shown ? 110 : 240; easing.type: sdCatalogScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad } }
+                                    }
+                                    background: Rectangle { implicitWidth: editor.scrollBarWidth; radius: 2.5; color: "transparent" }
+                                }
+
+                                ColumnLayout {
+                                    id: sdSectionsCol
+                                    width: Math.max(0, sdCatalogScroll.availableWidth - (sdCatalogScrollBar.canScroll ? editor.scrollGutter : 0))
+                                    spacing: 10
+
+                                    // Empty state
+                                    ColumnLayout {
+                                        visible: editor.actionSections.length === 0
+                                        Layout.fillWidth: true; Layout.topMargin: 20; spacing: 8
+                                        Text {
+                                            Layout.alignment: Qt.AlignHCenter
+                                            text: editor.catalogSearchActive
+                                                ? editor.tr("streamdeck.catalog.emptySearch", { query: editor.catalogQuery.trim() }, "Aucune action ne correspond à « " + editor.catalogQuery.trim() + " »")
+                                                : editor.tr("streamdeck.catalog.emptyCategory", null, "Aucune action dans cette catégorie")
+                                            font.pixelSize: 13; color: editor.colors.muted; textFormat: Text.PlainText
+                                        }
+                                        RowLayout {
+                                            Layout.alignment: Qt.AlignHCenter; spacing: 8
+                                            Studio.StudioButton {
+                                                visible: editor.activeCategory !== "all"
+                                                text: editor.tr("streamdeck.catalog.showAll", null, "Voir tous les résultats")
+                                                implicitHeight: 28
+                                                onClicked: editor.activeCategory = "all"
+                                            }
+                                            Studio.StudioButton {
+                                                visible: editor.catalogSearchActive
+                                                text: editor.tr("streamdeck.catalog.clearSearch", null, "Effacer la recherche")
+                                                implicitHeight: 28
+                                                onClicked: editor.catalogQuery = ""
+                                            }
+                                        }
+                                    }
+
+                                    // Category sections (UPPERCASE muted header + (count) + divider + Cards / Compact grid)
+                                    Repeater {
+                                        model: editor.actionSections
+                                        delegate: ColumnLayout {
+                                            id: catSection
+                                            required property var modelData
+                                            objectName: "sdCatalogSection_" + modelData.id
+                                            Layout.fillWidth: true
+                                            spacing: 5
+
+                                            RowLayout {
+                                                visible: editor.actionSections.length > 1
+                                                Layout.fillWidth: true; spacing: 6
+                                                Image {
+                                                    visible: !!catSection.modelData.icon
+                                                    Layout.preferredWidth: 13; Layout.preferredHeight: 13; Layout.alignment: Qt.AlignVCenter
+                                                    source: catSection.modelData.icon ? editor.iconUrlFor(catSection.modelData.icon) : ""
+                                                    sourceSize: Qt.size(26, 26); fillMode: Image.PreserveAspectFit; smooth: true
+                                                    opacity: catSection.modelData.brand ? 1.0 : 0.85
+                                                    layer.enabled: !catSection.modelData.brand && catSection.visible
+                                                    layer.effect: MultiEffect { colorization: 1; colorizationColor: editor.colors.muted; autoPaddingEnabled: false }
+                                                }
+                                                Text {
+                                                    text: catSection.modelData.title.toUpperCase()
+                                                    font.pixelSize: 11; font.bold: true; font.letterSpacing: 0.5
+                                                    color: editor.colors.muted; textFormat: Text.PlainText
+                                                }
+                                                Text {
+                                                    text: "(" + catSection.modelData.items.length + ")"
+                                                    font.pixelSize: 10; color: editor.colors.muted; opacity: 0.8; textFormat: Text.PlainText
+                                                }
+                                                Rectangle { Layout.fillWidth: true; height: 1; color: editor.colors.border; opacity: 0.45 }
+                                            }
+
+                                            GridLayout {
+                                                Layout.fillWidth: true
+                                                columns: editor.catalogCompactMode
+                                                    ? (sdSectionsCol.width >= 460 ? 2 : 1)
+                                                    : Math.max(1, Math.floor((sdSectionsCol.width + 8) / 172))
+                                                columnSpacing: 8
+                                                rowSpacing: editor.catalogCompactMode ? 4 : 8
+
+                                                Repeater {
+                                                    model: catSection.modelData.items
+                                                    delegate: Rectangle {
+                                                        id: actCard
+                                                        required property var modelData
+                                                        objectName: "sdCatalogAction_" + modelData.id
+                                                        readonly property var meta: {
+                                                            void editor.activeLocale
+                                                            return SD.describeAction(modelData, editor.i18n)
+                                                        }
+                                                        readonly property int onPageCount: editor.pageActionCounts[modelData.id] || 0
+                                                        readonly property bool onPage: onPageCount > 0
+                                                        readonly property bool isCurrentAction: editor.hasSelection && editor.activeKeyCfg.actionType === modelData.id
+
+                                                        Layout.fillWidth: true
+                                                        Layout.minimumWidth: 0
+                                                        Layout.preferredHeight: editor.catalogCompactMode ? 36 : 86
+                                                        implicitHeight: editor.catalogCompactMode ? 36 : 86
+                                                        radius: editor.catalogCompactMode ? 7 : 10
+                                                        color: cardArea.pressed ? editor.colors.pressed
+                                                            : isCurrentAction ? editor.colors.selected
+                                                            : cardArea.containsMouse ? editor.colors.hover : editor.colors.surface
+                                                        border.width: (isCurrentAction || cardArea.containsMouse) ? 1.5 : 1
+                                                        border.color: (isCurrentAction || cardArea.containsMouse) ? editor.colors.accent : editor.colors.border
+                                                        Behavior on color { ColorAnimation { duration: 110 } }
+                                                        Behavior on border.color { ColorAnimation { duration: 110 } }
+
+                                                        // Cards layout (matches StudioCanvasCatalog.CatalogWidgetCard)
+                                                        ColumnLayout {
+                                                            visible: !editor.catalogCompactMode
+                                                            anchors.fill: parent; anchors.margins: 10; spacing: 6
+
+                                                            RowLayout {
+                                                                Layout.fillWidth: true; spacing: 6
+                                                                Rectangle {
+                                                                    Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 8
+                                                                    color: cardArea.containsMouse ? editor.colors.selected : editor.colors.bg
+                                                                    border.width: 1; border.color: cardArea.containsMouse ? editor.colors.accent : editor.colors.border
+                                                                    Image {
+                                                                        anchors.centerIn: parent; width: 17; height: 17
+                                                                        source: editor.iconUrlFor(actCard.meta.iconPath)
+                                                                        sourceSize: Qt.size(34, 34); fillMode: Image.PreserveAspectFit; smooth: true
+                                                                        layer.enabled: actCard.visible
+                                                                        layer.effect: MultiEffect {
+                                                                            colorization: 1
+                                                                            colorizationColor: cardArea.containsMouse ? editor.colors.accentText : editor.colors.text
+                                                                            autoPaddingEnabled: false
+                                                                        }
+                                                                    }
+                                                                }
+                                                                Item { Layout.fillWidth: true }
+                                                                Rectangle {
+                                                                    Layout.alignment: Qt.AlignTop
+                                                                    implicitWidth: Math.max(30, cardBadgeTxt.implicitWidth + 10)
+                                                                    implicitHeight: 20; radius: 6
+                                                                    color: actCard.onPage ? editor.colors.accent
+                                                                        : (actCard.modelData.isPlugin ? editor.colors.selected : editor.colors.bg)
+                                                                    border.width: 1
+                                                                    border.color: (actCard.onPage || actCard.modelData.isPlugin) ? editor.colors.accent : editor.colors.border
+                                                                    Text {
+                                                                        id: cardBadgeTxt; anchors.centerIn: parent
+                                                                        text: actCard.onPage ? ("×" + actCard.onPageCount)
+                                                                            : (actCard.modelData.isPlugin ? "Plugin" : String(actCard.modelData.group || "").toUpperCase())
+                                                                        font.pixelSize: 10; font.bold: true
+                                                                        color: actCard.onPage ? editor.colors.onAccent
+                                                                            : (actCard.modelData.isPlugin ? editor.colors.accentText : editor.colors.muted)
+                                                                        textFormat: Text.PlainText
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            ColumnLayout {
+                                                                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                                                                Text {
+                                                                    Layout.fillWidth: true; text: actCard.meta.title
+                                                                    font.pixelSize: 13; font.bold: true; color: editor.colors.text
+                                                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                                                }
+                                                                Text {
+                                                                    Layout.fillWidth: true; text: actCard.meta.subtitle
+                                                                    font.pixelSize: 11; color: editor.colors.muted
+                                                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                                                }
+                                                            }
+                                                        }
+
+                                                        // Compact dense row layout (matches StudioCanvasCatalog compact row)
+                                                        RowLayout {
+                                                            visible: editor.catalogCompactMode
+                                                            anchors.fill: parent; anchors.margins: 6; spacing: 7
+                                                            Rectangle {
+                                                                Layout.preferredWidth: 22; Layout.preferredHeight: 22; radius: 5
+                                                                color: cardArea.containsMouse ? editor.colors.selected : editor.colors.bg
+                                                                border.width: cardArea.containsMouse ? 1 : 0; border.color: editor.colors.accent
+                                                                Image {
+                                                                    anchors.centerIn: parent; width: 14; height: 14
+                                                                    source: editor.iconUrlFor(actCard.meta.iconPath)
+                                                                    sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                                                    layer.enabled: actCard.visible
+                                                                    layer.effect: MultiEffect {
+                                                                        colorization: 1
+                                                                        colorizationColor: cardArea.containsMouse ? editor.colors.accentText : editor.colors.text
+                                                                        autoPaddingEnabled: false
+                                                                    }
+                                                                }
+                                                            }
+                                                            Text {
+                                                                Layout.fillWidth: true; Layout.minimumWidth: 0; text: actCard.meta.title
+                                                                font.pixelSize: 12; font.bold: true; color: editor.colors.text; elide: Text.ElideRight; textFormat: Text.PlainText
+                                                            }
+                                                            Text {
+                                                                visible: actCard.width >= 240 && actCard.meta.subtitle.length > 0
+                                                                text: actCard.meta.subtitle; font.pixelSize: 11; color: editor.colors.muted; elide: Text.ElideRight; textFormat: Text.PlainText
+                                                            }
+                                                            Rectangle {
+                                                                implicitWidth: Math.max(26, compBadgeTxt.implicitWidth + 8); implicitHeight: 18; radius: 5
+                                                                color: actCard.onPage ? editor.colors.accent : editor.colors.bg
+                                                                border.width: 1; border.color: actCard.onPage ? editor.colors.accent : editor.colors.border
+                                                                Text {
+                                                                    id: compBadgeTxt; anchors.centerIn: parent
+                                                                    text: actCard.onPage ? ("×" + actCard.onPageCount) : (actCard.modelData.isPlugin ? "Plugin" : String(actCard.modelData.group || "").toUpperCase())
+                                                                    font.pixelSize: 10; font.bold: actCard.onPage
+                                                                    color: actCard.onPage ? editor.colors.onAccent : editor.colors.muted; textFormat: Text.PlainText
+                                                                }
+                                                            }
+                                                            Text {
+                                                                text: "+"; font.pixelSize: 13; font.bold: true; color: editor.colors.accent
+                                                                opacity: cardArea.containsMouse ? 1.0 : 0.35
+                                                                Behavior on opacity { NumberAnimation { duration: 110 } }
+                                                            }
+                                                        }
+
+                                                        MouseArea {
+                                                            id: cardArea
+                                                            anchors.fill: parent; hoverEnabled: true
+                                                            cursorShape: editor.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                                            property real pressX: 0; property real pressY: 0
+                                                            onPressed: mouse => { pressX = mouse.x; pressY = mouse.y }
+                                                            onPositionChanged: mouse => {
+                                                                if (!(mouse.buttons & Qt.LeftButton)) return
+                                                                const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
+                                                                if (!editor.dragActive && dist >= 8) {
+                                                                    editor.dragActive = true
+                                                                    editor.dragSourceIndex = -1
+                                                                    editor.dragCatalogActionId = actCard.modelData.id
+                                                                    editor.dragVisual = {
+                                                                        label: actCard.meta.title,
+                                                                        iconPath: actCard.meta.iconPath,
+                                                                        bg: editor.colors.selected,
+                                                                        fg: editor.colors.text,
+                                                                        accent: editor.colors.accent
+                                                                    }
+                                                                }
+                                                                if (editor.dragActive) {
+                                                                    const pt = actCard.mapToItem(centerPane, mouse.x, mouse.y)
+                                                                    editor.dragX = pt.x; editor.dragY = pt.y
+                                                                    editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                                                }
+                                                            }
+                                                            onReleased: {
+                                                                if (editor.dragActive) editor.finishDrag()
+                                                                else editor.assignActionToKey(editor.hasSelection ? editor.selectedKeyIndex : 0, actCard.modelData.id, true)
+                                                            }
+                                                            onCanceled: editor.cancelDrag()
+                                                        }
+
+                                                        ToolTip {
+                                                            id: actCardTip
+                                                            visible: cardArea.containsMouse && !editor.dragActive && actCard.meta.tooltip.length > 0
+                                                            delay: 500; text: actCard.meta.tooltip
+                                                            background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 6 }
+                                                            contentItem: Text { text: actCardTip.text; color: editor.colors.text; font.pixelSize: 11; textFormat: Text.PlainText }
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Smooth floating drag ghost (grid-to-grid moves & catalog-to-grid drops)
+        Rectangle {
+            id: dragGhost
+            visible: editor.dragActive && !!editor.dragVisual
+            z: 999
+            width: Math.max(56, previewContainer.tilePx); height: width
+            x: editor.dragX - width / 2; y: editor.dragY - height / 2
+            radius: 10; opacity: 0.88; scale: 1.06
+            color: editor.dragVisual ? editor.dragVisual.bg : editor.colors.selected
+            border.width: 2; border.color: editor.colors.accent
+            Behavior on x { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
+            Behavior on y { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
+
+            Item {
+                visible: !!(editor.dragVisual && editor.dragVisual.iconPath)
+                anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -7
+                width: Math.round(parent.width * 0.36); height: width
+                Image { id: ghostIcon; anchors.fill: parent; source: editor.dragVisual ? editor.iconUrlFor(editor.dragVisual.iconPath) : ""; sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit; visible: false }
+                MultiEffect { anchors.fill: ghostIcon; source: ghostIcon; colorization: 1.0; colorizationColor: editor.dragVisual ? editor.dragVisual.fg : "#ffffff" }
+            }
+            Text {
+                anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4 }
+                horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight
+                font.pixelSize: 10; font.bold: true; color: editor.dragVisual ? editor.dragVisual.fg : "#ffffff"
+                text: editor.dragVisual ? (editor.dragVisual.label || "") : ""; textFormat: Text.PlainText
+            }
+        }
+    }
+
+    // =========================================================================
+    // PANE 3 (RIGHT/LEFT) — Dockable Key Inspector with StudioFold (matches StudioWidgetProperties)
+    // =========================================================================
+    Studio.StudioSection {
+        id: inspectorPane
+        theme: editor.colors
+        visible: !editor.canvasMaximized
+        SplitView.preferredWidth: 332
+        SplitView.minimumWidth: 292
+        SplitView.maximumWidth: 462
+        transform: Translate { id: inspectorShift; x: 0 }
+
+        readonly property QtObject inspectorFoldController: QtObject {
+            id: foldController
+            readonly property bool autoCollapse: (editor.win && typeof editor.win.inspectorAutoCollapse === "boolean") ? editor.win.inspectorAutoCollapse : editor.localAutoCollapse
+            signal expandAllRequested()
+            signal collapseAllRequested()
+            signal sectionOpened(var source)
+            signal singleOpenEnforced(var token)
+            function setAutoCollapse(enabled) {
+                if (editor.win && typeof editor.win.inspectorAutoCollapse === "boolean") editor.win.inspectorAutoCollapse = enabled
+                else editor.localAutoCollapse = enabled
+            }
+            function notifyOpened(fold) { if (autoCollapse && fold) sectionOpened(fold) }
+            function expandAll() { if (autoCollapse) setAutoCollapse(false); expandAllRequested() }
+            function collapseAll() { collapseAllRequested() }
+            function toggleAutoCollapse() {
+                const next = !autoCollapse
+                setAutoCollapse(next)
+                if (next) singleOpenEnforced({ kept: false })
+            }
+        }
+
+        ColumnLayout {
+            anchors.fill: parent
+            anchors.margins: 10
+            spacing: 7
+
+            // Header: sliders.svg + StudioHeading + dock-left/dock-right button
+            RowLayout {
+                Layout.fillWidth: true; spacing: 8
+                Image {
+                    Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                    source: Qt.resolvedUrl("../../studio/icons/actions/sliders.svg")
+                    sourceSize: Qt.size(32, 32); fillMode: Image.PreserveAspectFit; smooth: true
+                    layer.enabled: inspectorPane.visible
+                    layer.effect: MultiEffect { colorization: 1; colorizationColor: editor.colors.accentText; autoPaddingEnabled: false }
+                }
+                Studio.StudioHeading {
+                    Layout.fillWidth: true; theme: editor.colors
+                    text: editor.multiSelected
+                        ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedCount }, editor.selectedCount + " touches sélectionnées")
+                        : (editor.hasSelection
+                            ? editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
+                            : editor.tr("streamdeck.inspector.heading", null, "Propriétés de la touche"))
+                }
+                Button {
+                    id: toggleSideBtn
+                    objectName: "sdToggleInspectorSideBtn"
+                    width: 26; height: 26; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    onClicked: editor.toggleInspectorSide()
+                    background: Rectangle { radius: 5; color: toggleSideBtn.down ? editor.colors.pressed : toggleSideBtn.hovered ? editor.colors.hover : "transparent" }
+                    contentItem: Item {
+                        Image {
+                            anchors.centerIn: parent; width: 15; height: 15
+                            source: Qt.resolvedUrl("../../studio/icons/actions/" + (editor.inspectorOnLeft ? "dock-right.svg" : "dock-left.svg"))
+                            sourceSize: Qt.size(30, 30); fillMode: Image.PreserveAspectFit; smooth: true
+                            layer.enabled: toggleSideBtn.visible
+                            layer.effect: MultiEffect { colorization: 1; colorizationColor: toggleSideBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                        }
+                    }
+                    ToolTip {
+                        id: toggleSideTip
+                        visible: toggleSideBtn.hovered; delay: 300
+                        text: editor.inspectorOnLeft
+                            ? editor.tr("studio.inspector.dockRight", null, "Déplacer l’inspecteur à droite")
+                            : editor.tr("studio.inspector.dockLeft", null, "Déplacer l’inspecteur à gauche")
+                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
+                        contentItem: Text { text: toggleSideTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                    }
+                }
+            }
+
+            // Inspector action bar (matches StudioWidgetProperties.inspectorActionBar)
+            RowLayout {
+                Layout.fillWidth: true; spacing: 4
+                ActionToolButton {
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "copy.svg"
+                    badgeText: editor.multiSelected ? String(editor.selectedCount) : ""
+                    enabled: editor.hasSelectedKeyContent
+                    tip: editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
+                    onClicked: editor.copySelectedKey()
+                }
+                ActionToolButton {
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "paste.svg"
+                    active: editor.clipboardKey !== null
+                    enabled: editor.clipboardKey !== null && editor.hasSelection
+                    tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
+                    onClicked: editor.pasteToSelectedKey()
+                }
+                ActionToolButton {
+                    objectName: "sdTestKeyBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "../pages/shortcuts.svg"
+                    enabled: editor.hasSelection && editor.activeKeyCfg.actionType !== "none"
+                    tip: editor.tr("streamdeck.inspector.test", null, "Tester l'appui")
+                    onClicked: {
+                        if (editor.serial && typeof editor.triggerKeyReal === "function")
+                            editor.triggerKeyReal(editor.serial, editor.selectedKeyIndex)
+                    }
+                }
+                Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 18; Layout.leftMargin: 2; Layout.rightMargin: 2; color: editor.colors.border }
+                ActionToolButton {
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "expand-all.svg"
+                    enabled: editor.hasSelection
+                    tip: editor.tr("studio.inspector.expandAll", null, "Tout déplier")
+                    onClicked: foldController.expandAll()
+                }
+                ActionToolButton {
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "collapse-all.svg"
+                    enabled: editor.hasSelection
+                    tip: editor.tr("studio.inspector.collapseAll", null, "Tout replier")
+                    onClicked: foldController.collapseAll()
+                }
+                ActionToolButton {
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "accordion.svg"
+                    active: foldController.autoCollapse
+                    enabled: editor.hasSelection
+                    tip: foldController.autoCollapse
+                        ? editor.tr("studio.inspector.autoCollapseOn", null, "Repli automatique activé (une section à la fois)")
+                        : editor.tr("studio.inspector.autoCollapseOff", null, "Repli automatique (une section à la fois)")
+                    onClicked: foldController.toggleAutoCollapse()
+                }
+                Rectangle { Layout.preferredWidth: 1; Layout.preferredHeight: 18; Layout.leftMargin: 2; Layout.rightMargin: 2; color: editor.colors.border }
+                ActionToolButton {
+                    objectName: "sdClearKeyBtn"
+                    Layout.fillWidth: true; implicitHeight: 30
+                    iconFile: "trash.svg"; destructive: true
+                    badgeText: editor.multiSelected ? String(editor.selectedCount) : ""
+                    enabled: editor.hasAnySelectedKeyContent
+                    tip: editor.tr("streamdeck.inspector.clear", null, "Vider la touche") + " (Suppr)"
+                    onClicked: editor.deleteSelectedKey()
+                }
+            }
+
+            Studio.StudioSmallText {
+                visible: editor.clipboardKey !== null
+                theme: editor.colors
+                text: editor.tr("streamdeck.inspector.clipboardNote", null, "Presse-papiers prêt · Ctrl+V pour coller")
+            }
+
+            // Empty selection state (matches StudioWidgetProperties emptySelection)
+            Studio.StudioSmallText {
+                visible: !editor.hasSelection
+                theme: editor.colors
+                text: editor.tr("streamdeck.inspector.emptySelection", null, "Sélectionne une touche (Ctrl+clic pour ajouter/retirer, Shift+clic pour une plage, ou glisse un rectangle).")
+            }
+            Item { Layout.fillHeight: true; visible: !editor.hasSelection }
+
+            // Inspector ScrollView with custom 5px fade vertical ScrollBar
+            ScrollView {
+                id: sdInspectorScroll
+                visible: editor.hasSelection
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                ScrollBar.vertical: ScrollBar {
+                    id: sdInspScrollBar
+                    readonly property bool canScroll: size > 0 && size < 0.999
+                    property bool scrollingRecent: false
+                    readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                    parent: sdInspectorScroll; x: sdInspectorScroll.width - width; y: sdInspectorScroll.topPadding; height: sdInspectorScroll.availableHeight
+                    z: 5; width: editor.scrollBarWidth; implicitWidth: editor.scrollBarWidth; padding: 0; topPadding: 2; bottomPadding: 2; policy: ScrollBar.AsNeeded; visible: canScroll; hoverEnabled: true; minimumSize: 0.14
+                    onPositionChanged: if (canScroll) { scrollingRecent = true; sdInspScrollTimer.restart() }
+                    Timer { id: sdInspScrollTimer; interval: 450; repeat: false; onTriggered: sdInspScrollBar.scrollingRecent = false }
+                    contentItem: Rectangle {
+                        implicitWidth: editor.scrollBarWidth; implicitHeight: 24; radius: 2.5
+                        color: sdInspScrollBar.pressed ? editor.colors.accent : editor.colors.muted
+                        opacity: !sdInspScrollBar.shown ? 0.0 : sdInspScrollBar.pressed ? 0.68 : sdInspScrollBar.hovered ? 0.50 : 0.30
+                        Behavior on opacity { NumberAnimation { duration: sdInspScrollBar.shown ? 110 : 240; easing.type: Easing.OutCubic } }
+                    }
+                    background: Item {}
+                }
+
+                ColumnLayout {
+                    width: Math.max(0, sdInspectorScroll.availableWidth - (sdInspScrollBar.canScroll ? editor.scrollGutter : 0))
+                    spacing: 8
+
+                    Studio.StudioSmallText {
+                        visible: editor.multiSelected
+                        theme: editor.colors
+                        text: editor.tr("streamdeck.inspector.multiHint", null, "Les modifications ci-dessous s'appliquent à toutes les touches sélectionnées.")
+                    }
+
+                    // Fold 1: Action & Parameters
+                    Studio.StudioFold {
+                        title: editor.tr("streamdeck.inspector.action", null, "Action")
+                        expanded: true
+
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 8
+
+                            Studio.StudioComboBox {
+                                objectName: "sdActionCombo"
+                                Layout.fillWidth: true; popupZoom: editor.zoom
+                                model: editor.unifiedActions.map(a => a.labelKey ? editor.tr(a.labelKey, null, a.fallback) : a.fallback)
+                                currentIndex: {
+                                    const idx = editor.unifiedActions.findIndex(a => a.id === editor.activeKeyCfg.actionType)
+                                    return idx >= 0 ? idx : 0
+                                }
+                                onActivated: idx => {
+                                    if (idx >= 0 && idx < editor.unifiedActions.length)
+                                        editor.updateSelectedKey({ actionType: editor.unifiedActions[idx].id })
+                                }
+                            }
+
+                            // OBS Scene
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "obs_scene" || editor.activeKeyCfg.actionType === "obs_source_toggle"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.obsScene", null, "Scène OBS"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: Array.isArray(editor.obsScenesList) && editor.obsScenesList.length > 0
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.obsScenesList
+                                    currentIndex: Math.max(0, editor.obsScenesList.indexOf(String(editor.activeKeyCfg.params.sceneName || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.obsScenesList.length) editor.updateSelectedKey({ params: { sceneName: editor.obsScenesList[idx] } }) }
+                                }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.param.scenePlaceholder", null, "Nom exact de la scène OBS…")
+                                    text: String(editor.activeKeyCfg.params.sceneName || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { sceneName: text.trim() } })
+                                }
+                            }
+
+                            // OBS Source
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "obs_source_toggle" || editor.activeKeyCfg.actionType === "obs_filter_toggle"
+                                Layout.fillWidth: true; spacing: 4
+                                readonly property var sourcesForScene: {
+                                    const s = String(editor.activeKeyCfg.params.sceneName || "")
+                                    return (typeof editor.obsSceneSourcesProvider === "function" && s) ? editor.obsSceneSourcesProvider(s) : []
+                                }
+                                Text { text: editor.tr("streamdeck.param.obsSource", null, "Source OBS"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: parent.sourcesForScene.length > 0; Layout.fillWidth: true; popupZoom: editor.zoom; model: parent.sourcesForScene
+                                    currentIndex: Math.max(0, parent.sourcesForScene.indexOf(String(editor.activeKeyCfg.params.sourceName || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < parent.sourcesForScene.length) editor.updateSelectedKey({ params: { sourceName: parent.sourcesForScene[idx] } }) }
+                                }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.param.sourcePlaceholder", null, "Nom de la source OBS…")
+                                    text: String(editor.activeKeyCfg.params.sourceName || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { sourceName: text.trim() } })
+                                }
+                            }
+
+                            // OBS Filter
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "obs_filter_toggle"
+                                Layout.fillWidth: true; spacing: 4
+                                readonly property var filtersForSource: {
+                                    const s = String(editor.activeKeyCfg.params.sourceName || "")
+                                    return (typeof editor.obsSourceFiltersProvider === "function" && s) ? editor.obsSourceFiltersProvider(s) : []
+                                }
+                                Text { text: editor.tr("streamdeck.param.obsFilter", null, "Filtre OBS"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: parent.filtersForSource.length > 0; Layout.fillWidth: true; popupZoom: editor.zoom; model: parent.filtersForSource
+                                    currentIndex: Math.max(0, parent.filtersForSource.indexOf(String(editor.activeKeyCfg.params.filterName || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < parent.filtersForSource.length) editor.updateSelectedKey({ params: { filterName: parent.filtersForSource[idx] } }) }
+                                }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.param.filterPlaceholder", null, "Nom du filtre OBS…")
+                                    text: String(editor.activeKeyCfg.params.filterName || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ params: { filterName: text.trim() } })
+                                }
+                            }
+
+                            // OBS Macro
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "obs_macro"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.obsMacro", null, "Macro OBS (widget existant)"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: Array.isArray(editor.obsMacrosList) && editor.obsMacrosList.length > 0
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.obsMacrosList.map(m => m.title)
+                                    currentIndex: Math.max(0, editor.obsMacrosList.findIndex(m => m.wid === String(editor.activeKeyCfg.params.macroWid || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.obsMacrosList.length) editor.updateSelectedKey({ params: { macroWid: editor.obsMacrosList[idx].wid, macroName: editor.obsMacrosList[idx].title } }) }
+                                }
+                                Text {
+                                    visible: !Array.isArray(editor.obsMacrosList) || editor.obsMacrosList.length === 0
+                                    Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12; color: editor.colors.muted
+                                    text: editor.tr("streamdeck.param.noMacros", null, "Crée un widget Macro OBS dans Pages et widgets pour le sélectionner ici.")
+                                }
+                            }
+
+                            // Audio Mute
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "audio_mute"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.audioNode", null, "Périphérique / source PipeWire"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: Array.isArray(editor.audioNodesList) && editor.audioNodesList.length > 0
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.audioNodesList.map(n => n.label)
+                                    currentIndex: Math.max(0, editor.audioNodesList.findIndex(n => n.key === String(editor.activeKeyCfg.params.nodeKey || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.audioNodesList.length) editor.updateSelectedKey({ params: { nodeKey: editor.audioNodesList[idx].key, nodeLabel: editor.audioNodesList[idx].label } }) }
+                                }
+                            }
+
+                            // Deck Page
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "deck_page"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.deckPage", null, "Page EdgeDeck cible"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: Array.isArray(editor.deckPagesList) && editor.deckPagesList.length > 0
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.deckPagesList.map(p => p.name)
+                                    currentIndex: Math.max(0, editor.deckPagesList.findIndex(p => p.pid === String(editor.activeKeyCfg.params.pageId || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.deckPagesList.length) editor.updateSelectedKey({ params: { pageId: editor.deckPagesList[idx].pid, pageName: editor.deckPagesList[idx].name } }) }
+                                }
+                            }
+
+                            // SD internal page
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_page"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.sdPage", null, "Page interne Stream Deck"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: editor.pagesList.length > 0; Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.pagesList.map(p => p.name)
+                                    currentIndex: Math.max(0, editor.pagesList.findIndex(p => p.id === String(editor.activeKeyCfg.params.targetPageId || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.pagesList.length) editor.updateSelectedKey({ params: { targetPageId: editor.pagesList[idx].id, targetPageName: editor.pagesList[idx].name } }) }
+                                }
+                            }
+
+                            // Declarative M07 plugin params
+                            Repeater {
+                                model: (editor.activeActionDef && editor.activeActionDef.isPlugin && Array.isArray(editor.activeActionDef.params))
+                                    ? editor.activeActionDef.params : []
+                                delegate: ColumnLayout {
+                                    id: dynParam
+                                    required property var modelData
+                                    Layout.fillWidth: true; spacing: 4
+                                    readonly property string pKey: String(modelData.key || "")
+                                    readonly property string pType: String(modelData.type || "string")
+                                    readonly property var sourceOpts: modelData.source ? editor.optionsForParamSource(modelData.source) : []
+                                    readonly property var curVal: editor.activeKeyCfg.params && editor.activeKeyCfg.params[pKey] !== undefined
+                                        ? editor.activeKeyCfg.params[pKey]
+                                        : (modelData.default !== undefined ? modelData.default : (pType === "bool" ? false : (pType === "int" ? 0 : "")))
+                                    function commitParam(val) { const patch = {}; patch[pKey] = val; editor.updateSelectedKey({ params: patch }) }
+                                    Text { text: String(dynParam.modelData.label || dynParam.pKey); font.pixelSize: 12; color: editor.colors.muted; textFormat: Text.PlainText }
+                                    Studio.StudioComboBox {
+                                        visible: dynParam.pType === "string" && dynParam.sourceOpts.length > 0
+                                        Layout.fillWidth: true; popupZoom: editor.zoom; model: dynParam.sourceOpts
+                                        currentIndex: Math.max(0, dynParam.sourceOpts.indexOf(String(dynParam.curVal || "")))
+                                        onActivated: idx => { if (idx >= 0 && idx < dynParam.sourceOpts.length) dynParam.commitParam(dynParam.sourceOpts[idx]) }
+                                    }
+                                    TextField {
+                                        visible: dynParam.pType === "string" || dynParam.pType === "color"
+                                        Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                        placeholderText: String(dynParam.modelData.placeholder || ""); text: String(dynParam.curVal || "")
+                                        background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                        onEditingFinished: dynParam.commitParam(text.trim())
+                                    }
+                                    Studio.StudioComboBox {
+                                        visible: dynParam.pType === "select" && Array.isArray(dynParam.modelData.options)
+                                        Layout.fillWidth: true; popupZoom: editor.zoom; model: Array.isArray(dynParam.modelData.options) ? dynParam.modelData.options : []
+                                        currentIndex: Math.max(0, model.indexOf(String(dynParam.curVal || "")))
+                                        onActivated: idx => { if (idx >= 0 && idx < model.length) dynParam.commitParam(model[idx]) }
+                                    }
+                                    Studio.StudioSwitch { visible: dynParam.pType === "bool"; checked: !!dynParam.curVal; onToggled: dynParam.commitParam(checked) }
+                                    Studio.StudioSlider {
+                                        visible: dynParam.pType === "int"; Layout.fillWidth: true
+                                        from: Number.isFinite(dynParam.modelData.min) ? dynParam.modelData.min : 0
+                                        to: Number.isFinite(dynParam.modelData.max) ? dynParam.modelData.max : 100
+                                        stepSize: 1; value: Number(dynParam.curVal) || 0
+                                        onMoved: dynParam.commitParam(Math.round(value))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Fold 2: Appearance (Label, Icon, Colors)
+                    Studio.StudioFold {
+                        title: editor.tr("streamdeck.inspector.appearance", null, "Apparence")
+                        expanded: true
+
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 8
+
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.label", null, "Libellé personnalisé"); font.pixelSize: 12; color: editor.colors.muted }
+                                TextField {
+                                    objectName: "sdKeyLabelInput"
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.inspector.labelPlaceholder", null, "Automatique si vide…")
+                                    text: editor.activeKeyCfg.label || ""
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedKey({ label: text.trim() })
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.icon", null, "Icône"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    Layout.fillWidth: true; popupZoom: editor.zoom
+                                    model: SD.ICON_PRESETS.map(p => p.label)
+                                    currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (editor.activeKeyCfg.iconPath || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) editor.updateSelectedKey({ iconPath: SD.ICON_PRESETS[idx].path }) }
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.bgColor", null, "Couleur de fond"); font.pixelSize: 12; color: editor.colors.muted }
+                                RowLayout {
+                                    spacing: 6
+                                    Repeater {
+                                        model: editor.colorSwatches
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            width: 24; height: 24; radius: 6
+                                            color: modelData || editor.colors.surface
+                                            border.width: (editor.activeKeyCfg.bgColor || "") === modelData ? 2 : 1
+                                            border.color: (editor.activeKeyCfg.bgColor || "") === modelData ? editor.colors.accent : editor.colors.border
+                                            Text { anchors.centerIn: parent; visible: modelData === ""; text: "A"; font.pixelSize: 10; color: editor.colors.muted }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: editor.updateSelectedKey({ bgColor: modelData }) }
+                                        }
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.accentColor", null, "Couleur d'accent / actif"); font.pixelSize: 12; color: editor.colors.muted }
+                                RowLayout {
+                                    spacing: 6
+                                    Repeater {
+                                        model: editor.accentSwatches
+                                        delegate: Rectangle {
+                                            required property string modelData
+                                            width: 24; height: 24; radius: 6
+                                            color: modelData || editor.colors.accent
+                                            border.width: (editor.activeKeyCfg.activeColor || "") === modelData ? 2 : 1
+                                            border.color: (editor.activeKeyCfg.activeColor || "") === modelData ? editor.colors.text : editor.colors.border
+                                            Text { anchors.centerIn: parent; visible: modelData === ""; text: "A"; font.pixelSize: 10; color: "#ffffff" }
+                                            MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: editor.updateSelectedKey({ activeColor: modelData }) }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

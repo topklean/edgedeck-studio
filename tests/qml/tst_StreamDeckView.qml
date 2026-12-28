@@ -1,0 +1,233 @@
+import QtQuick
+import QtTest
+import "../../modules/streamdeck"
+
+Item {
+    id: scene
+    width: 1200
+    height: 760
+
+    property var triggeredCalls: []
+    property var selectedDevices: []
+    property var addedVirtualModels: []
+    property var configureCalls: []
+    property var setKeyCalls: []
+    property var clearKeyCalls: []
+    property var clearBatchCalls: []
+    property var swapKeyCalls: []
+
+    // 1. Devices section + Hardware panel (as embedded in Périphériques)
+    StreamDeckDevicesSection {
+        id: devicesSec
+        x: 0; y: 0; width: 300; height: 340
+        selectedSerial: "virtual-1"
+        devices: [
+            {
+                serial: "virtual-1",
+                model: "mk2",
+                name: "Stream Deck MK.2 / Original",
+                label: "MK.2 Virtuel",
+                cols: 5, rows: 3, keys: 15, keySize: 72,
+                connected: false, supported: true, virtual: true, enabled: true, brightness: 80
+            }
+        ]
+        onDeviceSelected: serial => scene.selectedDevices.push(serial)
+        onAddVirtualRequested: modelId => scene.addedVirtualModels.push(modelId)
+    }
+
+    StreamDeckHardwarePanel {
+        id: hwPanel
+        x: 310; y: 0; width: 500; height: 340
+        device: devicesSec.devices[0]
+        workerStatus: ({ available: false, missing: ["python-elgato-streamdeck"], udevWarning: false, error: "" })
+        onConfigureKeysRequested: serial => scene.configureCalls.push(serial)
+    }
+
+    // 2. Pages & widgets 3-pane editor (as embedded in StudioPages)
+    StreamDeckPagesEditor {
+        id: pagesEditor
+        x: 0; y: 350; width: 1200; height: 410
+        serial: "virtual-1"
+        device: devicesSec.devices[0]
+        deviceCfg: ({
+            serial: "virtual-1",
+            model: "mk2",
+            label: "MK.2 Virtuel",
+            virtual: true,
+            enabled: true,
+            brightness: 80,
+            activePageId: "page-1",
+            pages: [
+                {
+                    id: "page-1",
+                    name: "Live",
+                    keys: {
+                        "0": { actionType: "obs_scene", label: "Main", iconPath: "", bgColor: "", activeColor: "", params: { sceneName: "Main" } },
+                        "1": { actionType: "audio_mute", label: "Mic", iconPath: "", bgColor: "", activeColor: "", params: { nodeKey: "in:mic-1", nodeLabel: "Mic" } }
+                    }
+                }
+            ]
+        })
+        deckDisplays: [
+            { name: "DP-3", label: "XENEON EDGE", canvasCols: 64, canvasRows: 18 },
+            { name: "sd:virtual-1", label: "MK.2 Virtuel", canvasCols: 5, canvasRows: 3 }
+        ]
+        editedDeckDisplay: "sd:virtual-1"
+        liveStateProvider: function(_serial) {
+            return {
+                obs: { obs_connected: true, current_scene: "Main" },
+                audioMutedByKey: { "in:mic-1": true },
+                musicPlaying: false,
+                deckCurrentPage: "page-1",
+                sdCurrentPageId: "page-1"
+            }
+        }
+        setKeyReal: function(serial, pageId, idx, patch) {
+            scene.setKeyCalls.push({ serial: serial, pageId: pageId, idx: idx, actionType: patch.actionType })
+        }
+        clearKeyReal: function(serial, pageId, idx) {
+            scene.clearKeyCalls.push({ serial: serial, pageId: pageId, idx: idx })
+        }
+        clearKeysBatchReal: function(serial, pageId, indices) {
+            scene.clearBatchCalls.push({ serial: serial, pageId: pageId, indices: indices })
+        }
+        swapKeysReal: function(serial, pageId, fromIdx, toIdx) {
+            scene.swapKeyCalls.push({ serial: serial, pageId: pageId, fromIdx: fromIdx, toIdx: toIdx })
+        }
+        triggerKeyReal: function(serial, idx) {
+            scene.triggeredCalls.push({ serial: serial, idx: idx })
+            return true
+        }
+    }
+
+    TestCase {
+        name: "StreamDeckUnifiedViews"
+        when: windowShown
+
+        function test_devices_section_selects_and_adds_virtual() {
+            scene.selectedDevices = []
+            scene.addedVirtualModels = []
+            const chooseBtn = findChild(devicesSec, "chooseSd_virtual-1")
+            verify(chooseBtn !== null)
+            mouseClick(chooseBtn)
+            compare(scene.selectedDevices.length, 1)
+            compare(scene.selectedDevices[0], "virtual-1")
+
+            const addBtn = findChild(devicesSec, "sdAddVirtualBtn")
+            verify(addBtn !== null)
+            mouseClick(addBtn)
+            compare(scene.addedVirtualModels.length, 1)
+            compare(scene.addedVirtualModels[0], "mk2")
+        }
+
+        function test_hardware_panel_opens_key_editor() {
+            scene.configureCalls = []
+            const cfgBtn = findChild(hwPanel, "sdConfigureKeysBtn")
+            verify(cfgBtn !== null)
+            mouseClick(cfgBtn)
+            compare(scene.configureCalls.length, 1)
+            compare(scene.configureCalls[0], "virtual-1")
+        }
+
+        function test_pages_editor_grid_selection_and_test_trigger() {
+            scene.triggeredCalls = []
+            const tile0 = findChild(pagesEditor, "sdKeyTile_0")
+            const tile1 = findChild(pagesEditor, "sdKeyTile_1")
+            verify(tile0 !== null)
+            verify(tile1 !== null)
+            compare(tile0.vis.badge, "PGM")
+            compare(tile1.vis.badge, "MUTE")
+
+            mouseClick(tile1)
+            compare(pagesEditor.selectedKeyIndex, 1)
+
+            pagesEditor.selectedKeyIndex = 0
+            const testBtn = findChild(pagesEditor, "sdTestKeyBtn")
+            verify(testBtn !== null)
+            mouseClick(testBtn)
+            compare(scene.triggeredCalls.length, 1)
+            compare(scene.triggeredCalls[0].serial, "virtual-1")
+            compare(scene.triggeredCalls[0].idx, 0)
+        }
+
+        function test_quick_toolbar_copy_paste_delete_and_catalog() {
+            scene.setKeyCalls = []
+            scene.clearKeyCalls = []
+            pagesEditor.selectedKeyIndex = 0
+            const copyBtn = findChild(pagesEditor, "sdCopyKeyBtn")
+            const pasteBtn = findChild(pagesEditor, "sdPasteKeyBtn")
+            const delBtn = findChild(pagesEditor, "sdDeleteKeyBtn")
+            verify(copyBtn !== null && pasteBtn !== null && delBtn !== null)
+            verify(copyBtn.enabled && !pasteBtn.enabled && delBtn.enabled)
+
+            mouseClick(copyBtn)
+            verify(pasteBtn.enabled)
+
+            pagesEditor.selectedKeyIndex = 3
+            mouseClick(pasteBtn)
+            compare(scene.setKeyCalls.length, 1)
+            compare(scene.setKeyCalls[0].idx, 3)
+            compare(scene.setKeyCalls[0].actionType, "obs_scene")
+
+            pagesEditor.selectedKeyIndex = 0
+            mouseClick(delBtn)
+            compare(scene.clearKeyCalls.length, 1)
+            compare(scene.clearKeyCalls[0].idx, 0)
+
+            // Category filter + catalog card assign
+            compare(pagesEditor.activeCategory, "all")
+            verify(pagesEditor.actionSections.length >= 4)
+            verify(findChild(pagesEditor, "sdCatalogSection_obs") !== null)
+
+            const musicPill = findChild(pagesEditor, "sdCatPill_music")
+            verify(musicPill !== null)
+            mouseClick(musicPill)
+            compare(pagesEditor.activeCategory, "music")
+            verify(pagesEditor.filteredCatalogActions.length === 3)
+
+            // Multi-selection + keyboard Delete shortcut triggers a single batch call (single undo entry)
+            scene.clearKeyCalls = []
+            scene.clearBatchCalls = []
+            pagesEditor.selectKey(0, 0)
+            pagesEditor.selectKey(1, Qt.ControlModifier)
+            compare(pagesEditor.selectedKeyIndices.length, 2)
+            pagesEditor.forceActiveFocus()
+            keyClick(Qt.Key_Delete)
+            compare(scene.clearKeyCalls.length, 0)
+            compare(scene.clearBatchCalls.length, 1)
+            compare(scene.clearBatchCalls[0].indices.length, 2)
+            compare(scene.clearBatchCalls[0].indices[0], 0)
+            compare(scene.clearBatchCalls[0].indices[1], 1)
+
+            // Hover/right-click overlay quick bar exists on page row
+            verify(findChild(pagesEditor, "sdPageHoverActions_page-1") !== null)
+
+            // Layout parity controls: Ctrl+A, Escape clearSelection, collapse catalog, compact mode, collapse pages, maximize
+            pagesEditor.selectAllKeys()
+            compare(pagesEditor.selectedKeyIndices.length, 15)
+            pagesEditor.clearSelection()
+            compare(pagesEditor.selectedCount, 0)
+            verify(!pagesEditor.hasSelection)
+
+            pagesEditor.moveSelectionByArrow(1, 0, false)
+            compare(pagesEditor.selectedKeyIndex, 0)
+            pagesEditor.moveSelectionByArrow(1, 0, false)
+            compare(pagesEditor.selectedKeyIndex, 1)
+
+            pagesEditor.setCatalogCompactMode(true)
+            verify(pagesEditor.catalogCompactMode)
+            pagesEditor.setCatalogCompactMode(false)
+            verify(!pagesEditor.catalogCompactMode)
+
+            pagesEditor.toggleCatalogCollapsed()
+            verify(pagesEditor.catalogCollapsed)
+            pagesEditor.toggleCatalogCollapsed()
+            verify(!pagesEditor.catalogCollapsed)
+
+            pagesEditor.setCanvasMaximized(true)
+            verify(pagesEditor.canvasMaximized)
+            pagesEditor.setCanvasMaximized(false)
+            verify(!pagesEditor.canvasMaximized)
+        }
+    }
+}

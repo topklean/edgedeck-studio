@@ -129,7 +129,8 @@ var catalog = [
  {kind:'date',name:'Date',group:'Utilitaires',w:18,h:5,mw:8,mh:3},
  {kind:'text',name:'Texte / note',group:'Utilitaires',w:16,h:6,mw:4,mh:3},
  {kind:'group_frame',name:'Cadre de regroupement',group:'Utilitaires',backdrop:true,w:24,h:12,mw:6,mh:4},
- {kind:'image',name:'Image locale',group:'Utilitaires',w:20,h:12,mw:4,mh:3}
+ {kind:'image',name:'Image locale',group:'Utilitaires',w:20,h:12,mw:4,mh:3},
+ {kind:'plugin_action',name:'Bouton action (Plugin)',group:'Utilitaires',w:10,h:6,mw:5,mh:4}
 ];
 var themes = [
  {name:'EdgeDeck Original',bg:'#090e18',panel:'#121c2c',surface:'#192437',border:'#40516a',text:'#e2edf9',muted:'#9baec8',accent:'#63e6e2',secondary:'#b7a0ff',black:'#070a10'},

@@ -1,0 +1,794 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../StreamDeck.js" as SD
+
+// Shell lifetime M05 service bridge + persistent M06 HID worker manager.
+// Never duplicates OBS, PipeWire, MusicService or DashboardStore instances.
+Singleton {
+    id: runtime
+    readonly property QtObject instance: runtime
+
+    property bool started: false
+    readonly property bool lab: !!Quickshell.env("EDGE_LAB")
+    readonly property bool available: started && !lab
+    property var host: null
+
+    property var config: SD.defaultConfig()
+    property int configRevision: 0
+    property bool configLoaded: false
+    property bool configDirty: false
+    property int liveRevision: 0
+
+    property var _undoStack: []
+    property var _redoStack: []
+    readonly property int maxUndoDepth: 10
+    readonly property int undoCount: _undoStack.length
+    readonly property int redoCount: _redoStack.length
+    readonly property bool canUndo: _undoStack.length > 0
+    readonly property bool canRedo: _redoStack.length > 0
+
+    property var physicalDevices: []
+    property var pluginActions: []
+    property var workerStatus: ({
+        available: false,
+        mock: false,
+        missing: [],
+        udevWarning: false,
+        error: "",
+        pythonExecutable: "",
+        venvPath: "",
+        rsvgAvailable: false
+    })
+
+    readonly property bool needsObs: {
+        void configRevision
+        return SD.configNeedsObs(config, pluginActions)
+    }
+    readonly property bool needsMusic: {
+        void configRevision
+        return SD.configNeedsMusic(config)
+    }
+
+    function startup(shellHost) {
+        host = shellHost || null
+        if (!lab) {
+            started = true
+            pluginDiscovery.running = true
+            reloadForProfile()
+            worker.running = true
+        }
+    }
+
+    function shutdown() {
+        flushConfig()
+        if (worker.running) {
+            try { worker.write(JSON.stringify({ type: "shutdown" }) + "\n") } catch (_) {}
+        }
+    }
+
+    function reloadForProfile() {
+        if (lab) return
+        saveTimer.stop()
+        configDirty = false
+        _undoStack = []
+        _redoStack = []
+        configLoader.running = false
+        configLoader.running = true
+    }
+
+    function flushConfig() {
+        if (!configDirty || lab) return
+        saveTimer.stop()
+        _runSave()
+    }
+
+    function rescan() {
+        if (!available) return false
+        if (!worker.running) {
+            worker.running = true
+            return true
+        }
+        try {
+            worker.write(JSON.stringify({ type: "rescan" }) + "\n")
+            return true
+        } catch (_) {
+            return false
+        }
+    }
+
+    function _commitConfig(nextCfg, recordUndo) {
+        const shouldRecord = recordUndo !== false
+        if (shouldRecord) {
+            const prevSnapshot = SD.cloneConfig(config)
+            const stack = _undoStack.slice()
+            stack.push(prevSnapshot)
+            if (stack.length > maxUndoDepth) stack.shift()
+            _undoStack = stack
+            if (_redoStack.length > 0) _redoStack = []
+        }
+        config = SD.normalizeConfig(nextCfg)
+        configRevision += 1
+        configDirty = true
+        saveTimer.restart()
+        scheduleSyncKeys()
+    }
+
+    function undo() {
+        if (_undoStack.length === 0) return false
+        const stack = _undoStack.slice()
+        const prev = stack.pop()
+        const redo = _redoStack.slice()
+        redo.push(SD.cloneConfig(config))
+        if (redo.length > maxUndoDepth) redo.shift()
+        _undoStack = stack
+        _redoStack = redo
+        _commitConfig(prev, false)
+        return true
+    }
+
+    function redo() {
+        if (_redoStack.length === 0) return false
+        const redo = _redoStack.slice()
+        const next = redo.pop()
+        const stack = _undoStack.slice()
+        stack.push(SD.cloneConfig(config))
+        if (stack.length > maxUndoDepth) stack.shift()
+        _undoStack = stack
+        _redoStack = redo
+        _commitConfig(next, false)
+        return true
+    }
+
+    function _runSave() {
+        if (!configDirty || lab) return
+        configDirty = false
+        configSaver.payload = JSON.stringify(config) + "\n"
+        configSaver.running = false
+        configSaver.running = true
+    }
+
+    function allDevices() {
+        void configRevision
+        const list = []
+        const seen = {}
+        const phys = Array.isArray(physicalDevices) ? physicalDevices : []
+        for (let i = 0; i < phys.length; ++i) {
+            const p = phys[i]
+            if (!p || !p.serial) continue
+            seen[p.serial] = true
+            const devCfg = config.devices && config.devices[p.serial] ? config.devices[p.serial] : null
+            const mInfo = SD.modelInfo(p.model)
+            list.push({
+                serial: p.serial,
+                model: p.model || mInfo.id,
+                name: p.name || mInfo.name,
+                label: devCfg && devCfg.label ? devCfg.label : (p.name || mInfo.name),
+                cols: p.cols || mInfo.cols,
+                rows: p.rows || mInfo.rows,
+                keys: p.keys || mInfo.keys,
+                keySize: p.keySize || mInfo.keySize,
+                connected: true,
+                supported: p.supported !== false,
+                virtual: false,
+                enabled: devCfg ? devCfg.enabled !== false : true,
+                mock: !!p.mock,
+                brightness: devCfg ? devCfg.brightness : 75
+            })
+        }
+        const cfgDevices = config && config.devices ? config.devices : {}
+        const serials = Object.keys(cfgDevices)
+        for (let j = 0; j < serials.length; ++j) {
+            const s = serials[j]
+            if (seen[s]) continue
+            const d = cfgDevices[s]
+            const mInfo = SD.modelInfo(d.model)
+            list.push({
+                serial: s,
+                model: mInfo.id,
+                name: mInfo.name,
+                label: d.label || mInfo.name,
+                cols: mInfo.cols,
+                rows: mInfo.rows,
+                keys: mInfo.keys,
+                keySize: mInfo.keySize,
+                connected: false,
+                supported: true,
+                virtual: !!d.virtual,
+                enabled: d.enabled !== false,
+                mock: false,
+                brightness: d.brightness
+            })
+        }
+        return list
+    }
+
+    function addVirtualDevice(modelId, label) {
+        const serial = SD.nextVirtualSerial(config)
+        const mInfo = SD.modelInfo(modelId)
+        const cleanLabel = (typeof label === "string" && label.trim()) ? label.trim() : (mInfo.name + " (Virtuel)")
+        _commitConfig(SD.ensureDeviceConfig(config, serial, mInfo.id, cleanLabel, true))
+        return serial
+    }
+
+    function removeVirtualDevice(serial) {
+        const next = SD.cloneConfig(config)
+        if (!next.devices[serial] || !next.devices[serial].virtual) return false
+        delete next.devices[serial]
+        _commitConfig(next)
+        return true
+    }
+
+    function activeDevices() {
+        return allDevices().filter(d => d && d.enabled !== false && d.supported !== false)
+    }
+
+    function setDeviceEnabled(serial, enabled) {
+        const next = SD.cloneConfig(config)
+        if (!next.devices[serial]) return false
+        next.devices[serial].enabled = !!enabled
+        _commitConfig(next)
+        return true
+    }
+
+    function setDeviceLabel(serial, label) {
+        const next = SD.cloneConfig(config)
+        if (!next.devices[serial]) return false
+        next.devices[serial].label = String(label || "").trim().slice(0, 48)
+        _commitConfig(next)
+        return true
+    }
+
+    function setDeviceBrightness(serial, brightness) {
+        const clamped = SD.clampBrightness(brightness)
+        const next = SD.cloneConfig(config)
+        if (next.devices[serial]) {
+            next.devices[serial].brightness = clamped
+            _commitConfig(next)
+        }
+        _sendWorker({ type: "set_brightness", serial: serial, brightness: clamped })
+        return true
+    }
+
+    function setDevicePage(serial, pageId) {
+        const next = SD.cloneConfig(config)
+        const dev = next.devices[serial]
+        if (!dev) return false
+        const found = dev.pages.find(p => p.id === pageId)
+        if (!found) return false
+        dev.activePageId = found.id
+        _commitConfig(next, false)
+        return true
+    }
+
+    function addPage(serial, name) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.addDevicePage(config, serial, name))
+        return true
+    }
+
+    function duplicatePage(serial, pageId) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.duplicateDevicePage(config, serial, pageId))
+        return true
+    }
+
+    function movePage(serial, pageId, delta) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.moveDevicePage(config, serial, pageId, delta))
+        return true
+    }
+
+    function movePageTo(serial, pageId, targetIndex) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.moveDevicePageTo(config, serial, pageId, targetIndex))
+        return true
+    }
+
+    function removePage(serial, pageId) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.removeDevicePage(config, serial, pageId))
+        return true
+    }
+
+    function renamePage(serial, pageId, name) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.renameDevicePage(config, serial, pageId, name))
+        return true
+    }
+
+    function setKey(serial, pageId, keyIndex, keyPatch) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.setKeyConfig(config, serial, pageId, keyIndex, keyPatch))
+        return true
+    }
+
+    function setKeysBatch(serial, pageId, updates) {
+        if (!config.devices || !config.devices[serial] || !Array.isArray(updates) || updates.length === 0) return false
+        _commitConfig(SD.setKeysBatch(config, serial, pageId, updates))
+        return true
+    }
+
+    function clearKey(serial, pageId, keyIndex) {
+        return setKey(serial, pageId, keyIndex, SD.defaultKey())
+    }
+
+    function clearKeysBatch(serial, pageId, indices) {
+        if (!config.devices || !config.devices[serial] || !Array.isArray(indices) || indices.length === 0) return false
+        _commitConfig(SD.clearKeysBatch(config, serial, pageId, indices))
+        return true
+    }
+
+    function swapKeys(serial, pageId, fromIndex, toIndex) {
+        if (!config.devices || !config.devices[serial]) return false
+        if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return false
+        _commitConfig(SD.swapOrMoveKeys(config, serial, pageId, fromIndex, toIndex))
+        return true
+    }
+
+    // --- Live M05 state snapshot (read-only observation of single Deck services) ---
+    function liveStateSnapshot(serial) {
+        void liveRevision
+        const h = host
+        const audioMutedByKey = {}
+        if (h && Array.isArray(h.audioNodes) && typeof h.audioKey === "function") {
+            for (let i = 0; i < h.audioNodes.length; ++i) {
+                const n = h.audioNodes[i]
+                if (!n || !n.audio) continue
+                audioMutedByKey[h.audioKey(n)] = !!n.audio.muted
+            }
+        }
+        const devCfg = serial && config.devices ? config.devices[serial] : null
+        const music = h && h.musicService ? h.musicService : null
+        const track = music && music.currentTrack ? music.currentTrack : null
+        const dash = h && typeof h.profileGlobalStore === "function" ? h.profileGlobalStore() : null
+        return {
+            obs: h && h.obs ? h.obs : ({}),
+            obsMacro: h && h.obsMacro ? h.obsMacro : ({}),
+            audioMutedByKey: audioMutedByKey,
+            musicPlaying: !!(music && music.isPlaying),
+            musicTrackTitle: track && track.title ? String(track.title) : "",
+            deckCurrentPage: dash ? String(dash.currentPage || "") : "",
+            overviewOpen: !!(h && h.overviewOpen),
+            studioOpen: !!(h && h.studioOpen),
+            sdCurrentPageId: devCfg ? String(devCfg.activePageId || "page-1") : "page-1"
+        }
+    }
+
+    // --- Context lists for Studio key inspector ---
+    function obsScenes() {
+        const o = host && host.obs ? host.obs : null
+        return o && Array.isArray(o.scenes) ? o.scenes : []
+    }
+
+    function obsSceneSources(sceneName) {
+        const o = host && host.obs ? host.obs : null
+        if (!o || !o.scene_items || !sceneName) return []
+        const arr = o.scene_items[sceneName]
+        return Array.isArray(arr) ? arr.map(it => it && it.name ? String(it.name) : "").filter(s => s.length > 0) : []
+    }
+
+    function obsSourceFilters(sourceName) {
+        const o = host && host.obs ? host.obs : null
+        if (!o || !o.source_filters || !sourceName) return []
+        const arr = o.source_filters[sourceName]
+        return Array.isArray(arr) ? arr.map(f => f && f.name ? String(f.name) : "").filter(s => s.length > 0) : []
+    }
+
+    function obsMacros() {
+        const dash = host && typeof host.profileGlobalStore === "function" ? host.profileGlobalStore() : null
+        if (!dash || !dash.widgets) return []
+        const out = []
+        for (let i = 0; i < dash.widgets.count; ++i) {
+            const w = dash.widgets.get(i)
+            if (!w || w.kind !== "obs_macro") continue
+            let steps = []
+            try {
+                const parsed = JSON.parse(w.macroStepsJson || "[]")
+                if (Array.isArray(parsed)) steps = parsed
+            } catch (_) {}
+            out.push({ wid: String(w.wid || ""), title: String(w.title || w.wid || "Macro"), steps: steps })
+        }
+        return out
+    }
+
+    function audioNodesList() {
+        const h = host
+        if (!h || !Array.isArray(h.audioNodes) || typeof h.audioKey !== "function") return []
+        const out = []
+        const seen = {}
+        for (let i = 0; i < h.audioNodes.length; ++i) {
+            const n = h.audioNodes[i]
+            if (!n || !n.audio) continue
+            const k = h.audioKey(n)
+            if (seen[k]) continue
+            seen[k] = true
+            const kindLabel = n.isStream ? (n.isSink ? "Capture" : "App") : (n.isSink ? "Sortie" : "Entrée")
+            out.push({ key: k, label: kindLabel + " · " + (n.description || n.nickname || n.name || k) })
+        }
+        return out
+    }
+
+    function deckPagesList() {
+        const dash = host && typeof host.profileGlobalStore === "function" ? host.profileGlobalStore() : null
+        if (!dash || !dash.pages) return []
+        const out = []
+        for (let i = 0; i < dash.pages.count; ++i) {
+            const p = dash.pages.get(i)
+            if (p) out.push({ pid: String(p.pid || ""), name: String(p.name || p.pid || "Page") })
+        }
+        return out
+    }
+
+    // --- M05/M06 Action dispatcher (shared by Stream Deck keys AND Deck plugin_action widgets) ---
+    function triggerAction(actionType, params, context) {
+        const t = typeof actionType === "string" ? actionType.trim() : ""
+        if (!t || t === "none") return false
+        const p = params && typeof params === "object" ? params : ({})
+        const ctx = context && typeof context === "object" ? context : ({})
+        const h = host
+        const dash = h && typeof h.profileGlobalStore === "function" ? h.profileGlobalStore() : null
+
+        if (t === "obs_scene") {
+            if (h && typeof h.switchObsScene === "function" && p.sceneName)
+                return !!h.switchObsScene(String(p.sceneName))
+            return false
+        }
+        if (t === "obs_source_toggle") {
+            if (!h || typeof h.setObsSceneItem !== "function" || !p.sceneName || !p.sourceName) return false
+            const items = h.obs && h.obs.scene_items && Array.isArray(h.obs.scene_items[p.sceneName])
+                ? h.obs.scene_items[p.sceneName] : []
+            const found = items.find(it => it && it.name === p.sourceName)
+            const nextEnabled = found ? !found.enabled : true
+            return !!h.setObsSceneItem(String(p.sceneName), String(p.sourceName), nextEnabled)
+        }
+        if (t === "obs_filter_toggle") {
+            if (h && typeof h.toggleObsSourceFilter === "function" && p.sourceName && p.filterName)
+                return !!h.toggleObsSourceFilter(String(p.sourceName), String(p.filterName))
+            return false
+        }
+        if (t === "obs_macro") {
+            if (!h || typeof h.runObsMacro !== "function" || !p.macroWid) return false
+            const macros = obsMacros()
+            const found = macros.find(m => m.wid === p.macroWid)
+            if (!found || !found.steps.length) return false
+            return !!h.runObsMacro("sd:" + found.wid, found.steps)
+        }
+        if (t === "audio_mute") {
+            if (!h || !Array.isArray(h.audioNodes) || typeof h.audioKey !== "function" || !p.nodeKey) return false
+            for (let i = 0; i < h.audioNodes.length; ++i) {
+                const n = h.audioNodes[i]
+                if (n && n.audio && h.audioKey(n) === p.nodeKey) {
+                    n.audio.muted = !n.audio.muted
+                    scheduleSyncKeys()
+                    return true
+                }
+            }
+            return false
+        }
+        if (t === "music_play_pause") {
+            if (h && h.musicService && typeof h.musicService.togglePlayPause === "function") {
+                h.musicService.togglePlayPause()
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "music_next") {
+            if (h && h.musicService && typeof h.musicService.playNext === "function") {
+                h.musicService.playNext(false)
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "music_prev") {
+            if (h && h.musicService && typeof h.musicService.playPrevious === "function") {
+                h.musicService.playPrevious()
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "deck_page") {
+            if (dash && p.pageId) {
+                dash.currentPage = String(p.pageId)
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "deck_prev_page") {
+            if (dash && typeof dash.nextPage === "function") {
+                dash.nextPage(-1)
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "deck_next_page") {
+            if (dash && typeof dash.nextPage === "function") {
+                dash.nextPage(1)
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "deck_overview") {
+            if (h) {
+                h.overviewOpen = !h.overviewOpen
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (t === "deck_studio") {
+            if (h) {
+                h.studioOpen = !h.studioOpen
+                scheduleSyncKeys()
+                return true
+            }
+            return false
+        }
+        if (ctx.serial && t === "sd_page") {
+            return p.targetPageId ? setDevicePage(ctx.serial, String(p.targetPageId)) : false
+        }
+        if (ctx.serial && t === "sd_prev_page") {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, -1)) : false
+        }
+        if (ctx.serial && t === "sd_next_page") {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, 1)) : false
+        }
+        // M07 plugin action dispatch (M05 bounded service commands or M06 Python handler)
+        const def = SD.findActionDef(t, pluginActions)
+        if (def && def.isPlugin) {
+            const cmd = def.serviceCommand || ""
+            if (cmd === "obs.switch_scene" && h && typeof h.switchObsScene === "function" && p.sceneName)
+                return !!h.switchObsScene(String(p.sceneName))
+            if (cmd === "obs.show_source" && h && typeof h.setObsSceneItem === "function" && p.sceneName && p.sourceName)
+                return !!h.setObsSceneItem(String(p.sceneName), String(p.sourceName), true)
+            if (cmd === "obs.hide_source" && h && typeof h.setObsSceneItem === "function" && p.sceneName && p.sourceName)
+                return !!h.setObsSceneItem(String(p.sceneName), String(p.sourceName), false)
+            if (cmd === "obs.enable_filter" && h && typeof h.setObsSourceFilter === "function" && p.sourceName && p.filterName)
+                return !!h.setObsSourceFilter(String(p.sourceName), String(p.filterName), true)
+            if (cmd === "obs.disable_filter" && h && typeof h.setObsSourceFilter === "function" && p.sourceName && p.filterName)
+                return !!h.setObsSourceFilter(String(p.sourceName), String(p.filterName), false)
+            if (cmd === "obs.reconnect" && h && typeof h.reconnectObs === "function")
+                return !!h.reconnectObs()
+            if (def.handler) {
+                pluginActionRunner.scriptPath = def.handler.indexOf("/") === 0 ? def.handler : (Quickshell.shellDir + "/" + def.handler)
+                pluginActionRunner.payload = JSON.stringify({
+                    type: "trigger",
+                    actionId: def.id,
+                    params: p,
+                    key: ctx.key !== undefined ? ctx.key : -1,
+                    serial: ctx.serial || ""
+                }) + "\n"
+                pluginActionRunner.running = false
+                pluginActionRunner.running = true
+                return true
+            }
+        }
+        return false
+    }
+
+    function triggerKey(serial, keyIndex) {
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg) return false
+        const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, keyIndex)
+        if (!keyCfg || keyCfg.actionType === "none") return false
+        return triggerAction(keyCfg.actionType, keyCfg.params, { serial: serial, key: keyIndex })
+    }
+
+    function _sendWorker(obj) {
+        if (!worker.running) return false
+        try {
+            worker.write(JSON.stringify(obj) + "\n")
+            return true
+        } catch (_) {
+            return false
+        }
+    }
+
+    function scheduleSyncKeys() {
+        liveRevision += 1
+        syncTimer.restart()
+    }
+
+    function syncPhysicalDevices() {
+        if (!worker.running || !Array.isArray(physicalDevices) || physicalDevices.length === 0) return
+        const i18n = host ? host.i18n : null
+        for (let i = 0; i < physicalDevices.length; ++i) {
+            const p = physicalDevices[i]
+            if (!p || !p.serial || p.supported === false) continue
+            const devCfg = config.devices && config.devices[p.serial] ? config.devices[p.serial] : null
+            if (!devCfg) continue
+            const live = liveStateSnapshot(p.serial)
+            const batch = []
+            const totalKeys = p.keys || SD.modelInfo(devCfg.model).keys
+            for (let k = 0; k < totalKeys; ++k) {
+                const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, k)
+                const vis = SD.resolveKeyVisual(keyCfg, live, null, i18n, pluginActions)
+                batch.push({ key: k, spec: vis })
+            }
+            _sendWorker({ type: "set_keys", serial: p.serial, keys: batch })
+        }
+    }
+
+    Timer {
+        id: saveTimer
+        interval: 250
+        repeat: false
+        onTriggered: runtime._runSave()
+    }
+
+    Timer {
+        id: syncTimer
+        interval: 80
+        repeat: false
+        onTriggered: runtime.syncPhysicalDevices()
+    }
+
+    // Reactive observers on single Deck services (M05)
+    Connections {
+        target: runtime.host
+        ignoreUnknownSignals: true
+        function onObsChanged() { runtime.scheduleSyncKeys() }
+        function onObsMacroChanged() { runtime.scheduleSyncKeys() }
+        function onAudioNodesChanged() { runtime.scheduleSyncKeys() }
+        function onOverviewOpenChanged() { runtime.scheduleSyncKeys() }
+        function onStudioOpenChanged() { runtime.scheduleSyncKeys() }
+    }
+    Connections {
+        target: runtime.host && runtime.host.musicService ? runtime.host.musicService : null
+        ignoreUnknownSignals: true
+        function onIsPlayingChanged() { runtime.scheduleSyncKeys() }
+        function onCurrentTrackChanged() { runtime.scheduleSyncKeys() }
+    }
+    Connections {
+        target: runtime.host && typeof runtime.host.profileGlobalStore === "function" ? runtime.host.profileGlobalStore() : null
+        ignoreUnknownSignals: true
+        function onCurrentPageChanged() { runtime.scheduleSyncKeys() }
+        function onRevisionChanged() { runtime.scheduleSyncKeys() }
+    }
+
+    // Periodic lightweight sync for PipeWire mute state (node.audio.muted changes without audioNodes array change)
+    Timer {
+        interval: 500
+        repeat: true
+        running: runtime.available && (runtime.physicalDevices.length > 0 || (runtime.host && runtime.host.studioOpen))
+        onTriggered: runtime.scheduleSyncKeys()
+    }
+
+    // One-shot profile config loader
+    Process {
+        id: configLoader
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "load"]
+        property string lastLine: ""
+        function _consume(line) {
+            if (!line || !line.trim()) return
+            try {
+                const msg = JSON.parse(line)
+                if (msg && msg.ok && msg.config) {
+                    runtime.config = SD.normalizeConfig(msg.config)
+                    runtime.configLoaded = true
+                    runtime.configRevision += 1
+                    runtime.scheduleSyncKeys()
+                }
+            } catch (_) {}
+        }
+        stdout: SplitParser {
+            onRead: line => { configLoader.lastLine = line; configLoader._consume(line) }
+        }
+        onExited: (code, status) => {
+            Qt.callLater(() => {
+                if (!runtime.configLoaded && configLoader.lastLine) configLoader._consume(configLoader.lastLine)
+                configLoader.lastLine = ""
+            })
+        }
+    }
+
+    // One-shot atomic config saver
+    Process {
+        id: configSaver
+        property string payload: ""
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "save", "--stdin"]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running && payload) {
+                write(payload)
+                payload = ""
+            }
+        }
+        stdout: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => {} }
+    }
+
+    // One-shot M01/M07 plugin action discovery (passive, includes opt-in user plugins)
+    Process {
+        id: pluginDiscovery
+        command: ["python3", "-B", Quickshell.shellDir + "/core/plugin_registry.py", "--include-user"]
+        property string buffer: ""
+        stdout: SplitParser {
+            splitMarker: ""
+            onRead: chunk => { pluginDiscovery.buffer += chunk }
+        }
+        onExited: (code, status) => {
+            Qt.callLater(() => {
+                try {
+                    const reg = JSON.parse(pluginDiscovery.buffer)
+                    runtime.pluginActions = SD.mergePluginActions(reg)
+                    runtime.scheduleSyncKeys()
+                } catch (_) {
+                    runtime.pluginActions = []
+                }
+                pluginDiscovery.buffer = ""
+            })
+        }
+    }
+
+    // Generic M06 isolated Python action runner for handler-based M07 plugins
+    Process {
+        id: pluginActionRunner
+        property string scriptPath: ""
+        property string payload: ""
+        command: scriptPath ? ["python3", "-B", scriptPath] : ["true"]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running && payload) {
+                write(payload)
+                payload = ""
+            }
+        }
+        stdout: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => {} }
+    }
+
+    // Persistent M06 HID worker
+    Process {
+        id: worker
+        command: ["python3", "-u", Quickshell.shellDir + "/modules/streamdeck/streamdeck_worker.py"]
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (!line || !line.trim()) return
+                try {
+                    const msg = JSON.parse(line)
+                    if (!msg || typeof msg !== "object") return
+                    if (msg.type === "status") {
+                        runtime.workerStatus = msg
+                    } else if (msg.type === "devices") {
+                        const devs = Array.isArray(msg.devices) ? msg.devices : []
+                        runtime.physicalDevices = devs
+                        let changed = false
+                        let nextCfg = runtime.config
+                        for (let i = 0; i < devs.length; ++i) {
+                            const d = devs[i]
+                            if (d && d.serial && d.supported !== false && (!nextCfg.devices || !nextCfg.devices[d.serial])) {
+                                nextCfg = SD.ensureDeviceConfig(nextCfg, d.serial, d.model, d.name, false)
+                                changed = true
+                            }
+                        }
+                        if (changed) runtime._commitConfig(nextCfg)
+                        for (let j = 0; j < devs.length; ++j) {
+                            const d = devs[j]
+                            if (d && d.serial && d.supported !== false) {
+                                const cfg = runtime.config.devices && runtime.config.devices[d.serial]
+                                if (cfg) runtime._sendWorker({ type: "set_brightness", serial: d.serial, brightness: cfg.brightness })
+                            }
+                        }
+                        runtime.scheduleSyncKeys()
+                    } else if (msg.type === "key_event") {
+                        if (msg.pressed === true && msg.serial) {
+                            runtime.triggerKey(String(msg.serial), Number(msg.key))
+                        }
+                    }
+                } catch (_) {}
+            }
+        }
+        stderr: SplitParser { onRead: line => {} }
+    }
+}

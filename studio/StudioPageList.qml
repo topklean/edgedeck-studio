@@ -83,6 +83,7 @@ StudioSection {
     readonly property var deckDisplays: {
         if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
         if (win.service.profiles) win.service.profiles.revision
+        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
         if (win.store) win.store.configPath
         const list = win.service.activeDeckDisplayList()
         return Array.isArray(list) ? list : []
@@ -90,6 +91,7 @@ StudioSection {
     readonly property string editedDeckDisplay: {
         if (!win || !win.service || typeof win.service.editingDisplay !== "function") return ""
         if (win.service.profiles) win.service.profiles.revision
+        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
         if (win.store) win.store.configPath
         return String(win.service.editingDisplay() || "")
     }
@@ -1010,12 +1012,7 @@ StudioSection {
             readonly property real targetSlotY: dragTargetVisualSlot >= 0 ? (dragTargetVisualSlot * listPanel.rowStride - pageList.contentY) : 0
 
             function clampGhostY(rawY) {
-                const count = win.store.pages.count
-                const extraSlot = pageListContainer.dragVisualActive ? 1 : 0
-                const stackMaxTop = Math.max(0, (count + extraSlot) * listPanel.rowStride - listPanel.rowSpacing - listPanel.rowHeight)
-                const viewportMaxTop = Math.max(0, pageListContainer.height - listPanel.rowHeight)
-                const maxY = Math.max(0, Math.min(viewportMaxTop, stackMaxTop - pageList.contentY))
-                return Math.max(0, Math.min(maxY, Math.round(rawY)))
+                return PageReorder.clampGhostY(rawY, win.store.pages.count, pageListContainer.dragVisualActive, listPanel.rowHeight, listPanel.rowSpacing, pageListContainer.height, pageList.contentY)
             }
 
             function updateDropTarget(pointerY) {
@@ -1143,13 +1140,8 @@ StudioSection {
                 repeat: true
                 running: pageListContainer.dragActive && pageListContainer.dragMoved && pageListContainer.listScrollable
                 onTriggered: {
-                    const edge = 26
                     const maxY = Math.max(0, pageList.contentHeight - pageList.height)
-                    let delta = 0
-                    if (pageListContainer.dragPointerY < edge)
-                        delta = -Math.ceil((edge - pageListContainer.dragPointerY) * 0.35)
-                    else if (pageListContainer.dragPointerY > pageList.height - edge)
-                        delta = Math.ceil((pageListContainer.dragPointerY - (pageList.height - edge)) * 0.35)
+                    const delta = PageReorder.autoScrollDelta(pageListContainer.dragPointerY, pageList.height, 26)
                     if (delta === 0) return
                     const nextY = Math.max(0, Math.min(maxY, pageList.contentY + delta))
                     if (nextY !== pageList.contentY) {
@@ -1468,32 +1460,14 @@ StudioSection {
                         }
 
                         // Subtle six-dot grip graphic positioned in front of the page name.
-                        Item {
+                        StudioDragGrip {
                             id: handleGraphic
                             anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
-                            width: 20
-                            opacity: !pageRow.canReorder ? 0.14
-                                : (dragHandle.containsMouse || pageRow.isDragged) ? 0.92
-                                : rowHover.hovered ? 0.48 : 0.22
-                            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-
-                            Grid {
-                                anchors.centerIn: parent
-                                columns: 2
-                                rowSpacing: 3
-                                columnSpacing: 3
-                                Repeater {
-                                    model: 6
-                                    Rectangle {
-                                        width: 2
-                                        height: 2
-                                        radius: 1
-                                        color: (dragHandle.containsMouse || pageRow.isDragged)
-                                            ? listPanel.editorColors.accent
-                                            : listPanel.editorColors.muted
-                                    }
-                                }
-                            }
+                            canReorder: pageRow.canReorder
+                            active: dragHandle.containsMouse || pageRow.isDragged
+                            rowHovered: rowHover.hovered
+                            activeColor: listPanel.editorColors.accent
+                            mutedColor: listPanel.editorColors.muted
                         }
 
                         // Optional page icon positioned to the right of the page title (fades out while hover actions appear).

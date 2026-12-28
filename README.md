@@ -64,7 +64,7 @@ Most detailed project documentation is currently in French.
 
 | Topic | Reference |
 |---|---|
-| Setup and troubleshooting | [Installation](docs/INSTALLATION.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) |
+| Setup and troubleshooting | [Installation](docs/INSTALLATION.md) · [Stream Deck (FR)](docs/STREAM_DECK.md) · [Troubleshooting](docs/TROUBLESHOOTING.md) |
 | Using the application | [User guide](docs/USER_GUIDE.md) · [Configuration](docs/CONFIGURATION.md) |
 | Features and widget catalog | [Functional specifications](docs/FUNCTIONALITIES.md) |
 | Technical design | [Architecture](docs/ARCHITECTURE.md) · [Audio routing](docs/AUDIO_ROUTING.md) · [Design system](docs/DESIGN_SYSTEM.md) |

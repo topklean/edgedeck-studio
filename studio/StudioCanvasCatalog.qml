@@ -1582,10 +1582,17 @@ ColumnLayout {
                             : ObsSource.isSourceKind(block.kind) ? obsSourcePreview
                             : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview
                             : block.kind === "obs_macro" ? obsMacroPreview
+                            : block.kind === "plugin_action" ? pluginActionPreview
                             : block.widgetSpec && block.widgetSpec.media ? mediaPreview
                             : block.widgetSpec && block.widgetSpec.summary ? summaryPreview
                             : block.widgetSpec && block.widgetSpec.monitor ? metricPreview
                             : basicMetricPreview
+                    }
+                    Component {
+                        id:pluginActionPreview
+                        PluginActionWidget {
+                            theme:win.store.theme; store:win.store; service:win.service; widgetId:block.wid; title:block.label; preview:true; i18n:canvasPanel.i18n
+                        }
                     }
                     Component {
                         id:groupFramePreview

@@ -37,3 +37,21 @@ function rowShiftY(index, fromIndex, targetIndex, stride) {
     if (index === fromIndex - 1) return 2 * stride
     return stride
 }
+
+// Clamps the floating ghost Y inside both the visible viewport and the scrollable stack.
+function clampGhostY(rawY, count, dragVisualActive, rowHeight, rowSpacing, viewportHeight, contentY) {
+    const stride = rowHeight + rowSpacing
+    const extraSlot = dragVisualActive ? 1 : 0
+    const stackMaxTop = Math.max(0, (count + extraSlot) * stride - rowSpacing - rowHeight)
+    const viewportMaxTop = Math.max(0, viewportHeight - rowHeight)
+    const maxY = Math.max(0, Math.min(viewportMaxTop, stackMaxTop - contentY))
+    return Math.max(0, Math.min(maxY, Math.round(rawY)))
+}
+
+// Computes smooth edge auto-scroll delta (px per tick) when dragging near top or bottom of a list.
+function autoScrollDelta(pointerY, viewportHeight, edgePx) {
+    const edge = Number.isFinite(edgePx) && edgePx > 0 ? edgePx : 26
+    if (pointerY < edge) return -Math.ceil((edge - pointerY) * 0.35)
+    if (pointerY > viewportHeight - edge) return Math.ceil((pointerY - (viewportHeight - edge)) * 0.35)
+    return 0
+}

@@ -9,6 +9,7 @@ import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
 import "studio"
 import qs.plugins.devices.runtime as DevicePlugin
+import qs.modules.streamdeck.runtime as StreamDeckPlugin
 
 ShellRoot {
     id: root
@@ -84,8 +85,10 @@ ShellRoot {
     QtObject {
         id: deckState
         property string editingDisplayOutput: ""
+        property string editingStreamDeckSerial: ""
         property var autoGridApplied: ({})
     }
+    readonly property var streamDeckRuntime: StreamDeckPlugin.StreamDeckRuntime.instance
     DeckSecondaryStore {
         id: secondaryStores
         globalSource: dashboard
@@ -199,7 +202,15 @@ ShellRoot {
         return profileManager.displayDashboardPath(name, isPrimaryDisplay(name))
     }
     function editingDisplay() {
-        return deckState.editingDisplayOutput || root.outputName
+        return deckState.editingStreamDeckSerial ? ("sd:" + deckState.editingStreamDeckSerial) : (deckState.editingDisplayOutput || root.outputName)
+    }
+    function editingStreamDeckSerial() {
+        const s = deckState.editingStreamDeckSerial
+        if (!s) return ""
+        const sd = StreamDeckPlugin.StreamDeckRuntime.instance
+        if (!sd || typeof sd.activeDevices !== "function") return ""
+        const active = sd.activeDevices()
+        return active.some(d => d && d.serial === s) ? s : ""
     }
     function displayLabel(name) {
         const clean = typeof name === "string" ? name.trim() : ""
@@ -213,6 +224,8 @@ ShellRoot {
     }
     function activeDeckDisplayList() {
         profileManager.revision
+        const sdRt = StreamDeckPlugin.StreamDeckRuntime.instance
+        if (sdRt) { sdRt.configRevision; sdRt.physicalDevices }
         const counts = {}
         for (let s of Quickshell.screens) {
             if (!s || !s.name) continue
@@ -242,10 +255,31 @@ ShellRoot {
             if (root.isDeckOutputEnabled(s.name)) addScreen(s.name, s)
         }
         const curEdit = editingDisplay()
-        if (curEdit && !seen[curEdit]) {
+        if (curEdit && !curEdit.startsWith("sd:") && !seen[curEdit]) {
             let match = null
             for (let s of Quickshell.screens) if (s && s.name === curEdit) { match = s; break }
             addScreen(curEdit, match)
+        }
+        if (sdRt && typeof sdRt.activeDevices === "function") {
+            const sds = sdRt.activeDevices()
+            for (let j = 0; j < sds.length; ++j) {
+                const sd = sds[j]
+                if (!sd || !sd.serial) continue
+                const key = "sd:" + sd.serial
+                if (seen[key]) continue
+                seen[key] = true
+                out.push({
+                    name: key,
+                    serial: sd.serial,
+                    deviceKind: "streamdeck",
+                    label: sd.label || sd.name,
+                    model: sd.name || "Stream Deck",
+                    primary: false,
+                    fullscreen: true,
+                    canvasCols: sd.cols,
+                    canvasRows: sd.rows
+                })
+            }
         }
         return out
     }
@@ -295,7 +329,15 @@ ShellRoot {
     }
     function editDisplayInStudio(name, cols, rows) {
         const clean = typeof name === "string" ? name.trim() : ""
-        if (!clean || !profileManager) return false
+        if (!clean) return false
+        if (clean.startsWith("sd:")) {
+            const serial = clean.slice(3)
+            if (!serial) return false
+            deckState.editingStreamDeckSerial = serial
+            return true
+        }
+        deckState.editingStreamDeckSerial = ""
+        if (!profileManager) return false
         const primary = isPrimaryDisplay(clean)
         if (primary) {
             deckState.editingDisplayOutput = ""
@@ -358,11 +400,12 @@ ShellRoot {
         id: profileManager
         i18n: i18nService
         rootDir: root.configDir
-        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
-        onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
+        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState(); StreamDeckPlugin.StreamDeckRuntime.instance.flushConfig() }
+        onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState(); StreamDeckPlugin.StreamDeckRuntime.instance.flushConfig() }
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => {
             deckState.editingDisplayOutput = ""
+            deckState.editingStreamDeckSerial = ""
             deckState.autoGridApplied = ({})
             secondaryStores.clearAll()
             root.applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad)
@@ -429,6 +472,7 @@ ShellRoot {
             }
             twitchFavoritesService.reloadAllForProfile()
             musicPlayerService.reloadForProfile()
+            StreamDeckPlugin.StreamDeckRuntime.instance.reloadForProfile()
             dashboard.notifyMusicLibraryChanged()
         }
         twitchAccountService.refresh()
@@ -489,7 +533,7 @@ ShellRoot {
             return wid ? JSON.parse(MusicPlayer.effective(owner, wid)) : JSON.parse(MusicPlayer.preferences("{}"))
         }
         audioRouting: audioRoutingService
-        enabled: root.needs(["music_player"])
+        enabled: root.needs(["music_player"]) || StreamDeckPlugin.StreamDeckRuntime.instance.needsMusic
         activeWidgetId: _activeMeta.wid
         fallbackFolderPath: _activeMeta.path
         resumeSession: _activePrefs.resumeSession
@@ -503,7 +547,7 @@ ShellRoot {
     }
     readonly property bool needsTwitch: requirements.needsTwitch
     readonly property bool needsObs: requirements.needsObs
-    readonly property bool obsActive: needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
+    readonly property bool obsActive: needsObs || StreamDeckPlugin.StreamDeckRuntime.instance.needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
     readonly property bool needsChat: requirements.needsChat
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
     DashboardCollectors {
@@ -562,7 +606,7 @@ ShellRoot {
             else if(line==="overview")root.overviewOpen=!root.overviewOpen
             else if(line==="prev")dashboard.nextPage(-1)
             else if(line==="next")dashboard.nextPage(1)
-            else if(line==="quit"){secondaryStores.flushAll();dashboard.save();Qt.quit()}
+            else if(line==="quit"){StreamDeckPlugin.StreamDeckRuntime.instance.shutdown();secondaryStores.flushAll();dashboard.save();Qt.quit()}
             else if(line==="notray"){console.warn("EdgeDeck: hôte tray indisponible");root.studioOpen=true}
         } }
         onExited:(code,status)=>{if(code!==0){console.warn("EdgeDeck: tray indisponible; configuration ouverte");root.studioOpen=true}}
@@ -574,13 +618,14 @@ ShellRoot {
         function hide():void { root.studioOpen=false }
         function next():void { dashboard.nextPage(1) }
         function previous():void { dashboard.nextPage(-1) }
-        function quit():void { musicPlayerService.flushSessionState();secondaryStores.flushAll();dashboard.save();Qt.quit() }
+        function quit():void { StreamDeckPlugin.StreamDeckRuntime.instance.shutdown();musicPlayerService.flushSessionState();secondaryStores.flushAll();dashboard.save();Qt.quit() }
         function audioOutputs():string { return audioRoutingService.snapshot() }
         function audioRoute(playerTarget:string, deviceId:string):string { return audioRoutingService.setRoute(playerTarget, deviceId) }
         function audioReset(playerTarget:string):string { return audioRoutingService.setRoute(playerTarget, "") }
     }
     Component.onCompleted:{
         DevicePlugin.DeviceRuntime.instance.startup()
+        StreamDeckPlugin.StreamDeckRuntime.instance.startup(root)
         for(let s of Quickshell.screens)console.log("EdgeDeck écran:",s.name,s.model,s.width,s.height)
         if(targets.length<1){console.warn("EdgeDeck: écran cible absent; vérifier EDGE_OUTPUT");studioOpen=true}
         collectors.checkCollectors()
