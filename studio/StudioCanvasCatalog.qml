@@ -2515,18 +2515,87 @@ ColumnLayout {
                     id: catalogPillsStrip
                     objectName: "catalogCategoryPills"
                     visible: !canvasPanel.catalogCollapsed && canvasPanel.useCategoryPills
+                    readonly property bool canScrollPills: pillsFlick.contentWidth > pillsFlick.width + 1
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 32
+                    Layout.preferredHeight: canScrollPills ? 38 : 32
                     clip: true
+
+                    HoverHandler {
+                        id: pillsStripHover
+                        onHoveredChanged: {
+                            if (hovered && catalogPillsStrip.canScrollPills)
+                                pillsScrollBar.reveal()
+                        }
+                    }
 
                     Flickable {
                         id: pillsFlick
-                        anchors.fill: parent
+                        anchors {
+                            left: parent.left
+                            right: parent.right
+                            top: parent.top
+                            bottom: parent.bottom
+                            bottomMargin: catalogPillsStrip.canScrollPills ? 6 : 0
+                        }
                         contentWidth: pillsRow.implicitWidth
                         contentHeight: height
                         flickableDirection: Flickable.HorizontalFlick
                         boundsBehavior: Flickable.StopAtBounds
                         clip: true
+
+                        ScrollBar.horizontal: ScrollBar {
+                            id: pillsScrollBar
+                            objectName: "catalogPillsScrollBar"
+                            parent: catalogPillsStrip
+                            x: 0
+                            y: catalogPillsStrip.height - height
+                            width: catalogPillsStrip.width
+                            height: 4
+                            implicitHeight: 4
+                            padding: 0
+                            leftPadding: 2
+                            rightPadding: 2
+                            minimumSize: 0.14
+                            z: 5
+                            hoverEnabled: true
+                            policy: ScrollBar.AsNeeded
+                            readonly property bool canScroll: catalogPillsStrip.canScrollPills && size > 0 && size < 0.999
+                            property bool scrollingRecent: false
+                            readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed || pillsStripHover.hovered)
+                            visible: canScroll
+                            function reveal() {
+                                if (!canScroll) return
+                                scrollingRecent = true
+                                pillsScrollHideTimer.restart()
+                            }
+                            onCanScrollChanged: if (!canScroll) { pillsScrollHideTimer.stop(); scrollingRecent = false }
+                            onPositionChanged: if (canScroll) reveal()
+                            onActiveChanged: if (active && canScroll) reveal()
+                            Timer {
+                                id: pillsScrollHideTimer
+                                interval: 1200
+                                repeat: false
+                                onTriggered: pillsScrollBar.scrollingRecent = false
+                            }
+                            contentItem: Rectangle {
+                                implicitHeight: 4
+                                implicitWidth: 28
+                                radius: 2
+                                color: pillsScrollBar.pressed ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                                opacity: !pillsScrollBar.shown ? 0.0 : pillsScrollBar.pressed ? 0.68 : pillsScrollBar.hovered ? 0.50 : 0.34
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: pillsScrollBar.shown ? 130 : 280
+                                        easing.type: pillsScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad
+                                    }
+                                }
+                            }
+                            background: Rectangle {
+                                implicitHeight: 4
+                                radius: 2
+                                color: "transparent"
+                            }
+                        }
 
                         WheelHandler {
                             acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
@@ -2534,6 +2603,7 @@ ColumnLayout {
                                 const delta = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y)
                                     ? event.angleDelta.x : event.angleDelta.y
                                 pillsFlick.contentX = Math.max(0, Math.min(Math.max(0, pillsFlick.contentWidth - pillsFlick.width), pillsFlick.contentX - delta * 0.5))
+                                pillsScrollBar.reveal()
                                 event.accepted = true
                             }
                         }
