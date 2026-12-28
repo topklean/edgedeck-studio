@@ -31,6 +31,7 @@ Singleton {
 
     property var _pageHistoryBySerial: ({})
     property var _sleepingBySerial: ({})
+    property bool _groupedWake: false
     property var _switchStateByKey: ({})
     property var _timersByKey: ({})
     property var _multiQueue: []
@@ -406,6 +407,7 @@ Singleton {
             sdCanBack: histStack.length > 0,
             sdBrightness: devCfg ? devCfg.brightness : 75,
             sdSleeping: !!(serial && _sleepingBySerial[serial]),
+            sdAllSleeping: _allDevicesSleeping(),
             activeProfileId: h && h.profiles ? String(h.profiles.activeId || "") : "",
             switchStates: _switchStateByKey,
             timers: _timersByKey,
@@ -679,10 +681,30 @@ Singleton {
             if (!devCfg) return false
             return setDeviceBrightness(ctx.serial, SD.nextBrightnessLevel(devCfg.brightness, p))
         }
-        if (ctx.serial && t === "sd_sleep") {
+        if (t === "sd_sleep") {
+            if (p.allDevices === true) {
+                if (_allDevicesSleeping()) {
+                    _wakeAllSleeping()
+                    return true
+                }
+                const serials = _allKnownSerials()
+                const sl = Object.assign({}, _sleepingBySerial)
+                for (let i = 0; i < serials.length; ++i) {
+                    const s = serials[i]
+                    sl[s] = true
+                    _sendWorker({ type: "set_brightness", serial: s, brightness: 0 })
+                    _sendWorker({ type: "clear", serial: s })
+                }
+                _sleepingBySerial = sl
+                _groupedWake = true
+                liveRevision += 1
+                return serials.length > 0
+            }
+            if (!ctx.serial) return false
             const sl = Object.assign({}, _sleepingBySerial)
             sl[ctx.serial] = true
             _sleepingBySerial = sl
+            _groupedWake = false
             _sendWorker({ type: "set_brightness", serial: ctx.serial, brightness: 0 })
             _sendWorker({ type: "clear", serial: ctx.serial })
             liveRevision += 1
@@ -854,21 +876,60 @@ Singleton {
     function triggerKey(serial, keyIndex) {
         const devCfg = config && config.devices ? config.devices[serial] : null
         if (!devCfg) return false
-        if (_sleepingBySerial[serial]) {
-            const sl = Object.assign({}, _sleepingBySerial)
-            delete sl[serial]
-            _sleepingBySerial = sl
-            _sendWorker({ type: "set_brightness", serial: serial, brightness: devCfg.brightness })
-            scheduleSyncKeys()
-            return true
-        }
+        if (_wakeIfSleeping(serial)) return true
         const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, keyIndex)
         if (!keyCfg || keyCfg.actionType === "none") return false
         return triggerAction(keyCfg.actionType, keyCfg.params, { serial: serial, pageId: devCfg.activePageId, key: keyIndex })
     }
 
+    function _allKnownSerials() {
+        const seen = {}
+        const out = []
+        const phys = Array.isArray(physicalDevices) ? physicalDevices : []
+        for (let i = 0; i < phys.length; ++i) {
+            if (phys[i] && phys[i].serial && phys[i].supported !== false && !seen[phys[i].serial]) {
+                seen[phys[i].serial] = true
+                out.push(phys[i].serial)
+            }
+        }
+        const cfgDevs = config && config.devices ? config.devices : {}
+        const keys = Object.keys(cfgDevs)
+        for (let j = 0; j < keys.length; ++j) {
+            if (keys[j] && !seen[keys[j]]) {
+                seen[keys[j]] = true
+                out.push(keys[j])
+            }
+        }
+        return out
+    }
+
+    function _allDevicesSleeping() {
+        const serials = _allKnownSerials()
+        if (serials.length === 0) return false
+        for (let i = 0; i < serials.length; ++i) {
+            if (!_sleepingBySerial[serials[i]]) return false
+        }
+        return true
+    }
+
+    function _wakeAllSleeping() {
+        const sleeping = Object.keys(_sleepingBySerial)
+        _sleepingBySerial = ({})
+        _groupedWake = false
+        for (let i = 0; i < sleeping.length; ++i) {
+            const s = sleeping[i]
+            const devCfg = config && config.devices ? config.devices[s] : null
+            if (devCfg) _sendWorker({ type: "set_brightness", serial: s, brightness: devCfg.brightness })
+        }
+        scheduleSyncKeys()
+    }
+
     function _wakeIfSleeping(serial) {
         if (!_sleepingBySerial[serial]) return false
+        if (_groupedWake) {
+            _wakeAllSleeping()
+            return true
+        }
         const devCfg = config && config.devices ? config.devices[serial] : null
         const sl = Object.assign({}, _sleepingBySerial)
         delete sl[serial]

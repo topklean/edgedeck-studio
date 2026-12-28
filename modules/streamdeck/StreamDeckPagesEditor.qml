@@ -3560,6 +3560,18 @@ SplitView {
                                 }
                             }
 
+                            // SD Sleep (single device or all Stream Decks with grouped wake)
+                            ColumnLayout {
+                                visible: editor.activeKeyCfg.actionType === "sd_sleep"
+                                Layout.fillWidth: true; spacing: 4
+                                Studio.StudioSwitch {
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.sleepAllDevices", null, "Éteindre tous les Stream Deck")
+                                    checked: !!editor.activeKeyCfg.params.allDevices
+                                    onToggled: editor.updateSelectedKey({ params: { allDevices: checked } })
+                                }
+                            }
+
                             // SD Timer
                             ColumnLayout {
                                 visible: editor.activeKeyCfg.actionType === "sd_timer"

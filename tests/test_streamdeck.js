@@ -239,6 +239,8 @@ const profVis = SD.resolveKeyVisual({ actionType: "sd_profile", params: { profil
 check(profVis.active === true && profVis.badge === "ACTIF", "sd_profile shows active badge");
 const sleepVis = SD.resolveKeyVisual({ actionType: "sd_sleep" }, { sdSleeping: true }, null, null);
 check(sleepVis.active === true && sleepVis.badge === "ZZZ", "sd_sleep shows ZZZ when sleeping");
+const sleepAllVis = SD.resolveKeyVisual({ actionType: "sd_sleep", params: { allDevices: true } }, { sdAllSleeping: true }, null, null);
+check(sleepAllVis.active === true && sleepAllVis.badge === "ZZZ" && sleepAllVis.label === "Veille tous", "sd_sleep allDevices shows ZZZ and label");
 const swVis = SD.resolveKeyVisual(
     { actionType: "sd_multi_switch", params: { labelA: "OFF", labelB: "ON" } },
     { switchStates: { "v1:p1:0": true } }, null, null, null, "v1:p1:0"

@@ -987,8 +987,11 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
             if (!k.params.presets && Math.round(st.sdBrightness) === lvl) { active = true; bg = "#251c45"; state = "active" }
         }
     } else if (k.actionType === "sd_sleep") {
-        if (!label) label = _tr(i18n, "streamdeck.tile.sdSleep", null, "Veille")
-        if (st.sdSleeping) { active = true; badge = "ZZZ"; bg = "#0b0d14"; state = "active" }
+        const isAll = k.params.allDevices === true
+        if (!label) label = isAll
+            ? _tr(i18n, "streamdeck.tile.sdSleepAll", null, "Veille tous")
+            : _tr(i18n, "streamdeck.tile.sdSleep", null, "Veille")
+        if (isAll ? st.sdAllSleeping : st.sdSleeping) { active = true; badge = "ZZZ"; bg = "#0b0d14"; state = "active" }
     } else if (k.actionType === "sd_multi_action") {
         const steps = parseMultiSteps(k.params.stepsJson)
         if (!label) label = _tr(i18n, "streamdeck.tile.multiAction", null, "Multi")
