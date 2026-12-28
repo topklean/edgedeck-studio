@@ -23,7 +23,16 @@ from backend.backend_protocol import emit  # noqa: E402
 from backend.profile_paths import studio_config_dir  # noqa: E402
 
 SCHEMA_VERSION = 1
-VALID_MODELS = frozenset({"mini", "mk2", "xl", "neo"})
+VALID_MODELS = frozenset({"mini", "mk2", "xl", "neo", "plus"})
+VALID_DIAL_ACTIONS = frozenset({
+    "none",
+    "audio_volume",
+    "obs_input_volume",
+    "sd_brightness",
+    "sd_page_step",
+    "deck_page_step",
+    "music_volume_track",
+})
 VALID_ACTIONS = frozenset({
     "none",
     "obs_scene",
@@ -100,9 +109,30 @@ def _normalize_key(raw: object) -> dict:
     }
 
 
+def _normalize_dial(raw: object) -> dict:
+    if not isinstance(raw, dict):
+        return {"actionType": "none", "label": "", "accentColor": "", "params": {}}
+    action = str(raw.get("actionType") or "none").strip()
+    if action not in VALID_DIAL_ACTIONS:
+        action = "none"
+    params = {}
+    raw_params = raw.get("params")
+    if isinstance(raw_params, dict):
+        for k, v in raw_params.items():
+            if isinstance(k, str) and len(k) <= 48 and isinstance(v, (str, int, float, bool)):
+                params[k] = v[:256] if isinstance(v, str) else v
+    ac = str(raw.get("accentColor") or "")
+    return {
+        "actionType": action,
+        "label": str(raw.get("label") or "")[:32],
+        "accentColor": ac if COLOR_RE.fullmatch(ac) else "",
+        "params": params,
+    }
+
+
 def _normalize_page(raw: object, idx: int) -> dict:
     if not isinstance(raw, dict):
-        return {"id": f"page-{idx + 1}", "name": f"Page {idx + 1}", "keys": {}}
+        return {"id": f"page-{idx + 1}", "name": f"Page {idx + 1}", "keys": {}, "dials": {}}
     pid = str(raw.get("id") or "").strip()
     if not PAGE_ID_RE.fullmatch(pid):
         pid = f"page-{idx + 1}"
@@ -117,7 +147,20 @@ def _normalize_page(raw: object, idx: int) -> dict:
             nk = _normalize_key(val)
             if nk["actionType"] != "none" or nk["label"] or nk["iconPath"] or nk["bgColor"] or nk["activeColor"]:
                 keys[s] = nk
-    return {"id": pid, "name": name, "keys": keys}
+    dials = {}
+    raw_dials = raw.get("dials")
+    if isinstance(raw_dials, dict):
+        for slot, val in raw_dials.items():
+            s = str(slot).strip()
+            if s not in ("0", "1", "2", "3"):
+                continue
+            nd = _normalize_dial(val)
+            if nd["actionType"] != "none" or nd["label"] or nd["accentColor"]:
+                dials[s] = nd
+    out = {"id": pid, "name": name, "keys": keys}
+    if dials:
+        out["dials"] = dials
+    return out
 
 
 def normalize_config(raw: object) -> dict:

@@ -228,6 +228,10 @@ ColumnLayout {
             clearKeysBatchReal: editorPage.sdRuntime ? ((s, pid, indices) => editorPage.sdRuntime.clearKeysBatch(s, pid, indices)) : null
             swapKeysReal: editorPage.sdRuntime ? ((s, pid, fromIdx, toIdx) => editorPage.sdRuntime.swapKeys(s, pid, fromIdx, toIdx)) : null
             triggerKeyReal: editorPage.sdRuntime ? ((s, idx) => editorPage.sdRuntime.triggerKey(s, idx)) : null
+            setDialReal: editorPage.sdRuntime ? ((s, pid, idx, p) => editorPage.sdRuntime.setDial(s, pid, idx, p)) : null
+            clearDialReal: editorPage.sdRuntime ? ((s, pid, idx) => editorPage.sdRuntime.clearDial(s, pid, idx)) : null
+            triggerDialTurnReal: editorPage.sdRuntime ? ((s, idx, d) => editorPage.sdRuntime.triggerDialTurn(s, idx, d)) : null
+            triggerDialPressReal: editorPage.sdRuntime ? ((s, idx) => editorPage.sdRuntime.triggerDialPress(s, idx)) : null
             undoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.undo()) : null
             redoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.redo()) : null
         }

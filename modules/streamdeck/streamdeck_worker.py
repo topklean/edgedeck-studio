@@ -89,7 +89,7 @@ def _map_model_id(deck_type: str, cols: int, rows: int) -> tuple[str, bool]:
     if "pedal" in low:
         return "pedal", False
     if "plus" in low or "+" in low:
-        return "plus", False
+        return "plus", True
     if "mini" in low or (cols == 3 and rows == 2):
         return "mini", True
     if "xl" in low or (cols == 8 and rows == 4):
@@ -106,21 +106,27 @@ class MockDeck:
 
     def __init__(self, serial: str = "MOCK-MK2-001", model: str = "mk2") -> None:
         layouts = {
-            "mini": (2, 3, (80, 80), "Stream Deck Mini"),
-            "mk2": (3, 5, (72, 72), "Stream Deck MK.2"),
-            "xl": (4, 8, (96, 96), "Stream Deck XL"),
-            "neo": (2, 4, (96, 96), "Stream Deck Neo"),
+            "mini": (2, 3, (80, 80), "Stream Deck Mini", 0, (0, 0)),
+            "mk2": (3, 5, (72, 72), "Stream Deck MK.2", 0, (0, 0)),
+            "xl": (4, 8, (96, 96), "Stream Deck XL", 0, (0, 0)),
+            "neo": (2, 4, (96, 96), "Stream Deck Neo", 0, (0, 0)),
+            "plus": (2, 4, (120, 120), "Stream Deck +", 4, (800, 100)),
         }
-        rows, cols, size, name = layouts.get(model, layouts["mk2"])
+        rows, cols, size, name, dials, touch_size = layouts.get(model, layouts["mk2"])
         self._serial = serial
         self._rows = rows
         self._cols = cols
         self._size = size
         self._name = name
+        self._dials = dials
+        self._touch_size = touch_size
         self._cb = None
+        self._dial_cb = None
+        self._touch_cb = None
         self.opened = False
         self.brightness = 75
         self.images: dict[int, bytes] = {}
+        self.touch_image: bytes | None = None
 
     def open(self) -> None:
         self.opened = True
@@ -158,9 +164,41 @@ class MockDeck:
     def set_key_callback(self, cb) -> None:
         self._cb = cb
 
+    def dial_count(self) -> int:
+        return self._dials
+
+    def is_touch(self) -> bool:
+        return self._touch_size[0] > 0 and self._touch_size[1] > 0
+
+    def touchscreen_image_format(self) -> dict:
+        return {"size": self._touch_size, "format": "JPEG", "flip": (False, False), "rotation": 0}
+
+    def set_dial_callback(self, cb) -> None:
+        self._dial_cb = cb
+
+    def set_touchscreen_callback(self, cb) -> None:
+        self._touch_cb = cb
+
+    def set_touchscreen_image(self, image_bytes: bytes, x: int = 0, y: int = 0, width: int = 800, height: int = 100) -> None:
+        self.touch_image = bytes(image_bytes)
+
     def trigger_key(self, key: int, state: bool) -> None:
         if self._cb:
             self._cb(self, int(key), bool(state))
+
+    def trigger_dial(self, dial: int, event_name: str, value) -> None:
+        if self._dial_cb:
+            class _Ev:
+                def __init__(self, n: str):
+                    self.name = n
+            self._dial_cb(self, int(dial), _Ev(event_name), value)
+
+    def trigger_touch(self, event_name: str, value: dict) -> None:
+        if self._touch_cb:
+            class _Ev:
+                def __init__(self, n: str):
+                    self.name = n
+            self._touch_cb(self, _Ev(event_name), value)
 
 
 class TileRenderer:
@@ -316,6 +354,68 @@ class TileRenderer:
         canvas.save(buf, format="JPEG", quality=90)
         return buf.getvalue()
 
+    def render_touchstrip(self, deck, slots: list[dict]) -> bytes:
+        fmt = deck.touchscreen_image_format() if hasattr(deck, "touchscreen_image_format") else {"size": (800, 100)}
+        w, h = fmt.get("size", (800, 100))
+        if w <= 0 or h <= 0:
+            w, h = 800, 100
+        if self.Image is None or self.ImageDraw is None:
+            return json.dumps(slots, sort_keys=True).encode("utf-8")
+
+        canvas = self.Image.new("RGB", (w, h), (15, 18, 29))
+        draw = self.ImageDraw.Draw(canvas)
+        count = 4
+        seg_w = w // count
+        title_font = self._load_font(16)
+        val_font = self._load_font(14)
+
+        for idx in range(count):
+            x0 = idx * seg_w
+            x1 = (idx + 1) * seg_w - 1 if idx < count - 1 else w - 1
+            spec = slots[idx] if idx < len(slots) and isinstance(slots[idx], dict) else {}
+            accent = _hex_to_rgb(spec.get("accent", ""), (133, 82, 245))
+            fg = _hex_to_rgb(spec.get("fg", ""), (243, 245, 255))
+            action_type = str(spec.get("actionType") or "none")
+            title = str(spec.get("title") or "").strip()[:16]
+            val_txt = str(spec.get("valueText") or "").strip()[:12]
+            badge = str(spec.get("badge") or "").strip()[:10]
+            frac = spec.get("fraction", -1)
+
+            if idx > 0:
+                draw.line([(x0, 8), (x0, h - 8)], fill=(37, 43, 61), width=1)
+            if action_type != "none":
+                draw.rectangle([x0 + 8, 4, x1 - 8, 7], fill=accent)
+
+            if title:
+                draw.text((x0 + 12, 18), title, fill=fg, font=title_font)
+
+            right_txt = badge or val_txt
+            if right_txt:
+                try:
+                    bb = draw.textbbox((0, 0), right_txt, font=val_font)
+                    rw = bb[2] - bb[0]
+                except Exception:
+                    rw = len(right_txt) * 8
+                rx = max(x0 + 12, x1 - 12 - rw)
+                if badge:
+                    draw.rounded_rectangle([rx - 5, 16, x1 - 8, 38], radius=4, fill=accent)
+                    draw.text((rx, 18), badge, fill=(255, 255, 255), font=val_font)
+                else:
+                    draw.text((rx, 18), right_txt, fill=(180, 190, 215), font=val_font)
+
+            if isinstance(frac, (int, float)) and frac >= 0:
+                clamped = max(0.0, min(1.0, float(frac)))
+                bx0, bx1 = x0 + 12, x1 - 12
+                by0, by1 = h - 24, h - 12
+                draw.rounded_rectangle([bx0, by0, bx1, by1], radius=5, fill=(32, 38, 56))
+                fill_w = int((bx1 - bx0) * clamped)
+                if fill_w > 2:
+                    draw.rounded_rectangle([bx0, by0, bx0 + fill_w, by1], radius=5, fill=accent)
+
+        buf = io.BytesIO()
+        canvas.save(buf, format="JPEG", quality=90)
+        return buf.getvalue()
+
 
 class StreamDeckWorker:
     def __init__(self, mock_mode: bool = False, mock_model: str = "mk2") -> None:
@@ -325,6 +425,7 @@ class StreamDeckWorker:
         self.decks: dict[str, object] = {}
         self.deck_meta: dict[str, dict] = {}
         self.key_hashes: dict[tuple[str, int], str] = {}
+        self.strip_hashes: dict[str, str] = {}
         self.missing_deps: list[str] = []
         self.udev_warning = False
         self.last_error = ""
@@ -385,6 +486,42 @@ class StreamDeckWorker:
             "pressed": bool(state),
         })
 
+    def _on_dial_change(self, deck, dial: int, event, value) -> None:
+        try:
+            serial = deck.get_serial_number()
+        except Exception:
+            return
+        ev_name = str(getattr(event, "name", event) or "").upper()
+        if ev_name == "TURN":
+            safe_emit({"type": "dial_event", "serial": serial, "dial": int(dial), "event": "turn", "delta": int(value)})
+        elif ev_name == "PUSH":
+            safe_emit({"type": "dial_event", "serial": serial, "dial": int(dial), "event": "push", "pressed": bool(value)})
+
+    def _on_touchscreen_change(self, deck, event, value) -> None:
+        try:
+            serial = deck.get_serial_number()
+        except Exception:
+            return
+        ev_name = str(getattr(event, "name", event) or "").upper()
+        val = value if isinstance(value, dict) else {}
+        x = int(val.get("x", 0))
+        y = int(val.get("y", 0))
+        if ev_name == "DRAG":
+            x_out = int(val.get("x_out", x))
+            dx = x_out - x
+            if abs(dx) >= 40:
+                safe_emit({"type": "touch_event", "serial": serial, "event": "swipe", "delta": -1 if dx > 0 else 1})
+        elif ev_name in ("SHORT", "LONG"):
+            slot = max(0, min(3, x // 200))
+            safe_emit({
+                "type": "touch_event",
+                "serial": serial,
+                "event": "long" if ev_name == "LONG" else "tap",
+                "x": x,
+                "y": y,
+                "slot": slot,
+            })
+
     def _close_all(self) -> None:
         for deck in list(self.decks.values()):
             try:
@@ -395,6 +532,7 @@ class StreamDeckWorker:
         self.decks.clear()
         self.deck_meta.clear()
         self.key_hashes.clear()
+        self.strip_hashes.clear()
 
     def scan(self) -> None:
         self.udev_warning = False
@@ -404,8 +542,13 @@ class StreamDeckWorker:
                 deck = MockDeck(model=self.mock_model)
                 deck.open()
                 deck.set_key_callback(self._on_key_change)
+                if deck.dial_count() > 0:
+                    deck.set_dial_callback(self._on_dial_change)
+                if deck.is_touch():
+                    deck.set_touchscreen_callback(self._on_touchscreen_change)
                 rows, cols = deck.key_layout()
                 w, _h = deck.key_image_format().get("size", (72, 72))
+                tw, th = deck.touchscreen_image_format().get("size", (0, 0)) if deck.is_touch() else (0, 0)
                 serial = deck.get_serial_number()
                 self.decks[serial] = deck
                 self.deck_meta[serial] = {
@@ -416,6 +559,9 @@ class StreamDeckWorker:
                     "rows": rows,
                     "keys": cols * rows,
                     "keySize": w,
+                    "dials": deck.dial_count(),
+                    "touchWidth": tw,
+                    "touchHeight": th,
                     "supported": True,
                     "connected": True,
                     "virtual": False,
@@ -462,9 +608,17 @@ class StreamDeckWorker:
                 visual = bool(deck.is_visual()) if hasattr(deck, "is_visual") else False
                 fmt = deck.key_image_format() if visual else {"size": (0, 0)}
                 key_size = int(fmt.get("size", (72, 72))[0]) if visual else 0
+                dials = int(deck.dial_count()) if hasattr(deck, "dial_count") else 0
+                is_touch = bool(deck.is_touch()) if hasattr(deck, "is_touch") else False
+                tfmt = deck.touchscreen_image_format() if (is_touch and hasattr(deck, "touchscreen_image_format")) else {"size": (0, 0)}
+                tw, th = tfmt.get("size", (0, 0)) if is_touch else (0, 0)
                 if supported and visual:
                     deck.reset()
                     deck.set_key_callback(self._on_key_change)
+                    if dials > 0 and hasattr(deck, "set_dial_callback"):
+                        deck.set_dial_callback(self._on_dial_change)
+                    if is_touch and hasattr(deck, "set_touchscreen_callback"):
+                        deck.set_touchscreen_callback(self._on_touchscreen_change)
                     self.decks[serial] = deck
                 else:
                     deck.close()
@@ -476,6 +630,9 @@ class StreamDeckWorker:
                     "rows": int(rows),
                     "keys": int(cols * rows),
                     "keySize": key_size,
+                    "dials": dials,
+                    "touchWidth": int(tw),
+                    "touchHeight": int(th),
                     "supported": bool(supported and visual),
                     "connected": True,
                     "virtual": False,
@@ -533,6 +690,23 @@ class StreamDeckWorker:
                 for item in items:
                     if isinstance(item, dict) and "key" in item:
                         self._apply_key(serial, int(item["key"]), item.get("spec") or item)
+        elif ctype == "set_touchstrip":
+            serial = str(cmd.get("serial") or "")
+            slots = cmd.get("slots")
+            deck = self.decks.get(serial)
+            if deck is not None and isinstance(slots, list) and hasattr(deck, "set_touchscreen_image"):
+                digest = hashlib.sha1(json.dumps(slots, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()
+                if self.strip_hashes.get(serial) != digest:
+                    try:
+                        img_bytes = self.renderer.render_touchstrip(deck, slots)
+                        meta = self.deck_meta.get(serial, {})
+                        tw = int(meta.get("touchWidth") or 800)
+                        th = int(meta.get("touchHeight") or 100)
+                        deck.set_touchscreen_image(img_bytes, 0, 0, tw, th)
+                        self.strip_hashes[serial] = digest
+                    except Exception as exc:
+                        self.last_error = str(exc)
+                        safe_emit({"type": "error", "serial": serial, "message": str(exc)})
         elif ctype == "clear":
             serial = str(cmd.get("serial") or "")
             deck = self.decks.get(serial)
@@ -542,6 +716,7 @@ class StreamDeckWorker:
                     for k in list(self.key_hashes.keys()):
                         if k[0] == serial:
                             self.key_hashes.pop(k, None)
+                    self.strip_hashes.pop(serial, None)
                 except Exception as exc:
                     safe_emit({"type": "error", "serial": serial, "message": str(exc)})
         elif ctype == "simulate_key" and self.mock_mode:
@@ -549,6 +724,19 @@ class StreamDeckWorker:
             deck = self.decks.get(serial)
             if isinstance(deck, MockDeck):
                 deck.trigger_key(int(cmd.get("key", 0)), bool(cmd.get("pressed", True)))
+        elif ctype == "simulate_dial" and self.mock_mode:
+            serial = str(cmd.get("serial") or "")
+            deck = self.decks.get(serial)
+            if isinstance(deck, MockDeck):
+                ev = str(cmd.get("event") or "turn").upper()
+                val = int(cmd.get("delta", 1)) if ev == "TURN" else bool(cmd.get("pressed", True))
+                deck.trigger_dial(int(cmd.get("dial", 0)), ev, val)
+        elif ctype == "simulate_touch" and self.mock_mode:
+            serial = str(cmd.get("serial") or "")
+            deck = self.decks.get(serial)
+            if isinstance(deck, MockDeck):
+                ev = str(cmd.get("event") or "short").upper()
+                deck.trigger_touch(ev, cmd.get("value") if isinstance(cmd.get("value"), dict) else {"x": int(cmd.get("x", 100)), "y": int(cmd.get("y", 50))})
         elif ctype == "shutdown":
             self.running = False
 
@@ -574,7 +762,7 @@ class StreamDeckWorker:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="EdgeDeck Stream Deck HID worker")
     parser.add_argument("--mock", action="store_true", help="Use deterministic in-memory MockStreamDeck")
-    parser.add_argument("--mock-model", default="mk2", choices=("mini", "mk2", "xl", "neo"))
+    parser.add_argument("--mock-model", default="mk2", choices=("mini", "mk2", "xl", "neo", "plus"))
     args = parser.parse_args(argv)
     mock_mode = args.mock or os.environ.get("EDGE_STREAMDECK_MOCK") == "1"
     worker = StreamDeckWorker(mock_mode=mock_mode, mock_model=args.mock_model)

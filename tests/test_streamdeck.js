@@ -20,11 +20,12 @@ function check(cond, msg) {
 }
 
 // 1. Model catalog
-check(SD.MODEL_ORDER.length === 4, "4 standard LCD models");
+check(SD.MODEL_ORDER.length === 5, "5 standard LCD models (Mini, MK.2, XL, Neo, Plus)");
 check(SD.modelInfo("mini").cols === 3 && SD.modelInfo("mini").rows === 2 && SD.modelInfo("mini").keys === 6, "mini 3x2");
 check(SD.modelInfo("mk2").cols === 5 && SD.modelInfo("mk2").rows === 3 && SD.modelInfo("mk2").keys === 15, "mk2 5x3");
 check(SD.modelInfo("xl").cols === 8 && SD.modelInfo("xl").rows === 4 && SD.modelInfo("xl").keys === 32, "xl 8x4");
 check(SD.modelInfo("neo").cols === 4 && SD.modelInfo("neo").rows === 2 && SD.modelInfo("neo").keys === 8, "neo 4x2");
+check(SD.modelInfo("plus").cols === 4 && SD.modelInfo("plus").rows === 2 && SD.modelInfo("plus").keys === 8 && SD.modelInfo("plus").dials === 4 && SD.modelInfo("plus").touchWidth === 800, "plus 4x2 + 4 dials + 800x100 touch");
 check(SD.modelInfo("unknown").id === "mk2", "unknown falls back to mk2");
 
 // 2. Config CRUD & virtual devices
@@ -238,6 +239,8 @@ const profVis = SD.resolveKeyVisual({ actionType: "sd_profile", params: { profil
 check(profVis.active === true && profVis.badge === "ACTIF", "sd_profile shows active badge");
 const sleepVis = SD.resolveKeyVisual({ actionType: "sd_sleep" }, { sdSleeping: true }, null, null);
 check(sleepVis.active === true && sleepVis.badge === "ZZZ", "sd_sleep shows ZZZ when sleeping");
+const sleepAllVis = SD.resolveKeyVisual({ actionType: "sd_sleep", params: { allDevices: true } }, { sdAllSleeping: true }, null, null);
+check(sleepAllVis.active === true && sleepAllVis.badge === "ZZZ" && sleepAllVis.label === "Veille tous", "sd_sleep allDevices shows ZZZ and label");
 const swVis = SD.resolveKeyVisual(
     { actionType: "sd_multi_switch", params: { labelA: "OFF", labelB: "ON" } },
     { switchStates: { "v1:p1:0": true } }, null, null, null, "v1:p1:0"
@@ -269,5 +272,21 @@ check(SD.getKeyConfig(batchCfg.devices["v-batch"], "page-1", 0).actionType === "
 check(SD.getKeyConfig(batchCfg.devices["v-batch"], "page-1", 2).actionType === "music_prev", "setKeysBatch writes key 2");
 batchCfg = SD.clearKeysBatch(batchCfg, "v-batch", "page-1", [0, 1, 2]);
 check(Object.keys(batchCfg.devices["v-batch"].pages[0].keys).length === 0, "clearKeysBatch clears all selected keys in one call");
+
+// 12. Stream Deck+ dials CRUD, visual resolution and needsObs/needsMusic
+let plusCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "v-plus", "plus", "Desk Plus", true);
+plusCfg = SD.setDialConfig(plusCfg, "v-plus", "page-1", 0, { actionType: "audio_volume", params: { nodeKey: "out:speakers", nodeLabel: "Sortie · HP", step: 5 } });
+plusCfg = SD.setDialConfig(plusCfg, "v-plus", "page-1", 1, { actionType: "obs_input_volume", params: { inputName: "Micro", step: 2 } });
+plusCfg = SD.setDialConfig(plusCfg, "v-plus", "page-1", 2, { actionType: "music_volume_track" });
+check(SD.getDialConfig(plusCfg.devices["v-plus"], "page-1", 0).actionType === "audio_volume", "dial 0 stored");
+check(SD.configNeedsObs(plusCfg) === true, "obs_input_volume dial sets configNeedsObs");
+check(SD.configNeedsMusic(plusCfg) === true, "music_volume_track dial sets configNeedsMusic");
+const dVisAudio = SD.resolveDialVisual(
+    SD.getDialConfig(plusCfg.devices["v-plus"], "page-1", 0),
+    { audioVolumeByKey: { "out:speakers": 0.65 }, audioMutedByKey: { "out:speakers": false } }, null, null
+);
+check(dVisAudio.title === "HP" && dVisAudio.valueText === "65%" && Math.abs(dVisAudio.fraction - 0.65) < 0.01, "audio_volume dial visual shows percentage and bar");
+const dVisBright = SD.resolveDialVisual({ actionType: "sd_brightness" }, { sdBrightness: 80 }, null, null);
+check(dVisBright.valueText === "80%" && Math.abs(dVisBright.fraction - 0.8) < 0.01, "sd_brightness dial visual shows brightness bar");
 
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);
