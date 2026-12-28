@@ -12,18 +12,21 @@ Switch {
     leftPadding:2; rightPadding:2; topPadding:5; bottomPadding:5
     spacing:12; hoverEnabled:true; font.pixelSize:14
     indicator:Rectangle {
-        implicitWidth:38; implicitHeight:22
+        implicitWidth:42; implicitHeight:24
         x:control.width-control.rightPadding-width
         y:control.topPadding+(control.availableHeight-height)/2
         radius:height/2
         color:control.checked ? control.editorColors.accent : StudioPalette.controlFill(control.editorColors, control.enabled, control.down, false, control.hovered, false)
         border.width:control.visualFocus ? 2 : 1
-        border.color:control.visualFocus ? (control.checked ? control.editorColors.onAccent : control.editorColors.focus) : control.editorColors.border
+        border.color:control.visualFocus ? (control.checked ? control.editorColors.onAccent : control.editorColors.focus) : (control.checked ? control.editorColors.accent : control.editorColors.border)
         opacity:control.enabled?1:.55
+        Behavior on color { ColorAnimation { duration: 130 } }
         Rectangle {
-            width:16; height:16; radius:8; anchors.verticalCenter:parent.verticalCenter
+            width:18; height:18; radius:9; anchors.verticalCenter:parent.verticalCenter
             x:control.checked?parent.width-width-3:3
-            color:control.checked?control.editorColors.onAccent:control.editorColors.muted
+            color:control.checked?control.editorColors.onAccent:control.editorColors.text
+            opacity:control.checked ? 1.0 : 0.78
+            Behavior on x { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
         }
     }
     contentItem:Text {

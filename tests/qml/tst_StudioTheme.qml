@@ -53,7 +53,7 @@ Item {
                     for (let s=0; s<9; ++s) {
                         studio.activated(s)
                         compare(studio.currentIndex,s)
-                        compare(sample.editorColors.bg,s===0 ? "#111318" : L.themes[s-1].bg)
+                        compare(sample.editorColors.bg,s===0 ? "#0e1018" : L.themes[s-1].bg)
                         compare(deck.currentIndex,d)
                         compare(dashboard.theme.bg,L.themes[d].bg)
                         verify(studio.enabled)
@@ -95,7 +95,7 @@ Item {
             controller.follow(false)
             compare(controller.colors.bg,"#e9eef5")
             prefs.themeId="unknown"
-            compare(controller.colors.bg,"#111318")
+            compare(controller.colors.bg,"#0e1018")
             controller.reset()
             compare(dashboard.themeIndex,4)
         }

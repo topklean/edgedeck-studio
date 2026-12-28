@@ -131,21 +131,22 @@ Item {
             compare(originShadow.visible, false)
             compare(targetShadow.visible, false)
 
+            const stride = panel.rowStride
             mousePress(handle, handle.width / 2, handle.height / 2, Qt.LeftButton)
             // Start dragging: origin slot becomes shaded immediately.
             mouseMove(handle, handle.width / 2, handle.height / 2 + 8)
             tryVerify(() => originShadow.visible && originShadow.opacity > 0.5)
-            // Move past p1 (ghostTop >= 69 -> visual slot 2): origin slot 0 stays empty (p1 stays at y=0),
-            // target slot 2 opens at y=92 and p2 shifts down by +46 to visual slot 3.
-            mouseMove(handle, handle.width / 2, handle.height / 2 + 76)
+            // Move past p1 (ghostTop >= 1.5 * stride -> visual slot 2): origin slot 0 stays empty (p1 stays at y=0),
+            // target slot 2 opens at y=2*stride and p2 shifts down by +stride to visual slot 3.
+            mouseMove(handle, handle.width / 2, handle.height / 2 + Math.round(stride * 1.65))
             tryVerify(() => targetShadow.visible && targetShadow.opacity > 0.5)
             tryCompare(originShadow, "y", 0)
-            tryCompare(targetShadow, "y", 92)
+            tryCompare(targetShadow, "y", 2 * stride)
             tryCompare(row1Visual, "y", 0)
-            tryCompare(row2Visual, "y", 46)
+            tryCompare(row2Visual, "y", stride)
             // Hover actions must remain hidden during drag.
             compare(hoverOverlay.enabled, false)
-            mouseRelease(handle, handle.width / 2, handle.height / 2 + 76, Qt.LeftButton)
+            mouseRelease(handle, handle.width / 2, handle.height / 2 + Math.round(stride * 1.65), Qt.LeftButton)
 
             // Wait for smooth settle-to-target animation to finish, commit reorder and clear shadows.
             tryVerify(() => host.store.pages.get(0).pid === p1 && host.store.pages.get(1).pid === p0)
@@ -153,20 +154,20 @@ Item {
             tryCompare(originShadow, "visible", false)
             tryCompare(targetShadow, "visible", false)
 
-            // Drag p2 (index 2) UP to slot 1: p0 (index 1) must jump over origin slot 2 (+92 to slot 3)
-            // so the origin shadow at y=92 is never filled by another button.
+            // Drag p2 (index 2) UP to slot 1: p0 (index 1) must jump over origin slot 2 (+2*stride to slot 3)
+            // so the origin shadow at y=2*stride is never filled by another button.
             const handle2 = findChild(panel, "pageDragHandle_" + p2)
             const row0VisualAfter = findChild(panel, "pageRowVisual_" + p0)
             verify(!!handle2)
             verify(!!row0VisualAfter)
             mousePress(handle2, handle2.width / 2, handle2.height / 2, Qt.LeftButton)
-            mouseMove(handle2, handle2.width / 2, handle2.height / 2 - 30)
+            mouseMove(handle2, handle2.width / 2, handle2.height / 2 - Math.round(stride * 0.65))
             tryVerify(() => originShadow.visible && originShadow.opacity > 0.5)
             tryVerify(() => targetShadow.visible && targetShadow.opacity > 0.5)
-            tryCompare(originShadow, "y", 92)
-            tryCompare(targetShadow, "y", 46)
-            tryCompare(row0VisualAfter, "y", 92)
-            mouseRelease(handle2, handle2.width / 2, handle2.height / 2 - 30, Qt.LeftButton)
+            tryCompare(originShadow, "y", 2 * stride)
+            tryCompare(targetShadow, "y", stride)
+            tryCompare(row0VisualAfter, "y", 2 * stride)
+            mouseRelease(handle2, handle2.width / 2, handle2.height / 2 - Math.round(stride * 0.65), Qt.LeftButton)
 
             tryVerify(() => host.store.pages.get(0).pid === p1 && host.store.pages.get(1).pid === p2 && host.store.pages.get(2).pid === p0)
             tryCompare(originShadow, "visible", false)

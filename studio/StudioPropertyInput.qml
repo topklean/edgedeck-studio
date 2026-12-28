@@ -28,13 +28,13 @@ TextField {
     placeholderTextColor: editor.editorColors.muted
     selectionColor: editor.editorColors.accent
     selectedTextColor: editor.editorColors.onAccent
-    font.pixelSize: 15
+    font.pixelSize: 13
     background: StudioControlBackground {
         owner: editor
         ink: editor.editorColors
         down: false
         focused: editor.activeFocus
-        radius: 4
+        radius: 8
     }
     function restore() {
         text = modelValue === undefined || modelValue === null ? "" : String(modelValue)

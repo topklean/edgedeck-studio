@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Effects
 import "StudioPalette.js" as StudioPalette
+import "StudioCatalog.js" as CatalogLogic
 import QtQuick.Controls
 import QtQuick.Layouts
 import "../design/Tokens.js" as Tokens
@@ -288,8 +289,22 @@ StudioSection {
         anchors.fill:parent; anchors.margins:10; spacing:7
         RowLayout {
             Layout.fillWidth: true
-            spacing: 6
-            StudioHeading { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.heading", null, "INSPECTEUR") }
+            spacing: 8
+            Image {
+                Layout.preferredWidth: 16
+                Layout.preferredHeight: 16
+                source: Qt.resolvedUrl("icons/actions/sliders.svg")
+                sourceSize: Qt.size(32, 32)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: true
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: propertiesPanel.editorColors.accentText
+                    autoPaddingEnabled: false
+                }
+            }
+            StudioHeading { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.heading", null, "Propriétés du widget") }
             Button {
                 id: toggleSideBtn
                 objectName: "toggleInspectorSideButton"
@@ -644,13 +659,98 @@ StudioSection {
                 background: Rectangle { implicitWidth: propertiesPanel.scrollBarWidth; radius: 2.5; color: "transparent" }
             }
             ColumnLayout {
-                width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:7
-                StudioHeading {
-                    theme: propertiesPanel.editorColors
-                    text: {
-                        if (!win.selected) return ""
-                        const s = win.store.spec(win.selected.kind)
-                        return s ? propertiesPanel.tr("catalog.widget." + s.kind, null, s.name) : ""
+                width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:8
+                // Selected widget identity card (matches ui.png: icon badge + name/category + live W×H pill).
+                Rectangle {
+                    id: selectedWidgetCard
+                    objectName: "inspectorWidgetSummaryCard"
+                    readonly property var selectedSpec: win.selected ? win.store.spec(win.selected.kind) : null
+                    readonly property var selectedMeta: CatalogLogic.describeWidget(selectedSpec, false, propertiesPanel.i18n)
+                    Layout.fillWidth: true
+                    implicitHeight: 54
+                    radius: 10
+                    color: propertiesPanel.editorColors.bg
+                    border.width: 1
+                    border.color: propertiesPanel.editorColors.border
+
+                    RowLayout {
+                        anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                        spacing: 10
+
+                        Rectangle {
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 8
+                            color: propertiesPanel.editorColors.surface
+                            border.width: 1
+                            border.color: propertiesPanel.editorColors.border
+
+                            Image {
+                                anchors.centerIn: parent
+                                width: 18
+                                height: 18
+                                source: selectedWidgetCard.selectedMeta.iconPath ? Qt.resolvedUrl(selectedWidgetCard.selectedMeta.iconPath) : ""
+                                sourceSize: Qt.size(36, 36)
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                layer.enabled: !selectedWidgetCard.selectedMeta.isBrand && visible
+                                layer.effect: MultiEffect {
+                                    colorization: 1
+                                    colorizationColor: propertiesPanel.editorColors.accentText
+                                    autoPaddingEnabled: false
+                                }
+                            }
+                        }
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 0
+                            spacing: 1
+                            Text {
+                                Layout.fillWidth: true
+                                text: {
+                                    const s = selectedWidgetCard.selectedSpec
+                                    return s ? propertiesPanel.tr("catalog.widget." + s.kind, null, s.name) : ""
+                                }
+                                font.pixelSize: 14
+                                font.bold: true
+                                color: propertiesPanel.editorColors.text
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: selectedWidgetCard.selectedSpec && selectedWidgetCard.selectedSpec.group
+                                    ? CatalogLogic.categoryLabel(selectedWidgetCard.selectedSpec.group, selectedWidgetCard.selectedSpec.group, propertiesPanel.i18n)
+                                    : ""
+                                font.pixelSize: 11
+                                color: propertiesPanel.editorColors.muted
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                        }
+
+                        Rectangle {
+                            implicitWidth: Math.max(42, selectedSizeLabel.implicitWidth + 14)
+                            implicitHeight: 24
+                            radius: 7
+                            color: propertiesPanel.editorColors.surface
+                            border.width: 1
+                            border.color: propertiesPanel.editorColors.border
+                            Text {
+                                id: selectedSizeLabel
+                                anchors.centerIn: parent
+                                text: {
+                                    win.store.revision
+                                    if (!win.selected) return ""
+                                    return Math.round(win.selected.gw) + " × " + Math.round(win.selected.gh)
+                                }
+                                font.pixelSize: 11
+                                font.bold: true
+                                color: propertiesPanel.editorColors.text
+                                textFormat: Text.PlainText
+                            }
+                        }
                     }
                 }
                 StudioFold {
@@ -707,10 +807,16 @@ StudioSection {
                 }
                 StudioFold {
                     title:propertiesPanel.tr("studio.inspector.geometryFold", null, "Position et dimensions"); expanded:true
-                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoX", null, "X (cellules)"); roleName:"gx"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64) - 1) }
-                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoY", null, "Y (cellules)"); roleName:"gy"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18) - 1) }
-                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoW", null, "Largeur"); roleName:"gw"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64 }
-                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoH", null, "Hauteur"); roleName:"gh"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18 }
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: 2
+                        columnSpacing: 8
+                        rowSpacing: 6
+                        StudioGeoField { win: propertiesPanel.win; compact: true; caption:propertiesPanel.tr("studio.inspector.geoXShort", null, "X"); roleName:"gx"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64) - 1) }
+                        StudioGeoField { win: propertiesPanel.win; compact: true; caption:propertiesPanel.tr("studio.inspector.geoYShort", null, "Y"); roleName:"gy"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18) - 1) }
+                        StudioGeoField { win: propertiesPanel.win; compact: true; caption:propertiesPanel.tr("studio.inspector.geoWShort", null, "L"); roleName:"gw"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64 }
+                        StudioGeoField { win: propertiesPanel.win; compact: true; caption:propertiesPanel.tr("studio.inspector.geoHShort", null, "H"); roleName:"gh"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18 }
+                    }
                     StudioSmallText { theme: propertiesPanel.editorColors; text:propertiesPanel.tr("studio.inspector.geoNote", null, "Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille.") }
                     StudioGeoField { win: propertiesPanel.win;
                         visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"].includes(win.selected.kind)

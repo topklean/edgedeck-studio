@@ -40,6 +40,7 @@ ColumnLayout {
     function brandIcon(kind) { return CatalogLogic.brandIcon(kind) }
     function categoryIconInfo(group) { return CatalogLogic.categoryIconInfo(group) }
     property string selectedCategoryId: ""
+    property bool useCategoryPills: true
     property bool catalogCollapsed: !!(win && win.catalogCollapsed)
     property bool catalogRailCollapsed: !!(win && win.catalogRailCollapsed)
     property bool catalogCompactMode: !!(win && win.catalogCompactMode)
@@ -436,84 +437,146 @@ ColumnLayout {
         objectName: "catalogCard_" + spec.kind
         Layout.fillWidth: true
         Layout.minimumWidth: 0
-        Layout.preferredHeight: compact ? 34 : 52
-        implicitHeight: compact ? 34 : 52
-        padding: compact ? 6 : 8
+        Layout.preferredHeight: compact ? 36 : 86
+        implicitHeight: compact ? 36 : 86
+        padding: compact ? 6 : 10
         hoverEnabled: true
         Accessible.name: canvasPanel.tr("studio.catalog.addWidgetAccessible", { name: catalogCard.meta.displayName || spec.name }, "Ajouter " + (catalogCard.meta.displayName || spec.name))
 
         background: Rectangle {
-            radius: catalogCard.compact ? 5 : 7
+            radius: catalogCard.compact ? 7 : 10
             color: catalogCard.down ? canvasPanel.editorColors.pressed
-                : catalogCard.hovered ? canvasPanel.editorColors.surface
-                : canvasPanel.editorColors.panel
+                : catalogCard.hovered ? canvasPanel.editorColors.hover
+                : canvasPanel.editorColors.surface
             border.width: (catalogCard.visualFocus || catalogCard.hovered) ? 1.5 : 1
             border.color: (catalogCard.visualFocus || catalogCard.hovered)
                 ? canvasPanel.editorColors.accent
                 : canvasPanel.editorColors.border
+            Behavior on color { ColorAnimation { duration: 110 } }
+            Behavior on border.color { ColorAnimation { duration: 110 } }
         }
 
-        contentItem: RowLayout {
-            spacing: catalogCard.compact ? 7 : 8
+        contentItem: Item {
+            // Card layout (matches ui.png: top icon + size badge, bottom title + description).
+            ColumnLayout {
+                visible: !catalogCard.compact
+                anchors.fill: parent
+                spacing: 6
 
-            Rectangle {
-                Layout.preferredWidth: catalogCard.compact ? 22 : 30
-                Layout.preferredHeight: catalogCard.compact ? 22 : 30
-                Layout.alignment: Qt.AlignVCenter
-                radius: catalogCard.compact ? 5 : 6
-                color: catalogCard.hovered ? canvasPanel.editorColors.selected : canvasPanel.editorColors.surface
-                border.width: catalogCard.hovered ? 1 : 0
-                border.color: canvasPanel.editorColors.accent
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
 
-                Image {
-                    anchors.centerIn: parent
-                    width: catalogCard.compact ? 14 : 18
-                    height: catalogCard.compact ? 14 : 18
-                    source: catalogCard.meta.iconPath ? Qt.resolvedUrl(catalogCard.meta.iconPath) : ""
-                    sourceSize: Qt.size(32, 32)
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    opacity: catalogCard.meta.isBrand ? 1.0 : 0.92
-                    layer.enabled: !catalogCard.meta.isBrand
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: catalogCard.hovered ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.text
-                        autoPaddingEnabled: false
+                    Rectangle {
+                        Layout.preferredWidth: 30
+                        Layout.preferredHeight: 30
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 8
+                        color: catalogCard.hovered ? canvasPanel.editorColors.selected : canvasPanel.editorColors.bg
+                        border.width: 1
+                        border.color: catalogCard.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
+
+                        Image {
+                            anchors.centerIn: parent
+                            width: 17
+                            height: 17
+                            source: catalogCard.meta.iconPath ? Qt.resolvedUrl(catalogCard.meta.iconPath) : ""
+                            sourceSize: Qt.size(34, 34)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            opacity: catalogCard.meta.isBrand ? 1.0 : 0.94
+                            layer.enabled: !catalogCard.meta.isBrand
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: catalogCard.hovered ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.text
+                                autoPaddingEnabled: false
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    Rectangle {
+                        Layout.alignment: Qt.AlignTop
+                        implicitWidth: Math.max(30, cardBadgeText.implicitWidth + 10)
+                        implicitHeight: 20
+                        radius: 6
+                        color: catalogCard.onPage ? canvasPanel.editorColors.accent : canvasPanel.editorColors.bg
+                        border.width: 1
+                        border.color: catalogCard.onPage ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
+
+                        Text {
+                            id: cardBadgeText
+                            anchors.centerIn: parent
+                            text: catalogCard.onPage
+                                ? (catalogCard.meta.isSingle ? canvasPanel.tr("catalog.tag.active", null, "Actif") : "×" + catalogCard.pageCount)
+                                : catalogCard.meta.tagText
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: catalogCard.onPage ? canvasPanel.editorColors.onAccent : canvasPanel.editorColors.muted
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    Layout.minimumWidth: 0
+                    spacing: 1
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: catalogCard.meta.displayName || catalogCard.spec.name
+                        font.pixelSize: 13
+                        font.bold: true
+                        color: canvasPanel.editorColors.text
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+
+                    Text {
+                        Layout.fillWidth: true
+                        text: catalogCard.meta.subtitle
+                        font.pixelSize: 11
+                        color: canvasPanel.editorColors.muted
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
                     }
                 }
             }
 
-            ColumnLayout {
-                visible: !catalogCard.compact
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                spacing: 2
-
-                Text {
-                    Layout.fillWidth: true
-                    text: catalogCard.meta.displayName || catalogCard.spec.name
-                    font.pixelSize: 13
-                    font.bold: true
-                    color: canvasPanel.editorColors.text
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: catalogCard.meta.subtitle
-                    font.pixelSize: 11
-                    color: canvasPanel.editorColors.muted
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
-            }
-
+            // Compact dense list row.
             RowLayout {
                 visible: catalogCard.compact
-                Layout.fillWidth: true
-                Layout.minimumWidth: 0
-                spacing: 6
+                anchors.fill: parent
+                spacing: 7
+
+                Rectangle {
+                    Layout.preferredWidth: 22
+                    Layout.preferredHeight: 22
+                    Layout.alignment: Qt.AlignVCenter
+                    radius: 5
+                    color: catalogCard.hovered ? canvasPanel.editorColors.selected : canvasPanel.editorColors.bg
+                    border.width: catalogCard.hovered ? 1 : 0
+                    border.color: canvasPanel.editorColors.accent
+
+                    Image {
+                        anchors.centerIn: parent
+                        width: 14
+                        height: 14
+                        source: catalogCard.meta.iconPath ? Qt.resolvedUrl(catalogCard.meta.iconPath) : ""
+                        sourceSize: Qt.size(28, 28)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        opacity: catalogCard.meta.isBrand ? 1.0 : 0.92
+                        layer.enabled: !catalogCard.meta.isBrand
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: catalogCard.hovered ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.text
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
 
                 Text {
                     Layout.fillWidth: true
@@ -534,59 +597,14 @@ ColumnLayout {
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                 }
-            }
-
-            ColumnLayout {
-                visible: !catalogCard.compact
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 2
-
-                Rectangle {
-                    Layout.alignment: Qt.AlignRight
-                    implicitWidth: Math.max(26, cardBadgeText.implicitWidth + 8)
-                    implicitHeight: 16
-                    radius: 4
-                    color: catalogCard.onPage ? canvasPanel.editorColors.selected : canvasPanel.editorColors.surface
-                    border.width: catalogCard.onPage ? 1 : 0
-                    border.color: canvasPanel.editorColors.accent
-
-                    Text {
-                        id: cardBadgeText
-                        anchors.centerIn: parent
-                        text: catalogCard.onPage
-                            ? (catalogCard.meta.isSingle ? canvasPanel.tr("catalog.tag.active", null, "Actif") : "×" + catalogCard.pageCount)
-                            : catalogCard.meta.tagText
-                        font.pixelSize: 10
-                        font.bold: catalogCard.onPage || catalogCard.meta.isBackdrop || catalogCard.meta.isFullPage
-                        color: catalogCard.onPage ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                Text {
-                    Layout.alignment: Qt.AlignRight
-                    text: "+"
-                    font.pixelSize: 13
-                    font.bold: true
-                    color: canvasPanel.editorColors.accent
-                    opacity: catalogCard.hovered ? 1.0 : 0.0
-                    Behavior on opacity { NumberAnimation { duration: 110 } }
-                    textFormat: Text.PlainText
-                }
-            }
-
-            RowLayout {
-                visible: catalogCard.compact
-                Layout.alignment: Qt.AlignVCenter
-                spacing: 5
 
                 Rectangle {
                     implicitWidth: Math.max(26, compactBadgeText.implicitWidth + 8)
-                    implicitHeight: 16
-                    radius: 4
-                    color: catalogCard.onPage ? canvasPanel.editorColors.selected : canvasPanel.editorColors.surface
-                    border.width: catalogCard.onPage ? 1 : 0
-                    border.color: canvasPanel.editorColors.accent
+                    implicitHeight: 18
+                    radius: 5
+                    color: catalogCard.onPage ? canvasPanel.editorColors.accent : canvasPanel.editorColors.bg
+                    border.width: 1
+                    border.color: catalogCard.onPage ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
 
                     Text {
                         id: compactBadgeText
@@ -596,7 +614,7 @@ ColumnLayout {
                             : catalogCard.meta.tagText
                         font.pixelSize: 10
                         font.bold: catalogCard.onPage
-                        color: catalogCard.onPage ? canvasPanel.editorColors.accentText : canvasPanel.editorColors.muted
+                        color: catalogCard.onPage ? canvasPanel.editorColors.onAccent : canvasPanel.editorColors.muted
                         textFormat: Text.PlainText
                     }
                 }
@@ -606,7 +624,7 @@ ColumnLayout {
                     font.pixelSize: 13
                     font.bold: true
                     color: canvasPanel.editorColors.accent
-                    opacity: catalogCard.hovered ? 1.0 : 0.3
+                    opacity: catalogCard.hovered ? 1.0 : 0.35
                     Behavior on opacity { NumberAnimation { duration: 110 } }
                     textFormat: Text.PlainText
                 }
@@ -622,7 +640,7 @@ ColumnLayout {
                 color: canvasPanel.editorColors.panel
                 border.width: 1
                 border.color: canvasPanel.editorColors.border
-                radius: 5
+                radius: 6
             }
             contentItem: Text {
                 text: cardTip.text
@@ -633,261 +651,425 @@ ColumnLayout {
         }
     }
 
-    Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
-    RowLayout {
-        id: canvasTitleRow
-        Layout.fillWidth:true
-        spacing: 4
-        StudioHeading {
-            objectName: "canvasPageTitle"
-            visible: !canvasPanel.editingPageTitle
-            Layout.fillWidth: false
-            Layout.maximumWidth: Math.max(80, canvasTitleRow.width - 190)
-            theme: canvasPanel.editorColors
-            text: win.pageName()
+    component CategoryPillButton: Button {
+        id: pillBtn
+        required property var entry
+        property bool selected: false
+        property bool searchActive: false
+        readonly property int displayCount: searchActive ? entry.matchCount : entry.count
+        readonly property bool dimmed: searchActive && displayCount === 0 && !selected
+        objectName: "catalogPill_" + (entry.id || "all")
+        implicitHeight: 30
+        leftPadding: 11
+        rightPadding: 11
+        topPadding: 0
+        bottomPadding: 0
+        hoverEnabled: true
+        focusPolicy: Qt.NoFocus
+        opacity: dimmed ? 0.42 : 1.0
+        Accessible.name: entry.label + " (" + displayCount + ")"
+        onClicked: canvasPanel.selectCatalogCategory(entry.id)
+
+        background: Rectangle {
+            radius: 9
+            color: pillBtn.selected ? canvasPanel.editorColors.accent
+                : pillBtn.down ? canvasPanel.editorColors.pressed
+                : pillBtn.hovered ? canvasPanel.editorColors.hover
+                : canvasPanel.editorColors.surface
+            border.width: 1
+            border.color: pillBtn.selected ? canvasPanel.editorColors.accent
+                : pillBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
+            Behavior on color { ColorAnimation { duration: 110 } }
         }
-        Button {
-            id: canvasRenameBtn
-            objectName: "canvasPageRenameButton"
-            visible: !canvasPanel.editingPageTitle
-            enabled: win.store.ready
-            width: 24
-            height: 24
-            implicitWidth: 24
-            implicitHeight: 24
-            padding: 0
-            hoverEnabled: true
-            focusPolicy: Qt.NoFocus
-            Accessible.name: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
-            opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
-            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-            onClicked: canvasPanel.startPageTitleEdit()
-            background: Rectangle {
-                radius: 4
-                color: canvasRenameBtn.down ? canvasPanel.editorColors.pressed
-                    : canvasRenameBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-            }
-            contentItem: Item {
-                Image {
-                    anchors.centerIn: parent
-                    width: 14
-                    height: 14
-                    source: Qt.resolvedUrl("icons/actions/edit.svg")
-                    sourceSize: Qt.size(28, 28)
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    layer.enabled: canvasRenameBtn.visible
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
-                        autoPaddingEnabled: false
-                    }
+
+        contentItem: RowLayout {
+            spacing: 6
+            Image {
+                visible: !!pillBtn.entry.icon
+                Layout.preferredWidth: 14
+                Layout.preferredHeight: 14
+                Layout.alignment: Qt.AlignVCenter
+                source: pillBtn.entry.icon ? Qt.resolvedUrl(pillBtn.entry.icon) : ""
+                sourceSize: Qt.size(28, 28)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
+                layer.enabled: !pillBtn.entry.brand
+                layer.effect: MultiEffect {
+                    colorization: 1
+                    colorizationColor: pillBtn.selected ? canvasPanel.editorColors.onAccent
+                        : pillBtn.hovered ? canvasPanel.editorColors.text : canvasPanel.editorColors.muted
+                    autoPaddingEnabled: false
                 }
             }
-            ToolTip {
-                id: canvasRenameTip
-                visible: canvasRenameBtn.hovered
-                delay: 300
-                text: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
-                background: Rectangle {
-                    color: canvasPanel.editorColors.panel
-                    border.width: 1
-                    border.color: canvasPanel.editorColors.border
-                    radius: 5
-                }
-                contentItem: Text {
-                    text: canvasRenameTip.text
-                    color: canvasPanel.editorColors.text
-                    font.pixelSize: 11
-                    textFormat: Text.PlainText
-                }
+            Text {
+                text: pillBtn.entry.label + " (" + pillBtn.displayCount + ")"
+                font.pixelSize: 12
+                font.bold: pillBtn.selected
+                color: pillBtn.selected ? canvasPanel.editorColors.onAccent
+                    : pillBtn.hovered ? canvasPanel.editorColors.text : canvasPanel.editorColors.muted
+                verticalAlignment: Text.AlignVCenter
+                textFormat: Text.PlainText
             }
         }
-        TextField {
-            id: canvasTitleField
-            objectName: "canvasPageTitleField"
-            visible: canvasPanel.editingPageTitle
-            Layout.preferredWidth: 220
-            Layout.maximumWidth: 320
-            implicitHeight: 28
-            padding: 4
-            leftPadding: 8
-            rightPadding: 8
-            font.pixelSize: 14
-            font.bold: true
-            color: canvasPanel.editorColors.text
-            selectionColor: canvasPanel.editorColors.accent
-            selectedTextColor: canvasPanel.editorColors.onAccent
-            maximumLength: 80
-            selectByMouse: true
-            background: Rectangle {
-                radius: 5
-                color: canvasPanel.editorColors.bg
-                border.width: 1.5
-                border.color: canvasPanel.editorColors.accent
-            }
-            onVisibleChanged: {
-                if (visible) {
-                    text = win.pageName()
-                    forceActiveFocus()
-                    selectAll()
-                }
-            }
-            onAccepted: canvasPanel.commitPageTitleEdit(text)
-            onActiveFocusChanged: {
-                if (!activeFocus && canvasPanel.editingPageTitle)
-                    canvasPanel.commitPageTitleEdit(text)
-            }
-            Keys.onEscapePressed: event => {
-                event.accepted = true
-                canvasPanel.cancelPageTitleEdit()
-            }
-        }
-        Button {
-            id: canvasConfirmBtn
-            objectName: "canvasPageTitleConfirm"
-            visible: canvasPanel.editingPageTitle
-            width: 24
-            height: 24
-            implicitWidth: 24
-            implicitHeight: 24
-            padding: 0
-            hoverEnabled: true
-            focusPolicy: Qt.NoFocus
-            Accessible.name: canvasPanel.tr("studio.catalog.confirmPageTitle", null, "Valider le titre de la page")
-            onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
-            background: Rectangle {
-                radius: 4
-                color: canvasConfirmBtn.down ? canvasPanel.editorColors.pressed
-                    : canvasConfirmBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-            }
-            contentItem: Item {
-                Image {
-                    anchors.centerIn: parent
-                    width: 14
-                    height: 14
-                    source: Qt.resolvedUrl("icons/actions/check.svg")
-                    sourceSize: Qt.size(28, 28)
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    layer.enabled: canvasConfirmBtn.visible
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: canvasPanel.editorColors.accent
-                        autoPaddingEnabled: false
-                    }
-                }
-            }
-        }
-        Item { Layout.fillWidth: true }
     }
-    // Shortcut toolbar above the canvas preview: undo/redo, delete selection, grid magnet snap and grid size.
+
+    Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
+    // Unified modern canvas toolbar (matches ui.png): page title + undo/redo + delete + snap/grid + zoom control.
     RowLayout {
         id: canvasShortcutBar
         objectName: "canvasShortcutBar"
         Layout.fillWidth: true
         spacing: 6
 
-        CanvasToolButton {
-            objectName: "canvasUndoButton"
-            iconFile: "undo.svg"
-            enabled: win.store.ready && !!win.store.canUndo
-            tip: win.store.canUndo
-                ? canvasPanel.tr("studio.catalog.undoCount", { count: win.store.undoCount }, "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z")
-                : canvasPanel.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
-            onClicked: win.undoAction()
-        }
-
-        CanvasToolButton {
-            objectName: "canvasRedoButton"
-            iconFile: "redo.svg"
-            enabled: win.store.ready && !!win.store.canRedo
-            tip: win.store.canRedo
-                ? canvasPanel.tr("studio.catalog.redoCount", { count: win.store.redoCount }, "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z")
-                : canvasPanel.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
-            onClicked: win.redoAction()
-        }
-
-        Rectangle {
-            width: 1
-            height: 18
-            color: canvasPanel.editorColors.border
-            opacity: 0.7
-        }
-
-        CanvasToolButton {
-            objectName: "canvasDeleteWidgetButton"
-            iconFile: "trash.svg"
-            destructive: true
-            enabled: win.selectedCount > 0 && win.store.ready
-            tip: win.selectedCount > 1
-                ? canvasPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
-                : canvasPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
-            onClicked: win.requestSelectionDeletion()
-        }
-
-        Rectangle {
-            width: 1
-            height: 18
-            color: canvasPanel.editorColors.border
-            opacity: 0.7
-        }
-
-        CanvasToolButton {
-            objectName: "canvasSnapToggleButton"
-            iconFile: "magnet.svg"
-            active: !win || win.canvasSnapToGrid !== false
-            tip: active
-                ? canvasPanel.tr("studio.catalog.snapOnTip", null, "Aimant de grille activé (cliquer pour placement libre)")
-                : canvasPanel.tr("studio.catalog.snapOffTip", null, "Aimant de grille désactivé (cliquer pour magnétiser)")
-            onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
-        }
-
-        Rectangle {
-            width: 1
-            height: 18
-            color: canvasPanel.editorColors.border
-            opacity: 0.7
-        }
-
         RowLayout {
-            id: gridSizeSelector
-            objectName: "canvasGridSizeSelector"
+            id: canvasTitleRow
             spacing: 4
-
-            Image {
-                width: 14
-                height: 14
-                source: Qt.resolvedUrl("icons/actions/grid.svg")
-                sourceSize: Qt.size(28, 28)
-                fillMode: Image.PreserveAspectFit
-                smooth: true
-                layer.enabled: true
-                layer.effect: MultiEffect {
-                    colorization: 1
-                    colorizationColor: canvasPanel.editorColors.muted
-                    autoPaddingEnabled: false
+            StudioHeading {
+                objectName: "canvasPageTitle"
+                visible: !canvasPanel.editingPageTitle
+                Layout.fillWidth: false
+                Layout.maximumWidth: Math.max(90, Math.min(220, canvasPanel.width * 0.28))
+                theme: canvasPanel.editorColors
+                text: win.pageName()
+            }
+            Button {
+                id: canvasRenameBtn
+                objectName: "canvasPageRenameButton"
+                visible: !canvasPanel.editingPageTitle
+                enabled: win.store.ready
+                width: 24
+                height: 24
+                implicitWidth: 24
+                implicitHeight: 24
+                padding: 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                Accessible.name: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
+                opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
+                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+                onClicked: canvasPanel.startPageTitleEdit()
+                background: Rectangle {
+                    radius: 6
+                    color: canvasRenameBtn.down ? canvasPanel.editorColors.pressed
+                        : canvasRenameBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 14
+                        height: 14
+                        source: Qt.resolvedUrl("icons/actions/edit.svg")
+                        sourceSize: Qt.size(28, 28)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: canvasRenameBtn.visible
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
+                ToolTip {
+                    id: canvasRenameTip
+                    visible: canvasRenameBtn.hovered
+                    delay: 300
+                    text: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
+                    background: Rectangle {
+                        color: canvasPanel.editorColors.panel
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.border
+                        radius: 6
+                    }
+                    contentItem: Text {
+                        text: canvasRenameTip.text
+                        color: canvasPanel.editorColors.text
+                        font.pixelSize: 11
+                        textFormat: Text.PlainText
+                    }
                 }
             }
-
-            GridSizeChip {
-                sizeKey: "half"
-                labelText: "÷2"
-                tip: canvasPanel.tr("studio.catalog.gridHalfTip", null, "Taille de grille divisée par 2 (128 × 36)")
+            TextField {
+                id: canvasTitleField
+                objectName: "canvasPageTitleField"
+                visible: canvasPanel.editingPageTitle
+                Layout.preferredWidth: 180
+                Layout.maximumWidth: 260
+                implicitHeight: 28
+                padding: 4
+                leftPadding: 8
+                rightPadding: 8
+                font.pixelSize: 14
+                font.bold: true
+                color: canvasPanel.editorColors.text
+                selectionColor: canvasPanel.editorColors.accent
+                selectedTextColor: canvasPanel.editorColors.onAccent
+                maximumLength: 80
+                selectByMouse: true
+                background: Rectangle {
+                    radius: 7
+                    color: canvasPanel.editorColors.bg
+                    border.width: 1.5
+                    border.color: canvasPanel.editorColors.accent
+                }
+                onVisibleChanged: {
+                    if (visible) {
+                        text = win.pageName()
+                        forceActiveFocus()
+                        selectAll()
+                    }
+                }
+                onAccepted: canvasPanel.commitPageTitleEdit(text)
+                onActiveFocusChanged: {
+                    if (!activeFocus && canvasPanel.editingPageTitle)
+                        canvasPanel.commitPageTitleEdit(text)
+                }
+                Keys.onEscapePressed: event => {
+                    event.accepted = true
+                    canvasPanel.cancelPageTitleEdit()
+                }
             }
-            GridSizeChip {
-                sizeKey: "normal"
-                labelText: "1×"
-                tip: canvasPanel.tr("studio.catalog.gridNormalTip", null, "Taille de grille actuelle (64 × 18)")
-            }
-            GridSizeChip {
-                sizeKey: "double"
-                labelText: "×2"
-                tip: canvasPanel.tr("studio.catalog.gridDoubleTip", null, "Taille de grille multipliée par 2 (32 × 9)")
+            Button {
+                id: canvasConfirmBtn
+                objectName: "canvasPageTitleConfirm"
+                visible: canvasPanel.editingPageTitle
+                width: 24
+                height: 24
+                implicitWidth: 24
+                implicitHeight: 24
+                padding: 0
+                hoverEnabled: true
+                focusPolicy: Qt.NoFocus
+                Accessible.name: canvasPanel.tr("studio.catalog.confirmPageTitle", null, "Valider le titre de la page")
+                onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
+                background: Rectangle {
+                    radius: 6
+                    color: canvasConfirmBtn.down ? canvasPanel.editorColors.pressed
+                        : canvasConfirmBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                }
+                contentItem: Item {
+                    Image {
+                        anchors.centerIn: parent
+                        width: 14
+                        height: 14
+                        source: Qt.resolvedUrl("icons/actions/check.svg")
+                        sourceSize: Qt.size(28, 28)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: canvasConfirmBtn.visible
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: canvasPanel.editorColors.accent
+                            autoPaddingEnabled: false
+                        }
+                    }
+                }
             }
         }
 
         Item { Layout.fillWidth: true }
+
+        // Pill group: Undo / Redo / Delete.
+        Rectangle {
+            Layout.preferredHeight: 34
+            implicitWidth: historyRow.implicitWidth + 8
+            radius: 9
+            color: canvasPanel.editorColors.panel
+            border.width: 1
+            border.color: canvasPanel.editorColors.border
+
+            RowLayout {
+                id: historyRow
+                anchors.centerIn: parent
+                spacing: 4
+
+                CanvasToolButton {
+                    objectName: "canvasUndoButton"
+                    iconFile: "undo.svg"
+                    enabled: win.store.ready && !!win.store.canUndo
+                    tip: win.store.canUndo
+                        ? canvasPanel.tr("studio.catalog.undoCount", { count: win.store.undoCount }, "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z")
+                        : canvasPanel.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
+                    onClicked: win.undoAction()
+                }
+
+                CanvasToolButton {
+                    objectName: "canvasRedoButton"
+                    iconFile: "redo.svg"
+                    enabled: win.store.ready && !!win.store.canRedo
+                    tip: win.store.canRedo
+                        ? canvasPanel.tr("studio.catalog.redoCount", { count: win.store.redoCount }, "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z")
+                        : canvasPanel.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
+                    onClicked: win.redoAction()
+                }
+
+                Rectangle {
+                    width: 1
+                    height: 16
+                    color: canvasPanel.editorColors.border
+                    opacity: 0.7
+                }
+
+                CanvasToolButton {
+                    objectName: "canvasDeleteWidgetButton"
+                    iconFile: "trash.svg"
+                    destructive: true
+                    enabled: win.selectedCount > 0 && win.store.ready
+                    tip: win.selectedCount > 1
+                        ? canvasPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
+                        : canvasPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
+                    onClicked: win.requestSelectionDeletion()
+                }
+            }
+        }
+
+        // Pill group: Snap magnet + Grid density selector.
+        Rectangle {
+            Layout.preferredHeight: 34
+            implicitWidth: gridPillRow.implicitWidth + 10
+            radius: 9
+            color: canvasPanel.editorColors.panel
+            border.width: 1
+            border.color: canvasPanel.editorColors.border
+
+            RowLayout {
+                id: gridPillRow
+                anchors.centerIn: parent
+                spacing: 5
+
+                CanvasToolButton {
+                    objectName: "canvasSnapToggleButton"
+                    iconFile: "magnet.svg"
+                    active: !win || win.canvasSnapToGrid !== false
+                    tip: active
+                        ? canvasPanel.tr("studio.catalog.snapOnTip", null, "Aimant de grille activé (cliquer pour placement libre)")
+                        : canvasPanel.tr("studio.catalog.snapOffTip", null, "Aimant de grille désactivé (cliquer pour magnétiser)")
+                    onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
+                }
+
+                Rectangle {
+                    width: 1
+                    height: 16
+                    color: canvasPanel.editorColors.border
+                    opacity: 0.7
+                }
+
+                RowLayout {
+                    id: gridSizeSelector
+                    objectName: "canvasGridSizeSelector"
+                    spacing: 3
+
+                    Image {
+                        width: 14
+                        height: 14
+                        source: Qt.resolvedUrl("icons/actions/grid.svg")
+                        sourceSize: Qt.size(28, 28)
+                        fillMode: Image.PreserveAspectFit
+                        smooth: true
+                        layer.enabled: true
+                        layer.effect: MultiEffect {
+                            colorization: 1
+                            colorizationColor: canvasPanel.editorColors.muted
+                            autoPaddingEnabled: false
+                        }
+                    }
+
+                    GridSizeChip {
+                        sizeKey: "half"
+                        labelText: "÷2"
+                        tip: canvasPanel.tr("studio.catalog.gridHalfTip", null, "Taille de grille divisée par 2 (128 × 36)")
+                    }
+                    GridSizeChip {
+                        sizeKey: "normal"
+                        labelText: "1×"
+                        tip: canvasPanel.tr("studio.catalog.gridNormalTip", null, "Taille de grille actuelle (64 × 18)")
+                    }
+                    GridSizeChip {
+                        sizeKey: "double"
+                        labelText: "×2"
+                        tip: canvasPanel.tr("studio.catalog.gridDoubleTip", null, "Taille de grille multipliée par 2 (32 × 9)")
+                    }
+                }
+            }
+        }
+
+        // Pill group: Quick Studio Zoom control (− 100 % +), matching ui.png.
+        Rectangle {
+            objectName: "canvasZoomPill"
+            visible: !!(win && typeof win.changeZoom === "function")
+            Layout.preferredHeight: 34
+            implicitWidth: zoomPillRow.implicitWidth + 8
+            radius: 9
+            color: canvasPanel.editorColors.panel
+            border.width: 1
+            border.color: canvasPanel.editorColors.border
+
+            RowLayout {
+                id: zoomPillRow
+                anchors.centerIn: parent
+                spacing: 2
+
+                Button {
+                    id: zoomOutBtn
+                    objectName: "canvasZoomOutButton"
+                    width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0
+                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    enabled: !!(win && win.zoomPercent > 75)
+                    Accessible.name: canvasPanel.tr("studio.catalog.zoomOut", null, "Réduire le zoom")
+                    onClicked: if (win && win.changeZoom) win.changeZoom(Math.max(75, win.zoomPercent - 10))
+                    background: Rectangle {
+                        radius: 6
+                        color: zoomOutBtn.down ? canvasPanel.editorColors.pressed : zoomOutBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: "−"; font.pixelSize: 14; font.bold: true
+                        color: zoomOutBtn.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Button {
+                    id: zoomResetBtn
+                    objectName: "canvasZoomResetButton"
+                    implicitHeight: 24; leftPadding: 6; rightPadding: 6; topPadding: 0; bottomPadding: 0
+                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    Accessible.name: canvasPanel.tr("studio.catalog.zoomReset", null, "Réinitialiser le zoom à 100 %")
+                    onClicked: if (win && win.changeZoom) win.changeZoom(100)
+                    background: Rectangle {
+                        radius: 6
+                        color: zoomResetBtn.down ? canvasPanel.editorColors.pressed : zoomResetBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: (win ? win.zoomPercent : 100) + " %"
+                        font.pixelSize: 11; font.bold: true
+                        color: canvasPanel.editorColors.text
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Button {
+                    id: zoomInBtn
+                    objectName: "canvasZoomInButton"
+                    width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0
+                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    enabled: !!(win && win.zoomPercent < 200)
+                    Accessible.name: canvasPanel.tr("studio.catalog.zoomIn", null, "Augmenter le zoom")
+                    onClicked: if (win && win.changeZoom) win.changeZoom(Math.min(200, win.zoomPercent + 10))
+                    background: Rectangle {
+                        radius: 6
+                        color: zoomInBtn.down ? canvasPanel.editorColors.pressed : zoomInBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: "+"; font.pixelSize: 14; font.bold: true
+                        color: zoomInBtn.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
     }
     SplitView {
         id: canvasCatalogSplit
@@ -1379,9 +1561,27 @@ ColumnLayout {
                         border.width:block.isSelected?2:0
                         border.color:canvasPanel.editorColors.accent
                     }
-                    Rectangle {
-                        width:Math.min(16,block.width/3); height:Math.min(16,block.height/3); anchors.right:parent.right; anchors.bottom:parent.bottom
-                        color:win.store.theme.accent; radius:2; visible:block.isSingleSelected
+                    // Eight-point crisp selection handles (matches ui.png selection chrome).
+                    Repeater {
+                        model: block.isSingleSelected ? [
+                            { fx: 0, fy: 0 }, { fx: 0.5, fy: 0 }, { fx: 1, fy: 0 },
+                            { fx: 0, fy: 0.5 }, { fx: 1, fy: 0.5 },
+                            { fx: 0, fy: 1 }, { fx: 0.5, fy: 1 }, { fx: 1, fy: 1 }
+                        ] : []
+                        delegate: Rectangle {
+                            required property var modelData
+                            required property int index
+                            readonly property bool isResizeCorner: index === 7
+                            readonly property int sz: isResizeCorner ? 9 : 7
+                            width: Math.min(sz, Math.max(4, Math.floor(block.width / 4)))
+                            height: Math.min(sz, Math.max(4, Math.floor(block.height / 4)))
+                            x: Math.round(modelData.fx * Math.max(0, block.width - width))
+                            y: Math.round(modelData.fy * Math.max(0, block.height - height))
+                            radius: 2
+                            color: isResizeCorner ? canvasPanel.editorColors.accent : "#ffffff"
+                            border.width: 1.5
+                            border.color: isResizeCorner ? "#ffffff" : canvasPanel.editorColors.accent
+                        }
                     }
                 }
             }
@@ -1610,95 +1810,39 @@ ColumnLayout {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 6
-                spacing: 6
+                anchors.margins: 10
+                spacing: 8
 
-                // Compact catalog header bar: collapse toggle (Option C), title + count, search field & density switch.
+                // Modern widget library header bar (matches ui.png): title + badge on left, search + density + collapse on right.
                 RowLayout {
                     id: catalogHeaderRow
                     objectName: "catalogHeaderRow"
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 26
-                    spacing: 6
-
-                    Button {
-                        id: catalogCollapseBtn
-                        objectName: "catalogCollapseButton"
-                        width: 26
-                        height: 26
-                        implicitWidth: 26
-                        implicitHeight: 26
-                        padding: 0
-                        hoverEnabled: true
-                        focusPolicy: Qt.NoFocus
-                        Accessible.name: canvasPanel.catalogCollapsed
-                            ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
-                            : canvasPanel.tr("studio.catalog.collapseCatalog", null, "Replier le catalogue de widgets")
-                        onClicked: canvasPanel.toggleCatalogCollapsed()
-                        background: StudioControlBackground {
-                            owner: catalogCollapseBtn
-                            ink: canvasPanel.editorColors
-                            flat: true
-                        }
-                        contentItem: Item {
-                            Image {
-                                anchors.centerIn: parent
-                                width: 14
-                                height: 14
-                                source: Qt.resolvedUrl(canvasPanel.catalogCollapsed ? "icons/actions/arrow-up.svg" : "icons/actions/arrow-down.svg")
-                                sourceSize: Qt.size(28, 28)
-                                fillMode: Image.PreserveAspectFit
-                                smooth: true
-                                layer.enabled: true
-                                layer.effect: MultiEffect {
-                                    colorization: 1
-                                    colorizationColor: catalogCollapseBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.text
-                                    autoPaddingEnabled: false
-                                }
-                            }
-                        }
-                        ToolTip {
-                            id: collapseCatTip
-                            visible: catalogCollapseBtn.hovered
-                            delay: 300
-                            text: canvasPanel.catalogCollapsed
-                                ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
-                                : canvasPanel.tr("studio.catalog.collapseCatalogTip", null, "Replier le catalogue pour agrandir le canvas")
-                            background: Rectangle {
-                                color: canvasPanel.editorColors.panel
-                                border.width: 1
-                                border.color: canvasPanel.editorColors.border
-                                radius: 5
-                            }
-                            contentItem: Text {
-                                text: collapseCatTip.text
-                                color: canvasPanel.editorColors.text
-                                font.pixelSize: 11
-                                textFormat: Text.PlainText
-                            }
-                        }
-                    }
+                    Layout.preferredHeight: 30
+                    spacing: 8
 
                     Item {
                         Layout.preferredWidth: headerTitleRow.implicitWidth
-                        Layout.preferredHeight: 26
+                        Layout.preferredHeight: 28
                         RowLayout {
                             id: headerTitleRow
                             anchors.verticalCenter: parent.verticalCenter
-                            spacing: 6
+                            spacing: 8
                             StudioHeading {
                                 theme: canvasPanel.editorColors
-                                text: canvasPanel.tr("studio.catalog.heading", null, "CATALOGUE")
+                                text: canvasPanel.tr("studio.catalog.heading", null, "Bibliothèque de widgets")
                             }
                             Rectangle {
-                                implicitWidth: Math.max(24, catalogCountBadge.implicitWidth + 10)
-                                implicitHeight: 18
-                                radius: 9
+                                implicitWidth: Math.max(26, catalogCountBadge.implicitWidth + 10)
+                                implicitHeight: 20
+                                radius: 10
                                 color: canvasPanel.catalogSearchActive || canvasPanel.selectedCategoryId.length > 0
                                     ? canvasPanel.editorColors.selected
                                     : canvasPanel.editorColors.surface
-                                border.width: canvasPanel.catalogSearchActive || canvasPanel.selectedCategoryId.length > 0 ? 1 : 0
-                                border.color: canvasPanel.editorColors.accent
+                                border.width: 1
+                                border.color: canvasPanel.catalogSearchActive || canvasPanel.selectedCategoryId.length > 0
+                                    ? canvasPanel.editorColors.accent
+                                    : canvasPanel.editorColors.border
 
                                 Text {
                                     id: catalogCountBadge
@@ -1743,20 +1887,22 @@ ColumnLayout {
                         }
                     }
 
-                    // Search field (styled on StudioPalette with integrated clear button).
+                    Item { visible: !canvasPanel.catalogCollapsed; Layout.fillWidth: true }
+
+                    // Search field (rounded with magnifying glass icon, matching ui.png).
                     Item {
                         visible: !canvasPanel.catalogCollapsed
-                        Layout.fillWidth: true
-                        Layout.minimumWidth: 120
-                        Layout.preferredHeight: 28
+                        Layout.preferredWidth: Math.min(280, Math.max(150, catalogHeaderRow.width * 0.34))
+                        Layout.minimumWidth: 140
+                        Layout.preferredHeight: 30
 
                         TextField {
                             id: catalogSearchField
                             objectName: "catalogSearchField"
                             anchors.fill: parent
-                            font.pixelSize: 13
-                            leftPadding: 10
-                            rightPadding: clearSearchBtn.visible ? 28 : 10
+                            font.pixelSize: 12
+                            leftPadding: 30
+                            rightPadding: clearSearchBtn.visible ? 26 : 10
                             topPadding: 0
                             bottomPadding: 0
                             verticalAlignment: TextInput.AlignVCenter
@@ -1765,9 +1911,9 @@ ColumnLayout {
                             selectionColor: canvasPanel.editorColors.accent
                             selectedTextColor: canvasPanel.editorColors.onAccent
                             selectByMouse: true
-                            placeholderText: canvasPanel.tr("studio.catalog.searchPlaceholder", null, "Rechercher un widget, un groupe ou un style…")
+                            placeholderText: canvasPanel.tr("studio.catalog.searchPlaceholder", null, "Rechercher un widget…")
                             background: Rectangle {
-                                radius: 6
+                                radius: 8
                                 color: canvasPanel.editorColors.bg
                                 border.width: catalogSearchField.activeFocus ? 1.5 : 1
                                 border.color: catalogSearchField.activeFocus
@@ -1782,6 +1928,22 @@ ColumnLayout {
                                     win.restoreSelectionFocus()
                                     event.accepted = true
                                 }
+                            }
+                        }
+
+                        Image {
+                            anchors { left: parent.left; leftMargin: 9; verticalCenter: parent.verticalCenter }
+                            width: 14
+                            height: 14
+                            source: Qt.resolvedUrl("icons/actions/search.svg")
+                            sourceSize: Qt.size(28, 28)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            layer.enabled: visible
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: catalogSearchField.activeFocus ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                                autoPaddingEnabled: false
                             }
                         }
 
@@ -1801,7 +1963,7 @@ ColumnLayout {
                                 catalogSearchField.forceActiveFocus()
                             }
                             background: Rectangle {
-                                radius: 4
+                                radius: 5
                                 color: clearSearchBtn.down ? canvasPanel.editorColors.pressed
                                     : clearSearchBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
                             }
@@ -1935,19 +2097,148 @@ ColumnLayout {
                             }
                         }
                     }
+
+                    Button {
+                        id: catalogCollapseBtn
+                        objectName: "catalogCollapseButton"
+                        width: 28
+                        height: 28
+                        implicitWidth: 28
+                        implicitHeight: 28
+                        padding: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+                        Accessible.name: canvasPanel.catalogCollapsed
+                            ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
+                            : canvasPanel.tr("studio.catalog.collapseCatalog", null, "Replier le catalogue de widgets")
+                        onClicked: canvasPanel.toggleCatalogCollapsed()
+                        background: StudioControlBackground {
+                            owner: catalogCollapseBtn
+                            ink: canvasPanel.editorColors
+                            flat: true
+                        }
+                        contentItem: Item {
+                            Image {
+                                anchors.centerIn: parent
+                                width: 14
+                                height: 14
+                                source: Qt.resolvedUrl(canvasPanel.catalogCollapsed ? "icons/actions/arrow-up.svg" : "icons/actions/arrow-down.svg")
+                                sourceSize: Qt.size(28, 28)
+                                fillMode: Image.PreserveAspectFit
+                                smooth: true
+                                layer.enabled: true
+                                layer.effect: MultiEffect {
+                                    colorization: 1
+                                    colorizationColor: catalogCollapseBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.text
+                                    autoPaddingEnabled: false
+                                }
+                            }
+                        }
+                        ToolTip {
+                            id: collapseCatTip
+                            visible: catalogCollapseBtn.hovered
+                            delay: 300
+                            text: canvasPanel.catalogCollapsed
+                                ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
+                                : canvasPanel.tr("studio.catalog.collapseCatalogTip", null, "Replier le catalogue pour agrandir le canvas")
+                            background: Rectangle {
+                                color: canvasPanel.editorColors.panel
+                                border.width: 1
+                                border.color: canvasPanel.editorColors.border
+                                radius: 5
+                            }
+                            contentItem: Text {
+                                text: collapseCatTip.text
+                                color: canvasPanel.editorColors.text
+                                font.pixelSize: 11
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
                 }
 
-                // Body (Option A): collapsible category rail on the left + grouped widget grid on the right.
+                // Horizontal scrollable category pills row (matches ui.png).
+                Item {
+                    id: catalogPillsStrip
+                    objectName: "catalogCategoryPills"
+                    visible: !canvasPanel.catalogCollapsed && canvasPanel.useCategoryPills
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 32
+                    clip: true
+
+                    Flickable {
+                        id: pillsFlick
+                        anchors.fill: parent
+                        contentWidth: pillsRow.implicitWidth
+                        contentHeight: height
+                        flickableDirection: Flickable.HorizontalFlick
+                        boundsBehavior: Flickable.StopAtBounds
+                        clip: true
+
+                        WheelHandler {
+                            acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                            onWheel: event => {
+                                const delta = Math.abs(event.angleDelta.x) > Math.abs(event.angleDelta.y)
+                                    ? event.angleDelta.x : event.angleDelta.y
+                                pillsFlick.contentX = Math.max(0, Math.min(Math.max(0, pillsFlick.contentWidth - pillsFlick.width), pillsFlick.contentX - delta * 0.5))
+                                event.accepted = true
+                            }
+                        }
+
+                        RowLayout {
+                            id: pillsRow
+                            height: pillsFlick.height
+                            spacing: 6
+
+                            CategoryPillButton {
+                                entry: canvasPanel.railModel.all
+                                selected: canvasPanel.selectedCategoryId === ""
+                                searchActive: canvasPanel.catalogSearchActive
+                            }
+
+                            Repeater {
+                                model: canvasPanel.railModel.creation
+                                delegate: CategoryPillButton {
+                                    required property var modelData
+                                    entry: modelData
+                                    selected: canvasPanel.selectedCategoryId === modelData.id
+                                    searchActive: canvasPanel.catalogSearchActive
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.preferredWidth: 1
+                                Layout.preferredHeight: 18
+                                Layout.alignment: Qt.AlignVCenter
+                                color: canvasPanel.editorColors.border
+                                opacity: 0.75
+                            }
+
+                            Repeater {
+                                model: canvasPanel.railModel.monitoring
+                                delegate: CategoryPillButton {
+                                    required property var modelData
+                                    entry: modelData
+                                    selected: canvasPanel.selectedCategoryId === modelData.id
+                                    searchActive: canvasPanel.catalogSearchActive
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Body: optional legacy category rail + grouped widget grid on the right.
                 RowLayout {
                     visible: !canvasPanel.catalogCollapsed
                     Layout.fillWidth: true
                     Layout.fillHeight: true
                     spacing: 8
 
-                    // Left category rail (structured into Creation & Deck / Monitoring).
+                    // Left category rail (structured into Creation & Deck / Monitoring, shown when pills mode is off).
                     Rectangle {
                         id: catalogCategoryRail
                         objectName: "catalogCategoryFilter"
+                        visible: !canvasPanel.useCategoryPills
                         property real animatedWidth: canvasPanel.catalogRailCollapsed ? canvasPanel.collapsedRailWidth : canvasPanel.expandedRailWidth
                         Behavior on animatedWidth { NumberAnimation { duration: 170; easing.type: Easing.OutCubic } }
                         Layout.fillHeight: true
@@ -2257,7 +2548,7 @@ ColumnLayout {
                     Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
-                        radius: 6
+                        radius: 10
                         color: canvasPanel.editorColors.bg
                         border.width: 1
                         border.color: canvasPanel.editorColors.border
@@ -2417,9 +2708,9 @@ ColumnLayout {
                                             Layout.fillWidth: true
                                             columns: canvasPanel.catalogCompactMode
                                                 ? (catalogSectionsColumn.width >= 460 ? 2 : 1)
-                                                : Math.max(1, Math.floor((catalogSectionsColumn.width + 6) / 192))
-                                            columnSpacing: 6
-                                            rowSpacing: canvasPanel.catalogCompactMode ? 4 : 6
+                                                : Math.max(1, Math.floor((catalogSectionsColumn.width + 8) / 172))
+                                            columnSpacing: 8
+                                            rowSpacing: canvasPanel.catalogCompactMode ? 4 : 8
 
                                             Repeater {
                                                 model: sectionBlock.modelData.items

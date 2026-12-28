@@ -5,5 +5,5 @@ import "../design" as Design
 
 Design.EdgeSurface {
     required property var theme
-    color:theme.panel; border.color:theme.border; radius:8
+    color:theme.panel; border.color:theme.border; radius:12
 }
