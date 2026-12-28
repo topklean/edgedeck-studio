@@ -2,6 +2,19 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.5` (2026-12-28)
+
+### Périphériques — Cartes agrandies, switch Deck en bas à droite & renommage inline
+- **Cartes périphériques agrandies & switch Deck intégré** (`plugins/devices/DevicesView.qml`) :
+  - Colonne gauche élargie (`320 px` par défaut, `280–380 px`) et cartes `screenCard` agrandies (`minimumHeight: 112 px`, marges `12 px`).
+  - Switch compact `StudioSwitch` (`cardDeckSwitch_<output>`) déplacé dans le **coin inférieur droit** de chaque carte périphérique, avec retrait du doublon `deckModeSwitch` dans la colonne droite.
+- **Renommage inline des périphériques par profil & propagation Studio / Deck** (`backend/profiles.py`, `core/ProfileManager.qml`, `shell.qml`, `plugins/devices/Devices.js`, `plugins/devices/DevicesView.qml`, `studio/StudioHeader.qml`, `studio/StudioPageList.qml`, `studio/StudioTabHost.qml`, `studio/StudioWindow.qml`) :
+  - Icône crayon (`edit.svg`) à côté du nom de chaque périphérique ouvrant une édition inline (`Entrée` / `✓` valide, `Échap` / `×` annule, champ vide rétablit le nom natif) tout en conservant le connecteur technique en sous-titre.
+  - Persistance du champ `label` (max `48` car.) dans `profiles/<id>/displays.json` via `set-display-label`, préservé sur toutes les mutations d’affichage et au clonage de profil.
+  - Nom personnalisé propagé dans l’en-tête contextuel *Périphériques*, le sélecteur rapide `StudioHeader`, la colonne `Pages` (`StudioPageList`) et le titre des fenêtres `FloatingWindow`.
+- **Documentation exploratoire** : ajout de `docs/IDEAS.md` (hors lecture courante), `docs/ideas/stream-deck.md` et `docs/ideas/android-deck.md`.
+- **Traductions & tests** : `2 227` clés `en`/`fr` en parité stricte ; `tests/test_devices.js`, `tests/test_profiles.py` et `tests/qml/tst_DevicesView.qml` (`8/8` PASS) enrichis.
+
 ## `0.7.4` (2026-12-28)
 
 ### Studio — Aperçu en direct synchronisé avec le Deck & mode maximisé

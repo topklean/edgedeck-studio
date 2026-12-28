@@ -1,13 +1,22 @@
-# État de développement — v0.7.4
+# État de développement — v0.7.5
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.4` · **Tag release** : `v0.7.4` (précédent : `v0.7.3` `060e67c`) · **Dérogations actives** : aucune.
-- **`main`** : release `0.7.4` — drag & drop colonne `Pages` (carte d’origine désaturée/assombrie `style/page-drag-origin-dim` → `main` `bf3b4fa`), aperçus Studio en direct lecture seule synchronisés avec le Deck + interrupteur Aperçu live + miroir léger vidéo/Twitch + 8 sabots interactifs centrés sur bordure + `WheelHandler` natif restaurant tous les curseurs + mode aperçu maximisé plein cadre (`feat/studio-live-preview` → `main` `dcb37c1`) ; **`2 219` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.5` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.7.5` — onglet `Périphériques` (cartes périphériques agrandies, switch *Mode Deck* déplacé dans le coin inférieur droit de chaque carte avec retrait du doublon à droite, renommage inline par icône crayon persisté dans `displays.json` et propagé dans Studio & `FloatingWindow`, `feat/devices-card-switch-rename` → `main` `0ddd49d`), + documentation exploratoire `docs/IDEAS.md` (`cda2546`) ; **`2 227` clés** `en`/`fr` en parité stricte.
 - **Branche candidate active** : aucune.
 
-## Dernier lot livré — Aperçu Studio live, sabots 8 directions, curseurs & mode maximisé (`0.7.4`)
+## Dernier lot livré — Cartes Périphériques agrandies, switch en carte & renommage inline (`0.7.5`)
+- **Cartes périphériques & switch en coin inférieur droit (`feat/devices-card-switch-rename` → `main` `0ddd49d`)** :
+  - Colonne gauche `devicesLeftRail` élargie (`320 px`, `280–380 px`) et cartes `screenCard` agrandies (`minimumHeight: 112 px`, marges `12 px`).
+  - Switch `StudioSwitch` (`cardDeckSwitch_<output>`) déplacé dans le coin inférieur droit de chaque carte ; doublon `deckModeSwitch` retiré de la colonne droite.
+- **Renommage inline & propagation globale par profil** :
+  - Action `set-display-label` dans `backend/profiles.py` (champ `label` ≤ 48 car. dans `profiles/<id>/displays.json`, préservé au clonage et sur `set-display-*`), câblée via `core/ProfileManager.qml`, `shell.qml`, `StudioWindow.qml`, `StudioTabHost.qml`, `plugins/devices/StudioPage.qml`.
+  - Icône crayon (`edit.svg`) + champ inline (`Entrée`/`✓` valide, `Échap`/`×` annule, vide = retour au nom natif), propagation dans `selectedDisplayTitle`, `StudioHeader.qml`, `StudioPageList.qml` et titre `FloatingWindow`.
+- **Validation réelle (`0.7.5`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `277/277` **PASS**, **100 % suites JS** **PASS**, Bash **PASS**, AST/JSON/`244` SVG **PASS** ; `./scripts/test-plugin devices --static` **PASS** ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; `qmltestrunner` offscreen `tst_DevicesView.qml` **PASS (`8/8`, `0` warning)** ; recette visuelle sur machine cible validée par le mainteneur avant fusion.
+
+## Lot précédent — Aperçu Studio live, sabots 8 directions, curseurs & mode maximisé (`0.7.4`)
 - **Colonne `Pages` — drag & drop (`style/page-drag-origin-dim` `bf3b4fa`)** :
   - La carte d’origine reste visible en place, désaturée (`saturation: -0.85`), assombrie et posée sur un fond légèrement plus sombre pendant le déplacement (`StudioPageList.qml`).
 - **Aperçus Studio en direct lecture seule & interrupteur (`feat/studio-live-preview` `dcb37c1`)** :
@@ -126,5 +135,5 @@
 - **Studio** : catalogue Option A+C (`SplitView`, rail 2 blocs `48 px`), rail Pages rétractable `48 px` sans flyout, bulles haute visibilité, icônes de pages éditables (`pages[].icon`, clic droit immédiat sur barre d’actions, dialogue sélecteur, thèmes d’icônes téléchargeables Openclipart CC0 + import local dans *Réglages globaux*), inspecteur Option B (`StudioFold` + accordéon), scrollbars fines auto-masquées `4–5 px`, export JSON, barre d’état avec zoom et statut sauvegarde.
 
 ## Dettes & points ouverts
-1. **Qualification `0.7.4` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
-2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).
+1. **Qualification `0.7.5` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
+2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC) ; pistes exploratoires [docs/IDEAS.md](docs/IDEAS.md) (Stream Deck, Android Deck — Lot 17).
