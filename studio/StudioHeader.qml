@@ -225,39 +225,47 @@ Rectangle {
             id: profileMenu
             objectName: "studioProfileMenu"
             x: 0
-            y: profileSelector.height + 5
-            width: 288
-            padding: 8
+            y: profileSelector.height + 6
+            width: 316
+            padding: 10
             focus: true
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
             background: Rectangle {
-                radius: 8
+                radius: 10
                 color: colors.panel
                 border.width: 1
                 border.color: colors.accent
             }
 
             contentItem: ColumnLayout {
-                spacing: 4
+                spacing: 6
 
                 Text {
                     Layout.fillWidth: true
                     Layout.leftMargin: 6
                     Layout.bottomMargin: 2
                     text: studioHeader.tr("studio.header.profilesHeading", null, "PROFILS DE CONFIGURATION")
-                    color: colors.muted
+                    color: colors.accentText
                     font.pixelSize: 11
                     font.bold: true
+                    font.letterSpacing: 0.7
                     textFormat: Text.PlainText
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: colors.border
+                    opacity: 0.65
                 }
 
                 // Scrollable profile list (direct one-click hot switch - B1)
                 ScrollView {
                     id: profileMenuScroll
                     Layout.fillWidth: true
-                    Layout.maximumHeight: 240
-                    Layout.preferredHeight: Math.min(240, profileMenuCol.implicitHeight)
+                    Layout.maximumHeight: 260
+                    Layout.preferredHeight: Math.min(260, profileMenuCol.implicitHeight)
                     clip: true
                     contentWidth: availableWidth
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -265,7 +273,7 @@ Rectangle {
                     ColumnLayout {
                         id: profileMenuCol
                         width: profileMenuScroll.availableWidth
-                        spacing: 3
+                        spacing: 4
 
                         Repeater {
                             model: studioHeader.profilesList
@@ -275,7 +283,7 @@ Rectangle {
                                 readonly property bool isCurrent: !!modelData.active
                                 objectName: "profileMenuItem_" + modelData.id
                                 Layout.fillWidth: true
-                                implicitHeight: 40
+                                implicitHeight: 46
                                 padding: 0
                                 hoverEnabled: true
                                 focusPolicy: Qt.NoFocus
@@ -287,26 +295,29 @@ Rectangle {
                                 }
 
                                 background: Rectangle {
-                                    radius: 6
+                                    radius: 8
                                     color: profRowBtn.isCurrent ? colors.selected
                                         : profRowBtn.down ? colors.pressed
-                                        : profRowBtn.hovered ? colors.hover : "transparent"
+                                        : profRowBtn.hovered ? colors.hover : colors.bg
+                                    border.width: 1
+                                    border.color: profRowBtn.isCurrent ? colors.accent
+                                        : profRowBtn.hovered ? colors.border : "transparent"
                                 }
 
                                 contentItem: RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 10
-                                    anchors.rightMargin: 10
-                                    spacing: 6
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    spacing: 8
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 1
+                                        spacing: 2
                                         Text {
                                             Layout.fillWidth: true
                                             text: profRowBtn.modelData.name
                                             color: profRowBtn.isCurrent ? colors.accentText : colors.text
-                                            font.pixelSize: 13
-                                            font.bold: profRowBtn.isCurrent
+                                            font.pixelSize: 14
+                                            font.bold: true
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
                                         }
@@ -328,7 +339,7 @@ Rectangle {
                                                     + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
                                             }
                                             color: colors.muted
-                                            font.pixelSize: 11
+                                            font.pixelSize: 12
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
                                         }
@@ -336,8 +347,8 @@ Rectangle {
                                     Text {
                                         visible: profRowBtn.isCurrent
                                         text: "✓"
-                                        color: colors.accent
-                                        font.pixelSize: 14
+                                        color: colors.accentText
+                                        font.pixelSize: 15
                                         font.bold: true
                                     }
                                 }
@@ -348,8 +359,8 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.topMargin: 3
-                    Layout.bottomMargin: 3
+                    Layout.topMargin: 2
+                    Layout.bottomMargin: 2
                     height: 1
                     color: colors.border
                     opacity: 0.75
@@ -359,19 +370,20 @@ Rectangle {
                 component ProfileMenuAction: Button {
                     id: actBtn
                     Layout.fillWidth: true
-                    implicitHeight: 32
-                    leftPadding: 10
-                    rightPadding: 10
+                    implicitHeight: 36
+                    leftPadding: 12
+                    rightPadding: 12
                     hoverEnabled: true
                     focusPolicy: Qt.NoFocus
                     background: Rectangle {
-                        radius: 5
+                        radius: 7
                         color: actBtn.down ? colors.pressed : actBtn.hovered ? colors.hover : "transparent"
                     }
                     contentItem: Text {
                         text: actBtn.text
                         color: actBtn.hovered ? colors.accentText : colors.text
                         font.pixelSize: 13
+                        font.bold: actBtn.hovered
                         verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
                     }

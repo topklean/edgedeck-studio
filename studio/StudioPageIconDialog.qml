@@ -8,7 +8,8 @@ import "PageIconLogic.js" as IconLogic
 Popup {
     id: dlg
     objectName: "pageIconPickerDialog"
-    readonly property var editorColors: StudioPalette.forItem(dlg)
+    property var studioThemeScope: null
+    readonly property var editorColors: studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)
     required property var store
     property var iconThemes: null
     property var i18n: null
@@ -80,13 +81,14 @@ Popup {
     }
 
     background: Rectangle {
-        radius: 10
+        radius: 12
         color: dlg.editorColors.panel
         border.width: 1
-        border.color: dlg.editorColors.border
+        border.color: dlg.editorColors.accent
     }
 
     contentItem: ColumnLayout {
+        readonly property var studioThemeScope: dlg.studioThemeScope
         anchors.fill: parent
         anchors.margins: 16
         spacing: 12

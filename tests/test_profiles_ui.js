@@ -73,10 +73,17 @@ ok(favs.includes('function reloadAllForProfile()'), 'TwitchFavoritesService relo
 const win = read('studio/StudioWindow.qml');
 for (const token of [
     'StudioProfileDialog {',
+    'studioThemeScope: editorTheme',
     'function openProfileCreate()',
     'function openProfileClone(sourceId)',
     'function openProfileManage()'
 ]) ok(win.includes(token), 'StudioWindow profile dialog wiring: ' + token);
+for (const popupFile of ['studio/StudioProfileDialog.qml', 'studio/StudioProfileTransferDialog.qml', 'studio/StudioPageIconDialog.qml']) {
+    const popupSrc = read(popupFile);
+    ok(popupSrc.includes('property var studioThemeScope: null'), popupFile + ' exposes studioThemeScope');
+    ok(popupSrc.includes('readonly property var studioThemeScope: dlg.studioThemeScope'), popupFile + ' propagates studioThemeScope into Popup contentItem');
+    ok(popupSrc.includes('studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)'), popupFile + ' resolves live editorColors from studioThemeScope');
+}
 
 // 4. Qt 6 integer font.pixelSize & anchors syntax hygiene on all modified/new QML files.
 for (const f of [

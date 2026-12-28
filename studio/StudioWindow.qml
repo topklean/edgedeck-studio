@@ -685,6 +685,7 @@ FloatingWindow {
     }
     StudioPageIconDialog {
         id: pageIconDialog
+        studioThemeScope: editorTheme
         store: win.store
         iconThemes: pageIconThemes
         i18n: win.i18n
@@ -692,6 +693,8 @@ FloatingWindow {
     }
     StudioProfileDialog {
         id: profileDialog
+        studioThemeScope: editorTheme
+        popupZoom: win.uiScale
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         store: win.store
         service: win.service
@@ -699,6 +702,8 @@ FloatingWindow {
     }
     StudioProfileTransferDialog {
         id: profileTransferDialog
+        studioThemeScope: editorTheme
+        popupZoom: win.uiScale
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         i18n: win.i18n
     }

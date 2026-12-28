@@ -6,7 +6,9 @@ import "StudioPalette.js" as StudioPalette
 Popup {
     id: dlg
     objectName: "studioProfileDialog"
-    readonly property var editorColors: StudioPalette.forItem(dlg)
+    property var studioThemeScope: null
+    property real popupZoom: 1
+    readonly property var editorColors: studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)
     property var profileManager: null
     property var store: null
     property var service: null
@@ -35,10 +37,10 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     anchors.centerIn: Overlay.overlay
-    width: Math.min(620, Math.max(440, (Overlay.overlay ? Overlay.overlay.width : 620) - 48))
+    width: Math.min(720, Math.max(500, (Overlay.overlay ? Overlay.overlay.width : 720) - 48))
     height: mode === "manage"
-        ? Math.min(540, Math.max(380, (Overlay.overlay ? Overlay.overlay.height : 540) - 48))
-        : Math.min(500, Math.max(340, (Overlay.overlay ? Overlay.overlay.height : 500) - 48))
+        ? Math.min(600, Math.max(420, (Overlay.overlay ? Overlay.overlay.height : 600) - 48))
+        : Math.min(540, Math.max(380, (Overlay.overlay ? Overlay.overlay.height : 540) - 48))
     padding: 0
 
     readonly property var profilesList: {
@@ -113,34 +115,35 @@ Popup {
     Overlay.modal: Rectangle { color: "#80000000" }
 
     background: Rectangle {
-        radius: 10
+        radius: 12
         color: dlg.editorColors.panel
         border.width: 1
-        border.color: dlg.editorColors.border
+        border.color: dlg.editorColors.accent
     }
 
     contentItem: ColumnLayout {
+        readonly property var studioThemeScope: dlg.studioThemeScope
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 12
+        anchors.margins: 18
+        spacing: 14
 
         // Header + mode tabs
         RowLayout {
             Layout.fillWidth: true
-            spacing: 8
+            spacing: 10
             Text {
                 Layout.fillWidth: true
                 text: dlg.mode === "create" ? dlg.tr("studio.profiles.titleCreate", null, "Nouveau profil de configuration")
                     : dlg.mode === "clone" ? dlg.tr("studio.profiles.titleClone", null, "Cloner un profil")
                     : dlg.tr("studio.profiles.titleManage", null, "Gérer les profils")
                 color: dlg.editorColors.text
-                font.pixelSize: 18
+                font.pixelSize: 20
                 font.bold: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
             }
             RowLayout {
-                spacing: 4
+                spacing: 6
                 StudioButton {
                     objectName: "profileTabManage"
                     text: dlg.tr("studio.profiles.tabProfiles", null, "Profils")
@@ -160,6 +163,13 @@ Popup {
                     onClicked: dlg.openClone(dlg.activeProfileId)
                 }
             }
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            height: 1
+            color: dlg.editorColors.border
+            opacity: 0.7
         }
 
         // Status feedback banner
@@ -288,6 +298,7 @@ Popup {
                     id: cloneSourceCombo
                     objectName: "profileCloneSourceCombo"
                     Layout.fillWidth: true
+                    popupZoom: dlg.popupZoom
                     model: dlg.profilesList
                     textRole: "name"
                     valueRole: "id"
@@ -504,49 +515,49 @@ Popup {
                             readonly property bool confirmingDelete: dlg.confirmDeleteId === modelData.id
                             objectName: "profileManageCard_" + modelData.id
                             Layout.fillWidth: true
-                            implicitHeight: pCardCol.implicitHeight + 18
-                            radius: 8
-                            color: isActive ? dlg.editorColors.selected : dlg.editorColors.surface
+                            implicitHeight: pCardCol.implicitHeight + 24
+                            radius: 10
+                            color: isActive ? dlg.editorColors.selected : dlg.editorColors.bg
                             border.width: isActive ? 2 : 1
                             border.color: isActive ? dlg.editorColors.accent : dlg.editorColors.border
 
                             ColumnLayout {
                                 id: pCardCol
-                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9 }
-                                spacing: 6
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 12 }
+                                spacing: 8
 
                                 // Normal display row
                                 RowLayout {
                                     Layout.fillWidth: true
                                     visible: !pCard.isEditing
-                                    spacing: 8
+                                    spacing: 12
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
+                                        spacing: 4
                                         RowLayout {
                                             Layout.fillWidth: true
-                                            spacing: 6
+                                            spacing: 8
                                             Text {
                                                 text: pCard.modelData.name
                                                 color: dlg.editorColors.text
-                                                font.pixelSize: 14
+                                                font.pixelSize: 15
                                                 font.bold: true
                                                 elide: Text.ElideRight
                                                 textFormat: Text.PlainText
                                             }
                                             Rectangle {
                                                 visible: pCard.isActive
-                                                implicitWidth: actLabel.implicitWidth + 10
-                                                implicitHeight: 18
-                                                radius: 9
+                                                implicitWidth: actLabel.implicitWidth + 12
+                                                implicitHeight: 20
+                                                radius: 10
                                                 color: dlg.editorColors.accent
                                                 Text {
                                                     id: actLabel
                                                     anchors.centerIn: parent
                                                     text: dlg.tr("studio.profiles.activeBadge", null, "Actif")
                                                     color: dlg.editorColors.onAccent
-                                                    font.pixelSize: 10
+                                                    font.pixelSize: 11
                                                     font.bold: true
                                                 }
                                             }
@@ -554,8 +565,8 @@ Popup {
                                         Text {
                                             Layout.fillWidth: true
                                             text: dlg._profileSummary(pCard.modelData)
-                                            color: dlg.editorColors.muted
-                                            font.pixelSize: 12
+                                            color: pCard.isActive ? dlg.editorColors.accentText : dlg.editorColors.muted
+                                            font.pixelSize: 13
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
                                         }
@@ -564,17 +575,17 @@ Popup {
                                             visible: !!(pCard.modelData.description && pCard.modelData.description.length > 0)
                                             text: pCard.modelData.description || ""
                                             color: dlg.editorColors.muted
-                                            font.pixelSize: 11
+                                            font.pixelSize: 12
                                             wrapMode: Text.WordWrap
                                             textFormat: Text.PlainText
                                         }
                                     }
 
                                     RowLayout {
-                                        spacing: 5
+                                        spacing: 6
                                         StudioButton {
                                             visible: !pCard.isActive
-                                            highlighted: true
+                                            primary: true
                                             text: dlg.tr("studio.profiles.activate", null, "Activer")
                                             enabled: !!dlg.profileManager && !dlg.profileManager.busy
                                             onClicked: {

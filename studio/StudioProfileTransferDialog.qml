@@ -6,7 +6,9 @@ import "StudioPalette.js" as StudioPalette
 Popup {
     id: dlg
     objectName: "studioProfileTransferDialog"
-    readonly property var editorColors: StudioPalette.forItem(dlg)
+    property var studioThemeScope: null
+    property real popupZoom: 1
+    readonly property var editorColors: studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)
     property var profileManager: null
     property var i18n: null
     function tr(key, params, fallbackText) {
@@ -292,16 +294,17 @@ Popup {
     Overlay.modal: Rectangle { color: "#80000000" }
 
     background: Rectangle {
-        radius: 10
+        radius: 12
         color: dlg.editorColors.panel
         border.width: 1
-        border.color: dlg.editorColors.border
+        border.color: dlg.editorColors.accent
     }
 
     contentItem: ColumnLayout {
+        readonly property var studioThemeScope: dlg.studioThemeScope
         anchors.fill: parent
-        anchors.margins: 16
-        spacing: 10
+        anchors.margins: 18
+        spacing: 12
 
         // Header + mode Copy / Move toggle
         RowLayout {
@@ -311,7 +314,7 @@ Popup {
                 Layout.fillWidth: true
                 text: dlg.tr("studio.transfer.title", null, "Transférer des éléments entre profils")
                 color: dlg.editorColors.text
-                font.pixelSize: 17
+                font.pixelSize: 18
                 font.bold: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
@@ -355,6 +358,7 @@ Popup {
                         id: srcCombo
                         objectName: "transferSourceCombo"
                         Layout.fillWidth: true
+                        popupZoom: dlg.popupZoom
                         model: dlg.profilesList
                         textRole: "name"
                         valueRole: "id"
@@ -390,6 +394,7 @@ Popup {
                         id: dstCombo
                         objectName: "transferTargetCombo"
                         Layout.fillWidth: true
+                        popupZoom: dlg.popupZoom
                         model: dlg.targetProfilesList
                         textRole: "name"
                         valueRole: "id"
@@ -490,6 +495,7 @@ Popup {
                     Text { text: dlg.tr("studio.transfer.sourcePage", null, "Page source :"); color: dlg.editorColors.muted; font.pixelSize: 12 }
                     StudioComboBox {
                         Layout.fillWidth: true
+                        popupZoom: dlg.popupZoom
                         model: {
                             const base = [{ pid: "", name: dlg.tr("studio.transfer.allPages", null, "Toutes les pages") }]
                             const sp = dlg.sourceInventory && Array.isArray(dlg.sourceInventory.pages) ? dlg.sourceInventory.pages : []
@@ -513,6 +519,7 @@ Popup {
                     StudioComboBox {
                         objectName: "transferTargetPageCombo"
                         Layout.fillWidth: true
+                        popupZoom: dlg.popupZoom
                         model: dlg.targetInventory && Array.isArray(dlg.targetInventory.pages) ? dlg.targetInventory.pages : []
                         textRole: "name"
                         valueRole: "pid"
