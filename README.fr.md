@@ -62,7 +62,7 @@ Adapter les noms des sorties aux écrans réels. Une configuration neuve comport
 
 | Sujet | Référence |
 |---|---|
-| Installation et dépannage | [Installation](docs/INSTALLATION.md) · [Dépannage](docs/TROUBLESHOOTING.md) |
+| Installation et dépannage | [Installation](docs/INSTALLATION.md) · [Stream Deck](docs/STREAM_DECK.md) · [Dépannage](docs/TROUBLESHOOTING.md) |
 | Utilisation | [Guide utilisateur](docs/USER_GUIDE.md) · [Configuration](docs/CONFIGURATION.md) |
 | Fonctions et catalogue des widgets | [Spécifications fonctionnelles](docs/FUNCTIONALITIES.md) |
 | Conception technique | [Architecture](docs/ARCHITECTURE.md) · [Routage audio](docs/AUDIO_ROUTING.md) · [Design System](docs/DESIGN_SYSTEM.md) |
