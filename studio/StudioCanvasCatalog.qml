@@ -1425,17 +1425,20 @@ ColumnLayout {
                 if (!w || w.pid !== win.store.currentPage) return null
                 const bx = w.gx * cell, by = w.gy * cellY
                 const bw = w.gw * cell, bh = w.gh * cellY
-                const cornerR = Math.max(7, Math.min(10, Math.min(bw, bh) / 3))
-                const edgeRx = Math.max(7, Math.min(12, bw / 4))
-                const edgeRy = Math.max(7, Math.min(12, bh / 4))
+                const outR = 9
+                const inX = Math.max(2, Math.min(6, bw * 0.22))
+                const inY = Math.max(2, Math.min(6, bh * 0.22))
+                const edgeSpanX = Math.max(4, Math.min(12, bw * 0.26))
+                const edgeSpanY = Math.max(4, Math.min(12, bh * 0.26))
                 for (let i = 0; i < resizeHandlesSpec.length; ++i) {
                     const h = resizeHandlesSpec[i]
                     const cx = bx + h.fx * bw
                     const cy = by + h.fy * bh
-                    const isCorner = h.dx !== 0 && h.dy !== 0
-                    const rx = isCorner ? cornerR : (h.dx === 0 ? edgeRx : cornerR)
-                    const ry = isCorner ? cornerR : (h.dy === 0 ? edgeRy : cornerR)
-                    if (Math.abs(px - cx) <= rx && Math.abs(py - cy) <= ry) {
+                    const minX = h.dx < 0 ? cx - outR : (h.dx > 0 ? cx - inX : cx - edgeSpanX)
+                    const maxX = h.dx > 0 ? cx + outR : (h.dx < 0 ? cx + inX : cx + edgeSpanX)
+                    const minY = h.dy < 0 ? cy - outR : (h.dy > 0 ? cy - inY : cy - edgeSpanY)
+                    const maxY = h.dy > 0 ? cy + outR : (h.dy < 0 ? cy + inY : cy + edgeSpanY)
+                    if (px >= minX && px <= maxX && py >= minY && py <= maxY) {
                         const spec = win.store.spec(w.kind)
                         return {
                             wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh,
@@ -1836,7 +1839,8 @@ ColumnLayout {
                     win.store.revision
                     if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
                     const w = win.store.widget(win.store.selectedWidget)
-                    return (w && w.pid === win.store.currentPage) ? w : null
+                    if (!w || w.pid !== win.store.currentPage) return null
+                    return { wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh }
                 }
                 visible: !!selectedItem && !preview.dragVisualActive && !preview.dragSettling
                 x: selectedItem ? preview.x + selectedItem.gx * preview.cell : 0
