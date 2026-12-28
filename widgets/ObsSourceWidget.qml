@@ -9,6 +9,15 @@ import "ObsSource.js" as ObsSource
 Item {
     id: tile
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property var obs: ({})
     property bool obsBusy: false
     property string obsError: ""
@@ -61,15 +70,15 @@ Item {
         : (obsDisconnected || (!preview && itemHidden && !isHideMode) ? theme.muted : (configured || preview ? theme.accent : theme.muted))
     readonly property color subInk: hasCustomImage ? "#e2edf9"
         : (tileHighlighted ? onAccentColor : theme.muted)
-    readonly property string displayTitle: label || targetSource || (preview ? (isShowMode ? "Afficher source" : (isHideMode ? "Masquer source" : "Source OBS")) : "Choisir un objet")
+    readonly property string displayTitle: label || targetSource || (preview ? (isShowMode ? tile.tr("widget.obs.showSource", null, "Afficher source") : (isHideMode ? tile.tr("widget.obs.hideSource", null, "Masquer source") : tile.tr("widget.obs.sourceDefault", null, "Source OBS"))) : tile.tr("widget.obs.pickSource", null, "Choisir un objet"))
     readonly property string statusText: {
-        if (preview) return isShowMode ? "Afficher" : (isHideMode ? "Masquer" : "Visible")
+        if (preview) return isShowMode ? tile.tr("widget.obs.stateShow", null, "Afficher") : (isHideMode ? tile.tr("widget.obs.stateHide", null, "Masquer") : tile.tr("widget.obs.stateVisible", null, "Visible"))
         if (obsDisconnected) return ""
         if (!configured) return ""
-        if (itemMissing) return "Introuvable"
-        if (isShowMode) return itemVisible ? "Visible" : "Afficher"
-        if (isHideMode) return itemHidden ? "Masqué" : "Masquer"
-        return itemVisible ? "Visible" : "Masqué"
+        if (itemMissing) return tile.tr("widget.obs.stateMissing", null, "Introuvable")
+        if (isShowMode) return itemVisible ? tile.tr("widget.obs.stateVisible", null, "Visible") : tile.tr("widget.obs.stateShow", null, "Afficher")
+        if (isHideMode) return itemHidden ? tile.tr("widget.obs.stateHidden", null, "Masqué") : tile.tr("widget.obs.stateHide", null, "Masquer")
+        return itemVisible ? tile.tr("widget.obs.stateVisible", null, "Visible") : tile.tr("widget.obs.stateHidden", null, "Masqué")
     }
     readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
     readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.60 : 0.70))))
@@ -91,13 +100,13 @@ Item {
             autoPaddingEnabled: false
         }
         Accessible.name: tile.obsDisconnected
-            ? (tile.configured ? tile.targetSource + " dans " + tile.targetScene + " (OBS déconnecté)" : "Objet OBS (OBS déconnecté)")
+            ? (tile.configured ? tile.tr("widget.obs.sourceOfflineNamed", { source: tile.targetSource, scene: tile.targetScene }, tile.targetSource + " dans " + tile.targetScene + " (OBS déconnecté)") : tile.tr("widget.obs.sourceOffline", null, "Objet OBS (OBS déconnecté)"))
             : (tile.configured
-                ? (tile.isShowMode ? "Afficher " + tile.targetSource + " dans " + tile.targetScene
-                    : tile.isHideMode ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
-                    : (tile.itemVisible ? "Masquer " + tile.targetSource + " dans " + tile.targetScene
-                        : "Afficher " + tile.targetSource + " dans " + tile.targetScene))
-                : "Objet OBS non configuré")
+                ? (tile.isShowMode ? tile.tr("widget.obs.sourceShowAccessible", { source: tile.targetSource, scene: tile.targetScene }, "Afficher " + tile.targetSource + " dans " + tile.targetScene)
+                    : tile.isHideMode ? tile.tr("widget.obs.sourceHideAccessible", { source: tile.targetSource, scene: tile.targetScene }, "Masquer " + tile.targetSource + " dans " + tile.targetScene)
+                    : (tile.itemVisible ? tile.tr("widget.obs.sourceHideAccessible", { source: tile.targetSource, scene: tile.targetScene }, "Masquer " + tile.targetSource + " dans " + tile.targetScene)
+                        : tile.tr("widget.obs.sourceShowAccessible", { source: tile.targetSource, scene: tile.targetScene }, "Afficher " + tile.targetSource + " dans " + tile.targetScene)))
+                : tile.tr("widget.obs.sourceUnconfigured", null, "Objet OBS non configuré"))
         onClicked: {
             if (tile.isShowMode) {
                 if (tile.canToggle) tile.visibilityRequested(tile.targetScene, tile.targetSource, true)
@@ -287,6 +296,7 @@ Item {
 
     ObsDisconnectedBadge {
         visible: tile.obsDisconnected
+        i18n: tile.i18n
         anchors {
             right: parent.right
             top: parent.top

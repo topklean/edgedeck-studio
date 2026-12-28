@@ -6,10 +6,11 @@ Rectangle {
     id: badge
     objectName: "obsDisconnectedBadge"
     required property var theme
+    property var i18n: null
     property bool compact: false
     property bool onImage: false
     property bool showLabel: !compact
-    property string text: "Déconnecté"
+    property string text: (i18n && typeof i18n.t === "function") ? i18n.t("widget.obs.disconnected", null, "Déconnecté") : "Déconnecté"
     readonly property color inkColor: onImage ? "#eef2f7" : theme.text
 
     enabled: false

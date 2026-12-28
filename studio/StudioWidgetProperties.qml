@@ -710,7 +710,7 @@ StudioSection {
                         caption:propertiesPanel.tr("studio.inspector.geoFont", null, "Police (px logiques)"); roleName:"fontSize"; low:10; high:80
                     }
                 }
-                Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; visible: !!win.selected && win.selected.kind === "audio_waveform" }
+                Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; i18n: propertiesPanel.i18n; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioObsSceneProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene" }
                 StudioObsSceneGridProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene_grid" }
                 StudioObsSourceProperties { win: propertiesPanel.win; visible: !!win.selected && ObsSource.isSourceKind(win.selected.kind) }

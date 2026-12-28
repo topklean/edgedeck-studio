@@ -105,5 +105,18 @@ assert.ok(read('studio/StudioObsSourceProperties.qml').includes('panel.tr("studi
 assert.ok(read('studio/StudioObsFilterProperties.qml').includes('panel.tr("studio.obs.filterToggleFold"'));
 assert.ok(read('studio/StudioObsMacroProperties.qml').includes('panel.tr("studio.obs.macroFold"'));
 assert.ok(read('studio/MonitorProperties.qml').includes('panel.tr("studio.monitor.sourceFold"'));
+// Lot 4b Waveform, OBS widgets & Twitch deck modules wiring
+assert.ok(read('modules/audio/waveform/StudioWaveformProperties.qml').includes('panel.tr("studio.waveform.fold"'));
+assert.ok(read('widgets/ObsDisconnectedBadge.qml').includes('i18n.t("widget.obs.disconnected"'));
+assert.ok(read('widgets/StreamStatusWidget.qml').includes('tile.tr("widget.obs.streamTitle"'));
+assert.ok(read('widgets/ObsSceneWidget.qml').includes('tile.tr("widget.obs.sceneDefault"'));
+assert.ok(read('widgets/ObsSceneGridWidget.qml').includes('root.tr("widget.obs.sceneGridTitle"'));
+assert.ok(read('widgets/ObsSourceWidget.qml').includes('tile.tr("widget.obs.sourceDefault"'));
+assert.ok(read('widgets/ObsFilterWidget.qml').includes('tile.tr("widget.obs.filterDefault"'));
+assert.ok(read('widgets/ObsMacroWidget.qml').includes('tile.tr("widget.obs.macroDefault"'));
+assert.ok(read('pages/FavoritesPage.qml').includes('function tr(key, params, fallbackText)'));
+assert.ok(read('modules/twitch/ChatComposerBar.qml').includes('footer.tr("twitch.composer.inputPlaceholder"'));
+assert.ok(read('modules/twitch/TwitchToolbar.qml').includes('toolbar.tr("twitch.toolbar.play"'));
+assert.ok(read('modules/twitch/TwitchSettings.qml').includes('toolbarDetails.tr("twitch.settings.importFollows"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3+4a wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3+4a+4b wiring PASS');

@@ -7,6 +7,10 @@ import "../../design/Tokens.js" as Tokens
 Rectangle {
     id: toolbarDetails
     required property var page
+    function tr(key, params, fallbackText) {
+        if (page && typeof page.tr === "function") return page.tr(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     property alias loginField: login
     property alias qualityControl: qualityBox
     property alias volumeControl: volume
@@ -37,7 +41,7 @@ Rectangle {
                 page: toolbarDetails.page
                 visible: toolbar.compact
                 Layout.fillWidth: true
-                text: "Choisir un favori"
+                text: toolbarDetails.tr("twitch.settings.pickFavorite", null, "Choisir un favori")
                 enabled: page.canUpdateFavorites && page.channels.length > 0
                 onClicked: toolbar.openFavorites()
             }
@@ -45,17 +49,17 @@ Rectangle {
                 Layout.fillWidth: true; spacing: page.gap
                 TextField {
                     id: login; enabled: !page.favoritesOpen; Layout.fillWidth: true; Layout.minimumWidth: 40; Layout.preferredHeight: page.controlHeight
-                    placeholderText: "Pseudo ou URL Twitch"; selectByMouse: true; maximumLength: 120
+                    placeholderText: toolbarDetails.tr("twitch.settings.loginPlaceholder", null, "Pseudo ou URL Twitch"); selectByMouse: true; maximumLength: 120
                     font.pixelSize: 12; color: page.shade("#e2edf9","text"); placeholderTextColor: page.shade("#9baec8","muted")
                     background: Rectangle { radius: Tokens.compactRadius; color: page.shade("#192437","surface"); border.color: login.activeFocus ? page.shade("#63e6e2","accent") : page.shade("#40516a","border") }
                     onAccepted: { if (text.trim()) { page.updateState("add", text); focus = false } }
                 }
-                DeckButton { page: toolbarDetails.page; text: "+ Ajouter"; enabled: !page.favoritesOpen && login.text.trim().length > 0 && page.canUpdateFavorites; onClicked: { page.updateState("add", login.text); login.focus = false } }
+                DeckButton { page: toolbarDetails.page; text: toolbarDetails.tr("twitch.settings.add", null, "+ Ajouter"); enabled: !page.favoritesOpen && login.text.trim().length > 0 && page.canUpdateFavorites; onClicked: { page.updateState("add", login.text); login.focus = false } }
             }
             DeckButton {
                 page: toolbarDetails.page; Layout.fillWidth: true
                 readonly property var importAccount: page.resolvedAccount !== undefined ? page.resolvedAccount : (page.twitchAccount ? page.twitchAccount.info : null)
-                text: !page.favoritesAvailable ? "Favoris indisponibles" : !page.canUpdateFavorites ? "Favoris : opération en cours" : "Importer les chaînes suivies"
+                text: !page.favoritesAvailable ? toolbarDetails.tr("twitch.settings.favoritesUnavailable", null, "Favoris indisponibles") : !page.canUpdateFavorites ? toolbarDetails.tr("twitch.settings.favoritesBusy", null, "Favoris : opération en cours") : toolbarDetails.tr("twitch.settings.importFollows", null, "Importer les chaînes suivies")
                 enabled: !page.favoritesOpen && page.canUpdateFavorites && !!page.twitchAccount &&
                     !page.twitchAccount.busy && !page.twitchAccount.changing &&
                     !!importAccount && importAccount.connected === true && importAccount.follows === true
@@ -66,31 +70,31 @@ Rectangle {
                 color: page.shade("#9baec8","muted")
                 readonly property var importAccount: page.resolvedAccount !== undefined ? page.resolvedAccount : (page.twitchAccount ? page.twitchAccount.info : null)
                 visible: !importAccount || importAccount.follows !== true
-                text: "Import : autoriser les suivis dans Studio → Comptes."
+                text: toolbarDetails.tr("twitch.settings.importHint", null, "Import : autoriser les suivis dans Studio → Comptes.")
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: page.gap
-                DeckButton { page: toolbarDetails.page; text: "Retirer"; enabled: !page.favoritesOpen && page.selected.length > 0 && page.canUpdateFavorites; onClicked: page.requestFavoriteRemoval(page.selected)
+                DeckButton { page: toolbarDetails.page; text: toolbarDetails.tr("twitch.settings.remove", null, "Retirer"); enabled: !page.favoritesOpen && page.selected.length > 0 && page.canUpdateFavorites; onClicked: page.requestFavoriteRemoval(page.selected)
                     Keys.onPressed: event => {
                         if (event.key !== Qt.Key_Delete || event.modifiers !== Qt.NoModifier) return
                         event.accepted = true
                         if (!event.isAutoRepeat && !page.chatKeyboardVisible && activeFocus)
                             page.requestFavoriteRemoval(page.selected)
                     } }
-                DeckButton { page: toolbarDetails.page; text: "Web"; enabled: !page.favoritesOpen && page.selected.length > 0; onClicked: Qt.openUrlExternally("https://www.twitch.tv/" + page.selected) }
+                DeckButton { page: toolbarDetails.page; text: toolbarDetails.tr("twitch.settings.web", null, "Web"); enabled: !page.favoritesOpen && page.selected.length > 0; onClicked: Qt.openUrlExternally("https://www.twitch.tv/" + page.selected) }
                 Item { Layout.fillWidth: true }
             }
             RowLayout {
                 Layout.fillWidth: true; spacing: page.gap
-                Text { text: "Qualité"; font.pixelSize: 12; color: page.shade("#9baec8","muted") }
+                Text { text: toolbarDetails.tr("twitch.settings.quality", null, "Qualité"); font.pixelSize: 12; color: page.shade("#9baec8","muted") }
                 ComboBox { id: qualityBox; Layout.preferredWidth: 77; Layout.preferredHeight: page.controlHeight; font.pixelSize: 12; model: ["360p", "480p", "720p", "1080p", "Auto"]; currentIndex: 4; onActivated: { page.quality = currentText === "Auto" ? "best" : currentText; if (page.wantPlayback) page.startPlayback(true) } }
-                DeckIconButton { page: toolbarDetails.page; Layout.preferredWidth: 40; text: "Mode allégé"; glyph: "light"; selectedMode: page.light; onClicked: page.light = !page.light }
+                DeckIconButton { page: toolbarDetails.page; Layout.preferredWidth: 40; text: toolbarDetails.tr("twitch.settings.lightMode", null, "Mode allégé"); glyph: "light"; selectedMode: page.light; onClicked: page.light = !page.light }
                 Item { Layout.fillWidth: true }
             }
             RowLayout {
                 visible: !page.favoritesOpen
                 Layout.fillWidth: true; spacing: page.gap
-                Text { text: "Volume"; color: page.shade("#9baec8","muted"); font.pixelSize: 11 }
+                Text { text: toolbarDetails.tr("twitch.settings.volume", null, "Volume"); color: page.shade("#9baec8","muted"); font.pixelSize: 11 }
                 Slider {
                     id: volume
                     Layout.fillWidth: true; Layout.minimumWidth: 36; Layout.preferredHeight: 22
@@ -105,7 +109,7 @@ Rectangle {
             }
             Text {
                 Layout.fillWidth: true; visible: !page.favoritesOpen && (!page.light || page.notice.indexOf("Import") === 0)
-                text: page.notice + " • " + (player.playbackState === MediaPlayer.PlayingState ? page.actualQuality : "Arrêt")
+                text: page.notice + " • " + (player.playbackState === MediaPlayer.PlayingState ? page.actualQuality : toolbarDetails.tr("twitch.settings.stopped", null, "Arrêt"))
                 color: page.shade("#9baec8","muted"); font.pixelSize: 11; elide: Text.ElideRight; textFormat: Text.PlainText
             }
         }

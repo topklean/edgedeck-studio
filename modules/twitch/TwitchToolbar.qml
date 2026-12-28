@@ -91,12 +91,16 @@ Design.EdgeSurface {
     color: Qt.rgba(panelTone.r, panelTone.g, panelTone.b, Tokens.twitchToolbarBackgroundOpacity(page))
     border.width: Tokens.twitchToolbarBorderWidth(page)
     border.color: Qt.rgba(borderTone.r, borderTone.g, borderTone.b, Tokens.toolbarBorderOpacity)
+    function tr(key, params, fallbackText) {
+        if (page && typeof page.tr === "function") return page.tr(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     MouseArea { id: toolbarBackground; anchors.fill: parent; acceptedButtons: Qt.LeftButton | Qt.RightButton }
     Row {
         anchors.centerIn: parent; spacing: toolbar.metrics.spacing
         Item {
             width: toolbar.metrics.grip; height: toolbar.metrics.button
-            Accessible.name: "Déplacer la barre Twitch"
+            Accessible.name: toolbar.tr("twitch.toolbar.moveAccessible", null, "Déplacer la barre Twitch")
             Rectangle {
                 anchors.fill: parent; radius: Tokens.compactRadius
                 color: moveGrip.pressed ? page.shade("#334762","border") : "transparent"
@@ -141,8 +145,8 @@ Design.EdgeSurface {
             width: toolbar.metrics.selector; height: Tokens.iconButtonSize
             enabled: visible && page.canUpdateFavorites && page.channels.length > 0
             padding: 5
-            Accessible.name: "Choisir un favori Twitch"
-            text: page.selected ? page.profileName(page.selected) : "Favoris"
+            Accessible.name: toolbar.tr("twitch.toolbar.pickFavoriteAccessible", null, "Choisir un favori Twitch")
+            text: page.selected ? page.profileName(page.selected) : toolbar.tr("twitch.toolbar.favorites", null, "Favoris")
             onClicked: toolbar.openFavorites()
             contentItem: RowLayout {
                 spacing: 6
@@ -163,16 +167,16 @@ Design.EdgeSurface {
                 outlineColor: page.shade("#40516a","border")
             }
         }
-        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: playButton; text: page.wantPlayback ? "Arrêter" : "Lecture"; glyph: page.wantPlayback ? "stop" : "play"; selectedMode: page.wantPlayback; enabled: page.wantPlayback || page.selected.length > 0; onClicked: { if (page.wantPlayback) { page.stopPlayback(); page.videoStatus = "Lecture arrêtée." } else page.startPlayback() } }
-        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: muteButton; text: audio.userMuted ? "Activer le son" : "Couper le son"; glyph: audio.userMuted ? "volume-off" : "volume-on"; selectedMode: !audio.userMuted; onClicked: audio.userMuted = !audio.userMuted }
-        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: zoomButton; text: page.zoomed ? "Image entière" : "Zoom vidéo"; glyph: page.zoomed ? "zoom-out" : "zoom-in"; selectedMode: page.zoomed; onClicked: page.zoomed = !page.zoomed }
+        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: playButton; text: page.wantPlayback ? toolbar.tr("twitch.toolbar.stop", null, "Arrêter") : toolbar.tr("twitch.toolbar.play", null, "Lecture"); glyph: page.wantPlayback ? "stop" : "play"; selectedMode: page.wantPlayback; enabled: page.wantPlayback || page.selected.length > 0; onClicked: { if (page.wantPlayback) { page.stopPlayback(); page.videoStatus = toolbar.tr("twitch.toolbar.playbackStopped", null, "Lecture arrêtée.") } else page.startPlayback() } }
+        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: muteButton; text: audio.userMuted ? toolbar.tr("twitch.toolbar.unmute", null, "Activer le son") : toolbar.tr("twitch.toolbar.mute", null, "Couper le son"); glyph: audio.userMuted ? "volume-off" : "volume-on"; selectedMode: !audio.userMuted; onClicked: audio.userMuted = !audio.userMuted }
+        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: zoomButton; text: page.zoomed ? toolbar.tr("twitch.toolbar.fitVideo", null, "Image entière") : toolbar.tr("twitch.toolbar.zoomVideo", null, "Zoom vidéo"); glyph: page.zoomed ? "zoom-out" : "zoom-in"; selectedMode: page.zoomed; onClicked: page.zoomed = !page.zoomed }
         DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width;
             id: chatButton
-            text: page.chatVisible ? "Masquer le chat" : "Afficher le chat"
+            text: page.chatVisible ? toolbar.tr("twitch.toolbar.hideChat", null, "Masquer le chat") : toolbar.tr("twitch.toolbar.showChat", null, "Afficher le chat")
             glyph: page.chatVisible ? "panel-close" : "panel-open"
             selectedMode: page.chatVisible
             onClicked: page.setChatVisible(!page.chatVisible)
         }
-        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: detailsButton; text: "Réglages et gestion des favoris"; glyph: "more"; selectedMode: page.toolbarDetailsOpen; onClicked: page.toggleToolbarDetails() }
+        DeckIconButton { page: toolbar.page; width: toolbar.metrics.button; height: width; id: detailsButton; text: toolbar.tr("twitch.toolbar.settingsAccessible", null, "Réglages et gestion des favoris"); glyph: "more"; selectedMode: page.toolbarDetailsOpen; onClicked: page.toggleToolbarDetails() }
     }
 }

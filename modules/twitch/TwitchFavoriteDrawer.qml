@@ -88,7 +88,11 @@ Item {
                     readonly property bool live: drawer.page.profileLive(modelData)
                     readonly property bool current: modelData === drawer.page.selected
                     text: drawer.page.profileName(modelData)
-                    Accessible.name: text + (live ? ", en direct" : drawer.page.profileOffline(modelData) ? ", hors ligne" : "")
+                    Accessible.name: text + (live
+                        ? ((drawer.page && typeof drawer.page.tr === "function") ? drawer.page.tr("twitch.drawer.liveSuffix", null, ", en direct") : ", en direct")
+                        : drawer.page.profileOffline(modelData)
+                            ? ((drawer.page && typeof drawer.page.tr === "function") ? drawer.page.tr("twitch.drawer.offlineSuffix", null, ", hors ligne") : ", hors ligne")
+                            : "")
                     onClicked: {
                         drawer.opened = false
                         drawer.page.updateState("select",modelData)

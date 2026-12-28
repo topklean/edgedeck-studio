@@ -187,22 +187,22 @@ Item {
         }
     }
     Component { id:streamStatusComp
-        StreamStatusWidget { frameless:host.frameless; theme:host.theme; label:host.label; obs:host.service.obs; valueSize:host.valueSize; preview:false }
+        StreamStatusWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; label:host.label; obs:host.service.obs; valueSize:host.valueSize; preview:false }
     }
     Component { id:obsSceneComp
-        ObsSceneWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsScenePrefs; titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onSceneRequested: name => host.service.switchObsScene(name) }
+        ObsSceneWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; label:host.label; preferencesJson:host.obsScenePrefs; titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onSceneRequested: name => host.service.switchObsScene(name) }
     }
     Component { id:obsSceneGridComp
-        ObsSceneGridWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsSceneGridPrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onSceneRequested: name => host.service.switchObsScene(name) }
+        ObsSceneGridWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; label:host.label; preferencesJson:host.obsSceneGridPrefs; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onSceneRequested: name => host.service.switchObsScene(name) }
     }
     Component { id:obsSourceComp
-        ObsSourceWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsSourcePrefs; actionMode:ObsSource.actionModeFor(host.kind); titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onVisibilityRequested: (scene, source, visible) => host.service.setObsSceneItem(scene, source, visible) }
+        ObsSourceWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; label:host.label; preferencesJson:host.obsSourcePrefs; actionMode:ObsSource.actionModeFor(host.kind); titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onVisibilityRequested: (scene, source, visible) => host.service.setObsSceneItem(scene, source, visible) }
     }
     Component { id:obsFilterComp
-        ObsFilterWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.obsFilterPrefs; actionMode:ObsFilter.actionModeFor(host.kind); titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onFilterVisibilityRequested: (source, filter, visible) => host.service.setObsSourceFilter(source, filter, visible); onFilterToggleRequested: (source, filter) => host.service.toggleObsSourceFilter(source, filter) }
+        ObsFilterWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; label:host.label; preferencesJson:host.obsFilterPrefs; actionMode:ObsFilter.actionModeFor(host.kind); titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsError:host.service.obsCommandError; valueSize:host.valueSize; preview:false; onFilterVisibilityRequested: (source, filter, visible) => host.service.setObsSourceFilter(source, filter, visible); onFilterToggleRequested: (source, filter) => host.service.toggleObsSourceFilter(source, filter) }
     }
     Component { id:obsMacroComp
-        ObsMacroWidget { frameless:host.frameless; theme:host.theme; widgetId:host.widgetId; label:host.label; preferencesJson:host.obsMacroPrefs; titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsMacro:host.service.obsMacro; valueSize:host.valueSize; preview:false; onRunRequested: (wid, steps) => host.service.runObsMacro(wid, steps); onCancelRequested: host.service.cancelObsMacro() }
+        ObsMacroWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; widgetId:host.widgetId; label:host.label; preferencesJson:host.obsMacroPrefs; titleVAlign:host.titleVAlign; obs:host.service.obs; obsBusy:host.service.obsBusy; obsMacro:host.service.obsMacro; valueSize:host.valueSize; preview:false; onRunRequested: (wid, steps) => host.service.runObsMacro(wid, steps); onCancelRequested: host.service.cancelObsMacro() }
     }
     Component { id:groupFrameComp
         GroupFrameWidget { frameless:host.frameless; theme:host.theme; label:host.label; preferencesJson:host.groupFramePrefs; titleVAlign:host.titleVAlign; valueSize:host.valueSize; preview:false }
@@ -237,7 +237,7 @@ Item {
         TwitchFavoritesWidget { favorites:host.resolvedFavorites; theme:host.theme; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; twitchAccountId:host.twitchAccountId; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
     }
     Component { id:favComp
-        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
+        Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; i18n:host.i18n; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
     }
     Component { id:twitchComp
         Item {

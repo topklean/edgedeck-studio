@@ -9,6 +9,15 @@ import "ObsSceneGrid.js" as ObsSceneGrid
 Item {
     id: root
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property var obs: ({})
     property bool obsBusy: false
     property string obsError: ""
@@ -55,7 +64,7 @@ Item {
     readonly property int titleFontPx: Math.max(10, Math.min(18, Math.round(valueSize * (dense ? 0.68 : 0.78))))
     readonly property int headerFontPx: Math.max(10, Math.min(14, Math.round(dense ? 11 : 12)))
     readonly property int badgeFontPx: Math.max(9, Math.min(11, Math.round(dense ? 9 : 10)))
-    readonly property string headerTitle: label && label.trim().length > 0 ? label.trim() : "Scènes OBS"
+    readonly property string headerTitle: label && label.trim().length > 0 ? label.trim() : root.tr("widget.obs.sceneGridTitle", null, "Scènes OBS")
 
     Rectangle {
         id: card
@@ -379,8 +388,8 @@ Item {
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
                             text: root.obsDisconnected
-                                ? "En attente d'OBS Studio…"
-                                : (root.allScenes.length > 0 ? "Toutes les scènes sont masquées" : "Aucune scène OBS détectée")
+                                ? root.tr("widget.obs.waitingObs", null, "En attente d'OBS Studio…")
+                                : (root.allScenes.length > 0 ? root.tr("widget.obs.allScenesHidden", null, "Toutes les scènes sont masquées") : root.tr("widget.obs.noScenesDetected", null, "Aucune scène OBS détectée"))
                             color: root.theme.muted
                             font.pixelSize: Math.max(11, Math.min(14, root.titleFontPx))
                             font.bold: true
@@ -392,7 +401,7 @@ Item {
                             width: parent.width
                             horizontalAlignment: Text.AlignHCenter
                             wrapMode: Text.Wrap
-                            text: "Réactive des scènes dans les propriétés Studio."
+                            text: root.tr("widget.obs.reenableScenesHint", null, "Réactive des scènes dans les propriétés Studio.")
                             color: root.theme.muted
                             font.pixelSize: 11
                             textFormat: Text.PlainText
@@ -406,6 +415,7 @@ Item {
     ObsDisconnectedBadge {
         visible: root.obsDisconnected
         theme: root.theme
+        i18n: root.i18n
         compact: root.width < 150 || root.height < 90
         anchors.top: parent.top
         anchors.right: parent.right

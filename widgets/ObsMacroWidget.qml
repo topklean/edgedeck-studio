@@ -9,6 +9,20 @@ import "ObsMacro.js" as ObsMacro
 Item {
     id: tile
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
     property string widgetId: ""
     property var obs: ({})
     property bool obsBusy: false
@@ -56,23 +70,23 @@ Item {
     readonly property color contentInk: hasCustomImage ? "#ffffff" : (isThisRunning ? onAccentColor : (obsDisconnected ? theme.muted : ((obsReady && configured) || preview ? theme.text : theme.muted)))
     readonly property color glyphInk: isThisRunning ? onAccentColor : (obsDisconnected ? theme.muted : ((configured && obsReady) || preview ? theme.accent : theme.muted))
     readonly property color subInk: hasCustomImage ? "#e2edf9" : (isThisRunning ? onAccentColor : theme.muted)
-    readonly property string displayTitle: label || (preview ? "Macro OBS" : (configured ? "Macro OBS" : "Configurer macro"))
+    readonly property string displayTitle: label || (preview ? tile.tr("widget.obs.macroDefault", null, "Macro OBS") : (configured ? tile.tr("widget.obs.macroDefault", null, "Macro OBS") : tile.tr("widget.obs.configureMacro", null, "Configurer macro")))
     readonly property string statusText: {
         if (preview) {
             const count = allSteps.length
-            return count > 0 ? count + (count > 1 ? " étapes" : " étape") : "Séquence OBS"
+            return count > 0 ? tile.trn("widget.obs.macroSteps", count, null, "{count} étape", "{count} étapes") : tile.tr("widget.obs.macroSequence", null, "Séquence OBS")
         }
         if (isThisRunning) {
             const idx = (macroState.stepIndex >= 0 ? macroState.stepIndex + 1 : 1) + "/" + Math.max(1, macroState.totalSteps)
             if (isTimerStep) return ObsMacro.formatCountdown(macroState.remainingMs) + " · " + idx
-            return "Étape " + idx
+            return tile.tr("widget.obs.macroRunningStep", { step: idx }, "Étape " + idx)
         }
         if (obsDisconnected) return ""
-        if (otherRunning) return "Occupé"
+        if (otherRunning) return tile.tr("widget.obs.macroBusy", null, "Occupé")
         if (!configured) return ""
-        if (hasError) return "Erreur OBS"
+        if (hasError) return tile.tr("widget.obs.macroError", null, "Erreur OBS")
         const n = readySteps.length
-        return n + (n > 1 ? " actions" : " action")
+        return tile.trn("widget.obs.macroActions", n, null, "{count} action", "{count} actions")
     }
     readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
     readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.60 : 0.70))))
@@ -94,10 +108,10 @@ Item {
             autoPaddingEnabled: false
         }
         Accessible.name: tile.obsDisconnected
-            ? ("Macro OBS " + tile.displayTitle + " (OBS déconnecté)")
+            ? tile.tr("widget.obs.macroOfflineAccessible", { title: tile.displayTitle }, "Macro OBS " + tile.displayTitle + " (OBS déconnecté)")
             : (tile.isThisRunning
-                ? "Arrêter la macro OBS " + tile.displayTitle
-                : (tile.configured ? "Exécuter la macro OBS " + tile.displayTitle : "Macro OBS non configurée"))
+                ? tile.tr("widget.obs.macroStopAccessible", { title: tile.displayTitle }, "Arrêter la macro OBS " + tile.displayTitle)
+                : (tile.configured ? tile.tr("widget.obs.macroRunAccessible", { title: tile.displayTitle }, "Exécuter la macro OBS " + tile.displayTitle) : tile.tr("widget.obs.macroUnconfigured", null, "Macro OBS non configurée")))
         onClicked: {
             if (tile.isThisRunning) tile.cancelRequested()
             else if (tile.canClick) tile.runRequested(tile.widgetId, tile.readySteps)
@@ -275,6 +289,7 @@ Item {
 
     ObsDisconnectedBadge {
         visible: tile.obsDisconnected
+        i18n: tile.i18n
         anchors {
             right: parent.right
             top: parent.top

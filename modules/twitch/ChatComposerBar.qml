@@ -9,6 +9,10 @@ Item {
     id: footer
     required property var page
     required property var controller
+    function tr(key, params, fallbackText) {
+        if (page && typeof page.tr === "function") return page.tr(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     property alias editor: draft
     height: content.implicitHeight + 10
     Design.EdgeSurface {
@@ -28,7 +32,7 @@ Item {
         spacing: 4
         Text {
             Layout.fillWidth: true
-            text: footer.controller.senderLogin ? (footer.controller.senderId ? "@" : "Lecture seule · @") + footer.controller.senderLogin + (footer.controller.channel ? " → #" + footer.controller.channel : "") : "Compte Twitch · Studio → Comptes"
+            text: footer.controller.senderLogin ? (footer.controller.senderId ? "@" : footer.tr("twitch.composer.readOnlyPrefix", null, "Lecture seule · @")) + footer.controller.senderLogin + (footer.controller.channel ? " → #" + footer.controller.channel : "") : footer.tr("twitch.composer.accountHint", null, "Compte Twitch · Studio → Comptes")
             color: footer.page.shade("#63e6e2","accent")
             font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText; elide: Text.ElideRight
         }
@@ -41,7 +45,7 @@ Item {
                 color: footer.page.shade("#b7a0ff","secondary"); font.pixelSize: 12
             }
             DeckButton {
-                page: footer.page; objectName: "chatCancelReply"; text: "×"; Accessible.name: "Annuler la réponse"
+                page: footer.page; objectName: "chatCancelReply"; text: "×"; Accessible.name: footer.tr("twitch.composer.cancelReply", null, "Annuler la réponse")
                 Layout.preferredWidth: 32; Layout.preferredHeight: 28
                 focusPolicy: Qt.NoFocus; enabled: !footer.controller.sending; onClicked: footer.controller.clearReply()
             }
@@ -51,9 +55,9 @@ Item {
             TextField {
                 id: draft
                 objectName: "chatDraft"
-                Accessible.name: "Message Twitch"
+                Accessible.name: footer.tr("twitch.composer.inputAccessible", null, "Message Twitch")
                 Layout.fillWidth: true; Layout.minimumWidth: 0; Layout.preferredHeight: 34
-                placeholderText: "Écrire dans le chat…"
+                placeholderText: footer.tr("twitch.composer.inputPlaceholder", null, "Écrire dans le chat…")
                 placeholderTextColor: footer.page.shade("#8193ad","muted")
                 color: footer.page.shade("#e2edf9","text"); font.pixelSize: 14
                 selectionColor: footer.page.shade("#63e6e2","accent")
@@ -71,14 +75,14 @@ Item {
                 }
             }
             DeckIconButton {
-                page: footer.page; objectName: "chatKeyboardToggle"; glyph: "keyboard"; text: footer.controller.keyboard ? "Masquer le clavier" : "Afficher le clavier"
+                page: footer.page; objectName: "chatKeyboardToggle"; glyph: "keyboard"; text: footer.controller.keyboard ? footer.tr("twitch.composer.hideKeyboard", null, "Masquer le clavier") : footer.tr("twitch.composer.showKeyboard", null, "Afficher le clavier")
                 Layout.preferredWidth: 38; Layout.preferredHeight: 34
                 selectedMode: footer.controller.keyboard; focusPolicy: Qt.NoFocus
                 enabled: !footer.controller.sending
                 onClicked: { if (footer.controller.keyboard) footer.controller.hideKeyboard(); else { footer.controller.keyboard = true; draft.forceActiveFocus() } }
             }
             DeckIconButton {
-                page: footer.page; objectName: "chatSend"; glyph: "send"; text: "Envoyer le message"
+                page: footer.page; objectName: "chatSend"; glyph: "send"; text: footer.tr("twitch.composer.send", null, "Envoyer le message")
                 Layout.preferredWidth: 38; Layout.preferredHeight: 34
                 selectedMode: enabled; focusPolicy: Qt.NoFocus
                 enabled: footer.controller.available && !footer.controller.sending && footer.controller.validDraft

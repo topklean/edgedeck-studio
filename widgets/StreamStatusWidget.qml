@@ -7,6 +7,15 @@ import "../design" as Design
 Rectangle {
     id: tile
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property var obs: ({})
     property string label: ""
     property int valueSize: 24
@@ -14,7 +23,7 @@ Rectangle {
     property bool preview: false
 
     readonly property var sourceData: preview
-        ? ({status:"live", obs_connected:true, streaming:true, reconnecting:false, bitrate_kbps:6000, fps:60.0, dropped_frames:0, total_frames:3600, duration_ms:5050000, message:"Aperçu OBS WebSocket"})
+        ? ({status:"live", obs_connected:true, streaming:true, reconnecting:false, bitrate_kbps:6000, fps:60.0, dropped_frames:0, total_frames:3600, duration_ms:5050000, message:tile.tr("widget.obs.streamPreview", null, "Aperçu OBS WebSocket")})
         : (obs || ({}))
     readonly property string statusKey: typeof sourceData.status === "string" ? sourceData.status : "disconnected"
     readonly property bool isLive: statusKey === "live"
@@ -24,7 +33,7 @@ Rectangle {
     readonly property bool compact: width < 240 || height < 105
     readonly property bool showFooter: height >= 115
 
-    readonly property string stateLabel: isLive ? "Connecté" : isReconnecting ? "Reconnexion" : "Déconnecté"
+    readonly property string stateLabel: isLive ? tile.tr("widget.obs.connected", null, "Connecté") : isReconnecting ? tile.tr("widget.obs.reconnecting", null, "Reconnexion") : tile.tr("widget.obs.disconnected", null, "Déconnecté")
     readonly property color stateColor: isLive ? Tokens.liveColor : isReconnecting ? "#f6c453" : (statusKey === "auth_error" || statusKey === "error" ? "#ff7979" : theme.muted)
 
     function formatBitrate(kbps) {
@@ -47,16 +56,16 @@ Rectangle {
     readonly property string bitrateText: isLive || isReconnecting ? formatBitrate(sourceData.bitrate_kbps) : "—"
     readonly property string fpsText: obsConnected ? formatFps(sourceData.fps) : "—"
     readonly property string footerText: {
-        if (preview) return "Aperçu OBS WebSocket"
+        if (preview) return tile.tr("widget.obs.streamPreview", null, "Aperçu OBS WebSocket")
         if (isLive) {
             const parts = []
             const dur = formatDuration(sourceData.duration_ms)
             if (dur) parts.push(dur)
             if (typeof sourceData.dropped_frames === "number" && isFinite(sourceData.dropped_frames))
-                parts.push("Perdues : " + Math.round(sourceData.dropped_frames))
-            return parts.length ? parts.join(" · ") : (sourceData.message || "OBS Studio · En direct")
+                parts.push(tile.tr("widget.obs.dropped", { count: Math.round(sourceData.dropped_frames) }, "Perdues : " + Math.round(sourceData.dropped_frames)))
+            return parts.length ? parts.join(" · ") : (sourceData.message || tile.tr("widget.obs.liveDefault", null, "OBS Studio · En direct"))
         }
-        return typeof sourceData.message === "string" && sourceData.message.length > 0 ? sourceData.message : "OBS Studio hors ligne"
+        return typeof sourceData.message === "string" && sourceData.message.length > 0 ? sourceData.message : tile.tr("widget.obs.offlineDefault", null, "OBS Studio hors ligne")
     }
     readonly property int metricFont: Math.max(12, Math.min(valueSize, Math.floor((height - (showFooter ? 58 : 36)) * (compact ? 0.42 : 0.48))))
 
@@ -88,7 +97,7 @@ Rectangle {
             spacing: 6
             Text {
                 Layout.fillWidth: true
-                text: tile.label || "ÉTAT DU STREAM"
+                text: tile.label || tile.tr("widget.obs.streamTitle", null, "ÉTAT DU STREAM")
                 color: tile.obsDisconnected ? tile.theme.muted : tile.theme.accent
                 font.pixelSize: tile.compact ? 10 : 12
                 font.bold: true
@@ -164,7 +173,7 @@ Rectangle {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
-                        text: "DÉBIT"
+                        text: tile.tr("widget.obs.bitrate", null, "DÉBIT")
                         color: tile.theme.muted
                         font.pixelSize: tile.compact ? 9 : 11
                         font.bold: true
@@ -199,7 +208,7 @@ Rectangle {
                     spacing: 2
                     Text {
                         Layout.fillWidth: true
-                        text: "FPS"
+                        text: tile.tr("widget.obs.fps", null, "FPS")
                         color: tile.theme.muted
                         font.pixelSize: tile.compact ? 9 : 11
                         font.bold: true
