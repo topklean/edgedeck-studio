@@ -86,7 +86,11 @@ StudioSection {
         return out
     }
     readonly property bool allSelectedObs: multiSelected && selectedRows.length > 1 && selectedRows.every(w => w.kind === "obs_scene" || ObsSource.isSourceKind(w.kind) || ObsFilter.isFilterKind(w.kind) || w.kind === "obs_macro")
-    readonly property bool allSelectedMonitor: multiSelected && selectedRows.length > 1 && selectedRows.every(w => win.store.isMonitor(w.kind) || win.store.isSummary(w.kind))
+    readonly property var monitorSelectedIds: selectedRows.filter(w => win.store.isMonitor(w.kind) || win.store.isSummary(w.kind)).map(w => w.wid)
+    readonly property bool hasMonitorSelected: monitorSelectedIds.length > 0
+    readonly property bool allSelectedMonitor: multiSelected && selectedRows.length > 1 && monitorSelectedIds.length === selectedRows.length
+    readonly property bool singleIsMonitorOrSummary: singleSelected && (win.store.isMonitor(win.selected.kind) || win.store.isSummary(win.selected.kind))
+    readonly property bool singleIsFullPage: singleSelected && ["system", "favorites", "twitch", "video"].includes(win.selected.kind)
     readonly property var fontEditableIds: {
         const excluded = ["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"]
         return selectedRows.filter(w => excluded.indexOf(w.kind) < 0).map(w => w.wid)
@@ -601,12 +605,27 @@ StudioSection {
                     }
                 }
                 StudioFold {
-                    visible: propertiesPanel.allSelectedMonitor
+                    objectName: "multiAppearanceFold"
+                    visible: propertiesPanel.multiSelected
                     title: propertiesPanel.tr("studio.inspector.batchGlobalFold", null, "Apparence globale (lot)"); expanded: true
                     StudioSwitch {
+                        objectName: "multiInheritGlobalSwitch"
                         text: propertiesPanel.tr("studio.inspector.inheritGlobal", null, "Hériter de l’apparence globale")
-                        checked: propertiesPanel.selectedRows.length > 0 && propertiesPanel.selectedRows.every(w => w.monitorUseGlobalDesign === true)
-                        onToggled: win.store.setOptionMany(win.selectedIds, "monitorUseGlobalDesign", checked)
+                        enabled: propertiesPanel.hasMonitorSelected && win.store.ready
+                        checked: propertiesPanel.hasMonitorSelected && propertiesPanel.selectedRows
+                            .filter(w => win.store.isMonitor(w.kind) || win.store.isSummary(w.kind))
+                            .every(w => w.monitorUseGlobalDesign === true)
+                        onToggled: if (propertiesPanel.hasMonitorSelected) win.store.setOptionMany(propertiesPanel.monitorSelectedIds, "monitorUseGlobalDesign", checked)
+                    }
+                    StudioSmallText {
+                        visible: !propertiesPanel.hasMonitorSelected
+                        theme: propertiesPanel.editorColors
+                        text: propertiesPanel.tr("studio.inspector.inheritGlobalBatchNoneNote", null, "Aucun widget sélectionné ne dispose de style de carte local configurable.")
+                    }
+                    StudioSmallText {
+                        visible: propertiesPanel.hasMonitorSelected && !propertiesPanel.allSelectedMonitor
+                        theme: propertiesPanel.editorColors
+                        text: propertiesPanel.tr("studio.inspector.inheritGlobalBatchPartialNote", { count: propertiesPanel.monitorSelectedIds.length }, "S’applique uniquement aux " + propertiesPanel.monitorSelectedIds.length + " widgets de monitoring sélectionnés.")
                     }
                 }
             }
@@ -833,7 +852,27 @@ StudioSection {
                 StudioMusicPlayerProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "music_player" }
                 StudioTwitchAccountProperties { win: propertiesPanel.win; visible: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
-                MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
+                MonitorProperties { Layout.fillWidth:true; visible:propertiesPanel.singleIsMonitorOrSummary; store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
+                StudioFold {
+                    objectName: "widgetAppearanceInfoFold"
+                    visible: propertiesPanel.singleSelected && !propertiesPanel.singleIsMonitorOrSummary
+                    Layout.fillWidth: true
+                    title: propertiesPanel.tr("studio.monitor.appearanceFold", null, "Apparence et informations")
+                    expanded: false
+                    StudioSwitch {
+                        objectName: "widgetInheritGlobalSwitch"
+                        text: propertiesPanel.tr("studio.monitor.inheritGlobal", null, "Hériter du design global")
+                        enabled: false
+                        checked: !propertiesPanel.singleIsFullPage
+                    }
+                    StudioSmallText {
+                        objectName: "widgetInheritGlobalReason"
+                        theme: propertiesPanel.editorColors
+                        text: propertiesPanel.singleIsFullPage
+                            ? propertiesPanel.tr("studio.inspector.inheritGlobalFullPageNote", null, "Non applicable aux widgets pleine page.")
+                            : propertiesPanel.tr("studio.inspector.inheritGlobalAlwaysNote", null, "Ce widget suit toujours le design global (aucun style de carte local).")
+                    }
+                }
                 StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:propertiesPanel.tr("studio.inspector.filePathLabel", null, "Chemin absolu du fichier / dossier") }
                 StudioPropertyInput { win: propertiesPanel.win; visible:!!win.selected && ["image","video"].includes(win.selected.kind); Layout.fillWidth:true; roleName:"path"; maximumLength:2000; placeholderText:"/home/…" }
                 StudioAudioRoute {
