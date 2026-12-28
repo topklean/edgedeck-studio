@@ -233,6 +233,7 @@ FloatingWindow {
                 DrawerSettings {
                     id: drawerSettings
                     i18n: win.i18n
+                    popupZoom: win.uiScale
                     anchors.fill:parent; anchors.margins:12
                     visible:win.drawerTab; store:win.globalStore; service:win.service
                 }

@@ -41,7 +41,7 @@ assert.equal((s.match(/^        StudioTab\s*\{/gm)||[]).length,4);
 assert.equal((s.match(/width: Math.floor\(studioTabs.tabSpace \* 0.20\)/g)||[]).length,2);
 assert.equal((s.match(/width: Math.floor\(studioTabs.tabSpace \* 0.34\)/g)||[]).length,1);
 assert.ok(s.indexOf('tabId: "global"') < s.indexOf('tabId: "pages"'), 'Global tab precedes Pages & widgets');
-for (const file of ['studio/GlobalSettings.qml', 'studio/AppearanceSettings.qml']) {
+for (const file of ['studio/GlobalSettings.qml', 'studio/AppearanceSettings.qml', 'studio/DrawerSettings.qml', 'studio/AccountSettings.qml']) {
   const src = fs.readFileSync(__dirname + '/../' + file, 'utf8');
   assert.doesNotMatch(src, /(^|[^.\w])ComboBox\s*\{/m, file + ' must use themed StudioComboBox');
 }

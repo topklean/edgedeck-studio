@@ -73,23 +73,146 @@ Item {
         Text { text: parent.granted ? panel.tr("studio.accounts.granted", null, "Autorisé") : panel.tr("studio.accounts.notGranted", null, "Non autorisé"); color: parent.granted ? panel.editorColors.accentText : panel.editorColors.muted; font.pixelSize: 13 }
     }
     RowLayout {
-        anchors.fill: parent; spacing: 12
+        anchors.fill: parent; spacing: 14
         Rectangle {
-            Layout.preferredWidth: 214; Layout.fillHeight: true; radius: 8; color: panel.editorColors.panel
+            Layout.preferredWidth: 232; Layout.minimumWidth: 232; Layout.fillHeight: true
+            radius: 12; color: panel.editorColors.panel
+            border.width: 1; border.color: panel.editorColors.border
             ColumnLayout {
-                anchors.fill: parent; anchors.margins: 12; spacing: 8
-                Note { text: panel.tr("studio.accounts.platformsHeading", null, "PLATEFORMES"); font.bold: true }
-                Repeater {
-                    model: ["Twitch", "YouTube"]
-                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: panel.categoryLabel(modelData); selected: panel.category === modelData; onClicked: panel.category = modelData }
+                anchors.fill: parent; anchors.margins: 10; spacing: 10
+                ScrollView {
+                    id: accountNavScroll
+                    Layout.fillWidth: true; Layout.fillHeight: true
+                    contentWidth: availableWidth; clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                    ColumnLayout {
+                        width: accountNavScroll.availableWidth; spacing: 12
+
+                        // Distinct card group 1: Platforms
+                        Rectangle {
+                            objectName: "accountsNavGroupPlatforms"
+                            Layout.fillWidth: true
+                            implicitHeight: platformsGroupCol.implicitHeight + 16
+                            radius: 10
+                            color: panel.editorColors.bg
+                            border.width: 1
+                            border.color: (panel.category === "Twitch" || panel.category === "YouTube")
+                                ? panel.editorColors.accent : panel.editorColors.border
+
+                            ColumnLayout {
+                                id: platformsGroupCol
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 4; Layout.rightMargin: 4; Layout.bottomMargin: 2
+                                    spacing: 6
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: panel.tr("studio.accounts.platformsHeading", null, "PLATEFORMES").toUpperCase()
+                                        color: panel.editorColors.accentText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        font.letterSpacing: 0.7
+                                        textFormat: Text.PlainText
+                                    }
+                                    Rectangle {
+                                        implicitWidth: 20; implicitHeight: 18; radius: 9
+                                        color: panel.editorColors.surface
+                                        border.width: 1; border.color: panel.editorColors.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "2"
+                                            color: panel.editorColors.muted
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: 2
+                                    height: 1
+                                    color: panel.editorColors.border
+                                    opacity: 0.65
+                                }
+
+                                Repeater {
+                                    model: ["Twitch", "YouTube"]
+                                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: panel.categoryLabel(modelData); selected: panel.category === modelData; onClicked: panel.category = modelData }
+                                }
+                            }
+                        }
+
+                        // Distinct card group 2: Tools
+                        Rectangle {
+                            objectName: "accountsNavGroupTools"
+                            Layout.fillWidth: true
+                            implicitHeight: toolsGroupCol.implicitHeight + 16
+                            radius: 10
+                            color: panel.editorColors.bg
+                            border.width: 1
+                            border.color: (panel.category === "OBS Studio" || panel.category === "Autres outils")
+                                ? panel.editorColors.accent : panel.editorColors.border
+
+                            ColumnLayout {
+                                id: toolsGroupCol
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 4; Layout.rightMargin: 4; Layout.bottomMargin: 2
+                                    spacing: 6
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: panel.tr("studio.accounts.toolsHeading", null, "OUTILS").toUpperCase()
+                                        color: panel.editorColors.accentText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        font.letterSpacing: 0.7
+                                        textFormat: Text.PlainText
+                                    }
+                                    Rectangle {
+                                        implicitWidth: 20; implicitHeight: 18; radius: 9
+                                        color: panel.editorColors.surface
+                                        border.width: 1; border.color: panel.editorColors.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "2"
+                                            color: panel.editorColors.muted
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: 2
+                                    height: 1
+                                    color: panel.editorColors.border
+                                    opacity: 0.65
+                                }
+
+                                Repeater {
+                                    model: ["OBS Studio", "Autres outils"]
+                                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: panel.categoryLabel(modelData); selected: panel.category === modelData; onClicked: panel.category = modelData }
+                                }
+                            }
+                        }
+                    }
                 }
-                Rule {}
-                Note { text: panel.tr("studio.accounts.toolsHeading", null, "OUTILS"); font.bold: true }
-                Repeater {
-                    model: ["OBS Studio", "Autres outils"]
-                    StudioNavButton { required property string modelData; Layout.fillWidth: true; text: panel.categoryLabel(modelData); selected: panel.category === modelData; onClicked: panel.category = modelData }
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: panel.editorColors.border
+                    opacity: 0.6
                 }
-                Item { Layout.fillHeight: true }
                 Note { text: panel.tr("studio.accounts.independentNote", null, "Les connexions sont indépendantes des thèmes et des pages.") }
             }
         }
