@@ -2,6 +2,25 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.3` (2026-12-28)
+
+### Périphériques — Zoom d’affichage Deck harmonisé
+- **Harmonisation du zoom Deck pour tous les écrans (y compris XENEON EDGE)** (`core/LayoutGeometry.js`, `backend/profiles.py`, `core/ProfileManager.qml`, `shell.qml`, `plugins/devices/Devices.js`, `plugins/devices/DevicesView.qml`) :
+  - **6 boutons prédéfinis** `75 %`, `100 %`, `125 %`, `150 %`, `175 %`, `200 %` (pas de `25 %`) + **curseur horizontal fin par pas de `5 %`** (`StudioSlider` + bouton *Appliquer*), sur base XENEON EDGE `100 % = 64×18` (`75 % = 85×24`, `200 % = 32×9`, `MIN_GRID = 9`).
+  - Persistance par profil et par écran dans `displays.json`, recalcul atomique de la grille et non-régression couverte (`tests/test_devices.js`, `tests/qml/tst_DevicesView.qml`, `tests/test_profiles.py`).
+
+### Studio — Onglet `Global`, organisation & listes déroulantes harmonisées
+- **Onglet `Global` renommé et déplacé avant `Pages et widgets`** (`StudioHeader.qml`, `StudioWindow.qml`, `i18n/{en,fr}.js`), tout en conservant `Pages et widgets` comme onglet ouvert par défaut au lancement.
+- **Listes déroulantes thématisées unifiées** : remplacement de tous les `ComboBox` natifs restants dans `GlobalSettings.qml`, `AppearanceSettings.qml`, `DrawerSettings.qml` par `StudioComboBox` et harmonisation de `StudioThemeSettings.qml` & `StudioAudioRoute.qml` (contraste, coche active, zoom respecté sur thèmes sombres et *Arctic Light*).
+- **Navigation gauche en cartes détachées** dans `Global` (*Apparence* / *Comportement*), `Comptes` (*Plateformes* / *Outils*) et `Tiroir` (*Widget à afficher* / *Pistes audio du tiroir*).
+
+### Profils — Thème, ratio d’interface, lisibilité & photo/icône par profil
+- **Respect strict du thème actif et du ratio de zoom (`win.uiScale`)** sur toutes les fenêtres et menus de gestion de profils (`StudioHeader.qml`, `StudioProfileDialog.qml`, `StudioProfileTransferDialog.qml`, `StudioPageIconDialog.qml`) via propagation de `studioThemeScope` et mise à l’échelle `uiScale` identique à `zoomedUi`.
+- **Correction du débordement des boutons dans l’onglet *Cloner*** (et *Nouveau*) : formulaires placés dans un `ScrollView` avec pied de page d’actions épinglé en bas ; lisibilité renforcée sur le bouton de profil, le menu déroulant et tous les dialogues.
+- **Nouvelle icône de profil & photo/icône personnalisée par profil** (`studio/icons/actions/profile.svg`, `studio/StudioProfileAvatar.qml`, `backend/profiles.py`, `core/ProfileManager.qml`, `StudioHeader.qml`, `StudioProfileDialog.qml`) :
+  - Silhouette utilisateur moderne par défaut, choix d’une **photo** (`.jpg` / `.jpeg` / `.png` / `.webp`, max 10 Mo, copiée atomiquement dans `<profil>/avatar.<ext>`, clonée avec le profil) ou d’une des **22 icônes** prédéfinies dans *Nouveau profil* et *Gérer les profils*, affichée dans la barre d’en-tête, le menu profils et les cartes de gestion.
+  - Dictionnaires `i18n/en.js` et `i18n/fr.js` étendus à **`2 207` clés** en parité stricte.
+
 ## `0.7.2` (2026-12-28)
 
 ### UX & Interface Studio

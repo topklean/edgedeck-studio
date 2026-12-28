@@ -1,13 +1,26 @@
-# État de développement — v0.7.2
+# État de développement — v0.7.3
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.2` · **Tag release** : `v0.7.2` (précédent : `v0.7.1` `b165954`) · **Dérogations actives** : aucune.
-- **`main`** : release `0.7.2` — refonte UX Studio (`ux/studio-redesign` → `main` `aae3226`), option *Apparence et informations → Hériter du design global* étendue aux 131 widgets (grisée si non pertinent), suppression des barres verticales d’accent et guides dans les boutons/sections ; **`2 191` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.3` · **Tag release** : `v0.7.3` (précédent : `v0.7.2` `144c0a2`) · **Dérogations actives** : aucune.
+- **`main`** : release `0.7.3` — zoom Deck harmonisé (`feat/devices-zoom-harmonize` → `main` `778326c`), onglet `Global` en 1re position + cartes détachées + `StudioComboBox` unifiés + fenêtres profils alignées thème/zoom `uiScale`, correction débordement *Cloner*, nouvelle icône profil + photo/icône personnalisée par profil (`feat/studio-global-tab-ux` → `main` `744613f`) ; **`2 207` clés** `en`/`fr` en parité stricte.
 - **Branche candidate active** : aucune.
 
-## Dernier lot livré — Refonte UX Studio & option « Hériter du design global » universelle (`0.7.2`)
+## Dernier lot livré — Zoom Deck harmonisé, onglet `Global` & avatars/fenêtres profils (`0.7.3`)
+- **Zoom d’affichage Deck harmonisé tous écrans (`feat/devices-zoom-harmonize` `778326c`)** :
+  - `75 % – 200 %`, 6 boutons prédéfinis (`75/100/125/150/175/200 %`) + curseur fin par pas de `5 %` et bouton *Appliquer* sur tous les écrans dont XENEON EDGE (`100 % = 64×18`, `MIN_GRID = 9`).
+- **Onglet `Global`, organisation & listes déroulantes (`feat/studio-global-tab-ux` `744613f`)** :
+  - Onglet `Réglages globaux` renommé `Global` et déplacé avant `Pages et widgets` (`Pages et widgets` reste ouvert par défaut).
+  - Listes déroulantes unifiées sous `StudioComboBox` dans `GlobalSettings`, `AppearanceSettings`, `DrawerSettings`, et harmonisées dans `StudioThemeSettings` et `StudioAudioRoute`.
+  - Groupes de navigation gauche détachés en cartes bordées dans `Global`, `Comptes` et `Tiroir`.
+- **Gestion de profils : thème, ratio `uiScale`, correctif *Cloner* & avatar photo/icône** :
+  - Propagation `studioThemeScope` et mise à l’échelle `uiScale` (`win.uiScale`) sur `StudioProfileDialog`, `StudioProfileTransferDialog`, `StudioPageIconDialog` et le sélecteur/menu `profileMenu` de `StudioHeader`.
+  - Formulaires *Nouveau* et *Cloner* encapsulés dans un `ScrollView` avec pied de page d’actions épinglé (zéro débordement de boutons quel que soit le zoom).
+  - Nouvelle icône utilisateur `studio/icons/actions/profile.svg`, composant réutilisable `studio/StudioProfileAvatar.qml`, persistance `icon`/`avatar` (`<profil>/avatar.<ext>`, clonage inclus) dans `backend/profiles.py` & `core/ProfileManager.qml`, sélecteur photo/22 icônes dans *Nouveau profil* et *Gérer les profils*.
+- **Validation réelle (`0.7.3`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `277/277` **PASS**, **100 % suites JS** (dont `test_profiles_ui.js` `102` assertions, `test_tab_geometry.js` `3024` géométries, `test_studio_tabs.js`) **PASS**, Bash **PASS**, AST/JSON/`241` SVG **PASS** ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; `qmltestrunner` offscreen (`tst_DevicesView` `8/8`, `tst_StudioTabs` `5/5`, `tst_StudioTheme` `6/6`, `tst_StudioAudioRoute` et test runtime `StudioProfileDialog`/`StudioProfileTransferDialog` `4/4`) **PASS** ; smoke Quickshell / Wayland & `./scripts/test-release.sh` : **SKIP** en sandbox.
+
+## Lot précédent — Refonte UX Studio & option « Hériter du design global » universelle (`0.7.2`)
 - **Palette & Design System Studio** (`studio/StudioPalette.js`, `StudioSection`, `StudioControlBackground`, `StudioButton`, `StudioSwitch`, `StudioSlider`, `StudioComboBox`, `StudioPropertyInput`, `StudioFold`) :
   - Palette par défaut indigo-sombre (`#0e1018` / `#141722` / `#181b29`) + accent violet `#8552f5` (`onAccent: #ffffff`), contrastes WCAG `≥ 4.5` (et focus `≥ 3.0`) vérifiés sur les 9 thèmes dont *Arctic Light*.
   - Panneaux arrondis (`radius: 12`), contrôles arrondis (`radius: 8`), switch pilule animé, slider épaissi, sections repliables en cartes encadrées épurées (sans barres verticales d’accent ni guide vertical).
@@ -101,5 +114,5 @@
 - **Studio** : catalogue Option A+C (`SplitView`, rail 2 blocs `48 px`), rail Pages rétractable `48 px` sans flyout, bulles haute visibilité, icônes de pages éditables (`pages[].icon`, clic droit immédiat sur barre d’actions, dialogue sélecteur, thèmes d’icônes téléchargeables Openclipart CC0 + import local dans *Réglages globaux*), inspecteur Option B (`StudioFold` + accordéon), scrollbars fines auto-masquées `4–5 px`, export JSON, barre d’état avec zoom et statut sauvegarde.
 
 ## Dettes & points ouverts
-1. **Qualification `0.7.2` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
+1. **Qualification `0.7.3` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
 2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).

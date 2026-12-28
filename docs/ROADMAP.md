@@ -4,7 +4,11 @@
 
 ## Jalons
 - **0.6.8 – 0.6.11 (clos sur `main`)** : favoris Twitch partagés + multi-comptes/favoris par compte, suite OBS WS v5 (`9` widgets dont `obs_scene_grid`), `group_frame`, refonte Studio (catalogue A+C, inspecteur B, rail Pages `48 px`, icônes de pages + thèmes Openclipart CC0, export JSON, barre d’état), jauges audio pondérées par volume, lecteur musique local 50K+ SQLite & enrichissement opt-in (`music_player`), profils complets Lots A+B, multi-Deck parallèle & onglet `Périphériques` 2 colonnes, modularisation lots 0–16.
-- **0.7.0 (clos sur `main`)** : prise en charge multilangue complète (`system` / EN / FR, bascule à chaud Studio + Deck + tray, `1 492` clés dont `131` widgets, catalogue et icônes OBS/pages), purge globale du code mort (`-379` L), `./scripts/test.sh` 100 % **PASS**, zéro `SyntaxWarning` Python 3.14 et registre [TECH_DEBT.md](TECH_DEBT.md).
+- **0.7.0 – 0.7.3 (clos sur `main`)** :
+  - `0.7.0` : multilangue complet (`system` / EN / FR, bascule à chaud Studio + Deck + tray), purge globale du code mort (`-379` L), `./scripts/test.sh` 100 % **PASS**, registre [TECH_DEBT.md](TECH_DEBT.md).
+  - `0.7.1` : localisation intégrale Périphériques, UI, services QML et 16 backends Python (`app.ini`).
+  - `0.7.2` : refonte UX Studio (palette indigo-violet, panneaux/contrôles modernisés, bibliothèque horizontale, inspecteur enrichi) et option *Hériter du design global* universelle (131/131 widgets).
+  - `0.7.3` : zoom Deck harmonisé tous écrans (`75–200 %`, 6 paliers + curseur `5 %`), onglet `Global` déplacé en 1re position, cartes de navigation détachées (`Global`/`Comptes`/`Tiroir`), `StudioComboBox` unifiés, fenêtres de profils alignées thème/zoom `uiScale` + correctif *Cloner*, nouvelle icône profil et photo/icône personnalisée par profil (`2 207` clés `en`/`fr`).
 - **0.7.x (ouvert)** : qualification matérielle complète (`smoke` Wayland + `tst_AudioRouting.qml` avec `QtMultimedia`), suivi de [TECH_DEBT.md](TECH_DEBT.md) au fil de l’eau.
 - **Lot 17 (reporté, non engagé)** : Stream Deck, Android Wi-Fi/USB, IPC supplémentaire, renderers alternatifs, plugins tiers.
 

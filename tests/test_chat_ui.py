@@ -74,7 +74,7 @@ class ChatUiTest(unittest.TestCase):
     def test_studio_destination_has_explicit_visual_roles(self):
         route = source('studio/StudioAudioRoute.qml')
         for text in ('contentItem: Text {', 'indicator: Item {', 'delegate: ItemDelegate {',
-                     'popup: Popup {', 'panel.editorColors.surface', 'panel.editorColors.panel'):
+                     'popup: Popup {', 'StudioControlBackground {', 'panel.editorColors.panel'):
             self.assertIn(text, route)
         for text in ('popupType: Popup.Item', 'destination.width * panel.menuZoom',
                      'destination.font.pixelSize * panel.menuZoom', 'Tokens.studioAudioOptionHeight * panel.menuZoom',
