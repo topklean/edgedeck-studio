@@ -181,8 +181,8 @@ Item {
         const clean = String(output || "").trim()
         if (!clean) return false
         const args = ["ensure-display-layout", "--output", clean, "--primary", primary ? "1" : "0"]
-        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
-        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        if (Number.isInteger(cols) && cols >= 9) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 9) args.push("--rows", String(rows))
         _run("ensure-display-layout", args, false, true)
         return true
     }
@@ -199,8 +199,8 @@ Item {
         const clean = String(output || "").trim()
         if (!clean) return false
         const args = ["set-display-fullscreen", "--output", clean, "--fullscreen", fullscreen ? "1" : "0", "--primary", primary ? "1" : "0"]
-        if (Number.isInteger(cols) && cols >= 12) args.push("--cols", String(cols))
-        if (Number.isInteger(rows) && rows >= 12) args.push("--rows", String(rows))
+        if (Number.isInteger(cols) && cols >= 9) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 9) args.push("--rows", String(rows))
         _run("set-display-fullscreen", args, false, false)
         return true
     }

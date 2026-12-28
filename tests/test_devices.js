@@ -447,22 +447,34 @@ const mixedDesc = describe([edge, b, c], resolveDeck);
 assert.equal(isNonTouchRow(mixedDesc.rows[0]), false);
 assert.equal(isNonTouchRow(mixedDesc.rows[1]), true);
 assert.equal(isNonTouchRow(mixedDesc.rows[2]), true);
+assert.deepEqual(Array.from(context.DISPLAY_ZOOM_STEPS), [75, 100, 125, 150, 175, 200]);
 assert.equal(normalizeDisplayZoom(undefined, false), 150);
 assert.equal(normalizeDisplayZoom(undefined, true), 100);
-assert.equal(normalizeDisplayZoom(140, false), 150);
+assert.equal(normalizeDisplayZoom(70, false), 75);
+assert.equal(normalizeDisplayZoom(75, true), 75);
+assert.equal(normalizeDisplayZoom(137, false), 135);
+assert.equal(normalizeDisplayZoom(140, false), 140);
 assert.equal(normalizeDisplayZoom(250, false), 200);
 assert.equal(displayZoomPercent('HDMI-A-1', {}, false), 150);
 assert.equal(displayZoomPercent('DP-3', {}, true), 100);
+// Harmonized Edge zoom (100% = 64x18 native baseline, 75%..200% + fine 5% steps)
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true, 75))), {cols: 85, rows: 24});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true))), {cols: 64, rows: 18});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true, 125))), {cols: 51, rows: 14});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true, 150))), {cols: 43, rows: 12});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true, 175))), {cols: 37, rows: 10});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 720, true, 200))), {cols: 32, rows: 9});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(720, 2560, true))), {cols: 18, rows: 64});
 // Default 150% zoom on non-Edge displays
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false))), {cols: 64, rows: 36});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false))), {cols: 85, rows: 48});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(3440, 1440, false))), {cols: 115, rows: 48});
-// Explicit zoom steps (100%, 125%, 200%)
+// Explicit zoom steps including 75% and fine 5% steps
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false, 75))), {cols: 128, rows: 72});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(1920, 1080, false, 100))), {cols: 96, rows: 54});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 100))), {cols: 128, rows: 72});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 125))), {cols: 102, rows: 58});
+assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 135))), {cols: 95, rows: 53});
 assert.deepEqual(JSON.parse(JSON.stringify(gridForResolution(2560, 1440, false, 200))), {cols: 64, rows: 36});
 assert.equal(isDisplayDeckEnabled('DP-3', {}, 'DP-3'), true);
 assert.equal(isDisplayDeckEnabled('HDMI-A-1', {'DP-3':{enabled:true,primary:true},'HDMI-A-1':{enabled:true,primary:false}}, 'DP-3'), true);
@@ -491,6 +503,8 @@ for (const token of [
     'objectName: "deckFullscreenSwitch"',
     'objectName: "deckZoomControl"',
     'objectName: "deckZoomBtn_"',
+    'objectName: "deckZoomSlider"',
+    'objectName: "applyDisplayZoom"',
     'objectName: "fitGridToScreenButton"'
 ]) {
     assert.ok(view.includes(token), 'DevicesView contextual/multi-Deck token: ' + token);

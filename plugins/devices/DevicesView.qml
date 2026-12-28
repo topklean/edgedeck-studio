@@ -99,6 +99,7 @@ Item {
     readonly property bool hasPendingDrafts: (!!display && display.scale != null && Math.abs(draftScale - display.scale) > 0.001)
         || (!!display && !!display.currentMode && draftModeId !== "" && draftModeId !== display.currentMode)
         || Object.keys(ddcDraftDirtyMap).some(k => ddcDraftDirtyMap[k] === true)
+        || hasDisplayZoomDraft
     readonly property var ddcFeaturesVisible: ddc ? ddc.features.filter(f => f.kind || f.declared) : []
     readonly property var ddcFeaturesUnconfirmed: ddc ? ddc.features.filter(f => !f.kind && !f.declared) : []
     onProbeTargetChanged: {
@@ -117,6 +118,7 @@ Item {
         if (!enabled) return false
         draftScale = display && display.scale != null ? display.scale : 1
         draftModeId = display && display.currentMode ? display.currentMode : ""
+        draftDisplayZoom = selectedDisplayZoom
         ddcDraftDirtyMap = ({})
         draftResetRevision = draftResetRevision === 2147483647 ? 0 : draftResetRevision + 1
         return true
@@ -150,7 +152,12 @@ Item {
         || (!!selectedScreenRow.details && selectedScreenRow.details.isEdge === true)
     readonly property bool selectedIsNonTouch: !!selectedScreenRow && Devices.isNonTouchRow(selectedScreenRow)
     readonly property int selectedDisplayZoom: Devices.displayZoomPercent(requestedOutput, activeDisplays, selectedIsEdge)
+    property int draftDisplayZoom: 100
     readonly property var selectedRecommendedGrid: Devices.gridForRow(selectedScreenRow, selectedDisplayZoom)
+    readonly property var selectedDraftGrid: Devices.gridForRow(selectedScreenRow, draftDisplayZoom)
+    readonly property bool hasDisplayZoomDraft: draftDisplayZoom !== selectedDisplayZoom
+    Component.onCompleted: draftDisplayZoom = selectedDisplayZoom
+    onSelectedDisplayZoomChanged: draftDisplayZoom = selectedDisplayZoom
     readonly property bool selectedDisplayDeckEnabled: Devices.isDisplayDeckEnabled(requestedOutput, activeDisplays, activeDeckOutput)
     readonly property bool selectedDisplayFullscreen: Devices.isDisplayFullscreen(requestedOutput, activeDisplays, selectedIsEdge)
     readonly property var selectedDisplayCfg: Devices.displayConfig(requestedOutput, activeDisplays, selectedRecommendedGrid, selectedIsEdge)
@@ -169,7 +176,10 @@ Item {
         return !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
     }
     onSelectedCanAutoFitGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
-    onRequestedOutputChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
+    onRequestedOutputChanged: {
+        draftDisplayZoom = selectedDisplayZoom
+        if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
+    }
     onSelectedRecommendedGridChanged: if (selectedCanAutoFitGrid) Qt.callLater(maybeAutoFitEmptyGrid)
     readonly property var contextualInfo: {
         void activeLocale
@@ -226,6 +236,7 @@ Item {
     function applyDisplayZoom(zoomPercent) {
         if (!enabled || !setDisplayZoomReal || !requestedOutput || !selectedScreenRow) return false
         const z = Devices.normalizeDisplayZoom(zoomPercent, selectedIsEdge)
+        draftDisplayZoom = z
         const grid = Devices.gridForRow(selectedScreenRow, z)
         const ok = !!setDisplayZoomReal(requestedOutput, z, grid.cols, grid.rows)
         if (ok) setDeckFeedback("devices.feedbackZoom", { name: requestedOutput, zoom: z, cols: grid.cols, rows: grid.rows }, "Zoom de " + requestedOutput + " réglé à " + z + " % (grille " + grid.cols + " × " + grid.rows + ").")
@@ -965,10 +976,10 @@ Item {
                             }
                         }
 
-                        // Display zoom presets (25 % steps, default 150 % on non-Edge displays)
+                        // Harmonized Deck display zoom for all displays: 6 presets (75%–200%, 25% steps) + fine 5% slider with Apply
                         ColumnLayout {
                             objectName: "deckZoomControl"
-                            visible: page.selectedIsNonTouch && !!page.selectedScreenRow
+                            visible: !!page.selectedScreenRow
                             Layout.fillWidth: true
                             spacing: 6
 
@@ -982,9 +993,16 @@ Item {
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
+                                Text {
+                                    objectName: "deckZoomSummary"
+                                    text: page.tr("devices.zoomSummary", { current: page.selectedDisplayZoom, draft: page.draftDisplayZoom }, "Actuel : " + page.selectedDisplayZoom + " % · demandé : " + page.draftDisplayZoom + " %")
+                                    color: page.hasDisplayZoomDraft ? page.colors.accentText : page.colors.muted
+                                    font.pixelSize: 12
+                                    textFormat: Text.PlainText
+                                }
                                 StatusBadge {
                                     objectName: "deckZoomBadge"
-                                    label: page.selectedDisplayZoom + " % · " + page.selectedRecommendedGrid.cols + "×" + page.selectedRecommendedGrid.rows
+                                    label: page.draftDisplayZoom + " % · " + page.selectedDraftGrid.cols + "×" + page.selectedDraftGrid.rows
                                     tone: "accent"
                                 }
                             }
@@ -1008,9 +1026,41 @@ Item {
                                 }
                             }
 
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Studio.StudioSlider {
+                                    id: deckZoomSlider
+                                    objectName: "deckZoomSlider"
+                                    Layout.fillWidth: true
+                                    Layout.minimumHeight: 44
+                                    from: Devices.DISPLAY_ZOOM_MIN
+                                    to: Devices.DISPLAY_ZOOM_MAX
+                                    stepSize: Devices.DISPLAY_ZOOM_STEP
+                                    snapMode: Slider.SnapAlways
+                                    value: page.draftDisplayZoom
+                                    enabled: page.enabled && !!page.setDisplayZoomReal && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
+                                    Accessible.name: page.tr("devices.zoomSliderAccessible", null, "Zoom d’affichage du Deck (75 % à 200 %)")
+                                    onMoved: page.draftDisplayZoom = Devices.normalizeDisplayZoom(value, page.selectedIsEdge)
+                                }
+                                Studio.StudioButton {
+                                    objectName: "applyDisplayZoom"
+                                    Layout.preferredWidth: 112
+                                    Layout.minimumHeight: 44
+                                    font.pixelSize: 13
+                                    text: page.tr("devices.apply", null, "Appliquer")
+                                    highlighted: page.hasDisplayZoomDraft
+                                    enabled: page.enabled && !!page.setDisplayZoomReal && !!page.selectedScreenRow
+                                             && page.selectedScreenRow.deck.status === "resolved" && page.hasDisplayZoomDraft
+                                    onClicked: page.applyDisplayZoom(page.draftDisplayZoom)
+                                }
+                            }
+
                             Text {
                                 Layout.fillWidth: true
-                                text: page.tr("devices.zoomNote", null, "Agrandit harmonieusement tous les widgets et textes sur cet écran (150 % recommandé ; 100 % = densité maximale 1:1).")
+                                text: page.selectedIsEdge
+                                    ? page.tr("devices.zoomNoteEdge", null, "Adapte harmonieusement tous les widgets et textes sur le XENEON EDGE (100 % = grille native 64 × 18 recommandée ; réglage fin par pas de 5 % via le curseur).")
+                                    : page.tr("devices.zoomNote", null, "Agrandit harmonieusement tous les widgets et textes sur cet écran (150 % recommandé ; 100 % = densité maximale 1:1 ; réglage fin par pas de 5 % via le curseur).")
                                 color: page.colors.muted
                                 font.pixelSize: 12
                                 wrapMode: Text.Wrap

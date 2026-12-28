@@ -54,19 +54,23 @@ MAX_DESC_LEN = 200
 OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 DEFAULT_COLS = 64
 DEFAULT_ROWS = 18
-MIN_GRID = 12
+MIN_GRID = 9
 MAX_GRID = 256
-DISPLAY_ZOOM_STEPS = (100, 125, 150, 175, 200)
+DISPLAY_ZOOM_MIN = 75
+DISPLAY_ZOOM_MAX = 200
+DISPLAY_ZOOM_STEP = 5
+DISPLAY_ZOOM_STEPS = (75, 100, 125, 150, 175, 200)
 DEFAULT_EDGE_ZOOM = 100
 DEFAULT_NON_EDGE_ZOOM = 150
 
 
 def _clamp_display_zoom(raw, default: int) -> int:
     try:
-        val = int(round(float(raw)))
+        val = float(raw)
     except (TypeError, ValueError):
         return default
-    return min(DISPLAY_ZOOM_STEPS, key=lambda step: (abs(step - val), step))
+    snapped = int(round(val / DISPLAY_ZOOM_STEP) * DISPLAY_ZOOM_STEP)
+    return max(DISPLAY_ZOOM_MIN, min(DISPLAY_ZOOM_MAX, snapped))
 
 
 def _clamp_grid(raw, default: int) -> int:
