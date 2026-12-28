@@ -1,4 +1,4 @@
-# EdgeDeck Studio — Index projet (`0.7.3`)
+# EdgeDeck Studio — Index projet (`0.7.4`)
 
 Dashboard tactile Arch Linux / Niri / Wayland / Quickshell (`2560×720`, canvas logique `1280×360`, grille `64×18`) + Studio sur écran secondaire. Stack : Qt 6 / QML / JS + Python.
 

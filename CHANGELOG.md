@@ -2,6 +2,21 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.4` (2026-12-28)
+
+### Studio — Aperçu en direct synchronisé avec le Deck & mode maximisé
+- **Aperçus Studio en direct (lecture seule) synchronisés avec le Deck** (`AGENTS.md`, `StudioCanvasCatalog.qml`, `StudioPreferences.qml`, `StudioWindow.qml`, `AudioWaveformWidget.qml`, `StudioMediaMirrorPreview.qml`) :
+  - Tous les widgets du canvas consomment les services uniques du Deck en lecture seule : **OBS** (vraies scènes, PGM/PRV, sources/filtres, statut live, macro), **Audio** (`AudioWaveformWidget` temps réel + `AudioMixer`), **Lecteur musique** (`MusicService` unique), **Horloge/Date/Métriques/Texte**, **Image locale**, **Média MPRIS**, **Chat Twitch**, **Favoris Twitch**, **Page Twitch** et **Page Système**.
+  - **Miroir léger sans double lecteur** (`StudioMediaMirrorPreview.qml`) pour `favorites` (Twitch) et `video` (métadonnées/chaîne en direct sans instancier de second lecteur audio/vidéo).
+  - **Interrupteur « Aperçu live »** (`canvasLivePreviewButton`, icône œil `eye.svg`, activé par défaut et persisté dans `studio.ini`) dans la barre d’outils du canvas.
+- **Mode aperçu maximisé plein cadre** (`StudioWindow.qml`, `StudioPages.qml`, `StudioCanvasCatalog.qml`, `canvas-maximize.svg`, `canvas-restore.svg`) :
+  - Bouton **Maximiser / Restaurer** en bout de barre d’icônes : masque la barre d’onglets, la barre d’état, `Pages`, `Propriétés` et `Bibliothèque de widgets` pour agrandir l’aperçu sur toute la fenêtre Studio (seule la barre d’icônes reste en haut ; sortie par clic ou `Échap`).
+- **8 sabots de redimensionnement interactifs & curseurs Wayland restaurés** (`StudioCanvasCatalog.qml`, `StudioWindow.qml`) :
+  - Les 8 poignées (4 coins + 4 côtés en pilules) sont centrées sur la bordure (hors `clip`), masquées pendant le déplacement, avec effet design au survol (agrandissement, inversion accent, halo lumineux), redimensionnement 8 directions avec ancrage du bord opposé et `HoverHandler` directionnel par sabot.
+  - Remplacement du `MouseArea` plein écran `studioWheelCapture` (`z: 1000`) par un `WheelHandler` natif Qt 6 sur `studioRoot`, restaurant les curseurs natifs sur toute la fenêtre Studio.
+- **Drag & drop colonne `Pages`** (`StudioPageList.qml`) : la carte d’origine reste visible à sa place, désaturée et assombrie sur fond légèrement plus sombre pendant le déplacement.
+- **Traductions & tests** : `2 219` clés `en`/`fr` en parité stricte ; nouvelles suites `tests/test_studio_live_preview.js` et `tests/test_canvas_resize_handles.js`.
+
 ## `0.7.3` (2026-12-28)
 
 ### Périphériques — Zoom d’affichage Deck harmonisé

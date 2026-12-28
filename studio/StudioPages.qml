@@ -117,7 +117,7 @@ ColumnLayout {
             handle: Rectangle {
                 readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
                 readonly property bool lockHandle: editorPage.canvasMaximized || ((editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle)
-                implicitWidth: editorPage.canvasMaximized ? 0 : 6
+                implicitWidth: 6
                 visible: !editorPage.canvasMaximized
                 enabled: !lockHandle
                 color: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
@@ -131,9 +131,9 @@ ColumnLayout {
                 collapsed: editorPage.pagesCollapsed
                 onCollapseToggled: editorPage.togglePagesCollapsed()
                 onDeletePageRequested: editorPage.deletePageRequested()
-                SplitView.preferredWidth: editorPage.canvasMaximized ? 0 : editorPage.animatedPagesWidth
-                SplitView.minimumWidth: editorPage.canvasMaximized ? 0 : ((editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 224)
-                SplitView.maximumWidth: editorPage.canvasMaximized ? 0 : ((!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 310)
+                SplitView.preferredWidth: editorPage.animatedPagesWidth
+                SplitView.minimumWidth: (editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 224
+                SplitView.maximumWidth: (!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 310
             }
             StudioCanvasCatalog {
                 id: canvasPane

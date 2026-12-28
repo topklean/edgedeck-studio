@@ -1,13 +1,25 @@
-# État de développement — v0.7.3
+# État de développement — v0.7.4
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.3` · **Tag release** : `v0.7.3` (précédent : `v0.7.2` `144c0a2`) · **Dérogations actives** : aucune.
-- **`main`** : release `0.7.3` — zoom Deck harmonisé (`feat/devices-zoom-harmonize` → `main` `778326c`), onglet `Global` en 1re position + cartes détachées + `StudioComboBox` unifiés + fenêtres profils alignées thème/zoom `uiScale`, correction débordement *Cloner*, nouvelle icône profil + photo/icône personnalisée par profil (`feat/studio-global-tab-ux` → `main` `744613f`) ; **`2 207` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.4` · **Tag release** : `v0.7.4` (précédent : `v0.7.3` `060e67c`) · **Dérogations actives** : aucune.
+- **`main`** : release `0.7.4` — drag & drop colonne `Pages` (carte d’origine désaturée/assombrie `style/page-drag-origin-dim` → `main` `bf3b4fa`), aperçus Studio en direct lecture seule synchronisés avec le Deck + interrupteur Aperçu live + miroir léger vidéo/Twitch + 8 sabots interactifs centrés sur bordure + `WheelHandler` natif restaurant tous les curseurs + mode aperçu maximisé plein cadre (`feat/studio-live-preview` → `main` `dcb37c1`) ; **`2 219` clés** `en`/`fr` en parité stricte.
 - **Branche candidate active** : aucune.
 
-## Dernier lot livré — Zoom Deck harmonisé, onglet `Global` & avatars/fenêtres profils (`0.7.3`)
+## Dernier lot livré — Aperçu Studio live, sabots 8 directions, curseurs & mode maximisé (`0.7.4`)
+- **Colonne `Pages` — drag & drop (`style/page-drag-origin-dim` `bf3b4fa`)** :
+  - La carte d’origine reste visible en place, désaturée (`saturation: -0.85`), assombrie et posée sur un fond légèrement plus sombre pendant le déplacement (`StudioPageList.qml`).
+- **Aperçus Studio en direct lecture seule & interrupteur (`feat/studio-live-preview` `dcb37c1`)** :
+  - Directive `AGENTS.md` actualisée (aperçus en direct lecture seule sur les services uniques du Deck, sans duplication de lecteur audio/vidéo ni déclenchement d’actions).
+  - Connexion live sur `win.service` pour OBS, Waveform (`readOnlyLive`), Mixeur audio, Lecteur musique, Horloge/Date/Métriques/Texte, Image, Média MPRIS, Chat Twitch, Favoris Twitch, Page Twitch et Page Système ; miroir léger `StudioMediaMirrorPreview.qml` pour `favorites` et `video`.
+  - Interrupteur **Aperçu live** (`canvasLivePreviewButton`, persisté dans `studio.ini`) + bouton **Maximiser / Restaurer** (`canvasMaximizeButton`, plein cadre Studio avec seule la barre d’icônes en haut, sortie par clic ou `Échap`).
+- **8 sabots interactifs & curseurs natifs Studio** :
+  - 8 poignées centrées sur la bordure (`studioSelectionHandlesLayer`, hors `clip`), masquées pendant le drag, effet design au survol, redimensionnement 8 directions avec ancrage du bord opposé et `HoverHandler` directionnel par sabot.
+  - Remplacement du `MouseArea` plein écran `studioWheelCapture` (`z: 1000`) par un `WheelHandler` natif Qt 6 (`StudioWindow.qml`), restaurant l’ensemble des curseurs natifs sous Wayland/Niri.
+- **Validation réelle (`0.7.4`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `277/277` **PASS**, **100 % suites JS** (dont `test_studio_live_preview.js` `34`, `test_canvas_resize_handles.js` `18`, `test_zoom_wheel.js` `1748`) **PASS**, Bash **PASS**, AST/JSON/`244` SVG **PASS** ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; recette réelle curseurs/aperçu/maximisation validée par le mainteneur sur machine cible avant fusion ; `./scripts/test-release.sh` : **SKIP** en sandbox.
+
+## Lot précédent — Zoom Deck harmonisé, onglet `Global` & avatars/fenêtres profils (`0.7.3`)
 - **Zoom d’affichage Deck harmonisé tous écrans (`feat/devices-zoom-harmonize` `778326c`)** :
   - `75 % – 200 %`, 6 boutons prédéfinis (`75/100/125/150/175/200 %`) + curseur fin par pas de `5 %` et bouton *Appliquer* sur tous les écrans dont XENEON EDGE (`100 % = 64×18`, `MIN_GRID = 9`).
 - **Onglet `Global`, organisation & listes déroulantes (`feat/studio-global-tab-ux` `744613f`)** :
@@ -114,5 +126,5 @@
 - **Studio** : catalogue Option A+C (`SplitView`, rail 2 blocs `48 px`), rail Pages rétractable `48 px` sans flyout, bulles haute visibilité, icônes de pages éditables (`pages[].icon`, clic droit immédiat sur barre d’actions, dialogue sélecteur, thèmes d’icônes téléchargeables Openclipart CC0 + import local dans *Réglages globaux*), inspecteur Option B (`StudioFold` + accordéon), scrollbars fines auto-masquées `4–5 px`, export JSON, barre d’état avec zoom et statut sauvegarde.
 
 ## Dettes & points ouverts
-1. **Qualification `0.7.3` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
+1. **Qualification `0.7.4` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
 2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).
