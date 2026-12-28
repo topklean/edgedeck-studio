@@ -5,6 +5,9 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
 import "../core/CanvasDrag.js" as CanvasDrag
+import "../design" as Design
+import "../design/Tokens.js" as Tokens
+import "../pages"
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
 import "../widgets/ObsSceneGrid.js" as ObsSceneGrid
@@ -24,6 +27,50 @@ ColumnLayout {
     required property var win
     required property real viewportHeight
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    readonly property bool livePreviewEnabled: !win || win.canvasLivePreview !== false
+    readonly property bool livePreviewActive: livePreviewEnabled && !!(win && win.visible && win.pagesTab)
+    readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
+    function previewStreamFor(accountId) {
+        if (!win || !win.service) return ({})
+        if (win.service.twitchAccount) win.service.twitchAccount.revision
+        return typeof win.service.streamForAccount === "function"
+            ? win.service.streamForAccount(accountId)
+            : (win.service.stream || ({}))
+    }
+    function previewMetricData(kind, label, accountId) {
+        const svc = win && win.service ? win.service : null
+        const m = svc && svc.metrics ? svc.metrics : ({})
+        const s = previewStreamFor(accountId)
+        const now = svc && svc.now ? svc.now : new Date()
+        const loc = i18n ? i18n.qtLocale : null
+        const isEn = !!(i18n && i18n.effectiveLocale === "en")
+        const gbUnit = isEn ? " GiB" : " Gio"
+        const rateUnit = isEn ? " MB/s" : " Mo/s"
+        const metric = (k, suffix) => { const v = m[k]; return v === null || v === undefined ? "—" : String(v) + (suffix || "") }
+        const streamVal = k => { const v = s[k]; return v === null || v === undefined ? "—" : String(v) }
+        const pct = k => { const v = m[k]; return v === null || v === undefined ? -1 : v / 100 }
+        const elapsed = seconds => { if (!Number.isFinite(seconds) || seconds < 0) return "—"; return Math.floor(seconds / 3600) + "h " + String(Math.floor(seconds / 60) % 60).padStart(2, "0") + "m" }
+        switch (kind) {
+        case "cpu": return ["CPU", metric(kind, " %"), "Temp. " + metric("temp", " °C"), pct(kind)]
+        case "ram": return ["RAM", metric(kind, " %"), metric("ram_used", gbUnit) + " / " + metric("ram_total", gbUnit), pct(kind)]
+        case "gpu": return ["GPU", metric(kind, " %"), m.gpu_name || "", pct(kind)]
+        case "vram": return ["VRAM", metric(kind, gbUnit), tr("widget.metric.vramTotal", { value: metric("vram_total", gbUnit) }, metric("vram_total", gbUnit) + " total"), m.vram_total > 0 ? m.vram / m.vram_total : -1]
+        case "temp": return [tr("widget.metric.tempLabel", null, "TEMPÉRATURE CPU"), metric(kind, " °C"), tr("widget.metric.tempDetail", null, "Capteurs hwmon"), -1]
+        case "disk": return [tr("widget.metric.diskLabel", null, "DISQUE /"), metric(kind, " %"), tr("widget.metric.diskFree", { value: metric("disk_free", gbUnit) }, metric("disk_free", gbUnit) + " libres"), pct(kind)]
+        case "rx": return [tr("widget.metric.rxLabel", null, "RÉCEPTION"), metric(kind, rateUnit), tr("widget.metric.interfaces", null, "Interfaces cumulées"), -1]
+        case "tx": return [tr("widget.metric.txLabel", null, "ÉMISSION"), metric(kind, rateUnit), tr("widget.metric.interfaces", null, "Interfaces cumulées"), -1]
+        case "uptime": return [tr("widget.metric.uptimeLabel", null, "UPTIME"), elapsed(m.uptime), tr("widget.metric.sinceBoot", null, "Depuis le démarrage"), -1]
+        case "viewers": return [tr("widget.metric.viewersLabel", null, "SPECTATEURS"), streamVal("viewers"), s.channel || s.message || "Helix", -1]
+        case "peak": return [tr("widget.metric.peakLabel", null, "PIC OBSERVÉ"), streamVal("peak"), tr("widget.metric.sessionCollected", null, "Session collectée"), -1]
+        case "average": return [tr("widget.metric.averageLabel", null, "MOYENNE OBSERVÉE"), streamVal("average"), tr("widget.metric.samples", { count: streamVal("samples") }, streamVal("samples") + " échantillons"), -1]
+        case "duration": return [tr("widget.metric.durationLabel", null, "DURÉE LIVE"), s.started ? elapsed((now.getTime() - Date.parse(s.started)) / 1000) : "—", s.channel || "", -1]
+        case "streamtitle": return [s.channel || "TWITCH", s.title || s.message || "—", s.category || "", -1]
+        case "clock": return [tr("widget.clock.label", null, "HEURE"), loc ? loc.toString(now, "HH:mm:ss") : Qt.formatTime(now, "HH:mm:ss"), "", -1]
+        case "date": return [tr("widget.date.label", null, "DATE"), loc ? loc.toString(now, isEn ? "ddd, MMM d, yyyy" : "ddd d MMM yyyy") : Qt.formatDate(now, "ddd d MMM yyyy"), "", -1]
+        case "text": return ["", label || tr("widget.text.defaultLabel", null, "Note"), "", -1]
+        default: return ["", "—", "", -1]
+        }
+    }
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
@@ -923,6 +970,23 @@ ColumnLayout {
                 spacing: 5
 
                 CanvasToolButton {
+                    objectName: "canvasLivePreviewButton"
+                    iconFile: "eye.svg"
+                    active: canvasPanel.livePreviewEnabled
+                    tip: active
+                        ? canvasPanel.tr("studio.catalog.livePreviewOnTip", null, "Aperçu en direct synchronisé avec le Deck activé (cliquer pour vue légère)")
+                        : canvasPanel.tr("studio.catalog.livePreviewOffTip", null, "Aperçu en direct désactivé (cliquer pour synchroniser avec le Deck)")
+                    onClicked: if (win && typeof win.canvasLivePreview === "boolean") win.canvasLivePreview = !win.canvasLivePreview
+                }
+
+                Rectangle {
+                    width: 1
+                    height: 16
+                    color: canvasPanel.editorColors.border
+                    opacity: 0.7
+                }
+
+                CanvasToolButton {
                     objectName: "canvasSnapToggleButton"
                     iconFile: "magnet.svg"
                     active: !win || win.canvasSnapToGrid !== false
@@ -1055,6 +1119,30 @@ ColumnLayout {
                 }
             }
         }
+
+        // Pill: Maximize / restore canvas preview to fill the entire Studio window.
+        Rectangle {
+            objectName: "canvasMaximizePill"
+            visible: !!(win && typeof win.canvasMaximized === "boolean")
+            Layout.preferredHeight: 34
+            implicitWidth: maxBtn.implicitWidth + 8
+            radius: 9
+            color: canvasPanel.editorColors.panel
+            border.width: 1
+            border.color: canvasPanel.canvasMaximized ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
+
+            CanvasToolButton {
+                id: maxBtn
+                objectName: "canvasMaximizeButton"
+                anchors.centerIn: parent
+                iconFile: canvasPanel.canvasMaximized ? "canvas-restore.svg" : "canvas-maximize.svg"
+                active: canvasPanel.canvasMaximized
+                tip: canvasPanel.canvasMaximized
+                    ? canvasPanel.tr("studio.catalog.restoreTip", null, "Quitter l’aperçu maximisé et restaurer les panneaux Studio")
+                    : canvasPanel.tr("studio.catalog.maximizeTip", null, "Maximiser l’aperçu dans toute la fenêtre Studio")
+                onClicked: if (win && typeof win.canvasMaximized === "boolean") win.canvasMaximized = !win.canvasMaximized
+            }
+        }
     }
     SplitView {
         id: canvasCatalogSplit
@@ -1064,11 +1152,11 @@ ColumnLayout {
         orientation: Qt.Vertical
 
         onHeightChanged: {
-            if (!resizing && !canvasPanel.catalogCollapsed && height > 200)
+            if (!resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized && height > 200)
                 canvasPanel.syncCanvasSplitHeight()
         }
         onResizingChanged: {
-            if (!resizing && !canvasPanel.catalogCollapsed && height > 200) {
+            if (!resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized && height > 200) {
                 const ratio = CatalogLogic.clampCanvasRatio(previewSlot.height / height)
                 canvasPanel.canvasSplitRatio = ratio
                 if (win && typeof win.catalogCanvasRatio === "number")
@@ -1079,13 +1167,14 @@ ColumnLayout {
         handle: Rectangle {
             id: splitHandleRect
             objectName: "canvasCatalogSplitHandle"
-            readonly property bool activeHandle: !canvasPanel.catalogCollapsed && (SplitHandle.pressed || SplitHandle.hovered)
-            implicitHeight: canvasPanel.catalogCollapsed ? 6 : 8
-            enabled: !canvasPanel.catalogCollapsed
+            readonly property bool activeHandle: !canvasPanel.canvasMaximized && !canvasPanel.catalogCollapsed && (SplitHandle.pressed || SplitHandle.hovered)
+            implicitHeight: canvasPanel.canvasMaximized ? 0 : (canvasPanel.catalogCollapsed ? 6 : 8)
+            visible: !canvasPanel.canvasMaximized
+            enabled: !canvasPanel.canvasMaximized && !canvasPanel.catalogCollapsed
             color: activeHandle ? canvasPanel.editorColors.accent : canvasPanel.editorColors.bg
 
             Rectangle {
-                visible: !canvasPanel.catalogCollapsed
+                visible: !canvasPanel.canvasMaximized && !canvasPanel.catalogCollapsed
                 anchors.centerIn: parent
                 width: 42
                 height: 2
@@ -1104,15 +1193,17 @@ ColumnLayout {
             readonly property int canvasRows: win && win.store && win.store.canvasRows ? win.store.canvasRows : 18
             readonly property real maxFrameHeight: Math.max(120, Math.round(Math.max(1, width - 16) * canvasRows / canvasCols + 16))
             SplitView.fillWidth: true
-            SplitView.fillHeight: canvasPanel.catalogCollapsed
+            SplitView.fillHeight: canvasPanel.catalogCollapsed || canvasPanel.canvasMaximized
             SplitView.minimumHeight: 120
-            SplitView.maximumHeight: canvasPanel.catalogCollapsed
-                ? Math.max(200, canvasCatalogSplit.height - canvasPanel.collapsedCatalogHeight)
-                : Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
+            SplitView.maximumHeight: canvasPanel.canvasMaximized
+                ? Math.max(200, canvasCatalogSplit.height)
+                : canvasPanel.catalogCollapsed
+                    ? Math.max(200, canvasCatalogSplit.height - canvasPanel.collapsedCatalogHeight)
+                    : Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
             SplitView.preferredHeight: Math.max(120, Math.min(previewSlot.maxFrameHeight, Math.round(canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio)))
-            onWidthChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
-            onCanvasColsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
-            onCanvasRowsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed) canvasPanel.syncCanvasSplitHeight()
+            onWidthChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized) canvasPanel.syncCanvasSplitHeight()
+            onCanvasColsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized) canvasPanel.syncCanvasSplitHeight()
+            onCanvasRowsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized) canvasPanel.syncCanvasSplitHeight()
 
             StudioSection {
                 id: previewFrame
@@ -1121,7 +1212,8 @@ ColumnLayout {
                 readonly property real innerH: innerW * previewSlot.canvasRows / previewSlot.canvasCols
                 width: innerW + 16
                 height: innerH + 16
-                anchors { top: parent.top; horizontalCenter: parent.horizontalCenter }
+                y: canvasPanel.canvasMaximized ? Math.max(0, Math.round((previewSlot.height - height) / 2)) : 0
+                anchors.horizontalCenter: parent.horizontalCenter
 
                 Rectangle {
                     id:preview; anchors.centerIn:parent; width:previewFrame.innerW; height:previewFrame.innerH; color:win.store.theme.bg; clip:true
@@ -1296,16 +1388,63 @@ ColumnLayout {
                 }
                 return fgFallback || bgSelected || bgFallback
             }
+            property string hoveredHandleId: ""
+            property string activeHandleId: ""
+            function cursorForHandle(hid) {
+                switch (hid) {
+                case "nw":
+                case "se":
+                    return Qt.SizeFDiagCursor
+                case "ne":
+                case "sw":
+                    return Qt.SizeBDiagCursor
+                case "n":
+                case "s":
+                    return Qt.SizeVerCursor
+                case "w":
+                case "e":
+                    return Qt.SizeHorCursor
+                default:
+                    return Qt.ArrowCursor
+                }
+            }
+            readonly property var resizeHandlesSpec: [
+                { id: "nw", fx: 0, fy: 0, dx: -1, dy: -1, cursor: Qt.SizeFDiagCursor },
+                { id: "ne", fx: 1, fy: 0, dx: 1, dy: -1, cursor: Qt.SizeBDiagCursor },
+                { id: "sw", fx: 0, fy: 1, dx: -1, dy: 1, cursor: Qt.SizeBDiagCursor },
+                { id: "se", fx: 1, fy: 1, dx: 1, dy: 1, cursor: Qt.SizeFDiagCursor },
+                { id: "n",  fx: 0.5, fy: 0, dx: 0, dy: -1, cursor: Qt.SizeVerCursor },
+                { id: "s",  fx: 0.5, fy: 1, dx: 0, dy: 1, cursor: Qt.SizeVerCursor },
+                { id: "w",  fx: 0, fy: 0.5, dx: -1, dy: 0, cursor: Qt.SizeHorCursor },
+                { id: "e",  fx: 1, fy: 0.5, dx: 1, dy: 0, cursor: Qt.SizeHorCursor }
+            ]
             function hitResizeHandle(px, py) {
+                if (preview.dragVisualActive || preview.dragSettling) return null
                 if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
                 const w = win.store.widget(win.store.selectedWidget)
                 if (!w || w.pid !== win.store.currentPage) return null
                 const bx = w.gx * cell, by = w.gy * cellY
                 const bw = w.gw * cell, bh = w.gh * cellY
-                const hw = Math.max(12, Math.min(18, bw / 3))
-                const hh = Math.max(12, Math.min(18, bh / 3))
-                if (px >= bx + bw - hw && px <= bx + bw && py >= by + bh - hh && py <= by + bh)
-                    return {wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh}
+                const cornerR = Math.max(7, Math.min(10, Math.min(bw, bh) / 3))
+                const edgeRx = Math.max(7, Math.min(12, bw / 4))
+                const edgeRy = Math.max(7, Math.min(12, bh / 4))
+                for (let i = 0; i < resizeHandlesSpec.length; ++i) {
+                    const h = resizeHandlesSpec[i]
+                    const cx = bx + h.fx * bw
+                    const cy = by + h.fy * bh
+                    const isCorner = h.dx !== 0 && h.dy !== 0
+                    const rx = isCorner ? cornerR : (h.dx === 0 ? edgeRx : cornerR)
+                    const ry = isCorner ? cornerR : (h.dy === 0 ? edgeRy : cornerR)
+                    if (Math.abs(px - cx) <= rx && Math.abs(py - cy) <= ry) {
+                        const spec = win.store.spec(w.kind)
+                        return {
+                            wid: w.wid, gx: w.gx, gy: w.gy, gw: w.gw, gh: w.gh,
+                            minW: spec && spec.mw ? spec.mw : 1,
+                            minH: spec && spec.mh ? spec.mh : 1,
+                            handleId: h.id, dx: h.dx, dy: h.dy, cursor: h.cursor
+                        }
+                    }
+                }
                 return null
             }
             Repeater {
@@ -1409,7 +1548,7 @@ ColumnLayout {
                         NumberAnimation { duration: 130; easing.type: Easing.Linear }
                     }
                     readonly property var widgetSpec: win.store.spec(kind)
-                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "music_player" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "group_frame" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_scene_grid" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_source_show" || widgetSpec.kind === "obs_source_hide" || widgetSpec.kind === "obs_filter_show" || widgetSpec.kind === "obs_filter_hide" || widgetSpec.kind === "obs_filter_toggle" || widgetSpec.kind === "obs_macro")
+                    readonly property bool graphical: canvasPanel.livePreviewEnabled && !!widgetSpec
                     Loader {
                         id: livePreview
                         active: win.pagesTab && block.visible && block.graphical && win.visible
@@ -1417,7 +1556,26 @@ ColumnLayout {
                         scale:block.width/(block.gw*20); transformOrigin:Item.TopLeft
                         x:2*scale; y:2*scale
                         enabled:false
-                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "music_player" ? musicPlayerPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "group_frame" ? groupFramePreview : block.kind === "obs_scene" ? obsScenePreview : block.kind === "obs_scene_grid" ? obsSceneGridPreview : ObsSource.isSourceKind(block.kind) ? obsSourcePreview : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview : block.kind === "obs_macro" ? obsMacroPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview
+                            : block.kind === "audio" ? audioMixerPreview
+                            : block.kind === "music_player" ? musicPlayerPreview
+                            : block.kind === "twitch_favorites" ? favoritesPreview
+                            : (block.kind === "favorites" || block.kind === "video") ? mediaMirrorPreview
+                            : block.kind === "chat" ? chatPreview
+                            : block.kind === "twitch" ? twitchPagePreview
+                            : block.kind === "system" ? systemPagePreview
+                            : block.kind === "image" ? imagePreview
+                            : block.kind === "stream_status" ? streamStatusPreview
+                            : block.kind === "group_frame" ? groupFramePreview
+                            : block.kind === "obs_scene" ? obsScenePreview
+                            : block.kind === "obs_scene_grid" ? obsSceneGridPreview
+                            : ObsSource.isSourceKind(block.kind) ? obsSourcePreview
+                            : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview
+                            : block.kind === "obs_macro" ? obsMacroPreview
+                            : block.widgetSpec && block.widgetSpec.media ? mediaPreview
+                            : block.widgetSpec && block.widgetSpec.summary ? summaryPreview
+                            : block.widgetSpec && block.widgetSpec.monitor ? metricPreview
+                            : basicMetricPreview
                     }
                     Component {
                         id:groupFramePreview
@@ -1430,14 +1588,15 @@ ColumnLayout {
                     Component {
                         id:streamStatusPreview
                         StreamStatusWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; obs:win.service.obs; preview:false
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
                         }
                     }
                     Component {
                         id:obsScenePreview
                         ObsSceneWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1445,7 +1604,8 @@ ColumnLayout {
                     Component {
                         id:obsSceneGridPreview
                         ObsSceneGridWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             preferencesJson:{win.store.revision;return ObsSceneGrid.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1453,7 +1613,8 @@ ColumnLayout {
                     Component {
                         id:obsSourcePreview
                         ObsSourceWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             actionMode:ObsSource.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsSource.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -1462,7 +1623,8 @@ ColumnLayout {
                     Component {
                         id:obsFilterPreview
                         ObsFilterWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             actionMode:ObsFilter.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsFilter.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -1471,7 +1633,8 @@ ColumnLayout {
                     Component {
                         id:obsMacroPreview
                         ObsMacroWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsMacro:win.service.obsMacro; preview:false
                             preferencesJson:{win.store.revision;return ObsMacro.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1479,14 +1642,33 @@ ColumnLayout {
                     Component {
                         id:waveformPreview
                         Wave.AudioWaveformWidget {
-                            theme:win.store.theme; label:block.label; preview:true; i18n:canvasPanel.i18n
+                            theme:win.store.theme; label:block.label; i18n:canvasPanel.i18n
+                            audioNodes:win.service.audioNodes; peakBroker:win.service.audioPeakBroker || null
+                            preview:false; readOnlyLive:true; activePage:canvasPanel.livePreviewActive
                             preferencesJson:{win.store.revision;let w=win.store.widget(block.wid);return w?Waveform.effective(win.store,w.wid,w.waveformPrefs):"{}"}
+                        }
+                    }
+                    Component {
+                        id:audioMixerPreview
+                        AudioMixer {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            nodes:win.service.audioNodes; keyFor:win.service.audioKey
+                            hiddenJson:{win.store.revision;let w=win.store.widget(block.wid);return w&&w.hiddenJson?w.hiddenJson:"[]"}
+                            selectionJson:{win.store.revision;let w=win.store.widget(block.wid);return w&&w.audioSelectionJson?w.audioSelectionJson:""}
+                            orderJson:{win.store.revision;let w=win.store.widget(block.wid);return w&&w.audioOrderJson?w.audioOrderJson:"[]"}
+                            showInputs:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showInputs!==false:true}
+                            showOutputs:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showOutputs!==false:true}
+                            showApps:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showApps!==false:true}
+                            peakActive:canvasPanel.livePreviewActive; peakBroker:win.service.audioPeakBroker || null
                         }
                     }
                     Component {
                         id:musicPlayerPreview
                         MusicPlayerWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true; activePage:false
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; widgetId:block.wid
+                            musicService:win.service.musicService; folderPath:block.path
+                            libraryRevision:win.store.musicLibraryRevision
+                            preview:false; activePage:canvasPanel.livePreviewActive
                             preferencesJson:{win.store.revision;return MusicPlayer.effective(win.store,block.wid)}
                         }
                     }
@@ -1506,10 +1688,80 @@ ColumnLayout {
                         }
                     }
                     Component {
+                        id:mediaMirrorPreview
+                        StudioMediaMirrorPreview {
+                            theme:win.store.theme; kind:block.kind; service:win.service; i18n:canvasPanel.i18n
+                            label:block.label; path:block.path; twitchAccountId:block.twitchAccountId
+                        }
+                    }
+                    Component {
+                        id:chatPreview
+                        ChatWidget {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            messages:win.service.chatModel; channel:win.service.chatChannel; status:win.service.chatStatus
+                        }
+                    }
+                    Component {
+                        id:twitchPagePreview
+                        TwitchPage {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            streamData:canvasPanel.previewStreamFor(block.twitchAccountId)
+                            chatModel:win.service.chatModel; chatChannel:win.service.chatChannel; chatStatus:win.service.chatStatus
+                        }
+                    }
+                    Component {
+                        id:systemPagePreview
+                        SystemPage {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            metrics:win.service.metrics; history:win.service.cpuHistory
+                        }
+                    }
+                    Component {
+                        id:imagePreview
+                        Rectangle {
+                            id: imgPreviewTile
+                            color:Tokens.widgetFill(win.store.theme, win.store.theme.panel, false)
+                            border.color:win.store.theme.border
+                            border.width:Tokens.widgetBorder(win.store.theme, 1, false)
+                            radius:Tokens.familyRadius(win.store.theme, "widgetShape", Tokens.widgetRadius, width, height)
+                            clip:true
+                            Design.EdgeRoundedClip {
+                                anchors.fill:parent
+                                anchors.margins:imgPreviewTile.border.width > 0 ? Math.max(1, imgPreviewTile.border.width) : 0
+                                radius:Math.max(0, imgPreviewTile.radius - (imgPreviewTile.border.width > 0 ? Math.max(1, imgPreviewTile.border.width) : 0))
+                                Image {
+                                    id: previewPhoto
+                                    anchors.fill:parent; anchors.margins:3
+                                    source:block.path.startsWith("/")?"file://"+block.path:block.path.startsWith("file://")?block.path:""
+                                    fillMode:Image.PreserveAspectFit; asynchronous:true; smooth:true
+                                }
+                            }
+                            Text {
+                                anchors.centerIn:parent; width:parent.width-8; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.Wrap
+                                visible:previewPhoto.status!==Image.Ready
+                                text:canvasPanel.tr("widget.image.empty", null, "Choisis une image locale dans Studio")
+                                color:win.store.theme.muted; font.pixelSize:12
+                            }
+                        }
+                    }
+                    Component {
                         id:mediaPreview
                         MediaWidget {
-                            theme:win.store.theme; media:win.service.mediaService; i18n:canvasPanel.i18n; kind:block.kind; label:block.label; preview:true
+                            theme:win.store.theme; media:win.service.mediaService; i18n:canvasPanel.i18n; kind:block.kind; label:block.label; preview:false
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
+                        }
+                    }
+                    Component {
+                        id:basicMetricPreview
+                        MetricWidget {
+                            property var values:canvasPanel.previewMetricData(block.kind, block.label, block.twitchAccountId)
+                            theme:win.store.theme
+                            label:block.kind==="text"?"":block.label||values[0]
+                            value:values[1]; detail:values[2]; fraction:values[3]
+                            valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
+                            titleVAlign:block.titleVAlign
+                            showTitle:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showTitle!==false:true}
+                            history:block.kind==="cpu"&&win.service?win.service.cpuHistory:[]
                         }
                     }
                     Component {
@@ -1546,36 +1798,128 @@ ColumnLayout {
                         border.width:block.isSelected?2:0
                         border.color:canvasPanel.editorColors.accent
                     }
-                    // Eight-point crisp selection handles (matches ui.png selection chrome).
-                    Repeater {
-                        model: block.isSingleSelected ? [
-                            { fx: 0, fy: 0 }, { fx: 0.5, fy: 0 }, { fx: 1, fy: 0 },
-                            { fx: 0, fy: 0.5 }, { fx: 1, fy: 0.5 },
-                            { fx: 0, fy: 1 }, { fx: 0.5, fy: 1 }, { fx: 1, fy: 1 }
-                        ] : []
-                        delegate: Rectangle {
-                            required property var modelData
-                            required property int index
-                            readonly property bool isResizeCorner: index === 7
-                            readonly property int sz: isResizeCorner ? 9 : 7
-                            width: Math.min(sz, Math.max(4, Math.floor(block.width / 4)))
-                            height: Math.min(sz, Math.max(4, Math.floor(block.height / 4)))
-                            x: Math.round(modelData.fx * Math.max(0, block.width - width))
-                            y: Math.round(modelData.fy * Math.max(0, block.height - height))
-                            radius: 2
-                            color: isResizeCorner ? canvasPanel.editorColors.accent : "#ffffff"
-                            border.width: 1.5
-                            border.color: isResizeCorner ? "#ffffff" : canvasPanel.editorColors.accent
+                }
+            }
+            // Translucent rubber-band selection rectangle with bright borders.
+            Rectangle {
+                id: marqueeRect
+                objectName: "studioMarqueeRect"
+                visible: preview.marqueeActive && preview.marqueeW > 0 && preview.marqueeH > 0
+                z: 50
+                x: preview.marqueeX
+                y: preview.marqueeY
+                width: preview.marqueeW
+                height: preview.marqueeH
+                radius: 3
+                readonly property color accentTint: win.store.theme.accent
+                color: Qt.rgba(accentTint.r, accentTint.g, accentTint.b, 0.18)
+                border.width: 2
+                border.color: Qt.lighter(accentTint, 1.38)
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    radius: 2
+                    color: "transparent"
+                    border.width: 1
+                    border.color: "#73ffffff"
+                }
+            }
+        }
+            // Border-centered interactive resize handles rendered above `canvasMouse` (passive
+            // HoverHandler sets Wayland/Qt directional cursor directly without stealing clicks),
+            // outside `preview`'s clip so edge handles are never clipped, and hidden while dragging.
+            Item {
+                id: selectionHandlesLayer
+                objectName: "studioSelectionHandlesLayer"
+                z: 45
+                readonly property var selectedItem: {
+                    win.store.revision
+                    if (win.store.selectedWidgets.length !== 1 || !win.store.selectedWidget) return null
+                    const w = win.store.widget(win.store.selectedWidget)
+                    return (w && w.pid === win.store.currentPage) ? w : null
+                }
+                visible: !!selectedItem && !preview.dragVisualActive && !preview.dragSettling
+                x: selectedItem ? preview.x + selectedItem.gx * preview.cell : 0
+                y: selectedItem ? preview.y + selectedItem.gy * preview.cellY : 0
+                width: selectedItem ? selectedItem.gw * preview.cell : 0
+                height: selectedItem ? selectedItem.gh * preview.cellY : 0
+
+                Repeater {
+                    model: selectionHandlesLayer.visible ? preview.resizeHandlesSpec : []
+                    delegate: Item {
+                        id: handleItem
+                        required property var modelData
+                        readonly property bool isCorner: modelData.dx !== 0 && modelData.dy !== 0
+                        readonly property bool isHorizEdge: modelData.dx === 0 && modelData.dy !== 0
+                        readonly property bool isHovered: handleHover.hovered || preview.hoveredHandleId === modelData.id
+                        readonly property bool isActive: preview.activeHandleId === modelData.id
+                        readonly property bool highlighted: isHovered || isActive
+                        readonly property int visualW: Math.round(isCorner ? 9 : (isHorizEdge ? Math.min(16, Math.max(9, selectionHandlesLayer.width * 0.28)) : 7))
+                        readonly property int visualH: Math.round(isCorner ? 9 : (isHorizEdge ? 7 : Math.min(16, Math.max(9, selectionHandlesLayer.height * 0.28))))
+                        readonly property int hitW: Math.max(18, visualW + 8)
+                        readonly property int hitH: Math.max(18, visualH + 8)
+                        objectName: "canvasResizeHandle_" + modelData.id
+                        width: hitW
+                        height: hitH
+                        x: Math.round(modelData.fx * selectionHandlesLayer.width - width / 2)
+                        y: Math.round(modelData.fy * selectionHandlesLayer.height - height / 2)
+                        z: highlighted ? 10 : (isCorner ? 4 : 2)
+
+                        // Native per-handle HoverHandler updates the Wayland cursor reliably on hover.
+                        HoverHandler {
+                            id: handleHover
+                            cursorShape: preview.cursorForHandle(handleItem.modelData.id)
+                            onHoveredChanged: {
+                                if (hovered) {
+                                    preview.hoveredHandleId = handleItem.modelData.id
+                                } else if (preview.hoveredHandleId === handleItem.modelData.id && preview.activeHandleId !== handleItem.modelData.id) {
+                                    preview.hoveredHandleId = ""
+                                }
+                            }
+                        }
+
+                        Item {
+                            anchors.centerIn: parent
+                            width: handleItem.visualW
+                            height: handleItem.visualH
+                            scale: handleItem.isActive ? 1.32 : handleItem.isHovered ? 1.24 : 1.0
+                            Behavior on scale { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+
+                            // Soft accent glow halo on hover/active
+                            Rectangle {
+                                anchors.centerIn: parent
+                                width: parent.width + 8
+                                height: parent.height + 8
+                                radius: Math.round(Math.min(width, height) / 2)
+                                color: canvasPanel.editorColors.accent
+                                opacity: handleItem.isActive ? 0.36 : handleItem.isHovered ? 0.28 : 0.0
+                                Behavior on opacity { NumberAnimation { duration: 110; easing.type: Easing.OutCubic } }
+                            }
+
+                            // Crisp border-centered handle body
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: handleItem.isCorner ? 3 : Math.round(Math.min(width, height) / 2)
+                                color: handleItem.highlighted ? canvasPanel.editorColors.accent : "#ffffff"
+                                border.width: 2
+                                border.color: handleItem.highlighted ? "#ffffff" : canvasPanel.editorColors.accent
+                                Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on border.color { ColorAnimation { duration: 110 } }
+                            }
                         }
                     }
                 }
             }
-            // Unified canvas mouse handler: coordinates stay anchored on `preview` so dragging/resizing
-            // never stops when the pointer moves fast or leaves the widget bounds.
+            // Unified canvas mouse handler: extends 8 px beyond `preview` so border-centered
+            // handles on canvas edges stay fully hoverable and draggable.
             MouseArea {
                 id: canvasMouse
                 objectName: "studioCanvasMouse"
-                anchors.fill: parent
+                readonly property real pad: 8
+                x: preview.x - pad
+                y: preview.y - pad
+                width: preview.width + pad * 2
+                height: preview.height + pad * 2
                 z: 40
                 acceptedButtons: Qt.LeftButton
                 hoverEnabled: true
@@ -1584,6 +1928,9 @@ ColumnLayout {
                 property point origin: Qt.point(0, 0)
                 property string targetWid: ""
                 property real ox: 0; property real oy: 0; property real ow: 0; property real oh: 0
+                property int resizeDx: 0; property int resizeDy: 0
+                property real resizeMinW: 1; property real resizeMinH: 1
+                property int activeResizeCursor: Qt.SizeFDiagCursor
                 property bool multiDrag: false
                 property bool didMove: false
                 property var groupOrigins: []
@@ -1591,9 +1938,10 @@ ColumnLayout {
                 property var baseSelection: []
                 property int hoverCursor: Qt.ArrowCursor
 
-                cursorShape: mode === "resize" ? Qt.SizeFDiagCursor
+                cursorShape: mode === "resize" ? preview.cursorForHandle(preview.activeHandleId)
                     : mode === "drag" ? Qt.SizeAllCursor
                     : mode === "marquee" ? Qt.CrossCursor
+                    : preview.hoveredHandleId.length > 0 ? preview.cursorForHandle(preview.hoveredHandleId)
                     : hoverCursor
 
                 Keys.onPressed: event => {
@@ -1606,9 +1954,9 @@ ColumnLayout {
                         win.deleteKey(event, "widget", win.store.selectedWidget)
                 }
 
-                function updateMarquee(mx, my) {
-                    const cx = Math.max(0, Math.min(preview.width, mx))
-                    const cy = Math.max(0, Math.min(preview.height, my))
+                function updateMarquee(px, py) {
+                    const cx = Math.max(0, Math.min(preview.width, px))
+                    const cy = Math.max(0, Math.min(preview.height, py))
                     const rx = Math.min(origin.x, cx)
                     const ry = Math.min(origin.y, cy)
                     const rw = Math.abs(cx - origin.x)
@@ -1631,27 +1979,44 @@ ColumnLayout {
                     win.store.setWidgetSelection(hits)
                 }
 
+                onExited: {
+                    if (!pressed) {
+                        preview.hoveredHandleId = ""
+                        hoverCursor = Qt.ArrowCursor
+                    }
+                }
+
                 onPressed: mouse => {
                     canvasMouse.forceActiveFocus()
                     if (preview.dragSettling) {
                         canvasSettleAnim.stop()
                         preview.finishDragSettle()
                     }
-                    origin = Qt.point(mouse.x, mouse.y)
+                    const px = mouse.x - pad
+                    const py = mouse.y - pad
+                    origin = Qt.point(px, py)
                     didMove = false
                     multiDrag = false
                     groupOrigins = []
                     targetWid = ""
 
-                    const resizeHit = preview.hitResizeHandle(mouse.x, mouse.y)
+                    const resizeHit = preview.hitResizeHandle(px, py)
                     if (resizeHit && !(mouse.modifiers & (Qt.ControlModifier | Qt.ShiftModifier))) {
                         mode = "resize"
                         targetWid = resizeHit.wid
                         ox = resizeHit.gx; oy = resizeHit.gy; ow = resizeHit.gw; oh = resizeHit.gh
+                        resizeDx = resizeHit.dx; resizeDy = resizeHit.dy
+                        resizeMinW = resizeHit.minW; resizeMinH = resizeHit.minH
+                        activeResizeCursor = resizeHit.cursor
+                        preview.activeHandleId = resizeHit.handleId
+                        preview.hoveredHandleId = resizeHit.handleId
                         return
                     }
 
-                    const hit = preview.hitWidgetAt(mouse.x, mouse.y)
+                    preview.hoveredHandleId = ""
+                    preview.activeHandleId = ""
+
+                    const hit = preview.hitWidgetAt(px, py)
                     if (hit) {
                         const ctrlHeld = !!(mouse.modifiers & Qt.ControlModifier)
                         const shiftHeld = !!(mouse.modifiers & Qt.ShiftModifier)
@@ -1682,7 +2047,7 @@ ColumnLayout {
                     }
 
                     mode = "marquee"
-                    origin = Qt.point(Math.max(0, Math.min(preview.width, mouse.x)), Math.max(0, Math.min(preview.height, mouse.y)))
+                    origin = Qt.point(Math.max(0, Math.min(preview.width, px)), Math.max(0, Math.min(preview.height, py)))
                     additive = !!(mouse.modifiers & Qt.ControlModifier)
                     baseSelection = additive ? win.store.selectedWidgets.slice() : []
                     preview.marqueeActive = false
@@ -1693,14 +2058,21 @@ ColumnLayout {
                 }
 
                 onPositionChanged: mouse => {
+                    const px = mouse.x - pad
+                    const py = mouse.y - pad
                     if (!pressed) {
-                        if (preview.hitResizeHandle(mouse.x, mouse.y)) hoverCursor = Qt.SizeFDiagCursor
-                        else if (preview.hitWidgetAt(mouse.x, mouse.y)) hoverCursor = Qt.SizeAllCursor
-                        else hoverCursor = Qt.ArrowCursor
+                        const rHit = preview.hitResizeHandle(px, py)
+                        if (rHit) {
+                            preview.hoveredHandleId = rHit.handleId
+                            hoverCursor = rHit.cursor
+                        } else {
+                            preview.hoveredHandleId = ""
+                            hoverCursor = preview.hitWidgetAt(px, py) ? Qt.SizeAllCursor : Qt.ArrowCursor
+                        }
                         return
                     }
-                    const pxDx = mouse.x - origin.x
-                    const pxDy = mouse.y - origin.y
+                    const pxDx = px - origin.x
+                    const pxDy = py - origin.y
                     if (mode === "drag") {
                         if (!didMove && (Math.abs(pxDx) >= 3 || Math.abs(pxDy) >= 3)) {
                             didMove = true
@@ -1711,13 +2083,30 @@ ColumnLayout {
                         preview.updateDragVisual(pxDx, pxDy)
                     } else if (mode === "resize") {
                         didMove = true
-                        const newW = LayoutLogic.roundGrid(ow + pxDx / preview.cell, preview.snapStep)
-                        const newH = LayoutLogic.roundGrid(oh + pxDy / preview.cellY, preview.snapStep)
-                        win.store.setGeometry(targetWid, ox, oy, newW, newH, false)
+                        const deltaCols = pxDx / preview.cell
+                        const deltaRows = pxDy / preview.cellY
+                        let newX = ox, newY = oy, newW = ow, newH = oh
+                        if (resizeDx > 0) {
+                            newW = Math.max(resizeMinW, LayoutLogic.roundGrid(ow + deltaCols, preview.snapStep))
+                        } else if (resizeDx < 0) {
+                            const rightEdge = ox + ow
+                            const rawX = Math.max(0, LayoutLogic.roundGrid(ox + deltaCols, preview.snapStep))
+                            newX = Math.min(rightEdge - resizeMinW, rawX)
+                            newW = rightEdge - newX
+                        }
+                        if (resizeDy > 0) {
+                            newH = Math.max(resizeMinH, LayoutLogic.roundGrid(oh + deltaRows, preview.snapStep))
+                        } else if (resizeDy < 0) {
+                            const bottomEdge = oy + oh
+                            const rawY = Math.max(0, LayoutLogic.roundGrid(oy + deltaRows, preview.snapStep))
+                            newY = Math.min(bottomEdge - resizeMinH, rawY)
+                            newH = bottomEdge - newY
+                        }
+                        win.store.setGeometry(targetWid, newX, newY, newW, newH, false)
                     } else if (mode === "marquee") {
                         if (!preview.marqueeActive && (pxDx * pxDx + pxDy * pxDy >= 16))
                             preview.marqueeActive = true
-                        if (preview.marqueeActive) updateMarquee(mouse.x, mouse.y)
+                        if (preview.marqueeActive) updateMarquee(px, py)
                     }
                 }
 
@@ -1737,6 +2126,7 @@ ColumnLayout {
                         if (!preview.marqueeActive && !additive) win.store.clearSelection()
                         preview.marqueeActive = false
                     }
+                    preview.activeHandleId = ""
                     mode = ""
                     multiDrag = false
                     groupOrigins = []
@@ -1748,50 +2138,28 @@ ColumnLayout {
                     else if (mode === "resize" && didMove) win.store.save()
                     else preview.resetDragVisual()
                     preview.marqueeActive = false
+                    preview.activeHandleId = ""
+                    preview.hoveredHandleId = ""
                     mode = ""
                     multiDrag = false
                     groupOrigins = []
                     targetWid = ""
                 }
             }
-            // Translucent rubber-band selection rectangle with bright borders.
-            Rectangle {
-                id: marqueeRect
-                objectName: "studioMarqueeRect"
-                visible: preview.marqueeActive && preview.marqueeW > 0 && preview.marqueeH > 0
-                z: 50
-                x: preview.marqueeX
-                y: preview.marqueeY
-                width: preview.marqueeW
-                height: preview.marqueeH
-                radius: 3
-                readonly property color accentTint: win.store.theme.accent
-                color: Qt.rgba(accentTint.r, accentTint.g, accentTint.b, 0.18)
-                border.width: 2
-                border.color: Qt.lighter(accentTint, 1.38)
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: 2
-                    color: "transparent"
-                    border.width: 1
-                    border.color: "#73ffffff"
-                }
-            }
-        }
             }
         }
 
         StudioSection {
             id: catalogPane
             objectName: "studioCatalogPane"
+            visible: !canvasPanel.canvasMaximized
             theme: canvasPanel.editorColors
             clip: true
             SplitView.fillWidth: true
-            SplitView.fillHeight: !canvasPanel.catalogCollapsed
-            SplitView.minimumHeight: canvasPanel.catalogCollapsed ? canvasPanel.collapsedCatalogHeight : 148
-            SplitView.maximumHeight: canvasPanel.catalogCollapsed ? canvasPanel.collapsedCatalogHeight : Math.max(200, canvasCatalogSplit.height - 126)
-            SplitView.preferredHeight: canvasPanel.catalogCollapsed ? canvasPanel.collapsedCatalogHeight : Math.max(180, Math.round(canvasCatalogSplit.height * (1 - canvasPanel.canvasSplitRatio)))
+            SplitView.fillHeight: !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized
+            SplitView.minimumHeight: canvasPanel.canvasMaximized ? 0 : (canvasPanel.catalogCollapsed ? canvasPanel.collapsedCatalogHeight : 148)
+            SplitView.maximumHeight: canvasPanel.canvasMaximized ? 0 : (canvasPanel.catalogCollapsed ? canvasPanel.collapsedCatalogHeight : Math.max(200, canvasCatalogSplit.height - 126))
+            SplitView.preferredHeight: canvasPanel.canvasMaximized ? 0 : (canvasPanel.catalogCollapsed ? canvasPanel.collapsedCatalogHeight : Math.max(180, Math.round(canvasCatalogSplit.height * (1 - canvasPanel.canvasSplitRatio))))
 
             ColumnLayout {
                 anchors.fill: parent

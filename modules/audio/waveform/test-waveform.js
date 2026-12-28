@@ -143,13 +143,13 @@ for(const [f,t] of [
  ['shell.qml','DeckCanvas {'],
  ['core/DeckCanvas.qml','Waveform.effective(canvasRoot.deckStore,widget.wid,widget.waveformPrefs)'],
  ['widgets/WidgetHost.qml','preferencesJson:host.waveformPrefs'],
- ['modules/audio/waveform/AudioWaveformWidget.qml','!preview && !!broker && activePage && visible && enabled'],
+ ['modules/audio/waveform/AudioWaveformWidget.qml','!preview && !!broker && activePage && visible && (enabled || readOnlyLive)'],
  ['modules/audio/waveform/AudioWaveformWidget.qml','model: visualizer.captureActive ? visualizer.eligibleNodes : []'],
  ['modules/audio/waveform/AudioWaveformWidget.qml','Waveform.stereo(samples)'],
  ['modules/audio/waveform/AudioWaveformWidget.qml','Waveform.advance(visualizer.animationFrame,visualizer.targetSample,interval,visualizer.prefs)'],
  ['modules/audio/waveform/AudioWaveformWidget.qml','onCaptureActiveChanged: resetSignal()'],
  ['modules/audio/waveform/StudioWaveformProperties.qml','panel.setPreference("density",modelData)'],
- ['studio/StudioCanvasCatalog.qml','theme:win.store.theme; label:block.label; preview:true'],
+ ['studio/StudioCanvasCatalog.qml','audioNodes:win.service.audioNodes; peakBroker:win.service.audioPeakBroker || null'],
  ['modules/audio/waveform/StudioWaveformProperties.qml','store.setPluginSetting(wid,Waveform.contract,key,value)'],
  ['widgets/AudioMixer.qml','peakBroker.monitorFor(strip.node)']
 ])assert.ok(read(f).includes(t),f+': '+t);

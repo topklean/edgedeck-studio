@@ -24,7 +24,7 @@
 ## 4. Invariants & méthode
 - Rechercher symboles/usages avant modif ; patch minimal et réversible, une responsabilité par extraction, aucun nouveau framework sans accord.
 - Préserver Qt 6/QML/Quickshell, Python, schéma 1, IDs, défauts, façades et services uniques (`DashboardStore` autorité persistante, pas de migration destructive, pas de duplication de lecteur/collecteur/worker).
-- Préserver gestes tactiles, Overview, navigation, lecteur Twitch hors page, aperçus Studio strictement passifs.
+- Préserver gestes tactiles, Overview, navigation, lecteur Twitch hors page, aperçus Studio en direct lecture seule (synchronisés sur les services uniques du Deck, sans duplication de lecteur audio/vidéo ni déclenchement d’actions).
 - UI : tokens et composants du Design System uniquement (aucun contrôle Qt générique non habillé), `font.pixelSize` strictement entiers, compatibilité thèmes sombres + clair, zoom et gestes.
 - Synchroniser `docs/FUNCTIONALITIES.md` avec `core/LayoutCatalog.js` sur toute évolution fonctionnelle.
 

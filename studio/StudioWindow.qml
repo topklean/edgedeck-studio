@@ -64,6 +64,8 @@ FloatingWindow {
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
     property alias canvasGridSize: studioPrefs.canvasGridSize
     property alias canvasSnapToGrid: studioPrefs.canvasSnapToGrid
+    property alias canvasLivePreview: studioPrefs.canvasLivePreview
+    property bool canvasMaximized: false
     property alias catalogCollapsed: studioPrefs.catalogCollapsed
     property alias catalogRailCollapsed: studioPrefs.catalogRailCollapsed
     property alias catalogCompactMode: studioPrefs.catalogCompactMode
@@ -131,6 +133,7 @@ FloatingWindow {
         if (profileTransferDialog) profileTransferDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
+        if (canvasMaximized) canvasMaximized = false
         if (store) {
             store.clearTwitchToolbarPreview()
             store.clearMonitorSimulationPreview()
@@ -172,11 +175,12 @@ FloatingWindow {
             win: studioRoot.windowContext
             colors: editorTheme.colors
             contributions: win.contributions
+            visible: !win.canvasMaximized
             onPagesClicked: selectionFocus.restore()
         }
         Flickable {
             id: studioViewport
-            anchors { top: studioHeader.bottom; bottom: studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 0 }
+            anchors { top: win.canvasMaximized ? parent.top : studioHeader.bottom; bottom: win.canvasMaximized ? parent.bottom : studioStatus.top; left: parent.left; right: parent.right; topMargin: 0; rightMargin: 10; bottomMargin: 0 }
             clip: true
             acceptedButtons: Qt.NoButton
             boundsBehavior: Flickable.StopAtBounds
@@ -258,6 +262,7 @@ FloatingWindow {
         Rectangle {
             id: studioStatus
             objectName: "studioStatusBar"
+            visible: !win.canvasMaximized
             anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
             height: 28
             color: editorTheme.colors.panel
@@ -465,16 +470,13 @@ FloatingWindow {
                 }
             }
         }
-        // A wheel-only overlay. MouseArea receives the actual QWheelEvent and
-        // does not restrict delivery to a particular pointing-device type.
-        // No buttons are accepted: clicks and drags go to the underlying UI.
-        MouseArea {
+        // Native Qt 6 WheelHandler on studioRoot: receives wheel events from all pointing
+        // devices without placing a fullscreen MouseArea overlay that would override item cursors.
+        WheelHandler {
             id: studioWheelCapture
-            anchors.fill: parent
-            z: 1000
-            acceptedButtons: Qt.NoButton
-            hoverEnabled: false
-            scrollGestureEnabled: true
+            acceptedDevices: PointerDevice.AllDevices
+            acceptedModifiers: Qt.KeyboardModifierMask
+            blocking: false
             onWheel: function(event) { studioZoom.handleWheel(event) }
         }
     }
@@ -617,10 +619,17 @@ FloatingWindow {
     }
     function clipboardKey(event) {
         if (!visible || !pagesTab || !store.ready || resetDialog.visible || deletion.visible || pageIconDialog.visible || profileDialog.visible || profileTransferDialog.visible) return false
-        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier && store.selectedWidgets.length > 0) {
-            event.accepted = true
-            store.clearSelection()
-            return true
+        if (event.key === Qt.Key_Escape && event.modifiers === Qt.NoModifier) {
+            if (store.selectedWidgets.length > 0) {
+                event.accepted = true
+                store.clearSelection()
+                return true
+            }
+            if (canvasMaximized) {
+                event.accepted = true
+                canvasMaximized = false
+                return true
+            }
         }
         if ((event.modifiers & Qt.ControlModifier) && !(event.modifiers & Qt.AltModifier) && (event.modifiers & Qt.ShiftModifier)) {
             if (event.key === Qt.Key_Z) {

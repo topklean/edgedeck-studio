@@ -112,7 +112,7 @@ class GroupFrameAndTextAlignTest(unittest.TestCase):
         self.assertIn("titleVAlign:widget.titleVAlign", deck_canvas)
 
         studio_cat = read("studio/StudioCanvasCatalog.qml")
-        self.assertIn('widgetSpec.kind === "group_frame"', studio_cat)
+        self.assertIn('block.kind === "group_frame"', studio_cat)
         self.assertIn("GroupFrameWidget {", studio_cat)
         self.assertIn("LayoutLogic.isBackdrop(it.kind)", studio_cat)
         self.assertIn("LayoutLogic.isBackdrop(kind)", studio_cat)
