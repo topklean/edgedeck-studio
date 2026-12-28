@@ -152,4 +152,15 @@ const userReg = {
 const userMerged = SD.mergePluginActions(userReg, "deck");
 check(userMerged.length === 1 && userMerged[0].source === "user" && userMerged[0].defaultIcon === "file:///tmp/user_demo/ic.svg" && userMerged[0].handler === "/tmp/user_demo/run.py", "user plugin rootPath resolved for deck target");
 
+// 8. swapOrMoveKeys (move to empty slot & swap occupied slots)
+let mvCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "v-mv", "mk2", "Move", true);
+mvCfg = SD.setKeyConfig(mvCfg, "v-mv", "page-1", 0, { actionType: "music_play_pause", label: "Play" });
+mvCfg = SD.swapOrMoveKeys(mvCfg, "v-mv", "page-1", 0, 4);
+check(SD.getKeyConfig(mvCfg.devices["v-mv"], "page-1", 0).actionType === "none", "source slot cleared after move");
+check(SD.getKeyConfig(mvCfg.devices["v-mv"], "page-1", 4).actionType === "music_play_pause", "target slot has moved key");
+mvCfg = SD.setKeyConfig(mvCfg, "v-mv", "page-1", 2, { actionType: "deck_overview", label: "OV" });
+mvCfg = SD.swapOrMoveKeys(mvCfg, "v-mv", "page-1", 4, 2);
+check(SD.getKeyConfig(mvCfg.devices["v-mv"], "page-1", 2).actionType === "music_play_pause", "swap puts source in target");
+check(SD.getKeyConfig(mvCfg.devices["v-mv"], "page-1", 4).actionType === "deck_overview", "swap puts target in source");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

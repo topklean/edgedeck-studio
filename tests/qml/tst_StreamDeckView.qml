@@ -11,6 +11,9 @@ Item {
     property var selectedDevices: []
     property var addedVirtualModels: []
     property var configureCalls: []
+    property var setKeyCalls: []
+    property var clearKeyCalls: []
+    property var swapKeyCalls: []
 
     // 1. Devices section + Hardware panel (as embedded in Périphériques)
     StreamDeckDevicesSection {
@@ -78,6 +81,15 @@ Item {
                 sdCurrentPageId: "page-1"
             }
         }
+        setKeyReal: function(serial, pageId, idx, patch) {
+            scene.setKeyCalls.push({ serial: serial, pageId: pageId, idx: idx, actionType: patch.actionType })
+        }
+        clearKeyReal: function(serial, pageId, idx) {
+            scene.clearKeyCalls.push({ serial: serial, pageId: pageId, idx: idx })
+        }
+        swapKeysReal: function(serial, pageId, fromIdx, toIdx) {
+            scene.swapKeyCalls.push({ serial: serial, pageId: pageId, fromIdx: fromIdx, toIdx: toIdx })
+        }
         triggerKeyReal: function(serial, idx) {
             scene.triggeredCalls.push({ serial: serial, idx: idx })
             return true
@@ -132,6 +144,38 @@ Item {
             compare(scene.triggeredCalls.length, 1)
             compare(scene.triggeredCalls[0].serial, "virtual-1")
             compare(scene.triggeredCalls[0].idx, 0)
+        }
+
+        function test_quick_toolbar_copy_paste_delete_and_catalog() {
+            scene.setKeyCalls = []
+            scene.clearKeyCalls = []
+            pagesEditor.selectedKeyIndex = 0
+            const copyBtn = findChild(pagesEditor, "sdCopyKeyBtn")
+            const pasteBtn = findChild(pagesEditor, "sdPasteKeyBtn")
+            const delBtn = findChild(pagesEditor, "sdDeleteKeyBtn")
+            verify(copyBtn !== null && pasteBtn !== null && delBtn !== null)
+            verify(copyBtn.enabled && !pasteBtn.enabled && delBtn.enabled)
+
+            mouseClick(copyBtn)
+            verify(pasteBtn.enabled)
+
+            pagesEditor.selectedKeyIndex = 3
+            mouseClick(pasteBtn)
+            compare(scene.setKeyCalls.length, 1)
+            compare(scene.setKeyCalls[0].idx, 3)
+            compare(scene.setKeyCalls[0].actionType, "obs_scene")
+
+            pagesEditor.selectedKeyIndex = 0
+            mouseClick(delBtn)
+            compare(scene.clearKeyCalls.length, 1)
+            compare(scene.clearKeyCalls[0].idx, 0)
+
+            // Category filter + catalog card assign
+            const musicPill = findChild(pagesEditor, "sdCatPill_music")
+            verify(musicPill !== null)
+            mouseClick(musicPill)
+            compare(pagesEditor.activeCategory, "music")
+            verify(pagesEditor.filteredCatalogActions.length === 3)
         }
     }
 }

@@ -245,6 +245,13 @@ Singleton {
         return setKey(serial, pageId, keyIndex, SD.defaultKey())
     }
 
+    function swapKeys(serial, pageId, fromIndex, toIndex) {
+        if (!config.devices || !config.devices[serial]) return false
+        if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return false
+        _commitConfig(SD.swapOrMoveKeys(config, serial, pageId, fromIndex, toIndex))
+        return true
+    }
+
     // --- Live M05 state snapshot (read-only observation of single Deck services) ---
     function liveStateSnapshot(serial) {
         void liveRevision

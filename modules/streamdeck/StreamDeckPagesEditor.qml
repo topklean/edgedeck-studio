@@ -7,7 +7,7 @@ import "../../studio/StudioPalette.js" as StudioPalette
 import "StreamDeck.js" as SD
 
 // Embedded in StudioPages when a Stream Deck device is selected in the unified device list.
-// Mirrors the exact 3-pane layout of Pages & widgets: Pages (left) · Hardware Grid (center) · Key Inspector (right).
+// 3-pane layout matching Deck screens: Pages (left) · Preview + Quick Bar + Action Library (center) · Key Inspector (right).
 SplitView {
     id: editor
     orientation: Qt.Horizontal
@@ -43,10 +43,28 @@ SplitView {
     property var renamePageReal: null
     property var setKeyReal: null
     property var clearKeyReal: null
+    property var swapKeysReal: null
     property var triggerKeyReal: null
 
     property int selectedKeyIndex: 0
     property string renamingPageId: ""
+
+    // Quick toolbar clipboard
+    property var clipboardKey: null
+
+    // Action catalog state
+    property string activeCategory: "all"
+    property string catalogQuery: ""
+
+    // Drag & drop state (grid-to-grid swap/move OR catalog-to-grid drop)
+    property bool dragActive: false
+    property int dragSourceIndex: -1
+    property string dragCatalogActionId: ""
+    property var dragVisual: null
+    property int dragTargetIndex: -1
+    property real dragX: 0
+    property real dragY: 0
+    property int justDroppedIndex: -1
 
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallback) {
@@ -68,6 +86,7 @@ SplitView {
         if (!deviceCfg || !activePageObj) return SD.defaultKey()
         return SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndex)
     }
+    readonly property bool hasSelectedKeyContent: activeKeyCfg.actionType !== "none" || !!activeKeyCfg.label || !!activeKeyCfg.iconPath
     readonly property var unifiedActions: SD.allActions(pluginActions)
     readonly property var activeActionDef: SD.findActionDef(activeKeyCfg.actionType, pluginActions)
     readonly property var currentLiveState: {
@@ -76,6 +95,121 @@ SplitView {
         if (typeof liveStateProvider === "function" && serial)
             return liveStateProvider(serial)
         return ({})
+    }
+
+    readonly property var filteredCatalogActions: {
+        void activeLocale
+        const q = catalogQuery.trim().toLowerCase()
+        const cat = activeCategory
+        return unifiedActions.filter(a => {
+            if (!a || a.id === "none") return false
+            if (cat !== "all") {
+                if (cat === "plugin") {
+                    if (!a.isPlugin) return false
+                } else if (a.group !== cat) {
+                    return false
+                }
+            }
+            if (!q) return true
+            const lbl = (a.labelKey ? tr(a.labelKey, null, a.fallback) : a.fallback).toLowerCase()
+            const catName = String(a.category || a.group || "").toLowerCase()
+            return lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || a.id.toLowerCase().indexOf(q) >= 0
+        })
+    }
+
+    onSerialChanged: {
+        selectedKeyIndex = 0
+        renamingPageId = ""
+        cancelDrag()
+    }
+
+    function updateSelectedKey(patch) {
+        if (!serial || !activePageObj || typeof setKeyReal !== "function") return
+        const merged = Object.assign({}, activeKeyCfg, patch)
+        if (patch.params !== undefined) merged.params = Object.assign({}, activeKeyCfg.params || {}, patch.params)
+        setKeyReal(serial, activePageObj.id, selectedKeyIndex, merged)
+    }
+
+    function assignActionToKey(targetIndex, actionId) {
+        if (!serial || !activePageObj || typeof setKeyReal !== "function" || !actionId) return
+        selectedKeyIndex = targetIndex
+        setKeyReal(serial, activePageObj.id, targetIndex, {
+            actionType: actionId,
+            label: "",
+            iconPath: "",
+            bgColor: "",
+            activeColor: "",
+            params: {}
+        })
+        triggerDropPulse(targetIndex)
+    }
+
+    function copySelectedKey() {
+        if (!hasSelectedKeyContent) return false
+        clipboardKey = JSON.parse(JSON.stringify(activeKeyCfg))
+        return true
+    }
+
+    function pasteToSelectedKey() {
+        if (!clipboardKey || !serial || !activePageObj || typeof setKeyReal !== "function") return false
+        setKeyReal(serial, activePageObj.id, selectedKeyIndex, JSON.parse(JSON.stringify(clipboardKey)))
+        triggerDropPulse(selectedKeyIndex)
+        return true
+    }
+
+    function deleteSelectedKey() {
+        if (!hasSelectedKeyContent || !serial || !activePageObj || typeof clearKeyReal !== "function") return false
+        clearKeyReal(serial, activePageObj.id, selectedKeyIndex)
+        return true
+    }
+
+    function triggerDropPulse(idx) {
+        justDroppedIndex = idx
+        dropPulseTimer.restart()
+    }
+
+    function cancelDrag() {
+        dragActive = false
+        dragSourceIndex = -1
+        dragCatalogActionId = ""
+        dragVisual = null
+        dragTargetIndex = -1
+    }
+
+    function hitKeyIndexAtCenter(cx, cy) {
+        const pt = centerSplit.mapToItem(keyGrid, cx, cy)
+        const cols = device ? device.cols : 5
+        const rows = device ? device.rows : 3
+        const step = previewContainer.tilePx + previewContainer.spacingPx
+        if (pt.x < 0 || pt.y < 0 || pt.x > keyGrid.width || pt.y > keyGrid.height) return -1
+        const col = Math.floor(pt.x / step)
+        const row = Math.floor(pt.y / step)
+        if (col < 0 || col >= cols || row < 0 || row >= rows) return -1
+        const idx = row * cols + col
+        return idx >= 0 && idx < (device ? device.keys : 0) ? idx : -1
+    }
+
+    function finishDrag() {
+        if (!dragActive) { cancelDrag(); return }
+        const target = dragTargetIndex
+        const srcIdx = dragSourceIndex
+        const catAct = dragCatalogActionId
+        cancelDrag()
+        if (target < 0 || !serial || !activePageObj) return
+        if (catAct) {
+            assignActionToKey(target, catAct)
+        } else if (srcIdx >= 0 && target !== srcIdx && typeof swapKeysReal === "function") {
+            swapKeysReal(serial, activePageObj.id, srcIdx, target)
+            selectedKeyIndex = target
+            triggerDropPulse(target)
+        }
+    }
+
+    Timer {
+        id: dropPulseTimer
+        interval: 240
+        repeat: false
+        onTriggered: editor.justDroppedIndex = -1
     }
 
     function optionsForParamSource(source) {
@@ -93,18 +227,6 @@ SplitView {
         if (source === "deck_pages") return Array.isArray(deckPagesList) ? deckPagesList.map(p => p.pid) : []
         if (source === "sd_pages") return (deviceCfg && Array.isArray(deviceCfg.pages)) ? deviceCfg.pages.map(p => p.id) : []
         return []
-    }
-
-    onSerialChanged: {
-        selectedKeyIndex = 0
-        renamingPageId = ""
-    }
-
-    function updateSelectedKey(patch) {
-        if (!serial || !activePageObj || typeof setKeyReal !== "function") return
-        const merged = Object.assign({}, activeKeyCfg, patch)
-        if (patch.params !== undefined) merged.params = Object.assign({}, activeKeyCfg.params || {}, patch.params)
-        setKeyReal(serial, activePageObj.id, selectedKeyIndex, merged)
     }
 
     function iconUrlFor(relPath) {
@@ -142,7 +264,6 @@ SplitView {
             anchors.margins: 10
             spacing: 8
 
-            // Unified device selector (screens + Stream Decks)
             Studio.StudioComboBox {
                 id: deviceSelectorCombo
                 objectName: "sdPagesDeviceCombo"
@@ -183,7 +304,6 @@ SplitView {
                 }
             }
 
-            // Pages list (explicit contentWidth to prevent horizontal clipping/overlap)
             ScrollView {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -304,199 +424,539 @@ SplitView {
     }
 
     // =========================================================================
-    // PANE 2 (CENTER) — Interactive Stream Deck Hardware Bezel & LCD Grid
+    // PANE 2 (CENTER) — Vertical SplitView: Preview + Quick Bar (top) & Action Library (bottom)
     // =========================================================================
-    Rectangle {
+    Item {
+        id: centerSplit
         SplitView.fillWidth: true
-        SplitView.minimumWidth: 320
+        SplitView.minimumWidth: 340
         clip: true
-        radius: 12
-        color: editor.colors.panel
-        border.width: 1
-        border.color: editor.colors.border
 
-        ColumnLayout {
+        SplitView {
             anchors.fill: parent
-            anchors.margins: 16
-            spacing: 12
+            orientation: Qt.Vertical
+            handle: Rectangle {
+                implicitHeight: 6
+                color: (SplitHandle.pressed || SplitHandle.hovered) ? editor.colors.accent : editor.colors.bg
+            }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
-                Text {
-                    text: (editor.device ? (editor.device.label || editor.device.name) : "Stream Deck")
-                        + (editor.activePageObj ? (" · " + editor.activePageObj.name) : "")
-                    font.pixelSize: 16
-                    font.bold: true
-                    color: editor.colors.text
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    textFormat: Text.PlainText
-                }
-                Rectangle {
-                    radius: 6
-                    implicitWidth: modeBadgeTxt.implicitWidth + 10
-                    implicitHeight: 22
-                    color: editor.colors.surface
-                    border.width: 1
-                    border.color: editor.colors.border
+            // --- TOP: Quick Action Bar + Interactive Stream Deck Hardware Bezel ---
+            Rectangle {
+                SplitView.fillHeight: true
+                SplitView.minimumHeight: 210
+                clip: true
+                radius: 12
+                color: editor.colors.panel
+                border.width: 1
+                border.color: editor.colors.border
+
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 10
+
+                    // Top bar: Title + Quick Actions (Copier | Coller | Supprimer) + Badge
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: (editor.device ? (editor.device.label || editor.device.name) : "Stream Deck")
+                                + (editor.activePageObj ? (" · " + editor.activePageObj.name) : "")
+                            font.pixelSize: 15
+                            font.bold: true
+                            color: editor.colors.text
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                        }
+
+                        // Quick action pill bar: Copier | Coller | Supprimer
+                        Rectangle {
+                            radius: 8
+                            color: editor.colors.surface
+                            border.width: 1
+                            border.color: editor.colors.border
+                            implicitWidth: quickBarRow.implicitWidth + 8
+                            implicitHeight: 32
+
+                            RowLayout {
+                                id: quickBarRow
+                                anchors.centerIn: parent
+                                spacing: 4
+
+                                Studio.StudioButton {
+                                    objectName: "sdCopyKeyBtn"
+                                    text: editor.tr("streamdeck.toolbar.copy", null, "Copier")
+                                    implicitHeight: 26
+                                    enabled: editor.hasSelectedKeyContent
+                                    onClicked: editor.copySelectedKey()
+                                }
+                                Rectangle { width: 1; height: 16; color: editor.colors.border }
+                                Studio.StudioButton {
+                                    objectName: "sdPasteKeyBtn"
+                                    text: editor.tr("streamdeck.toolbar.paste", null, "Coller")
+                                    implicitHeight: 26
+                                    enabled: editor.clipboardKey !== null
+                                    onClicked: editor.pasteToSelectedKey()
+                                }
+                                Rectangle { width: 1; height: 16; color: editor.colors.border }
+                                Studio.StudioButton {
+                                    objectName: "sdDeleteKeyBtn"
+                                    text: editor.tr("streamdeck.toolbar.delete", null, "Supprimer")
+                                    implicitHeight: 26
+                                    enabled: editor.hasSelectedKeyContent
+                                    onClicked: editor.deleteSelectedKey()
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            radius: 6
+                            implicitWidth: modeBadgeTxt.implicitWidth + 10
+                            implicitHeight: 22
+                            color: editor.colors.surface
+                            border.width: 1
+                            border.color: editor.colors.border
+                            Text {
+                                id: modeBadgeTxt
+                                anchors.centerIn: parent
+                                font.pixelSize: 11
+                                color: editor.colors.muted
+                                text: editor.device && editor.device.virtual
+                                    ? editor.tr("streamdeck.badge.virtual", null, "Virtuel")
+                                    : (editor.device && editor.device.connected
+                                        ? editor.tr("streamdeck.badge.usb", null, "USB")
+                                        : editor.tr("streamdeck.badge.offline", null, "Hors ligne"))
+                                textFormat: Text.PlainText
+                            }
+                        }
+                    }
+
+                    // Hardware bezel & draggable LCD key grid
+                    Item {
+                        id: previewContainer
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+
+                        readonly property int cols: editor.device ? editor.device.cols : 5
+                        readonly property int rows: editor.device ? editor.device.rows : 3
+                        readonly property int spacingPx: cols >= 8 || width < 420 ? 6 : 10
+                        readonly property int padPx: width < 420 ? 10 : 18
+                        readonly property int tilePx: {
+                            const availW = Math.max(80, width - padPx * 2 - spacingPx * (cols - 1))
+                            const availH = Math.max(80, height - padPx * 2 - spacingPx * (rows - 1))
+                            return Math.max(28, Math.min(96, Math.floor(Math.min(availW / cols, availH / rows))))
+                        }
+
+                        Rectangle {
+                            id: hardwareBezel
+                            anchors.centerIn: parent
+                            width: previewContainer.cols * previewContainer.tilePx + (previewContainer.cols - 1) * previewContainer.spacingPx + previewContainer.padPx * 2
+                            height: previewContainer.rows * previewContainer.tilePx + (previewContainer.rows - 1) * previewContainer.spacingPx + previewContainer.padPx * 2
+                            radius: 16
+                            color: "#0b0d14"
+                            border.width: 2
+                            border.color: editor.colors.border
+
+                            Grid {
+                                id: keyGrid
+                                anchors.centerIn: parent
+                                columns: previewContainer.cols
+                                rows: previewContainer.rows
+                                spacing: previewContainer.spacingPx
+
+                                Repeater {
+                                    model: editor.device ? editor.device.keys : 0
+                                    delegate: Rectangle {
+                                        id: keyTile
+                                        required property int index
+                                        objectName: "sdKeyTile_" + index
+                                        width: previewContainer.tilePx
+                                        height: previewContainer.tilePx
+                                        radius: 10
+                                        clip: true
+
+                                        readonly property var kCfg: {
+                                            void editor.configRevision
+                                            return (editor.deviceCfg && editor.activePageObj)
+                                                ? SD.getKeyConfig(editor.deviceCfg, editor.activePageObj.id, index)
+                                                : SD.defaultKey()
+                                        }
+                                        readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions)
+                                        readonly property bool isSelected: index === editor.selectedKeyIndex
+                                        readonly property bool isDragOrigin: editor.dragActive && editor.dragSourceIndex === index
+                                        readonly property bool isDragTarget: editor.dragActive && editor.dragTargetIndex === index && editor.dragSourceIndex !== index
+                                        readonly property bool isSettling: editor.justDroppedIndex === index
+
+                                        color: vis.bg
+                                        opacity: isDragOrigin ? 0.32 : 1.0
+                                        scale: isDragTarget ? 1.06 : (isSettling ? 1.05 : 1.0)
+                                        border.width: (isDragTarget || isSelected || vis.active) ? 2 : 1
+                                        border.color: isDragTarget ? editor.colors.accent
+                                            : isSelected ? editor.colors.accent
+                                            : (vis.active ? vis.accent : "#2a3045")
+
+                                        Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
+                                        Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+
+                                        Rectangle {
+                                            visible: keyTile.vis.actionType !== "none"
+                                            anchors.top: parent.top
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            height: 3
+                                            color: keyTile.vis.accent
+                                        }
+
+                                        Text {
+                                            anchors.top: parent.top
+                                            anchors.left: parent.left
+                                            anchors.topMargin: 5
+                                            anchors.leftMargin: 6
+                                            text: String(keyTile.index + 1)
+                                            font.pixelSize: 10
+                                            color: "#8892b0"
+                                            textFormat: Text.PlainText
+                                        }
+
+                                        Rectangle {
+                                            visible: !!keyTile.vis.badge
+                                            anchors.top: parent.top
+                                            anchors.right: parent.right
+                                            anchors.topMargin: 5
+                                            anchors.rightMargin: 5
+                                            radius: 4
+                                            implicitWidth: tileBadgeTxt.implicitWidth + 6
+                                            implicitHeight: 15
+                                            color: keyTile.vis.accent
+                                            Text {
+                                                id: tileBadgeTxt
+                                                anchors.centerIn: parent
+                                                text: keyTile.vis.badge
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                                color: "#ffffff"
+                                                textFormat: Text.PlainText
+                                            }
+                                        }
+
+                                        Item {
+                                            visible: !!keyTile.vis.iconPath
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            anchors.verticalCenterOffset: keyTile.vis.label ? -8 : 0
+                                            width: Math.max(18, Math.round(keyTile.width * 0.36))
+                                            height: width
+                                            Image {
+                                                id: tileIconImg
+                                                anchors.fill: parent
+                                                source: editor.iconUrlFor(keyTile.vis.iconPath)
+                                                sourceSize: Qt.size(width * 2, height * 2)
+                                                fillMode: Image.PreserveAspectFit
+                                                visible: false
+                                            }
+                                            MultiEffect {
+                                                anchors.fill: tileIconImg
+                                                source: tileIconImg
+                                                colorization: 1.0
+                                                colorizationColor: keyTile.vis.fg
+                                            }
+                                        }
+
+                                        Text {
+                                            visible: !!keyTile.vis.label
+                                            anchors.left: parent.left
+                                            anchors.right: parent.right
+                                            anchors.bottom: parent.bottom
+                                            anchors.margins: 4
+                                            horizontalAlignment: Text.AlignHCenter
+                                            elide: Text.ElideRight
+                                            font.pixelSize: keyTile.width >= 76 ? 11 : 10
+                                            font.weight: Font.Medium
+                                            color: keyTile.vis.fg
+                                            text: keyTile.vis.label
+                                            textFormat: Text.PlainText
+                                        }
+
+                                        MouseArea {
+                                            id: tileMouse
+                                            anchors.fill: parent
+                                            cursorShape: editor.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                            property real pressX: 0
+                                            property real pressY: 0
+                                            onPressed: mouse => {
+                                                pressX = mouse.x
+                                                pressY = mouse.y
+                                            }
+                                            onPositionChanged: mouse => {
+                                                if (!(mouse.buttons & Qt.LeftButton)) return
+                                                if (keyTile.kCfg.actionType === "none" && !keyTile.kCfg.label) return
+                                                const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
+                                                if (!editor.dragActive && dist >= 8) {
+                                                    editor.dragActive = true
+                                                    editor.dragSourceIndex = keyTile.index
+                                                    editor.dragCatalogActionId = ""
+                                                    editor.dragVisual = keyTile.vis
+                                                }
+                                                if (editor.dragActive) {
+                                                    const pt = keyTile.mapToItem(centerSplit, mouse.x, mouse.y)
+                                                    editor.dragX = pt.x
+                                                    editor.dragY = pt.y
+                                                    editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                                }
+                                            }
+                                            onReleased: {
+                                                if (editor.dragActive) {
+                                                    editor.finishDrag()
+                                                } else {
+                                                    editor.selectedKeyIndex = keyTile.index
+                                                }
+                                            }
+                                            onCanceled: editor.cancelDrag()
+                                            onDoubleClicked: {
+                                                editor.cancelDrag()
+                                                editor.selectedKeyIndex = keyTile.index
+                                                if (editor.serial && typeof editor.triggerKeyReal === "function")
+                                                    editor.triggerKeyReal(editor.serial, keyTile.index)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     Text {
-                        id: modeBadgeTxt
-                        anchors.centerIn: parent
+                        Layout.fillWidth: true
+                        horizontalAlignment: Text.AlignHCenter
                         font.pixelSize: 11
                         color: editor.colors.muted
-                        text: editor.device && editor.device.virtual
-                            ? editor.tr("streamdeck.badge.virtual", null, "Virtuel")
-                            : (editor.device && editor.device.connected
-                                ? editor.tr("streamdeck.badge.usb", null, "USB")
-                                : editor.tr("streamdeck.badge.offline", null, "Hors ligne"))
+                        text: editor.tr("streamdeck.gridHint", null, "Clic : sélectionner · Glisser-déposer : déplacer/échanger · Double-clic : tester l'action.")
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
                 }
             }
 
-            Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
+            // --- BOTTOM: Actions Library (Category pills + Search + Draggable/Clickable Action Cards) ---
+            Rectangle {
+                SplitView.preferredHeight: 230
+                SplitView.minimumHeight: 160
                 clip: true
+                radius: 12
+                color: editor.colors.panel
+                border.width: 1
+                border.color: editor.colors.border
 
-                readonly property int cols: editor.device ? editor.device.cols : 5
-                readonly property int rows: editor.device ? editor.device.rows : 3
-                readonly property int spacingPx: cols >= 8 || width < 420 ? 6 : 12
-                readonly property int padPx: width < 420 ? 10 : 20
-                readonly property int tilePx: {
-                    const availW = Math.max(80, width - padPx * 2 - spacingPx * (cols - 1))
-                    const availH = Math.max(80, height - padPx * 2 - spacingPx * (rows - 1))
-                    return Math.max(28, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
-                }
+                ColumnLayout {
+                    anchors.fill: parent
+                    anchors.margins: 10
+                    spacing: 8
 
-                Rectangle {
-                    id: hardwareBezel
-                    anchors.centerIn: parent
-                    width: parent.cols * parent.tilePx + (parent.cols - 1) * parent.spacingPx + parent.padPx * 2
-                    height: parent.rows * parent.tilePx + (parent.rows - 1) * parent.spacingPx + parent.padPx * 2
-                    radius: 18
-                    color: "#0b0d14"
-                    border.width: 2
-                    border.color: editor.colors.border
+                    // Header + live search
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        Text {
+                            text: editor.tr("streamdeck.catalog.title", null, "Bibliothèque d'actions")
+                            font.pixelSize: 13
+                            font.bold: true
+                            color: editor.colors.text
+                            textFormat: Text.PlainText
+                        }
+                        Item { Layout.fillWidth: true }
+                        TextField {
+                            id: catalogSearchField
+                            objectName: "sdCatalogSearchInput"
+                            Layout.preferredWidth: 200
+                            implicitHeight: 30
+                            font.pixelSize: 12
+                            color: editor.colors.text
+                            placeholderTextColor: editor.colors.muted
+                            placeholderText: editor.tr("streamdeck.catalog.search", null, "Rechercher une action…")
+                            text: editor.catalogQuery
+                            onTextChanged: editor.catalogQuery = text
+                            background: Studio.StudioControlBackground {
+                                owner: parent
+                                ink: editor.colors
+                                down: false
+                                focused: parent.activeFocus
+                                radius: 8
+                            }
+                        }
+                    }
 
-                    Grid {
-                        anchors.centerIn: parent
-                        columns: hardwareBezel.parent.cols
-                        rows: hardwareBezel.parent.rows
-                        spacing: hardwareBezel.parent.spacingPx
+                    // Horizontal category pills
+                    Flickable {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 30
+                        contentWidth: catPillsRow.implicitWidth
+                        contentHeight: height
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
 
-                        Repeater {
-                            model: editor.device ? editor.device.keys : 0
-                            delegate: Rectangle {
-                                id: keyTile
-                                required property int index
-                                objectName: "sdKeyTile_" + index
-                                width: hardwareBezel.parent.tilePx
-                                height: hardwareBezel.parent.tilePx
-                                radius: 10
-                                clip: true
-
-                                readonly property var kCfg: {
-                                    void editor.configRevision
-                                    return (editor.deviceCfg && editor.activePageObj)
-                                        ? SD.getKeyConfig(editor.deviceCfg, editor.activePageObj.id, index)
-                                        : SD.defaultKey()
-                                }
-                                readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions)
-                                readonly property bool isSelected: index === editor.selectedKeyIndex
-
-                                color: vis.bg
-                                border.width: isSelected ? 2 : (vis.active ? 2 : 1)
-                                border.color: isSelected ? editor.colors.accent : (vis.active ? vis.accent : "#2a3045")
-
-                                Rectangle {
-                                    visible: keyTile.vis.actionType !== "none"
-                                    anchors.top: parent.top
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    height: 3
-                                    color: keyTile.vis.accent
-                                }
-
-                                Text {
-                                    anchors.top: parent.top
-                                    anchors.left: parent.left
-                                    anchors.topMargin: 5
-                                    anchors.leftMargin: 6
-                                    text: String(keyTile.index + 1)
-                                    font.pixelSize: 10
-                                    color: "#8892b0"
-                                    textFormat: Text.PlainText
-                                }
-
-                                Rectangle {
-                                    visible: !!keyTile.vis.badge
-                                    anchors.top: parent.top
-                                    anchors.right: parent.right
-                                    anchors.topMargin: 5
-                                    anchors.rightMargin: 5
-                                    radius: 4
-                                    implicitWidth: tileBadgeTxt.implicitWidth + 6
-                                    implicitHeight: 15
-                                    color: keyTile.vis.accent
-                                    Text {
-                                        id: tileBadgeTxt
-                                        anchors.centerIn: parent
-                                        text: keyTile.vis.badge
-                                        font.pixelSize: 9
-                                        font.bold: true
-                                        color: "#ffffff"
+                        RowLayout {
+                            id: catPillsRow
+                            height: parent.height
+                            spacing: 6
+                            Repeater {
+                                model: SD.ACTION_CATEGORIES
+                                delegate: Button {
+                                    id: catPill
+                                    required property var modelData
+                                    objectName: "sdCatPill_" + modelData.id
+                                    readonly property bool isActive: editor.activeCategory === modelData.id
+                                    implicitHeight: 28
+                                    leftPadding: 11
+                                    rightPadding: 11
+                                    hoverEnabled: true
+                                    focusPolicy: Qt.NoFocus
+                                    onClicked: editor.activeCategory = modelData.id
+                                    background: Rectangle {
+                                        radius: 14
+                                        color: catPill.isActive ? editor.colors.accent
+                                            : catPill.hovered ? editor.colors.hover : editor.colors.surface
+                                        border.width: 1
+                                        border.color: catPill.isActive ? editor.colors.accent : editor.colors.border
+                                    }
+                                    contentItem: Text {
+                                        text: editor.tr(catPill.modelData.labelKey, null, catPill.modelData.fallback)
+                                        font.pixelSize: 12
+                                        font.bold: catPill.isActive
+                                        color: catPill.isActive ? editor.colors.onAccent : editor.colors.text
+                                        horizontalAlignment: Text.AlignHCenter
+                                        verticalAlignment: Text.AlignVCenter
                                         textFormat: Text.PlainText
                                     }
                                 }
+                            }
+                        }
+                    }
 
-                                Item {
-                                    visible: !!keyTile.vis.iconPath
-                                    anchors.horizontalCenter: parent.horizontalCenter
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    anchors.verticalCenterOffset: keyTile.vis.label ? -8 : 0
-                                    width: Math.max(20, Math.round(keyTile.width * 0.36))
-                                    height: width
-                                    Image {
-                                        id: tileIconImg
+                    // Scrollable grid of action cards (click to assign to selected key OR drag onto any key)
+                    ScrollView {
+                        Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        clip: true
+                        contentWidth: availableWidth
+                        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                        Flow {
+                            width: parent.width
+                            spacing: 8
+
+                            Repeater {
+                                model: editor.filteredCatalogActions
+                                delegate: Rectangle {
+                                    id: actCard
+                                    required property var modelData
+                                    objectName: "sdCatalogAction_" + modelData.id
+                                    width: Math.max(128, Math.floor((parent.width - 24) / Math.max(2, Math.floor(parent.width / 150))))
+                                    height: 54
+                                    radius: 9
+                                    color: cardArea.containsMouse ? editor.colors.hover : editor.colors.surface
+                                    border.width: editor.activeKeyCfg.actionType === modelData.id ? 2 : 1
+                                    border.color: editor.activeKeyCfg.actionType === modelData.id ? editor.colors.accent : editor.colors.border
+
+                                    RowLayout {
                                         anchors.fill: parent
-                                        source: editor.iconUrlFor(keyTile.vis.iconPath)
-                                        sourceSize: Qt.size(width * 2, height * 2)
-                                        fillMode: Image.PreserveAspectFit
-                                        visible: false
-                                    }
-                                    MultiEffect {
-                                        anchors.fill: tileIconImg
-                                        source: tileIconImg
-                                        colorization: 1.0
-                                        colorizationColor: keyTile.vis.fg
-                                    }
-                                }
+                                        anchors.margins: 8
+                                        spacing: 8
 
-                                Text {
-                                    visible: !!keyTile.vis.label
-                                    anchors.left: parent.left
-                                    anchors.right: parent.right
-                                    anchors.bottom: parent.bottom
-                                    anchors.margins: 5
-                                    horizontalAlignment: Text.AlignHCenter
-                                    elide: Text.ElideRight
-                                    font.pixelSize: keyTile.width >= 80 ? 11 : 10
-                                    font.weight: Font.Medium
-                                    color: keyTile.vis.fg
-                                    text: keyTile.vis.label
-                                    textFormat: Text.PlainText
-                                }
+                                        Rectangle {
+                                            width: 32; height: 32; radius: 7
+                                            color: editor.colors.panel
+                                            border.width: 1
+                                            border.color: editor.colors.border
+                                            Item {
+                                                anchors.centerIn: parent
+                                                width: 18; height: 18
+                                                Image {
+                                                    id: actIconImg
+                                                    anchors.fill: parent
+                                                    source: editor.iconUrlFor(actCard.modelData.defaultIcon || "studio/icons/pages/shortcuts.svg")
+                                                    sourceSize: Qt.size(36, 36)
+                                                    fillMode: Image.PreserveAspectFit
+                                                    visible: false
+                                                }
+                                                MultiEffect {
+                                                    anchors.fill: actIconImg
+                                                    source: actIconImg
+                                                    colorization: 1.0
+                                                    colorizationColor: editor.colors.accentText
+                                                }
+                                            }
+                                        }
 
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: editor.selectedKeyIndex = keyTile.index
-                                    onDoubleClicked: {
-                                        editor.selectedKeyIndex = keyTile.index
-                                        if (editor.serial && typeof editor.triggerKeyReal === "function")
-                                            editor.triggerKeyReal(editor.serial, keyTile.index)
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: actCard.modelData.labelKey
+                                                    ? editor.tr(actCard.modelData.labelKey, null, actCard.modelData.fallback)
+                                                    : actCard.modelData.fallback
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                                color: editor.colors.text
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: actCard.modelData.isPlugin
+                                                    ? (actCard.modelData.pluginName || "Plugin")
+                                                    : String(actCard.modelData.group || "").toUpperCase()
+                                                font.pixelSize: 10
+                                                color: actCard.modelData.isPlugin ? editor.colors.accentText : editor.colors.muted
+                                                elide: Text.ElideRight
+                                                textFormat: Text.PlainText
+                                            }
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: cardArea
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: editor.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                        property real pressX: 0
+                                        property real pressY: 0
+                                        onPressed: mouse => { pressX = mouse.x; pressY = mouse.y }
+                                        onPositionChanged: mouse => {
+                                            if (!(mouse.buttons & Qt.LeftButton)) return
+                                            const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
+                                            if (!editor.dragActive && dist >= 8) {
+                                                editor.dragActive = true
+                                                editor.dragSourceIndex = -1
+                                                editor.dragCatalogActionId = actCard.modelData.id
+                                                editor.dragVisual = {
+                                                    label: actCard.modelData.labelKey
+                                                        ? editor.tr(actCard.modelData.labelKey, null, actCard.modelData.fallback)
+                                                        : actCard.modelData.fallback,
+                                                    iconPath: actCard.modelData.defaultIcon || "",
+                                                    bg: editor.colors.selected,
+                                                    fg: editor.colors.text,
+                                                    accent: editor.colors.accent
+                                                }
+                                            }
+                                            if (editor.dragActive) {
+                                                const pt = actCard.mapToItem(centerSplit, mouse.x, mouse.y)
+                                                editor.dragX = pt.x
+                                                editor.dragY = pt.y
+                                                editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                            }
+                                        }
+                                        onReleased: {
+                                            if (editor.dragActive) {
+                                                editor.finishDrag()
+                                            } else {
+                                                editor.assignActionToKey(editor.selectedKeyIndex, actCard.modelData.id)
+                                            }
+                                        }
+                                        onCanceled: editor.cancelDrag()
                                     }
                                 }
                             }
@@ -504,20 +964,68 @@ SplitView {
                     }
                 }
             }
+        }
+
+        // Smooth floating drag ghost (covers both grid-to-grid moves & catalog-to-grid drops)
+        Rectangle {
+            id: dragGhost
+            visible: editor.dragActive && !!editor.dragVisual
+            z: 999
+            width: Math.max(56, previewContainer.tilePx)
+            height: width
+            x: editor.dragX - width / 2
+            y: editor.dragY - height / 2
+            radius: 10
+            opacity: 0.88
+            scale: 1.06
+            color: editor.dragVisual ? editor.dragVisual.bg : editor.colors.selected
+            border.width: 2
+            border.color: editor.colors.accent
+
+            Behavior on x { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
+            Behavior on y { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
+
+            Item {
+                visible: !!(editor.dragVisual && editor.dragVisual.iconPath)
+                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.verticalCenter: parent.verticalCenter
+                anchors.verticalCenterOffset: -7
+                width: Math.round(parent.width * 0.36)
+                height: width
+                Image {
+                    id: ghostIcon
+                    anchors.fill: parent
+                    source: editor.dragVisual ? editor.iconUrlFor(editor.dragVisual.iconPath) : ""
+                    sourceSize: Qt.size(width * 2, height * 2)
+                    fillMode: Image.PreserveAspectFit
+                    visible: false
+                }
+                MultiEffect {
+                    anchors.fill: ghostIcon
+                    source: ghostIcon
+                    colorization: 1.0
+                    colorizationColor: editor.dragVisual ? editor.dragVisual.fg : "#ffffff"
+                }
+            }
 
             Text {
-                Layout.fillWidth: true
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.margins: 4
                 horizontalAlignment: Text.AlignHCenter
-                font.pixelSize: 12
-                color: editor.colors.muted
-                text: editor.tr("streamdeck.gridHint", null, "Clic : sélectionner une touche · Double-clic ou « Tester l'appui » : exécuter l'action en direct.")
+                elide: Text.ElideRight
+                font.pixelSize: 10
+                font.bold: true
+                color: editor.dragVisual ? editor.dragVisual.fg : "#ffffff"
+                text: editor.dragVisual ? (editor.dragVisual.label || "") : ""
                 textFormat: Text.PlainText
             }
         }
     }
 
     // =========================================================================
-    // PANE 3 (RIGHT) — Selected Key Inspector
+    // PANE 3 (RIGHT) — Dedicated Button / Action Inspector
     // =========================================================================
     Rectangle {
         SplitView.preferredWidth: 332
@@ -539,15 +1047,32 @@ SplitView {
                 width: parent.width
                 spacing: 12
 
+                // Identity header for selected button
                 RowLayout {
                     Layout.fillWidth: true
-                    Text {
-                        text: editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
-                        font.pixelSize: 16
-                        font.bold: true
-                        color: editor.colors.text
+                    spacing: 8
+                    ColumnLayout {
                         Layout.fillWidth: true
-                        textFormat: Text.PlainText
+                        spacing: 2
+                        Text {
+                            text: editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
+                            font.pixelSize: 16
+                            font.bold: true
+                            color: editor.colors.text
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            text: editor.activeActionDef
+                                ? (editor.activeActionDef.labelKey
+                                    ? editor.tr(editor.activeActionDef.labelKey, null, editor.activeActionDef.fallback)
+                                    : editor.activeActionDef.fallback)
+                                : ""
+                            font.pixelSize: 11
+                            color: editor.colors.muted
+                            elide: Text.ElideRight
+                            Layout.fillWidth: true
+                            textFormat: Text.PlainText
+                        }
                     }
                     Studio.StudioButton {
                         objectName: "sdTestKeyBtn"
@@ -856,7 +1381,7 @@ SplitView {
 
                 Rectangle { Layout.fillWidth: true; height: 1; color: editor.colors.border }
 
-                // Label
+                // Appearance: Label, Icon, Colors
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -875,7 +1400,6 @@ SplitView {
                     }
                 }
 
-                // Icon
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -892,7 +1416,6 @@ SplitView {
                     }
                 }
 
-                // Background swatches
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -918,7 +1441,6 @@ SplitView {
                     }
                 }
 
-                // Accent swatches
                 ColumnLayout {
                     Layout.fillWidth: true
                     spacing: 4
@@ -948,10 +1470,7 @@ SplitView {
                     objectName: "sdClearKeyBtn"
                     Layout.fillWidth: true
                     text: editor.tr("streamdeck.inspector.clear", null, "Vider la touche")
-                    onClicked: {
-                        if (editor.serial && editor.activePageObj && typeof editor.clearKeyReal === "function")
-                            editor.clearKeyReal(editor.serial, editor.activePageObj.id, editor.selectedKeyIndex)
-                    }
+                    onClicked: editor.deleteSelectedKey()
                 }
             }
         }

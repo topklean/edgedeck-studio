@@ -31,6 +31,16 @@ var ACTION_TYPES = [
     { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Stream Deck · Page suiv.", defaultIcon: "studio/icons/actions/arrow-down.svg" }
 ]
 
+var ACTION_CATEGORIES = [
+    { id: "all",     labelKey: "streamdeck.cat.all",     fallback: "Tout" },
+    { id: "obs",     labelKey: "streamdeck.cat.obs",     fallback: "OBS Studio" },
+    { id: "audio",   labelKey: "streamdeck.cat.audio",   fallback: "Audio" },
+    { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Musique" },
+    { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck" },
+    { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck" },
+    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins" }
+]
+
 var ICON_PRESETS = [
     { id: "",           label: "Auto",       path: "" },
     { id: "obs",        label: "OBS",        path: "studio/icons/pages/obs.svg" },
@@ -315,6 +325,22 @@ function setKeyConfig(cfg, serial, pageId, keyIndex, keyPatch) {
         delete page.keys[slot]
     else
         page.keys[slot] = merged
+    return next
+}
+
+function swapOrMoveKeys(cfg, serial, pageId, fromIndex, toIndex) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || fromIndex === toIndex || fromIndex < 0 || toIndex < 0) return next
+    const page = getDevicePage(dev, pageId)
+    const fromSlot = String(fromIndex)
+    const toSlot = String(toIndex)
+    const fromVal = page.keys[fromSlot] ? normalizeKey(page.keys[fromSlot]) : null
+    const toVal = page.keys[toSlot] ? normalizeKey(page.keys[toSlot]) : null
+    if (!fromVal) return next
+    page.keys[toSlot] = fromVal
+    if (toVal) page.keys[fromSlot] = toVal
+    else delete page.keys[fromSlot]
     return next
 }
 
