@@ -11,6 +11,7 @@ Item {
     id: host
     required property var service
     required property var theme
+    property var store: null
     readonly property var i18n: (service && service.i18n) ? service.i18n : null
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)

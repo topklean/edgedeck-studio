@@ -163,6 +163,11 @@ const savedPreserved = Persist.setting(initPreserved, "w-obs-1", "plugin_action"
 check(typeof savedPreserved === "string" && savedPreserved !== initPreserved, "LayoutPersistence accepts PluginAction.contract actionId write");
 const readActionId = Persist.setting(savedPreserved, "w-obs-1", "plugin_action", PA.contract, "actionId", false);
 check(readActionId === "obs_actions.stream_toggle", "LayoutPersistence reads back PluginAction actionId");
+// Deck runtime wiring: WidgetHost must receive deckStore so PluginActionWidget reads dashboard.json
+const hostQml = fs.readFileSync(path.resolve(__dirname, "..", "widgets/WidgetHost.qml"), "utf8");
+const canvasQml = fs.readFileSync(path.resolve(__dirname, "..", "core/DeckCanvas.qml"), "utf8");
+check(hostQml.includes("property var store: null"), "WidgetHost declares store property");
+check(canvasQml.includes("store:canvasRoot.deckStore"), "DeckCanvas passes deckStore to WidgetHost");
 
 const userReg = {
     apiVersion: 1,
