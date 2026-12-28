@@ -13,6 +13,7 @@ Item {
     property var configureCalls: []
     property var setKeyCalls: []
     property var clearKeyCalls: []
+    property var clearBatchCalls: []
     property var swapKeyCalls: []
 
     // 1. Devices section + Hardware panel (as embedded in Périphériques)
@@ -86,6 +87,9 @@ Item {
         }
         clearKeyReal: function(serial, pageId, idx) {
             scene.clearKeyCalls.push({ serial: serial, pageId: pageId, idx: idx })
+        }
+        clearKeysBatchReal: function(serial, pageId, indices) {
+            scene.clearBatchCalls.push({ serial: serial, pageId: pageId, indices: indices })
         }
         swapKeysReal: function(serial, pageId, fromIdx, toIdx) {
             scene.swapKeyCalls.push({ serial: serial, pageId: pageId, fromIdx: fromIdx, toIdx: toIdx })
@@ -181,16 +185,22 @@ Item {
             compare(pagesEditor.activeCategory, "music")
             verify(pagesEditor.filteredCatalogActions.length === 3)
 
-            // Multi-selection + keyboard Delete shortcut
+            // Multi-selection + keyboard Delete shortcut triggers a single batch call (single undo entry)
             scene.clearKeyCalls = []
+            scene.clearBatchCalls = []
             pagesEditor.selectKey(0, 0)
             pagesEditor.selectKey(1, Qt.ControlModifier)
             compare(pagesEditor.selectedKeyIndices.length, 2)
             pagesEditor.forceActiveFocus()
             keyClick(Qt.Key_Delete)
-            compare(scene.clearKeyCalls.length, 2)
-            compare(scene.clearKeyCalls[0].idx, 0)
-            compare(scene.clearKeyCalls[1].idx, 1)
+            compare(scene.clearKeyCalls.length, 0)
+            compare(scene.clearBatchCalls.length, 1)
+            compare(scene.clearBatchCalls[0].indices.length, 2)
+            compare(scene.clearBatchCalls[0].indices[0], 0)
+            compare(scene.clearBatchCalls[0].indices[1], 1)
+
+            // Hover/right-click overlay quick bar exists on page row
+            verify(findChild(pagesEditor, "sdPageHoverActions_page-1") !== null)
 
             // Layout parity controls: Ctrl+A, Escape clearSelection, collapse catalog, compact mode, collapse pages, maximize
             pagesEditor.selectAllKeys()

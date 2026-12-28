@@ -304,8 +304,20 @@ Singleton {
         return true
     }
 
+    function setKeysBatch(serial, pageId, updates) {
+        if (!config.devices || !config.devices[serial] || !Array.isArray(updates) || updates.length === 0) return false
+        _commitConfig(SD.setKeysBatch(config, serial, pageId, updates))
+        return true
+    }
+
     function clearKey(serial, pageId, keyIndex) {
         return setKey(serial, pageId, keyIndex, SD.defaultKey())
+    }
+
+    function clearKeysBatch(serial, pageId, indices) {
+        if (!config.devices || !config.devices[serial] || !Array.isArray(indices) || indices.length === 0) return false
+        _commitConfig(SD.clearKeysBatch(config, serial, pageId, indices))
+        return true
     }
 
     function swapKeys(serial, pageId, fromIndex, toIndex) {

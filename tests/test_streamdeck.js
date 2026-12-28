@@ -184,4 +184,16 @@ check(pillsSearch[0].matchCount === 4, "buildCategoryPills computes search match
 const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
 check(desc.title.length > 0 && desc.subtitle.length > 0 && desc.tooltip.indexOf("—") >= 0, "describeAction provides title, subtitle, tooltip");
 
+// 11. setKeysBatch & clearKeysBatch (single atomic config mutation for batch undo)
+let batchCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "v-batch", "mk2", "Batch", true);
+batchCfg = SD.setKeysBatch(batchCfg, "v-batch", "page-1", [
+    { index: 0, key: { actionType: "music_play_pause", label: "P" } },
+    { index: 1, key: { actionType: "music_next", label: "N" } },
+    { index: 2, key: { actionType: "music_prev", label: "B" } }
+]);
+check(SD.getKeyConfig(batchCfg.devices["v-batch"], "page-1", 0).actionType === "music_play_pause", "setKeysBatch writes key 0");
+check(SD.getKeyConfig(batchCfg.devices["v-batch"], "page-1", 2).actionType === "music_prev", "setKeysBatch writes key 2");
+batchCfg = SD.clearKeysBatch(batchCfg, "v-batch", "page-1", [0, 1, 2]);
+check(Object.keys(batchCfg.devices["v-batch"].pages[0].keys).length === 0, "clearKeysBatch clears all selected keys in one call");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

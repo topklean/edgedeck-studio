@@ -219,7 +219,9 @@ ColumnLayout {
             removePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.removePage(s, pid)) : null
             renamePageReal: editorPage.sdRuntime ? ((s, pid, n) => editorPage.sdRuntime.renamePage(s, pid, n)) : null
             setKeyReal: editorPage.sdRuntime ? ((s, pid, idx, p) => editorPage.sdRuntime.setKey(s, pid, idx, p)) : null
+            setKeysBatchReal: editorPage.sdRuntime ? ((s, pid, updates) => editorPage.sdRuntime.setKeysBatch(s, pid, updates)) : null
             clearKeyReal: editorPage.sdRuntime ? ((s, pid, idx) => editorPage.sdRuntime.clearKey(s, pid, idx)) : null
+            clearKeysBatchReal: editorPage.sdRuntime ? ((s, pid, indices) => editorPage.sdRuntime.clearKeysBatch(s, pid, indices)) : null
             swapKeysReal: editorPage.sdRuntime ? ((s, pid, fromIdx, toIdx) => editorPage.sdRuntime.swapKeys(s, pid, fromIdx, toIdx)) : null
             triggerKeyReal: editorPage.sdRuntime ? ((s, idx) => editorPage.sdRuntime.triggerKey(s, idx)) : null
             undoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.undo()) : null

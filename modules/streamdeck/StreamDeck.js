@@ -410,6 +410,35 @@ function setKeyConfig(cfg, serial, pageId, keyIndex, keyPatch) {
     return next
 }
 
+function setKeysBatch(cfg, serial, pageId, updates) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || !Array.isArray(updates) || updates.length === 0) return next
+    const page = getDevicePage(dev, pageId)
+    for (let i = 0; i < updates.length; ++i) {
+        const entry = updates[i]
+        if (!entry || entry.index === undefined || entry.index === null) continue
+        const slot = String(entry.index)
+        const merged = normalizeKey(entry.key)
+        if (merged.actionType === "none" && !merged.label && !merged.iconPath && !merged.bgColor && !merged.activeColor)
+            delete page.keys[slot]
+        else
+            page.keys[slot] = merged
+    }
+    return next
+}
+
+function clearKeysBatch(cfg, serial, pageId, indices) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || !Array.isArray(indices) || indices.length === 0) return next
+    const page = getDevicePage(dev, pageId)
+    for (let i = 0; i < indices.length; ++i) {
+        delete page.keys[String(indices[i])]
+    }
+    return next
+}
+
 function swapOrMoveKeys(cfg, serial, pageId, fromIndex, toIndex) {
     const next = cloneConfig(cfg)
     const dev = next.devices[serial]
