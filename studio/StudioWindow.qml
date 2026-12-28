@@ -90,7 +90,6 @@ FloatingWindow {
     function changeZoom(percent) { studioZoom.changeZoom(percent) }
     function changeZoomModifier(value) { studioZoom.changeZoomModifier(value) }
     readonly property bool pagesTab: studioHeader.currentId === "pages"
-    onPagesTabChanged: if (!pagesTab && canvasMaximized) canvasMaximized = false
     readonly property bool globalTab: studioHeader.currentId === "global"
     readonly property bool drawerTab: studioHeader.currentId === "drawer"
     readonly property bool accountsTab: studioHeader.currentId === "accounts"
@@ -134,6 +133,7 @@ FloatingWindow {
         if (profileTransferDialog) profileTransferDialog.close()
     }
     onPagesTabChanged: if (!pagesTab) {
+        if (canvasMaximized) canvasMaximized = false
         if (store) {
             store.clearTwitchToolbarPreview()
             store.clearMonitorSimulationPreview()
