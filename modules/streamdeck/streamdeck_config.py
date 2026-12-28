@@ -42,6 +42,26 @@ VALID_ACTIONS = frozenset({
     "sd_page",
     "sd_prev_page",
     "sd_next_page",
+    "sd_home",
+    "sd_back",
+    "sd_folder",
+    "sd_page_indicator",
+    "sd_profile",
+    "sd_brightness_up",
+    "sd_brightness_down",
+    "sd_brightness_set",
+    "sd_sleep",
+    "sd_multi_action",
+    "sd_multi_switch",
+    "sd_timer",
+    "sd_clock",
+    "sd_separator",
+    "sys_hotkey",
+    "sys_hotkey_switch",
+    "sys_text",
+    "sys_open",
+    "sys_url",
+    "sys_command",
 })
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 PAGE_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{1,48}$")
@@ -63,7 +83,11 @@ def _normalize_key(raw: object) -> dict:
     if isinstance(raw_params, dict):
         for k, v in raw_params.items():
             if isinstance(k, str) and len(k) <= 48 and isinstance(v, (str, int, float, bool)):
-                params[k] = v[:256] if isinstance(v, str) else v
+                if isinstance(v, str):
+                    limit = 4096 if (k.endswith("Json") or k in ("text", "command")) else 256
+                    params[k] = v[:limit]
+                else:
+                    params[k] = v
     bg = str(raw.get("bgColor") or "")
     ac = str(raw.get("activeColor") or "")
     return {
