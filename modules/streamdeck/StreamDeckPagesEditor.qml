@@ -288,7 +288,8 @@ SplitView {
     // =========================================================================
     Rectangle {
         SplitView.fillWidth: true
-        SplitView.minimumWidth: 400
+        SplitView.minimumWidth: 320
+        clip: true
         radius: 12
         color: editor.colors.panel
         border.width: 1
@@ -337,15 +338,16 @@ SplitView {
             Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
+                clip: true
 
                 readonly property int cols: editor.device ? editor.device.cols : 5
                 readonly property int rows: editor.device ? editor.device.rows : 3
-                readonly property int spacingPx: cols >= 8 ? 8 : 12
-                readonly property int padPx: 20
+                readonly property int spacingPx: cols >= 8 || width < 420 ? 6 : 12
+                readonly property int padPx: width < 420 ? 10 : 20
                 readonly property int tilePx: {
-                    const availW = Math.max(120, width - padPx * 2 - spacingPx * (cols - 1))
-                    const availH = Math.max(120, height - padPx * 2 - spacingPx * (rows - 1))
-                    return Math.max(52, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
+                    const availW = Math.max(80, width - padPx * 2 - spacingPx * (cols - 1))
+                    const availH = Math.max(80, height - padPx * 2 - spacingPx * (rows - 1))
+                    return Math.max(28, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
                 }
 
                 Rectangle {
