@@ -5,7 +5,7 @@
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.11` · **Tag release** : `v0.6.11` (précédent : `v0.6.9-modularisation.1` `672ea6c`) · **Dérogations actives** : aucune.
 - **`main`** : release `0.6.11` après fusion `feat/devices-tab-columns` (`ad3e014`, candidat `665541c` — refonte onglet `Périphériques` 2 colonnes, multi-Deck parallèle par profil, zoom/grille par écran, réglages globaux partagés, auto-masquage indicateurs et adaptation Twitch/Vidéo/Système ; `131` kinds natifs).
-- **Branche candidate active** : `chore/dead-code-cleanup` (base `main` `v0.6.11` `f26d828`, `VERSION` inchangée `0.6.11` — purge globale du code mort et assets SVG orphelins en 4 lots + alignement tests : `-378` lignes nettes, 0 import/symbole mort résiduel sur le périmètre).
+- **Branche candidate active** : intégration en cours sur `main` (`chore/dead-code-cleanup` + `fix/qa-green-suite` fusionnées).
 
 ## Dernier lot fusionné — Refonte onglet `Périphériques`, multi-Deck plein écran/fenêtre & sélecteur Pages (`feat/devices-tab-columns` → `main` `ad3e014`, release `0.6.11`)
 - **Onglet `Devices` 2 colonnes contextuelles** (`plugins/devices/DevicesView.qml`, `plugins/devices/Devices.js`, `plugins/devices/icons/*.svg`) :
@@ -66,6 +66,4 @@
 
 ## Dettes & points ouverts
 1. **Qualification `0.7.0` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
-2. **Suites JS préexistantes en échec sur `main`** (hors lots récents) : `test_audio_persistence`, `test_audio_routing`, `test_canvas_drag`, `test_dashboard_collectors`, `test_deletion`, `test_layout_persistence`/`test_store_settings` (`EACCES /tmp` en sandbox), `test_module_architecture`, `test_studio_theme`, `test_twitch_chat_controller`.
-3. **Warning Python 3.14 non bloquant** : 5 `SyntaxWarning` dans `plugins/devices/device_apply.py` (L193–202).
-4. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).
+2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).

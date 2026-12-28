@@ -72,8 +72,10 @@ for (const choice of choices) {
         cases++;
     }
 }
-for (const name of ['Button','NavButton','Fold','TrackCheckBox','ThemeSettings','AudioRoute','PropertyInput'])
+for (const name of ['Button','NavButton','TrackCheckBox','ThemeSettings','AudioRoute','PropertyInput'])
     assert.match(read('Studio'+name+'.qml'),/background:\s*StudioControlBackground\s*\{/);
+assert.match(read('StudioFold.qml'),/StudioPalette\.controlFill\(section\.editorColors,/);
+assert.match(read('StudioFold.qml'),/section\.editorColors\.focus/);
 const face=read('StudioControlBackground.qml');
 assert.match(face,/border.width: showFocus \? 2/);
 assert.doesNotMatch(face,/MouseArea|TapHandler|Keys\.|onClicked|store\./);

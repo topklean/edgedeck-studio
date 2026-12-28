@@ -145,7 +145,7 @@ eq(snapshot.players[1].blocked,false); eq(snapshot.outputs[0].id,'text:qt-A');
 const shell=read('shell.qml'), host=read('widgets/WidgetHost.qml'), adapter=read('modules/audio/RoutedAudioOutput.qml');
 assert.equal((shell.match(/Audio\.AudioRoutingService\s*\{/g)||[]).length,1); count++;
 assert.equal((svc.match(/MediaDevices\s*\{/g)||[]).length,1); count++;
-assert.equal((host.match(/audioRouting:host\.service\.audioRouting/g)||[]).length,2); count++;
+assert.equal((host.match(/audioRouting:host\.service\.audioRouting/g)||[]).length,3); count++;
 for (const [file,role] of [['FavoritesPage','twitch'],['VideoPage','video']]) {
     const source=read('pages/'+file+'.qml') + (role==='twitch' ? read('modules/twitch/TwitchPlaybackController.qml') : '');
     assert.equal((source.match(/\bMediaPlayer\s*\{/g)||[]).length,1); count++;
@@ -156,10 +156,11 @@ for (const [file,role] of [['FavoritesPage','twitch'],['VideoPage','video']]) {
 assert.ok(adapter.includes('device: output.route.device')); count++;
 assert.ok(adapter.includes('required property var route')); count++;
 assert.ok(adapter.includes('muted: output.userMuted || output.routeBlocked')); count++;
-assert.ok(shell.includes('widgetId:widget.wid')); count++;
+assert.ok(shell.includes('DeckCanvas {')); count++;
+assert.ok(read('core/DeckCanvas.qml').includes('widgetId:widget.wid')); count++;
 assert.ok(shell.includes('widgetModel: dashboard.widgets')); count++;
 assert.ok(shell.includes('widgetRevision: dashboard.revision')); count++;
-assert.equal((host.match(/widgetId:host\.widgetId/g)||[]).length,2); count++;
+assert.equal((host.match(/widgetId:host\.widgetId/g)||[]).length,4); count++;
 assert.ok(read('core/WidgetDrawer.qml').includes('widgetId:drawer.source')); count++;
 assert.ok(read('modules/twitch/TwitchToolbar.qml').includes('audio.userMuted = !audio.userMuted')); count++;
 assert.ok(read('modules/twitch/TwitchPlaybackController.qml').includes('if (!keepMute) audio.userMuted = false')); count++;

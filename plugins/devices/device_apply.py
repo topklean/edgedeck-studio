@@ -172,6 +172,7 @@ def transaction(request, snapshot, run, emit, confirm):
         return current_display(state,kind), True
 
     keep = False
+    outcome = 'rollback_failed'
     try:
         # Even a timeout can leave the hardware changed: verify before deciding.
         status, _ = run(apply, 12)
@@ -190,17 +191,18 @@ def transaction(request, snapshot, run, emit, confirm):
                 emit('restoring')
                 actual, valid = read_current()
                 if not valid:
-                    return 'rollback_failed'
-                if matches(actual,old,kind):
-                    return 'rolled_back'
-                if not matches(actual,new,kind):
-                    return 'rollback_failed'
-                status, _ = run(undo,12)
-                actual, valid = read_current()
-                return 'rolled_back' if status == 'ok' and valid and matches(actual,old,kind) else 'rollback_failed'
+                    outcome = 'rollback_failed'
+                elif matches(actual,old,kind):
+                    outcome = 'rolled_back'
+                elif not matches(actual,new,kind):
+                    outcome = 'rollback_failed'
+                else:
+                    status, _ = run(undo,12)
+                    actual, valid = read_current()
+                    outcome = 'rolled_back' if status == 'ok' and valid and matches(actual,old,kind) else 'rollback_failed'
             except (InterruptedError, KeyboardInterrupt):
-                return 'rollback_failed'
-    return 'rollback_failed'
+                outcome = 'rollback_failed'
+    return outcome
 
 
 def emit(state):

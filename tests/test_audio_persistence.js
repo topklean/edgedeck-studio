@@ -42,9 +42,10 @@ eq(L.validate(serial(restored)).widgets[0].audioDeviceId,routeB); eq(L.validate(
 eq(store.setAudioRoute('tw',undefined),false);
 // Exercise actual snapshot/save/load code with a fake atomic FileView and model, not disk or QML.
 function mutableModel(initial) { let rows=serial(initial); return {get count(){return rows.length},get:i=>rows[i],clear:()=>{rows=[]},append:x=>rows.push(serial(x)),setProperty:(i,k,v)=>{rows[i][k]=v}}; }
-const store2=vm.createContext({L,preservedJson:"{}",ready:true,revision:0,themeIndex:restored.themeIndex,globalSettings:restored.globalSettings,currentPage:restored.currentPage,pages:mutableModel(restored.pages),widgets:mutableModel(restored.widgets),status:'',console:{warn:()=>{}}});
+const H=vm.createContext({}); vm.runInContext(read('core/UndoHistory.js').replace(/^\.pragma library\s*/m,''),H);
+const store2=vm.createContext({L,H,preservedJson:"{}",ready:true,revision:0,themeIndex:restored.themeIndex,globalSettings:restored.globalSettings,currentPage:restored.currentPage,canvasCols:64,canvasRows:18,allowEmptyPages:false,configPath:'',historyState:H.create('',H.MAX_STEPS),_historyByPath:{},_applyingHistory:false,saveState:'saved',saveSettleTimer:{restart(){},stop(){}},pages:mutableModel(restored.pages),widgets:mutableModel(restored.widgets),status:'',console:{warn:()=>{}}});
 let persisted=''; store2.disk={setText:text=>{persisted=text},text:()=>persisted}; store2.widgetIndex=id=>Array.from({length:store2.widgets.count},(_,i)=>i).find(i=>store2.widgets.get(i).wid===id)??-1;
-vm.runInContext(source.slice(source.indexOf('    function snapshot('),source.indexOf('    Component.onCompleted: load()')),store2);
+vm.runInContext(source.slice(source.indexOf('    function snapshot('),source.indexOf('    Component.onCompleted: if (configPath) load()')),store2);
 vm.runInContext(source.slice(source.indexOf('    function setAudioRoute('),source.indexOf('    function setOption(')),store2);
 eq(store2.setAudioRoute('tw',routeA),true); eq(JSON.parse(persisted).widgets[0].audioDeviceId,routeA);
 eq(JSON.parse(persisted).schemaVersion,1); store2.widgets.clear(); store2.load(); eq(store2.ready,true); eq(store2.widgets.get(0).audioDeviceId,routeA);
@@ -56,5 +57,5 @@ assert.ok(source.includes('audioDeviceId:""'));n++;
 assert.ok(read('shell.qml').includes('routeStore: dashboard'));n++;
 const ui=read('studio/StudioAudioRoute.qml');
 for(const t of ['routing.outputChoices(widgetId)','routing.routeFor(widgetId)','panel.routing.setRoute("widget:" + panel.widgetId','currentValue: panel.selectedId','panel.route.blocked']) {assert.ok(ui.includes(t),t);n++}
-assert.ok(read('studio/StudioWidgetProperties.qml').includes('["favorites","video"].includes(win.selected.kind)')); n++;
+assert.ok(read('studio/StudioWidgetProperties.qml').includes('["favorites","video","music_player"].includes(win.selected.kind)')); n++;
 console.log(`${n} checks audio persistence (JS simulation / static)`);
