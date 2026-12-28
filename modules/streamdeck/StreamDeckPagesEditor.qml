@@ -101,10 +101,6 @@ SplitView {
     property bool editingPageTitle: false
     property string pageSearchQuery: ""
     property string pageHoverActionsPid: ""
-    property int pageDragFromIdx: -1
-    property int pageDragTargetIdx: -1
-    property real pageDragY: 0
-    property bool pageDragActive: false
 
     // Quick toolbar clipboard
     property var clipboardKey: null
@@ -487,12 +483,30 @@ SplitView {
         if (next) selectDeviceRequested(next)
     }
 
+    onPagesCollapsedChanged: {
+        if (pagesCollapsed) {
+            renamingPageId = ""
+            pageHoverActionsPid = ""
+            sdPageListWrap.cancelDragImmediately()
+        }
+    }
+
+    onVisibleChanged: {
+        if (!visible) {
+            renamingPageId = ""
+            pageHoverActionsPid = ""
+            sdPageListWrap.cancelDragImmediately()
+        }
+    }
+
     onSerialChanged: {
         selectedKeyIndex = 0
         selectedKeyIndices = [0]
         renamingPageId = ""
         editingPageTitle = false
         pageSearchQuery = ""
+        pageHoverActionsPid = ""
+        sdPageListWrap.cancelDragImmediately()
         cancelDrag()
     }
 
@@ -1123,6 +1137,10 @@ SplitView {
                 property real dragPointerY: 0
                 property real dragPressOffsetY: 20
 
+                readonly property bool dragSelected: dragPid !== "" && !!(editor.activePageObj && dragPid === editor.activePageObj.id)
+                readonly property int dragUsedKeys: dragKeys ? Object.keys(dragKeys).length : 0
+                readonly property int dragTotalKeys: editor.device ? editor.device.keys : 15
+
                 readonly property int dragTargetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
                 readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
                 readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
@@ -1215,6 +1233,16 @@ SplitView {
                     })
                 }
 
+                function cancelDragImmediately() {
+                    sdPageDragStartAnim.stop()
+                    sdPageSettleAnim.stop()
+                    if (settling) {
+                        completeSettle()
+                    } else {
+                        resetDragState()
+                    }
+                }
+
                 function resetDragState() {
                     dragActive = false; dragMoved = false; settling = false; settleCommit = false
                     dragPid = ""; dragName = ""; dragKeys = ({}); dragFromIndex = -1; dragTargetIndex = -1
@@ -1239,15 +1267,48 @@ SplitView {
 
                 ParallelAnimation {
                     id: sdPageDragStartAnim
-                    NumberAnimation { target: sdPageDragGhost; property: "opacity"; to: 0.55; duration: 120; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: sdPageDragGhost; property: "scale"; to: 1.02; duration: 130; easing.type: Easing.OutCubic }
+                    NumberAnimation {
+                        target: sdPageDragGhost
+                        property: "opacity"
+                        to: 0.55
+                        duration: 100
+                        easing.type: Easing.OutCubic
+                    }
+                    NumberAnimation {
+                        target: sdPageDragGhost
+                        property: "scale"
+                        from: 1.0
+                        to: 0.94
+                        duration: 150
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 2.2
+                    }
                 }
 
                 ParallelAnimation {
                     id: sdPageSettleAnim
-                    NumberAnimation { id: sdPageSettleYAnim; target: sdPageDragGhost; property: "y"; duration: 160; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: sdPageDragGhost; property: "scale"; to: 1.0; duration: 150; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: sdPageDragGhost; property: "opacity"; to: 0.0; duration: 160; easing.type: Easing.OutQuad }
+                    NumberAnimation {
+                        id: sdPageSettleYAnim
+                        target: sdPageDragGhost
+                        property: "y"
+                        duration: 120
+                        easing.type: Easing.OutCubic
+                    }
+                    NumberAnimation {
+                        target: sdPageDragGhost
+                        property: "scale"
+                        to: 1.0
+                        duration: 140
+                        easing.type: Easing.OutBack
+                        easing.overshoot: 1.8
+                    }
+                    NumberAnimation {
+                        target: sdPageDragGhost
+                        property: "opacity"
+                        to: 1.0
+                        duration: 110
+                        easing.type: Easing.OutCubic
+                    }
                     onFinished: sdPageListWrap.completeSettle()
                 }
 
@@ -1396,11 +1457,18 @@ SplitView {
                             Rectangle {
                                 anchors.fill: parent
                                 radius: 10
-                                color: pageRow.isCurrent ? editor.colors.selected
+                                color: pageRow.isDragged
+                                    ? (editor.lightChrome
+                                        ? StudioPalette.mix(editor.colors.bg, editor.colors.border, 0.22)
+                                        : StudioPalette.mix(editor.colors.panel, editor.colors.bg, 0.72))
+                                    : pageRow.isCurrent ? editor.colors.selected
                                     : (rowHover.hovered ? editor.colors.hover : editor.colors.surface)
-                                border.width: pageRow.isCurrent ? 2 : 1
-                                border.color: pageRow.isCurrent ? editor.colors.accent : editor.colors.border
+                                border.width: pageRow.isDragged ? 1 : (pageRow.isCurrent ? 2 : 1)
+                                border.color: pageRow.isDragged
+                                    ? editor.colors.border
+                                    : (pageRow.isCurrent ? editor.colors.accent : editor.colors.border)
                                 Behavior on color { ColorAnimation { duration: 110 } }
+                                Behavior on border.color { ColorAnimation { duration: 110 } }
 
                                 MouseArea {
                                     anchors.fill: parent
@@ -1608,24 +1676,33 @@ SplitView {
                                 const pt = sdDragHandle.mapToItem(sdPageListWrap, mouse.x, mouse.y)
                                 sdPageListWrap.moveDrag(pt.y)
                             }
-                            onReleased: { if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(true) }
+                            onReleased: mouse => {
+                                if (!sdPageListWrap.dragActive) return
+                                const pt = sdDragHandle.mapToItem(sdPageListWrap, mouse.x, mouse.y)
+                                sdPageListWrap.moveDrag(pt.y)
+                                sdPageListWrap.finishDrag(true)
+                            }
                             onCanceled: { if (sdPageListWrap.dragActive) sdPageListWrap.finishDrag(false) }
                         }
                     }
                 }
 
-                // Semi-transparent floating page drag ghost (~55% opacity, matches StudioPageList)
+                // Complete translucent (~55%) floating page drag ghost matching StudioPageList
                 Rectangle {
                     id: sdPageDragGhost
+                    objectName: "sdPageDragGhost"
                     z: 20
                     x: 0
+                    visible: sdPageListWrap.dragVisualActive
                     width: sdPageListWrap.rowWidth
                     height: sdPageListWrap.rowHeight
+                    transformOrigin: Item.Center
                     radius: 10
                     opacity: 0.0
-                    visible: opacity > 0.01
-                    color: editor.colors.selected
-                    border.width: 2; border.color: editor.colors.accent
+                    scale: 1.0
+                    color: sdPageListWrap.dragSelected ? editor.colors.selected : editor.colors.surface
+                    border.width: 1.5
+                    border.color: editor.colors.accent
 
                     Studio.StudioDragGrip {
                         anchors { left: parent.left; top: parent.top; bottom: parent.bottom; leftMargin: 4 }
@@ -1637,8 +1714,9 @@ SplitView {
                         anchors { fill: parent; leftMargin: 27; topMargin: 8; bottomMargin: 8; rightMargin: 8 }
                         spacing: 8
                         Rectangle {
+                            objectName: "sdPageDragGhostThumb"
                             Layout.preferredWidth: 38; Layout.preferredHeight: 34; radius: 6
-                            color: "#0b0d14"; border.width: 1; border.color: editor.colors.accent
+                            color: "#0b0d14"; border.width: 1; border.color: sdPageListWrap.dragSelected ? editor.colors.accent : editor.colors.border
                             Grid {
                                 anchors.centerIn: parent
                                 columns: editor.device ? editor.device.cols : 5
@@ -1656,10 +1734,21 @@ SplitView {
                                 }
                             }
                         }
-                        Text {
-                            Layout.fillWidth: true; text: sdPageListWrap.dragName
-                            font.pixelSize: 13; font.bold: true; color: editor.colors.accentText
-                            elide: Text.ElideRight; textFormat: Text.PlainText
+                        ColumnLayout {
+                            Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                            Text {
+                                Layout.fillWidth: true; text: sdPageListWrap.dragName
+                                font.pixelSize: 13; font.bold: true
+                                color: sdPageListWrap.dragSelected ? editor.colors.accentText : editor.colors.text
+                                elide: Text.ElideRight; textFormat: Text.PlainText
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: sdPageListWrap.dragUsedKeys + " / " + sdPageListWrap.dragTotalKeys + " " + editor.tr("streamdeck.pages.keysUnit", null, "touches")
+                                font.pixelSize: 10
+                                color: editor.colors.muted
+                                elide: Text.ElideRight; textFormat: Text.PlainText
+                            }
                         }
                     }
                 }

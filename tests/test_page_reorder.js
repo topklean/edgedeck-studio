@@ -158,4 +158,35 @@ const store = read('core/DashboardStore.qml');
 assert.ok(store.includes('function renamePage(value, id)'));
 assert.ok(store.includes('function duplicatePage(id)'));
 
+// Parity checks on StreamDeckPagesEditor.qml page drag & drop animations and visuals.
+const sdQml = read('modules/streamdeck/StreamDeckPagesEditor.qml');
+for (const token of [
+    'id: sdPageDragStartAnim',
+    'id: sdPageSettleAnim',
+    'objectName: "sdPageDragGhost"',
+    'objectName: "sdPageDragGhostThumb"',
+    'transformOrigin: Item.Center',
+    'visible: sdPageListWrap.dragVisualActive',
+    'color: sdPageListWrap.dragSelected ? editor.colors.selected : editor.colors.surface',
+    'border.width: 1.5',
+    'to: 0.94',
+    'easing.overshoot: 2.2',
+    'easing.overshoot: 1.8',
+    'function cancelDragImmediately()',
+    'color: pageRow.isDragged',
+    'sdPageListWrap.dragUsedKeys + " / " + sdPageListWrap.dragTotalKeys',
+]) {
+    assert.ok(sdQml.includes(token), 'Missing parity token in StreamDeckPagesEditor.qml: ' + token);
+}
+const sdStartIdx = sdQml.indexOf('id: sdPageDragStartAnim');
+const sdSettleIdx = sdQml.indexOf('id: sdPageSettleAnim');
+assert.ok(sdStartIdx > 0 && sdSettleIdx > sdStartIdx, 'Stream Deck drag animations must be defined');
+const sdStartBlock = sdQml.slice(sdStartIdx, sdSettleIdx);
+assert.ok(!sdStartBlock.includes('to: 1.02'), 'Stream Deck drag ghost must shrink to 0.94, never grow to 1.02');
+assert.ok(sdStartBlock.includes('to: 0.55') && sdStartBlock.includes('duration: 100'), 'Stream Deck drag start opacity must match Deck');
+assert.ok(sdStartBlock.includes('to: 0.94') && sdStartBlock.includes('duration: 150') && sdStartBlock.includes('Easing.OutBack'), 'Stream Deck drag start scale must match Deck');
+const sdSettleBlock = sdQml.slice(sdSettleIdx, sdQml.indexOf('onFinished: sdPageListWrap.completeSettle()', sdSettleIdx));
+assert.ok(sdSettleBlock.includes('duration: 120') && sdSettleBlock.includes('duration: 140') && sdSettleBlock.includes('duration: 110'), 'Stream Deck settle durations must match Deck');
+assert.ok(sdSettleBlock.includes('to: 1.0') && !sdSettleBlock.includes('to: 0.0'), 'Stream Deck settle opacity must solidify to 1.0 like Deck');
+
 console.log('Studio page drag-and-drop reorder, shadows, settle animation, hidden delay config and inline rename PASS');
