@@ -352,11 +352,17 @@ Item {
             verify(findChild(page, "deckZoomControl").visible)
             verify(findChild(page, "selectedDisplayContentSummary").text.includes("Aucune page"))
 
-            // Turn ON independent Mode Deck switch on DP-1 inside the active profile -> parallel with DP-3, windowed by default!
-            const deckSwitch = findChild(page, "deckModeSwitch")
+            // Turn ON independent Mode Deck switch in the bottom-right corner of the DP-1 device card (no duplicate switch in right column)
+            verify(!findChild(page, "deckModeSwitch"))
+            const cardDeckSwitchDp1 = findChild(page, "cardDeckSwitch_DP-1")
+            const cardDeckSwitchDp3 = findChild(page, "cardDeckSwitch_DP-3")
             const fsSwitch = findChild(page, "deckFullscreenSwitch")
-            verify(!!deckSwitch && deckSwitch.enabled && !deckSwitch.checked)
+            verify(!!cardDeckSwitchDp1 && cardDeckSwitchDp1.enabled && !cardDeckSwitchDp1.checked)
+            verify(!!cardDeckSwitchDp3 && cardDeckSwitchDp3.enabled && cardDeckSwitchDp3.checked)
             verify(!!fsSwitch && !fsSwitch.checked)
+            // Enlarged left rail & device card containers
+            verify(findChild(page, "devicesLeftRail").width >= 310)
+            verify(findChild(page, "choose_DP-1").height >= 100)
             verify(page.toggleDisplayDeckMode("DP-1", true))
             compare(toggleCalls.length, 1)
             compare(toggleCalls[0][0], "DP-1")
@@ -365,7 +371,37 @@ Item {
             compare(toggleCalls[0][3], 36)
             compare(page.activeDeckCount, 2)
             verify(page.selectedDisplayDeckEnabled)
+            verify(cardDeckSwitchDp1.checked)
             verify(!page.selectedDisplayFullscreen)
+
+            // Inline device rename via pencil button on the card
+            const labelCalls = []
+            page.setDisplayLabelReal = (name, lbl, cols, rows) => {
+                labelCalls.push([name, lbl, cols, rows])
+                const next = Object.assign({}, page.activeDisplays)
+                next[name] = Object.assign({}, next[name] || ({enabled:true, primary:name === "DP-3", fullscreen:name === "DP-3", zoomPercent:name === "DP-3" ? 100 : 150, canvasCols: cols, canvasRows: rows, pageCount: 0, widgetCount: 0}), {label: lbl})
+                page.activeDisplays = next
+                return true
+            }
+            const renameBtn = findChild(page, "renameDisplayBtn_DP-1")
+            verify(!!renameBtn && renameBtn.visible && renameBtn.enabled)
+            mouseClick(renameBtn)
+            compare(page.renamingOutput, "DP-1")
+            const renameInput = findChild(page, "renameDisplayInput_DP-1")
+            verify(!!renameInput && renameInput.visible)
+            verify(page.renameDisplay("DP-1", "Écran Principal"))
+            compare(labelCalls.length, 1)
+            compare(labelCalls[0][0], "DP-1")
+            compare(labelCalls[0][1], "Écran Principal")
+            compare(page.renamingOutput, "")
+            compare(findChild(page, "screenCardName_DP-1").text, "Écran Principal")
+            verify(findChild(page, "selectedDisplayTitle").text.includes("Écran Principal"))
+            // Clearing the name restores the native output name
+            verify(page.renameDisplay("DP-1", "   "))
+            compare(labelCalls.length, 2)
+            compare(labelCalls[1][1], "")
+            compare(findChild(page, "screenCardName_DP-1").text, "DP-1")
+            page.setDisplayLabelReal = null
 
             // Quick 25%-step zoom presets (6 buttons: 75..200%) + fine 5% slider with Apply button
             for (const step of [75, 100, 125, 150, 175, 200]) {

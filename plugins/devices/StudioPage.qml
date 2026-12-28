@@ -30,4 +30,5 @@ DevicesView {
     setDisplayFullscreenReal: studioContext && typeof studioContext.setDisplayFullscreen === "function" ? studioContext.setDisplayFullscreen : null
     setDisplayGridReal: studioContext && typeof studioContext.setDisplayGrid === "function" ? studioContext.setDisplayGrid : null
     setDisplayZoomReal: studioContext && typeof studioContext.setDisplayZoom === "function" ? studioContext.setDisplayZoom : null
+    setDisplayLabelReal: studioContext && typeof studioContext.setDisplayLabel === "function" ? studioContext.setDisplayLabel : null
 }

@@ -246,6 +246,16 @@ Item {
         return true
     }
 
+    function setDisplayLabel(output, label, primary, cols, rows) {
+        const clean = String(output || "").trim()
+        if (!clean) return false
+        const args = ["set-display-label", "--output", clean, "--label", String(label || ""), "--primary", primary ? "1" : "0"]
+        if (Number.isInteger(cols) && cols >= 9) args.push("--cols", String(cols))
+        if (Number.isInteger(rows) && rows >= 9) args.push("--rows", String(rows))
+        _run("set-display-label", args, false, false)
+        return true
+    }
+
     function deleteProfile(profileId) {
         if (!profileId) return
         const target = profileById(profileId)

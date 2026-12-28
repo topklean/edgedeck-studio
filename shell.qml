@@ -201,6 +201,16 @@ ShellRoot {
     function editingDisplay() {
         return deckState.editingDisplayOutput || root.outputName
     }
+    function displayLabel(name) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean) return ""
+        const displays = profileManager && profileManager.activeDisplays ? profileManager.activeDisplays : null
+        if (displays && Object.prototype.hasOwnProperty.call(displays, clean) && displays[clean] && typeof displays[clean].label === "string") {
+            const lbl = displays[clean].label.trim()
+            if (lbl.length > 0) return lbl
+        }
+        return clean
+    }
     function activeDeckDisplayList() {
         profileManager.revision
         const counts = {}
@@ -219,6 +229,7 @@ ShellRoot {
             const rec = root.recommendedGridForScreen(screenObj, primary, root.displayZoomPercent(name))
             out.push({
                 name: name,
+                label: root.displayLabel(name),
                 model: screenObj && screenObj.model ? String(screenObj.model) : "",
                 primary: primary,
                 fullscreen: root.isDisplayFullscreen(name),
@@ -276,6 +287,11 @@ ShellRoot {
             targetStore.flushToDisk()
         }
         return profileManager.setDisplayZoom(clean, zoomPercent, primary, cols, rows)
+    }
+    function setDisplayLabel(name, label, cols, rows) {
+        const clean = typeof name === "string" ? name.trim() : ""
+        if (!clean || !profileManager) return false
+        return profileManager.setDisplayLabel(clean, String(label || ""), isPrimaryDisplay(clean), cols, rows)
     }
     function editDisplayInStudio(name, cols, rows) {
         const clean = typeof name === "string" ? name.trim() : ""
@@ -612,7 +628,7 @@ ShellRoot {
             readonly property real maxInitW: modelData && modelData.width > 0 ? Math.max(480, Math.round(modelData.width * 0.82)) : 1280
             readonly property real maxInitH: modelData && modelData.height > 0 ? Math.max(240, Math.round(modelData.height * 0.82)) : 720
             readonly property real initScale: Math.min(1, maxInitW / Math.max(1, idealW), maxInitH / Math.max(1, idealH))
-            title: "EdgeDeck · " + (deckOutputName || "Deck")
+            title: "EdgeDeck · " + (root.displayLabel(deckOutputName) || deckOutputName || "Deck")
             implicitWidth: Math.max(360, Math.round(idealW * initScale))
             implicitHeight: Math.max(180, Math.round(idealH * initScale))
             minimumSize: Qt.size(320, 160)
