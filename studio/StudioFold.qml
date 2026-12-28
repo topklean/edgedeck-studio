@@ -68,7 +68,7 @@ ColumnLayout {
                 objectName: "foldHeaderButton"
                 Layout.fillWidth: true
                 implicitHeight: 36
-                leftPadding: 14
+                leftPadding: 12
                 rightPadding: 10
                 topPadding: 0
                 bottomPadding: 0
@@ -121,19 +121,6 @@ ColumnLayout {
                     border.width: disclosure.enabled && disclosure.visualFocus ? 2 : 0
                     border.color: disclosure.enabled && disclosure.visualFocus ? section.editorColors.focus : section.editorColors.border
                     Behavior on color { ColorAnimation { duration: 110 } }
-
-                    Rectangle {
-                        id: foldAccentBar
-                        objectName: "foldAccentBar"
-                        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 5 }
-                        width: 3
-                        height: Math.max(8, parent.height - 14)
-                        radius: 1.5
-                        color: section.editorColors.accent
-                        opacity: section.expanded ? 1.0 : 0.0
-                        visible: opacity > 0.01
-                        Behavior on opacity { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
-                    }
                 }
             }
 
@@ -145,35 +132,15 @@ ColumnLayout {
                 opacity: 0.55
             }
 
-            RowLayout {
-                id: bodyRow
+            ColumnLayout {
+                id: body
                 Layout.fillWidth: true
-                Layout.leftMargin: 8
+                Layout.leftMargin: 10
                 Layout.rightMargin: 10
                 Layout.topMargin: 8
                 Layout.bottomMargin: 10
                 visible: section.expanded
-                spacing: 8
-
-                Rectangle {
-                    id: verticalGuide
-                    objectName: "foldVerticalGuide"
-                    Layout.preferredWidth: 2
-                    Layout.minimumWidth: 2
-                    Layout.maximumWidth: 2
-                    Layout.fillHeight: true
-                    Layout.topMargin: 2
-                    Layout.bottomMargin: 2
-                    radius: 1
-                    color: section.editorColors.accent
-                    opacity: 0.30
-                }
-
-                ColumnLayout {
-                    id: body
-                    Layout.fillWidth: true
-                    spacing: 7
-                }
+                spacing: 7
             }
         }
     }

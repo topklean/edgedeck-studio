@@ -255,8 +255,6 @@ class StudioPageReorderTest(unittest.TestCase):
         win = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
         for token in (
             'objectName: "foldHeaderButton"',
-            'objectName: "foldAccentBar"',
-            'objectName: "foldVerticalGuide"',
             'objectName: "foldChevron"',
             'StudioPalette.forItem(section)',
             'StudioPalette.controlFill(',
@@ -272,6 +270,8 @@ class StudioPageReorderTest(unittest.TestCase):
             'onSingleOpenEnforced(token)',
         ):
             self.assertIn(token, fold)
+        self.assertNotIn('foldAccentBar', fold)
+        self.assertNotIn('foldVerticalGuide', fold)
         self.assertNotIn('implicitWidth: 14', fold)
         self.assertNotIn('implicitHeight: 14', fold)
         self.assertNotIn('StudioPalette.colors', fold)

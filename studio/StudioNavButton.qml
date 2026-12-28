@@ -21,6 +21,5 @@ Button {
         ink: nav.editorColors
         flat: true
         selected: nav.selected
-        Rectangle { visible:nav.selected; width:3; height:parent.height-10; radius:1.5; anchors.verticalCenter:parent.verticalCenter; color:nav.editorColors.accent }
     }
 }

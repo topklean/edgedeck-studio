@@ -297,15 +297,6 @@ ColumnLayout {
             ink: canvasPanel.editorColors
             flat: true
             selected: railBtn.selected
-
-            Rectangle {
-                visible: railBtn.selected
-                width: 3
-                height: Math.max(8, parent.height - 10)
-                radius: 1.5
-                anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
-                color: canvasPanel.editorColors.accent
-            }
         }
 
         contentItem: Item {
@@ -401,15 +392,9 @@ ColumnLayout {
                 border.width: 2
                 border.color: canvasPanel.editorColors.accent
                 radius: 6
-                Rectangle {
-                    width: 3
-                    anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                    radius: 2
-                    color: canvasPanel.editorColors.accent
-                }
             }
             contentItem: Text {
-                leftPadding: 13
+                leftPadding: 10
                 rightPadding: 10
                 topPadding: 6
                 bottomPadding: 6
@@ -2422,15 +2407,9 @@ ColumnLayout {
                                             border.width: 2
                                             border.color: canvasPanel.editorColors.accent
                                             radius: 6
-                                            Rectangle {
-                                                width: 3
-                                                anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                                                radius: 2
-                                                color: canvasPanel.editorColors.accent
-                                            }
                                         }
                                         contentItem: Text {
-                                            leftPadding: 13
+                                            leftPadding: 10
                                             rightPadding: 10
                                             topPadding: 6
                                             bottomPadding: 6

@@ -291,19 +291,11 @@ Rectangle {
                                     color: profRowBtn.isCurrent ? colors.selected
                                         : profRowBtn.down ? colors.pressed
                                         : profRowBtn.hovered ? colors.hover : "transparent"
-                                    Rectangle {
-                                        visible: profRowBtn.isCurrent
-                                        width: 3
-                                        height: Math.max(10, parent.height - 12)
-                                        radius: 2
-                                        anchors { left: parent.left; leftMargin: 3; verticalCenter: parent.verticalCenter }
-                                        color: colors.accent
-                                    }
                                 }
 
                                 contentItem: RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 12
+                                    anchors.leftMargin: 10
                                     anchors.rightMargin: 10
                                     spacing: 6
                                     ColumnLayout {

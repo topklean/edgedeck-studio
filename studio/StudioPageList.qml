@@ -364,15 +364,6 @@ StudioSection {
             ink: listPanel.editorColors
             flat: true
             selected: pageRailBtn.selected
-
-            Rectangle {
-                visible: pageRailBtn.selected
-                width: 3
-                height: Math.max(8, parent.height - 10)
-                radius: 2
-                anchors { left: parent.left; leftMargin: 2; verticalCenter: parent.verticalCenter }
-                color: listPanel.editorColors.accent
-            }
         }
 
         contentItem: Item {
@@ -407,15 +398,9 @@ StudioSection {
                 border.width: 2
                 border.color: listPanel.editorColors.accent
                 radius: 6
-                Rectangle {
-                    width: 3
-                    anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                    radius: 2
-                    color: listPanel.editorColors.accent
-                }
             }
             contentItem: Text {
-                leftPadding: 13
+                leftPadding: 10
                 rightPadding: 10
                 topPadding: 6
                 bottomPadding: 6
@@ -488,15 +473,9 @@ StudioSection {
                         border.width: 2
                         border.color: listPanel.editorColors.accent
                         radius: 6
-                        Rectangle {
-                            width: 3
-                            anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                            radius: 2
-                            color: listPanel.editorColors.accent
-                        }
                     }
                     contentItem: Text {
-                        leftPadding: 13
+                        leftPadding: 10
                         rightPadding: 10
                         topPadding: 6
                         bottomPadding: 6
@@ -549,15 +528,9 @@ StudioSection {
                         border.width: 2
                         border.color: listPanel.editorColors.accent
                         radius: 6
-                        Rectangle {
-                            width: 3
-                            anchors { left: parent.left; leftMargin: 4; top: parent.top; topMargin: 5; bottom: parent.bottom; bottomMargin: 5 }
-                            radius: 2
-                            color: listPanel.editorColors.accent
-                        }
                     }
                     contentItem: Text {
-                        leftPadding: 13
+                        leftPadding: 10
                         rightPadding: 10
                         topPadding: 6
                         bottomPadding: 6
