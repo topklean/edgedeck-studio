@@ -94,18 +94,21 @@ Popup {
         Text {
             anchors.left: parent.left; anchors.right: dismiss.left
             anchors.verticalCenter: dismiss.verticalCenter
-            text: "⠿  Statistiques vidéo"; font.bold: true; font.pixelSize: 23
+            text: (stats.page && typeof stats.page.tr === "function") ? stats.page.tr("twitch.stats.title", null, "⠿  Statistiques vidéo") : "⠿  Statistiques vidéo"; font.bold: true; font.pixelSize: 23
             color: stats.ink; elide: Text.ElideRight
         }
         DeckButton {
             id: dismiss; page: stats.page
             anchors.right: parent.right; height: 44; font.pixelSize: 18
-            text: "Fermer"; onClicked: stats.close()
+            text: (stats.page && typeof stats.page.tr === "function") ? stats.page.tr("twitch.stats.close", null, "Fermer") : "Fermer"; onClicked: stats.close()
         }
         Row {
             id: header; anchors.top: dismiss.bottom; width: parent.width; height: 30
             Repeater {
-                model: ["Nom","Valeur"]
+                model: [
+                    (stats.page && typeof stats.page.tr === "function") ? stats.page.tr("twitch.stats.colName", null, "Nom") : "Nom",
+                    (stats.page && typeof stats.page.tr === "function") ? stats.page.tr("twitch.stats.colValue", null, "Valeur") : "Valeur"
+                ]
                 Text {
                     required property string modelData
                     required property int index
@@ -155,7 +158,7 @@ Popup {
             }
             footer: Text {
                 width: list.width; wrapMode: Text.Wrap; color: stats.ink; font.pixelSize: 17
-                text: "n/d = donnée non disponible. Dimensions de rendu et de fenêtre en pixels logiques. FPS mesurées à l’entrée vidéo Qt."
+                text: (stats.page && typeof stats.page.tr === "function") ? stats.page.tr("twitch.stats.footer", null, "n/d = donnée non disponible. Dimensions de rendu et de fenêtre en pixels logiques. FPS mesurées à l’entrée vidéo Qt.") : "n/d = donnée non disponible. Dimensions de rendu et de fenêtre en pixels logiques. FPS mesurées à l’entrée vidéo Qt."
             }
         }
     }

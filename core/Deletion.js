@@ -17,6 +17,7 @@ function capture(store, kind, id, overview) {
         const pageName = store.pages.get(pIndex).name
         return { kind: "widgets", id: validIds.join(","), ids: validIds, pid: store.currentPage, overview: false,
                  revision: store.revision, current: store.currentPage, label: validIds.length + " widgets",
+                 pageName: pageName, count: validIds.length,
                  title: "Supprimer " + validIds.length + " widgets ?",
                  detail: validIds.length + " widgets sélectionnés sur la page « " + pageName + " »" }
     }
@@ -32,6 +33,7 @@ function capture(store, kind, id, overview) {
     const label = widget ? widget.label || store.spec(widget.kind).name : name
     return { kind: kind, id: id, pid: pid, overview: overview,
              revision: store.revision, current: store.currentPage, label: label,
+             pageName: name, count: count,
              title: widget ? "Supprimer le widget ?" : "Supprimer la page ?",
              detail: widget ? "« " + label + " » sur la page « " + name + " »"
                             : "« " + name + " » et ses " + count + " widget" + (count === 1 ? "" : "s") }

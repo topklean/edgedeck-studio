@@ -16,7 +16,7 @@ Dashboard tactile Arch Linux / Niri / Wayland / Quickshell (`2560×720`, canvas 
 - [devices](plugins/devices/MODULE_CONTEXT.md) — Extension M03, EDID/DDC/CI, commandes réversibles 20 s.
 
 ## Références à la demande
-- Règles & état : [AGENTS](AGENTS.md) · [DEV_STATE](DEV_STATE.md) · [REPRISE](docs/REPRISE.md) · [ROADMAP](docs/ROADMAP.md).
+- Règles & état : [AGENTS](AGENTS.md) · [DEV_STATE](DEV_STATE.md) · [REPRISE](docs/REPRISE.md) · [ROADMAP](docs/ROADMAP.md) · [TECH_DEBT](docs/TECH_DEBT.md).
 - Specs & design : [FUNCTIONALITIES](docs/FUNCTIONALITIES.md) · [DESIGN_SYSTEM](docs/DESIGN_SYSTEM.md) · [ARCHITECTURE](docs/ARCHITECTURE.md) · [ARCHITECTURE_TARGET](docs/ARCHITECTURE_TARGET.md).
 - Contrats : [INDEX](docs/contracts/INDEX.md) · [dashboard-schema](docs/contracts/dashboard-schema.md) · [modular-boundaries](docs/contracts/modular-boundaries.md).
 - Dev / QA / Release : [DEVELOPMENT](docs/DEVELOPMENT.md) · [QA](docs/QA.md) · [RELEASE](docs/RELEASE.md) · [plugins/README](plugins/README.md) · [EXTENSION_DEVELOPMENT](docs/EXTENSION_DEVELOPMENT.md).

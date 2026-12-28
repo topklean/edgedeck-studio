@@ -11,6 +11,11 @@ FloatingWindow {
     id: win
     required property var store
     required property var service
+    readonly property var i18n: (win.service && win.service.i18n) ? win.service.i18n : null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     readonly property var globalStore: (win.service && typeof win.service.profileGlobalStore === "function" && win.service.profileGlobalStore()) || win.store
     implicitWidth: 1400; implicitHeight: 850
     minimumSize: Qt.size(900,600)
@@ -199,6 +204,7 @@ FloatingWindow {
                         selected: studioHeader.currentId === modelData.id
                         windowVisible: win.visible
                         zoom: win.uiScale
+                        i18n: win.i18n
                         activeDeckOutput: win.service && win.service.outputName ? win.service.outputName : ""
                         preferredStudioOutput: win.service && win.service.studioOutput ? win.service.studioOutput : ""
                         activeDisplays: win.service && win.service.profiles ? win.service.profiles.activeDisplays : ({})
@@ -213,6 +219,7 @@ FloatingWindow {
                     id: globalSettingsView
                     editorThemeContext: editorTheme
                     iconThemes: win.iconThemes
+                    i18n: win.i18n
                     anchors.fill:parent; anchors.margins:12
                     visible:win.globalTab; store:win.globalStore; zoom:win.zoomPercent
                     onZoomRequested: percent => win.changeZoom(percent)
@@ -225,10 +232,12 @@ FloatingWindow {
                 }
                 DrawerSettings {
                     id: drawerSettings
+                    i18n: win.i18n
                     anchors.fill:parent; anchors.margins:12
                     visible:win.drawerTab; store:win.globalStore; service:win.service
                 }
                 AccountSettings {
+                    i18n: win.i18n
                     anchors.fill:parent; anchors.margins:12
                     visible:win.accountsTab; account:win.service.twitchAccount; obsAccount:win.service.obsAccount; obsState:win.service.obs
                     active:win.accountsTab && win.visible
@@ -302,7 +311,7 @@ FloatingWindow {
                             textFormat: Text.PlainText
                             text: statusMusicIndex.musicSvc
                                 ? ("♫ " + statusMusicIndex.musicSvc.indexStatusText)
-                                : "♫ Indexation…"
+                                : win.tr("studio.status.indexing", null, "♫ Indexation…")
                             color: editorTheme.colors.accentText
                             font.pixelSize: 11
                             font.bold: true
@@ -343,7 +352,9 @@ FloatingWindow {
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: win.canvasSnapToGrid !== false ? "Aimant actif" : "Placement libre"
+                    text: win.canvasSnapToGrid !== false
+                        ? win.tr("studio.status.snapOn", null, "Aimant actif")
+                        : win.tr("studio.status.freePlace", null, "Placement libre")
                     color: win.canvasSnapToGrid !== false ? editorTheme.colors.accentText : editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -372,7 +383,11 @@ FloatingWindow {
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: (win.effectiveCanvasGridSize === "double" ? "Grille ×2" : (win.effectiveCanvasGridSize === "normal" ? "Grille 1×" : "Grille ÷2"))
+                    text: (win.effectiveCanvasGridSize === "double"
+                            ? win.tr("studio.status.gridDouble", null, "Grille ×2")
+                            : (win.effectiveCanvasGridSize === "normal"
+                                ? win.tr("studio.status.gridNormal", null, "Grille 1×")
+                                : win.tr("studio.status.gridHalf", null, "Grille ÷2")))
                         + " (" + Math.round(64 / win.canvasGridStep) + " × " + Math.round(18 / win.canvasGridStep) + ")"
                     color: editorTheme.colors.muted
                     font.pixelSize: 11
@@ -388,7 +403,9 @@ FloatingWindow {
                     visible: win.pagesTab
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: win.inspectorAutoCollapse ? "Repli auto : actif" : "Repli auto : inactif"
+                    text: win.inspectorAutoCollapse
+                        ? win.tr("studio.status.autoCollapseOn", null, "Repli auto : actif")
+                        : win.tr("studio.status.autoCollapseOff", null, "Repli auto : inactif")
                     color: win.inspectorAutoCollapse ? editorTheme.colors.accentText : editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -401,7 +418,7 @@ FloatingWindow {
                     objectName: "statusZoomState"
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
-                    text: "Zoom " + win.zoomPercent + " %"
+                    text: win.tr("studio.status.zoom", { percent: win.zoomPercent }, "Zoom " + win.zoomPercent + " %")
                     color: editorTheme.colors.muted
                     font.pixelSize: 11
                 }
@@ -429,14 +446,14 @@ FloatingWindow {
                         verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
                         text: !win.store.ready
-                            ? "Sauvegarde suspendue"
+                            ? win.tr("studio.status.saveSuspended", null, "Sauvegarde suspendue")
                             : win.store.saveState === "error"
-                                ? "Échec d’enregistrement"
+                                ? win.tr("studio.status.saveError", null, "Échec d’enregistrement")
                                 : win.store.saveState === "pending"
-                                    ? "À enregistrer"
+                                    ? win.tr("studio.status.savePending", null, "À enregistrer")
                                     : win.store.saveState === "saving"
-                                        ? "Enregistrement…"
-                                        : "Enregistré"
+                                        ? win.tr("studio.status.saving", null, "Enregistrement…")
+                                        : win.tr("studio.status.saved", null, "Enregistré")
                         color: !win.store.ready || win.store.saveState === "error"
                             ? editorTheme.colors.danger
                             : (win.store.saveState === "pending" || win.store.saveState === "saving")
@@ -464,7 +481,7 @@ FloatingWindow {
     function exportDashboard() {
         if (!visible || !store || !store.ready || exportProc.running) return false
         exportProc.payload = JSON.stringify(store.snapshot()) + "\n"
-        store.status = "Sélection du fichier d’export…"
+        store.status = win.tr("studio.status.exportPick", null, "Sélection du fichier d’export…")
         exportProc.running = true
         return true
     }
@@ -523,16 +540,17 @@ FloatingWindow {
         background: Rectangle { color: editorTheme.colors.panel; border.color: editorTheme.colors.border; radius: 10 }
         header: Text {
             text: favoriteManager.managedAccount && favoriteManager.managedAccount.login
-                ? ("Favoris Twitch · @" + favoriteManager.managedAccount.login)
-                : "Gestion des favoris Twitch"
+                ? win.tr("studio.favorites.titleAccount", { login: favoriteManager.managedAccount.login }, "Favoris Twitch · @" + favoriteManager.managedAccount.login)
+                : win.tr("studio.favorites.titleGeneric", null, "Gestion des favoris Twitch")
             color: editorTheme.colors.text; font.pixelSize: 22; font.bold: true; padding: 12; elide: Text.ElideRight; textFormat: Text.PlainText
         }
-        footer: StudioButton { readonly property var studioThemeScope: editorTheme; text: "Fermer"; onClicked: favoriteManager.close() }
+        footer: StudioButton { readonly property var studioThemeScope: editorTheme; text: win.tr("studio.favorites.close", null, "Fermer"); onClicked: favoriteManager.close() }
         contentItem: Widgets.TwitchFavoritesWidget {
             favorites: favoriteManager.managedFavorites
             twitchAccount: win.service.twitchAccount
             twitchAccountId: favoriteManager.accountId
             theme: editorTheme.colors
+            i18n: win.i18n
             managementMode: true
             activePage: favoriteManager.visible && win.visible && win.accountsTab
             preferencesJson: '{"sort":"manual","fontSize":18}'
@@ -661,12 +679,14 @@ FloatingWindow {
         id: deletion
         store: win.store
         theme: editorTheme.colors
+        i18n: win.i18n
         zoomFactor: win.uiScale
     }
     StudioPageIconDialog {
         id: pageIconDialog
         store: win.store
         iconThemes: pageIconThemes
+        i18n: win.i18n
         onManageThemesRequested: win.openIconThemesSettings()
     }
     StudioProfileDialog {
@@ -674,10 +694,12 @@ FloatingWindow {
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         store: win.store
         service: win.service
+        i18n: win.i18n
     }
     StudioProfileTransferDialog {
         id: profileTransferDialog
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
+        i18n: win.i18n
     }
-    Dialog { id:resetDialog; palette:studioRoot.palette; title:"Remplacer la configuration invalide ?"; standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
+    Dialog { id:resetDialog; palette:studioRoot.palette; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

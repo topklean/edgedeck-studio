@@ -93,7 +93,7 @@ for(const key of ['twitchToolbarShowBorder','twitchToolbarOpacity']) {
 }
 has('modules/twitch/TwitchToolbar.qml','Tokens.twitchToolbarBackgroundOpacity(page)');
 has('modules/twitch/TwitchToolbar.qml','opacity: page.toolbarShown ? 1 : 0');
-has('studio/StudioWidgetProperties.qml','title: "Twitch View — Barre flottante"');
+has('studio/StudioWidgetProperties.qml','title: propertiesPanel.tr("studio.inspector.twitchToolbarFold", null, "Twitch View — Barre flottante")');
 has('studio/StudioWidgetProperties.qml','from: 0; to: 100; stepSize: 1');
 has('studio/StudioWidgetProperties.qml','setOption(editingWid, "twitchToolbarOpacity", Math.round(value))');
 // Per-widget visibility migration and temporary slider feedback.

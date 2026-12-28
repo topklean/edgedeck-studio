@@ -10,6 +10,15 @@ ColumnLayout {
     id: appearance
     readonly property var editorColors: StudioPalette.forItem(appearance)
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property bool editable: false
     property string imagePath: ""
     property string feedback: ""
@@ -30,7 +39,7 @@ ColumnLayout {
     function commitPath(raw) {
         const norm = normalizeImage(raw)
         if (norm === undefined) {
-            feedback = "Format invalide : indique un chemin absolu vers un fichier .jpg, .jpeg ou .png."
+            feedback = tr("studio.obs.invalidImage", null, "Format invalide : indique un chemin absolu vers un fichier .jpg, .jpeg ou .png.")
             return false
         }
         feedback = ""
@@ -54,19 +63,19 @@ ColumnLayout {
                         appearance.feedback = res.message
                     }
                 } catch (e) {
-                    appearance.feedback = "Impossible de lire le résultat du sélecteur de fichiers."
+                    appearance.feedback = appearance.tr("studio.obs.pickerReadError", null, "Impossible de lire le résultat du sélecteur de fichiers.")
                 }
             }
         }
     }
 
-    StudioFieldLabel { theme: appearance.editorColors; text: "Image personnalisée (.jpg / .png)" }
+    StudioFieldLabel { theme: appearance.editorColors; text: appearance.tr("studio.obs.customImageLabel", null, "Image personnalisée (.jpg / .png)") }
     TextField {
         id: jpgInput
         objectName: "obsImagePathInput"
         Layout.fillWidth: true
         enabled: appearance.editable
-        placeholderText: "/chemin/vers/image.png"
+        placeholderText: appearance.tr("studio.obs.customImagePlaceholder", null, "/chemin/vers/image.png")
         maximumLength: 1024
         font.pixelSize: 13
         property string editingWid: ""
@@ -96,7 +105,7 @@ ColumnLayout {
         StudioButton {
             objectName: "obsImageBrowseButton"
             Layout.fillWidth: true
-            text: pickerProc.running ? "Sélection…" : "Parcourir (.jpg / .png)…"
+            text: pickerProc.running ? appearance.tr("studio.obs.picking", null, "Sélection…") : appearance.tr("studio.obs.browseImage", null, "Parcourir (.jpg / .png)…")
             enabled: appearance.editable && !pickerProc.running
             onClicked: {
                 if (!appearance.editable || !appearance.win.selected) return
@@ -113,7 +122,7 @@ ColumnLayout {
         }
         StudioButton {
             objectName: "obsImageClearButton"
-            text: "Effacer"
+            text: appearance.tr("studio.obs.clear", null, "Effacer")
             enabled: appearance.editable && appearance.imagePath.length > 0
             onClicked: {
                 appearance.feedback = ""
@@ -165,6 +174,6 @@ ColumnLayout {
 
     StudioSmallText {
         theme: appearance.editorColors
-        text: "Formats acceptés : JPG (.jpg / .jpeg) et PNG (.png). L’image remplit la tuile à la place de l’icône."
+        text: appearance.tr("studio.obs.imageFormatsNote", null, "Formats acceptés : JPG (.jpg / .jpeg) et PNG (.png). L’image remplit la tuile à la place de l’icône.")
     }
 }

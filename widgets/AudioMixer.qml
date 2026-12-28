@@ -11,6 +11,11 @@ import "../design" as Design
 Design.EdgeSurface {
     id: mixer
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
     property var nodes: []
     property string hiddenJson: "[]"
     property string selectionJson: ""
@@ -80,14 +85,14 @@ Design.EdgeSurface {
         RowLayout {
             Layout.fillWidth: true
             visible: !mixer.frameless
-            Text { Layout.fillWidth: true; visible: !mixer.frameless; text: "MIXEUR AUDIO · " + mixer.visibleNodes.length; color: mixer.theme.accent; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
+            Text { Layout.fillWidth: true; visible: !mixer.frameless; text: mixer.tr("widget.audio.title", { count: mixer.visibleNodes.length }, "MIXEUR AUDIO · " + mixer.visibleNodes.length); color: mixer.theme.accent; font.pixelSize: 13; font.bold: true; elide: Text.ElideRight }
             Button {
                 id: prevButton
                 visible: !mixer.frameless && scroll.contentWidth > scroll.width + 1
                 enabled: scroll.contentX > 1
                 text: "‹"; Layout.preferredWidth: 34; Layout.preferredHeight: 26
                 onClicked: scroll.contentX = Math.max(0, scroll.contentX - Math.max(70, scroll.width * .75))
-                Accessible.name: "Pistes précédentes"
+                Accessible.name: mixer.tr("widget.audio.prevTracks", null, "Pistes précédentes")
             }
             Button {
                 id: nextButton
@@ -95,7 +100,7 @@ Design.EdgeSurface {
                 enabled: scroll.contentX < scroll.contentWidth - scroll.width - 1
                 text: "›"; Layout.preferredWidth: 34; Layout.preferredHeight: 26
                 onClicked: scroll.contentX = Math.min(scroll.contentWidth - scroll.width, scroll.contentX + Math.max(70, scroll.width * .75))
-                Accessible.name: "Pistes suivantes"
+                Accessible.name: mixer.tr("widget.audio.nextTracks", null, "Pistes suivantes")
             }
         }
         Flickable {
@@ -133,7 +138,7 @@ Design.EdgeSurface {
                         transform: Translate { x: strip.index === mixer.dragIndex ? mixer.dragOffset : 0 }
                         ColumnLayout {
                             anchors.fill: parent; anchors.margins: 4; spacing: 2
-                            Text { id: categoryLabel; Layout.fillWidth: true; text: strip.node.isStream ? (strip.node.isSink ? "CAPTURE" : "APP") : strip.node.isSink ? "SORTIE" : "ENTRÉE"; color: mixer.theme.secondary; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
+                            Text { id: categoryLabel; Layout.fillWidth: true; text: strip.node.isStream ? (strip.node.isSink ? mixer.tr("widget.audio.capture", null, "CAPTURE") : mixer.tr("widget.audio.app", null, "APP")) : strip.node.isSink ? mixer.tr("widget.audio.output", null, "SORTIE") : mixer.tr("widget.audio.input", null, "ENTRÉE"); color: mixer.theme.secondary; font.pixelSize: 10; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
                             Text { id: trackLabel; Layout.fillWidth: true; Layout.preferredHeight: 30; text: strip.node.description || strip.node.nickname || strip.node.name; color: mixer.theme.text; font.pixelSize: 11; wrapMode: Text.Wrap; maximumLineCount: 2; elide: Text.ElideRight; horizontalAlignment: Text.AlignHCenter; textFormat: Text.PlainText }
                             Text { Layout.fillWidth: true; text: strip.usable ? Math.round(strip.node.audio.volume*100)+"%" : "—"; color: mixer.theme.accent; font.bold: true; font.pixelSize: 15; horizontalAlignment: Text.AlignHCenter }
                             Item {
@@ -262,7 +267,7 @@ Design.EdgeSurface {
                             preventStealing: true
                             scrollGestureEnabled: false
                             cursorShape: mixer.dragIndex === strip.index ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                            Accessible.name: "Maintenir pour déplacer la piste"
+                            Accessible.name: mixer.tr("widget.audio.holdReorder", null, "Maintenir pour déplacer la piste")
                             property point origin
                             property point navOrigin
                             property real initialScroll: 0
@@ -318,7 +323,7 @@ Design.EdgeSurface {
                     }
                 }
             }
-            Text { anchors.centerIn: parent; width: parent.width; horizontalAlignment: Text.AlignHCenter; visible:mixer.visibleNodes.length===0; text:"Aucune piste affichée.\nVérifie PipeWire ou les filtres dans Studio."; color:mixer.theme.muted; font.pixelSize:12; wrapMode:Text.Wrap }
+            Text { anchors.centerIn: parent; width: parent.width; horizontalAlignment: Text.AlignHCenter; visible:mixer.visibleNodes.length===0; text:mixer.tr("widget.audio.empty", null, "Aucune piste affichée.\nVérifie PipeWire ou les filtres dans Studio."); color:mixer.theme.muted; font.pixelSize:12; wrapMode:Text.Wrap }
         }
         }
     }

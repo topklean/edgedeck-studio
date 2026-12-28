@@ -5,6 +5,15 @@ import "../core/Layout.js" as LayoutLogic
 StudioFold {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property bool editable: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) && win.store.ready
     readonly property var accountService: win && win.service ? win.service.twitchAccount : null
     readonly property var accounts: {
@@ -33,14 +42,17 @@ StudioFold {
     }
     readonly property var optionEntries: {
         if (accounts.length === 0) {
-            return [{ id: "", label: "Aucun compte Twitch configuré" }]
+            return [{ id: "", label: panel.tr("studio.twitchAccountProps.noneOption", null, "Aucun compte Twitch configuré") }]
         }
         if (accounts.length === 1) {
             const only = accounts[0]
-            const onlyLabel = "@" + (only.login || only.user_id) + (only.connected ? " (par défaut)" : " (à renouveler · défaut)")
+            const onlyLabel = "@" + (only.login || only.user_id)
+                + (only.connected
+                    ? panel.tr("studio.twitchAccountProps.defaultSuffix", null, " (par défaut)")
+                    : panel.tr("studio.twitchAccountProps.renewDefaultSuffix", null, " (à renouveler · défaut)"))
             if (orphanedAccount) {
                 return [
-                    { id: storedAccountId, label: "Compte introuvable (" + storedAccountId + ")" },
+                    { id: storedAccountId, label: panel.tr("studio.twitchAccountProps.missingAccount", { id: storedAccountId }, "Compte introuvable (" + storedAccountId + ")") },
                     { id: only.user_id, label: onlyLabel }
                 ]
             }
@@ -48,12 +60,12 @@ StudioFold {
         }
         const list = accounts.map(a => ({
             id: a.user_id,
-            label: "@" + (a.login || a.user_id) + (a.connected ? "" : " (à renouveler)")
+            label: "@" + (a.login || a.user_id) + (a.connected ? "" : panel.tr("studio.twitchAccountProps.renewSuffix", null, " (à renouveler)"))
         }))
         if (storedAccountId.length === 0)
-            return [{ id: "", label: "Sélectionner un compte Twitch…" }].concat(list)
+            return [{ id: "", label: panel.tr("studio.twitchAccountProps.selectPrompt", null, "Sélectionner un compte Twitch…") }].concat(list)
         if (orphanedAccount)
-            return [{ id: storedAccountId, label: "Compte déconnecté (" + storedAccountId + ")" }].concat(list)
+            return [{ id: storedAccountId, label: panel.tr("studio.twitchAccountProps.disconnectedAccount", { id: storedAccountId }, "Compte déconnecté (" + storedAccountId + ")") }].concat(list)
         return list
     }
     readonly property int selectedOptionIndex: {
@@ -61,10 +73,10 @@ StudioFold {
         const idx = optionEntries.findIndex(entry => entry.id === target)
         return idx >= 0 ? idx : 0
     }
-    title: "Compte Twitch"
+    title: panel.tr("studio.twitchAccountProps.fold", null, "Compte Twitch")
     enabled: editable
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Compte affilié à ce widget" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.twitchAccountProps.label", null, "Compte affilié à ce widget") }
     StudioComboBox {
         id: accountSelector
         objectName: "twitchAccountSelector"
@@ -89,19 +101,19 @@ StudioFold {
         theme: panel.editorColors
         text: {
             if (panel.accounts.length === 0)
-                return "Aucun compte Twitch connecté. Ajoute un compte dans Comptes → Twitch."
+                return panel.tr("studio.twitchAccountProps.hintNone", null, "Aucun compte Twitch connecté. Ajoute un compte dans Comptes → Twitch.")
             if (panel.orphanedAccount)
-                return "Le compte précédemment associé n’est plus connecté. Sélectionne un compte actif ci-dessus."
+                return panel.tr("studio.twitchAccountProps.hintOrphaned", null, "Le compte précédemment associé n’est plus connecté. Sélectionne un compte actif ci-dessus.")
             if (!panel.effectiveAccount)
-                return "Plusieurs comptes Twitch sont configurés. Choisis celui utilisé par ce widget."
+                return panel.tr("studio.twitchAccountProps.hintMulti", null, "Plusieurs comptes Twitch sont configurés. Choisis celui utilisé par ce widget.")
             const perms = []
-            if (panel.effectiveAccount.read) perms.push("chat")
-            if (panel.effectiveAccount.write) perms.push("écriture")
-            if (panel.effectiveAccount.follows) perms.push("suivis")
-            const suffix = perms.length ? " (" + perms.join(", ") + ")" : " (autorisations à compléter)"
+            if (panel.effectiveAccount.read) perms.push(panel.tr("studio.twitchAccountProps.permChat", null, "chat"))
+            if (panel.effectiveAccount.write) perms.push(panel.tr("studio.twitchAccountProps.permWrite", null, "écriture"))
+            if (panel.effectiveAccount.follows) perms.push(panel.tr("studio.twitchAccountProps.permFollows", null, "suivis"))
+            const suffix = perms.length ? " (" + perms.join(", ") + ")" : panel.tr("studio.twitchAccountProps.permsIncomplete", null, " (autorisations à compléter)")
             if (panel.accounts.length === 1)
-                return "Compte unique sélectionné par défaut : @" + panel.effectiveAccount.login + suffix + ". Favoris gérés dans Comptes → Twitch."
-            return "Compte affilié : @" + panel.effectiveAccount.login + suffix + ". Favoris gérés dans Comptes → Twitch."
+                return panel.tr("studio.twitchAccountProps.hintSingle", { login: panel.effectiveAccount.login, suffix: suffix }, "Compte unique sélectionné par défaut : @" + panel.effectiveAccount.login + suffix + ". Favoris gérés dans Comptes → Twitch.")
+            return panel.tr("studio.twitchAccountProps.hintLinked", { login: panel.effectiveAccount.login, suffix: suffix }, "Compte affilié : @" + panel.effectiveAccount.login + suffix + ". Favoris gérés dans Comptes → Twitch.")
         }
     }
 }

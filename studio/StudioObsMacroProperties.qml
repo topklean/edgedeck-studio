@@ -7,6 +7,15 @@ import "../widgets/ObsMacro.js" as ObsMacro
 StudioFold {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property bool editable: !!win.selected && win.selected.kind === "obs_macro" && win.store.ready
     readonly property var prefs: {
         win.store.revision
@@ -19,7 +28,7 @@ StudioFold {
     readonly property var sceneItemsMap: obsData.scene_items && typeof obsData.scene_items === "object" && !Array.isArray(obsData.scene_items) ? obsData.scene_items : ({})
     readonly property int readyCount: ObsMacro.runnableSteps(steps).length
     readonly property int totalPauseMs: ObsMacro.totalDelayMs(steps)
-    title: "Macro OBS — séquence"
+    title: panel.tr("studio.obs.macroFold", null, "Macro OBS — séquence")
     enabled: editable
 
     function saveSteps(nextSteps) {
@@ -90,7 +99,7 @@ StudioFold {
         StudioButton {
             objectName: "obsMacroAddAction"
             Layout.fillWidth: true
-            text: "+ Action OBS"
+            text: panel.tr("studio.obs.macroAddAction", null, "+ Action OBS")
             highlighted: true
             enabled: panel.editable && panel.steps.length < ObsMacro.MAX_STEPS
             onClicked: panel.addActionStep()
@@ -98,7 +107,7 @@ StudioFold {
         StudioButton {
             objectName: "obsMacroAddDelay"
             Layout.fillWidth: true
-            text: "+ Timer / pause"
+            text: panel.tr("studio.obs.macroAddDelay", null, "+ Timer / pause")
             enabled: panel.editable && panel.steps.length < ObsMacro.MAX_STEPS
             onClicked: panel.addDelayStep()
         }
@@ -107,9 +116,9 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: panel.steps.length === 0
-            ? "Ajoute une ou plusieurs actions OBS et insère un timer pour temporiser entre deux étapes."
-            : panel.steps.length + " étape(s) (" + panel.readyCount + " prête(s))" +
-              (panel.totalPauseMs > 0 ? " · temporisation totale : " + ObsMacro.formatDuration(panel.totalPauseMs) : "")
+            ? panel.tr("studio.obs.macroEmpty", null, "Ajoute une ou plusieurs actions OBS et insère un timer pour temporiser entre deux étapes.")
+            : panel.tr("studio.obs.macroSummary", { total: panel.steps.length, ready: panel.readyCount }, panel.steps.length + " étape(s) (" + panel.readyCount + " prête(s))") +
+              (panel.totalPauseMs > 0 ? panel.tr("studio.obs.macroPauseTotal", { duration: ObsMacro.formatDuration(panel.totalPauseMs) }, " · temporisation totale : " + ObsMacro.formatDuration(panel.totalPauseMs)) : "")
     }
 
     ColumnLayout {
@@ -155,7 +164,7 @@ StudioFold {
                             Layout.preferredWidth: 30; Layout.preferredHeight: 30
                             leftPadding: 0; rightPadding: 0
                             enabled: stepCard.index > 0
-                            Accessible.name: "Monter l’étape " + (stepCard.index + 1)
+                            Accessible.name: panel.tr("studio.obs.macroMoveUp", { index: stepCard.index + 1 }, "Monter l’étape " + (stepCard.index + 1))
                             onClicked: panel.moveStep(stepCard.index, -1)
                         }
                         StudioButton {
@@ -163,14 +172,14 @@ StudioFold {
                             Layout.preferredWidth: 30; Layout.preferredHeight: 30
                             leftPadding: 0; rightPadding: 0
                             enabled: stepCard.index < panel.steps.length - 1
-                            Accessible.name: "Descendre l’étape " + (stepCard.index + 1)
+                            Accessible.name: panel.tr("studio.obs.macroMoveDown", { index: stepCard.index + 1 }, "Descendre l’étape " + (stepCard.index + 1))
                             onClicked: panel.moveStep(stepCard.index, 1)
                         }
                         StudioButton {
                             text: "✕"
                             Layout.preferredWidth: 30; Layout.preferredHeight: 30
                             leftPadding: 0; rightPadding: 0
-                            Accessible.name: "Supprimer l’étape " + (stepCard.index + 1)
+                            Accessible.name: panel.tr("studio.obs.macroDeleteStep", { index: stepCard.index + 1 }, "Supprimer l’étape " + (stepCard.index + 1))
                             onClicked: panel.removeStep(stepCard.index)
                         }
                     }
@@ -181,7 +190,7 @@ StudioFold {
                         Layout.fillWidth: true
                         popupZoom: panel.win ? panel.win.uiScale : 1
                         readonly property var typeIds: ObsMacro.stepTypes.map(t => t.id)
-                        model: ObsMacro.stepTypes.map(t => t.label)
+                        model: ObsMacro.stepTypes.map(t => panel.tr("studio.obs.macroStep." + t.id, null, t.label))
                         currentIndex: Math.max(0, typeIds.indexOf(stepCard.stepType))
                         onActivated: panel.changeStepType(stepCard.index, typeIds[currentIndex])
                     }
@@ -193,7 +202,7 @@ StudioFold {
                         Layout.fillWidth: true
                         popupZoom: panel.win ? panel.win.uiScale : 1
                         readonly property var sceneKeys: [""].concat(panel.availableScenes)
-                        model: ["Sélectionner une scène…"].concat(panel.availableScenes)
+                        model: [panel.tr("studio.obs.selectScenePrompt", null, "Sélectionner une scène…")].concat(panel.availableScenes)
                         currentIndex: {
                             const idx = sceneKeys.indexOf(stepCard.modelData.scene || "")
                             return idx >= 0 ? idx : 0
@@ -208,7 +217,7 @@ StudioFold {
                         id: stepSceneInput
                         visible: !stepCard.isDelay
                         Layout.fillWidth: true
-                        placeholderText: "Nom exact de la scène OBS…"
+                        placeholderText: panel.tr("studio.obs.macroScenePlaceholder", null, "Nom exact de la scène OBS…")
                         maximumLength: 256
                         font.pixelSize: 13
                         text: stepCard.modelData.scene || ""
@@ -234,9 +243,9 @@ StudioFold {
                         readonly property bool hasExtraSaved: savedSource.length > 0 && !stepCard.stepItems.some(it => it.name === savedSource)
                         readonly property var itemNames: [""].concat(stepCard.stepItems.map(it => it.name)).concat(hasExtraSaved ? [savedSource] : [])
                         enabled: panel.editable && itemNames.length > 1
-                        model: [itemNames.length > 1 ? "Sélectionner un objet…" : (panel.obsConnected ? "Aucun objet dans cette scène" : "Connecter OBS pour choisir un objet")]
-                            .concat(stepCard.stepItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
-                            .concat(hasExtraSaved ? [savedSource + (panel.obsConnected ? " · Introuvable" : " · Hors ligne")] : [])
+                        model: [itemNames.length > 1 ? panel.tr("studio.obs.selectSourcePrompt", null, "Sélectionner un objet…") : (panel.obsConnected ? panel.tr("studio.obs.noSourcesInScene", null, "Aucun objet dans cette scène") : panel.tr("studio.obs.connectToPickSource", null, "Connecter OBS pour choisir un objet"))]
+                            .concat(stepCard.stepItems.map(it => it.name + (it.enabled ? panel.tr("studio.obs.visibleSuffix", null, " · Visible") : panel.tr("studio.obs.hiddenSuffix", null, " · Masqué"))))
+                            .concat(hasExtraSaved ? [savedSource + (panel.obsConnected ? panel.tr("studio.obs.missingSuffix", null, " · Introuvable") : panel.tr("studio.obs.offlineSuffix", null, " · Hors ligne"))] : [])
                         currentIndex: {
                             const idx = itemNames.indexOf(savedSource)
                             return idx >= 0 ? idx : 0
@@ -255,7 +264,7 @@ StudioFold {
                         StudioSmallText {
                             visible: stepCard.stepType === "source_pulse"
                             theme: panel.editorColors
-                            text: "Bascule l’objet, attend le temps choisi, puis bascule à nouveau le même objet."
+                            text: panel.tr("studio.obs.macroPulseNote", null, "Bascule l’objet, attend le temps choisi, puis bascule à nouveau le même objet.")
                         }
                         Flow {
                             Layout.fillWidth: true
@@ -273,14 +282,14 @@ StudioFold {
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 4
-                            StudioFieldLabel { theme: panel.editorColors; text: stepCard.stepType === "source_pulse" ? "Timer (s)" : "Durée (s)" }
+                            StudioFieldLabel { theme: panel.editorColors; text: stepCard.stepType === "source_pulse" ? panel.tr("studio.obs.macroTimerLabel", null, "Timer (s)") : panel.tr("studio.obs.macroDurationLabel", null, "Durée (s)") }
                             StudioButton {
                                 objectName: "obsMacroDelayMinus-" + stepCard.index
                                 text: "−0,1"
                                 Layout.preferredHeight: 32
                                 leftPadding: 6; rightPadding: 6
                                 enabled: panel.editable && (Number(stepCard.modelData.ms) || 1000) > ObsMacro.MIN_DELAY_MS
-                                Accessible.name: "Réduire de 0,1 seconde"
+                                Accessible.name: panel.tr("studio.obs.macroMinusAccessible", null, "Réduire de 0,1 seconde")
                                 onClicked: panel.updateStep(stepCard.index, {ms: ObsMacro.clampDelayMs((Number(stepCard.modelData.ms) || 1000) - 100)})
                             }
                             TextField {
@@ -289,7 +298,7 @@ StudioFold {
                                 Layout.fillWidth: true
                                 Layout.minimumWidth: 54
                                 horizontalAlignment: TextInput.AlignHCenter
-                                placeholderText: "0,1 à 600"
+                                placeholderText: panel.tr("studio.obs.macroRangePlaceholder", null, "0,1 à 600")
                                 font.pixelSize: 13
                                 text: ObsMacro.formatSecondsInput(stepCard.modelData.ms)
                                 onEditingFinished: {
@@ -312,7 +321,7 @@ StudioFold {
                                 Layout.preferredHeight: 32
                                 leftPadding: 6; rightPadding: 6
                                 enabled: panel.editable && (Number(stepCard.modelData.ms) || 1000) < ObsMacro.MAX_DELAY_MS
-                                Accessible.name: "Augmenter de 0,1 seconde"
+                                Accessible.name: panel.tr("studio.obs.macroPlusAccessible", null, "Augmenter de 0,1 seconde")
                                 onClicked: panel.updateStep(stepCard.index, {ms: ObsMacro.clampDelayMs((Number(stepCard.modelData.ms) || 1000) + 100)})
                             }
                         }
@@ -325,8 +334,8 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: panel.obsConnected
-            ? "OBS connecté · " + panel.availableScenes.length + " scène(s) détectée(s). Un second appui sur la tuile annule une macro en cours."
-            : "OBS hors ligne — tu peux composer la séquence manuellement ou connecter OBS dans Comptes → OBS Studio."
+            ? panel.tr("studio.obs.macroConnectedNote", { count: panel.availableScenes.length }, "OBS connecté · " + panel.availableScenes.length + " scène(s) détectée(s). Un second appui sur la tuile annule une macro en cours.")
+            : panel.tr("studio.obs.macroOfflineNote", null, "OBS hors ligne — tu peux composer la séquence manuellement ou connecter OBS dans Comptes → OBS Studio.")
     }
 
     StudioObsAppearance {
@@ -339,7 +348,7 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.streamDeckIcon", null, "Icône Stream Deck") }
     GridLayout {
         Layout.fillWidth: true
         columns: 3
@@ -352,13 +361,14 @@ StudioFold {
                 required property var modelData
                 readonly property bool chosen: panel.prefs.icon === modelData.id
                 readonly property string relPath: ObsMacro.iconFile(modelData.id)
+                readonly property string iconText: panel.tr("studio.obs.icon." + modelData.id, null, modelData.label)
                 objectName: "obsMacroIconChoice-" + modelData.id
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredHeight: 54
                 highlighted: chosen
-                text: modelData.label
-                Accessible.name: "Icône " + modelData.label + (chosen ? " — sélectionnée" : "")
+                text: iconText
+                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: iconText }, "Icône " + iconText) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
                 onClicked: panel.setIcon(modelData.id)
                 contentItem: ColumnLayout {
                     spacing: 3
@@ -383,7 +393,7 @@ StudioFold {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: iconChoice.modelData.label
+                        text: iconChoice.iconText
                         color: iconChoice.chosen ? panel.editorColors.accentText : panel.editorColors.text
                         font.pixelSize: 11
                         font.bold: iconChoice.chosen

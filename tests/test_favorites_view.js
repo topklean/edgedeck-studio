@@ -88,7 +88,7 @@ for(const fragment of ['model: page.orderedChannels','const index = page.ordered
     'function onProfileStatusValidChanged() { Qt.callLater(controller.updateFavoriteOrder) }',
     'function onChannelsChanged() { Qt.callLater(controller.updateFavoriteOrder) }',
     'page.updateState("select", modelData)', 'property bool chatVisible: true',
-    'text: page.chatVisible ? "Masquer le chat" : "Afficher le chat"',
+    'text: page.chatVisible ? toolbar.tr("twitch.toolbar.hideChat", null, "Masquer le chat") : toolbar.tr("twitch.toolbar.showChat", null, "Afficher le chat")',
     'onClicked: page.setChatVisible(!page.chatVisible)',
     'width: page.videoPaneWidth','width: page.chatPaneWidth',
     'visible: page.chatVisible; enabled: page.chatVisible',

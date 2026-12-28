@@ -9,6 +9,20 @@ StudioSection {
     id: listPanel
     readonly property var editorColors: StudioPalette.forItem(listPanel)
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
     property bool collapsed: false
     property bool overlayMode: false
     readonly property int railScrollBarWidth: 4
@@ -81,7 +95,8 @@ StudioSection {
     }
     readonly property var deckDisplayComboModel: deckDisplays.map(d => ({
         value: d.name,
-        label: d.name + " · " + d.canvasCols + "×" + d.canvasRows + (d.fullscreen === false ? " · fenêtre" : "")
+        label: d.name + " · " + d.canvasCols + "×" + d.canvasRows
+            + (d.fullscreen === false ? (" · " + listPanel.tr("deck.overview.windowedButton", null, "Fenêtre").toLowerCase()) : "")
     }))
 
     function selectDeckDisplay(entry) {
@@ -376,7 +391,7 @@ StudioSection {
             x: pageRailBtn.width + 6
             y: Math.round((pageRailBtn.height - height) / 2)
             padding: 0
-            text: pageRailBtn.pageName + "  ·  " + pageRailBtn.widgetCount + (pageRailBtn.widgetCount > 1 ? " widgets" : " widget")
+            text: pageRailBtn.pageName + "  ·  " + listPanel.trn("studio.pages.widgetCount", pageRailBtn.widgetCount, null, "{count} widget", "{count} widgets")
             background: Rectangle {
                 color: listPanel.editorColors.surface
                 border.width: 2
@@ -426,7 +441,7 @@ StudioSection {
                 padding: 0
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
-                Accessible.name: "Afficher la colonne des pages"
+                Accessible.name: listPanel.tr("studio.pages.expandColumn", null, "Afficher la colonne des pages")
                 onClicked: listPanel.collapseToggled()
                 background: StudioControlBackground {
                     owner: expandPagesBtn
@@ -457,7 +472,7 @@ StudioSection {
                     x: expandPagesBtn.width + 6
                     y: Math.round((expandPagesBtn.height - height) / 2)
                     padding: 0
-                    text: "Afficher la colonne des pages"
+                    text: listPanel.tr("studio.pages.expandColumn", null, "Afficher la colonne des pages")
                     background: Rectangle {
                         color: listPanel.editorColors.surface
                         border.width: 2
@@ -494,7 +509,7 @@ StudioSection {
                 padding: 0
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
-                Accessible.name: "Changer d’écran Deck édité (" + listPanel.editedDeckDisplay + ")"
+                Accessible.name: listPanel.tr("studio.pages.deckSwitchAccessible", { name: listPanel.editedDeckDisplay }, "Changer d’écran Deck édité (" + listPanel.editedDeckDisplay + ")")
                 onClicked: listPanel.cycleDeckDisplay()
                 background: StudioControlBackground {
                     owner: collapsedDeckDisplayBtn
@@ -518,7 +533,7 @@ StudioSection {
                     x: collapsedDeckDisplayBtn.width + 6
                     y: Math.round((collapsedDeckDisplayBtn.height - height) / 2)
                     padding: 0
-                    text: "Écran Deck : " + listPanel.editedDeckDisplay + " (" + listPanel.deckDisplays.length + " actifs) · cliquer pour basculer"
+                    text: listPanel.tr("studio.pages.deckSwitchTooltip", { name: listPanel.editedDeckDisplay, count: listPanel.deckDisplays.length }, "Écran Deck : " + listPanel.editedDeckDisplay + " (" + listPanel.deckDisplays.length + " actifs) · cliquer pour basculer")
                     background: Rectangle {
                         color: listPanel.editorColors.surface
                         border.width: 2
@@ -660,14 +675,14 @@ StudioSection {
                 spacing: 4
                 Text {
                     Layout.fillWidth: true
-                    text: "ÉCRANS DECK"
+                    text: listPanel.tr("studio.pages.deckDisplaysTitle", null, "ÉCRANS DECK")
                     color: listPanel.editorColors.muted
                     font.pixelSize: 10
                     font.bold: true
                     textFormat: Text.PlainText
                 }
                 Text {
-                    text: listPanel.deckDisplays.length + " actifs"
+                    text: listPanel.tr("studio.pages.deckDisplaysActive", { count: listPanel.deckDisplays.length }, listPanel.deckDisplays.length + " actifs")
                     color: listPanel.editorColors.accentText
                     font.pixelSize: 10
                     font.bold: true
@@ -703,7 +718,9 @@ StudioSection {
                             text: deckBtn.modelData.name
                                   + (deckBtn.modelData.model ? " · " + deckBtn.modelData.model : "")
                                   + " (" + deckBtn.modelData.canvasCols + "×" + deckBtn.modelData.canvasRows
-                                  + (deckBtn.modelData.fullscreen === false ? " · fenêtre" : " · plein écran") + ")"
+                                  + " · " + (deckBtn.modelData.fullscreen === false
+                                      ? listPanel.tr("deck.overview.windowedButton", null, "Fenêtre").toLowerCase()
+                                      : listPanel.tr("deck.overview.fullscreenButton", null, "Plein écran").toLowerCase()) + ")"
                             background: Rectangle {
                                 color: listPanel.editorColors.panel
                                 border.width: 1
@@ -728,7 +745,7 @@ StudioSection {
                 implicitHeight: 32
                 font.pixelSize: 12
                 popupZoom: listPanel.win && Number.isFinite(listPanel.win.uiScale) ? listPanel.win.uiScale : 1
-                Accessible.name: "Écran Deck à éditer"
+                Accessible.name: listPanel.tr("studio.pages.deckSelectAccessible", null, "Écran Deck à éditer")
                 model: listPanel.deckDisplayComboModel
                 textRole: "label"
                 valueRole: "value"
@@ -751,7 +768,7 @@ StudioSection {
         RowLayout {
             Layout.fillWidth: true
             spacing: 4
-            StudioHeading { Layout.fillWidth: true; theme: listPanel.editorColors; text:"PAGES" }
+            StudioHeading { Layout.fillWidth: true; theme: listPanel.editorColors; text: listPanel.tr("studio.pages.heading", null, "PAGES") }
             Button {
                 id: collapsePagesBtn
                 objectName: "collapsePagesButton"
@@ -761,7 +778,9 @@ StudioSection {
                 implicitHeight: 24
                 padding: 0
                 hoverEnabled: true
-                Accessible.name: listPanel.overlayMode ? "Épingler la colonne des pages" : "Rétracter la colonne des pages"
+                Accessible.name: listPanel.overlayMode
+                    ? listPanel.tr("studio.pages.pinColumn", null, "Épingler la colonne des pages")
+                    : listPanel.tr("studio.pages.collapseColumn", null, "Rétracter la colonne des pages")
                 onClicked: listPanel.collapseToggled()
                 background: Rectangle {
                     radius: 4
@@ -789,7 +808,9 @@ StudioSection {
                     id: collapseTip
                     visible: collapsePagesBtn.hovered
                     delay: 300
-                    text: listPanel.overlayMode ? "Épingler la colonne des pages" : "Rétracter la colonne des pages"
+                    text: listPanel.overlayMode
+                        ? listPanel.tr("studio.pages.pinColumn", null, "Épingler la colonne des pages")
+                        : listPanel.tr("studio.pages.collapseColumn", null, "Rétracter la colonne des pages")
                     background: Rectangle {
                         color: listPanel.editorColors.panel
                         border.width: 1
@@ -816,35 +837,35 @@ StudioSection {
             PageActionButton {
                 objectName: "newPageButton"
                 iconFile: "page-add.svg"
-                tip: "Nouvelle page"
+                tip: listPanel.tr("studio.pages.newPage", null, "Nouvelle page")
                 enabled: win.store.ready && win.store.pages.count < 32
                 onClicked: listPanel.createPage(false)
             }
             PageActionButton {
                 objectName: "duplicatePageButton"
                 iconFile: "page-duplicate.svg"
-                tip: "Dupliquer la page"
+                tip: listPanel.tr("studio.pages.duplicatePage", null, "Dupliquer la page")
                 enabled: win.store.ready && win.store.pages.count > 0 && win.store.pages.count < 32
                 onClicked: listPanel.duplicateCurrentPage()
             }
             PageActionButton {
                 objectName: "movePageUpButton"
                 iconFile: "arrow-up.svg"
-                tip: "Monter la page"
+                tip: listPanel.tr("studio.pages.moveUp", null, "Monter la page")
                 enabled: win.store.ready && listPanel.currentPageIndex > 0
                 onClicked: { listPanel.editingPid = ""; win.store.movePage(-1) }
             }
             PageActionButton {
                 objectName: "movePageDownButton"
                 iconFile: "arrow-down.svg"
-                tip: "Descendre la page"
+                tip: listPanel.tr("studio.pages.moveDown", null, "Descendre la page")
                 enabled: win.store.ready && listPanel.currentPageIndex >= 0 && listPanel.currentPageIndex < win.store.pages.count - 1
                 onClicked: { listPanel.editingPid = ""; win.store.movePage(1) }
             }
             PageActionButton {
                 objectName: "deletePageButton"
                 iconFile: "trash.svg"
-                tip: "Supprimer la page"
+                tip: listPanel.tr("studio.pages.deletePage", null, "Supprimer la page")
                 destructive: true
                 enabled: win.store.ready && win.store.pages.count > 1
                 onClicked:listPanel.deletePageRequested()
@@ -1323,7 +1344,7 @@ StudioSection {
                                 RowOverlayAction {
                                     objectName: "pageRowIcon_" + pageRow.pid
                                     iconFile: "page-icon.svg"
-                                    tip: "Choisir l’icône de cette page"
+                                    tip: listPanel.tr("studio.pages.pickIcon", null, "Choisir l’icône de cette page")
                                     enabled: win.store.ready
                                     onClicked: listPanel.openIconPicker(pageRow.pid)
                                 }
@@ -1331,35 +1352,35 @@ StudioSection {
                                     objectName: "pageRowTransfer_" + pageRow.pid
                                     visible: listPanel.hasMultipleProfiles
                                     iconFile: "transfer.svg"
-                                    tip: "Copier / déplacer cette page vers un autre profil"
+                                    tip: listPanel.tr("studio.pages.transferPage", null, "Copier / déplacer cette page vers un autre profil")
                                     enabled: win.store.ready && listPanel.hasMultipleProfiles
                                     onClicked: listPanel.openPageTransfer(pageRow.pid)
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowDuplicate_" + pageRow.pid
                                     iconFile: "page-duplicate.svg"
-                                    tip: "Dupliquer cette page"
+                                    tip: listPanel.tr("studio.pages.duplicateThis", null, "Dupliquer cette page")
                                     enabled: win.store.ready && win.store.pages.count < 32
                                     onClicked: { listPanel.clearQuickHoverActions(); listPanel.duplicatePageById(pageRow.pid) }
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowMoveDown_" + pageRow.pid
                                     iconFile: "arrow-down.svg"
-                                    tip: "Descendre cette page"
+                                    tip: listPanel.tr("studio.pages.moveThisDown", null, "Descendre cette page")
                                     enabled: win.store.ready && pageRow.index < win.store.pages.count - 1
                                     onClicked: { listPanel.clearQuickHoverActions(); if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index + 1) }
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowMoveUp_" + pageRow.pid
                                     iconFile: "arrow-up.svg"
-                                    tip: "Monter cette page"
+                                    tip: listPanel.tr("studio.pages.moveThisUp", null, "Monter cette page")
                                     enabled: win.store.ready && pageRow.index > 0
                                     onClicked: { listPanel.clearQuickHoverActions(); if (win.store.movePageTo) win.store.movePageTo(pageRow.pid, pageRow.index - 1) }
                                 }
                                 RowOverlayAction {
                                     objectName: "pageRowDelete_" + pageRow.pid
                                     iconFile: "trash.svg"
-                                    tip: "Supprimer cette page"
+                                    tip: listPanel.tr("studio.pages.deleteThis", null, "Supprimer cette page")
                                     destructive: true
                                     enabled: win.store.ready && win.store.pages.count > 1
                                     onClicked: { listPanel.clearQuickHoverActions(); listPanel.requestDeletePageById(pageRow.pid) }
@@ -1380,7 +1401,7 @@ StudioSection {
                             padding: 0
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: "Renommer la page " + pageRow.name
+                            Accessible.name: listPanel.tr("studio.pages.renameAccessible", { name: pageRow.name }, "Renommer la page " + pageRow.name)
                             opacity: (pageListContainer.dragActive || pageListContainer.settling) ? 0.0
                                 : editBtn.hovered ? 1.0
                                 : (rowHover.hovered || pageRow.isSelected) ? 0.62 : 0.24
@@ -1412,7 +1433,7 @@ StudioSection {
                                 id: editTip
                                 visible: editBtn.hovered
                                 delay: 350
-                                text: "Renommer la page"
+                                text: listPanel.tr("studio.pages.renameTip", null, "Renommer la page")
                                 background: Rectangle {
                                     color: listPanel.editorColors.panel
                                     border.width: 1
@@ -1479,7 +1500,7 @@ StudioSection {
                             padding: 0
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: "Valider le nom de la page"
+                            Accessible.name: listPanel.tr("studio.pages.confirmRename", null, "Valider le nom de la page")
                             onClicked: listPanel.commitInlineRename(pageRow.pid, inlineEditor.text)
 
                             background: Rectangle {
@@ -1676,6 +1697,6 @@ StudioSection {
                 onFinished: pageListContainer.completeSettle()
             }
         }
-        StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:"+ Exemple Monitoring"; enabled:win.store.ready; onClicked:listPanel.createPage(true) }
+        StudioButton { Layout.fillWidth:true; objectName:"monitoringPageButton"; text:listPanel.tr("studio.pages.addMonitoring", null, "+ Exemple Monitoring"); enabled:win.store.ready; onClicked:listPanel.createPage(true) }
     }
 }

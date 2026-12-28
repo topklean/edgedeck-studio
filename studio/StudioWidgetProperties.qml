@@ -17,6 +17,15 @@ StudioSection {
     id: propertiesPanel
     readonly property var editorColors: StudioPalette.forItem(propertiesPanel)
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property bool inspectorOnLeft: false
     property bool localAutoCollapse: false
     signal toggleSideRequested()
@@ -280,7 +289,7 @@ StudioSection {
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
-            StudioHeading { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text:"INSPECTEUR" }
+            StudioHeading { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.heading", null, "INSPECTEUR") }
             Button {
                 id: toggleSideBtn
                 objectName: "toggleInspectorSideButton"
@@ -290,7 +299,9 @@ StudioSection {
                 implicitHeight: 26
                 padding: 0
                 hoverEnabled: true
-                Accessible.name: propertiesPanel.inspectorOnLeft ? "Déplacer l’inspecteur à droite" : "Déplacer l’inspecteur à gauche"
+                Accessible.name: propertiesPanel.inspectorOnLeft
+                    ? propertiesPanel.tr("studio.inspector.dockRight", null, "Déplacer l’inspecteur à droite")
+                    : propertiesPanel.tr("studio.inspector.dockLeft", null, "Déplacer l’inspecteur à gauche")
                 onClicked: propertiesPanel.toggleSideRequested()
                 background: Rectangle {
                     radius: 5
@@ -318,7 +329,9 @@ StudioSection {
                     id: sideTip
                     visible: toggleSideBtn.hovered
                     delay: 300
-                    text: propertiesPanel.inspectorOnLeft ? "Déplacer l’inspecteur à droite" : "Déplacer l’inspecteur à gauche"
+                    text: propertiesPanel.inspectorOnLeft
+                        ? propertiesPanel.tr("studio.inspector.dockRight", null, "Déplacer l’inspecteur à droite")
+                        : propertiesPanel.tr("studio.inspector.dockLeft", null, "Déplacer l’inspecteur à gauche")
                     background: Rectangle {
                         color: propertiesPanel.editorColors.panel
                         border.width: 1
@@ -343,7 +356,9 @@ StudioSection {
                 objectName: "copyWidgetButton"
                 iconFile: "copy.svg"
                 badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
-                tip: propertiesPanel.multiSelected ? "Copier " + win.selectedCount + " widgets (Ctrl+C)" : "Copier le widget (Ctrl+C)"
+                tip: propertiesPanel.multiSelected
+                    ? propertiesPanel.tr("studio.inspector.copyMany", { count: win.selectedCount }, "Copier " + win.selectedCount + " widgets (Ctrl+C)")
+                    : propertiesPanel.tr("studio.inspector.copyOne", null, "Copier le widget (Ctrl+C)")
                 enabled: win.selectedCount > 0 && win.store.ready
                 onClicked: win.copySelectedWidget()
             }
@@ -351,7 +366,9 @@ StudioSection {
                 objectName: "pasteWidgetButton"
                 iconFile: "paste.svg"
                 active: win.store.hasClipboardWidget
-                tip: win.store.hasClipboardWidget ? "Coller « " + win.store.clipboardLabel + " » (Ctrl+V)" : "Coller (Ctrl+V)"
+                tip: win.store.hasClipboardWidget
+                    ? propertiesPanel.tr("studio.inspector.pasteLabel", { label: win.store.clipboardLabel }, "Coller « " + win.store.clipboardLabel + " » (Ctrl+V)")
+                    : propertiesPanel.tr("studio.inspector.paste", null, "Coller (Ctrl+V)")
                 enabled: win.store.hasClipboardWidget && win.store.ready
                 onClicked: win.pasteWidget()
             }
@@ -360,8 +377,10 @@ StudioSection {
                 iconFile: "transfer.svg"
                 badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
                 tip: propertiesPanel.hasMultipleProfiles
-                    ? (propertiesPanel.multiSelected ? "Copier / déplacer " + win.selectedCount + " widgets vers un autre profil" : "Copier / déplacer ce widget vers un autre profil")
-                    : "Crée un second profil pour transférer des widgets"
+                    ? (propertiesPanel.multiSelected
+                        ? propertiesPanel.tr("studio.inspector.transferMany", { count: win.selectedCount }, "Copier / déplacer " + win.selectedCount + " widgets vers un autre profil")
+                        : propertiesPanel.tr("studio.inspector.transferOne", null, "Copier / déplacer ce widget vers un autre profil"))
+                    : propertiesPanel.tr("studio.inspector.transferNeedProfile", null, "Crée un second profil pour transférer des widgets")
                 enabled: win.selectedCount > 0 && win.store.ready && propertiesPanel.hasMultipleProfiles
                 onClicked: if (win.openProfileTransfer) win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })
             }
@@ -375,14 +394,14 @@ StudioSection {
             InspectorActionButton {
                 objectName: "expandAllFoldsButton"
                 iconFile: "expand-all.svg"
-                tip: "Tout déplier"
+                tip: propertiesPanel.tr("studio.inspector.expandAll", null, "Tout déplier")
                 enabled: win.selectedCount > 0
                 onClicked: foldController.expandAll()
             }
             InspectorActionButton {
                 objectName: "collapseAllFoldsButton"
                 iconFile: "collapse-all.svg"
-                tip: "Tout replier"
+                tip: propertiesPanel.tr("studio.inspector.collapseAll", null, "Tout replier")
                 enabled: win.selectedCount > 0
                 onClicked: foldController.collapseAll()
             }
@@ -390,7 +409,9 @@ StudioSection {
                 objectName: "autoCollapseFoldsButton"
                 iconFile: "accordion.svg"
                 active: foldController.autoCollapse
-                tip: foldController.autoCollapse ? "Repli automatique activé (une section à la fois)" : "Repli automatique (une section à la fois)"
+                tip: foldController.autoCollapse
+                    ? propertiesPanel.tr("studio.inspector.autoCollapseOn", null, "Repli automatique activé (une section à la fois)")
+                    : propertiesPanel.tr("studio.inspector.autoCollapseOff", null, "Repli automatique (une section à la fois)")
                 enabled: win.selectedCount > 0
                 onClicked: foldController.toggleAutoCollapse()
             }
@@ -407,8 +428,8 @@ StudioSection {
                 destructive: true
                 badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
                 tip: propertiesPanel.multiSelected
-                    ? "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)"
-                    : "Supprimer le widget sélectionné (Suppr)"
+                    ? propertiesPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
+                    : propertiesPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
                 enabled: win.selectedCount > 0 && win.store.ready
                 onClicked: win.requestSelectionDeletion()
                 Keys.onPressed: event => win.deleteKey(event, propertiesPanel.multiSelected ? "widgets" : "widget", win.store.selectedWidget)
@@ -417,9 +438,9 @@ StudioSection {
         StudioSmallText {
             visible: win.store.hasClipboardWidget
             theme: propertiesPanel.editorColors
-            text: "Presse-papiers : " + win.store.clipboardLabel + " · Ctrl+V pour coller"
+            text: propertiesPanel.tr("studio.inspector.clipboardNote", { label: win.store.clipboardLabel }, "Presse-papiers : " + win.store.clipboardLabel + " · Ctrl+V pour coller")
         }
-        StudioSmallText { theme: propertiesPanel.editorColors; visible:win.selectedCount === 0; text:"Sélectionne un widget (Ctrl+clic pour ajouter/retirer, Shift+clic pour une plage, ou glisse un rectangle)." }
+        StudioSmallText { theme: propertiesPanel.editorColors; visible:win.selectedCount === 0; text:propertiesPanel.tr("studio.inspector.emptySelection", null, "Sélectionne un widget (Ctrl+clic pour ajouter/retirer, Shift+clic pour une plage, ou glisse un rectangle).") }
         Item { Layout.fillHeight: true; visible: win.selectedCount === 0 }
         ScrollView {
             id: multiProps
@@ -475,23 +496,23 @@ StudioSection {
             ColumnLayout {
                 width: Math.max(0, multiProps.availableWidth - propertiesPanel.scrollGutter)
                 spacing: 8
-                StudioHeading { theme: propertiesPanel.editorColors; text: win.selectedCount + " widgets sélectionnés" }
+                StudioHeading { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.multiSelectedHeading", { count: win.selectedCount }, win.selectedCount + " widgets sélectionnés") }
                 StudioSmallText {
                     theme: propertiesPanel.editorColors
-                    text: "Glisse n’importe quel widget sélectionné pour déplacer tout le groupe, ou utilise les actions ci-dessous."
+                    text: propertiesPanel.tr("studio.inspector.multiSelectedHint", null, "Glisse n’importe quel widget sélectionné pour déplacer tout le groupe, ou utilise les actions ci-dessous.")
                 }
                 StudioButton {
                     Layout.fillWidth: true
-                    text: "Tout désélectionner"
+                    text: propertiesPanel.tr("studio.inspector.clearSelection", null, "Tout désélectionner")
                     onClicked: win.store.clearSelection()
                 }
                 StudioFold {
                     id: multiMoveFold
                     property int nudgeStep: 2
-                    title: "Position et alignement"; expanded: true
+                    title: propertiesPanel.tr("studio.inspector.multiPositionFold", null, "Position et alignement"); expanded: true
                     RowLayout {
                         Layout.fillWidth: true; spacing: 4
-                        StudioFieldLabel { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: "Pas de déplacement" }
+                        StudioFieldLabel { Layout.fillWidth: true; theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.nudgeStep", null, "Pas de déplacement") }
                         Repeater {
                             model: [1, 2, 4]
                             StudioButton {
@@ -505,23 +526,23 @@ StudioSection {
                     }
                     RowLayout {
                         Layout.fillWidth: true; spacing: 6
-                        StudioButton { Layout.fillWidth: true; text: "←"; Accessible.name: "Déplacer à gauche"; onClicked: win.store.nudgeWidgets(win.selectedIds, -multiMoveFold.nudgeStep, 0) }
-                        StudioButton { Layout.fillWidth: true; text: "↑"; Accessible.name: "Déplacer en haut"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, -multiMoveFold.nudgeStep) }
-                        StudioButton { Layout.fillWidth: true; text: "↓"; Accessible.name: "Déplacer en bas"; onClicked: win.store.nudgeWidgets(win.selectedIds, 0, multiMoveFold.nudgeStep) }
-                        StudioButton { Layout.fillWidth: true; text: "→"; Accessible.name: "Déplacer à droite"; onClicked: win.store.nudgeWidgets(win.selectedIds, multiMoveFold.nudgeStep, 0) }
+                        StudioButton { Layout.fillWidth: true; text: "←"; Accessible.name: propertiesPanel.tr("studio.inspector.nudgeLeft", null, "Déplacer à gauche"); onClicked: win.store.nudgeWidgets(win.selectedIds, -multiMoveFold.nudgeStep, 0) }
+                        StudioButton { Layout.fillWidth: true; text: "↑"; Accessible.name: propertiesPanel.tr("studio.inspector.nudgeUp", null, "Déplacer en haut"); onClicked: win.store.nudgeWidgets(win.selectedIds, 0, -multiMoveFold.nudgeStep) }
+                        StudioButton { Layout.fillWidth: true; text: "↓"; Accessible.name: propertiesPanel.tr("studio.inspector.nudgeDown", null, "Déplacer en bas"); onClicked: win.store.nudgeWidgets(win.selectedIds, 0, multiMoveFold.nudgeStep) }
+                        StudioButton { Layout.fillWidth: true; text: "→"; Accessible.name: propertiesPanel.tr("studio.inspector.nudgeRight", null, "Déplacer à droite"); onClicked: win.store.nudgeWidgets(win.selectedIds, multiMoveFold.nudgeStep, 0) }
                     }
-                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Aligner la sélection" }
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.alignSelection", null, "Aligner la sélection") }
                     GridLayout {
                         Layout.fillWidth: true; columns: 2; columnSpacing: 6; rowSpacing: 6
-                        StudioButton { Layout.fillWidth: true; text: "Aligner à gauche"; onClicked: win.store.alignWidgets(win.selectedIds, "left") }
-                        StudioButton { Layout.fillWidth: true; text: "Aligner à droite"; onClicked: win.store.alignWidgets(win.selectedIds, "right") }
-                        StudioButton { Layout.fillWidth: true; text: "Aligner en haut"; onClicked: win.store.alignWidgets(win.selectedIds, "top") }
-                        StudioButton { Layout.fillWidth: true; text: "Aligner en bas"; onClicked: win.store.alignWidgets(win.selectedIds, "bottom") }
+                        StudioButton { Layout.fillWidth: true; text: propertiesPanel.tr("studio.inspector.alignLeft", null, "Aligner à gauche"); onClicked: win.store.alignWidgets(win.selectedIds, "left") }
+                        StudioButton { Layout.fillWidth: true; text: propertiesPanel.tr("studio.inspector.alignRight", null, "Aligner à droite"); onClicked: win.store.alignWidgets(win.selectedIds, "right") }
+                        StudioButton { Layout.fillWidth: true; text: propertiesPanel.tr("studio.inspector.alignTop", null, "Aligner en haut"); onClicked: win.store.alignWidgets(win.selectedIds, "top") }
+                        StudioButton { Layout.fillWidth: true; text: propertiesPanel.tr("studio.inspector.alignBottom", null, "Aligner en bas"); onClicked: win.store.alignWidgets(win.selectedIds, "bottom") }
                     }
                 }
                 StudioFold {
                     visible: propertiesPanel.fontEditableIds.length > 0
-                    title: "Police commune"; expanded: true
+                    title: propertiesPanel.tr("studio.inspector.sharedFontFold", null, "Police commune"); expanded: true
                     RowLayout {
                         id: fontBatchRow
                         Layout.fillWidth: true; spacing: 6
@@ -546,9 +567,9 @@ StudioSection {
                 }
                 StudioFold {
                     visible: propertiesPanel.allSelectedObs
-                    title: "Apparence OBS (lot)"; expanded: true
+                    title: propertiesPanel.tr("studio.inspector.batchObsFold", null, "Apparence OBS (lot)"); expanded: true
                     StudioSwitch {
-                        text: "Afficher le titre"
+                        text: propertiesPanel.tr("studio.inspector.showTitle", null, "Afficher le titre")
                         checked: {
                             win.store.revision
                             if (!propertiesPanel.allSelectedObs || propertiesPanel.selectedRows.length === 0) return true
@@ -561,14 +582,14 @@ StudioSection {
                     }
                     StudioSmallText {
                         theme: propertiesPanel.editorColors
-                        text: "S’applique immédiatement à tous les widgets OBS sélectionnés."
+                        text: propertiesPanel.tr("studio.inspector.batchObsNote", null, "S’applique immédiatement à tous les widgets OBS sélectionnés.")
                     }
                 }
                 StudioFold {
                     visible: propertiesPanel.allSelectedMonitor
-                    title: "Apparence globale (lot)"; expanded: true
+                    title: propertiesPanel.tr("studio.inspector.batchGlobalFold", null, "Apparence globale (lot)"); expanded: true
                     StudioSwitch {
-                        text: "Hériter de l’apparence globale"
+                        text: propertiesPanel.tr("studio.inspector.inheritGlobal", null, "Hériter de l’apparence globale")
                         checked: propertiesPanel.selectedRows.length > 0 && propertiesPanel.selectedRows.every(w => w.monitorUseGlobalDesign === true)
                         onToggled: win.store.setOptionMany(win.selectedIds, "monitorUseGlobalDesign", checked)
                     }
@@ -624,9 +645,16 @@ StudioSection {
             }
             ColumnLayout {
                 width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:7
-                StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }
+                StudioHeading {
+                    theme: propertiesPanel.editorColors
+                    text: {
+                        if (!win.selected) return ""
+                        const s = win.store.spec(win.selected.kind)
+                        return s ? propertiesPanel.tr("catalog.widget." + s.kind, null, s.name) : ""
+                    }
+                }
                 StudioFold {
-                    title:"Général"; expanded:true
+                    title: propertiesPanel.tr("studio.inspector.generalFold", null, "Général"); expanded:true
                     RowLayout {
                         Layout.fillWidth: true
                         spacing: 6
@@ -636,7 +664,7 @@ StudioSection {
                             objectName: "widgetShowTitleSwitch"
                             visible: propertiesPanel.singleCanToggleTitle
                             Layout.fillWidth: true
-                            text: "Afficher le titre"
+                            text: propertiesPanel.tr("studio.inspector.showTitle", null, "Afficher le titre")
                             enabled: propertiesPanel.singleSelected && win.store.ready
                             checked: propertiesPanel.singleShowTitle
                             onToggled: propertiesPanel.setSingleShowTitle(checked)
@@ -649,7 +677,7 @@ StudioSection {
                                 objectName: "alignTextTopButton"
                                 alignValue: "top"
                                 iconFile: "align-top.svg"
-                                tip: "Aligner le texte en haut"
+                                tip: propertiesPanel.tr("studio.inspector.alignTextTop", null, "Aligner le texte en haut")
                                 enabled: propertiesPanel.singleSelected && win.store.ready
                                 active: propertiesPanel.singleEffectiveVAlign === "top"
                                 onClicked: if (win.selected) win.store.setOption(win.selected.wid, "titleVAlign", "top")
@@ -658,7 +686,7 @@ StudioSection {
                                 objectName: "alignTextCenterButton"
                                 alignValue: "center"
                                 iconFile: "align-middle.svg"
-                                tip: "Centrer le texte verticalement"
+                                tip: propertiesPanel.tr("studio.inspector.alignTextCenter", null, "Centrer le texte verticalement")
                                 enabled: propertiesPanel.singleSelected && win.store.ready
                                 active: propertiesPanel.singleEffectiveVAlign === "center"
                                 onClicked: if (win.selected) win.store.setOption(win.selected.wid, "titleVAlign", "center")
@@ -667,29 +695,29 @@ StudioSection {
                                 objectName: "alignTextBottomButton"
                                 alignValue: "bottom"
                                 iconFile: "align-bottom.svg"
-                                tip: "Aligner le texte en bas"
+                                tip: propertiesPanel.tr("studio.inspector.alignTextBottom", null, "Aligner le texte en bas")
                                 enabled: propertiesPanel.singleSelected && win.store.ready
                                 active: propertiesPanel.singleEffectiveVAlign === "bottom"
                                 onClicked: if (win.selected) win.store.setOption(win.selected.wid, "titleVAlign", "bottom")
                             }
                         }
                     }
-                    StudioFieldLabel { theme: propertiesPanel.editorColors; text:"Titre / texte personnalisé" }
-                    StudioPropertyInput { win: propertiesPanel.win; Layout.fillWidth:true; roleName:"label"; maximumLength:500; placeholderText:"Titre par défaut" }
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text:propertiesPanel.tr("studio.inspector.customTitleLabel", null, "Titre / texte personnalisé") }
+                    StudioPropertyInput { win: propertiesPanel.win; Layout.fillWidth:true; roleName:"label"; maximumLength:500; placeholderText:propertiesPanel.tr("studio.inspector.defaultTitlePlaceholder", null, "Titre par défaut") }
                 }
                 StudioFold {
-                    title:"Position et dimensions"; expanded:true
-                    StudioGeoField { win: propertiesPanel.win; caption:"X (cellules)"; roleName:"gx"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64) - 1) }
-                    StudioGeoField { win: propertiesPanel.win; caption:"Y (cellules)"; roleName:"gy"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18) - 1) }
-                    StudioGeoField { win: propertiesPanel.win; caption:"Largeur"; roleName:"gw"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64 }
-                    StudioGeoField { win: propertiesPanel.win; caption:"Hauteur"; roleName:"gh"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18 }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text:"Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille." }
+                    title:propertiesPanel.tr("studio.inspector.geometryFold", null, "Position et dimensions"); expanded:true
+                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoX", null, "X (cellules)"); roleName:"gx"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64) - 1) }
+                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoY", null, "Y (cellules)"); roleName:"gy"; high: Math.max(1, (propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18) - 1) }
+                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoW", null, "Largeur"); roleName:"gw"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasCols ? propertiesPanel.win.store.canvasCols : 64 }
+                    StudioGeoField { win: propertiesPanel.win; caption:propertiesPanel.tr("studio.inspector.geoH", null, "Hauteur"); roleName:"gh"; low:1; high: propertiesPanel.win.store && propertiesPanel.win.store.canvasRows ? propertiesPanel.win.store.canvasRows : 18 }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text:propertiesPanel.tr("studio.inspector.geoNote", null, "Saisis une valeur puis Entrée ou Tab. Échap annule. Les dimensions restent en cellules de grille.") }
                     StudioGeoField { win: propertiesPanel.win;
                         visible:!!win.selected && !["audio","audio_waveform","favorites","twitch_favorites","twitch","system","video","music_player","chat","image"].includes(win.selected.kind)
-                        caption:"Police (px logiques)"; roleName:"fontSize"; low:10; high:80
+                        caption:propertiesPanel.tr("studio.inspector.geoFont", null, "Police (px logiques)"); roleName:"fontSize"; low:10; high:80
                     }
                 }
-                Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; visible: !!win.selected && win.selected.kind === "audio_waveform" }
+                Wave.StudioWaveformProperties { store:win.store; selected:visible ? win.selected : null; audioNodes:visible && win.service ? win.service.audioNodes : []; i18n: propertiesPanel.i18n; visible: !!win.selected && win.selected.kind === "audio_waveform" }
                 StudioObsSceneProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene" }
                 StudioObsSceneGridProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_scene_grid" }
                 StudioObsSourceProperties { win: propertiesPanel.win; visible: !!win.selected && ObsSource.isSourceKind(win.selected.kind) }
@@ -700,11 +728,12 @@ StudioSection {
                 StudioTwitchAccountProperties { win: propertiesPanel.win; visible: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) }
                 StudioFavoriteProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "twitch_favorites" }
                 MonitorProperties { Layout.fillWidth:true; visible:!!win.selected && (win.store.isMonitor(win.selected.kind)||win.store.isSummary(win.selected.kind)); store:win.store; service:win.service; selected:visible?win.selected:null; popupZoom:propertiesPanel.win.uiScale }
-                StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:"Chemin absolu du fichier / dossier" }
+                StudioFieldLabel { theme: propertiesPanel.editorColors; visible:!!win.selected && ["image","video"].includes(win.selected.kind); text:propertiesPanel.tr("studio.inspector.filePathLabel", null, "Chemin absolu du fichier / dossier") }
                 StudioPropertyInput { win: propertiesPanel.win; visible:!!win.selected && ["image","video"].includes(win.selected.kind); Layout.fillWidth:true; roleName:"path"; maximumLength:2000; placeholderText:"/home/…" }
                 StudioAudioRoute {
                     visible: !!win.selected && ["favorites","video","music_player"].includes(win.selected.kind)
                     routing: propertiesPanel.win.service.audioRouting
+                    i18n: propertiesPanel.i18n
                     popupZoom: propertiesPanel.win.uiScale
                     widgetId: visible ? propertiesPanel.win.selected.wid : ""
                     canEdit: propertiesPanel.win.store.ready
@@ -712,27 +741,27 @@ StudioSection {
                 StudioFold {
                     visible: !!win.selected && !!win.store.spec(win.selected.kind) && !!win.store.spec(win.selected.kind).media
                     Layout.fillWidth: true
-                    title:"Lecteur MPRIS"
+                    title: propertiesPanel.tr("studio.inspector.mprisFold", null, "Lecteur MPRIS")
                     StudioComboBox {
                         id: mediaChoice
                         Layout.fillWidth: true
                         popupZoom: propertiesPanel.win.uiScale
                         readonly property var candidates: win.service.mediaService.candidates
                         readonly property var keys: [""].concat(candidates.map(p=>p.key))
-                        model: ["Automatique"].concat(candidates.map(p=>p.name + (p.playing ? " · lecture" : "")))
+                        model: [propertiesPanel.tr("studio.inspector.mprisAuto", null, "Automatique")].concat(candidates.map(p=>p.name + (p.playing ? propertiesPanel.tr("studio.inspector.mprisPlaying", null, " · lecture") : "")))
                         Binding {
                             target: mediaChoice; property: "currentIndex"
                             value: Math.max(0,mediaChoice.keys.indexOf(win.service.mediaService.preferredKey))
                         }
                         onActivated: win.service.mediaService.preferredKey = keys[currentIndex]
                     }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Sélection commune à tous les widgets multimédias, pour cette session. Automatique : priorité aux lecteurs en cours de lecture. L’aperçu ne déclenche aucune commande." }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Actif : " + (win.service.mediaService.player ? win.service.mediaService.player.identity : "aucun lecteur MPRIS") }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.mprisNote", null, "Sélection commune à tous les widgets multimédias, pour cette session. Automatique : priorité aux lecteurs en cours de lecture. L’aperçu ne déclenche aucune commande.") }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.mprisActive", { name: win.service.mediaService.player ? win.service.mediaService.player.identity : propertiesPanel.tr("studio.inspector.mprisNone", null, "aucun lecteur MPRIS") }, "Actif : " + (win.service.mediaService.player ? win.service.mediaService.player.identity : "aucun lecteur MPRIS")) }
                 }
                 StudioFold {
                     visible: !!win.selected && win.selected.kind === "favorites"
                     Layout.fillWidth: true
-                    title:"Latence Twitch"
+                    title: propertiesPanel.tr("studio.inspector.twitchLatencyFold", null, "Latence Twitch")
                     StudioComboBox {
                         id: latencyChooser
                         Layout.fillWidth: true
@@ -745,27 +774,27 @@ StudioSection {
                         }
                         onActivated: if (win.selected && win.selected.kind === "favorites") win.store.setOption(win.selected.wid, "latencyProfile", profiles[currentIndex])
                     }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Appliqué au prochain lancement ou rechargement du flux. Stable : HLS direct. Low et Ultra : relais Streamlink avec repli direct. Analyse initiale de 1 Mio en Low et 512 Kio en Ultra." }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.twitchLatencyNote", null, "Appliqué au prochain lancement ou rechargement du flux. Stable : HLS direct. Low et Ultra : relais Streamlink avec repli direct. Analyse initiale de 1 Mio en Low et 512 Kio en Ultra.") }
                 }
                 StudioFold {
                     visible: !!win.selected && win.selected.kind === "favorites"
                     Layout.fillWidth: true
-                    title: "Twitch View — Barre flottante"
+                    title: propertiesPanel.tr("studio.inspector.twitchToolbarFold", null, "Twitch View — Barre flottante")
                     expanded: true
                     StudioSwitch {
-                        text: "Afficher la barre flottante"
+                        text: propertiesPanel.tr("studio.inspector.twitchToolbarShow", null, "Afficher la barre flottante")
                         enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
                         checked: win.selected ? win.selected.twitchToolbarEnabled !== false : true
                         onToggled: if (enabled) win.store.setOption(win.selected.wid, "twitchToolbarEnabled", checked)
                     }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text: "Les changements de configuration réaffichent la barre si elle est activée. Désactivée, elle reste masquée même au toucher." }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.twitchToolbarShowNote", null, "Les changements de configuration réaffichent la barre si elle est activée. Désactivée, elle reste masquée même au toucher.") }
                     StudioSwitch {
-                        text: "Afficher le contour extérieur"
+                        text: propertiesPanel.tr("studio.inspector.twitchToolbarBorder", null, "Afficher le contour extérieur")
                         enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
                         checked: win.selected ? win.selected.twitchToolbarShowBorder !== false : true
                         onToggled: if (enabled) win.store.setOption(win.selected.wid, "twitchToolbarShowBorder", checked)
                     }
-                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: "Opacité du fond" }
+                    StudioFieldLabel { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.twitchToolbarOpacity", null, "Opacité du fond") }
                     RowLayout {
                         Layout.fillWidth: true
                         StudioSlider {
@@ -775,7 +804,7 @@ StudioSection {
                             property string editingWid: ""
                             value: win.selected && win.selected.kind === "favorites" ? win.selected.twitchToolbarOpacity : 90
                             snapMode: Slider.SnapAlways
-                            Accessible.name: "Opacité du fond de la barre Twitch"
+                            Accessible.name: propertiesPanel.tr("studio.inspector.twitchToolbarOpacityAccessible", null, "Opacité du fond de la barre Twitch")
                             onMoved: {
                                 if (!enabled) return
                                 if (pressed && editingWid === win.selected.wid) win.store.previewTwitchToolbar(editingWid, Math.round(value))
@@ -796,7 +825,7 @@ StudioSection {
                         }
                         Text { Layout.minimumWidth: 42; color: propertiesPanel.editorColors.text; text: Math.round(toolbarAlpha.value) + " %" }
                     }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text: "0 % = transparent, 100 % = opaque. Les boutons et les icônes restent inchangés." }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.twitchToolbarOpacityNote", null, "0 % = transparent, 100 % = opaque. Les boutons et les icônes restent inchangés.") }
                     Rectangle {
                         Layout.fillWidth: true; Layout.preferredHeight: 76; radius: 6; clip: true
                         color: win.store.theme.bg
@@ -830,7 +859,7 @@ StudioSection {
                         }
                     }
                     StudioButton {
-                        text: "Rétablir la barre flottante"; Layout.fillWidth: true
+                        text: propertiesPanel.tr("studio.inspector.twitchToolbarReset", null, "Rétablir la barre flottante"); Layout.fillWidth: true
                         enabled: win.store.ready && !!win.selected && win.selected.kind === "favorites"
                         onClicked: {
                             win.store.setOption(win.selected.wid, "twitchToolbarEnabled", true)
@@ -841,13 +870,13 @@ StudioSection {
                 }
                 StudioFold {
                     visible:!!win.selected && win.selected.kind==="audio"; Layout.fillWidth:true
-                    title:"Pistes audio"
-                    StudioSmallText { theme: propertiesPanel.editorColors; text:"Masquer une piste ne modifie ni son volume ni son routage." }
-                    CheckBox { text:"Sorties audio"; checked:win.selected?win.selected.showOutputs:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showOutputs",checked) }
-                    CheckBox { text:"Entrées audio"; checked:win.selected?win.selected.showInputs:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showInputs",checked) }
-                    CheckBox { text:"Applications / captures"; checked:win.selected?win.selected.showApps:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showApps",checked) }
+                    title: propertiesPanel.tr("studio.inspector.audioTracksFold", null, "Pistes audio")
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.audioTracksNote", null, "Masquer une piste ne modifie ni son volume ni son routage.") }
+                    CheckBox { text: propertiesPanel.tr("studio.inspector.audioOutputs", null, "Sorties audio"); checked:win.selected?win.selected.showOutputs:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showOutputs",checked) }
+                    CheckBox { text: propertiesPanel.tr("studio.inspector.audioInputs", null, "Entrées audio"); checked:win.selected?win.selected.showInputs:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showInputs",checked) }
+                    CheckBox { text: propertiesPanel.tr("studio.inspector.audioApps", null, "Applications / captures"); checked:win.selected?win.selected.showApps:true; onToggled:if(win.selected)win.store.setOption(win.selected.wid,"showApps",checked) }
                     Rectangle { Layout.fillWidth:true; height:1; color:propertiesPanel.editorColors.border }
-                    StudioSmallText { theme: propertiesPanel.editorColors; text:"Périphériques et applications détectés" }
+                    StudioSmallText { theme: propertiesPanel.editorColors; text: propertiesPanel.tr("studio.inspector.audioDetected", null, "Périphériques et applications détectés") }
                     Repeater {
                         model:win.service.audioNodes
                         CheckBox {
@@ -862,7 +891,7 @@ StudioSection {
                             onToggled:{let s=win.selected;if(!s||s.kind!=="audio")return;let a=[];try{a=JSON.parse(s.hiddenJson)}catch(e){};a=a.filter(k=>k!==nodeKey);if(!checked)a.push(nodeKey);win.store.setOption(s.wid,"hiddenJson",JSON.stringify(a))}
                         }
                     }
-                    StudioButton { Layout.fillWidth:true;text:"Réafficher toutes les pistes";onClicked:if(win.selected)win.store.setOption(win.selected.wid,"hiddenJson","[]") }
+                    StudioButton { Layout.fillWidth:true;text: propertiesPanel.tr("studio.inspector.audioShowAll", null, "Réafficher toutes les pistes");onClicked:if(win.selected)win.store.setOption(win.selected.wid,"hiddenJson","[]") }
                 }
             }
         }

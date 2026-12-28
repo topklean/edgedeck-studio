@@ -8,6 +8,29 @@ Popup {
     id: box
     required property var store
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        return typeof fallbackText === "string" ? fallbackText : key
+    }
+    function localizedTitle(target) {
+        if (!target) return ""
+        if (!i18n || typeof i18n.t !== "function") return target.title || ""
+        if (target.kind === "favorite") return tr("deletion.favoriteTitle", null, target.title)
+        if (target.kind === "widgets") return tr("deletion.widgetsTitle", { count: target.count || (target.ids ? target.ids.length : 0) }, target.title)
+        if (target.kind === "widget") return tr("deletion.widgetTitle", null, target.title)
+        if (target.kind === "page") return tr("deletion.pageTitle", null, target.title)
+        return target.title || ""
+    }
+    function localizedDetail(target) {
+        if (!target) return ""
+        if (!i18n || typeof i18n.t !== "function") return target.detail || ""
+        if (target.kind === "favorite") return tr("deletion.favoriteDetail", { channel: target.id }, target.detail)
+        if (target.kind === "widgets") return tr("deletion.widgetsDetail", { count: target.count || (target.ids ? target.ids.length : 0), page: target.pageName || "" }, target.detail)
+        if (target.kind === "widget") return tr("deletion.widgetDetail", { label: target.label || "", page: target.pageName || "" }, target.detail)
+        if (target.kind === "page") return i18n.tn("deletion.pageDetail", target.count || 0, { name: target.pageName || target.label || "" })
+        return target.detail || ""
+    }
     property real zoomFactor: 1
     property var pending: null
     property QtObject favoriteOwner: null
@@ -93,7 +116,7 @@ Popup {
         spacing: 8 * box.unit
         Text {
             Layout.fillWidth: true
-            text: box.pending ? box.pending.title : ""
+            text: box.localizedTitle(box.pending)
             textFormat: Text.PlainText
             color: box.theme.text
             font.bold: true
@@ -101,7 +124,7 @@ Popup {
         }
         Text {
             Layout.fillWidth: true
-            text: box.pending ? box.pending.detail : ""
+            text: box.localizedDetail(box.pending)
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
             maximumLineCount: 3
@@ -111,7 +134,7 @@ Popup {
         }
         Text {
             visible: !!box.pending && box.pending.kind !== "favorite"
-            text: "Cette action est irréversible."
+            text: box.tr("deletion.irreversible", null, "Cette action est irréversible.")
             color: box.theme.muted
             font.pixelSize: Math.round(14 * box.unit)
         }
@@ -120,8 +143,8 @@ Popup {
             objectName: "skipDeletionConfirmation"
             Layout.fillWidth: true
             Layout.preferredHeight: Tokens.studioTrackRowHeight * box.unit
-            text: "Ne plus afficher"
-            Accessible.description: "Désactiver les confirmations pour les pages, les widgets et les favoris."
+            text: box.tr("deletion.skipLabel", null, "Ne plus afficher")
+            Accessible.description: box.tr("deletion.skipAccessible", null, "Désactiver les confirmations pour les pages, les widgets et les favoris.")
             indicator: Rectangle {
                 width: Tokens.studioTrackIndicatorSize * box.unit
                 height: width
@@ -141,7 +164,7 @@ Popup {
             contentItem: Text {
                 leftPadding: 32 * box.unit
                 wrapMode: Text.WordWrap
-                text: skip.text + " (pages, widgets, favoris)"
+                text: skip.text + " " + box.tr("deletion.skipSuffix", null, "(pages, widgets, favoris)")
                 color: box.theme.text
                 font.pixelSize: Math.round(15 * box.unit)
                 verticalAlignment: Text.AlignVCenter
@@ -153,12 +176,14 @@ Popup {
             ActionButton {
                 id: cancelButton
                 objectName: "cancelDeletion"
-                text: "Annuler"
+                text: box.tr("deletion.cancel", null, "Annuler")
                 onClicked: box.close()
             }
             ActionButton {
                 objectName: "acceptDeletion"
-                text: box.pending && box.pending.kind === "favorite" ? "Retirer" : "Supprimer"
+                text: box.pending && box.pending.kind === "favorite"
+                    ? box.tr("deletion.remove", null, "Retirer")
+                    : box.tr("deletion.delete", null, "Supprimer")
                 destructive: true
                 onClicked: box.commit()
             }

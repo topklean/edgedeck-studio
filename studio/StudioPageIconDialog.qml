@@ -11,6 +11,20 @@ Popup {
     readonly property var editorColors: StudioPalette.forItem(dlg)
     required property var store
     property var iconThemes: null
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
 
     property string targetPid: ""
     property string searchQuery: ""
@@ -35,7 +49,7 @@ Popup {
     readonly property string targetPageName: targetPage ? targetPage.name : ""
     readonly property string currentIconKey: targetPage && targetPage.icon ? String(targetPage.icon) : ""
     readonly property var activeThemeObj: iconThemes ? iconThemes.activeTheme : null
-    readonly property var categoriesList: iconThemes && iconThemes.categories ? iconThemes.categories : [{id: "all", label: "Toutes"}]
+    readonly property var categoriesList: iconThemes && iconThemes.categories ? iconThemes.categories : [{id: "all", label: dlg.tr("studio.pageIcons.allCategories", null, "Toutes")}]
     readonly property var availableIcons: {
         if (!iconThemes) return []
         iconThemes.revision
@@ -86,7 +100,7 @@ Popup {
                 spacing: 2
                 Text {
                     Layout.fillWidth: true
-                    text: "Icône de la page « " + (dlg.targetPageName || "Page") + " »"
+                    text: dlg.tr("studio.pageIcons.pickerTitle", { name: dlg.targetPageName || dlg.tr("studio.pageIcons.defaultPageName", null, "Page") }, "Icône de la page « " + (dlg.targetPageName || "Page") + " »")
                     color: dlg.editorColors.text
                     font.pixelSize: 17
                     font.bold: true
@@ -95,7 +109,10 @@ Popup {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Thème actif : " + (dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal") + " · " + dlg.filteredIcons.length + " icône" + (dlg.filteredIcons.length > 1 ? "s" : "")
+                    text: dlg.tr("studio.pageIcons.pickerSubtitle", {
+                        theme: dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal",
+                        icons: dlg.trn("studio.pageIcons.iconCount", dlg.filteredIcons.length, null, "{count} icône", "{count} icônes")
+                    }, "Thème actif : " + (dlg.activeThemeObj ? dlg.activeThemeObj.name : "EdgeDeck Minimal") + " · " + dlg.filteredIcons.length + " icône" + (dlg.filteredIcons.length > 1 ? "s" : ""))
                     color: dlg.editorColors.muted
                     font.pixelSize: 12
                     elide: Text.ElideRight
@@ -104,7 +121,7 @@ Popup {
             }
             StudioButton {
                 objectName: "pageIconPickerManageThemesButton"
-                text: "Thèmes d’icônes…"
+                text: dlg.tr("studio.pageIcons.manageThemes", null, "Thèmes d’icônes…")
                 onClicked: {
                     dlg.close()
                     dlg.manageThemesRequested()
@@ -118,7 +135,7 @@ Popup {
             objectName: "pageIconPickerSearch"
             Layout.fillWidth: true
             implicitHeight: 34
-            placeholderText: "Rechercher une icône (ex. musique, stream, audio, jeu…)"
+            placeholderText: dlg.tr("studio.pageIcons.searchPlaceholder", null, "Rechercher une icône (ex. musique, stream, audio, jeu…)")
             placeholderTextColor: dlg.editorColors.muted
             color: dlg.editorColors.text
             selectionColor: dlg.editorColors.accent
@@ -153,7 +170,7 @@ Popup {
                     rightPadding: 10
                     hoverEnabled: true
                     focusPolicy: Qt.NoFocus
-                    text: modelData.label
+                    text: dlg.tr("pageIcons.cat." + modelData.id, null, modelData.label)
                     onClicked: dlg.selectedCategory = modelData.id
                     background: Rectangle {
                         radius: 13
@@ -240,13 +257,14 @@ Popup {
                             id: iconChoice
                             required property var modelData
                             readonly property bool chosen: dlg.currentIconKey === modelData.key
+                            readonly property string iconText: dlg.tr("pageIcons.icon." + modelData.key, null, modelData.label)
                             objectName: "pageIconChoice_" + modelData.key
                             width: 102
                             height: 76
                             padding: 6
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: modelData.label
+                            Accessible.name: iconText
                             onClicked: dlg.applyIcon(modelData.key)
 
                             background: Rectangle {
@@ -282,7 +300,7 @@ Popup {
                                 Text {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: iconChoice.modelData.label
+                                    text: iconChoice.iconText
                                     color: iconChoice.chosen ? dlg.editorColors.accentText : dlg.editorColors.text
                                     font.pixelSize: 11
                                     font.bold: iconChoice.chosen
@@ -298,7 +316,7 @@ Popup {
             Text {
                 anchors.centerIn: parent
                 visible: dlg.filteredIcons.length === 0
-                text: "Aucune icône ne correspond à cette recherche."
+                text: dlg.tr("studio.pageIcons.noResults", null, "Aucune icône ne correspond à cette recherche.")
                 color: dlg.editorColors.muted
                 font.pixelSize: 13
                 textFormat: Text.PlainText
@@ -311,14 +329,14 @@ Popup {
             spacing: 8
             StudioButton {
                 objectName: "pageIconPickerClearButton"
-                text: "Retirer l’icône"
+                text: dlg.tr("studio.pageIcons.clearIcon", null, "Retirer l’icône")
                 enabled: dlg.currentIconKey.length > 0 && dlg.store && dlg.store.ready
                 onClicked: dlg.applyIcon("")
             }
             Item { Layout.fillWidth: true }
             StudioButton {
                 objectName: "pageIconPickerCloseButton"
-                text: "Fermer"
+                text: dlg.tr("studio.pageIcons.close", null, "Fermer")
                 onClicked: dlg.close()
             }
         }

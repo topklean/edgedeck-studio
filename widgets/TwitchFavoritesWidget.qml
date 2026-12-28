@@ -13,6 +13,15 @@ Rectangle {
     id: root
     required property var favorites
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property string label: ""
     property bool activePage: false
     property bool preview: false
@@ -257,17 +266,17 @@ Rectangle {
             anchors.fill: parent; anchors.margins: 6; spacing: 4
         RowLayout {
             Layout.fillWidth: true
-            Text { Layout.fillWidth: true; text: root.label || "Favoris Twitch"; color: root.theme.text; font.bold: true; font.pixelSize: Math.max(15, root.nameFont); elide: Text.ElideRight; textFormat: Text.PlainText }
-            FavoriteButton { Layout.preferredHeight: 40; visible: !root.preview && !root.managementMode; text: root.editing ? "OK" : "Éditer"; enabled: root.activePage; onClicked: { root.editing = !root.editing; root.chosen = [] } }
-            FavoriteButton { objectName: "favoriteSettingsOpen"; Layout.preferredHeight: 40; visible: !root.preview; text: root.managementMode ? "Organiser / importer" : "⋯"; enabled: root.activePage; onClicked: settings.open() }
+            Text { Layout.fillWidth: true; text: root.label || root.tr("twitch.favorites.title", null, "Favoris Twitch"); color: root.theme.text; font.bold: true; font.pixelSize: Math.max(15, root.nameFont); elide: Text.ElideRight; textFormat: Text.PlainText }
+            FavoriteButton { Layout.preferredHeight: 40; visible: !root.preview && !root.managementMode; text: root.editing ? root.tr("twitch.favorites.ok", null, "OK") : root.tr("twitch.favorites.edit", null, "Éditer"); enabled: root.activePage; onClicked: { root.editing = !root.editing; root.chosen = [] } }
+            FavoriteButton { objectName: "favoriteSettingsOpen"; Layout.preferredHeight: 40; visible: !root.preview; text: root.managementMode ? root.tr("twitch.favorites.manageImport", null, "Organiser / importer") : "⋯"; enabled: root.activePage; onClicked: settings.open() }
         }
         Text {
             Layout.fillWidth: true
             readonly property string accountPrefix: root.resolvedAccount && root.resolvedAccount.login ? "@" + root.resolvedAccount.login + " · " : ""
-            text: root.needsAccountSelection ? "Sélectionne un compte Twitch dans Studio" : !root.favorites || !root.favorites.stateAvailable ? "Favoris indisponibles" : root.feedback || (!root.favorites.loaded ? (root.preview ? accountPrefix + "Cache non chargé" : root.favorites.notice) : accountPrefix + root.favorites.channels.length + " favori(s)" + (root.preview ? " · cache" : ""))
+            text: root.needsAccountSelection ? root.tr("twitch.favorites.selectAccount", null, "Sélectionne un compte Twitch dans Studio") : !root.favorites || !root.favorites.stateAvailable ? root.tr("twitch.favorites.unavailable", null, "Favoris indisponibles") : root.feedback || (!root.favorites.loaded ? (root.preview ? accountPrefix + root.tr("twitch.favorites.cacheNotLoaded", null, "Cache non chargé") : root.favorites.notice) : accountPrefix + root.tr("twitch.favorites.count", { count: root.favorites.channels.length }, root.favorites.channels.length + " favori(s)") + (root.preview ? root.tr("twitch.favorites.cacheSuffix", null, " · cache") : ""))
             color: root.theme.muted; font.pixelSize: Math.max(12, root.detailFont); elide: Text.ElideRight; textFormat: Text.PlainText
         }
-        FavoriteButton { visible: root.managementMode && !root.preview && !!root.favorites && !root.favorites.loaded; Layout.fillWidth: true; text: "Charger les favoris locaux"; enabled: !!root.favorites && root.favorites.canUpdate(); onClicked: root.favorites.ensureLoaded() }
+        FavoriteButton { visible: root.managementMode && !root.preview && !!root.favorites && !root.favorites.loaded; Layout.fillWidth: true; text: root.tr("twitch.favorites.loadLocal", null, "Charger les favoris locaux"); enabled: !!root.favorites && root.favorites.canUpdate(); onClicked: root.favorites.ensureLoaded() }
         ListView {
             id: list
             Layout.fillWidth: true; Layout.fillHeight: true
@@ -325,7 +334,7 @@ Rectangle {
                                 ColumnLayout {
                                     Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
                                     Text { Layout.fillWidth: true; text: root.favorites ? root.favorites.profileName(row.modelData) : ""; color: root.theme.text; font.pixelSize: root.nameFont; elide: Text.ElideRight; textFormat: Text.PlainText }
-                                    Text { Layout.fillWidth: true; text: row.live ? ("Direct" + (row.info.category ? " · " + row.info.category : "") + (Number.isFinite(row.info.viewers) ? " · " + row.info.viewers + " spect." : "")) : row.offline ? "Hors ligne" : "Statut inconnu"; color: row.live ? Tokens.liveColor : root.theme.muted; font.pixelSize: root.detailFont; elide: Text.ElideRight; textFormat: Text.PlainText }
+                                    Text { Layout.fillWidth: true; text: row.live ? (root.tr("twitch.favorites.live", null, "Direct") + (row.info.category ? " · " + row.info.category : "") + (Number.isFinite(row.info.viewers) ? root.tr("twitch.favorites.viewersShort", { count: row.info.viewers }, " · " + row.info.viewers + " spect.") : "")) : row.offline ? root.tr("twitch.favorites.offline", null, "Hors ligne") : root.tr("twitch.favorites.unknownStatus", null, "Statut inconnu"); color: row.live ? Tokens.liveColor : root.theme.muted; font.pixelSize: root.detailFont; elide: Text.ElideRight; textFormat: Text.PlainText }
                                 }
                                 Item {
                                     Layout.preferredWidth: 24; Layout.fillHeight: true; visible: root.canDrag
@@ -361,7 +370,7 @@ Rectangle {
             Text {
                 id: heading
                 Layout.fillWidth: true
-                text: root.editing ? "Organiser les favoris" : "Filtres et affichage"
+                text: root.editing ? root.tr("twitch.favorites.organizeTitle", null, "Organiser les favoris") : root.tr("twitch.favorites.filtersTitle", null, "Filtres et affichage")
                 color: root.theme.text; font.pixelSize: 24; font.bold: true
                 elide: Text.ElideRight; textFormat: Text.PlainText
             }
@@ -374,72 +383,72 @@ Rectangle {
                 ScrollIndicator.vertical: FavoriteScrollIndicator {}
                 ColumnLayout {
                     id: controls; width: settingsScroll.width; spacing: 12
-                    FavoriteLabel { text:root.favorites ? root.favorites.notice : "Favoris indisponibles" }
-                    FavoriteField { objectName: "favoriteSearch"; Layout.fillWidth:true; placeholderText:"Rechercher chaîne / groupe"; maximumLength:120; text:root.prefs.search; onEditingFinished:root.setPref("search",text) }
-                    FavoriteLabel { text: "Taille du texte : " + root.nameFont + " px" }
+                    FavoriteLabel { text:root.favorites ? root.favorites.notice : root.tr("twitch.favorites.unavailable", null, "Favoris indisponibles") }
+                    FavoriteField { objectName: "favoriteSearch"; Layout.fillWidth:true; placeholderText:root.tr("twitch.favorites.searchPlaceholder", null, "Rechercher chaîne / groupe"); maximumLength:120; text:root.prefs.search; onEditingFinished:root.setPref("search",text) }
+                    FavoriteLabel { text: root.tr("twitch.favorites.fontSize", { size: root.nameFont }, "Taille du texte : " + root.nameFont + " px") }
                     RowLayout {
                         Layout.fillWidth: true
                         FavoriteButton { Layout.fillWidth: true; text: "−"; enabled: root.nameFont > 12; onClicked: root.setPref("fontSize", root.nameFont - 1) }
                         FavoriteButton { Layout.fillWidth: true; text: "+"; enabled: root.nameFont < 32; onClicked: root.setPref("fontSize", root.nameFont + 1) }
                     }
-                    FavoriteLabel { text: "Affichage" }
-                    FavoriteCombo { id: modeBox; objectName: "favoriteMode"; Layout.fillWidth:true; model:["Liste","Grille"]; currentIndex:root.prefs.mode==="grid"?1:0; onActivated:root.setPref("mode",currentIndex===1?"grid":"list") }
-                    FavoriteLabel { text: "Tri" }
-                    FavoriteCombo { id: sortBox; Layout.fillWidth:true; model:["Manuel","Alphabétique","Audience","Direct"]; currentIndex:["manual","name","audience","live"].indexOf(root.prefs.sort); onActivated:root.setPref("sort",["manual","name","audience","live"][currentIndex]) }
-                    FavoriteLabel { text: "Statut" }
-                    FavoriteCombo { id: statusBox; Layout.fillWidth:true; model:["Tous","Direct","Hors ligne","Inconnu"]; currentIndex:["all","live","offline","unknown"].indexOf(root.prefs.filter); enabled:!root.editing; onActivated:root.setPref("filter",["all","live","offline","unknown"][currentIndex]) }
-                    FavoriteLabel { visible:root.editing; text:root.canDrag ? "Glisser avec ↕ pour déplacer" : "Tri manuel sans recherche pour glisser" }
-                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Importer les chaînes suivies"; enabled:root.canEdit && !!root.twitchAccount && !root.twitchAccount.busy && !root.twitchAccount.changing && !!root.resolvedAccount && root.resolvedAccount.connected === true && root.resolvedAccount.follows === true; onClicked: if (root.resolvedAccount && root.resolvedAccount.user_id) root.favorites.updateState(root,"import",root.resolvedAccount.user_id) }
-                    FavoriteField { id: loginInput; visible:root.editing; Layout.fillWidth:true; placeholderText:"Pseudo ou URL Twitch" }
-                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Ajouter un favori"; enabled:root.canEdit && loginInput.text.trim().length>0; onClicked: { if(root.mutate("add_local",{login:loginInput.text})) loginInput.clear() } }
+                    FavoriteLabel { text: root.tr("twitch.favorites.display", null, "Affichage") }
+                    FavoriteCombo { id: modeBox; objectName: "favoriteMode"; Layout.fillWidth:true; model:[root.tr("studio.favoriteProps.modeList", null, "Liste"),root.tr("studio.favoriteProps.modeGrid", null, "Grille")]; currentIndex:root.prefs.mode==="grid"?1:0; onActivated:root.setPref("mode",currentIndex===1?"grid":"list") }
+                    FavoriteLabel { text: root.tr("twitch.favorites.sort", null, "Tri") }
+                    FavoriteCombo { id: sortBox; Layout.fillWidth:true; model:[root.tr("studio.favoriteProps.sortManual", null, "Manuel"),root.tr("studio.favoriteProps.sortName", null, "Alphabétique"),root.tr("studio.favoriteProps.sortAudience", null, "Audience"),root.tr("studio.favoriteProps.sortLive", null, "Direct")]; currentIndex:["manual","name","audience","live"].indexOf(root.prefs.sort); onActivated:root.setPref("sort",["manual","name","audience","live"][currentIndex]) }
+                    FavoriteLabel { text: root.tr("twitch.favorites.status", null, "Statut") }
+                    FavoriteCombo { id: statusBox; Layout.fillWidth:true; model:[root.tr("studio.favoriteProps.filterAll", null, "Tous"),root.tr("studio.favoriteProps.filterLive", null, "Direct"),root.tr("studio.favoriteProps.filterOffline", null, "Hors ligne"),root.tr("studio.favoriteProps.filterUnknown", null, "Inconnu")]; currentIndex:["all","live","offline","unknown"].indexOf(root.prefs.filter); enabled:!root.editing; onActivated:root.setPref("filter",["all","live","offline","unknown"][currentIndex]) }
+                    FavoriteLabel { visible:root.editing; text:root.canDrag ? root.tr("twitch.favorites.dragHint", null, "Glisser avec ↕ pour déplacer") : root.tr("twitch.favorites.dragRequirement", null, "Tri manuel sans recherche pour glisser") }
+                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:root.tr("twitch.settings.importFollows", null, "Importer les chaînes suivies"); enabled:root.canEdit && !!root.twitchAccount && !root.twitchAccount.busy && !root.twitchAccount.changing && !!root.resolvedAccount && root.resolvedAccount.connected === true && root.resolvedAccount.follows === true; onClicked: if (root.resolvedAccount && root.resolvedAccount.user_id) root.favorites.updateState(root,"import",root.resolvedAccount.user_id) }
+                    FavoriteField { id: loginInput; visible:root.editing; Layout.fillWidth:true; placeholderText:root.tr("twitch.settings.loginPlaceholder", null, "Pseudo ou URL Twitch") }
+                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:root.tr("twitch.favorites.addFavorite", null, "Ajouter un favori"); enabled:root.canEdit && loginInput.text.trim().length>0; onClicked: { if(root.mutate("add_local",{login:loginInput.text})) loginInput.clear() } }
                     FavoriteCombo { id: groupBox; visible:root.editing; Layout.fillWidth:true; model:root.favorites ? root.favorites.groups : []; textRole:"name"; valueRole:"id"; currentIndex:!root.favorites ? -1 : root.favorites.groups.findIndex(g=>g.id===root.groupTarget); onActivated:root.groupTarget=currentValue }
                     RowLayout {
                         visible: root.editing; Layout.fillWidth: true
-                        FavoriteButton { Layout.fillWidth:true; text:"Groupe vers le haut"; enabled:root.canEdit && groupBox.currentIndex>0; onClicked:root.mutate("group_move",{group:root.groupTarget,before:root.favorites.groups[groupBox.currentIndex-1].id}) }
-                        FavoriteButton { Layout.fillWidth:true; text:"Groupe vers le bas"; enabled:root.canEdit && groupBox.currentIndex>=0 && groupBox.currentIndex<root.favorites.groups.length-1; onClicked:root.mutate("group_move",{group:root.groupTarget,before:groupBox.currentIndex+2<root.favorites.groups.length?root.favorites.groups[groupBox.currentIndex+2].id:null}) }
+                        FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.groupMoveUp", null, "Groupe vers le haut"); enabled:root.canEdit && groupBox.currentIndex>0; onClicked:root.mutate("group_move",{group:root.groupTarget,before:root.favorites.groups[groupBox.currentIndex-1].id}) }
+                        FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.groupMoveDown", null, "Groupe vers le bas"); enabled:root.canEdit && groupBox.currentIndex>=0 && groupBox.currentIndex<root.favorites.groups.length-1; onClicked:root.mutate("group_move",{group:root.groupTarget,before:groupBox.currentIndex+2<root.favorites.groups.length?root.favorites.groups[groupBox.currentIndex+2].id:null}) }
                     }
-                    FavoriteField { id: groupName; visible:root.editing; Layout.fillWidth:true; placeholderText:"Nom du groupe"; maximumLength:80 }
+                    FavoriteField { id: groupName; visible:root.editing; Layout.fillWidth:true; placeholderText:root.tr("twitch.favorites.groupNamePlaceholder", null, "Nom du groupe"); maximumLength:80 }
                     RowLayout {
                         visible: root.editing; Layout.fillWidth: true
-                        FavoriteButton { Layout.fillWidth:true; text:"Créer le groupe"; enabled:root.canEdit && groupName.text.trim().length>0; onClicked:if(root.mutate("group_create",{name:groupName.text}))groupName.clear() }
-                        FavoriteButton { Layout.fillWidth:true; text:"Renommer le groupe"; enabled:root.canEdit && root.groupTarget!=="ungrouped" && groupName.text.trim().length>0; onClicked:root.mutate("group_rename",{group:root.groupTarget,name:groupName.text}) }
+                        FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.createGroup", null, "Créer le groupe"); enabled:root.canEdit && groupName.text.trim().length>0; onClicked:if(root.mutate("group_create",{name:groupName.text}))groupName.clear() }
+                        FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.renameGroup", null, "Renommer le groupe"); enabled:root.canEdit && root.groupTarget!=="ungrouped" && groupName.text.trim().length>0; onClicked:root.mutate("group_rename",{group:root.groupTarget,name:groupName.text}) }
                     }
-                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Supprimer le groupe (sans perte)"; enabled:root.canEdit && root.groupTarget!=="ungrouped"; onClicked: { confirmation.action="group_delete"; confirmation.payload={group:root.groupTarget}; confirmation.open() } }
-                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Déplacer ici ("+root.chosen.length+")"; enabled:root.canEdit && root.chosen.length>0; onClicked:root.mutate("move_many",{group:root.groupTarget,logins:root.chosen,before:null}) }
-                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:"Retirer la sélection ("+root.chosen.length+")"; enabled:root.canEdit && root.chosen.length>0; onClicked:{confirmation.action="remove_many";confirmation.payload={logins:root.chosen.slice()};confirmation.open()} }
+                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:root.tr("twitch.favorites.deleteGroup", null, "Supprimer le groupe (sans perte)"); enabled:root.canEdit && root.groupTarget!=="ungrouped"; onClicked: { confirmation.action="group_delete"; confirmation.payload={group:root.groupTarget}; confirmation.open() } }
+                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:root.tr("twitch.favorites.moveHere", { count: root.chosen.length }, "Déplacer ici ("+root.chosen.length+")"); enabled:root.canEdit && root.chosen.length>0; onClicked:root.mutate("move_many",{group:root.groupTarget,logins:root.chosen,before:null}) }
+                    FavoriteButton { visible:root.editing; Layout.fillWidth:true; text:root.tr("twitch.favorites.removeSelection", { count: root.chosen.length }, "Retirer la sélection ("+root.chosen.length+")"); enabled:root.canEdit && root.chosen.length>0; onClicked:{confirmation.action="remove_many";confirmation.payload={logins:root.chosen.slice()};confirmation.open()} }
                 }
             }
             FavoriteButton {
                 id: closeButton
                 objectName: "favoriteSettingsClose"
                 Layout.fillWidth: true
-                text: "Fermer"
+                text: root.tr("twitch.favorites.close", null, "Fermer")
                 onClicked: settings.close()
             }
         }
     }
     Dialog {
-        id: confirmation; title:"Confirmer"; modal:true; focus:true; parent:root.popupHost; anchors.centerIn:parent; width:root.popupWidth(600); padding:root.settingsMargin
+        id: confirmation; title:root.tr("twitch.favorites.confirmTitle", null, "Confirmer"); modal:true; focus:true; parent:root.popupHost; anchors.centerIn:parent; width:root.popupWidth(600); padding:root.settingsMargin
         background: FavoritePopupFace {}
         header: Text { text:confirmation.title; color:root.theme.text; font.pixelSize:20; font.bold:true; padding:root.settingsMargin; textFormat:Text.PlainText }
         property string action:""; property var payload:({})
         footer: RowLayout {
-            FavoriteButton { Layout.fillWidth:true; text:"Annuler"; onClicked:confirmation.reject() }
-            FavoriteButton { Layout.fillWidth:true; text:"Confirmer"; onClicked:confirmation.accept() }
+            FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.cancel", null, "Annuler"); onClicked:confirmation.reject() }
+            FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.confirmTitle", null, "Confirmer"); onClicked:confirmation.accept() }
         }
-        contentItem: Text { text:confirmation.action==="group_delete"?"Transférer les favoris vers Non classés ?":"Retirer les favoris sélectionnés localement ?"; wrapMode:Text.WordWrap; color:root.theme.text; font.pixelSize:root.settingsFont; textFormat:Text.PlainText }
+        contentItem: Text { text:confirmation.action==="group_delete"?root.tr("twitch.favorites.confirmGroupDelete", null, "Transférer les favoris vers Non classés ?"):root.tr("twitch.favorites.confirmRemoveMany", null, "Retirer les favoris sélectionnés localement ?"); wrapMode:Text.WordWrap; color:root.theme.text; font.pixelSize:root.settingsFont; textFormat:Text.PlainText }
         onAccepted: { if(root.mutate(action,payload) && action==="group_delete") root.groupTarget="ungrouped" }
     }
     Dialog {
         id: profile; title:root.favorites ? root.favorites.profileName(root.profileChannel) : ""; modal:true; focus:true; parent:root.popupHost; anchors.centerIn:parent; width:root.popupWidth(600); padding:root.settingsMargin
         background: FavoritePopupFace {}
         header: Text { text:profile.title; color:root.theme.text; font.pixelSize:20; font.bold:true; padding:root.settingsMargin; elide:Text.ElideRight; textFormat:Text.PlainText }
-        footer: FavoriteButton { text:"Fermer"; onClicked:profile.close() }
+        footer: FavoriteButton { text:root.tr("twitch.favorites.close", null, "Fermer"); onClicked:profile.close() }
         contentItem: ColumnLayout {
             Twitch.ProfileAvatar { page:root; channel:root.profileChannel; Layout.preferredWidth:48; Layout.preferredHeight:48 }
             Text { text:"@"+root.profileChannel; color:root.theme.text; font.pixelSize:root.settingsFont; textFormat:Text.PlainText }
-            Text { text:root.profileOffline(root.profileChannel)?"Hors ligne":"Statut inconnu"; color:root.theme.muted; font.pixelSize:root.settingsFont }
-            FavoriteButton { Layout.fillWidth:true; text:"Ouvrir sur Twitch"; onClicked:if(/^[a-z0-9_]{1,25}$/.test(root.profileChannel))Qt.openUrlExternally("https://www.twitch.tv/"+root.profileChannel) }
+            Text { text:root.profileOffline(root.profileChannel)?root.tr("twitch.favorites.offline", null, "Hors ligne"):root.tr("twitch.favorites.unknownStatus", null, "Statut inconnu"); color:root.theme.muted; font.pixelSize:root.settingsFont }
+            FavoriteButton { Layout.fillWidth:true; text:root.tr("twitch.favorites.openOnTwitch", null, "Ouvrir sur Twitch"); onClicked:if(/^[a-z0-9_]{1,25}$/.test(root.profileChannel))Qt.openUrlExternally("https://www.twitch.tv/"+root.profileChannel) }
         }
     }
 }

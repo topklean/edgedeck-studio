@@ -43,6 +43,15 @@ Item {
     property alias chatGestures: chatPane.gestures
     readonly property bool chatKeyboardVisible: chatPane.keyboardVisible
     property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property bool twitchToolbarShowBorder: true
     property int twitchToolbarOpacity: 90
     property bool twitchToolbarEnabled: true

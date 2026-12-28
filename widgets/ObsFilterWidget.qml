@@ -9,6 +9,15 @@ import "ObsFilter.js" as ObsFilter
 Item {
     id: tile
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property var obs: ({})
     property bool obsBusy: false
     property string obsError: ""
@@ -61,15 +70,15 @@ Item {
         : (obsDisconnected || (!preview && filterDisabled && !isHideMode) ? theme.muted : (configured || preview ? theme.accent : theme.muted))
     readonly property color subInk: hasCustomImage ? "#e2edf9"
         : (tileHighlighted ? onAccentColor : theme.muted)
-    readonly property string displayTitle: label || targetFilter || (preview ? (isShowMode ? "Afficher filtre" : (isHideMode ? "Masquer filtre" : "Filtre OBS")) : "Choisir un filtre")
+    readonly property string displayTitle: label || targetFilter || (preview ? (isShowMode ? tile.tr("widget.obs.showFilter", null, "Afficher filtre") : (isHideMode ? tile.tr("widget.obs.hideFilter", null, "Masquer filtre") : tile.tr("widget.obs.filterDefault", null, "Filtre OBS"))) : tile.tr("widget.obs.pickFilter", null, "Choisir un filtre"))
     readonly property string statusText: {
-        if (preview) return isShowMode ? "Afficher" : (isHideMode ? "Masquer" : "Actif")
+        if (preview) return isShowMode ? tile.tr("widget.obs.stateShow", null, "Afficher") : (isHideMode ? tile.tr("widget.obs.stateHide", null, "Masquer") : tile.tr("widget.obs.stateActive", null, "Actif"))
         if (obsDisconnected) return ""
         if (!configured) return ""
-        if (filterMissing) return "Introuvable"
-        if (isShowMode) return filterEnabled ? "Actif" : "Afficher"
-        if (isHideMode) return filterDisabled ? "Masqué" : "Masquer"
-        return filterEnabled ? "Actif" : "Masqué"
+        if (filterMissing) return tile.tr("widget.obs.stateMissing", null, "Introuvable")
+        if (isShowMode) return filterEnabled ? tile.tr("widget.obs.stateActive", null, "Actif") : tile.tr("widget.obs.stateShow", null, "Afficher")
+        if (isHideMode) return filterDisabled ? tile.tr("widget.obs.stateHidden", null, "Masqué") : tile.tr("widget.obs.stateHide", null, "Masquer")
+        return filterEnabled ? tile.tr("widget.obs.stateActive", null, "Actif") : tile.tr("widget.obs.stateHidden", null, "Masqué")
     }
     readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(18, Math.min(54, Math.min(width, height) * (!showTitle ? 0.50 : (compact ? 0.34 : 0.36)))), Math.max(16, Math.min(width, height) * 0.58)))
     readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.60 : 0.70))))
@@ -91,13 +100,13 @@ Item {
             autoPaddingEnabled: false
         }
         Accessible.name: tile.obsDisconnected
-            ? (tile.configured ? tile.targetFilter + " sur " + tile.targetSource + " (OBS déconnecté)" : "Filtre OBS (OBS déconnecté)")
+            ? (tile.configured ? tile.tr("widget.obs.filterOfflineNamed", { filter: tile.targetFilter, source: tile.targetSource }, tile.targetFilter + " sur " + tile.targetSource + " (OBS déconnecté)") : tile.tr("widget.obs.filterOffline", null, "Filtre OBS (OBS déconnecté)"))
             : (tile.configured
-                ? (tile.isShowMode ? "Afficher le filtre " + tile.targetFilter + " sur " + tile.targetSource
-                    : tile.isHideMode ? "Masquer le filtre " + tile.targetFilter + " sur " + tile.targetSource
-                    : (tile.filterEnabled ? "Masquer le filtre " + tile.targetFilter + " sur " + tile.targetSource
-                        : "Afficher le filtre " + tile.targetFilter + " sur " + tile.targetSource))
-                : "Filtre OBS non configuré")
+                ? (tile.isShowMode ? tile.tr("widget.obs.filterShowAccessible", { filter: tile.targetFilter, source: tile.targetSource }, "Afficher le filtre " + tile.targetFilter + " sur " + tile.targetSource)
+                    : tile.isHideMode ? tile.tr("widget.obs.filterHideAccessible", { filter: tile.targetFilter, source: tile.targetSource }, "Masquer le filtre " + tile.targetFilter + " sur " + tile.targetSource)
+                    : (tile.filterEnabled ? tile.tr("widget.obs.filterHideAccessible", { filter: tile.targetFilter, source: tile.targetSource }, "Masquer le filtre " + tile.targetFilter + " sur " + tile.targetSource)
+                        : tile.tr("widget.obs.filterShowAccessible", { filter: tile.targetFilter, source: tile.targetSource }, "Afficher le filtre " + tile.targetFilter + " sur " + tile.targetSource)))
+                : tile.tr("widget.obs.filterUnconfigured", null, "Filtre OBS non configuré"))
         onClicked: {
             if (!tile.canTrigger) return
             if (tile.isShowMode) tile.filterVisibilityRequested(tile.targetSource, tile.targetFilter, true)
@@ -283,6 +292,7 @@ Item {
 
     ObsDisconnectedBadge {
         visible: tile.obsDisconnected
+        i18n: tile.i18n
         anchors {
             right: parent.right
             top: parent.top

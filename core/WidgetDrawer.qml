@@ -113,7 +113,7 @@ Item {
                 id: closeButton
                 anchors.right:parent.right; anchors.verticalCenter:parent.verticalCenter
                 width:40; height:32; text:"×"; font.pixelSize:Tokens.iconSizeFor(drawer.store.theme,23,30)
-                Accessible.name:"Fermer le tiroir"; onClicked:drawer.setOpened(false)
+                Accessible.name: drawer.service && drawer.service.i18n ? drawer.service.i18n.t("deck.drawer.closeAccessible", null, "Fermer le tiroir") : "Fermer le tiroir"; onClicked:drawer.setOpened(false)
                 background: Design.EdgeButtonFace {
                     appearance: drawer.store.theme
                     baseRadius: Tokens.drawerCloseRadius

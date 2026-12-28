@@ -5,7 +5,7 @@
 ## Référence active
 - **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.6.11` · **Tag release** : `v0.6.11` (précédent : `v0.6.9-modularisation.1` `672ea6c`) · **Dérogations actives** : aucune.
 - **`main`** : release `0.6.11` après fusion `feat/devices-tab-columns` (`ad3e014`, candidat `665541c` — refonte onglet `Périphériques` 2 colonnes, multi-Deck parallèle par profil, zoom/grille par écran, réglages globaux partagés, auto-masquage indicateurs et adaptation Twitch/Vidéo/Système ; `131` kinds natifs).
-- **Branche candidate active** : intégration en cours sur `main` (`chore/dead-code-cleanup` + `fix/qa-green-suite` fusionnées).
+- **Branche candidate active** : aucune (tous les lots `chore/dead-code-cleanup`, `fix/qa-green-suite` et `feat/i18n` intégrés sur `main` pour la release `0.7.0`).
 
 ## Dernier lot fusionné — Refonte onglet `Périphériques`, multi-Deck plein écran/fenêtre & sélecteur Pages (`feat/devices-tab-columns` → `main` `ad3e014`, release `0.6.11`)
 - **Onglet `Devices` 2 colonnes contextuelles** (`plugins/devices/DevicesView.qml`, `plugins/devices/Devices.js`, `plugins/devices/icons/*.svg`) :

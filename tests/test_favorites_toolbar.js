@@ -157,7 +157,7 @@ for (const f of ['TwitchFavorites','TwitchSettings']) {const src=read('modules/t
 has(read('modules/twitch/TwitchSettings.qml'),'visible: toolbar.compact');has(read('modules/twitch/TwitchSettings.qml'),'onClicked: toolbar.openFavorites()');
 has(bar,'if (moved) toolbar.finishMove()'); has(bar,'onCanceled: moved = false');
 for(const f of ['TwitchFavorites','TwitchSettings']) {const src=read('modules/twitch/'+f+'.qml');has(src,'y: toolbar.menuY(desiredHeight)');has(src,'height: toolbar.menuHeight(desiredHeight)');}
-for(const fragment of ['readonly property bool movePressed: moveGrip.pressed','mapToItem(page, mouse.x, mouse.y)','toolbar.moveTo(p.x - grabOffset.x, p.y - grabOffset.y)','preventStealing: false','Accessible.name: "Déplacer la barre Twitch"']) has(bar,fragment);
+for(const fragment of ['readonly property bool movePressed: moveGrip.pressed','mapToItem(page, mouse.x, mouse.y)','toolbar.moveTo(p.x - grabOffset.x, p.y - grabOffset.y)','preventStealing: false','Accessible.name: toolbar.tr("twitch.toolbar.moveAccessible", null, "Déplacer la barre Twitch")']) has(bar,fragment);
 has(read('modules/twitch/TwitchChat.qml'),'page.toolbarShown && (page.toolbarPinned || toolbar.y <= toolbar.minY + 8)');
 // Docking is flush; global hit-testing is tested separately.
 Object.assign(geo.page,{width:1280,height:360,chatPaneWidth:800,chatVisible:true});

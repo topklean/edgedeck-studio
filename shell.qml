@@ -16,6 +16,15 @@ ShellRoot {
     property string studioOutput: Quickshell.env("EDGE_STUDIO_OUTPUT") || "DP-1"
     property string videosDir: Quickshell.env("EDGE_VIDEOS") || Quickshell.env("HOME")+"/Videos/EdgeDeck"
     property string configDir: Quickshell.env("EDGE_STUDIO_CONFIG") || Quickshell.env("HOME")+"/.config/edge-deck-studio"
+    property alias i18n: i18nService
+    I18n {
+        id: i18nService
+        configDir: root.configDir
+        envLang: Quickshell.env("EDGE_LANG") || Quickshell.env("LC_ALL") || Quickshell.env("LC_MESSAGES") || Quickshell.env("LANG") || ""
+        onEffectiveLocaleChanged: {
+            if (tray && tray.running) tray.write("lang:" + effectiveLocale + "\n")
+        }
+    }
     property bool overviewOpen: false
     property bool studioOpen: Quickshell.env("EDGE_STUDIO_OPEN") === "1"
     property alias metrics: collectors.metrics
@@ -521,7 +530,8 @@ ShellRoot {
         function onRevisionChanged() { if (!root.twitchAccount.changing) root.syncOwnChat() }
     }
     Process {
-        id:tray; command:["python3","-u",Quickshell.shellDir+"/backend/tray.py"]
+        id:tray; command:["python3","-u",Quickshell.shellDir+"/backend/tray.py","--lang",i18nService.effectiveLocale]
+        stdinEnabled:true
         running:true
         stdout:SplitParser { onRead:line=>{
             if(line==="studio")root.studioOpen=true

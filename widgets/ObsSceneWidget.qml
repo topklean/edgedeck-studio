@@ -9,6 +9,15 @@ import "ObsScene.js" as ObsScene
 Item {
     id: tile
     required property var theme
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property var obs: ({})
     property bool obsBusy: false
     property string obsError: ""
@@ -50,7 +59,7 @@ Item {
     readonly property color onAccentColor: (0.2126 * accentColor.r + 0.7152 * accentColor.g + 0.0722 * accentColor.b > 0.53 ? "#10151d" : "#ffffff")
     readonly property color contentInk: hasCustomImage ? "#ffffff" : (isCurrent ? onAccentColor : (obsConnected || preview ? theme.text : theme.muted))
     readonly property color glyphInk: isCurrent ? onAccentColor : (obsDisconnected ? theme.muted : (configured || preview ? theme.accent : theme.muted))
-    readonly property string displayTitle: label || targetScene || (preview ? "Scène OBS" : "Choisir une scène")
+    readonly property string displayTitle: label || targetScene || (preview ? tile.tr("widget.obs.sceneDefault", null, "Scène OBS") : tile.tr("widget.obs.pickScene", null, "Choisir une scène"))
     readonly property int iconPixelSize: Math.round(Tokens.iconSizeFor(theme, Math.max(20, Math.min(56, Math.min(width, height) * (!showTitle ? 0.52 : (compact ? 0.36 : 0.40)))), Math.max(16, Math.min(width, height) * 0.60)))
     readonly property int titleFont: Math.max(11, Math.min(20, Math.round(valueSize * (compact ? 0.62 : 0.72))))
 
@@ -70,10 +79,14 @@ Item {
             autoPaddingEnabled: false
         }
         Accessible.name: tile.obsDisconnected
-            ? (tile.configured ? "Scène OBS " + tile.targetScene + " (OBS déconnecté)" : "Scène OBS (OBS déconnecté)")
+            ? (tile.configured
+                ? tile.tr("widget.obs.sceneOfflineNamed", { scene: tile.targetScene }, "Scène OBS " + tile.targetScene + " (OBS déconnecté)")
+                : tile.tr("widget.obs.sceneOffline", null, "Scène OBS (OBS déconnecté)"))
             : (tile.configured
-                ? (tile.isCurrent ? "Scène OBS active : " + tile.targetScene : "Activer la scène OBS " + tile.targetScene)
-                : "Scène OBS non configurée")
+                ? (tile.isCurrent
+                    ? tile.tr("widget.obs.sceneActiveAccessible", { scene: tile.targetScene }, "Scène OBS active : " + tile.targetScene)
+                    : tile.tr("widget.obs.sceneActivateAccessible", { scene: tile.targetScene }, "Activer la scène OBS " + tile.targetScene))
+                : tile.tr("widget.obs.sceneUnconfigured", null, "Scène OBS non configurée"))
         onClicked: {
             if (tile.canActivate && !tile.isCurrent) tile.sceneRequested(tile.targetScene)
         }
@@ -204,6 +217,7 @@ Item {
 
     ObsDisconnectedBadge {
         visible: tile.obsDisconnected
+        i18n: tile.i18n
         anchors {
             right: parent.right
             top: parent.top

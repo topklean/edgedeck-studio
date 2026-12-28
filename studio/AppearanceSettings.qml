@@ -10,21 +10,30 @@ SplitView {
     readonly property var editorColors: StudioPalette.forItem(settings)
     required property var editorThemeContext
     required property var store
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     property string category: "themes"
     Layout.fillWidth: true
     orientation:Qt.Horizontal
     handle: Rectangle { implicitWidth:6; color:SplitHandle.pressed || SplitHandle.hovered ? settings.editorColors.accent : settings.editorColors.bg }
     readonly property var theme: store.theme
     readonly property var shapeOptions: [
-        {label:"Original", value:"original"},
-        {label:"Carré", value:"square"},
-        {label:"Arrondi", value:"rounded"},
-        {label:"Capsule", value:"pill"}
+        {label:settings.tr("studio.appearance.shapeOriginal", null, "Original"), value:"original"},
+        {label:settings.tr("studio.appearance.shapeSquare", null, "Carré"), value:"square"},
+        {label:settings.tr("studio.appearance.shapeRounded", null, "Arrondi"), value:"rounded"},
+        {label:settings.tr("studio.appearance.shapePill", null, "Capsule"), value:"pill"}
     ]
     readonly property var styleOptions: [
-        {label:"Original", value:"original"},
-        {label:"Contour", value:"outline"},
-        {label:"Plein", value:"filled"}
+        {label:settings.tr("studio.appearance.styleOriginal", null, "Original"), value:"original"},
+        {label:settings.tr("studio.appearance.styleOutline", null, "Contour"), value:"outline"},
+        {label:settings.tr("studio.appearance.styleFilled", null, "Plein"), value:"filled"}
     ]
     readonly property var familyDefaults: ({
         widgets:{widgetShape:"original",widgetStyle:"original",widgetOpacity:100},
@@ -124,11 +133,12 @@ SplitView {
                 StudioThemeSettings {
                     Layout.fillWidth: true
                     controller: settings.editorThemeContext
+                    i18n: settings.i18n
                 }
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 12; visible: settings.category === "buttons"
-                Caption { text: "Forme des boutons" }
+                Caption { text: settings.tr("studio.appearance.buttonShape", null, "Forme des boutons") }
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 6
@@ -172,10 +182,10 @@ SplitView {
                 }
                 RowLayout {
                     Layout.fillWidth: true
-                    Caption { text: "Style des boutons" }
+                    Caption { text: settings.tr("studio.appearance.buttonStyle", null, "Style des boutons") }
                     ComboBox {
                         Layout.preferredWidth: 210
-                        Accessible.name: "Style des boutons"
+                        Accessible.name: settings.tr("studio.appearance.buttonStyle", null, "Style des boutons")
                         model: settings.styleOptions
                         textRole: "label"; valueRole: "value"
                         currentIndex: Math.max(0, settings.styleOptions.findIndex(o => o.value === settings.store.globalSettings.buttonStyle))
@@ -185,11 +195,11 @@ SplitView {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: "Appliqué aux commandes Twitch Favoris, au bouton de fermeture du tiroir et aux boutons multimédia sans pochette ni icône d’application (hors mode sans cadre). Les dimensions tactiles et les contrôles Qt natifs ne changent pas."
+                    text: settings.tr("studio.appearance.buttonNote", null, "Appliqué aux commandes Twitch Favoris, au bouton de fermeture du tiroir et aux boutons multimédia sans pochette ni icône d’application (hors mode sans cadre). Les dimensions tactiles et les contrôles Qt natifs ne changent pas.")
                     color: settings.editorColors.muted; font.pixelSize: 13; wrapMode: Text.WordWrap
                 }
                 StudioButton {
-                    text: "Rétablir le design des boutons"
+                    text: settings.tr("studio.appearance.resetButtons", null, "Rétablir le design des boutons")
                     enabled: settings.store.ready && (settings.store.globalSettings.buttonShape !== "original" || settings.store.globalSettings.buttonStyle !== "original")
                     onClicked: {
                         settings.store.setGlobal("buttonShape", "original")
@@ -199,27 +209,27 @@ SplitView {
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 12; visible: settings.category === "widgets"
-                AppearanceChoice { key: "widgetShape"; caption: "Forme"; choices: settings.shapeOptions }
-                AppearanceChoice { key: "widgetStyle"; caption: "Surface"; choices: [{label:"Original",value:"original"},{label:"Contour sans fond",value:"outline"},{label:"Sans bordure",value:"flat"}] }
-                AppearancePercent { key: "widgetOpacity"; caption: "Opacité du fond" }
-                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12; color: settings.editorColors.muted; text: "Widgets simples, image, chat, Audio et groupe média. Monitoring : active l’héritage global dans les propriétés du widget. Les panneaux composites historiques restent inchangés." }
+                AppearanceChoice { key: "widgetShape"; caption: settings.tr("studio.appearance.widgetShape", null, "Forme"); choices: settings.shapeOptions }
+                AppearanceChoice { key: "widgetStyle"; caption: settings.tr("studio.appearance.widgetSurface", null, "Surface"); choices: [{label:settings.tr("studio.appearance.styleOriginal", null, "Original"),value:"original"},{label:settings.tr("studio.appearance.surfaceOutline", null, "Contour sans fond"),value:"outline"},{label:settings.tr("studio.appearance.surfaceFlat", null, "Sans bordure"),value:"flat"}] }
+                AppearancePercent { key: "widgetOpacity"; caption: settings.tr("studio.appearance.widgetOpacity", null, "Opacité du fond") }
+                Text { Layout.fillWidth: true; wrapMode: Text.WordWrap; font.pixelSize: 12; color: settings.editorColors.muted; text: settings.tr("studio.appearance.widgetNote", null, "Widgets simples, image, chat, Audio et groupe média. Monitoring : active l’héritage global dans les propriétés du widget. Les panneaux composites historiques restent inchangés.") }
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 12; visible: settings.category === "icons"
-                AppearancePercent { key: "iconScale"; caption: "Taille"; low: 75; high: 125 }
-                AppearanceChoice { key: "iconWeight"; caption: "Épaisseur des traits Twitch"; choices: [{label:"Original",value:"original"},{label:"Fin",value:"thin"},{label:"Épais",value:"bold"}] }
-                AppearanceChoice { key: "iconColor"; caption: "Couleur"; choices: [{label:"Original",value:"original"},{label:"Accent",value:"accent"},{label:"Texte",value:"text"},{label:"Atténuée",value:"muted"}] }
+                AppearancePercent { key: "iconScale"; caption: settings.tr("studio.appearance.iconSize", null, "Taille"); low: 75; high: 125 }
+                AppearanceChoice { key: "iconWeight"; caption: settings.tr("studio.appearance.iconWeight", null, "Épaisseur des traits Twitch"); choices: [{label:settings.tr("studio.appearance.styleOriginal", null, "Original"),value:"original"},{label:settings.tr("studio.appearance.weightThin", null, "Fin"),value:"thin"},{label:settings.tr("studio.appearance.weightBold", null, "Épais"),value:"bold"}] }
+                AppearanceChoice { key: "iconColor"; caption: settings.tr("studio.appearance.iconColor", null, "Couleur"); choices: [{label:settings.tr("studio.appearance.styleOriginal", null, "Original"),value:"original"},{label:settings.tr("studio.appearance.colorAccent", null, "Accent"),value:"accent"},{label:settings.tr("studio.appearance.colorText", null, "Texte"),value:"text"},{label:settings.tr("studio.appearance.colorMuted", null, "Atténuée"),value:"muted"}] }
             }
             ColumnLayout {
                 Layout.fillWidth: true; spacing: 12; visible: settings.category === "audio"
                 StudioSwitch {
-                    text: "Afficher les vumètres audio (signal réel)"
+                    text: settings.tr("studio.appearance.peakMeter", null, "Afficher les vumètres audio (signal réel)")
                     checked: settings.store.globalSettings.audioPeakMeter
                     enabled: settings.store.ready
                     onToggled: settings.store.setGlobal("audioPeakMeter", checked)
                 }
-                Caption { text: "Mesure des crêtes PipeWire sur les pistes visibles, y compris les entrées. Aucun enregistrement audio."; font.pixelSize: 12; color: settings.editorColors.muted }
-                Caption { text: "Largeur des pistes audio (mixeur)" }
+                Caption { text: settings.tr("studio.appearance.peakMeterNote", null, "Mesure des crêtes PipeWire sur les pistes visibles, y compris les entrées. Aucun enregistrement audio."); font.pixelSize: 12; color: settings.editorColors.muted }
+                Caption { text: settings.tr("studio.appearance.stripWidth", null, "Largeur des pistes audio (mixeur)") }
                 RowLayout {
                     Layout.fillWidth: true
                     StudioSlider {
@@ -229,46 +239,46 @@ SplitView {
                         snapMode: Slider.SnapAlways
                         value: settings.store.globalSettings.audioStripWidth || 90
                         enabled: settings.store.ready
-                        Accessible.name: "Largeur des pistes audio"
+                        Accessible.name: settings.tr("studio.appearance.stripWidthAccessible", null, "Largeur des pistes audio")
                         onMoved: if (!pressed) settings.store.setGlobal("audioStripWidth", Math.round(value))
                         onPressedChanged: if (!pressed && enabled) settings.store.setGlobal("audioStripWidth", Math.round(value))
                     }
                     Text {
                         Layout.minimumWidth: 76
-                        text: !stripWidthSlider.pressed && settings.store.globalSettings.audioStripWidth === 0 ? "Auto" : Math.round(stripWidthSlider.value) + " px"
+                        text: !stripWidthSlider.pressed && settings.store.globalSettings.audioStripWidth === 0 ? settings.tr("studio.appearance.auto", null, "Auto") : Math.round(stripWidthSlider.value) + " px"
                         color: settings.editorColors.text
                     }
                     StudioButton {
-                        text: "Auto"
+                        text: settings.tr("studio.appearance.auto", null, "Auto")
                         highlighted: settings.store.globalSettings.audioStripWidth === 0
                         enabled: settings.store.ready
-                        Accessible.name: "Rétablir la largeur automatique des pistes"
+                        Accessible.name: settings.tr("studio.appearance.resetStripWidthAccessible", null, "Rétablir la largeur automatique des pistes")
                         onClicked: settings.store.setGlobal("audioStripWidth",0)
                     }
                 }
-                Caption { text: "Largeur de chaque colonne du mixeur (pages et tiroir). Auto conserve l’ajustement historique. Indépendant de l’épaisseur de la réglette."; font.pixelSize: 12; color: settings.editorColors.muted }
-                AppearanceChoice { key: "sliderShape"; caption: "Forme piste / poignée"; choices: settings.shapeOptions }
+                Caption { text: settings.tr("studio.appearance.stripWidthNote", null, "Largeur de chaque colonne du mixeur (pages et tiroir). Auto conserve l’ajustement historique. Indépendant de l’épaisseur de la réglette."); font.pixelSize: 12; color: settings.editorColors.muted }
+                AppearanceChoice { key: "sliderShape"; caption: settings.tr("studio.appearance.sliderShape", null, "Forme piste / poignée"); choices: settings.shapeOptions }
                 RowLayout {
                     Layout.fillWidth: true
-                    Caption { text: "Épaisseur piste audio" }
+                    Caption { text: settings.tr("studio.appearance.sliderTrackWidth", null, "Épaisseur piste audio") }
                     SpinBox {
                         from: 4; to: 12; value: settings.store.globalSettings.sliderTrackWidth
                         editable: true; enabled: settings.store.ready
-                        Accessible.name: "Épaisseur piste audio"
+                        Accessible.name: settings.tr("studio.appearance.sliderTrackWidth", null, "Épaisseur piste audio")
                         onValueModified: settings.store.setGlobal("sliderTrackWidth",value)
                     }
                     Text { text: "px"; color: settings.editorColors.muted }
                 }
-                AppearanceChoice { key: "sliderStyle"; caption: "Couleur poignée audio"; choices: [{label:"Original",value:"original"},{label:"Accent",value:"accent"},{label:"Atténuée",value:"muted"}] }
-                AppearanceChoice { key: "sliderHandleStyle"; caption: "Design de la poignée audio"; choices: [{label:"Original",value:"original"},{label:"Console",value:"console"},{label:"Aluminium",value:"metal"},{label:"Caoutchouc rainuré",value:"rubber"},{label:"Studio Pro",value:"studio-pro"},{label:"Aluminium Minimal",value:"aluminium-minimal"},{label:"EdgeDeck Precision",value:"precision"},{label:"Épuré — B",value:"soft-b"}] }
-                Caption { text: "Les sept modèles d’origine gardent leur forme sans contours noirs. Épuré — B ajoute un rail large et un sabot compact."; font.pixelSize: 12; color: settings.editorColors.muted }
+                AppearanceChoice { key: "sliderStyle"; caption: settings.tr("studio.appearance.sliderHandleColor", null, "Couleur poignée audio"); choices: [{label:settings.tr("studio.appearance.styleOriginal", null, "Original"),value:"original"},{label:settings.tr("studio.appearance.colorAccent", null, "Accent"),value:"accent"},{label:settings.tr("studio.appearance.colorMuted", null, "Atténuée"),value:"muted"}] }
+                AppearanceChoice { key: "sliderHandleStyle"; caption: settings.tr("studio.appearance.sliderHandleDesign", null, "Design de la poignée audio"); choices: [{label:settings.tr("studio.appearance.styleOriginal", null, "Original"),value:"original"},{label:settings.tr("studio.appearance.handleConsole", null, "Console"),value:"console"},{label:settings.tr("studio.appearance.handleAluminium", null, "Aluminium"),value:"metal"},{label:settings.tr("studio.appearance.handleRubber", null, "Caoutchouc rainuré"),value:"rubber"},{label:settings.tr("studio.appearance.handleStudioPro", null, "Studio Pro"),value:"studio-pro"},{label:settings.tr("studio.appearance.handleAluminiumMinimal", null, "Aluminium Minimal"),value:"aluminium-minimal"},{label:settings.tr("studio.appearance.handlePrecision", null, "EdgeDeck Precision"),value:"precision"},{label:settings.tr("studio.appearance.handleSoftB", null, "Épuré — B"),value:"soft-b"}] }
+                Caption { text: settings.tr("studio.appearance.handleDesignNote", null, "Les sept modèles d’origine gardent leur forme sans contours noirs. Épuré — B ajoute un rail large et un sabot compact."); font.pixelSize: 12; color: settings.editorColors.muted }
                 GridLayout {
                     Layout.fillWidth: true
                     columns: Math.max(2, Math.min(4, Math.floor(width / 145)))
                     columnSpacing: 8
                     rowSpacing: 8
                     Repeater {
-                        model: [{label:"Original",value:"original"},{label:"Console",value:"console"},{label:"Aluminium",value:"metal"},{label:"Rainuré",value:"rubber"},{label:"Studio Pro",value:"studio-pro"},{label:"Aluminium Minimal",value:"aluminium-minimal"},{label:"Precision",value:"precision"},{label:"Épuré — B",value:"soft-b"}]
+                        model: [{label:settings.tr("studio.appearance.styleOriginal", null, "Original"),value:"original"},{label:settings.tr("studio.appearance.handleConsole", null, "Console"),value:"console"},{label:settings.tr("studio.appearance.handleAluminium", null, "Aluminium"),value:"metal"},{label:settings.tr("studio.appearance.handleRubberShort", null, "Rainuré"),value:"rubber"},{label:settings.tr("studio.appearance.handleStudioPro", null, "Studio Pro"),value:"studio-pro"},{label:settings.tr("studio.appearance.handleAluminiumMinimal", null, "Aluminium Minimal"),value:"aluminium-minimal"},{label:settings.tr("studio.appearance.handlePrecisionShort", null, "Precision"),value:"precision"},{label:settings.tr("studio.appearance.handleSoftB", null, "Épuré — B"),value:"soft-b"}]
                         ColumnLayout {
                             id: handlePreview
                             required property var modelData
@@ -311,12 +321,12 @@ SplitView {
             }
             StudioButton {
                 visible: ["widgets","icons","audio"].includes(settings.category)
-                text:"Rétablir cette catégorie"; enabled:settings.store.ready
+                text:settings.tr("studio.appearance.resetCategory", null, "Rétablir cette catégorie"); enabled:settings.store.ready
                 onClicked:settings.resetFamilies([settings.category])
             }
             StudioButton {
                 visible: settings.category === "audio"
-                text:"Rétablir widgets, icônes et réglettes"; enabled:settings.store.ready
+                text:settings.tr("studio.appearance.resetAllExtended", null, "Rétablir widgets, icônes et réglettes"); enabled:settings.store.ready
                 onClicked:settings.resetFamilies(["widgets","icons","audio"])
             }
         }
@@ -327,7 +337,7 @@ SplitView {
         radius:8; color:settings.editorColors.panel; border.color:settings.editorColors.border
         ColumnLayout {
             anchors.fill:parent; anchors.margins:12; spacing:12
-            Text { text:"APERÇU EN DIRECT"; color:settings.editorColors.muted; font.pixelSize:11; font.bold:true }
+            Text { text:settings.tr("studio.appearance.livePreview", null, "APERÇU EN DIRECT"); color:settings.editorColors.muted; font.pixelSize:11; font.bold:true }
             ScrollView {
                 id: previewScroll
                 Layout.fillWidth:true; Layout.fillHeight:true; clip:true; contentWidth:availableWidth
@@ -339,7 +349,7 @@ SplitView {
                         GridLayout {
                             Layout.fillWidth: true; columns: 2; columnSpacing: 8; rowSpacing: 8
                             Repeater {
-                                model: [{label:"Fond",color:settings.theme.bg},{label:"Surface",color:settings.theme.panel},{label:"Accent",color:settings.theme.accent},{label:"Texte",color:settings.theme.text}]
+                                model: [{label:settings.tr("studio.appearance.swatchBg", null, "Fond"),color:settings.theme.bg},{label:settings.tr("studio.appearance.swatchSurface", null, "Surface"),color:settings.theme.panel},{label:settings.tr("studio.appearance.swatchAccent", null, "Accent"),color:settings.theme.accent},{label:settings.tr("studio.appearance.swatchText", null, "Texte"),color:settings.theme.text}]
                                 ColumnLayout {
                                     required property var modelData
                                     Layout.fillWidth:true; spacing:4
@@ -353,7 +363,7 @@ SplitView {
                             color: Tokens.widgetFill(settings.theme, settings.theme.panel, false)
                             radius: Tokens.familyRadius(settings.theme,"widgetShape",Tokens.widgetRadius,width,height)
                             border.color: settings.theme.border; border.width: Tokens.widgetBorder(settings.theme,1,false)
-                            Text { anchors.centerIn: parent; text: "CPU   42 % · Aperçu"; color: settings.theme.text; font.pixelSize: 16 }
+                            Text { anchors.centerIn: parent; text: settings.tr("studio.appearance.cpuPreview", null, "CPU   42 % · Aperçu"); color: settings.theme.text; font.pixelSize: 16 }
                         }
                     }
                     ColumnLayout {
@@ -368,7 +378,7 @@ SplitView {
                                 anchors.fill: parent
                                 anchors.margins: 12
                                 spacing: 9
-                                Text { text: "APERÇU INTERACTIF"; color: settings.theme.accent; font.bold: true; font.pixelSize: 13 }
+                                Text { text: settings.tr("studio.appearance.interactivePreview", null, "APERÇU INTERACTIF"); color: settings.theme.accent; font.bold: true; font.pixelSize: 13 }
                                 RowLayout {
                                     Layout.fillWidth: true
                                     PreviewButton { text: "‹"; iconOnly: true }
@@ -378,13 +388,13 @@ SplitView {
                                 }
                                 RowLayout {
                                     Layout.fillWidth: true
-                                    PreviewButton { text: "Actif"; selectedMode: true }
-                                    PreviewButton { text: "Inactif"; enabled: false }
+                                    PreviewButton { text: settings.tr("studio.appearance.previewActive", null, "Actif"); selectedMode: true }
+                                    PreviewButton { text: settings.tr("studio.appearance.previewInactive", null, "Inactif"); enabled: false }
                                     Item { Layout.fillWidth: true }
                                 }
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "Teste les états normal, pressé et sélectionné. Aucune commande réelle n’est envoyée."
+                                    text: settings.tr("studio.appearance.previewButtonsNote", null, "Teste les états normal, pressé et sélectionné. Aucune commande réelle n’est envoyée.")
                                     color: settings.theme.muted; font.pixelSize: 12; wrapMode: Text.WordWrap
                                 }
                             }
@@ -397,7 +407,7 @@ SplitView {
                             color: Tokens.widgetFill(settings.theme, settings.theme.panel, false)
                             radius: Tokens.familyRadius(settings.theme,"widgetShape",Tokens.widgetRadius,width,height)
                             border.color: settings.theme.border; border.width: Tokens.widgetBorder(settings.theme,1,false)
-                            Text { anchors.centerIn: parent; text: "CPU   42 % · Aperçu"; color: settings.theme.text; font.pixelSize: 16 }
+                            Text { anchors.centerIn: parent; text: settings.tr("studio.appearance.cpuPreview", null, "CPU   42 % · Aperçu"); color: settings.theme.text; font.pixelSize: 16 }
                         }
                     }
                     ColumnLayout {
@@ -419,7 +429,7 @@ SplitView {
                                 Item { Layout.fillWidth: true }
                             }
                         }
-                        Caption { text:"Twitch et MPRIS (hors teinte sur pochette)."; font.pixelSize:12 }
+                        Caption { text:settings.tr("studio.appearance.previewIconsNote", null, "Twitch et MPRIS (hors teinte sur pochette)."); font.pixelSize:12 }
                     }
                     ColumnLayout {
                         Layout.fillWidth: true; spacing: 12; visible: settings.category === "audio"
@@ -428,12 +438,12 @@ SplitView {
                             theme:settings.theme; stripWidth:stripWidthSlider.value
                             names:["Master","Music","Discord","Micro"]
                         }
-                        Caption { text:"Signal et volumes simulés. Le dessin suit les paramètres du dashboard. Largeur Auto illustrée à 90 px. Les icônes Son/Muet sont interactives localement."; font.pixelSize:12 }
+                        Caption { text:settings.tr("studio.appearance.previewAudioNote", null, "Signal et volumes simulés. Le dessin suit les paramètres du dashboard. Largeur Auto illustrée à 90 px. Les icônes Son/Muet sont interactives localement."); font.pixelSize:12 }
                     }
                 }
                 Connections { target:settings; function onCategoryChanged(){previewScroll.contentItem.contentY=0} }
             }
-            Caption { text:"Aucune commande réelle n’est envoyée par cet aperçu."; font.pixelSize:12; color:settings.editorColors.muted }
+            Caption { text:settings.tr("studio.appearance.previewPassiveNote", null, "Aucune commande réelle n’est envoyée par cet aperçu."); font.pixelSize:12; color:settings.editorColors.muted }
         }
     }
 }

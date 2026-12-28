@@ -8,6 +8,7 @@ FocusScope {
     required property bool selected
     required property bool windowVisible
     property real zoom: 1
+    property var i18n: null
     property string activeDeckOutput: ""
     property string preferredStudioOutput: ""
     property var activeDisplays: ({})
@@ -34,6 +35,7 @@ FocusScope {
                 studioContext: Qt.binding(function() {
                     return {tabId: host.definition.id, colors: Object.assign({}, host.colors),
                             active: host.active, windowVisible: host.windowVisible, zoom: host.zoom,
+                            i18n: host.i18n,
                             activeDeckOutput: host.activeDeckOutput,
                             preferredStudioOutput: host.preferredStudioOutput,
                             activeDisplays: host.activeDisplays,
@@ -54,7 +56,9 @@ FocusScope {
     Text {
         anchors.centerIn: parent
         visible: !host.definition.path || loader.status === Loader.Error
-        text: "Onglet indisponible"
+        text: host.i18n && typeof host.i18n.t === "function"
+            ? host.i18n.t("studio.tabHost.unavailable", null, "Onglet indisponible")
+            : "Onglet indisponible"
         color: host.colors.text
     }
 }

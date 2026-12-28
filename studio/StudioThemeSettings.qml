@@ -7,6 +7,15 @@ import "../design/Tokens.js" as Tokens
 ColumnLayout {
     id: screenSettings
     required property var controller
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property var ink: controller.colors
     readonly property var store: controller.store
     readonly property real popupZoom: Math.max(.75, Math.min(2, controller.zoom))
@@ -117,11 +126,11 @@ ColumnLayout {
         }
     }
 
-    Heading { text: "Dashboard · Pages et widgets" }
-    Description { text: "Ce thème s’applique à l’écran, au tiroir et aux aperçus de Studio." }
+    Heading { text: screenSettings.tr("studio.themes.dashboardHeading", null, "Dashboard · Pages et widgets") }
+    Description { text: screenSettings.tr("studio.themes.dashboardDetail", null, "Ce thème s’applique à l’écran, au tiroir et aux aperçus de Studio.") }
     Picker {
         objectName: "dashboardThemePicker"
-        Accessible.name: "Thème du dashboard"
+        Accessible.name: screenSettings.tr("studio.themes.dashboardPickerAccessible", null, "Thème du dashboard")
         model: screenSettings.store.themes.map(t => t.name)
         currentIndex: screenSettings.store.themeIndex
         enabled: screenSettings.store.ready
@@ -130,7 +139,7 @@ ColumnLayout {
     Samples { tones: screenSettings.store.theme }
     StudioButton {
         Layout.fillWidth: true
-        text: "Rétablir EdgeDeck Original"
+        text: screenSettings.tr("studio.themes.resetDashboard", null, "Rétablir EdgeDeck Original")
         enabled: screenSettings.store.ready && screenSettings.store.themeIndex !== 0
         onClicked: screenSettings.store.setTheme(0)
     }
@@ -141,16 +150,16 @@ ColumnLayout {
         implicitHeight: 1
         color: screenSettings.ink.border
     }
-    Heading { text: "Interface Studio" }
+    Heading { text: screenSettings.tr("studio.themes.studioHeading", null, "Interface Studio") }
     StudioSwitch {
         objectName: "followDashboardTheme"
-        text: "Synchroniser avec le thème du dashboard"
+        text: screenSettings.tr("studio.themes.followDashboard", null, "Synchroniser avec le thème du dashboard")
         checked: screenSettings.controller.following
         onToggled: screenSettings.controller.follow(checked)
     }
     Picker {
         objectName: "studioThemePicker"
-        Accessible.name: "Thème de Studio"
+        Accessible.name: screenSettings.tr("studio.themes.studioPickerAccessible", null, "Thème de Studio")
         model: screenSettings.controller.choices.map(t => t.name)
         currentIndex: screenSettings.controller.effectiveIndex
         enabled: !screenSettings.controller.following
@@ -159,12 +168,12 @@ ColumnLayout {
     Samples { tones: screenSettings.ink }
     Description {
         text: screenSettings.controller.following
-            ? "Désactive la synchronisation pour retrouver " + screenSettings.controller.choices[screenSettings.controller.independentIndex].name + "."
-            : "Seuls les menus, les contrôles et les dialogues de Studio changent."
+            ? screenSettings.tr("studio.themes.followingDetail", { name: screenSettings.controller.choices[screenSettings.controller.independentIndex].name }, "Désactive la synchronisation pour retrouver " + screenSettings.controller.choices[screenSettings.controller.independentIndex].name + ".")
+            : screenSettings.tr("studio.themes.independentDetail", null, "Seuls les menus, les contrôles et les dialogues de Studio changent.")
     }
     StudioButton {
         Layout.fillWidth: true
-        text: "Rétablir Studio Minimal"
+        text: screenSettings.tr("studio.themes.resetStudio", null, "Rétablir Studio Minimal")
         enabled: screenSettings.controller.following || screenSettings.controller.independentIndex !== 0
         onClicked: screenSettings.controller.reset()
     }

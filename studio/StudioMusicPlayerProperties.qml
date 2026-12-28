@@ -9,6 +9,15 @@ import "../widgets/MusicPlayer.js" as MusicLogic
 ColumnLayout {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property var editorColors: StudioPalette.forItem(panel)
     readonly property var selected: win ? win.selected : null
     readonly property var musicSvc: (win && win.service && win.service.musicService) ? win.service.musicService : null
@@ -433,14 +442,14 @@ ColumnLayout {
     }
 
     StudioFold {
-        title: "Bibliothèque et playlists"
+        title: panel.tr("studio.music.libraryFold", null, "Bibliothèque et playlists")
         expanded: true
         Layout.fillWidth: true
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Dossiers sources du profil (fichiers locaux jamais supprimés)" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.foldersLabel", null, "Dossiers sources du profil (fichiers locaux jamais supprimés)") }
         StudioSmallText {
             theme: panel.editorColors
-            text: "Partagés par tous les lecteurs de musique de ce profil et conservés même si tu supprimes le widget."
+            text: panel.tr("studio.music.foldersNote", null, "Partagés par tous les lecteurs de musique de ce profil et conservés même si tu supprimes le widget.")
         }
 
         // S1: Live library indexing progress card + Re-index / Stop controls
@@ -480,8 +489,8 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         text: panel.musicIndexing
-                            ? (panel.musicSvc ? panel.musicSvc.indexStatusText : "Indexation en cours…")
-                            : ("Index SQLite prêt" + (panel.musicSvc && panel.musicSvc.totalTracksCount > 0 ? (" · " + panel.musicSvc.totalTracksCount + " pistes") : ""))
+                            ? (panel.musicSvc ? panel.musicSvc.indexStatusText : panel.tr("studio.music.indexing", null, "Indexation en cours…"))
+                            : (panel.tr("studio.music.indexReady", null, "Index SQLite prêt") + (panel.musicSvc && panel.musicSvc.totalTracksCount > 0 ? panel.tr("studio.music.tracksCountSuffix", { count: panel.musicSvc.totalTracksCount }, " · " + panel.musicSvc.totalTracksCount + " pistes") : ""))
                         color: panel.musicIndexing ? panel.editorColors.accent : panel.editorColors.text
                         font.pixelSize: 11
                         font.bold: panel.musicIndexing
@@ -491,14 +500,14 @@ ColumnLayout {
                     StudioButton {
                         id: studioReindexBtn
                         visible: !panel.musicIndexing
-                        text: "Ré-indexer"
+                        text: panel.tr("studio.music.reindex", null, "Ré-indexer")
                         enabled: panel.editable && !!panel.musicSvc
                         onClicked: if (panel.musicSvc) panel.musicSvc.rescanLibrary()
                     }
                     StudioButton {
                         id: studioStopIndexBtn
                         visible: panel.musicIndexing
-                        text: "Stop"
+                        text: panel.tr("studio.music.stop", null, "Stop")
                         enabled: !!panel.musicSvc
                         onClicked: if (panel.musicSvc) panel.musicSvc.cancelIndexScan()
                     }
@@ -535,7 +544,7 @@ ColumnLayout {
                 Text {
                     visible: panel.musicIndexing && !!(panel.musicSvc && panel.musicSvc.indexCurrentFolder)
                     Layout.fillWidth: true
-                    text: "Dossier : " + (panel.musicSvc ? panel.musicSvc.indexCurrentFolder : "")
+                    text: panel.tr("studio.music.folderPrefix", { path: panel.musicSvc ? panel.musicSvc.indexCurrentFolder : "" }, "Dossier : " + (panel.musicSvc ? panel.musicSvc.indexCurrentFolder : ""))
                     color: panel.editorColors.muted
                     font.pixelSize: 10
                     elide: Text.ElideRight
@@ -578,7 +587,7 @@ ColumnLayout {
                         }
                     }
                     StudioButton {
-                        text: "Enlever"
+                        text: panel.tr("studio.music.remove", null, "Enlever")
                         enabled: panel.editable && !panel.busy
                         onClicked: panel.removeSourceFolder(modelData)
                     }
@@ -592,14 +601,14 @@ ColumnLayout {
                 spacing: 6
                 Text {
                     Layout.fillWidth: true
-                    text: "Dossier Musique par défaut (~/Music)"
+                    text: panel.tr("studio.music.defaultMusicDir", null, "Dossier Musique par défaut (~/Music)")
                     color: panel.editorColors.text
                     font.pixelSize: 12
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                 }
                 StudioButton {
-                    text: "Enlever"
+                    text: panel.tr("studio.music.remove", null, "Enlever")
                     enabled: panel.editable && !panel.busy
                     onClicked: panel.removeDefaultMusicDir()
                 }
@@ -612,7 +621,7 @@ ColumnLayout {
                 spacing: 6
                 Text {
                     Layout.fillWidth: true
-                    text: "Aucun dossier source (seules tes playlists .m3u8 sont actives)."
+                    text: panel.tr("studio.music.noSourceFolders", null, "Aucun dossier source (seules tes playlists .m3u8 sont actives).")
                     color: panel.editorColors.muted
                     font.pixelSize: 11
                     wrapMode: Text.Wrap
@@ -637,7 +646,7 @@ ColumnLayout {
                 color: panel.editorColors.text
                 placeholderTextColor: panel.editorColors.muted
                 font.pixelSize: 12
-                placeholderText: "Ajouter un chemin de dossier ou fichier playlist…"
+                placeholderText: panel.tr("studio.music.addPathPlaceholder", null, "Ajouter un chemin de dossier ou fichier playlist…")
                 maximumLength: 2000
                 background: StudioControlBackground {
                     owner: addFolderInput
@@ -650,7 +659,7 @@ ColumnLayout {
             }
             StudioButton {
                 id: addFolderManualBtn
-                text: "Ajouter"
+                text: panel.tr("studio.music.add", null, "Ajouter")
                 enabled: panel.editable && !panel.busy && addFolderInput.text.trim().length > 0
                 onClicked: {
                     panel.addSourceFolder(addFolderInput.text)
@@ -664,7 +673,7 @@ ColumnLayout {
             spacing: 6
             StudioButton {
                 Layout.fillWidth: true
-                text: "+ Ajouter un dossier…"
+                text: panel.tr("studio.music.addFolder", null, "+ Ajouter un dossier…")
                 enabled: panel.editable && !panel.busy
                 onClicked: {
                     panel.pickerMessage = ""
@@ -675,7 +684,7 @@ ColumnLayout {
             }
             StudioButton {
                 Layout.fillWidth: true
-                text: "Importer playlist…"
+                text: panel.tr("studio.music.importPlaylist", null, "Importer playlist…")
                 enabled: panel.editable && !panel.busy
                 onClicked: {
                     panel.pickerMessage = ""
@@ -698,10 +707,10 @@ ColumnLayout {
                 StudioFieldLabel {
                     Layout.fillWidth: true
                     theme: panel.editorColors
-                    text: "Sous-dossiers masqués (" + panel.excludedFolders.length + ")"
+                    text: panel.tr("studio.music.hiddenSubfolders", { count: panel.excludedFolders.length }, "Sous-dossiers masqués (" + panel.excludedFolders.length + ")")
                 }
                 StudioButton {
-                    text: "Masquer…"
+                    text: panel.tr("studio.music.hide", null, "Masquer…")
                     enabled: panel.editable && !panel.busy
                     onClicked: {
                         panel.pickerMessage = ""
@@ -712,7 +721,7 @@ ColumnLayout {
                 }
                 StudioButton {
                     visible: panel.excludedFolders.length > 0
-                    text: "Tout réafficher"
+                    text: panel.tr("studio.music.showAll", null, "Tout réafficher")
                     enabled: panel.editable && !panel.busy
                     onClicked: panel.clearExcludedFolders()
                 }
@@ -733,7 +742,7 @@ ColumnLayout {
                         textFormat: Text.PlainText
                     }
                     StudioButton {
-                        text: "Réafficher"
+                        text: panel.tr("studio.music.unhide", null, "Réafficher")
                         enabled: panel.editable && !panel.busy
                         onClicked: panel.restoreExcludedFolder(modelData)
                     }
@@ -741,7 +750,7 @@ ColumnLayout {
             }
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Créer une playlist standard (.m3u8)" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.createPlaylistLabel", null, "Créer une playlist standard (.m3u8)") }
         RowLayout {
             Layout.fillWidth: true
             spacing: 6
@@ -752,7 +761,7 @@ ColumnLayout {
                 color: panel.editorColors.text
                 placeholderTextColor: panel.editorColors.muted
                 font.pixelSize: 12
-                placeholderText: "Nom de la playlist…"
+                placeholderText: panel.tr("studio.music.playlistNamePlaceholder", null, "Nom de la playlist…")
                 maximumLength: 80
                 background: StudioControlBackground {
                     owner: createInput
@@ -765,7 +774,7 @@ ColumnLayout {
             }
             StudioButton {
                 id: createPlAction
-                text: "Créer"
+                text: panel.tr("studio.music.create", null, "Créer")
                 enabled: panel.editable && !panel.busy && createInput.text.trim().length > 0
                 onClicked: {
                     const n = createInput.text.trim()
@@ -782,7 +791,7 @@ ColumnLayout {
             Layout.fillWidth: true
             visible: panel.managedPlaylists.length > 0
             spacing: 4
-            StudioFieldLabel { theme: panel.editorColors; text: "Playlists gérées (.m3u8)" }
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.managedPlaylistsLabel", null, "Playlists gérées (.m3u8)") }
             Repeater {
                 model: panel.managedPlaylists
                 delegate: RowLayout {
@@ -806,7 +815,7 @@ ColumnLayout {
                         }
                     }
                     StudioButton {
-                        text: "+ Pistes"
+                        text: panel.tr("studio.music.addTracks", null, "+ Pistes")
                         enabled: panel.editable && !panel.busy
                         onClicked: {
                             panel.pickerMessage = ""
@@ -817,7 +826,7 @@ ColumnLayout {
                         }
                     }
                     StudioButton {
-                        text: "Suppr."
+                        text: panel.tr("studio.music.deleteShort", null, "Suppr.")
                         enabled: panel.editable && !panel.busy
                         onClicked: {
                             actionProc.mode = "delete"
@@ -836,27 +845,27 @@ ColumnLayout {
         }
         StudioSmallText {
             theme: panel.editorColors
-            text: "Formats audio : MP3, WAV, FLAC, ALAC/M4A, OGG, OPUS, AIFF, WavPack, APE, AAC, WMA… Playlists standard : M3U, M3U8, PLS, XSPF."
+            text: panel.tr("studio.music.formatsNote", null, "Formats audio : MP3, WAV, FLAC, ALAC/M4A, OGG, OPUS, AIFF, WavPack, APE, AAC, WMA… Playlists standard : M3U, M3U8, PLS, XSPF.")
         }
     }
 
     StudioFold {
         id: enrichFold
-        title: "Enrichissement en ligne (jaquettes & styles)"
+        title: panel.tr("studio.music.enrichFold", null, "Enrichissement en ligne (jaquettes & styles)")
         expanded: false
         Layout.fillWidth: true
 
         StudioSmallText {
             theme: panel.editorColors
-            text: "Optionnel (désactivé par défaut). Les jaquettes, genres et identifications sont stockés uniquement dans SQLite et le cache local : tes fichiers audio ne sont jamais modifiés."
+            text: panel.tr("studio.music.enrichIntro", null, "Optionnel (désactivé par défaut). Les jaquettes, genres et identifications sont stockés uniquement dans SQLite et le cache local : tes fichiers audio ne sont jamais modifiés.")
         }
 
         StudioSwitch {
             id: enrichEnabledSwitch
-            text: "Activer l’enrichissement en ligne pour ce profil"
+            text: panel.tr("studio.music.enrichEnableSwitch", null, "Activer l’enrichissement en ligne pour ce profil")
             enabled: panel.editable
             checked: !!panel.enrichConfig.enabled
-            onToggled: panel.saveEnrichConfigPatch({ enabled: checked }, checked ? "Enrichissement en ligne activé." : "Enrichissement en ligne désactivé.")
+            onToggled: panel.saveEnrichConfigPatch({ enabled: checked }, checked ? panel.tr("studio.music.enrichEnabledMsg", null, "Enrichissement en ligne activé.") : panel.tr("studio.music.enrichDisabledMsg", null, "Enrichissement en ligne désactivé."))
         }
 
         // Live enrichment stats + progress card (S1 style)
@@ -896,8 +905,12 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         text: panel.musicEnriching
-                            ? (panel.musicSvc ? panel.musicSvc.indexStatusText : "Enrichissement…")
-                            : ((panel.enrichStats.missingCoverAlbums || 0) + " album(s) sans jaquette · "
+                            ? (panel.musicSvc ? panel.musicSvc.indexStatusText : panel.tr("studio.music.enriching", null, "Enrichissement…"))
+                            : panel.tr("studio.music.enrichStats", {
+                                covers: panel.enrichStats.missingCoverAlbums || 0,
+                                genres: panel.enrichStats.missingGenreAlbums || 0,
+                                enriched: panel.enrichStats.enrichedTracks || 0
+                            }, (panel.enrichStats.missingCoverAlbums || 0) + " album(s) sans jaquette · "
                                + (panel.enrichStats.missingGenreAlbums || 0) + " sans genre · "
                                + (panel.enrichStats.enrichedTracks || 0) + " piste(s) enrichies")
                         color: panel.musicEnriching ? panel.editorColors.accent : panel.editorColors.text
@@ -909,14 +922,14 @@ ColumnLayout {
                     StudioButton {
                         id: studioEnrichNowBtn
                         visible: !panel.musicEnriching
-                        text: "Enrichir"
+                        text: panel.tr("studio.music.enrichNow", null, "Enrichir")
                         enabled: panel.editable && !!panel.musicSvc && !!panel.enrichConfig.enabled && !panel.musicIndexing
                         onClicked: if (panel.musicSvc) panel.musicSvc.startBatchEnrich(200, false)
                     }
                     StudioButton {
                         id: studioStopEnrichBtn
                         visible: panel.musicEnriching
-                        text: "Stop"
+                        text: panel.tr("studio.music.stop", null, "Stop")
                         enabled: !!panel.musicSvc
                         onClicked: if (panel.musicSvc) panel.musicSvc.cancelEnrich()
                     }
@@ -953,7 +966,7 @@ ColumnLayout {
                 Text {
                     visible: panel.musicEnriching && !!(panel.musicSvc && panel.musicSvc.enrichCurrentItem)
                     Layout.fillWidth: true
-                    text: "Album : " + (panel.musicSvc ? panel.musicSvc.enrichCurrentItem : "")
+                    text: panel.tr("studio.music.albumPrefix", { name: panel.musicSvc ? panel.musicSvc.enrichCurrentItem : "" }, "Album : " + (panel.musicSvc ? panel.musicSvc.enrichCurrentItem : ""))
                     color: panel.editorColors.muted
                     font.pixelSize: 10
                     elide: Text.ElideRight
@@ -962,49 +975,49 @@ ColumnLayout {
             }
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Données à compléter" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.enrichDataHeading", null, "Données à compléter") }
         StudioSwitch {
-            text: "Télécharger les jaquettes manquantes (cache local)"
+            text: panel.tr("studio.music.fetchCovers", null, "Télécharger les jaquettes manquantes (cache local)")
             enabled: panel.editable
             checked: panel.enrichConfig.fetchCovers !== false
             onToggled: panel.saveEnrichConfigPatch({ fetchCovers: checked })
         }
         StudioSwitch {
-            text: "Récupérer les genres / styles musicaux"
+            text: panel.tr("studio.music.fetchGenres", null, "Récupérer les genres / styles musicaux")
             enabled: panel.editable
             checked: panel.enrichConfig.fetchGenre !== false
             onToggled: panel.saveEnrichConfigPatch({ fetchGenre: checked })
         }
         StudioSwitch {
-            text: "Ne jamais écraser les tags/jaquettes locaux existants"
+            text: panel.tr("studio.music.onlyMissing", null, "Ne jamais écraser les tags/jaquettes locaux existants")
             enabled: panel.editable
             checked: panel.enrichConfig.onlyMissing !== false
             onToggled: panel.saveEnrichConfigPatch({ onlyMissing: checked })
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Sources publiques (sans clé API)" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.publicSourcesHeading", null, "Sources publiques (sans clé API)") }
         StudioSwitch {
-            text: "MusicBrainz + Cover Art Archive (1 req/s, open source)"
+            text: panel.tr("studio.music.srcMusicBrainz", null, "MusicBrainz + Cover Art Archive (1 req/s, open source)")
             enabled: panel.editable
             checked: panel.enrichConfig.useMusicBrainz !== false
             onToggled: panel.saveEnrichConfigPatch({ useMusicBrainz: checked })
         }
         StudioSwitch {
-            text: "Deezer (jaquettes & genres, 50 req/5 s)"
+            text: panel.tr("studio.music.srcDeezer", null, "Deezer (jaquettes & genres, 50 req/5 s)")
             enabled: panel.editable
             checked: panel.enrichConfig.useDeezer !== false
             onToggled: panel.saveEnrichConfigPatch({ useDeezer: checked })
         }
         StudioSwitch {
-            text: "iTunes Search (jaquettes HD & genre, ~20 req/min)"
+            text: panel.tr("studio.music.srcItunes", null, "iTunes Search (jaquettes HD & genre, ~20 req/min)")
             enabled: panel.editable
             checked: panel.enrichConfig.useItunes !== false
             onToggled: panel.saveEnrichConfigPatch({ useItunes: checked })
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Sources avancées (clés optionnelles en chmod 0600)" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.advancedSourcesHeading", null, "Sources avancées (clés optionnelles en chmod 0600)") }
         StudioSwitch {
-            text: "Discogs (styles très précis : Synthwave, Post-Rock…)"
+            text: panel.tr("studio.music.srcDiscogs", null, "Discogs (styles très précis : Synthwave, Post-Rock…)")
             enabled: panel.editable
             checked: !!panel.enrichConfig.useDiscogs
             onToggled: panel.saveEnrichConfigPatch({ useDiscogs: checked })
@@ -1020,7 +1033,7 @@ ColumnLayout {
                 color: panel.editorColors.text
                 placeholderTextColor: panel.editorColors.muted
                 font.pixelSize: 11
-                placeholderText: panel.enrichConfig.hasDiscogsToken ? "Token Discogs configuré (0600) — saisir pour remplacer" : "Token personnel Discogs (optionnel)…"
+                placeholderText: panel.enrichConfig.hasDiscogsToken ? panel.tr("studio.music.discogsSavedPlaceholder", null, "Token Discogs configuré (0600) — saisir pour remplacer") : panel.tr("studio.music.discogsPlaceholder", null, "Token personnel Discogs (optionnel)…")
                 maximumLength: 256
                 background: StudioControlBackground {
                     owner: discogsTokenInput
@@ -1031,23 +1044,23 @@ ColumnLayout {
                 }
             }
             StudioButton {
-                text: "Sauver"
+                text: panel.tr("studio.music.save", null, "Sauver")
                 enabled: panel.editable && discogsTokenInput.text.trim().length > 0
                 onClicked: {
-                    panel.saveEnrichConfigPatch({ discogsToken: discogsTokenInput.text.trim() }, "Token Discogs enregistré (chmod 0600).")
+                    panel.saveEnrichConfigPatch({ discogsToken: discogsTokenInput.text.trim() }, panel.tr("studio.music.discogsSavedMsg", null, "Token Discogs enregistré (chmod 0600)."))
                     discogsTokenInput.text = ""
                 }
             }
             StudioButton {
                 visible: !!panel.enrichConfig.hasDiscogsToken
-                text: "Effacer"
+                text: panel.tr("studio.music.clear", null, "Effacer")
                 enabled: panel.editable
-                onClicked: panel.saveEnrichConfigPatch({ clearDiscogsToken: true }, "Token Discogs supprimé.")
+                onClicked: panel.saveEnrichConfigPatch({ clearDiscogsToken: true }, panel.tr("studio.music.discogsClearedMsg", null, "Token Discogs supprimé."))
             }
         }
 
         StudioSwitch {
-            text: "Empreinte audio AcoustID / Chromaprint (" + (panel.enrichConfig.fpcalcAvailable ? "fpcalc détecté" : "fpcalc absent") + ")"
+            text: panel.tr("studio.music.srcAcoustid", { status: panel.enrichConfig.fpcalcAvailable ? panel.tr("studio.music.fpcalcFound", null, "fpcalc détecté") : panel.tr("studio.music.fpcalcMissing", null, "fpcalc absent") }, "Empreinte audio AcoustID / Chromaprint (" + (panel.enrichConfig.fpcalcAvailable ? "fpcalc détecté" : "fpcalc absent") + ")")
             enabled: panel.editable
             checked: !!panel.enrichConfig.useAcoustid
             onToggled: panel.saveEnrichConfigPatch({ useAcoustid: checked })
@@ -1063,7 +1076,7 @@ ColumnLayout {
                 color: panel.editorColors.text
                 placeholderTextColor: panel.editorColors.muted
                 font.pixelSize: 11
-                placeholderText: panel.enrichConfig.hasAcoustidKey ? "Clé AcoustID configurée (0600) — saisir pour remplacer" : "Clé API AcoustID gratuite (optionnelle)…"
+                placeholderText: panel.enrichConfig.hasAcoustidKey ? panel.tr("studio.music.acoustidSavedPlaceholder", null, "Clé AcoustID configurée (0600) — saisir pour remplacer") : panel.tr("studio.music.acoustidPlaceholder", null, "Clé API AcoustID gratuite (optionnelle)…")
                 maximumLength: 256
                 background: StudioControlBackground {
                     owner: acoustidKeyInput
@@ -1074,18 +1087,18 @@ ColumnLayout {
                 }
             }
             StudioButton {
-                text: "Sauver"
+                text: panel.tr("studio.music.save", null, "Sauver")
                 enabled: panel.editable && acoustidKeyInput.text.trim().length > 0
                 onClicked: {
-                    panel.saveEnrichConfigPatch({ acoustidApiKey: acoustidKeyInput.text.trim() }, "Clé AcoustID enregistrée (chmod 0600).")
+                    panel.saveEnrichConfigPatch({ acoustidApiKey: acoustidKeyInput.text.trim() }, panel.tr("studio.music.acoustidSavedMsg", null, "Clé AcoustID enregistrée (chmod 0600)."))
                     acoustidKeyInput.text = ""
                 }
             }
             StudioButton {
                 visible: !!panel.enrichConfig.hasAcoustidKey
-                text: "Effacer"
+                text: panel.tr("studio.music.clear", null, "Effacer")
                 enabled: panel.editable
-                onClicked: panel.saveEnrichConfigPatch({ clearAcoustidKey: true }, "Clé AcoustID supprimée.")
+                onClicked: panel.saveEnrichConfigPatch({ clearAcoustidKey: true }, panel.tr("studio.music.acoustidClearedMsg", null, "Clé AcoustID supprimée."))
             }
         }
 
@@ -1094,7 +1107,7 @@ ColumnLayout {
             spacing: 6
             StudioButton {
                 Layout.fillWidth: true
-                text: "Vider cache d’échecs (" + (panel.enrichStats.cachedFailures || 0) + ")"
+                text: panel.tr("studio.music.clearFailureCache", { count: panel.enrichStats.cachedFailures || 0 }, "Vider cache d’échecs (" + (panel.enrichStats.cachedFailures || 0) + ")")
                 enabled: panel.editable && !panel.musicEnriching && (panel.enrichStats.cachedFailures || 0) > 0
                 onClicked: panel.resetEnrichCacheAction()
             }
@@ -1108,11 +1121,11 @@ ColumnLayout {
     }
 
     StudioFold {
-        title: "Waveform et lecture"
+        title: panel.tr("studio.music.playbackFold", null, "Waveform et lecture")
         expanded: true
         Layout.fillWidth: true
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Mode du waveform" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.waveformMode", null, "Mode du waveform") }
         StudioComboBox {
             id: waveModeCombo
             Layout.fillWidth: true
@@ -1128,7 +1141,7 @@ ColumnLayout {
             onActivated: panel.setSetting("waveformMode", ids[currentIndex])
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Style visuel du waveform" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.waveformStyle", null, "Style visuel du waveform") }
         StudioComboBox {
             id: waveStyleCombo
             Layout.fillWidth: true
@@ -1144,7 +1157,7 @@ ColumnLayout {
             onActivated: panel.setSetting("waveformStyle", ids[currentIndex])
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Affichage par défaut" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.defaultView", null, "Affichage par défaut") }
         StudioComboBox {
             id: viewModeCombo
             Layout.fillWidth: true
@@ -1160,7 +1173,7 @@ ColumnLayout {
             onActivated: panel.setSetting("viewMode", ids[currentIndex])
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Présentation Albums / Dossiers" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.groupsLayout", null, "Présentation Albums / Dossiers") }
         StudioComboBox {
             id: groupsLayoutCombo
             Layout.fillWidth: true
@@ -1176,7 +1189,7 @@ ColumnLayout {
             onActivated: panel.setSetting("groupsLayout", ids[currentIndex])
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Zoom jaquettes & texte : " + panel.prefs.contentZoom + " %" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.contentZoom", { zoom: panel.prefs.contentZoom }, "Zoom jaquettes & texte : " + panel.prefs.contentZoom + " %") }
         StudioSlider {
             id: contentZoomSlider
             Layout.fillWidth: true
@@ -1186,7 +1199,7 @@ ColumnLayout {
             onMoved: panel.setSetting("contentZoom", Math.round(value))
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Tri des pistes (réversible)" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.sortMode", null, "Tri des pistes (réversible)") }
         StudioComboBox {
             id: sortModeCombo
             Layout.fillWidth: true
@@ -1202,7 +1215,7 @@ ColumnLayout {
             onActivated: panel.setSetting("sortMode", ids[currentIndex])
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Répétition par défaut" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.repeatDefault", null, "Répétition par défaut") }
         StudioComboBox {
             id: repeatCombo
             Layout.fillWidth: true
@@ -1218,7 +1231,7 @@ ColumnLayout {
             onActivated: panel.setSetting("repeatMode", ids[currentIndex])
         }
 
-        StudioFieldLabel { theme: panel.editorColors; text: "Volume initial : " + panel.prefs.volume + " %" }
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.initialVolume", { volume: panel.prefs.volume }, "Volume initial : " + panel.prefs.volume + " %") }
         StudioSlider {
             Layout.fillWidth: true
             from: 0; to: 100; stepSize: 1
@@ -1228,32 +1241,32 @@ ColumnLayout {
         }
 
         StudioSwitch {
-            text: "Continuer la lecture hors page"
+            text: panel.tr("studio.music.continueOffPage", null, "Continuer la lecture hors page")
             enabled: panel.editable
             checked: panel.prefs.continueOffPage
             onToggled: panel.setSetting("continueOffPage", checked)
         }
         StudioSwitch {
             id: resumeSessionSwitch
-            text: "Reprendre la session précédente (piste, position, file)"
+            text: panel.tr("studio.music.resumeSession", null, "Reprendre la session précédente (piste, position, file)")
             enabled: panel.editable
             checked: panel.prefs.resumeSession
             onToggled: panel.setSetting("resumeSession", checked)
         }
         StudioSwitch {
-            text: "Afficher le panneau playlists (mode large)"
+            text: panel.tr("studio.music.showPlaylistPanel", null, "Afficher le panneau playlists (mode large)")
             enabled: panel.editable
             checked: panel.prefs.showPlaylist
             onToggled: panel.setSetting("showPlaylist", checked)
         }
         StudioSwitch {
-            text: "Afficher les badges de format (FLAC, WAV, MP3…)"
+            text: panel.tr("studio.music.showFormatBadges", null, "Afficher les badges de format (FLAC, WAV, MP3…)")
             enabled: panel.editable
             checked: panel.prefs.showFormatBadge
             onToggled: panel.setSetting("showFormatBadge", checked)
         }
         StudioSwitch {
-            text: "Lecture aléatoire par défaut (Shuffle)"
+            text: panel.tr("studio.music.defaultShuffle", null, "Lecture aléatoire par défaut (Shuffle)")
             enabled: panel.editable
             checked: panel.prefs.shuffle
             onToggled: panel.setSetting("shuffle", checked)
@@ -1261,7 +1274,7 @@ ColumnLayout {
 
         StudioSmallText {
             theme: panel.editorColors
-            text: "L’aperçu Studio reste strictement passif : aucune lecture ni analyse audio ne démarre dans l’éditeur."
+            text: panel.tr("studio.music.passivePreviewNote", null, "L’aperçu Studio reste strictement passif : aucune lecture ni analyse audio ne démarre dans l’éditeur.")
         }
     }
 }

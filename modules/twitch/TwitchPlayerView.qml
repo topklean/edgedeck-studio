@@ -82,7 +82,7 @@ Rectangle {
         page: playerPane.page
         anchors { right: parent.right; bottom: parent.bottom; margins: 10 }
         width: Math.max(44, Tokens.iconButtonSize); height: width
-        text: "Statistiques vidéo"; glyph: "stats"; selectedMode: true
+        text: (page && typeof page.tr === "function") ? page.tr("twitch.stats.button", null, "Statistiques vidéo") : "Statistiques vidéo"; glyph: "stats"; selectedMode: true
         visible: stats.allowed && page.toolbarShown && !page.toolbarDetailsOpen && !page.favoritesOpen && !stats.visible
         onClicked: stats.open()
     }
