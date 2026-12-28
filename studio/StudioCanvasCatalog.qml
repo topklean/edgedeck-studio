@@ -2525,7 +2525,8 @@ ColumnLayout {
                     readonly property bool canScrollPills: pillsFlick.contentWidth > pillsFlick.width + 1
                     readonly property bool pillsDragging: pillsDragHandler.active || pillsScrollBar.pressed
                     Layout.fillWidth: true
-                    Layout.preferredHeight: canScrollPills ? 44 : 32
+                    Layout.preferredHeight: canScrollPills ? 46 : 30
+                    Layout.bottomMargin: canScrollPills ? -8 : 0
                     clip: true
 
                     HoverHandler {
@@ -2571,7 +2572,7 @@ ColumnLayout {
                             right: parent.right
                             top: parent.top
                             bottom: parent.bottom
-                            bottomMargin: catalogPillsStrip.canScrollPills ? 14 : 0
+                            bottomMargin: catalogPillsStrip.canScrollPills ? 16 : 0
                         }
                         contentWidth: pillsRow.implicitWidth
                         contentHeight: height
@@ -2585,7 +2586,7 @@ ColumnLayout {
                             objectName: "catalogPillsScrollBar"
                             parent: catalogPillsStrip
                             x: 0
-                            y: catalogPillsStrip.height - height - 5
+                            y: pillsFlick.height + Math.round((catalogPillsStrip.height - pillsFlick.height - height) / 2)
                             width: catalogPillsStrip.width
                             height: 4
                             implicitHeight: 4
