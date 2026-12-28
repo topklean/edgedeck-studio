@@ -9,6 +9,7 @@ import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
 import "studio"
 import qs.plugins.devices.runtime as DevicePlugin
+import qs.plugins.streamdeck.runtime as StreamDeckPlugin
 
 ShellRoot {
     id: root
@@ -358,8 +359,8 @@ ShellRoot {
         id: profileManager
         i18n: i18nService
         rootDir: root.configDir
-        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
-        onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState() }
+        onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState(); StreamDeckPlugin.StreamDeckRuntime.instance.flushConfig() }
+        onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState(); StreamDeckPlugin.StreamDeckRuntime.instance.flushConfig() }
         onProfileDeleted: deletedDashboardPath => dashboard.forgetHistoryForPath(deletedDashboardPath)
         onProfileActivated: (profileId, profileDir, dashboardPath, initialLoad) => {
             deckState.editingDisplayOutput = ""
@@ -429,6 +430,7 @@ ShellRoot {
             }
             twitchFavoritesService.reloadAllForProfile()
             musicPlayerService.reloadForProfile()
+            StreamDeckPlugin.StreamDeckRuntime.instance.reloadForProfile()
             dashboard.notifyMusicLibraryChanged()
         }
         twitchAccountService.refresh()
@@ -489,7 +491,7 @@ ShellRoot {
             return wid ? JSON.parse(MusicPlayer.effective(owner, wid)) : JSON.parse(MusicPlayer.preferences("{}"))
         }
         audioRouting: audioRoutingService
-        enabled: root.needs(["music_player"])
+        enabled: root.needs(["music_player"]) || StreamDeckPlugin.StreamDeckRuntime.instance.needsMusic
         activeWidgetId: _activeMeta.wid
         fallbackFolderPath: _activeMeta.path
         resumeSession: _activePrefs.resumeSession
@@ -503,7 +505,7 @@ ShellRoot {
     }
     readonly property bool needsTwitch: requirements.needsTwitch
     readonly property bool needsObs: requirements.needsObs
-    readonly property bool obsActive: needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
+    readonly property bool obsActive: needsObs || StreamDeckPlugin.StreamDeckRuntime.instance.needsObs || !!(obsAccountService.info && obsAccountService.info.configured === true)
     readonly property bool needsChat: requirements.needsChat
     Timer { interval:1000; repeat:true; running:true; onTriggered:root.now=new Date() }
     DashboardCollectors {
@@ -562,7 +564,7 @@ ShellRoot {
             else if(line==="overview")root.overviewOpen=!root.overviewOpen
             else if(line==="prev")dashboard.nextPage(-1)
             else if(line==="next")dashboard.nextPage(1)
-            else if(line==="quit"){secondaryStores.flushAll();dashboard.save();Qt.quit()}
+            else if(line==="quit"){StreamDeckPlugin.StreamDeckRuntime.instance.shutdown();secondaryStores.flushAll();dashboard.save();Qt.quit()}
             else if(line==="notray"){console.warn("EdgeDeck: hôte tray indisponible");root.studioOpen=true}
         } }
         onExited:(code,status)=>{if(code!==0){console.warn("EdgeDeck: tray indisponible; configuration ouverte");root.studioOpen=true}}
@@ -574,13 +576,14 @@ ShellRoot {
         function hide():void { root.studioOpen=false }
         function next():void { dashboard.nextPage(1) }
         function previous():void { dashboard.nextPage(-1) }
-        function quit():void { musicPlayerService.flushSessionState();secondaryStores.flushAll();dashboard.save();Qt.quit() }
+        function quit():void { StreamDeckPlugin.StreamDeckRuntime.instance.shutdown();musicPlayerService.flushSessionState();secondaryStores.flushAll();dashboard.save();Qt.quit() }
         function audioOutputs():string { return audioRoutingService.snapshot() }
         function audioRoute(playerTarget:string, deviceId:string):string { return audioRoutingService.setRoute(playerTarget, deviceId) }
         function audioReset(playerTarget:string):string { return audioRoutingService.setRoute(playerTarget, "") }
     }
     Component.onCompleted:{
         DevicePlugin.DeviceRuntime.instance.startup()
+        StreamDeckPlugin.StreamDeckRuntime.instance.startup(root)
         for(let s of Quickshell.screens)console.log("EdgeDeck écran:",s.name,s.model,s.width,s.height)
         if(targets.length<1){console.warn("EdgeDeck: écran cible absent; vérifier EDGE_OUTPUT");studioOpen=true}
         collectors.checkCollectors()

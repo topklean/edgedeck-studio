@@ -1,0 +1,96 @@
+const assert = require("assert");
+const fs = require("fs");
+const path = require("path");
+const vm = require("vm");
+
+function loadQmlJs(relPath) {
+    const abs = path.resolve(__dirname, "..", relPath);
+    const src = fs.readFileSync(abs, "utf8").replace(/^\.pragma library\s*/m, "");
+    const ctx = { console };
+    vm.createContext(ctx);
+    vm.runInContext(src, ctx, { filename: abs });
+    return ctx;
+}
+
+const SD = loadQmlJs("plugins/streamdeck/StreamDeck.js");
+let passed = 0;
+function check(cond, msg) {
+    assert.ok(cond, msg);
+    passed += 1;
+}
+
+// 1. Model catalog
+check(SD.MODEL_ORDER.length === 4, "4 standard LCD models");
+check(SD.modelInfo("mini").cols === 3 && SD.modelInfo("mini").rows === 2 && SD.modelInfo("mini").keys === 6, "mini 3x2");
+check(SD.modelInfo("mk2").cols === 5 && SD.modelInfo("mk2").rows === 3 && SD.modelInfo("mk2").keys === 15, "mk2 5x3");
+check(SD.modelInfo("xl").cols === 8 && SD.modelInfo("xl").rows === 4 && SD.modelInfo("xl").keys === 32, "xl 8x4");
+check(SD.modelInfo("neo").cols === 4 && SD.modelInfo("neo").rows === 2 && SD.modelInfo("neo").keys === 8, "neo 4x2");
+check(SD.modelInfo("unknown").id === "mk2", "unknown falls back to mk2");
+
+// 2. Config CRUD & virtual devices
+let cfg = SD.defaultConfig();
+check(cfg.schemaVersion === 1, "schemaVersion 1");
+const s1 = SD.nextVirtualSerial(cfg);
+check(s1 === "virtual-1", "first virtual serial");
+cfg = SD.ensureDeviceConfig(cfg, s1, "mk2", "Desk MK.2", true);
+check(cfg.devices[s1].virtual === true && cfg.devices[s1].model === "mk2", "virtual device created");
+check(SD.nextVirtualSerial(cfg) === "virtual-2", "second virtual serial increments");
+
+// 3. Pages CRUD
+cfg = SD.addDevicePage(cfg, s1, "Streaming");
+check(cfg.devices[s1].pages.length === 2, "second page added");
+const p2Id = cfg.devices[s1].activePageId;
+cfg = SD.renameDevicePage(cfg, s1, p2Id, "OBS Live");
+check(SD.getDevicePage(cfg.devices[s1], p2Id).name === "OBS Live", "page renamed");
+check(SD.stepDevicePage(cfg.devices[s1], 1) === "page-1", "stepDevicePage wraps forward");
+check(SD.stepDevicePage(cfg.devices[s1], -1) === "page-1", "stepDevicePage wraps backward");
+
+// 4. Keys CRUD & needsObs / needsMusic
+check(SD.configNeedsObs(cfg) === false, "empty config does not need OBS");
+check(SD.configNeedsMusic(cfg) === false, "empty config does not need Music");
+cfg = SD.setKeyConfig(cfg, s1, "page-1", 0, {
+    actionType: "obs_scene",
+    label: "Live",
+    params: { sceneName: "Main" }
+});
+check(SD.configNeedsObs(cfg) === true, "obs_scene sets configNeedsObs");
+cfg = SD.setKeyConfig(cfg, s1, "page-1", 1, { actionType: "music_play_pause" });
+check(SD.configNeedsMusic(cfg) === true, "music_play_pause sets configNeedsMusic");
+cfg = SD.setKeyConfig(cfg, s1, "page-1", 2, {
+    actionType: "audio_mute",
+    params: { nodeKey: "in:mic-usb", nodeLabel: "Micro" }
+});
+check(SD.getKeyConfig(cfg.devices[s1], "page-1", 2).actionType === "audio_mute", "audio_mute stored");
+
+// Clearing a key removes slot cleanly
+cfg = SD.setKeyConfig(cfg, s1, "page-1", 1, SD.defaultKey());
+check(SD.configNeedsMusic(cfg) === false, "clearing music key clears configNeedsMusic");
+
+// Removing a page works and never removes last page
+cfg = SD.removeDevicePage(cfg, s1, p2Id);
+check(cfg.devices[s1].pages.length === 1, "page removed");
+cfg = SD.removeDevicePage(cfg, s1, "page-1");
+check(cfg.devices[s1].pages.length === 1, "cannot remove last page");
+
+// 5. Visual state resolution (OBS PGM/PRV/OFF, Audio MUTE/ON, Music PLAY, Deck page)
+const obsKey = SD.getKeyConfig(cfg.devices[s1], "page-1", 0);
+const visOff = SD.resolveKeyVisual(obsKey, { obs: { obs_connected: false } }, null, null);
+check(visOff.badge === "OFF" && visOff.state === "disconnected", "OBS disconnected badge");
+const visPgm = SD.resolveKeyVisual(obsKey, { obs: { obs_connected: true, current_scene: "Main" } }, null, null);
+check(visPgm.badge === "PGM" && visPgm.active === true && visPgm.state === "program", "OBS program badge");
+const visPrv = SD.resolveKeyVisual(obsKey, { obs: { obs_connected: true, studio_mode: true, preview_scene: "Main", current_scene: "Other" } }, null, null);
+check(visPrv.badge === "PRV" && visPrv.active === true && visPrv.state === "preview", "OBS preview badge");
+
+const micKey = SD.getKeyConfig(cfg.devices[s1], "page-1", 2);
+const visMuted = SD.resolveKeyVisual(micKey, { audioMutedByKey: { "in:mic-usb": true } }, null, null);
+check(visMuted.badge === "MUTE" && visMuted.state === "muted", "Audio muted badge");
+const visLive = SD.resolveKeyVisual(micKey, { audioMutedByKey: { "in:mic-usb": false } }, null, null);
+check(visLive.badge === "ON" && visLive.state === "active", "Audio active badge");
+
+const musVis = SD.resolveKeyVisual({ actionType: "music_play_pause" }, { musicPlaying: true, musicTrackTitle: "Track 1" }, null, null);
+check(musVis.badge === "PLAY" && musVis.active === true && musVis.sublabel === "Track 1", "Music playing visual");
+
+const pageVis = SD.resolveKeyVisual({ actionType: "deck_page", params: { pageId: "p-main", pageName: "Main" } }, { deckCurrentPage: "p-main" }, null, null);
+check(pageVis.active === true && pageVis.badge === "ACTIF", "Deck active page visual");
+
+console.log(`PASS test_streamdeck.js (${passed} assertions)`);

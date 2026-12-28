@@ -1,0 +1,2 @@
+module qs.plugins.streamdeck.runtime
+singleton StreamDeckRuntime StreamDeckRuntime.qml

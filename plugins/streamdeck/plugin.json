@@ -1,0 +1,12 @@
+{
+  "id": "streamdeck",
+  "name": "Stream Deck",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "dependencies": [],
+  "services": [],
+  "widgets": [],
+  "studioTabs": [
+    {"id": "streamdeck", "title": "Stream Deck", "view": "StudioPage.qml", "order": 20}
+  ]
+}
