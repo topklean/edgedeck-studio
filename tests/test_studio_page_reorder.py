@@ -249,6 +249,31 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertNotIn('StudioPalette.colors', qml)
         self.assertNotIn('store.theme', qml)
 
+        # Verify Stream Deck page drag & drop animations match Deck StudioPageList exactly.
+        sd_qml = (ROOT / 'modules/streamdeck/StreamDeckPagesEditor.qml').read_text(encoding='utf-8')
+        for token in (
+            'objectName: "sdPageDragGhost"',
+            'objectName: "sdPageDragGhostThumb"',
+            'transformOrigin: Item.Center',
+            'visible: sdPageListWrap.dragVisualActive',
+            'color: sdPageListWrap.dragSelected ? editor.colors.selected : editor.colors.surface',
+            'border.width: 1.5',
+            'to: 0.94',
+            'easing.overshoot: 2.2',
+            'easing.overshoot: 1.8',
+            'function cancelDragImmediately()',
+            'color: pageRow.isDragged',
+        ):
+            self.assertIn(token, sd_qml)
+        sd_start = sd_qml[sd_qml.index('id: sdPageDragStartAnim'):sd_qml.index('id: sdPageSettleAnim')]
+        self.assertNotIn('to: 1.02', sd_start)
+        self.assertIn('to: 0.55', sd_start)
+        self.assertIn('to: 0.94', sd_start)
+        self.assertIn('Easing.OutBack', sd_start)
+        sd_settle = sd_qml[sd_qml.index('id: sdPageSettleAnim'):sd_qml.index('onFinished: sdPageListWrap.completeSettle()')]
+        self.assertNotIn('to: 0.0', sd_settle)
+        self.assertIn('Easing.OutBack', sd_settle)
+
     def test_inspector_fold_option_b_pill_and_vertical_guide(self):
         fold = (ROOT / 'studio/StudioFold.qml').read_text(encoding='utf-8')
         props = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
