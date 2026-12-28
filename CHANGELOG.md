@@ -2,6 +2,22 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.2` (2026-12-28)
+
+### UX & Interface Studio
+- **Refonte visuelle & ergonomique de Studio** :
+  - Nouvelle palette par défaut indigo-sombre + accent violet `#8552f5` (`onAccent: #ffffff`) compatible avec les 9 thèmes (dont *Arctic Light*) et contrastes WCAG vérifiés.
+  - Panneaux arrondis (`radius: 12`), contrôles modernisés (`StudioButton`, `StudioSwitch` animé, `StudioSlider`, `StudioComboBox`, `StudioPropertyInput`, `StudioFold` en cartes encadrées).
+  - En-tête Studio avec pastille temps réel **`✓ Sauvegardé`** et sélecteur rapide d’écran Deck en pilule (quand `> 1` écran actif).
+  - Colonne `Pages` enrichie : recherche live, cartes avec vignette miniature passive de layout et compteur de widgets, pied de colonne avec `+ Nouvelle page`, `+ Exemple Monitoring` et switch rapide **`Boucler le swipe`** (`wrapPages`).
+  - Canvas : barre d’outils unifiée en pilules (titre inline, Undo/Redo/Suppr, Aimant/Grille, contrôle de **Zoom `− 100 % +`**) et sélection à **8 poignées lumineuses**.
+  - **Bibliothèque de widgets** : barre horizontale scrollable de pilules de catégories, recherche avec loupe et cartes de widgets verticales (icône, badge dimensions/présence, titre et sous-titre ; mode dense conservé).
+  - Inspecteur **`Propriétés du widget`** : carte d’identité du widget sélectionné (`L × H` en direct) et grille `2×2` compacte pour `X / Y / L / H`.
+  - Suppression des barres verticales d’accent dans les boutons/sections et de la ligne guide verticale dans `StudioFold`.
+- **Option « Apparence et informations → Hériter du design global » universelle (131/131 widgets)** :
+  - Présente sur tous les widgets (active sur les 97 widgets Monitoring & Synthèse ; grisée et cochée sur les 30 widgets carte suivant toujours le design global ; grisée et décochée sur les 4 widgets pleine page `system`, `favorites`, `twitch`, `video`) ainsi qu’en multi-sélection.
+  - Dictionnaires `i18n/en.js` et `i18n/fr.js` étendus à **`2 191` clés** en parité stricte ; ajout du test de régression `tests/test_inherit_global_design.js`.
+
 ## `0.7.1` (2026-12-28)
 
 ### Améliorations & Localisation intégrale (zéro chaîne en dur)

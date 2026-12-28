@@ -1,13 +1,28 @@
-# État de développement — v0.7.1
+# État de développement — v0.7.2
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.1` · **Tag release** : `v0.7.1` (précédent : `v0.7.0` `8e048ba`) · **Dérogations actives** : aucune.
-- **`main`** : release `0.7.1` — élimination complète des chaînes codées en dur (onglet `Périphériques`, `StudioHeader`, Lot 1 UI QML & helpers JS purs, Lot 2 services/contrôleurs QML & 17 backends Python via `backend/i18n.py` + `app.ini`), **`2 177` clés** `en`/`fr` en parité stricte (`+685` clés, `0` doublon, `0` clé `tr()` manquante).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.2` · **Tag release** : `v0.7.2` (précédent : `v0.7.1` `b165954`) · **Dérogations actives** : aucune.
+- **`main`** : release `0.7.2` — refonte UX Studio (`ux/studio-redesign` → `main` `aae3226`), option *Apparence et informations → Hériter du design global* étendue aux 131 widgets (grisée si non pertinent), suppression des barres verticales d’accent et guides dans les boutons/sections ; **`2 191` clés** `en`/`fr` en parité stricte.
 - **Branche candidate active** : aucune.
 
-## Dernier lot livré — Localisation intégrale Périphériques, UI, services QML & backends Python (`0.7.1`)
+## Dernier lot livré — Refonte UX Studio & option « Hériter du design global » universelle (`0.7.2`)
+- **Palette & Design System Studio** (`studio/StudioPalette.js`, `StudioSection`, `StudioControlBackground`, `StudioButton`, `StudioSwitch`, `StudioSlider`, `StudioComboBox`, `StudioPropertyInput`, `StudioFold`) :
+  - Palette par défaut indigo-sombre (`#0e1018` / `#141722` / `#181b29`) + accent violet `#8552f5` (`onAccent: #ffffff`), contrastes WCAG `≥ 4.5` (et focus `≥ 3.0`) vérifiés sur les 9 thèmes dont *Arctic Light*.
+  - Panneaux arrondis (`radius: 12`), contrôles arrondis (`radius: 8`), switch pilule animé, slider épaissi, sections repliables en cartes encadrées épurées (sans barres verticales d’accent ni guide vertical).
+- **En-tête, Pages, Canvas & Bibliothèque** (`StudioHeader`, `StudioPageList`, `StudioCanvasCatalog`) :
+  - En-tête avec pastille temps réel verte `✓ Sauvegardé` (adaptée thèmes sombre/clair) et sélecteur rapide d’écran Deck en pilule.
+  - Colonne `Pages` : recherche live, cartes `54 px` avec vignette miniature passive de layout (`editorColors` uniquement) + compteur de widgets, pied avec `+ Nouvelle page`, `+ Exemple Monitoring` et switch rapide `Boucler le swipe` (`wrapPages`).
+  - Canvas : barre d’outils unifiée en pilules (titre inline, Undo/Redo/Suppr, Aimant/Grille, Zoom `− 100 % +`) et sélection 8 poignées lumineuses.
+  - Bibliothèque de widgets : pilules horizontales de catégories scrollables (pilule active violette), recherche avec loupe et cartes verticales (icône + badge dimensions/présence + titre/sous-titre ; mode dense conservé).
+- **Inspecteur & couverture 131/131 « Hériter du design global »** (`StudioWidgetProperties`, `StudioGeoField`, `MonitorProperties`) :
+  - Carte d’identité du widget sélectionné (icône + nom + catégorie + pilule `L × H` live) et grille `2×2` de géométrie (`X / Y / L / H`).
+  - Section *Apparence et informations → Hériter du design global* présente pour les 131 widgets : active sur les 97 widgets Monitoring & Synthèse, grisée et cochée sur les 30 widgets carte suivant toujours le design global, grisée et décochée sur les 4 widgets pleine page (`system`, `favorites`, `twitch`, `video`) ; cohérence en multi-sélection.
+  - Suppression globale des barres verticales d’accent dans les boutons/sections (`StudioFold`, `StudioNavButton`, `StudioHeader`, `StudioPageList`, `StudioCanvasCatalog`, `StudioIconThemeSettings`, `DevicesView`).
+- **Validation réelle (`0.7.2`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `276/276` **PASS**, **100 % suites JS** (dont `test_inherit_global_design.js` `52` assertions) **PASS**, Bash **PASS**, AST/JSON/`241` SVG **PASS** ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; `qmltestrunner` offscreen (`tst_StudioTheme`, `tst_StudioTabs`, `tst_StudioPageCreation`, `tst_DevicesView`, `tst_I18n`, `tst_StudioSelectionFocus`, `tst_AccountSettings`, `tst_StudioAudioRoute`) **PASS** ; smoke Quickshell / Wayland & `./scripts/test-release.sh` : **SKIP** en sandbox (recette visuelle validée sur machine cible par le mainteneur avant fusion).
+
+## Lot précédent — Localisation intégrale Périphériques, UI, services QML & backends Python (`0.7.1`)
 - **Onglet `Périphériques` & `StudioHeader`** (`plugins/devices/Devices.js`, `plugins/devices/DevicesView.qml`, `studio/StudioHeader.qml`) :
   - Extraction et traduction EN/FR de tous les textes des cartes d’écrans, du pied de statut, des propriétés contextuelles, des modes d’affichage, des 10 codes VCP DDC/CI et des fiches techniques ; réactivité en direct (`activeLocale` + `_deckFeedbackSpec`) sans redémarrage.
   - Extraction des infobulles, en-tête et compteurs de profils/pages de `StudioHeader.qml`.
@@ -86,5 +101,5 @@
 - **Studio** : catalogue Option A+C (`SplitView`, rail 2 blocs `48 px`), rail Pages rétractable `48 px` sans flyout, bulles haute visibilité, icônes de pages éditables (`pages[].icon`, clic droit immédiat sur barre d’actions, dialogue sélecteur, thèmes d’icônes téléchargeables Openclipart CC0 + import local dans *Réglages globaux*), inspecteur Option B (`StudioFold` + accordéon), scrollbars fines auto-masquées `4–5 px`, export JSON, barre d’état avec zoom et statut sauvegarde.
 
 ## Dettes & points ouverts
-1. **Qualification `0.7.1` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
+1. **Qualification `0.7.2` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
 2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC).
