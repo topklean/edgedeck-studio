@@ -28,9 +28,7 @@ Item {
     signal trackFocusRequested()
     signal enrichFinished()
     signal tracksModelReset()
-    signal tracksModelAppended(var newItems)
     signal groupsModelReset()
-    signal groupsModelAppended(var newItems)
     signal jumpTracksToIndex(int targetIndex)
     signal jumpGroupsToIndex(int targetIndex)
 
@@ -117,7 +115,6 @@ Item {
         }
         return ""
     }
-    readonly property bool backgroundBusy: indexing || enriching
     readonly property int backgroundPercent: indexing ? indexPercent : (enriching ? enrichPercent : -1)
     property var libraryTracks: []
     property var favoritesMap: ({})
@@ -872,7 +869,6 @@ Item {
 
             if (queryTracksProc.appendMode) {
                 svc._storeTracksPage(pageIdx, data.tracks)
-                svc.tracksModelAppended(data.tracks)
                 if (svc._pendingAutoPlayIndex >= 0) {
                     const targetPlay = svc._pendingAutoPlayIndex
                     const trReady = svc.trackAt(targetPlay)
@@ -1033,7 +1029,6 @@ Item {
 
             if (queryGroupsProc.appendMode) {
                 svc._storeGroupsPage(pageIdx, data.groups)
-                svc.groupsModelAppended(data.groups)
             } else if (queryGroupsProc.jumpMode) {
                 svc.groupsBaseOffset = 0
                 svc.groupsActiveLetter = String(data.letter || "")
@@ -1770,10 +1765,6 @@ Item {
             }
             loadIndexedGroups(false, l)
         }
-    }
-
-    function resetLetterJump() {
-        jumpToLetter("#")
     }
 
     function loadIndexedGroupTracks(groupKey, autoPlay) {

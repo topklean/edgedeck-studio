@@ -185,10 +185,6 @@ function valueLabel(value) {
     return value === null || value === undefined || value === "" ? "Inconnu" : String(value)
 }
 
-function pairLabel(values, unit) {
-    return Array.isArray(values) && values.length === 2 ? values.join(" × ") + unit : "Inconnu"
-}
-
 function modeLabel(mode) {
     return mode ? mode.width + " × " + mode.height + " @ " + (mode.refreshMilliHz / 1000).toFixed(3) + " Hz" : "Inconnu"
 }

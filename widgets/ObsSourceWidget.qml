@@ -41,7 +41,6 @@ Item {
     readonly property bool obsConnected: sourceData.obs_connected === true
     readonly property bool obsDisconnected: !preview && !obsConnected
     readonly property var matchedItem: preview ? null : ObsSource.findItem(sourceData.scene_items, targetScene, targetSource)
-    readonly property bool itemFound: preview || !!matchedItem
     readonly property bool itemVisible: preview ? !isHideMode : (obsConnected && !!matchedItem && matchedItem.enabled === true)
     readonly property bool itemHidden: !preview && obsConnected && configured && !!matchedItem && matchedItem.enabled === false
     readonly property bool itemMissing: !preview && obsConnected && configured && !matchedItem

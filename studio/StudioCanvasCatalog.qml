@@ -5,7 +5,6 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
 import "../core/CanvasDrag.js" as CanvasDrag
-import "../design/Tokens.js" as Tokens
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
 import "../widgets/ObsSceneGrid.js" as ObsSceneGrid
@@ -41,7 +40,6 @@ ColumnLayout {
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
     readonly property var railModel: CatalogLogic.buildRailEntries(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], catalogSearchText)
-    readonly property var categoryEntries: railModel ? railModel.flat : []
     readonly property var catalogSections: CatalogLogic.buildSections(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], selectedCategoryId, catalogSearchText)
     readonly property int catalogTotalCount: railModel && railModel.all ? railModel.all.count : 0
     readonly property int catalogVisibleCount: {
@@ -85,13 +83,6 @@ ColumnLayout {
         if (!canvasCatalogSplit || canvasCatalogSplit.height <= 0 || catalogCollapsed) return
         const maxCanvasH = Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
         previewSlot.SplitView.preferredHeight = Math.max(120, Math.min(maxCanvasH, Math.round(canvasCatalogSplit.height * canvasSplitRatio)))
-    }
-    function resetCanvasSplitRatio() {
-        canvasSplitRatio = 0.43
-        if (win && typeof win.catalogCanvasRatio === "number")
-            win.catalogCanvasRatio = 0.43
-        if (catalogCollapsed) toggleCatalogCollapsed()
-        else syncCanvasSplitHeight()
     }
     function selectCatalogCategory(catId) {
         selectedCategoryId = catId || ""

@@ -16,7 +16,6 @@ Item {
     property var profiles: []
     property bool ready: false
     property bool busy: worker.running
-    property bool inspecting: inspector.running
     property string busyAction: ""
     property string lastMessage: ""
     property bool lastError: false

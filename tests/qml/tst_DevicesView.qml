@@ -99,7 +99,7 @@ Item {
         }
         function test_association_and_loss() {
             failOnWarning(/Binding loop detected|Unable to assign|ReferenceError|TypeError/)
-            compare(page.currentDeck.status, "resolved")
+            compare(page.candidate.status, "resolved")
             compare(page.edge.status, "resolved")
             compare(page.edge.target.name, "DP-3")
             tryVerify(() => !!findChild(page, "value_Échelle (Qt)"))
@@ -161,7 +161,7 @@ Item {
             })
             mouseClick(button)
             compare(page.requestedOutput, "HDMI-A-1")
-            compare(page.currentDeck.outputName, "DP-3")
+            compare(page.configuredOutput, "DP-3")
             page.screens = [first, scene.second]
             compare(page.candidate.status, "missing")
             compare(page.requestedOutput, "HDMI-A-1")
@@ -178,13 +178,12 @@ Item {
             compare(page.scanRevision, inactiveRevision)
             verify(!page.setRotation(90))
             verify(!page.choose("DP-3"))
-            page.resetChoice()
             compare(page.requestedOutput, "HDMI-A-1")
             scene.active = true
-            page.resetChoice()
+            verify(page.choose("DP-3"))
             compare(page.requestedOutput, "DP-3")
             first.width = 0
-            compare(page.currentDeck.target.capabilities.width, null)
+            compare(page.candidate.target.capabilities.width, null)
             verify(!page.checks.ready)
             first.width = 2560
             verify(page.checks.ready)

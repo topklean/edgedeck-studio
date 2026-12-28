@@ -80,11 +80,6 @@ ColumnLayout {
         runLibraryConfigMutation("lib-config", ["set-default-dir", "true", primaryPath], "Dossier ~/Music réactivé pour ce profil.")
     }
 
-    function addExcludedFolder(dirPath) {
-        if (!dirPath) return
-        runLibraryConfigMutation("lib-config", ["exclude-folder", dirPath, primaryPath], "Sous-dossier masqué pour ce profil (fichiers locaux conservés).")
-    }
-
     function restoreExcludedFolder(dirPath) {
         if (!dirPath) return
         runLibraryConfigMutation("lib-config", ["restore-excluded", dirPath], "Dossier réaffiché.")

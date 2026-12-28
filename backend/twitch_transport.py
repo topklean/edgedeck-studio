@@ -1,6 +1,5 @@
 """Twitch config and HTTP primitives; retry/error policy belongs to callers."""
 import json
-import os
 import re
 import stat
 import urllib.parse

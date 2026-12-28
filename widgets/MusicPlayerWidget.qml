@@ -32,11 +32,9 @@ Design.EdgeSurface {
     readonly property var playlistDrawer: playlistDrawerItem
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
     readonly property color accentCol: theme.accent
-    readonly property color secondaryCol: theme.secondary || theme.accent
     readonly property color surfaceCol: theme.surface
     readonly property color panelCol: theme.panel
     readonly property color borderCol: theme.border
-    readonly property color mutedCol: theme.muted
     readonly property color textCol: theme.text
     readonly property string effectiveFolder: folderPath.length > 0 ? folderPath : defaultMusicDir
 
@@ -483,14 +481,6 @@ Design.EdgeSurface {
         confirmDeleteId = ""
         addSearchQuery = ""
         musicService.ensureLibraryTracksLoaded()
-    }
-    function openBuiltInTrackPicker() {
-        if (!liveBound || !currentPlaylistEditable) return
-        addingTracksMode = !addingTracksMode
-        creatingPlaylist = false
-        confirmDeleteId = ""
-        addSearchQuery = ""
-        if (addingTracksMode) musicService.ensureLibraryTracksLoaded()
     }
     function createPlaylistAction(name) { if (liveBound) musicService.createPlaylist(name) }
     function commitTrackReorder(fromIdx, toIdx) { if (liveBound) musicService.commitTrackReorder(fromIdx, toIdx) }

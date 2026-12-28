@@ -34,7 +34,6 @@ Item {
         const v = player.metaData ? player.metaData.stringValue(MediaMetaData.AlbumTitle) : ""
         return v || ""
     }
-    readonly property var coverArt: player.metaData ? (player.metaData.value(MediaMetaData.CoverArtImage) || player.metaData.value(MediaMetaData.ThumbnailImage) || null) : null
 
     signal trackEnded()
     signal errorOccurred(string message)

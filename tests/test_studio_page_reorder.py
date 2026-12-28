@@ -14,12 +14,9 @@ class StudioPageReorderTest(unittest.TestCase):
         win = (ROOT / 'studio/StudioWindow.qml').read_text(encoding='utf-8')
 
         for fn in (
-            'function slotForY(',
-            'function targetIndexForSlot(',
             'function targetVisualSlot(',
             'function targetIndexForTopY(',
             'function rowShiftY(',
-            'function indicatorCenterY(',
         ):
             self.assertIn(fn, js)
         self.assertIn('.pragma library', js)
@@ -148,7 +145,6 @@ class StudioPageReorderTest(unittest.TestCase):
             'icons/actions/page.svg',
             'border.color: listPanel.editorColors.accent',
             'property bool overlayMode: false',
-            'readonly property bool interactionBusy:',
         ):
             self.assertIn(token, qml)
 
@@ -373,7 +369,7 @@ class StudioPageReorderTest(unittest.TestCase):
         self.assertIn('property string saveState: "saved"', store_qml)
         self.assertIn('function markPendingSave()', store_qml)
         self.assertIn('function clearPendingSave()', store_qml)
-        self.assertIn('function needsSave(state, savedComparable)', undo_js)
+        self.assertIn('function replacePresent(state, nextSnapshot)', undo_js)
 
         import importlib.util, tempfile, json
         spec = importlib.util.spec_from_file_location('export_dashboard', ROOT / 'backend/export_dashboard.py')

@@ -54,7 +54,7 @@ Item {
             devicesPage.screens=[scene.a,scene.b,scene.c]
             scene.devicesActive=true
             compare(devicesPage.candidate.status,"resolved")
-            devicesPage.resetChoice()
+            verify(devicesPage.choose("DP-3"))
             compare(devicesPage.requestedOutput,"DP-3")
             compare(sharedBroker.monitorFor(audioNode),monitorB)
             second.wanted=false

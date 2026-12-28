@@ -94,7 +94,7 @@ assert.match(view,/id: screenCard[\s\S]*?Layout.minimumHeight: 64[\s\S]*?implici
 assert.match(view,/objectName: "choose_" [\s\S]*?Layout.minimumHeight: 44/);
 assert.match(view,/if \(!enabled\) return false/);
 // Execute the actual page intentions against isolated state, including stale targets.
-const actions = view.match(/    function choose\(name\) \{[\s\S]*?\n    \}\n    function resetChoice\(\) \{[\s\S]*?\n    \}/);
+const actions = view.match(/    function choose\(name\) \{[\s\S]*?\n    \}/);
 assert.ok(actions);
 const ui = vm.createContext({Targets:{resolveDeck}, enabled:true, screens:[a,b,c],
     configuredOutput:'DP-3', requestedOutput:'DP-3'});
@@ -109,10 +109,10 @@ ui.screens=[a,b,c,c];
 assert.equal(ui.choose('HDMI-A-1'),false);
 ui.enabled=false;
 assert.equal(ui.choose('DP-1'),false);
-ui.resetChoice();
 assert.equal(ui.requestedOutput,'HDMI-A-1');
 ui.enabled=true;
-ui.resetChoice();
+ui.screens=[a,b,c];
+assert.equal(ui.choose('DP-3'),true);
 assert.equal(ui.requestedOutput,'DP-3');
 
 assert.doesNotMatch(entry+view,/DashboardStore|FileView|\bProcess\s*\{|\bSettings\s*\{|studioContext\.(?:store|win)\b|Quickshell\.exec/);
@@ -138,15 +138,14 @@ assert.equal(resolveDeck('primary',one.requestedOutput,one.screens).status,'miss
 assert.equal(resolveDeck('primary',two.requestedOutput,two.screens).status,'resolved');
 one.enabled=false;
 assert.equal(one.choose('DP-3'),false);
-one.resetChoice();
 assert.equal(one.requestedOutput,'HDMI-A-1');
-two.resetChoice();
+assert.equal(two.choose('DP-1'),true);
 assert.equal(two.requestedOutput,'DP-1');
 assert.equal(one.requestedOutput,'HDMI-A-1');
 one.screens=sharedScreens;
 one.enabled=true;
 assert.equal(resolveDeck('primary',one.requestedOutput,one.screens).status,'resolved');
-one.resetChoice();
+assert.equal(one.choose('DP-3'),true);
 assert.equal(one.requestedOutput,'DP-3');
 assert.equal(two.requestedOutput,'DP-1');
 assert.equal(JSON.stringify(sharedScreens),screensBefore);

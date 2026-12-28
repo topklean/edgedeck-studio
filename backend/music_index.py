@@ -126,16 +126,6 @@ def open_db(db_path):
     return conn
 
 
-def _is_within_root(path_str, root_str):
-    if not path_str or not root_str:
-        return False
-    ap = os.path.normpath(os.path.abspath(path_str))
-    ar = os.path.normpath(os.path.abspath(root_str))
-    if ap == ar:
-        return True
-    return ap.startswith(ar.rstrip(os.sep) + os.sep)
-
-
 def _strictly_below_root(path_str, root_str):
     if not path_str or not root_str:
         return False
@@ -1072,22 +1062,5 @@ def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='
             'totalCount': total_count,
             'tracks': tracks,
         }
-    finally:
-        conn.close()
-
-
-def find_group_key_for_track(track_path, mode='albums', cache_root=None):
-    db_path = default_index_path(cache_root=cache_root)
-    if not db_path.is_file() or not track_path:
-        return ''
-    ap = os.path.normpath(os.path.abspath(track_path))
-    conn = open_db(db_path)
-    try:
-        row = conn.execute('SELECT album_key, folder_path FROM tracks WHERE path = ?', (ap,)).fetchone()
-        if not row:
-            return ''
-        if mode == 'folders':
-            return 'dir:' + (row['folder_path'] or '').lower()
-        return row['album_key'] or ''
     finally:
         conn.close()

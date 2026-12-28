@@ -1,17 +1,5 @@
 // Pure M04 contract, playback/playlist helpers and Canvas waveform renderer for music_player.
 
-var AUDIO_EXTENSIONS = [
-    ".mp3", ".wav", ".flac", ".alac", ".m4a", ".aac", ".ogg", ".oga",
-    ".opus", ".aiff", ".aif", ".aifc", ".wv", ".ape", ".wma", ".mpc",
-    ".mp2", ".dsf", ".dff", ".caf", ".mka"
-];
-
-var LOSSLESS_EXTENSIONS = [
-    ".wav", ".flac", ".alac", ".aiff", ".aif", ".aifc", ".wv", ".ape", ".dsf", ".dff", ".caf"
-];
-
-var PLAYLIST_EXTENSIONS = [".m3u8", ".m3u", ".pls", ".xspf"];
-
 var WAVEFORM_MODES = [
     { id: "track", label: "Waveform de la piste" },
     { id: "live", label: "Temps réel (lecture)" },
@@ -98,11 +86,6 @@ function sortModeShortLabel(mode) {
     return found ? found.shortLabel : "Ordre";
 }
 
-function sortModeLabel(mode) {
-    const found = SORT_MODES.find(s => s.id === mode);
-    return found ? found.label : "Ordre personnalisé";
-}
-
 function cycleSortMode(mode) {
     const ids = SORT_MODES.map(s => s.id);
     const idx = ids.indexOf(mode);
@@ -175,29 +158,6 @@ function normalizeFolderListJson(v, maxItems) {
     const arr = normalizeFolderList(v, maxItems);
     if (arr === undefined) return undefined;
     return JSON.stringify(arr);
-}
-
-function addFolderUnique(list, folderPath, maxItems) {
-    const base = normalizeFolderList(list || [], maxItems) || [];
-    const added = normalizeFolderList([folderPath], 1) || [];
-    if (added.length === 0) return base;
-    if (base.indexOf(added[0]) >= 0) return base;
-    return base.concat(added).slice(0, maxItems || 64);
-}
-
-function removeFolderEntry(list, folderPath) {
-    const base = normalizeFolderList(list || [], 256) || [];
-    const target = (normalizeFolderList([folderPath], 1) || [""])[0];
-    if (!target) return base;
-    return base.filter(p => p !== target);
-}
-
-function buildSourcesJson(extraFolders, excludedFolders, useDefaultMusicDir) {
-    return JSON.stringify({
-        extra: normalizeFolderList(extraFolders || [], 32) || [],
-        excluded: normalizeFolderList(excludedFolders || [], 128) || [],
-        useDefaultDir: useDefaultMusicDir !== false
-    });
 }
 
 function preferences(value) {
@@ -683,21 +643,6 @@ function enqueueManyLast(queue, tracksToAdd) {
     return { queue: list, added: added };
 }
 
-function enqueueManyNext(queue, tracksToAdd) {
-    let list = Array.isArray(queue) ? queue.slice() : [];
-    if (!Array.isArray(tracksToAdd) || tracksToAdd.length === 0) return list;
-    const incoming = [];
-    const incomingSet = {};
-    for (let i = 0; i < tracksToAdd.length; i++) {
-        const t = tracksToAdd[i];
-        if (!t || typeof t !== "object" || !t.path || incomingSet[t.path]) continue;
-        incomingSet[t.path] = true;
-        incoming.push(t);
-    }
-    const rest = list.filter(item => item && item.path && !incomingSet[item.path]);
-    return incoming.concat(rest);
-}
-
 function _buildGroups(tracks, mode, query) {
     if (!Array.isArray(tracks) || tracks.length === 0) return [];
     const q = normalizeSearch(query);
@@ -869,27 +814,6 @@ function dropIndexForY(yInContent, rowStride, count) {
     if (!Number.isFinite(yInContent)) return 0;
     const idx = Math.floor(yInContent / rowStride);
     return Math.max(0, Math.min(count - 1, idx));
-}
-
-function isAudioExtension(name) {
-    if (typeof name !== "string") return false;
-    const dot = name.lastIndexOf(".");
-    if (dot < 0) return false;
-    return AUDIO_EXTENSIONS.indexOf(name.slice(dot).toLowerCase()) >= 0;
-}
-
-function isLosslessExtension(name) {
-    if (typeof name !== "string") return false;
-    const dot = name.lastIndexOf(".");
-    if (dot < 0) return false;
-    return LOSSLESS_EXTENSIONS.indexOf(name.slice(dot).toLowerCase()) >= 0;
-}
-
-function isPlaylistExtension(name) {
-    if (typeof name !== "string") return false;
-    const dot = name.lastIndexOf(".");
-    if (dot < 0) return false;
-    return PLAYLIST_EXTENSIONS.indexOf(name.slice(dot).toLowerCase()) >= 0;
 }
 
 function demoWaveform(barCount) {

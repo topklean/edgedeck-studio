@@ -20,13 +20,11 @@ import os
 from pathlib import Path
 import re
 import shutil
-import stat
 import sys
 import tempfile
 import unicodedata
 
 from profile_paths import (
-    SAFE_PROFILE_ID_RE,
     legacy_accounts_dir,
     studio_root_dir,
     valid_profile_id,

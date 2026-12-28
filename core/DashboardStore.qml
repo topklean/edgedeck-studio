@@ -709,30 +709,6 @@ Item {
         return ids.length > 0 ? ids[ids.length - 1] : ""
     }
     property real editSnapStep: 0.5
-    function moveWidgetDrag(id, ox, oy, ow, oh, dx, dy, write) {
-        const i = widgetIndex(id)
-        if (!ready || i < 0 || !Number.isFinite(dx) || !Number.isFinite(dy)) return false
-        const cur = widgets.get(i)
-        const pageItems = items(cur.pid)
-        const st = editSnapStep > 0 ? editSnapStep : 0.5
-        const tx = L.roundGrid(ox + dx, st)
-        const ty = L.roundGrid(oy + dy, st)
-        const candidates = [[tx, ty], [tx, cur.gy], [cur.gx, ty]]
-        for (const pos of candidates) {
-            const r = L.rect(cur.kind, pos[0], pos[1], ow, oh, 0.05, gridBounds)
-            if (r && L.fits(r, pageItems, id, cur.kind)) {
-                if (cur.gx !== r.gx || cur.gy !== r.gy || cur.gw !== r.gw || cur.gh !== r.gh) {
-                    widgets.set(i, r)
-                    revision++
-                    if (write) save()
-                    else markPendingSave()
-                }
-                return true
-            }
-        }
-        status = "Placement refusé : chevauchement"
-        return false
-    }
     function moveWidgetsGroup(origins, dx, dy, write) {
         if (!ready || !Array.isArray(origins) || origins.length === 0) return false
         const pageItems = items(currentPage)

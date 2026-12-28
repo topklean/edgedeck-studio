@@ -109,7 +109,6 @@ Item {
     property int scanRevision: 0
     readonly property var scanStats: Devices.scanStats(screens)
     readonly property var inventory: Devices.describe(screens, Targets.resolveDeck)
-    readonly property var currentDeck: Targets.resolveDeck("primary", configuredOutput, screens)
     readonly property var candidate: Targets.resolveDeck("primary", requestedOutput, screens)
     readonly property var predictedStudio: Devices.studioName(requestedOutput, configuredStudio, screens)
     readonly property var checks: Devices.prerequisites(inventory.rows, predictedStudio, candidate)
@@ -208,9 +207,6 @@ Item {
         if (!deck || deck.status !== "resolved") return false
         requestedOutput = name
         return true
-    }
-    function resetChoice() {
-        if (enabled) requestedOutput = configuredOutput
     }
 
     function requestScan() {
