@@ -2,6 +2,20 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.1` (2026-12-28)
+
+### Stream Deck — Parité animations drag & drop, 20 actions standard & 16 actions OBS WS v5
+- **Animations drag & drop colonne `Pages` Stream Deck** (`modules/streamdeck/StreamDeckPagesEditor.qml`, `tests/test_page_reorder.js`, `tests/test_studio_page_reorder.py`) :
+  - Parité exacte avec la colonne `Pages` du Deck (`StudioPageList.qml`) : rétrécissement au drag (`scale: 1.0 → 0.94`, `Easing.OutBack` `overshoot: 2.2`, `opacity → 0.55`), dépose avec rebond et solidification (`scale → 1.0`, `opacity → 1.0`), fantôme complet avec compteur de touches, carte d'origine sur fond foncé nuancé et annulation propre au repli/changement d'appareil.
+- **20 actions standard Stream Deck & Système** (`modules/streamdeck/StreamDeck.js`, `streamdeck_config.py`, `streamdeck_sysaction.py`, `runtime/StreamDeckRuntime.qml`, `StreamDeckPagesEditor.qml`, `studio/StudioPages.qml`) :
+  - **Catégorie `Stream Deck` (+14)** : Accueil (`sd_home`), Retour (`sd_back`), Dossier avec bouton Retour auto (`sd_folder`), Indicateur de page (`sd_page_indicator`), Changer de profil (`sd_profile`), Luminosité +/−/palier ou cycle (`sd_brightness_up/down/set`), Veille écran LCD avec réveil au 1er appui (`sd_sleep`), Multi-action (`sd_multi_action`), Multi-action bascule A/B (`sd_multi_switch`), Minuterie compte à rebours live (`sd_timer`), Horloge/Date live (`sd_clock`), Séparateur/Étiquette (`sd_separator`).
+  - **Catégorie `Système` (+6, exécuteur Python M06 `streamdeck_sysaction.py`)** : Raccourci clavier (`sys_hotkey`), Bascule de raccourci (`sys_hotkey_switch`), Saisie de texte (`sys_text`), Ouvrir application/fichier (`sys_open`), Ouvrir site web (`sys_url`), Commande/script (`sys_command`).
+- **16 actions OBS Studio WebSocket v5 & UX unifiée « 1 widget = 1 action »** (`backend/obs_stream.py`, `core/DashboardCollectors.qml`, `shell.qml`, `core/plugin_registry.py`, `plugins/obs_actions/plugin.json`, `widgets/PluginAction.js`, `widgets/WidgetHost.qml`, `core/DeckCanvas.qml`, `studio/StudioCanvasCatalog.qml`, `studio/StudioCatalog.js`, `studio/StudioWidgetProperties.qml`, `studio/StudioPluginActionProperties.qml`) :
+  - Ajout de 16 commandes OBS WebSocket v5 (`toggle_stream`, `toggle_record`, `toggle_record_pause`, `toggle_replay_buffer`, `save_replay_buffer`, `toggle_virtualcam`, `toggle_studio_mode`, `trigger_transition`, `set_preview_scene`, `set_scene_collection`, `set_profile`, `toggle_input_mute`, `set_input_volume`, `media_action`, `save_screenshot`, `create_record_chapter`) + snapshot enrichi (`recording`, `recording_paused`, `replay_active`, `virtualcam_active`, `studio_mode`, `collections`, `profiles`, `inputs`) exposées dans `plugins/obs_actions/plugin.json` (`21` actions OBS ciblant `streamdeck` et `deck`).
+  - Regroupement automatique de toutes les actions `obs_actions.*` sous la catégorie **`OBS Studio`** côté Stream Deck (la pilule `Plugins` n'apparaît que pour les plugins tiers hors catégories natives) et affichage direct dans la catégorie **OBS** de la bibliothèque de widgets du Deck avec pastille `×N` et inspecteur dédié sans menu caché.
+  - Correctifs `PluginAction.js` (contrat M04 `rules` conforme à `LayoutPersistence.setting`) et `DeckCanvas.qml` / `WidgetHost.qml` (`store: canvasRoot.deckStore` transmis à `PluginActionWidget` sur le Deck).
+- **Localisation** : **`2 397` clés** `en`/`fr` en parité stricte (`tests/test_i18n.js` **PASS**).
+
 ## `0.8.0` (2026-12-28)
 
 ### Intégration Elgato Stream Deck (Lot 1 MVP)

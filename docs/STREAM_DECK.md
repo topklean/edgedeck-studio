@@ -48,3 +48,10 @@ La configuration des appareils et des touches est stockée par profil dans :
 `~/.config/edge-deck-studio/profiles/<id>/streamdecks.json`
 
 Elle est automatiquement clonée avec les profils et ne modifie pas le schéma 1 de `dashboard.json`.
+
+## 5. Actions intégrées (v0.8.1)
+
+- **Stream Deck** : navigation (`Page`, `Précédente`, `Suivante`, `Accueil`, `Retour`, `Dossier` avec bouton Retour auto, `N° de page`), changement de profil EdgeDeck, luminosité (`+` / `−` / palier ou cycle), veille écran LCD (réveil au premier appui), `Multi-action`, `Multi-action bascule` (A/B), `Minuterie` live, `Horloge / Date` live, `Séparateur`.
+- **OBS Studio** (`plugins/obs_actions/plugin.json`, partagées Stream Deck & Deck) : scènes, sources, filtres, macros, Stream ON/OFF, Enregistrement ON/OFF & Pause, Replay Buffer ON/OFF & Sauvegarde, Caméra virtuelle, Mode Studio & Transition, Scène d'aperçu, Collection de scènes, Profil OBS, Mute & Volume audio OBS, Contrôle média, Capture d'écran, Chapitre d'enregistrement et Reconnexion WebSocket.
+- **Système (OS)** (`modules/streamdeck/streamdeck_sysaction.py`) : raccourcis clavier, bascule de raccourci, saisie de texte, ouverture d'application/fichier, ouverture d'URL, commande shell.  
+  *Note Wayland (Niri/Hyprland/Sway)* : installez `wtype` (`sudo pacman -S wtype`) pour l'envoi de raccourcis clavier et la saisie de texte (ou `xdotool` sous X11).

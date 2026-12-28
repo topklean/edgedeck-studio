@@ -1,12 +1,21 @@
-# État de développement — v0.8.0
+# État de développement — v0.8.1
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.0` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release mineure `0.8.0` — intégration **Elgato Stream Deck** (Lot 1 MVP), socle plugins unifié **M07 `actions[]`** (Lots A & B + pilote `plugins/obs_actions/` + découverte opt-in utilisateur + widget Deck `plugin_action` `132` kinds), parité complète UX/raccourcis/layout dans `Pages et widgets`, factorisation `StudioDragGrip` / `PageReorder.js`, documentation d'installation Stream Deck (`docs/INSTALLATION.md`, `docs/STREAM_DECK.md`), **`2 332` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.1` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.1` — parité animations drag & drop `Pages` Stream Deck, **20 actions standard Stream Deck + Système** (`streamdeck_sysaction.py`), **16 nouvelles actions OBS WebSocket v5** (`21` actions dans `plugins/obs_actions/plugin.json`), UX unifiée **1 widget = 1 action** dans le catalogue Deck + catégorie `OBS Studio` Stream Deck, correctifs `PluginAction.js` M04 `rules` et `DeckCanvas`/`WidgetHost` `store`, **`2 397` clés** `en`/`fr` en parité stricte.
 
-## Dernier lot livré — Intégration Elgato Stream Deck & Socle plugins M07 (`0.8.0`)
+## Dernier lot livré — Parité drag Pages, 20 actions Stream Deck/Système & 16 actions OBS WS v5 (`0.8.1`)
+- **Parité drag & drop colonne `Pages` Stream Deck** (`fix/streamdeck-page-drag-anim` → `main`) :
+  - `sdPageDragStartAnim` (`scale: 1.0 → 0.94`, `OutBack`, `opacity → 0.55`), `sdPageSettleAnim` (`scale → 1.0`, `opacity → 1.0`), fantôme complet avec compteur, fond foncé nuancé sur la carte d’origine et `cancelDragImmediately()`.
+- **20 actions standard Stream Deck & Système** (`feat/streamdeck-standard-actions` → `main`) :
+  - 14 actions `sd_*` (Accueil, Retour avec historique, Dossier + Retour auto, Indicateur de page, Profil EdgeDeck, Luminosité `+/-`/palier/cycle, Veille écran LCD + réveil, Multi-action, Multi-action bascule A/B, Minuterie live, Horloge/Date live, Séparateur) et 6 actions `sys_*` (Raccourci, Bascule raccourci, Texte, Ouvrir app/fichier, URL, Commande) exécutées via le helper isolé M06 `modules/streamdeck/streamdeck_sysaction.py`.
+- **16 actions OBS WebSocket v5 & UX 1 widget = 1 action** (`feat/obs-standard-actions` → `main`) :
+  - `backend/obs_stream.py` (snapshot enrichi + 16 commandes WS v5), méthode générique `sendObsAction()` (`DashboardCollectors.qml`, `shell.qml`), `plugins/obs_actions/plugin.json` (`21` actions ciblant `streamdeck` + `deck`), classement automatique sous `OBS Studio` (`categoryIdForAction`), exposition directe dans le catalogue Deck avec badge `×N` et inspecteur dédié, correctifs `PluginAction.js` (`rules`) et `DeckCanvas`/`WidgetHost` (`store: canvasRoot.deckStore`).
+- **Validation réelle (`0.8.1`)** : `test_streamdeck.js` (`82`), `test_page_reorder.js`, `test_i18n.js` (`2 397` clés), `test_studio_catalog.js` (`426`), `test_studio_minimal.js` (`3 339`), `test_dashboard_requirements.js`, Python `unittest` (`test_streamdeck.py`, `test_obs_stream.py`, `test_plugin_registry.py`, `test_studio_page_reorder.py` `35/35`), `./scripts/test-plugin obs_actions --static`, `python3 scripts/test-qml.py lint` (`0` erreur) et `qmltestrunner` offscreen (`tst_StreamDeckView.qml` `6/6`, `tst_StudioPageCreation.qml` `6/6`, `tst_DashboardRequirements.qml` `4/4`, `0` warning) **PASS** ; recette visuelle et fonctionnelle sur machine cible validée par le mainteneur avant fusion.
+
+## Lot précédent — Intégration Elgato Stream Deck & Socle plugins M07 (`0.8.0`)
 - **Stream Deck Lot 1 MVP (`modules/streamdeck/`)** :
   - Worker Python HID + Pillow (`streamdeck_worker.py`, `streamdeck_config.py`, `StreamDeck.js`), modèles Mini `3×2` / MK.2 `5×3` / XL `8×4` / Neo `4×2` + boîtiers virtuels Studio, auto-détection venv `~/.local/share/edge-deck-studio/streamdeck-venv`, persistance atomique par profil `profiles/<id>/streamdecks.json` (clonage inclus dans `backend/profiles.py`).
   - Singleton M05 `StreamDeckRuntime.qml` branché sur les services uniques du Deck (OBS, PipeWire Audio, MusicService, navigation Deck/Stream Deck), avec pile **Undo/Redo** 10 états et opérations en lot atomiques (`setKeysBatch`, `clearKeysBatch`).
