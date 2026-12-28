@@ -24,6 +24,15 @@ ColumnLayout {
     readonly property var editorColors: StudioPalette.forItem(canvasPanel)
     required property var win
     required property real viewportHeight
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     function brandIcon(kind) { return CatalogLogic.brandIcon(kind) }
     function categoryIconInfo(group) { return CatalogLogic.categoryIconInfo(group) }
     property string selectedCategoryId: ""
@@ -426,7 +435,7 @@ ColumnLayout {
         implicitHeight: compact ? 34 : 52
         padding: compact ? 6 : 8
         hoverEnabled: true
-        Accessible.name: "Ajouter " + spec.name
+        Accessible.name: canvasPanel.tr("studio.catalog.addWidgetAccessible", { name: spec.name }, "Ajouter " + spec.name)
 
         background: Rectangle {
             radius: catalogCard.compact ? 5 : 7
@@ -644,7 +653,7 @@ ColumnLayout {
             padding: 0
             hoverEnabled: true
             focusPolicy: Qt.NoFocus
-            Accessible.name: "Renommer la page"
+            Accessible.name: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
             opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
             Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
             onClicked: canvasPanel.startPageTitleEdit()
@@ -674,7 +683,7 @@ ColumnLayout {
                 id: canvasRenameTip
                 visible: canvasRenameBtn.hovered
                 delay: 300
-                text: "Renommer la page"
+                text: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
                 background: Rectangle {
                     color: canvasPanel.editorColors.panel
                     border.width: 1
@@ -740,7 +749,7 @@ ColumnLayout {
             padding: 0
             hoverEnabled: true
             focusPolicy: Qt.NoFocus
-            Accessible.name: "Valider le titre de la page"
+            Accessible.name: canvasPanel.tr("studio.catalog.confirmPageTitle", null, "Valider le titre de la page")
             onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
             background: Rectangle {
                 radius: 4
@@ -778,7 +787,9 @@ ColumnLayout {
             objectName: "canvasUndoButton"
             iconFile: "undo.svg"
             enabled: win.store.ready && !!win.store.canUndo
-            tip: win.store.canUndo ? "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z" : "Annuler · Ctrl+Z"
+            tip: win.store.canUndo
+                ? canvasPanel.tr("studio.catalog.undoCount", { count: win.store.undoCount }, "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z")
+                : canvasPanel.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
             onClicked: win.undoAction()
         }
 
@@ -786,7 +797,9 @@ ColumnLayout {
             objectName: "canvasRedoButton"
             iconFile: "redo.svg"
             enabled: win.store.ready && !!win.store.canRedo
-            tip: win.store.canRedo ? "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z" : "Refaire · Ctrl+Shift+Z"
+            tip: win.store.canRedo
+                ? canvasPanel.tr("studio.catalog.redoCount", { count: win.store.redoCount }, "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z")
+                : canvasPanel.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
             onClicked: win.redoAction()
         }
 
@@ -802,7 +815,9 @@ ColumnLayout {
             iconFile: "trash.svg"
             destructive: true
             enabled: win.selectedCount > 0 && win.store.ready
-            tip: win.selectedCount > 1 ? "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)" : "Supprimer le widget sélectionné (Suppr)"
+            tip: win.selectedCount > 1
+                ? canvasPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
+                : canvasPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
             onClicked: win.requestSelectionDeletion()
         }
 
@@ -817,7 +832,9 @@ ColumnLayout {
             objectName: "canvasSnapToggleButton"
             iconFile: "magnet.svg"
             active: !win || win.canvasSnapToGrid !== false
-            tip: active ? "Aimant de grille activé (cliquer pour placement libre)" : "Aimant de grille désactivé (cliquer pour magnétiser)"
+            tip: active
+                ? canvasPanel.tr("studio.catalog.snapOnTip", null, "Aimant de grille activé (cliquer pour placement libre)")
+                : canvasPanel.tr("studio.catalog.snapOffTip", null, "Aimant de grille désactivé (cliquer pour magnétiser)")
             onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
         }
 
@@ -851,17 +868,17 @@ ColumnLayout {
             GridSizeChip {
                 sizeKey: "half"
                 labelText: "÷2"
-                tip: "Taille de grille divisée par 2 (128 × 36)"
+                tip: canvasPanel.tr("studio.catalog.gridHalfTip", null, "Taille de grille divisée par 2 (128 × 36)")
             }
             GridSizeChip {
                 sizeKey: "normal"
                 labelText: "1×"
-                tip: "Taille de grille actuelle (64 × 18)"
+                tip: canvasPanel.tr("studio.catalog.gridNormalTip", null, "Taille de grille actuelle (64 × 18)")
             }
             GridSizeChip {
                 sizeKey: "double"
                 labelText: "×2"
-                tip: "Taille de grille multipliée par 2 (32 × 9)"
+                tip: canvasPanel.tr("studio.catalog.gridDoubleTip", null, "Taille de grille multipliée par 2 (32 × 9)")
             }
         }
 
@@ -1609,7 +1626,9 @@ ColumnLayout {
                         padding: 0
                         hoverEnabled: true
                         focusPolicy: Qt.NoFocus
-                        Accessible.name: canvasPanel.catalogCollapsed ? "Afficher le catalogue de widgets" : "Replier le catalogue de widgets"
+                        Accessible.name: canvasPanel.catalogCollapsed
+                            ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
+                            : canvasPanel.tr("studio.catalog.collapseCatalog", null, "Replier le catalogue de widgets")
                         onClicked: canvasPanel.toggleCatalogCollapsed()
                         background: StudioControlBackground {
                             owner: catalogCollapseBtn
@@ -1637,7 +1656,9 @@ ColumnLayout {
                             id: collapseCatTip
                             visible: catalogCollapseBtn.hovered
                             delay: 300
-                            text: canvasPanel.catalogCollapsed ? "Afficher le catalogue de widgets" : "Replier le catalogue pour agrandir le canvas"
+                            text: canvasPanel.catalogCollapsed
+                                ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
+                                : canvasPanel.tr("studio.catalog.collapseCatalogTip", null, "Replier le catalogue pour agrandir le canvas")
                             background: Rectangle {
                                 color: canvasPanel.editorColors.panel
                                 border.width: 1
@@ -1662,7 +1683,7 @@ ColumnLayout {
                             spacing: 6
                             StudioHeading {
                                 theme: canvasPanel.editorColors
-                                text: "CATALOGUE"
+                                text: canvasPanel.tr("studio.catalog.heading", null, "CATALOGUE")
                             }
                             Rectangle {
                                 implicitWidth: Math.max(24, catalogCountBadge.implicitWidth + 10)
@@ -1704,7 +1725,7 @@ ColumnLayout {
 
                         Text {
                             anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 4 }
-                            text: "Cliquer pour ouvrir le catalogue"
+                            text: canvasPanel.tr("studio.catalog.clickToOpen", null, "Cliquer pour ouvrir le catalogue")
                             font.pixelSize: 11
                             color: canvasPanel.editorColors.muted
                             textFormat: Text.PlainText
@@ -1739,7 +1760,7 @@ ColumnLayout {
                             selectionColor: canvasPanel.editorColors.accent
                             selectedTextColor: canvasPanel.editorColors.onAccent
                             selectByMouse: true
-                            placeholderText: "Rechercher un widget, un groupe ou un style…"
+                            placeholderText: canvasPanel.tr("studio.catalog.searchPlaceholder", null, "Rechercher un widget, un groupe ou un style…")
                             background: Rectangle {
                                 radius: 6
                                 color: canvasPanel.editorColors.bg
@@ -1769,7 +1790,7 @@ ColumnLayout {
                             padding: 0
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: "Effacer la recherche"
+                            Accessible.name: canvasPanel.tr("studio.catalog.clearSearch", null, "Effacer la recherche")
                             onClicked: {
                                 catalogSearchField.text = ""
                                 catalogSearchField.forceActiveFocus()
@@ -1806,7 +1827,7 @@ ColumnLayout {
                             padding: 0
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: "Vue cartes"
+                            Accessible.name: canvasPanel.tr("studio.catalog.cardsView", null, "Vue cartes")
                             onClicked: canvasPanel.setCatalogCompactMode(false)
                             background: StudioControlBackground {
                                 owner: cardsModeBtn
@@ -1837,7 +1858,7 @@ ColumnLayout {
                                 id: cardsModeTip
                                 visible: cardsModeBtn.hovered
                                 delay: 300
-                                text: "Affichage en cartes"
+                                text: canvasPanel.tr("studio.catalog.cardsViewTip", null, "Affichage en cartes")
                                 background: Rectangle {
                                     color: canvasPanel.editorColors.panel
                                     border.width: 1
@@ -1863,7 +1884,7 @@ ColumnLayout {
                             padding: 0
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: "Vue liste dense"
+                            Accessible.name: canvasPanel.tr("studio.catalog.compactView", null, "Vue liste dense")
                             onClicked: canvasPanel.setCatalogCompactMode(true)
                             background: StudioControlBackground {
                                 owner: compactModeBtn
@@ -1893,7 +1914,7 @@ ColumnLayout {
                                 id: compactModeTip
                                 visible: compactModeBtn.hovered
                                 delay: 300
-                                text: "Affichage en liste dense"
+                                text: canvasPanel.tr("studio.catalog.compactViewTip", null, "Affichage en liste dense")
                                 background: Rectangle {
                                     color: canvasPanel.editorColors.panel
                                     border.width: 1
@@ -2013,7 +2034,7 @@ ColumnLayout {
                                         padding: 0
                                         hoverEnabled: true
                                         focusPolicy: Qt.NoFocus
-                                        Accessible.name: "Rétracter le rail des catégories"
+                                        Accessible.name: canvasPanel.tr("studio.catalog.collapseRail", null, "Rétracter le rail des catégories")
                                         onClicked: canvasPanel.toggleCatalogRailCollapsed()
                                         background: Rectangle {
                                             radius: 4
@@ -2041,7 +2062,7 @@ ColumnLayout {
                                             id: collapseRailTip
                                             visible: collapseRailBtn.hovered
                                             delay: 300
-                                            text: "Rétracter le rail des catégories"
+                                            text: canvasPanel.tr("studio.catalog.collapseRail", null, "Rétracter le rail des catégories")
                                             background: Rectangle {
                                                 color: canvasPanel.editorColors.panel
                                                 border.width: 1
@@ -2068,7 +2089,7 @@ ColumnLayout {
                                     padding: 0
                                     hoverEnabled: true
                                     focusPolicy: Qt.NoFocus
-                                    Accessible.name: "Déplier le rail des catégories"
+                                    Accessible.name: canvasPanel.tr("studio.catalog.expandRail", null, "Déplier le rail des catégories")
                                     onClicked: canvasPanel.toggleCatalogRailCollapsed()
                                     background: Rectangle {
                                         radius: 4
@@ -2099,7 +2120,7 @@ ColumnLayout {
                                         x: expandRailBtn.width + 6
                                         y: Math.round((expandRailBtn.height - height) / 2)
                                         padding: 0
-                                        text: "Déplier le rail des catégories"
+                                        text: canvasPanel.tr("studio.catalog.expandRail", null, "Déplier le rail des catégories")
                                         background: Rectangle {
                                             color: canvasPanel.editorColors.surface
                                             border.width: 2
@@ -2152,7 +2173,7 @@ ColumnLayout {
                                     Layout.bottomMargin: 1
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "CRÉATION & DECK"
+                                        text: canvasPanel.tr("studio.catalog.blockCreation", null, "CRÉATION & DECK")
                                         font.pixelSize: 10
                                         font.bold: true
                                         font.letterSpacing: 0.5
@@ -2197,7 +2218,7 @@ ColumnLayout {
                                     Layout.bottomMargin: 1
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "MONITORING"
+                                        text: canvasPanel.tr("studio.catalog.blockMonitoring", null, "MONITORING")
                                         font.pixelSize: 10
                                         font.bold: true
                                         font.letterSpacing: 0.5
@@ -2305,8 +2326,8 @@ ColumnLayout {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: canvasPanel.catalogSearchActive
-                                            ? "Aucun widget ne correspond à « " + canvasPanel.catalogSearchText.trim() + " »"
-                                            : "Aucun widget dans cette catégorie"
+                                            ? canvasPanel.tr("studio.catalog.emptySearch", { query: canvasPanel.catalogSearchText.trim() }, "Aucun widget ne correspond à « " + canvasPanel.catalogSearchText.trim() + " »")
+                                            : canvasPanel.tr("studio.catalog.emptyCategory", null, "Aucun widget dans cette catégorie")
                                         font.pixelSize: 13
                                         color: canvasPanel.editorColors.muted
                                         textFormat: Text.PlainText
@@ -2318,13 +2339,13 @@ ColumnLayout {
 
                                         StudioButton {
                                             visible: canvasPanel.selectedCategoryId.length > 0 && canvasPanel.railModel.all.matchCount > 0
-                                            text: "Voir les " + canvasPanel.railModel.all.matchCount + " résultats dans Tout"
+                                            text: canvasPanel.tr("studio.catalog.showAllMatches", { count: canvasPanel.railModel.all.matchCount }, "Voir les " + canvasPanel.railModel.all.matchCount + " résultats dans Tout")
                                             onClicked: canvasPanel.selectCatalogCategory("")
                                         }
 
                                         StudioButton {
                                             visible: canvasPanel.catalogSearchActive
-                                            text: "Effacer la recherche"
+                                            text: canvasPanel.tr("studio.catalog.clearSearch", null, "Effacer la recherche")
                                             onClicked: catalogSearchField.text = ""
                                         }
                                     }

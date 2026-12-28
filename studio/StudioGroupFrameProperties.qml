@@ -6,12 +6,21 @@ import "../widgets/GroupFrame.js" as GroupFrame
 StudioFold {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property bool editable: !!win.selected && win.selected.kind === "group_frame" && win.store.ready
     readonly property var prefs: {
         win.store.revision
         return JSON.parse(editable ? GroupFrame.effective(win.store, win.selected.wid) : GroupFrame.preferences("{}"))
     }
-    title: "Cadre de regroupement"
+    title: panel.tr("studio.groupFrameProps.fold", null, "Cadre de regroupement")
     expanded: true
     enabled: editable
 
@@ -20,7 +29,7 @@ StudioFold {
         win.store.setPluginSetting(win.selected.wid, GroupFrame.contract, key, value)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Couleur de fond" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.groupFrameProps.bgColor", null, "Couleur de fond") }
     GridLayout {
         Layout.fillWidth: true
         columns: 7
@@ -55,7 +64,7 @@ StudioFold {
             id: bgHexInput
             objectName: "groupFrameBgInput"
             Layout.fillWidth: true
-            placeholderText: "#RRGGBB (défaut : thème)"
+            placeholderText: panel.tr("studio.groupFrameProps.bgHexPlaceholder", null, "#RRGGBB (défaut : thème)")
             maximumLength: 7
             font.pixelSize: 13
             property string editingWid: ""
@@ -80,13 +89,13 @@ StudioFold {
             selectedTextColor: panel.editorColors.onAccent
         }
         StudioButton {
-            text: "Thème"
+            text: panel.tr("studio.groupFrameProps.themeButton", null, "Thème")
             enabled: panel.editable && panel.prefs.bgColor.length > 0
             onClicked: panel.setPreference("bgColor", "")
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Opacité du fond" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.groupFrameProps.bgOpacity", null, "Opacité du fond") }
     RowLayout {
         Layout.fillWidth: true
         StudioSlider {
@@ -109,7 +118,7 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Couleur de bordure" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.groupFrameProps.borderColor", null, "Couleur de bordure") }
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
@@ -133,7 +142,7 @@ StudioFold {
             }
         }
         StudioButton {
-            text: "Auto"
+            text: panel.tr("studio.groupFrameProps.autoButton", null, "Auto")
             leftPadding: 6
             rightPadding: 6
             enabled: panel.editable && panel.prefs.borderColor.length > 0
@@ -141,7 +150,7 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Couleur du texte" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.groupFrameProps.textColor", null, "Couleur du texte") }
     RowLayout {
         Layout.fillWidth: true
         spacing: 4
@@ -165,7 +174,7 @@ StudioFold {
             }
         }
         StudioButton {
-            text: "Auto"
+            text: panel.tr("studio.groupFrameProps.autoButton", null, "Auto")
             leftPadding: 6
             rightPadding: 6
             enabled: panel.editable && panel.prefs.textColor.length > 0
@@ -175,6 +184,6 @@ StudioFold {
 
     StudioSmallText {
         theme: panel.editorColors
-        text: "Les autres widgets peuvent être placés par-dessus ce cadre pour les regrouper visuellement sur la page."
+        text: panel.tr("studio.groupFrameProps.note", null, "Les autres widgets peuvent être placés par-dessus ce cadre pour les regrouper visuellement sur la page.")
     }
 }

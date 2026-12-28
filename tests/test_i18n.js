@@ -88,5 +88,12 @@ assert.ok(read('studio/StudioProfileDialog.qml').includes('dlg.tr("studio.profil
 assert.ok(read('studio/StudioProfileTransferDialog.qml').includes('dlg.tr("studio.transfer.title"'));
 assert.ok(read('studio/StudioPageIconDialog.qml').includes('dlg.tr("studio.pageIcons.pickerTitle"'));
 assert.ok(read('studio/StudioIconThemeSettings.qml').includes('root.tr("studio.pageIcons.availableThemes"'));
+// Lot 3c Studio canvas catalog, inspector & core sub-inspectors wiring
+assert.ok(read('studio/StudioCanvasCatalog.qml').includes('canvasPanel.tr("studio.catalog.heading"'));
+assert.ok(read('studio/StudioWidgetProperties.qml').includes('propertiesPanel.tr("studio.inspector.heading"'));
+assert.ok(read('studio/StudioAudioRoute.qml').includes('panel.tr("studio.audioRoute.fold"'));
+assert.ok(read('studio/StudioFavoriteProperties.qml').includes('panel.tr("studio.favoriteProps.fold"'));
+assert.ok(read('studio/StudioTwitchAccountProperties.qml').includes('panel.tr("studio.twitchAccountProps.fold"'));
+assert.ok(read('studio/StudioGroupFrameProperties.qml').includes('panel.tr("studio.groupFrameProps.fold"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3a+3b wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3a+3b+3c wiring PASS');
