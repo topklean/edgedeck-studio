@@ -425,10 +425,20 @@ class ConfigProfilesTests(unittest.TestCase):
             r_win = profiles.action_set_display_fullscreen("HDMI-A-1", False, False, 102, 58, root, legacy)
             self.assertTrue(r_win["ok"])
             self.assertFalse(r_win["activeDisplays"]["HDMI-A-1"]["fullscreen"])
+            # Custom display label persists across display updates and profile cloning, and clears cleanly
+            r_lbl = profiles.action_set_display_label("HDMI-A-1", "  Mon  Écran  Secondaire ", False, 102, 58, root, legacy)
+            self.assertTrue(r_lbl["ok"])
+            self.assertEqual(r_lbl["activeDisplays"]["HDMI-A-1"]["label"], "Mon Écran Secondaire")
+            r_zoom_keep = profiles.action_set_display_zoom("HDMI-A-1", 125, False, 102, 58, root, legacy)
+            self.assertEqual(r_zoom_keep["activeDisplays"]["HDMI-A-1"]["label"], "Mon Écran Secondaire")
             r_clone2 = profiles.action_clone(clone_id, "Copie Fenetre", "", True, False, False, False, True, root, legacy)
             self.assertTrue(r_clone2["ok"])
             self.assertFalse(r_clone2["activeDisplays"]["HDMI-A-1"]["fullscreen"])
             self.assertEqual(r_clone2["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
+            self.assertEqual(r_clone2["activeDisplays"]["HDMI-A-1"]["label"], "Mon Écran Secondaire")
+            r_clear = profiles.action_set_display_label("HDMI-A-1", "", False, 102, 58, root, legacy)
+            self.assertTrue(r_clear["ok"])
+            self.assertEqual(r_clear["activeDisplays"]["HDMI-A-1"]["label"], "")
 
     def test_profile_icon_and_avatar_photo_lifecycle(self):
         with tempfile.TemporaryDirectory() as td:

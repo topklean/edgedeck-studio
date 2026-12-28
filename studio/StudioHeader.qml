@@ -567,7 +567,7 @@ Rectangle {
                                 : hdrDeckBtn.hovered ? studioHeader.colors.hover : "transparent"
                         }
                         contentItem: Text {
-                            text: hdrDeckBtn.modelData.name
+                            text: hdrDeckBtn.modelData.label || hdrDeckBtn.modelData.name
                             color: hdrDeckBtn.isActive ? studioHeader.colors.onAccent : studioHeader.colors.muted
                             font.pixelSize: 11
                             font.bold: hdrDeckBtn.isActive

@@ -22,6 +22,8 @@ Item {
     property var setDisplayFullscreenReal: null
     property var setDisplayGridReal: null
     property var setDisplayZoomReal: null
+    property var setDisplayLabelReal: null
+    property string renamingOutput: ""
     property var _deckFeedbackSpec: null
     property string deckApplyFeedback: ""
     onDeckApplyFeedbackChanged: if (deckApplyFeedback === "") _deckFeedbackSpec = null
@@ -249,6 +251,36 @@ Item {
         if (ok) setDeckFeedback("devices.feedbackGridFit", { name: requestedOutput, cols: g.cols, rows: g.rows, w: g.cols * 20, h: g.rows * 20 }, "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques).")
         return ok
     }
+    function startRenameDisplay(name) {
+        if (!enabled || !setDisplayLabelReal) return false
+        const targetName = typeof name === "string" ? name.trim() : ""
+        if (!targetName) return false
+        renamingOutput = targetName
+        return true
+    }
+    function cancelRenameDisplay() {
+        renamingOutput = ""
+    }
+    function renameDisplay(name, nextLabel) {
+        if (!enabled || !setDisplayLabelReal) return false
+        const targetName = typeof name === "string" ? name.trim() : ""
+        if (!targetName) return false
+        const row = inventory.rows.find(r => r.name === targetName) || null
+        const rowIsEdge = !!(row && row.details && row.details.isEdge === true)
+        const zoom = Devices.displayZoomPercent(targetName, activeDisplays, rowIsEdge)
+        const grid = Devices.gridForRow(row, zoom)
+        let cleaned = Devices.cleanDisplayLabel(nextLabel)
+        if (cleaned === targetName) cleaned = ""
+        const ok = !!setDisplayLabelReal(targetName, cleaned, grid.cols, grid.rows)
+        if (ok) {
+            renamingOutput = ""
+            if (cleaned)
+                setDeckFeedback("devices.feedbackRenamed", { name: targetName, label: cleaned }, targetName + " renommé en « " + cleaned + " ».")
+            else
+                setDeckFeedback("devices.feedbackRenameCleared", { name: targetName }, "Nom par défaut rétabli pour " + targetName + ".")
+        }
+        return ok
+    }
 
     function choose(name) {
         if (!enabled) return false
@@ -457,9 +489,9 @@ Item {
         Rectangle {
             id: leftRail
             objectName: "devicesLeftRail"
-            Layout.preferredWidth: 274
-            Layout.minimumWidth: 236
-            Layout.maximumWidth: 310
+            Layout.preferredWidth: 320
+            Layout.minimumWidth: 280
+            Layout.maximumWidth: 380
             Layout.fillHeight: true
             radius: Tokens.cardRadius
             color: page.colors.panel
@@ -586,10 +618,13 @@ Item {
                                 readonly property int cardZoom: Devices.displayZoomPercent(modelData.name, page.activeDisplays, isEdgeScreen)
                                 readonly property var recGrid: Devices.gridForRow(modelData, cardZoom)
                                 readonly property var dispCfg: Devices.displayConfig(modelData.name, page.activeDisplays, recGrid, isEdgeScreen)
+                                readonly property string customLabel: Devices.displayLabel(modelData.name, page.activeDisplays)
+                                readonly property bool hasCustomLabel: customLabel.length > 0
+                                readonly property string displayTitle: hasCustomLabel ? customLabel : modelData.name
+                                readonly property bool isRenaming: page.renamingOutput === modelData.name
                                 Layout.fillWidth: true
-                                // Preserve the 44 px action plus the two 10 px row margins.
-                                Layout.minimumHeight: 64
-                                implicitHeight: Math.max(64, entry.implicitHeight + 20)
+                                Layout.minimumHeight: 112
+                                implicitHeight: Math.max(112, entry.implicitHeight + 24)
                                 radius: Tokens.compactRadius
                                 color: screenCardButton.down ? page.colors.pressed
                                     : screenCard.isSelected ? page.colors.selected
@@ -598,24 +633,115 @@ Item {
                                 border.width: screenCard.isSelected ? 2 : 1
                                 border.color: screenCard.isSelected ? page.colors.accent : screenCard.isDeckOn ? page.colors.focus : page.colors.border
 
+                                AbstractButton {
+                                    id: screenCardButton
+                                    objectName: "choose_" + screenCard.modelData.name
+                                    readonly property var editorColors: page.colors
+                                    anchors.fill: parent
+                                    z: 0
+                                    hoverEnabled: true
+                                    enabled: screenCard.modelData.deck.status === "resolved"
+                                    Accessible.name: page.tr("devices.selectDisplayAccessible", { name: screenCard.displayTitle }, "Sélectionner " + screenCard.displayTitle)
+                                    onClicked: {
+                                        if (page.renamingOutput && page.renamingOutput !== screenCard.modelData.name)
+                                            page.cancelRenameDisplay()
+                                        page.choose(screenCard.modelData.name)
+                                        viewport.contentY = 0
+                                    }
+                                    HoverHandler {
+                                        cursorShape: screenCardButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    }
+                                }
+
                                 ColumnLayout {
                                     id: entry
                                     anchors.fill: parent
-                                    anchors.margins: 10
-                                    spacing: 5
+                                    anchors.margins: 12
+                                    z: 1
+                                    spacing: 7
 
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        visible: !screenCard.isRenaming
                                         spacing: 6
+
                                         Text {
+                                            objectName: "screenCardName_" + screenCard.modelData.name
                                             Layout.fillWidth: true
-                                            text: screenCard.modelData.name + (screenCard.modelData.count > 1 ? " (" + screenCard.modelData.count + ")" : "")
+                                            text: screenCard.displayTitle + (screenCard.modelData.count > 1 ? " (" + screenCard.modelData.count + ")" : "")
                                             color: screenCard.isSelected ? page.colors.accentText : page.colors.text
-                                            font.pixelSize: 14
+                                            font.pixelSize: 15
                                             font.bold: true
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
                                         }
+
+                                        Button {
+                                            id: renameDisplayBtn
+                                            objectName: "renameDisplayBtn_" + screenCard.modelData.name
+                                            visible: screenCard.modelData.deck.status === "resolved"
+                                            enabled: page.enabled && !!page.setDisplayLabelReal
+                                            Layout.preferredWidth: 26
+                                            Layout.preferredHeight: 26
+                                            implicitWidth: 26
+                                            implicitHeight: 26
+                                            padding: 0
+                                            hoverEnabled: true
+                                            focusPolicy: Qt.NoFocus
+                                            Accessible.name: page.tr("devices.renameTip", null, "Renommer le périphérique")
+                                            onClicked: {
+                                                page.choose(screenCard.modelData.name)
+                                                page.startRenameDisplay(screenCard.modelData.name)
+                                            }
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: renameDisplayBtn.down ? page.colors.pressed
+                                                    : renameDisplayBtn.hovered ? page.colors.hover : "transparent"
+                                                border.width: renameDisplayBtn.hovered ? 1 : 0
+                                                border.color: page.colors.border
+                                            }
+                                            contentItem: Item {
+                                                Image {
+                                                    anchors.centerIn: parent
+                                                    width: 14
+                                                    height: 14
+                                                    source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
+                                                    sourceSize: Qt.size(28, 28)
+                                                    fillMode: Image.PreserveAspectFit
+                                                    smooth: true
+                                                    layer.enabled: renameDisplayBtn.visible
+                                                    layer.effect: MultiEffect {
+                                                        colorization: 1
+                                                        colorizationColor: !renameDisplayBtn.enabled ? page.colors.disabled
+                                                            : renameDisplayBtn.hovered ? page.colors.accentText : page.colors.muted
+                                                        autoPaddingEnabled: false
+                                                    }
+                                                }
+                                            }
+                                            HoverHandler {
+                                                cursorShape: renameDisplayBtn.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                            }
+                                            ToolTip {
+                                                id: renameTip
+                                                visible: renameDisplayBtn.hovered
+                                                delay: 250
+                                                text: page.tr("devices.renameTip", null, "Renommer le périphérique")
+                                                background: Rectangle {
+                                                    color: page.colors.panel
+                                                    border.width: 1
+                                                    border.color: page.colors.accent
+                                                    radius: 6
+                                                }
+                                                contentItem: Text {
+                                                    text: renameTip.text
+                                                    color: page.colors.text
+                                                    font.pixelSize: Math.round(12 * page.studioZoom)
+                                                    font.bold: true
+                                                    textFormat: Text.PlainText
+                                                }
+                                            }
+                                        }
+
                                         StatusBadge {
                                             visible: screenCard.isDeckOn
                                             label: screenCard.dispCfg.fullscreen ? page.tr("devices.badgeDeck", null, "Deck") : page.tr("devices.badgeWindow", null, "Fenêtre")
@@ -627,50 +753,172 @@ Item {
                                         }
                                     }
 
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: screenCard.isRenaming
+                                        spacing: 4
+
+                                        TextField {
+                                            id: renameDisplayInput
+                                            objectName: "renameDisplayInput_" + screenCard.modelData.name
+                                            Layout.fillWidth: true
+                                            Layout.preferredHeight: 30
+                                            font.pixelSize: 13
+                                            color: page.colors.text
+                                            placeholderText: screenCard.modelData.name
+                                            placeholderTextColor: page.colors.muted
+                                            maximumLength: Devices.DISPLAY_LABEL_MAX
+                                            selectByMouse: true
+                                            leftPadding: 8
+                                            rightPadding: 8
+                                            topPadding: 4
+                                            bottomPadding: 4
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: page.colors.panel
+                                                border.width: 1
+                                                border.color: renameDisplayInput.activeFocus ? page.colors.accent : page.colors.border
+                                            }
+                                            onVisibleChanged: {
+                                                if (visible) {
+                                                    text = screenCard.customLabel || screenCard.modelData.name
+                                                    forceActiveFocus()
+                                                    selectAll()
+                                                }
+                                            }
+                                            Keys.onReturnPressed: page.renameDisplay(screenCard.modelData.name, text)
+                                            Keys.onEnterPressed: page.renameDisplay(screenCard.modelData.name, text)
+                                            Keys.onEscapePressed: page.cancelRenameDisplay()
+                                        }
+
+                                        Button {
+                                            id: renameConfirmBtn
+                                            objectName: "renameDisplayConfirm_" + screenCard.modelData.name
+                                            Layout.preferredWidth: 28
+                                            Layout.preferredHeight: 28
+                                            padding: 0
+                                            hoverEnabled: true
+                                            focusPolicy: Qt.NoFocus
+                                            Accessible.name: page.tr("devices.renameConfirmTip", null, "Valider le nom")
+                                            onClicked: page.renameDisplay(screenCard.modelData.name, renameDisplayInput.text)
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: renameConfirmBtn.down ? page.colors.pressed
+                                                    : renameConfirmBtn.hovered ? page.colors.selected : page.colors.panel
+                                                border.width: 1
+                                                border.color: page.colors.accent
+                                            }
+                                            contentItem: Item {
+                                                Image {
+                                                    anchors.centerIn: parent
+                                                    width: 13
+                                                    height: 13
+                                                    source: Qt.resolvedUrl("../../studio/icons/actions/check.svg")
+                                                    sourceSize: Qt.size(26, 26)
+                                                    fillMode: Image.PreserveAspectFit
+                                                    smooth: true
+                                                    layer.enabled: renameConfirmBtn.visible
+                                                    layer.effect: MultiEffect {
+                                                        colorization: 1
+                                                        colorizationColor: page.colors.accentText
+                                                        autoPaddingEnabled: false
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        Button {
+                                            id: renameCancelBtn
+                                            objectName: "renameDisplayCancel_" + screenCard.modelData.name
+                                            Layout.preferredWidth: 28
+                                            Layout.preferredHeight: 28
+                                            padding: 0
+                                            hoverEnabled: true
+                                            focusPolicy: Qt.NoFocus
+                                            Accessible.name: page.tr("devices.renameCancelTip", null, "Annuler")
+                                            onClicked: page.cancelRenameDisplay()
+                                            background: Rectangle {
+                                                radius: 6
+                                                color: renameCancelBtn.down ? page.colors.pressed
+                                                    : renameCancelBtn.hovered ? page.colors.hover : page.colors.panel
+                                                border.width: 1
+                                                border.color: page.colors.border
+                                            }
+                                            contentItem: Text {
+                                                text: "×"
+                                                color: page.colors.muted
+                                                font.pixelSize: 15
+                                                font.bold: true
+                                                horizontalAlignment: Text.AlignHCenter
+                                                verticalAlignment: Text.AlignVCenter
+                                            }
+                                        }
+                                    }
+
                                     Text {
                                         Layout.fillWidth: true
-                                        visible: !!screenCard.modelData.details && !!screenCard.modelData.details.model
-                                        text: screenCard.modelData.details ? (screenCard.modelData.details.model || "") : ""
+                                        readonly property string modelText: screenCard.modelData.details ? (screenCard.modelData.details.model || "") : ""
+                                        visible: screenCard.hasCustomLabel || modelText.length > 0
+                                        text: screenCard.hasCustomLabel
+                                            ? (modelText.length > 0 ? screenCard.modelData.name + " · " + modelText : screenCard.modelData.name)
+                                            : modelText
                                         color: screenCard.isEdgeScreen ? page.colors.accentText : page.colors.text
                                         font.pixelSize: 12
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
 
-                                    Text {
-                                        Layout.fillWidth: true
-                                        color: page.colors.muted
-                                        font.pixelSize: 11
-                                        text: (Devices.shortDimensions(screenCard.modelData.deck.target) || Devices.status(screenCard.modelData.deck, page.i18n))
-                                              + " · " + page.tr("devices.cardGrid", { cols: screenCard.dispCfg.canvasCols, rows: screenCard.dispCfg.canvasRows }, "grille " + screenCard.dispCfg.canvasCols + "×" + screenCard.dispCfg.canvasRows)
-                                              + (screenCard.dispCfg.configured
-                                                 ? "\n" + page.tr("devices.cardConfigured", { pages: screenCard.dispCfg.pageCount, widgets: screenCard.dispCfg.widgetCount }, screenCard.dispCfg.pageCount + " page(s) · " + screenCard.dispCfg.widgetCount + " widget(s)")
-                                                 : (screenCard.modelData.name === page.activeDeckOutput ? "" : "\n" + page.tr("devices.cardEmpty", null, "Vide (0 page · 0 widget)")))
-                                        wrapMode: Text.Wrap
-                                        textFormat: Text.PlainText
-                                    }
-                                }
-
-                                ColumnLayout {
-                                    anchors.fill: parent
-                                    z: 2
-                                    spacing: 0
-                                    AbstractButton {
-                                        id: screenCardButton
-                                        objectName: "choose_" + screenCard.modelData.name
-                                        readonly property var editorColors: page.colors
+                                    RowLayout {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
-                                        Layout.minimumHeight: 44
-                                        hoverEnabled: true
-                                        enabled: screenCard.modelData.deck.status === "resolved"
-                                        Accessible.name: page.tr("devices.selectDisplayAccessible", { name: screenCard.modelData.name }, "Sélectionner " + screenCard.modelData.name)
-                                        onClicked: {
-                                            page.choose(screenCard.modelData.name)
-                                            viewport.contentY = 0
+                                        spacing: 8
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            Layout.alignment: Qt.AlignLeft | Qt.AlignBottom
+                                            color: page.colors.muted
+                                            font.pixelSize: 11
+                                            text: (Devices.shortDimensions(screenCard.modelData.deck.target) || Devices.status(screenCard.modelData.deck, page.i18n))
+                                                  + " · " + page.tr("devices.cardGrid", { cols: screenCard.dispCfg.canvasCols, rows: screenCard.dispCfg.canvasRows }, "grille " + screenCard.dispCfg.canvasCols + "×" + screenCard.dispCfg.canvasRows)
+                                                  + (screenCard.dispCfg.configured
+                                                     ? "\n" + page.tr("devices.cardConfigured", { pages: screenCard.dispCfg.pageCount, widgets: screenCard.dispCfg.widgetCount }, screenCard.dispCfg.pageCount + " page(s) · " + screenCard.dispCfg.widgetCount + " widget(s)")
+                                                     : (screenCard.modelData.name === page.activeDeckOutput ? "" : "\n" + page.tr("devices.cardEmpty", null, "Vide (0 page · 0 widget)")))
+                                            wrapMode: Text.Wrap
+                                            textFormat: Text.PlainText
                                         }
-                                        HoverHandler {
-                                            cursorShape: screenCardButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+
+                                        Studio.StudioSwitch {
+                                            id: cardDeckSwitch
+                                            objectName: "cardDeckSwitch_" + screenCard.modelData.name
+                                            Layout.fillWidth: false
+                                            Layout.preferredWidth: 46
+                                            Layout.alignment: Qt.AlignRight | Qt.AlignBottom
+                                            implicitWidth: 46
+                                            spacing: 0
+                                            text: ""
+                                            checked: screenCard.isDeckOn
+                                            enabled: page.enabled && screenCard.modelData.deck.status === "resolved" && !!page.setDisplayDeckEnabledReal
+                                            Accessible.name: page.tr("devices.enableDeckSwitch", { name: screenCard.displayTitle }, "Activer « " + screenCard.displayTitle + " » en mode Deck")
+                                            onToggled: page.toggleDisplayDeckMode(screenCard.modelData.name, checked)
+                                            ToolTip {
+                                                id: cardDeckSwitchTip
+                                                visible: cardDeckSwitch.hovered
+                                                delay: 250
+                                                text: page.tr("devices.cardDeckSwitchTip", { name: screenCard.displayTitle }, "Activer / désactiver le mode Deck pour " + screenCard.displayTitle)
+                                                background: Rectangle {
+                                                    color: page.colors.panel
+                                                    border.width: 1
+                                                    border.color: page.colors.accent
+                                                    radius: 6
+                                                }
+                                                contentItem: Text {
+                                                    text: cardDeckSwitchTip.text
+                                                    color: page.colors.text
+                                                    font.pixelSize: Math.round(12 * page.studioZoom)
+                                                    font.bold: true
+                                                    textFormat: Text.PlainText
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -774,10 +1022,13 @@ Item {
                         Text {
                             objectName: "selectedDisplayTitle"
                             Layout.fillWidth: true
+                            readonly property string customLabel: page.selectedScreenRow ? Devices.displayLabel(page.selectedScreenRow.name, page.activeDisplays) : ""
                             text: page.selectedScreenRow
-                                ? (page.selectedScreenRow.details && page.selectedScreenRow.details.model
-                                   ? page.selectedScreenRow.details.model + " (" + page.selectedScreenRow.name + ")"
-                                   : page.tr("devices.displayTitleFallback", { name: page.selectedScreenRow.name }, "Écran " + page.selectedScreenRow.name))
+                                ? (customLabel.length > 0
+                                   ? customLabel + " (" + page.selectedScreenRow.name + ")"
+                                   : (page.selectedScreenRow.details && page.selectedScreenRow.details.model
+                                      ? page.selectedScreenRow.details.model + " (" + page.selectedScreenRow.name + ")"
+                                      : page.tr("devices.displayTitleFallback", { name: page.selectedScreenRow.name }, "Écran " + page.selectedScreenRow.name)))
                                 : (page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE")
                             textFormat: Text.PlainText
                             font.pixelSize: 18
@@ -894,7 +1145,7 @@ Item {
                         expanded: page.deckSectionOpen
                         onToggleRequested: page.deckSectionOpen = !page.deckSectionOpen
 
-                        // Independent Mode Deck switch for the selected screen inside the active profile
+                        // Display mode & feedback for the selected screen (Deck activation switch lives in the left device card)
                         Rectangle {
                             Layout.fillWidth: true
                             implicitHeight: deckSwitchCol.implicitHeight + 20
@@ -908,26 +1159,6 @@ Item {
                                 anchors.fill: parent
                                 anchors.margins: 10
                                 spacing: 6
-
-                                RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 10
-                                    Studio.StudioSwitch {
-                                        id: deckModeSwitch
-                                        objectName: "deckModeSwitch"
-                                        Layout.fillWidth: true
-                                        text: page.tr("devices.enableDeckSwitch", { name: page.requestedOutput || page.tr("devices.thisDisplay", null, "cet écran") }, "Activer « " + (page.requestedOutput || "cet écran") + " » en mode Deck")
-                                        font.pixelSize: 14
-                                        checked: page.selectedDisplayDeckEnabled
-                                        enabled: page.enabled && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
-                                                 && !!page.setDisplayDeckEnabledReal
-                                        onToggled: page.toggleDisplayDeckMode(page.requestedOutput, checked)
-                                    }
-                                    StatusBadge {
-                                        label: page.trn("devices.activeCount", page.activeDeckCount, null, "{count} actif", "{count} actifs")
-                                        tone: page.activeDeckCount > 0 ? "accent" : "muted"
-                                    }
-                                }
 
                                 RowLayout {
                                     Layout.fillWidth: true
@@ -1589,7 +1820,7 @@ Item {
                         GridLayout {
                             objectName: "informationGrid"
                             Layout.fillWidth: true
-                            columns: width >= 500 ? 2 : 1
+                            columns: width >= 460 ? 2 : 1
                             columnSpacing: 12
                             rowSpacing: 12
 

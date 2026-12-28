@@ -217,6 +217,7 @@ FloatingWindow {
                         setDisplayFullscreen: (name, fullscreen, cols, rows) => win.service && typeof win.service.setDisplayFullscreen === "function" ? win.service.setDisplayFullscreen(name, fullscreen, cols, rows) : false
                         setDisplayGrid: (name, cols, rows) => win.service && typeof win.service.setDisplayGrid === "function" ? win.service.setDisplayGrid(name, cols, rows) : false
                         setDisplayZoom: (name, zoomPercent, cols, rows) => win.service && typeof win.service.setDisplayZoom === "function" ? win.service.setDisplayZoom(name, zoomPercent, cols, rows) : false
+                        setDisplayLabel: (name, label, cols, rows) => win.service && typeof win.service.setDisplayLabel === "function" ? win.service.setDisplayLabel(name, label, cols, rows) : false
                     }
                 }
                 GlobalSettings {

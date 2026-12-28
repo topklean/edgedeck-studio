@@ -116,6 +116,39 @@ def _empty_display_dashboard(cols: int, rows: int) -> dict:
     return doc
 
 
+MAX_DISPLAY_LABEL = 48
+
+
+def _clean_display_label(raw: object) -> str:
+    if not isinstance(raw, str):
+        return ""
+    cleaned = " ".join(raw.replace("\r", " ").replace("\n", " ").split()).strip()
+    return cleaned[:MAX_DISPLAY_LABEL].strip()
+
+
+def _display_entry_dict(
+    enabled: bool,
+    primary: bool,
+    fullscreen: bool,
+    zoom_percent: int,
+    cols: int,
+    rows: int,
+    label: str = "",
+) -> dict:
+    entry = {
+        "enabled": bool(enabled),
+        "primary": bool(primary),
+        "fullscreen": bool(fullscreen),
+        "zoomPercent": int(zoom_percent),
+        "canvasCols": int(cols),
+        "canvasRows": int(rows),
+    }
+    clean_lbl = _clean_display_label(label)
+    if clean_lbl:
+        entry["label"] = clean_lbl
+    return entry
+
+
 def _read_profile_displays(pdir: Path) -> dict:
     path = pdir / "displays.json"
     if not path.is_file():
@@ -137,14 +170,15 @@ def _read_profile_displays(pdir: Path) -> dict:
         primary = bool(val.get("primary", False))
         raw_fs = val.get("fullscreen")
         def_zoom = DEFAULT_EDGE_ZOOM if primary else DEFAULT_NON_EDGE_ZOOM
-        out[name] = {
-            "enabled": bool(val.get("enabled", False)),
-            "primary": primary,
-            "fullscreen": bool(raw_fs) if isinstance(raw_fs, bool) else primary,
-            "zoomPercent": _clamp_display_zoom(val.get("zoomPercent"), def_zoom),
-            "canvasCols": _clamp_grid(val.get("canvasCols"), DEFAULT_COLS),
-            "canvasRows": _clamp_grid(val.get("canvasRows"), DEFAULT_ROWS),
-        }
+        out[name] = _display_entry_dict(
+            enabled=bool(val.get("enabled", False)),
+            primary=primary,
+            fullscreen=bool(raw_fs) if isinstance(raw_fs, bool) else primary,
+            zoom_percent=_clamp_display_zoom(val.get("zoomPercent"), def_zoom),
+            cols=_clamp_grid(val.get("canvasCols"), DEFAULT_COLS),
+            rows=_clamp_grid(val.get("canvasRows"), DEFAULT_ROWS),
+            label=_clean_display_label(val.get("label")),
+        )
     return out
 
 
@@ -181,6 +215,7 @@ def _summarize_profile_displays(pdir: Path) -> dict:
             "primary": primary,
             "fullscreen": bool(entry["fullscreen"]) if isinstance(entry.get("fullscreen"), bool) else primary,
             "zoomPercent": _clamp_display_zoom(entry.get("zoomPercent"), DEFAULT_EDGE_ZOOM if primary else DEFAULT_NON_EDGE_ZOOM),
+            "label": _clean_display_label(entry.get("label")),
             "dashboardPath": str(layout_path.resolve()),
             "hasFile": layout_path.is_file(),
             "canvasCols": cols,
@@ -1041,14 +1076,15 @@ def action_set_display_deck(
         # New detected displays start completely empty (0 pages, 0 widgets) by default.
         _write_json_atomic(layout_path, _empty_display_dashboard(grid_cols, grid_rows))
 
-    displays[out_name] = {
-        "enabled": bool(enabled),
-        "primary": is_primary,
-        "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
-        "zoomPercent": _clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
-        "canvasCols": grid_cols,
-        "canvasRows": grid_rows,
-    }
+    displays[out_name] = _display_entry_dict(
+        enabled=bool(enabled),
+        primary=is_primary,
+        fullscreen=bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        zoom_percent=_clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
+        cols=grid_cols,
+        rows=grid_rows,
+        label=existing.get("label", ""),
+    )
     _write_profile_displays(pdir, displays)
 
     state = build_state(studio_root, legacy_acct, index)
@@ -1170,14 +1206,15 @@ def action_set_display_grid(
             w["gx"], w["gy"], w["gw"], w["gh"] = gx, gy, gw, gh
 
     _write_json_atomic(layout_path, dash)
-    displays[out_name] = {
-        "enabled": bool(existing.get("enabled", is_primary)),
-        "primary": is_primary,
-        "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
-        "zoomPercent": _clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
-        "canvasCols": grid_cols,
-        "canvasRows": grid_rows,
-    }
+    displays[out_name] = _display_entry_dict(
+        enabled=bool(existing.get("enabled", is_primary)),
+        primary=is_primary,
+        fullscreen=bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        zoom_percent=_clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
+        cols=grid_cols,
+        rows=grid_rows,
+        label=existing.get("label", ""),
+    )
     _write_profile_displays(pdir, displays)
 
     state = build_state(studio_root, legacy_acct, index)
@@ -1218,14 +1255,15 @@ def action_set_display_fullscreen(
     is_primary = bool(primary or existing.get("primary", False))
     grid_cols = _clamp_grid(cols, existing.get("canvasCols", DEFAULT_COLS))
     grid_rows = _clamp_grid(rows, existing.get("canvasRows", DEFAULT_ROWS))
-    displays[out_name] = {
-        "enabled": bool(existing.get("enabled", is_primary)),
-        "primary": is_primary,
-        "fullscreen": bool(fullscreen),
-        "zoomPercent": _clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
-        "canvasCols": grid_cols,
-        "canvasRows": grid_rows,
-    }
+    displays[out_name] = _display_entry_dict(
+        enabled=bool(existing.get("enabled", is_primary)),
+        primary=is_primary,
+        fullscreen=bool(fullscreen),
+        zoom_percent=_clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
+        cols=grid_cols,
+        rows=grid_rows,
+        label=existing.get("label", ""),
+    )
     _write_profile_displays(pdir, displays)
 
     state = build_state(studio_root, legacy_acct, index)
@@ -1296,14 +1334,15 @@ def action_set_display_zoom(
             w["gx"], w["gy"], w["gw"], w["gh"] = gx, gy, gw, gh
 
     _write_json_atomic(layout_path, dash)
-    displays[out_name] = {
-        "enabled": bool(existing.get("enabled", is_primary)),
-        "primary": is_primary,
-        "fullscreen": bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
-        "zoomPercent": zoom,
-        "canvasCols": grid_cols,
-        "canvasRows": grid_rows,
-    }
+    displays[out_name] = _display_entry_dict(
+        enabled=bool(existing.get("enabled", is_primary)),
+        primary=is_primary,
+        fullscreen=bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        zoom_percent=zoom,
+        cols=grid_cols,
+        rows=grid_rows,
+        label=existing.get("label", ""),
+    )
     _write_profile_displays(pdir, displays)
 
     state = build_state(studio_root, legacy_acct, index)
@@ -1318,6 +1357,60 @@ def action_set_display_zoom(
         "canvasRows": grid_rows,
         "layoutChanged": True,
         "message": tr("backend.profiles.zoomUpdated", f"Zoom de {out_name} réglé à {zoom} % (grille {grid_cols} × {grid_rows}).", output=out_name, zoom=zoom, cols=grid_cols, rows=grid_rows),
+    })
+    return state
+
+
+def action_set_display_label(
+    output: str,
+    label: str,
+    primary: bool,
+    cols: int,
+    rows: int,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    out_name = str(output or "").strip()
+    if not _valid_output_name(out_name):
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-display-label", "message": tr("backend.profiles.invalidOutput", f"Nom de sortie invalide : {output}", output=output)})
+        return state
+
+    active_id = index["activeProfileId"]
+    pdir = studio_root / "profiles" / active_id
+    displays = _read_profile_displays(pdir)
+    existing = displays.get(out_name, {})
+    is_primary = bool(primary or existing.get("primary", False))
+    grid_cols = _clamp_grid(cols, existing.get("canvasCols", DEFAULT_COLS))
+    grid_rows = _clamp_grid(rows, existing.get("canvasRows", DEFAULT_ROWS))
+    clean_lbl = _clean_display_label(label)
+    if clean_lbl == out_name:
+        clean_lbl = ""
+
+    displays[out_name] = _display_entry_dict(
+        enabled=bool(existing.get("enabled", is_primary)),
+        primary=is_primary,
+        fullscreen=bool(existing["fullscreen"]) if isinstance(existing.get("fullscreen"), bool) else is_primary,
+        zoom_percent=_clamp_display_zoom(existing.get("zoomPercent"), DEFAULT_EDGE_ZOOM if is_primary else DEFAULT_NON_EDGE_ZOOM),
+        cols=grid_cols,
+        rows=grid_rows,
+        label=clean_lbl,
+    )
+    _write_profile_displays(pdir, displays)
+
+    state = build_state(studio_root, legacy_acct, index)
+    msg = (
+        tr("backend.profiles.labelUpdated", f"{out_name} renommé en « {clean_lbl} ».", output=out_name, label=clean_lbl)
+        if clean_lbl
+        else tr("backend.profiles.labelCleared", f"Nom par défaut rétabli pour {out_name}.", output=out_name)
+    )
+    state.update({
+        "ok": True,
+        "action": "set-display-label",
+        "output": out_name,
+        "label": clean_lbl,
+        "message": msg,
     })
     return state
 
@@ -1408,6 +1501,13 @@ def main(argv: list[str] | None = None) -> int:
     p_dz.add_argument("--primary", default="0")
     p_dz.add_argument("--cols", type=int, required=True)
     p_dz.add_argument("--rows", type=int, required=True)
+
+    p_dl = sub.add_parser("set-display-label")
+    p_dl.add_argument("--output", required=True)
+    p_dl.add_argument("--label", default="")
+    p_dl.add_argument("--primary", default="0")
+    p_dl.add_argument("--cols", type=int, default=DEFAULT_COLS)
+    p_dl.add_argument("--rows", type=int, default=DEFAULT_ROWS)
 
     args = parser.parse_args(argv)
     root = studio_root_dir(args.root or None)
@@ -1511,6 +1611,16 @@ def main(argv: list[str] | None = None) -> int:
         result = action_set_display_zoom(
             args.output,
             args.zoom,
+            _bool_arg(args.primary),
+            args.cols,
+            args.rows,
+            root,
+            legacy,
+        )
+    elif args.command == "set-display-label":
+        result = action_set_display_label(
+            args.output,
+            args.label,
             _bool_arg(args.primary),
             args.cols,
             args.rows,

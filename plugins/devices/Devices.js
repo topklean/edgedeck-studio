@@ -286,6 +286,30 @@ var DISPLAY_ZOOM_MIN = 75
 var DISPLAY_ZOOM_MAX = 200
 var DISPLAY_ZOOM_STEP = 5
 var DISPLAY_ZOOM_STEPS = [75, 100, 125, 150, 175, 200]
+var DISPLAY_LABEL_MAX = 48
+
+function cleanDisplayLabel(raw) {
+    if (typeof raw !== "string") return ""
+    const cleaned = raw.replace(/[\r\n]+/g, " ").replace(/\s+/g, " ").trim()
+    return cleaned.slice(0, DISPLAY_LABEL_MAX).trim()
+}
+
+function displayLabel(name, activeDisplays) {
+    if (!name || typeof name !== "string") return ""
+    if (activeDisplays && typeof activeDisplays === "object" && Object.prototype.hasOwnProperty.call(activeDisplays, name)) {
+        const entry = activeDisplays[name]
+        if (entry && typeof entry === "object") {
+            const lbl = cleanDisplayLabel(entry.label)
+            if (lbl && lbl !== name) return lbl
+        }
+    }
+    return ""
+}
+
+function displayTitle(name, activeDisplays) {
+    const custom = displayLabel(name, activeDisplays)
+    return custom || (typeof name === "string" ? name : "")
+}
 
 function normalizeDisplayZoom(zoomPercent, isEdge) {
     const fallback = isEdge ? 100 : 150
@@ -355,6 +379,7 @@ function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
                 primary: entry.primary === true,
                 fullscreen: typeof entry.fullscreen === "boolean" ? entry.fullscreen : defFs,
                 zoomPercent: Number.isFinite(entry.zoomPercent) ? normalizeDisplayZoom(entry.zoomPercent, defFs) : defZoom,
+                label: cleanDisplayLabel(entry.label),
                 hasFile: entry.hasFile === true,
                 canvasCols: Number.isInteger(entry.canvasCols) ? entry.canvasCols : defGrid.cols,
                 canvasRows: Number.isInteger(entry.canvasRows) ? entry.canvasRows : defGrid.rows,
@@ -369,6 +394,7 @@ function displayConfig(name, activeDisplays, fallbackGrid, defaultFullscreen) {
         primary: false,
         fullscreen: defFs,
         zoomPercent: defZoom,
+        label: "",
         hasFile: false,
         canvasCols: defGrid.cols,
         canvasRows: defGrid.rows,

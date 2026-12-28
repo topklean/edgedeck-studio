@@ -93,20 +93,26 @@ StudioSection {
         if (win.store) win.store.configPath
         return String(win.service.editingDisplay() || "")
     }
+    readonly property string editedDeckDisplayLabel: {
+        const entry = deckDisplays.find(d => d.name === editedDeckDisplay)
+        return entry && entry.label ? String(entry.label) : editedDeckDisplay
+    }
     readonly property bool showDeckDisplaySelector: deckDisplays.length > 1
     readonly property bool useDeckDisplayCombo: {
         if (deckDisplays.length <= 1) return false
         const avail = Math.max(120, listPanel.width - 18)
         let needed = (deckDisplays.length - 1) * 4
         for (let i = 0; i < deckDisplays.length; ++i) {
-            const label = String(deckDisplays[i].name || "")
+            const label = String(deckDisplays[i].label || deckDisplays[i].name || "")
             needed += Math.max(66, label.length * 8 + 20)
         }
         return needed > avail
     }
     readonly property var deckDisplayComboModel: deckDisplays.map(d => ({
         value: d.name,
-        label: d.name + " · " + d.canvasCols + "×" + d.canvasRows
+        label: (d.label || d.name)
+            + (d.label && d.label !== d.name ? " (" + d.name + ")" : "")
+            + " · " + d.canvasCols + "×" + d.canvasRows
             + (d.fullscreen === false ? (" · " + listPanel.tr("deck.overview.windowedButton", null, "Fenêtre").toLowerCase()) : "")
     }))
 
@@ -499,7 +505,7 @@ StudioSection {
                 padding: 0
                 hoverEnabled: true
                 focusPolicy: Qt.NoFocus
-                Accessible.name: listPanel.tr("studio.pages.deckSwitchAccessible", { name: listPanel.editedDeckDisplay }, "Changer d’écran Deck édité (" + listPanel.editedDeckDisplay + ")")
+                Accessible.name: listPanel.tr("studio.pages.deckSwitchAccessible", { name: listPanel.editedDeckDisplayLabel }, "Changer d’écran Deck édité (" + listPanel.editedDeckDisplayLabel + ")")
                 onClicked: listPanel.cycleDeckDisplay()
                 background: StudioControlBackground {
                     owner: collapsedDeckDisplayBtn
@@ -523,7 +529,7 @@ StudioSection {
                     x: collapsedDeckDisplayBtn.width + 6
                     y: Math.round((collapsedDeckDisplayBtn.height - height) / 2)
                     padding: 0
-                    text: listPanel.tr("studio.pages.deckSwitchTooltip", { name: listPanel.editedDeckDisplay, count: listPanel.deckDisplays.length }, "Écran Deck : " + listPanel.editedDeckDisplay + " (" + listPanel.deckDisplays.length + " actifs) · cliquer pour basculer")
+                    text: listPanel.tr("studio.pages.deckSwitchTooltip", { name: listPanel.editedDeckDisplayLabel, count: listPanel.deckDisplays.length }, "Écran Deck : " + listPanel.editedDeckDisplayLabel + " (" + listPanel.deckDisplays.length + " actifs) · cliquer pour basculer")
                     background: Rectangle {
                         color: listPanel.editorColors.surface
                         border.width: 2
@@ -692,14 +698,15 @@ StudioSection {
                         topPadding: 4
                         bottomPadding: 4
                         font.pixelSize: 12
-                        text: modelData.name
+                        text: modelData.label || modelData.name
                         highlighted: modelData.name === listPanel.editedDeckDisplay
                         onClicked: listPanel.selectDeckDisplay(modelData)
                         ToolTip {
                             id: deckBtnTip
                             visible: deckBtn.hovered
                             delay: 250
-                            text: deckBtn.modelData.name
+                            text: (deckBtn.modelData.label || deckBtn.modelData.name)
+                                  + (deckBtn.modelData.label && deckBtn.modelData.label !== deckBtn.modelData.name ? " (" + deckBtn.modelData.name + ")" : "")
                                   + (deckBtn.modelData.model ? " · " + deckBtn.modelData.model : "")
                                   + " (" + deckBtn.modelData.canvasCols + "×" + deckBtn.modelData.canvasRows
                                   + " · " + (deckBtn.modelData.fullscreen === false

@@ -89,9 +89,11 @@ assert.match(entry,/Quickshell\.env\("EDGE_OUTPUT"\) \|\| "DP-3"/);
 assert.match(entry,/Quickshell\.env\("EDGE_STUDIO_OUTPUT"\) \|\| "DP-1"/);
 assert.match(view,/Targets\.resolveDeck/);
 assert.match(view,/Studio\.StudioButton/);
-// The native layout has to reserve the action plus both row margins.
-assert.match(view,/id: screenCard[\s\S]*?Layout.minimumHeight: 64[\s\S]*?implicitHeight: Math.max\(64, entry.implicitHeight \+ 20\)/);
-assert.match(view,/objectName: "choose_" [\s\S]*?Layout.minimumHeight: 44/);
+// Enlarged device cards reserve generous height, full-card click target, inline rename & bottom-right Deck switch.
+assert.match(view,/id: screenCard[\s\S]*?Layout\.minimumHeight: 112[\s\S]*?implicitHeight: Math\.max\(112, entry\.implicitHeight \+ 24\)/);
+assert.match(view,/objectName: "choose_" \+ screenCard\.modelData\.name[\s\S]*?anchors\.fill: parent/);
+assert.match(view,/objectName: "renameDisplayBtn_" \+ screenCard\.modelData\.name/);
+assert.match(view,/objectName: "cardDeckSwitch_" \+ screenCard\.modelData\.name[\s\S]*?Layout\.alignment: Qt\.AlignRight \| Qt\.AlignBottom/);
 assert.match(view,/if \(!enabled\) return false/);
 // Execute the actual page intentions against isolated state, including stale targets.
 const actions = view.match(/    function choose\(name\) \{[\s\S]*?\n    \}/);
@@ -499,7 +501,9 @@ assert.equal(otherInfo.identity.find(r => r.label === 'Connecteur').value, 'DP-1
 assert.match(otherInfo.characteristics.find(r => r.label === 'Grille Deck adaptée').value, /96 × 54/);
 for (const token of [
     'objectName: "devicesLeftListScroll"',
-    'objectName: "deckModeSwitch"',
+    'objectName: "cardDeckSwitch_"',
+    'objectName: "renameDisplayBtn_"',
+    'objectName: "renameDisplayInput_"',
     'objectName: "deckFullscreenSwitch"',
     'objectName: "deckZoomControl"',
     'objectName: "deckZoomBtn_"',
@@ -509,6 +513,7 @@ for (const token of [
 ]) {
     assert.ok(view.includes(token), 'DevicesView contextual/multi-Deck token: ' + token);
 }
+assert.ok(!view.includes('objectName: "deckModeSwitch"'), 'No duplicate deckModeSwitch in right column of DevicesView');
 assert.ok(!view.includes('displayProfileCombo'), 'No per-screen profile selector in DevicesView');
 assert.ok(!view.includes('objectName: "editDisplayLayoutButton"'), 'No redundant editDisplayLayoutButton in DevicesView');
 assert.ok(!view.includes('objectName: "resetDevices"'), 'No legacy launch-reset banner in DevicesView');
@@ -519,6 +524,7 @@ const pageListSrc = read('studio/StudioPageList.qml');
 assert.match(shellSrc, /function setDisplayDeckEnabled\(/);
 assert.match(shellSrc, /function setDisplayFullscreen\(/);
 assert.match(shellSrc, /function setDisplayZoom\(/);
+assert.match(shellSrc, /function setDisplayLabel\(/);
 assert.match(shellSrc, /function activeDeckDisplayList\(/);
 assert.match(shellSrc, /function editDisplayInStudio\(/);
 assert.match(shellSrc, /function studioStore\(\)/);
@@ -663,4 +669,13 @@ assert.equal(enFullRows.characteristics.find(r => r.label === 'Maximum depth').v
 const enQtOnlyRows = informationRows(recognized.target, null, null, null, tEn);
 assert.ok(enQtOnlyRows.missing.includes('Current mode (compositor)'));
 assert.ok(enQtOnlyRows.missing.includes('Declared manufacturer'));
-console.log('PASS Devices: localisation complète EN/FR de Devices.js (statuts, sources, modes, VCP, fiches techniques).');
+
+// Custom display label helpers
+assert.equal(context.cleanDisplayLabel('  Mon   Deck \n '), 'Mon Deck');
+assert.equal(context.cleanDisplayLabel('a'.repeat(80)).length, 48);
+assert.equal(context.displayLabel('DP-1', {'DP-1': {label: 'Bureau'}}), 'Bureau');
+assert.equal(context.displayLabel('DP-1', {'DP-1': {label: 'DP-1'}}), '');
+assert.equal(context.displayTitle('DP-1', {'DP-1': {label: 'Bureau'}}), 'Bureau');
+assert.equal(context.displayTitle('DP-1', {}), 'DP-1');
+assert.equal(context.displayConfig('DP-1', {'DP-1': {enabled: true, label: 'Bureau'}}).label, 'Bureau');
+console.log('PASS Devices: localisation complète EN/FR de Devices.js (statuts, sources, modes, VCP, fiches techniques) + renommage.');
