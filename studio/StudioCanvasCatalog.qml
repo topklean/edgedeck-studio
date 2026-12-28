@@ -5,6 +5,9 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
 import "../core/CanvasDrag.js" as CanvasDrag
+import "../design" as Design
+import "../design/Tokens.js" as Tokens
+import "../pages"
 import "../widgets"
 import "../widgets/ObsScene.js" as ObsScene
 import "../widgets/ObsSceneGrid.js" as ObsSceneGrid
@@ -24,6 +27,49 @@ ColumnLayout {
     required property var win
     required property real viewportHeight
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    readonly property bool livePreviewEnabled: !win || win.canvasLivePreview !== false
+    readonly property bool livePreviewActive: livePreviewEnabled && !!(win && win.visible && win.pagesTab)
+    function previewStreamFor(accountId) {
+        if (!win || !win.service) return ({})
+        if (win.service.twitchAccount) win.service.twitchAccount.revision
+        return typeof win.service.streamForAccount === "function"
+            ? win.service.streamForAccount(accountId)
+            : (win.service.stream || ({}))
+    }
+    function previewMetricData(kind, label, accountId) {
+        const svc = win && win.service ? win.service : null
+        const m = svc && svc.metrics ? svc.metrics : ({})
+        const s = previewStreamFor(accountId)
+        const now = svc && svc.now ? svc.now : new Date()
+        const loc = i18n ? i18n.qtLocale : null
+        const isEn = !!(i18n && i18n.effectiveLocale === "en")
+        const gbUnit = isEn ? " GiB" : " Gio"
+        const rateUnit = isEn ? " MB/s" : " Mo/s"
+        const metric = (k, suffix) => { const v = m[k]; return v === null || v === undefined ? "—" : String(v) + (suffix || "") }
+        const streamVal = k => { const v = s[k]; return v === null || v === undefined ? "—" : String(v) }
+        const pct = k => { const v = m[k]; return v === null || v === undefined ? -1 : v / 100 }
+        const elapsed = seconds => { if (!Number.isFinite(seconds) || seconds < 0) return "—"; return Math.floor(seconds / 3600) + "h " + String(Math.floor(seconds / 60) % 60).padStart(2, "0") + "m" }
+        switch (kind) {
+        case "cpu": return ["CPU", metric(kind, " %"), "Temp. " + metric("temp", " °C"), pct(kind)]
+        case "ram": return ["RAM", metric(kind, " %"), metric("ram_used", gbUnit) + " / " + metric("ram_total", gbUnit), pct(kind)]
+        case "gpu": return ["GPU", metric(kind, " %"), m.gpu_name || "", pct(kind)]
+        case "vram": return ["VRAM", metric(kind, gbUnit), tr("widget.metric.vramTotal", { value: metric("vram_total", gbUnit) }, metric("vram_total", gbUnit) + " total"), m.vram_total > 0 ? m.vram / m.vram_total : -1]
+        case "temp": return [tr("widget.metric.tempLabel", null, "TEMPÉRATURE CPU"), metric(kind, " °C"), tr("widget.metric.tempDetail", null, "Capteurs hwmon"), -1]
+        case "disk": return [tr("widget.metric.diskLabel", null, "DISQUE /"), metric(kind, " %"), tr("widget.metric.diskFree", { value: metric("disk_free", gbUnit) }, metric("disk_free", gbUnit) + " libres"), pct(kind)]
+        case "rx": return [tr("widget.metric.rxLabel", null, "RÉCEPTION"), metric(kind, rateUnit), tr("widget.metric.interfaces", null, "Interfaces cumulées"), -1]
+        case "tx": return [tr("widget.metric.txLabel", null, "ÉMISSION"), metric(kind, rateUnit), tr("widget.metric.interfaces", null, "Interfaces cumulées"), -1]
+        case "uptime": return [tr("widget.metric.uptimeLabel", null, "UPTIME"), elapsed(m.uptime), tr("widget.metric.sinceBoot", null, "Depuis le démarrage"), -1]
+        case "viewers": return [tr("widget.metric.viewersLabel", null, "SPECTATEURS"), streamVal("viewers"), s.channel || s.message || "Helix", -1]
+        case "peak": return [tr("widget.metric.peakLabel", null, "PIC OBSERVÉ"), streamVal("peak"), tr("widget.metric.sessionCollected", null, "Session collectée"), -1]
+        case "average": return [tr("widget.metric.averageLabel", null, "MOYENNE OBSERVÉE"), streamVal("average"), tr("widget.metric.samples", { count: streamVal("samples") }, streamVal("samples") + " échantillons"), -1]
+        case "duration": return [tr("widget.metric.durationLabel", null, "DURÉE LIVE"), s.started ? elapsed((now.getTime() - Date.parse(s.started)) / 1000) : "—", s.channel || "", -1]
+        case "streamtitle": return [s.channel || "TWITCH", s.title || s.message || "—", s.category || "", -1]
+        case "clock": return [tr("widget.clock.label", null, "HEURE"), loc ? loc.toString(now, "HH:mm:ss") : Qt.formatTime(now, "HH:mm:ss"), "", -1]
+        case "date": return [tr("widget.date.label", null, "DATE"), loc ? loc.toString(now, isEn ? "ddd, MMM d, yyyy" : "ddd d MMM yyyy") : Qt.formatDate(now, "ddd d MMM yyyy"), "", -1]
+        case "text": return ["", label || tr("widget.text.defaultLabel", null, "Note"), "", -1]
+        default: return ["", "—", "", -1]
+        }
+    }
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
@@ -923,6 +969,23 @@ ColumnLayout {
                 spacing: 5
 
                 CanvasToolButton {
+                    objectName: "canvasLivePreviewButton"
+                    iconFile: "eye.svg"
+                    active: canvasPanel.livePreviewEnabled
+                    tip: active
+                        ? canvasPanel.tr("studio.catalog.livePreviewOnTip", null, "Aperçu en direct synchronisé avec le Deck activé (cliquer pour vue légère)")
+                        : canvasPanel.tr("studio.catalog.livePreviewOffTip", null, "Aperçu en direct désactivé (cliquer pour synchroniser avec le Deck)")
+                    onClicked: if (win && typeof win.canvasLivePreview === "boolean") win.canvasLivePreview = !win.canvasLivePreview
+                }
+
+                Rectangle {
+                    width: 1
+                    height: 16
+                    color: canvasPanel.editorColors.border
+                    opacity: 0.7
+                }
+
+                CanvasToolButton {
                     objectName: "canvasSnapToggleButton"
                     iconFile: "magnet.svg"
                     active: !win || win.canvasSnapToGrid !== false
@@ -1409,7 +1472,7 @@ ColumnLayout {
                         NumberAnimation { duration: 130; easing.type: Easing.Linear }
                     }
                     readonly property var widgetSpec: win.store.spec(kind)
-                    readonly property bool graphical: !!widgetSpec && !!(widgetSpec.monitor || widgetSpec.summary || widgetSpec.media || widgetSpec.kind === "twitch_favorites" || widgetSpec.kind === "audio_waveform" || widgetSpec.kind === "music_player" || widgetSpec.kind === "stream_status" || widgetSpec.kind === "group_frame" || widgetSpec.kind === "obs_scene" || widgetSpec.kind === "obs_scene_grid" || widgetSpec.kind === "obs_source" || widgetSpec.kind === "obs_source_show" || widgetSpec.kind === "obs_source_hide" || widgetSpec.kind === "obs_filter_show" || widgetSpec.kind === "obs_filter_hide" || widgetSpec.kind === "obs_filter_toggle" || widgetSpec.kind === "obs_macro")
+                    readonly property bool graphical: canvasPanel.livePreviewEnabled && !!widgetSpec
                     Loader {
                         id: livePreview
                         active: win.pagesTab && block.visible && block.graphical && win.visible
@@ -1417,7 +1480,26 @@ ColumnLayout {
                         scale:block.width/(block.gw*20); transformOrigin:Item.TopLeft
                         x:2*scale; y:2*scale
                         enabled:false
-                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview : block.kind === "music_player" ? musicPlayerPreview : block.kind === "twitch_favorites" ? favoritesPreview : block.kind === "stream_status" ? streamStatusPreview : block.kind === "group_frame" ? groupFramePreview : block.kind === "obs_scene" ? obsScenePreview : block.kind === "obs_scene_grid" ? obsSceneGridPreview : ObsSource.isSourceKind(block.kind) ? obsSourcePreview : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview : block.kind === "obs_macro" ? obsMacroPreview : block.widgetSpec && block.widgetSpec.media ? mediaPreview : block.widgetSpec && block.widgetSpec.summary ? summaryPreview : metricPreview
+                        sourceComponent: block.kind === "audio_waveform" ? waveformPreview
+                            : block.kind === "audio" ? audioMixerPreview
+                            : block.kind === "music_player" ? musicPlayerPreview
+                            : block.kind === "twitch_favorites" ? favoritesPreview
+                            : (block.kind === "favorites" || block.kind === "video") ? mediaMirrorPreview
+                            : block.kind === "chat" ? chatPreview
+                            : block.kind === "twitch" ? twitchPagePreview
+                            : block.kind === "system" ? systemPagePreview
+                            : block.kind === "image" ? imagePreview
+                            : block.kind === "stream_status" ? streamStatusPreview
+                            : block.kind === "group_frame" ? groupFramePreview
+                            : block.kind === "obs_scene" ? obsScenePreview
+                            : block.kind === "obs_scene_grid" ? obsSceneGridPreview
+                            : ObsSource.isSourceKind(block.kind) ? obsSourcePreview
+                            : ObsFilter.isFilterKind(block.kind) ? obsFilterPreview
+                            : block.kind === "obs_macro" ? obsMacroPreview
+                            : block.widgetSpec && block.widgetSpec.media ? mediaPreview
+                            : block.widgetSpec && block.widgetSpec.summary ? summaryPreview
+                            : block.widgetSpec && block.widgetSpec.monitor ? metricPreview
+                            : basicMetricPreview
                     }
                     Component {
                         id:groupFramePreview
@@ -1430,14 +1512,15 @@ ColumnLayout {
                     Component {
                         id:streamStatusPreview
                         StreamStatusWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; obs:win.service.obs; preview:false
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
                         }
                     }
                     Component {
                         id:obsScenePreview
                         ObsSceneWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1445,7 +1528,8 @@ ColumnLayout {
                     Component {
                         id:obsSceneGridPreview
                         ObsSceneGridWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             preferencesJson:{win.store.revision;return ObsSceneGrid.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1453,7 +1537,8 @@ ColumnLayout {
                     Component {
                         id:obsSourcePreview
                         ObsSourceWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             actionMode:ObsSource.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsSource.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -1462,7 +1547,8 @@ ColumnLayout {
                     Component {
                         id:obsFilterPreview
                         ObsFilterWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsError:win.service.obsCommandError; preview:false
                             actionMode:ObsFilter.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsFilter.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -1471,7 +1557,8 @@ ColumnLayout {
                     Component {
                         id:obsMacroPreview
                         ObsMacroWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign
+                            obs:win.service.obs; obsBusy:win.service.obsBusy; obsMacro:win.service.obsMacro; preview:false
                             preferencesJson:{win.store.revision;return ObsMacro.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1479,14 +1566,33 @@ ColumnLayout {
                     Component {
                         id:waveformPreview
                         Wave.AudioWaveformWidget {
-                            theme:win.store.theme; label:block.label; preview:true; i18n:canvasPanel.i18n
+                            theme:win.store.theme; label:block.label; i18n:canvasPanel.i18n
+                            audioNodes:win.service.audioNodes; peakBroker:win.service.audioPeakBroker || null
+                            preview:false; readOnlyLive:true; activePage:canvasPanel.livePreviewActive
                             preferencesJson:{win.store.revision;let w=win.store.widget(block.wid);return w?Waveform.effective(win.store,w.wid,w.waveformPrefs):"{}"}
+                        }
+                    }
+                    Component {
+                        id:audioMixerPreview
+                        AudioMixer {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            nodes:win.service.audioNodes; keyFor:win.service.audioKey
+                            hiddenJson:{win.store.revision;let w=win.store.widget(block.wid);return w&&w.hiddenJson?w.hiddenJson:"[]"}
+                            selectionJson:{win.store.revision;let w=win.store.widget(block.wid);return w&&w.audioSelectionJson?w.audioSelectionJson:""}
+                            orderJson:{win.store.revision;let w=win.store.widget(block.wid);return w&&w.audioOrderJson?w.audioOrderJson:"[]"}
+                            showInputs:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showInputs!==false:true}
+                            showOutputs:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showOutputs!==false:true}
+                            showApps:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showApps!==false:true}
+                            peakActive:canvasPanel.livePreviewActive; peakBroker:win.service.audioPeakBroker || null
                         }
                     }
                     Component {
                         id:musicPlayerPreview
                         MusicPlayerWidget {
-                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true; activePage:false
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; widgetId:block.wid
+                            musicService:win.service.musicService; folderPath:block.path
+                            libraryRevision:win.store.musicLibraryRevision
+                            preview:false; activePage:canvasPanel.livePreviewActive
                             preferencesJson:{win.store.revision;return MusicPlayer.effective(win.store,block.wid)}
                         }
                     }
@@ -1506,10 +1612,80 @@ ColumnLayout {
                         }
                     }
                     Component {
+                        id:mediaMirrorPreview
+                        StudioMediaMirrorPreview {
+                            theme:win.store.theme; kind:block.kind; service:win.service; i18n:canvasPanel.i18n
+                            label:block.label; path:block.path; twitchAccountId:block.twitchAccountId
+                        }
+                    }
+                    Component {
+                        id:chatPreview
+                        ChatWidget {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            messages:win.service.chatModel; channel:win.service.chatChannel; status:win.service.chatStatus
+                        }
+                    }
+                    Component {
+                        id:twitchPagePreview
+                        TwitchPage {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            streamData:canvasPanel.previewStreamFor(block.twitchAccountId)
+                            chatModel:win.service.chatModel; chatChannel:win.service.chatChannel; chatStatus:win.service.chatStatus
+                        }
+                    }
+                    Component {
+                        id:systemPagePreview
+                        SystemPage {
+                            theme:win.store.theme; i18n:canvasPanel.i18n
+                            metrics:win.service.metrics; history:win.service.cpuHistory
+                        }
+                    }
+                    Component {
+                        id:imagePreview
+                        Rectangle {
+                            id: imgPreviewTile
+                            color:Tokens.widgetFill(win.store.theme, win.store.theme.panel, false)
+                            border.color:win.store.theme.border
+                            border.width:Tokens.widgetBorder(win.store.theme, 1, false)
+                            radius:Tokens.familyRadius(win.store.theme, "widgetShape", Tokens.widgetRadius, width, height)
+                            clip:true
+                            Design.EdgeRoundedClip {
+                                anchors.fill:parent
+                                anchors.margins:imgPreviewTile.border.width > 0 ? Math.max(1, imgPreviewTile.border.width) : 0
+                                radius:Math.max(0, imgPreviewTile.radius - (imgPreviewTile.border.width > 0 ? Math.max(1, imgPreviewTile.border.width) : 0))
+                                Image {
+                                    id: previewPhoto
+                                    anchors.fill:parent; anchors.margins:3
+                                    source:block.path.startsWith("/")?"file://"+block.path:block.path.startsWith("file://")?block.path:""
+                                    fillMode:Image.PreserveAspectFit; asynchronous:true; smooth:true
+                                }
+                            }
+                            Text {
+                                anchors.centerIn:parent; width:parent.width-8; horizontalAlignment:Text.AlignHCenter; wrapMode:Text.Wrap
+                                visible:previewPhoto.status!==Image.Ready
+                                text:canvasPanel.tr("widget.image.empty", null, "Choisis une image locale dans Studio")
+                                color:win.store.theme.muted; font.pixelSize:12
+                            }
+                        }
+                    }
+                    Component {
                         id:mediaPreview
                         MediaWidget {
-                            theme:win.store.theme; media:win.service.mediaService; i18n:canvasPanel.i18n; kind:block.kind; label:block.label; preview:true
+                            theme:win.store.theme; media:win.service.mediaService; i18n:canvasPanel.i18n; kind:block.kind; label:block.label; preview:false
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
+                        }
+                    }
+                    Component {
+                        id:basicMetricPreview
+                        MetricWidget {
+                            property var values:canvasPanel.previewMetricData(block.kind, block.label, block.twitchAccountId)
+                            theme:win.store.theme
+                            label:block.kind==="text"?"":block.label||values[0]
+                            value:values[1]; detail:values[2]; fraction:values[3]
+                            valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
+                            titleVAlign:block.titleVAlign
+                            showTitle:{win.store.revision;let w=win.store.widget(block.wid);return w?w.showTitle!==false:true}
+                            history:block.kind==="cpu"&&win.service?win.service.cpuHistory:[]
                         }
                     }
                     Component {

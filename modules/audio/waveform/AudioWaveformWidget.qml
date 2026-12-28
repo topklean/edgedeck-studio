@@ -23,9 +23,10 @@ Rectangle {
     property string preferencesJson: "{}"
     property bool activePage: false
     property bool preview: false
+    property bool readOnlyLive: false
     readonly property var prefs: JSON.parse(Waveform.preferences(preferencesJson))
     readonly property var broker: !preview ? peakBroker : null
-    readonly property bool captureActive: !preview && !!broker && activePage && visible && enabled
+    readonly property bool captureActive: !preview && !!broker && activePage && visible && (enabled || readOnlyLive)
     readonly property var selectedNodes: !preview ? Waveform.selectNodes(audioNodes || [],prefs.source,AudioLogic.key) : []
     readonly property var eligibleNodes: selectedNodes.filter(n=>n.ready && n.audio && !n.audio.muted && AudioLogic.peakChannelsSupported(n.audio.channels,PwAudioChannel.Mono,PwAudioChannel.FrontLeft,PwAudioChannel.FrontRight))
     property var targetSample: null

@@ -24,12 +24,14 @@ for (const token of ['required property string configPath','location: prefs.sett
 ok(/StudioPreferences\s*\{\s*id: studioPrefs\s*configPath: win.store.configPath/.test(window));
 ok(!window.includes('Core.Settings'));
 const expr = canvas.match(/readonly property bool graphical: ([^\n]+)/)[1];
-for (const widgetSpec of [undefined,null,{}, {monitor:false}, {summary:false,media:false}, {monitor:null}, {media:undefined}]) {
-    const result = vm.runInNewContext(expr,{widgetSpec});
+for (const widgetSpec of [undefined,null]) {
+    const result = vm.runInNewContext(expr,{canvasPanel:{livePreviewEnabled:true},widgetSpec});
     eq(result,false); eq(typeof result,'boolean');
 }
-for (const widgetSpec of [{monitor:true},{summary:true},{media:true},{monitor:1},{summary:'summary'},{monitor:false,media:true},{kind:'twitch_favorites'}]) {
-    const result = vm.runInNewContext(expr,{widgetSpec});
-    eq(result,true); eq(typeof result,'boolean');
+for (const widgetSpec of [{monitor:true},{summary:true},{media:true},{kind:'twitch_favorites'},{kind:'clock'}]) {
+    const on = vm.runInNewContext(expr,{canvasPanel:{livePreviewEnabled:true},widgetSpec});
+    eq(on,true); eq(typeof on,'boolean');
+    const off = vm.runInNewContext(expr,{canvasPanel:{livePreviewEnabled:false},widgetSpec});
+    eq(off,false); eq(typeof off,'boolean');
 }
 console.log(`${count} assertions Studio preferences URL, boolean and wiring OK`);
