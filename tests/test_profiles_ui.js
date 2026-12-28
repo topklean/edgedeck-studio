@@ -84,6 +84,18 @@ for (const popupFile of ['studio/StudioProfileDialog.qml', 'studio/StudioProfile
     ok(popupSrc.includes('readonly property var studioThemeScope: dlg.studioThemeScope'), popupFile + ' propagates studioThemeScope into Popup contentItem');
     ok(popupSrc.includes('studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)'), popupFile + ' resolves live editorColors from studioThemeScope');
 }
+for (const scaledPopup of ['studio/StudioProfileDialog.qml', 'studio/StudioProfileTransferDialog.qml']) {
+    const popupSrc = read(scaledPopup);
+    ok(popupSrc.includes('readonly property real uiScale:'), scaledPopup + ' computes uiScale from popupZoom');
+    ok(popupSrc.includes('scale: dlg.uiScale'), scaledPopup + ' applies general interface uiScale ratio');
+    ok(popupSrc.includes('transformOrigin: Item.TopLeft'), scaledPopup + ' uses TopLeft transformOrigin for scaled content');
+}
+ok(dlg.includes('objectName: "profileCreateScroll"'), 'StudioProfileDialog wraps create form in ScrollView');
+ok(dlg.includes('objectName: "profileCloneScroll"'), 'StudioProfileDialog wraps clone form in ScrollView so footer buttons cannot overflow');
+ok(dlg.indexOf('objectName: "profileCloneScroll"') < dlg.indexOf('objectName: "profileCloneConfirmButton"'), 'StudioProfileDialog pins clone confirm button after ScrollView');
+ok(!/StudioFieldLabel\s*\{(?![^}]*theme\s*:)/.test(dlg), 'StudioProfileDialog passes required theme prop to every StudioFieldLabel');
+ok(header.includes('readonly property real menuScale:'), 'StudioHeader profileMenu scales with win.uiScale');
+ok(header.includes('font.pixelSize: Math.max(13, Math.round(14 * win.uiScale))'), 'StudioHeader profileSelector label scales with win.uiScale');
 
 // 4. Qt 6 integer font.pixelSize & anchors syntax hygiene on all modified/new QML files.
 for (const f of [

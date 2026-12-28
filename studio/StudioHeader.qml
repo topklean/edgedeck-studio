@@ -123,10 +123,10 @@ Rectangle {
         id: profileSelector
         objectName: "studioProfileSelector"
         anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 10 }
-        height: Math.max(28, Math.round(30 * win.uiScale))
+        height: Math.max(30, Math.round(32 * win.uiScale))
         implicitWidth: studioHeader.compactProfileSelector
-            ? Math.max(46, Math.round(48 * win.uiScale))
-            : Math.min(210, Math.max(120, Math.round(profileLabelText.implicitWidth + 56)))
+            ? Math.max(46, Math.round(50 * win.uiScale))
+            : Math.min(Math.round(250 * win.uiScale), Math.max(Math.round(140 * win.uiScale), Math.round(profileLabelText.implicitWidth + Math.round(64 * win.uiScale))))
         padding: 0
         hoverEnabled: true
         focusPolicy: Qt.NoFocus
@@ -142,31 +142,31 @@ Rectangle {
         }
 
         background: Rectangle {
-            radius: 8
+            radius: Math.max(6, Math.round(8 * win.uiScale))
             color: profileMenu.opened ? colors.selected
                 : profileSelector.down ? colors.pressed
                 : profileSelector.hovered ? colors.hover : colors.surface
-            border.width: 1
+            border.width: (profileMenu.opened || profileSelector.hovered) ? 2 : 1
             border.color: (profileMenu.opened || profileSelector.hovered) ? colors.accent : colors.border
         }
 
         contentItem: RowLayout {
             anchors.fill: parent
-            anchors.leftMargin: 8
-            anchors.rightMargin: 8
-            spacing: 6
+            anchors.leftMargin: Math.round(9 * win.uiScale)
+            anchors.rightMargin: Math.round(9 * win.uiScale)
+            spacing: Math.round(8 * win.uiScale)
 
             Rectangle {
-                Layout.preferredWidth: 22
-                Layout.preferredHeight: 22
-                radius: 6
+                Layout.preferredWidth: Math.max(22, Math.round(24 * win.uiScale))
+                Layout.preferredHeight: Math.max(22, Math.round(24 * win.uiScale))
+                radius: Math.max(5, Math.round(6 * win.uiScale))
                 color: colors.accent
                 Image {
                     anchors.centerIn: parent
-                    width: 13
-                    height: 13
+                    width: Math.max(13, Math.round(14 * win.uiScale))
+                    height: Math.max(13, Math.round(14 * win.uiScale))
                     source: Qt.resolvedUrl("icons/actions/profile.svg")
-                    sourceSize: Qt.size(26, 26)
+                    sourceSize: Qt.size(28, 28)
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     layer.enabled: visible
@@ -183,17 +183,17 @@ Rectangle {
                 visible: !studioHeader.compactProfileSelector
                 Layout.fillWidth: true
                 text: studioHeader.activeProfileName
-                color: colors.text
+                color: profileMenu.opened ? colors.accentText : colors.text
                 font.bold: true
-                font.pixelSize: 13
+                font.pixelSize: Math.max(13, Math.round(14 * win.uiScale))
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
             }
 
             Text {
                 text: profileMenu.opened ? "▴" : "▾"
-                color: profileMenu.opened || profileSelector.hovered ? colors.accentText : colors.muted
-                font.pixelSize: 12
+                color: profileMenu.opened || profileSelector.hovered ? colors.accentText : colors.text
+                font.pixelSize: Math.max(12, Math.round(14 * win.uiScale))
                 font.bold: true
             }
         }
@@ -209,13 +209,14 @@ Rectangle {
                 color: colors.surface
                 border.width: 2
                 border.color: colors.accent
-                radius: 6
+                radius: Math.max(6, Math.round(6 * win.uiScale))
             }
             contentItem: Text {
-                leftPadding: 10; rightPadding: 10; topPadding: 5; bottomPadding: 5
+                leftPadding: Math.round(10 * win.uiScale); rightPadding: Math.round(10 * win.uiScale)
+                topPadding: Math.round(6 * win.uiScale); bottomPadding: Math.round(6 * win.uiScale)
                 text: profileSelectorTip.text
                 color: colors.text
-                font.pixelSize: 12
+                font.pixelSize: Math.max(12, Math.round(13 * win.uiScale))
                 font.bold: true
                 textFormat: Text.PlainText
             }
@@ -224,30 +225,31 @@ Rectangle {
         Popup {
             id: profileMenu
             objectName: "studioProfileMenu"
+            readonly property real menuScale: Math.max(0.75, Math.min(2.0, Number.isFinite(win.uiScale) ? win.uiScale : 1))
             x: 0
-            y: profileSelector.height + 6
-            width: 316
-            padding: 10
+            y: profileSelector.height + Math.round(6 * menuScale)
+            width: Math.min(Math.round(340 * menuScale), Math.max(240, studioHeader.width - 20))
+            padding: Math.round(12 * menuScale)
             focus: true
             closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutsideParent
 
             background: Rectangle {
-                radius: 10
+                radius: Math.max(8, Math.round(10 * profileMenu.menuScale))
                 color: colors.panel
-                border.width: 1
+                border.width: 2
                 border.color: colors.accent
             }
 
             contentItem: ColumnLayout {
-                spacing: 6
+                spacing: Math.round(7 * profileMenu.menuScale)
 
                 Text {
                     Layout.fillWidth: true
-                    Layout.leftMargin: 6
-                    Layout.bottomMargin: 2
+                    Layout.leftMargin: Math.round(6 * profileMenu.menuScale)
+                    Layout.bottomMargin: Math.round(2 * profileMenu.menuScale)
                     text: studioHeader.tr("studio.header.profilesHeading", null, "PROFILS DE CONFIGURATION")
                     color: colors.accentText
-                    font.pixelSize: 11
+                    font.pixelSize: Math.max(11, Math.round(12 * profileMenu.menuScale))
                     font.bold: true
                     font.letterSpacing: 0.7
                     textFormat: Text.PlainText
@@ -257,15 +259,15 @@ Rectangle {
                     Layout.fillWidth: true
                     height: 1
                     color: colors.border
-                    opacity: 0.65
+                    opacity: 0.75
                 }
 
                 // Scrollable profile list (direct one-click hot switch - B1)
                 ScrollView {
                     id: profileMenuScroll
                     Layout.fillWidth: true
-                    Layout.maximumHeight: 260
-                    Layout.preferredHeight: Math.min(260, profileMenuCol.implicitHeight)
+                    Layout.maximumHeight: Math.min(Math.round(280 * profileMenu.menuScale), Math.max(140, (win ? win.height : 700) - Math.round(280 * profileMenu.menuScale)))
+                    Layout.preferredHeight: Math.min(Layout.maximumHeight, profileMenuCol.implicitHeight)
                     clip: true
                     contentWidth: availableWidth
                     ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
@@ -273,7 +275,7 @@ Rectangle {
                     ColumnLayout {
                         id: profileMenuCol
                         width: profileMenuScroll.availableWidth
-                        spacing: 4
+                        spacing: Math.round(5 * profileMenu.menuScale)
 
                         Repeater {
                             model: studioHeader.profilesList
@@ -283,7 +285,7 @@ Rectangle {
                                 readonly property bool isCurrent: !!modelData.active
                                 objectName: "profileMenuItem_" + modelData.id
                                 Layout.fillWidth: true
-                                implicitHeight: 46
+                                implicitHeight: Math.round(54 * profileMenu.menuScale)
                                 padding: 0
                                 hoverEnabled: true
                                 focusPolicy: Qt.NoFocus
@@ -295,28 +297,28 @@ Rectangle {
                                 }
 
                                 background: Rectangle {
-                                    radius: 8
+                                    radius: Math.max(6, Math.round(8 * profileMenu.menuScale))
                                     color: profRowBtn.isCurrent ? colors.selected
                                         : profRowBtn.down ? colors.pressed
                                         : profRowBtn.hovered ? colors.hover : colors.bg
-                                    border.width: 1
+                                    border.width: profRowBtn.isCurrent ? 2 : 1
                                     border.color: profRowBtn.isCurrent ? colors.accent
                                         : profRowBtn.hovered ? colors.border : "transparent"
                                 }
 
                                 contentItem: RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: 12
-                                    anchors.rightMargin: 12
-                                    spacing: 8
+                                    anchors.leftMargin: Math.round(12 * profileMenu.menuScale)
+                                    anchors.rightMargin: Math.round(12 * profileMenu.menuScale)
+                                    spacing: Math.round(8 * profileMenu.menuScale)
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
+                                        spacing: Math.round(2 * profileMenu.menuScale)
                                         Text {
                                             Layout.fillWidth: true
                                             text: profRowBtn.modelData.name
                                             color: profRowBtn.isCurrent ? colors.accentText : colors.text
-                                            font.pixelSize: 14
+                                            font.pixelSize: Math.max(13, Math.round(15 * profileMenu.menuScale))
                                             font.bold: true
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
@@ -338,8 +340,9 @@ Rectangle {
                                                     + (profRowBtn.modelData.twitchAccountCount > 0 ? " · Twitch (" + profRowBtn.modelData.twitchAccountCount + ")" : "")
                                                     + (profRowBtn.modelData.obsConfigured ? " · OBS" : "")
                                             }
-                                            color: colors.muted
-                                            font.pixelSize: 12
+                                            color: profRowBtn.isCurrent ? colors.accentText : colors.text
+                                            opacity: profRowBtn.isCurrent ? 0.92 : 0.74
+                                            font.pixelSize: Math.max(11, Math.round(13 * profileMenu.menuScale))
                                             elide: Text.ElideRight
                                             textFormat: Text.PlainText
                                         }
@@ -348,7 +351,7 @@ Rectangle {
                                         visible: profRowBtn.isCurrent
                                         text: "✓"
                                         color: colors.accentText
-                                        font.pixelSize: 15
+                                        font.pixelSize: Math.max(14, Math.round(16 * profileMenu.menuScale))
                                         font.bold: true
                                     }
                                 }
@@ -359,8 +362,8 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
-                    Layout.topMargin: 2
-                    Layout.bottomMargin: 2
+                    Layout.topMargin: Math.round(2 * profileMenu.menuScale)
+                    Layout.bottomMargin: Math.round(2 * profileMenu.menuScale)
                     height: 1
                     color: colors.border
                     opacity: 0.75
@@ -370,19 +373,21 @@ Rectangle {
                 component ProfileMenuAction: Button {
                     id: actBtn
                     Layout.fillWidth: true
-                    implicitHeight: 36
-                    leftPadding: 12
-                    rightPadding: 12
+                    implicitHeight: Math.round(40 * profileMenu.menuScale)
+                    leftPadding: Math.round(12 * profileMenu.menuScale)
+                    rightPadding: Math.round(12 * profileMenu.menuScale)
                     hoverEnabled: true
                     focusPolicy: Qt.NoFocus
                     background: Rectangle {
-                        radius: 7
+                        radius: Math.max(6, Math.round(7 * profileMenu.menuScale))
                         color: actBtn.down ? colors.pressed : actBtn.hovered ? colors.hover : "transparent"
+                        border.width: actBtn.hovered ? 1 : 0
+                        border.color: colors.border
                     }
                     contentItem: Text {
                         text: actBtn.text
                         color: actBtn.hovered ? colors.accentText : colors.text
-                        font.pixelSize: 13
+                        font.pixelSize: Math.max(12, Math.round(14 * profileMenu.menuScale))
                         font.bold: actBtn.hovered
                         verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
