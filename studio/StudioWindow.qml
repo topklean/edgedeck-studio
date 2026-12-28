@@ -613,14 +613,15 @@ FloatingWindow {
         return false
     }
     readonly property bool textInputFocused: !!(activeFocusItem && typeof activeFocusItem.selectAll === "function")
+    readonly property bool editingStreamDeck: !!(service && typeof service.editingStreamDeckSerial === "function" && String(service.editingStreamDeckSerial() || "").length > 0)
     Shortcut {
         sequence: "Ctrl+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
+        enabled: win.visible && win.pagesTab && !win.editingStreamDeck && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
         onActivated: win.undoAction()
     }
     Shortcut {
         sequence: "Ctrl+Shift+Z"
-        enabled: win.visible && win.pagesTab && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
+        enabled: win.visible && win.pagesTab && !win.editingStreamDeck && win.store.ready && !win.textInputFocused && !resetDialog.visible && !deletion.visible && !favoriteManager.visible && !pageIconDialog.visible && !profileDialog.visible && !profileTransferDialog.visible
         onActivated: win.redoAction()
     }
     function clipboardKey(event) {

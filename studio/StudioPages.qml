@@ -186,6 +186,7 @@ ColumnLayout {
             visible: editorPage.isEditingStreamDeck
             colors: editorPage.editorColors
             i18n: editorPage.win ? editorPage.win.i18n : null
+            win: editorPage.win
             zoom: editorPage.win ? editorPage.win.uiScale : 1
             deckDisplays: editorPage.unifiedDeckDisplays
             editedDeckDisplay: editorPage.isEditingStreamDeck ? ("sd:" + editorPage.editingStreamDeckSerial) : ""
@@ -199,6 +200,10 @@ ColumnLayout {
             configRevision: editorPage.sdRuntime ? editorPage.sdRuntime.configRevision : 0
             liveRevision: editorPage.sdRuntime ? editorPage.sdRuntime.liveRevision : 0
             pluginActions: editorPage.sdRuntime ? editorPage.sdRuntime.pluginActions : []
+            canUndo: editorPage.sdRuntime ? editorPage.sdRuntime.canUndo : false
+            canRedo: editorPage.sdRuntime ? editorPage.sdRuntime.canRedo : false
+            undoCount: editorPage.sdRuntime ? editorPage.sdRuntime.undoCount : 0
+            redoCount: editorPage.sdRuntime ? editorPage.sdRuntime.redoCount : 0
             liveStateProvider: editorPage.sdRuntime ? (s => editorPage.sdRuntime.liveStateSnapshot(s)) : null
             obsScenesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsScenes()) : []
             obsSceneSourcesProvider: editorPage.sdRuntime ? (sc => editorPage.sdRuntime.obsSceneSources(sc)) : null
@@ -208,12 +213,17 @@ ColumnLayout {
             deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.deckPagesList()) : []
             setDevicePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.setDevicePage(s, pid)) : null
             addPageReal: editorPage.sdRuntime ? ((s, n) => editorPage.sdRuntime.addPage(s, n)) : null
+            duplicatePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.duplicatePage(s, pid)) : null
+            movePageReal: editorPage.sdRuntime ? ((s, pid, d) => editorPage.sdRuntime.movePage(s, pid, d)) : null
+            movePageToReal: editorPage.sdRuntime ? ((s, pid, idx) => editorPage.sdRuntime.movePageTo(s, pid, idx)) : null
             removePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.removePage(s, pid)) : null
             renamePageReal: editorPage.sdRuntime ? ((s, pid, n) => editorPage.sdRuntime.renamePage(s, pid, n)) : null
             setKeyReal: editorPage.sdRuntime ? ((s, pid, idx, p) => editorPage.sdRuntime.setKey(s, pid, idx, p)) : null
             clearKeyReal: editorPage.sdRuntime ? ((s, pid, idx) => editorPage.sdRuntime.clearKey(s, pid, idx)) : null
             swapKeysReal: editorPage.sdRuntime ? ((s, pid, fromIdx, toIdx) => editorPage.sdRuntime.swapKeys(s, pid, fromIdx, toIdx)) : null
             triggerKeyReal: editorPage.sdRuntime ? ((s, idx) => editorPage.sdRuntime.triggerKey(s, idx)) : null
+            undoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.undo()) : null
+            redoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.redo()) : null
         }
     }
 }

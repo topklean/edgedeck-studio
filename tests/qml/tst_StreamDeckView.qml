@@ -191,6 +191,33 @@ Item {
             compare(scene.clearKeyCalls.length, 2)
             compare(scene.clearKeyCalls[0].idx, 0)
             compare(scene.clearKeyCalls[1].idx, 1)
+
+            // Layout parity controls: Ctrl+A, Escape clearSelection, collapse catalog, compact mode, collapse pages, maximize
+            pagesEditor.selectAllKeys()
+            compare(pagesEditor.selectedKeyIndices.length, 15)
+            pagesEditor.clearSelection()
+            compare(pagesEditor.selectedCount, 0)
+            verify(!pagesEditor.hasSelection)
+
+            pagesEditor.moveSelectionByArrow(1, 0, false)
+            compare(pagesEditor.selectedKeyIndex, 0)
+            pagesEditor.moveSelectionByArrow(1, 0, false)
+            compare(pagesEditor.selectedKeyIndex, 1)
+
+            pagesEditor.setCatalogCompactMode(true)
+            verify(pagesEditor.catalogCompactMode)
+            pagesEditor.setCatalogCompactMode(false)
+            verify(!pagesEditor.catalogCompactMode)
+
+            pagesEditor.toggleCatalogCollapsed()
+            verify(pagesEditor.catalogCollapsed)
+            pagesEditor.toggleCatalogCollapsed()
+            verify(!pagesEditor.catalogCollapsed)
+
+            pagesEditor.setCanvasMaximized(true)
+            verify(pagesEditor.canvasMaximized)
+            pagesEditor.setCanvasMaximized(false)
+            verify(!pagesEditor.canvasMaximized)
         }
     }
 }

@@ -12,23 +12,23 @@ var MODELS = {
 var MODEL_ORDER = ["mini", "mk2", "xl", "neo"]
 
 var ACTION_TYPES = [
-    { id: "none",              group: "general", labelKey: "streamdeck.action.none",             fallback: "Aucune action",            defaultIcon: "" },
-    { id: "obs_scene",         group: "obs",     labelKey: "streamdeck.action.obsScene",         fallback: "OBS · Changer de scène",   defaultIcon: "studio/icons/pages/obs.svg" },
-    { id: "obs_source_toggle", group: "obs",     labelKey: "streamdeck.action.obsSourceToggle",  fallback: "OBS · Basculer source",    defaultIcon: "studio/icons/pages/video.svg" },
-    { id: "obs_filter_toggle", group: "obs",     labelKey: "streamdeck.action.obsFilterToggle",  fallback: "OBS · Basculer filtre",    defaultIcon: "studio/icons/actions/sliders.svg" },
-    { id: "obs_macro",         group: "obs",     labelKey: "streamdeck.action.obsMacro",         fallback: "OBS · Lancer macro",       defaultIcon: "studio/icons/pages/shortcuts.svg" },
-    { id: "audio_mute",        group: "audio",   labelKey: "streamdeck.action.audioMute",        fallback: "Audio · Mute / Unmute",    defaultIcon: "studio/icons/pages/mic.svg" },
-    { id: "music_play_pause",  group: "music",   labelKey: "streamdeck.action.musicPlayPause",   fallback: "Musique · Lecture/Pause",  defaultIcon: "studio/icons/pages/music.svg" },
-    { id: "music_next",        group: "music",   labelKey: "streamdeck.action.musicNext",        fallback: "Musique · Piste suivante", defaultIcon: "studio/icons/categories/media.svg" },
-    { id: "music_prev",        group: "music",   labelKey: "streamdeck.action.musicPrev",        fallback: "Musique · Piste préc.",    defaultIcon: "studio/icons/categories/media.svg" },
-    { id: "deck_page",         group: "deck",    labelKey: "streamdeck.action.deckPage",         fallback: "Deck · Aller à une page",  defaultIcon: "studio/icons/pages/dashboard.svg" },
-    { id: "deck_prev_page",    group: "deck",    labelKey: "streamdeck.action.deckPrevPage",     fallback: "Deck · Page précédente",   defaultIcon: "studio/icons/actions/arrow-up.svg" },
-    { id: "deck_next_page",    group: "deck",    labelKey: "streamdeck.action.deckNextPage",     fallback: "Deck · Page suivante",     defaultIcon: "studio/icons/actions/arrow-down.svg" },
-    { id: "deck_overview",     group: "deck",    labelKey: "streamdeck.action.deckOverview",     fallback: "Deck · Vue d'ensemble",    defaultIcon: "studio/icons/actions/grid.svg" },
-    { id: "deck_studio",       group: "deck",    labelKey: "streamdeck.action.deckStudio",       fallback: "Deck · Ouvrir Studio",     defaultIcon: "studio/icons/pages/settings.svg" },
-    { id: "sd_page",           group: "sd",      labelKey: "streamdeck.action.sdPage",           fallback: "Stream Deck · Page",       defaultIcon: "studio/icons/pages/folder.svg" },
-    { id: "sd_prev_page",      group: "sd",      labelKey: "streamdeck.action.sdPrevPage",       fallback: "Stream Deck · Page préc.", defaultIcon: "studio/icons/actions/arrow-up.svg" },
-    { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Stream Deck · Page suiv.", defaultIcon: "studio/icons/actions/arrow-down.svg" }
+    { id: "none",              group: "general", labelKey: "streamdeck.action.none",             fallback: "Aucune action",            descFallback: "Touche vide",                          defaultIcon: "" },
+    { id: "obs_scene",         group: "obs",     labelKey: "streamdeck.action.obsScene",         fallback: "OBS · Changer de scène",   descFallback: "Active une scène OBS (PGM/PRV)",       defaultIcon: "studio/icons/pages/obs.svg" },
+    { id: "obs_source_toggle", group: "obs",     labelKey: "streamdeck.action.obsSourceToggle",  fallback: "OBS · Basculer source",    descFallback: "Afficher ou masquer une source",       defaultIcon: "studio/icons/pages/video.svg" },
+    { id: "obs_filter_toggle", group: "obs",     labelKey: "streamdeck.action.obsFilterToggle",  fallback: "OBS · Basculer filtre",    descFallback: "Activer ou couper un filtre",          defaultIcon: "studio/icons/actions/sliders.svg" },
+    { id: "obs_macro",         group: "obs",     labelKey: "streamdeck.action.obsMacro",         fallback: "OBS · Lancer macro",       descFallback: "Exécuter une séquence OBS",            defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "audio_mute",        group: "audio",   labelKey: "streamdeck.action.audioMute",        fallback: "Audio · Mute / Unmute",    descFallback: "Couper/réactiver un nœud PipeWire",    defaultIcon: "studio/icons/pages/mic.svg" },
+    { id: "music_play_pause",  group: "music",   labelKey: "streamdeck.action.musicPlayPause",   fallback: "Musique · Lecture/Pause",  descFallback: "Basculer la lecture en cours",         defaultIcon: "studio/icons/pages/music.svg" },
+    { id: "music_next",        group: "music",   labelKey: "streamdeck.action.musicNext",        fallback: "Musique · Piste suivante", descFallback: "Passer au morceau suivant",            defaultIcon: "studio/icons/categories/media.svg" },
+    { id: "music_prev",        group: "music",   labelKey: "streamdeck.action.musicPrev",        fallback: "Musique · Piste préc.",    descFallback: "Revenir au morceau précédent",         defaultIcon: "studio/icons/categories/media.svg" },
+    { id: "deck_page",         group: "deck",    labelKey: "streamdeck.action.deckPage",         fallback: "Deck · Aller à une page",  descFallback: "Afficher une page du Deck",            defaultIcon: "studio/icons/pages/dashboard.svg" },
+    { id: "deck_prev_page",    group: "deck",    labelKey: "streamdeck.action.deckPrevPage",     fallback: "Deck · Page précédente",   descFallback: "Page précédente sur le Deck",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
+    { id: "deck_next_page",    group: "deck",    labelKey: "streamdeck.action.deckNextPage",     fallback: "Deck · Page suivante",     descFallback: "Page suivante sur le Deck",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
+    { id: "deck_overview",     group: "deck",    labelKey: "streamdeck.action.deckOverview",     fallback: "Deck · Vue d'ensemble",    descFallback: "Ouvrir/fermer la vue globale",         defaultIcon: "studio/icons/actions/grid.svg" },
+    { id: "deck_studio",       group: "deck",    labelKey: "streamdeck.action.deckStudio",       fallback: "Deck · Ouvrir Studio",     descFallback: "Afficher/masquer EdgeDeck Studio",     defaultIcon: "studio/icons/pages/settings.svg" },
+    { id: "sd_page",           group: "sd",      labelKey: "streamdeck.action.sdPage",           fallback: "Stream Deck · Page",       descFallback: "Aller à un dossier Stream Deck",       defaultIcon: "studio/icons/pages/folder.svg" },
+    { id: "sd_prev_page",      group: "sd",      labelKey: "streamdeck.action.sdPrevPage",       fallback: "Stream Deck · Page préc.", descFallback: "Page Stream Deck précédente",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
+    { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Stream Deck · Page suiv.", descFallback: "Page Stream Deck suivante",            defaultIcon: "studio/icons/actions/arrow-down.svg" }
 ]
 
 var ACTION_CATEGORIES = [
@@ -40,6 +40,61 @@ var ACTION_CATEGORIES = [
     { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck", icon: "studio/icons/pages/folder.svg" },
     { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins",     icon: "studio/icons/pages/shortcuts.svg" }
 ]
+
+function describeAction(actionDef, i18n) {
+    if (!actionDef) return { title: "", subtitle: "", tooltip: "", iconPath: "", brand: false }
+    const title = actionDef.labelKey ? _tr(i18n, actionDef.labelKey, null, actionDef.fallback) : String(actionDef.fallback || actionDef.id || "")
+    const subtitle = actionDef.isPlugin
+        ? String(actionDef.pluginName || actionDef.category || "Plugin")
+        : (actionDef.descKey ? _tr(i18n, actionDef.descKey, null, actionDef.descFallback || "") : String(actionDef.descFallback || ""))
+    const tooltip = subtitle ? (title + " — " + subtitle) : title
+    return {
+        title: title,
+        subtitle: subtitle,
+        tooltip: tooltip,
+        iconPath: actionDef.defaultIcon || "studio/icons/pages/shortcuts.svg",
+        brand: false
+    }
+}
+
+function buildCategoryPills(allActionsList, query, i18n) {
+    const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none") : []
+    const q = typeof query === "string" ? query.trim().toLowerCase() : ""
+    const totals = { all: 0 }
+    const matches = { all: 0 }
+    for (let i = 0; i < list.length; ++i) {
+        const a = list[i]
+        const catId = a.isPlugin ? "plugin" : (a.group || "deck")
+        totals.all += 1
+        totals[catId] = (totals[catId] || 0) + 1
+        let ok = true
+        if (q) {
+            const lbl = (a.labelKey ? _tr(i18n, a.labelKey, null, a.fallback) : String(a.fallback || "")).toLowerCase()
+            const catName = String(a.category || a.group || "").toLowerCase()
+            const desc = String(a.descFallback || "").toLowerCase()
+            ok = lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || String(a.id || "").toLowerCase().indexOf(q) >= 0
+        }
+        if (ok) {
+            matches.all += 1
+            matches[catId] = (matches[catId] || 0) + 1
+        }
+    }
+    const pills = []
+    for (let c = 0; c < ACTION_CATEGORIES.length; ++c) {
+        const cat = ACTION_CATEGORIES[c]
+        const count = totals[cat.id] || 0
+        if (cat.id !== "all" && count === 0) continue
+        pills.push({
+            id: cat.id,
+            label: _tr(i18n, cat.labelKey, null, cat.fallback),
+            icon: cat.icon || "",
+            brand: !!cat.brand,
+            count: count,
+            matchCount: matches[cat.id] || 0
+        })
+    }
+    return pills
+}
 
 function groupActionsByCategory(actions, i18n) {
     const list = Array.isArray(actions) ? actions : []
@@ -407,6 +462,55 @@ function renameDevicePage(cfg, serial, pageId, name) {
             break
         }
     }
+    return next
+}
+
+function duplicateDevicePage(cfg, serial, pageId) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || !Array.isArray(dev.pages) || dev.pages.length === 0) return next
+    const srcIdx = dev.pages.findIndex(p => p.id === (pageId || dev.activePageId))
+    const idx = srcIdx >= 0 ? srcIdx : 0
+    const src = dev.pages[idx]
+    let n = dev.pages.length + 1
+    const existing = {}
+    for (let i = 0; i < dev.pages.length; ++i) existing[dev.pages[i].id] = true
+    while (existing["page-" + n]) n += 1
+    const id = "page-" + n
+    const copyName = (src.name + " (copie)").slice(0, 48)
+    const cloned = {
+        id: id,
+        name: copyName,
+        keys: JSON.parse(JSON.stringify(src.keys || {}))
+    }
+    dev.pages.splice(idx + 1, 0, cloned)
+    dev.activePageId = id
+    return next
+}
+
+function moveDevicePage(cfg, serial, pageId, delta) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || !Array.isArray(dev.pages) || dev.pages.length <= 1) return next
+    const idx = dev.pages.findIndex(p => p.id === (pageId || dev.activePageId))
+    if (idx < 0) return next
+    const target = Math.max(0, Math.min(dev.pages.length - 1, idx + (delta >= 0 ? 1 : -1)))
+    if (target === idx) return next
+    const item = dev.pages.splice(idx, 1)[0]
+    dev.pages.splice(target, 0, item)
+    return next
+}
+
+function moveDevicePageTo(cfg, serial, pageId, targetIndex) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || !Array.isArray(dev.pages) || dev.pages.length <= 1) return next
+    const idx = dev.pages.findIndex(p => p.id === pageId)
+    if (idx < 0) return next
+    const clamped = Math.max(0, Math.min(dev.pages.length - 1, Math.round(targetIndex)))
+    if (clamped === idx) return next
+    const item = dev.pages.splice(idx, 1)[0]
+    dev.pages.splice(clamped, 0, item)
     return next
 }
 

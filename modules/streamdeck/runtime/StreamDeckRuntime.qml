@@ -21,6 +21,14 @@ Singleton {
     property bool configDirty: false
     property int liveRevision: 0
 
+    property var _undoStack: []
+    property var _redoStack: []
+    readonly property int maxUndoDepth: 10
+    readonly property int undoCount: _undoStack.length
+    readonly property int redoCount: _redoStack.length
+    readonly property bool canUndo: _undoStack.length > 0
+    readonly property bool canRedo: _redoStack.length > 0
+
     property var physicalDevices: []
     property var pluginActions: []
     property var workerStatus: ({
@@ -64,6 +72,8 @@ Singleton {
         if (lab) return
         saveTimer.stop()
         configDirty = false
+        _undoStack = []
+        _redoStack = []
         configLoader.running = false
         configLoader.running = true
     }
@@ -88,12 +98,47 @@ Singleton {
         }
     }
 
-    function _commitConfig(nextCfg) {
+    function _commitConfig(nextCfg, recordUndo) {
+        const shouldRecord = recordUndo !== false
+        if (shouldRecord) {
+            const prevSnapshot = SD.cloneConfig(config)
+            const stack = _undoStack.slice()
+            stack.push(prevSnapshot)
+            if (stack.length > maxUndoDepth) stack.shift()
+            _undoStack = stack
+            if (_redoStack.length > 0) _redoStack = []
+        }
         config = SD.normalizeConfig(nextCfg)
         configRevision += 1
         configDirty = true
         saveTimer.restart()
         scheduleSyncKeys()
+    }
+
+    function undo() {
+        if (_undoStack.length === 0) return false
+        const stack = _undoStack.slice()
+        const prev = stack.pop()
+        const redo = _redoStack.slice()
+        redo.push(SD.cloneConfig(config))
+        if (redo.length > maxUndoDepth) redo.shift()
+        _undoStack = stack
+        _redoStack = redo
+        _commitConfig(prev, false)
+        return true
+    }
+
+    function redo() {
+        if (_redoStack.length === 0) return false
+        const redo = _redoStack.slice()
+        const next = redo.pop()
+        const stack = _undoStack.slice()
+        stack.push(SD.cloneConfig(config))
+        if (stack.length > maxUndoDepth) stack.shift()
+        _undoStack = stack
+        _redoStack = redo
+        _commitConfig(next, false)
+        return true
     }
 
     function _runSave() {
@@ -213,13 +258,31 @@ Singleton {
         const found = dev.pages.find(p => p.id === pageId)
         if (!found) return false
         dev.activePageId = found.id
-        _commitConfig(next)
+        _commitConfig(next, false)
         return true
     }
 
     function addPage(serial, name) {
         if (!config.devices || !config.devices[serial]) return false
         _commitConfig(SD.addDevicePage(config, serial, name))
+        return true
+    }
+
+    function duplicatePage(serial, pageId) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.duplicateDevicePage(config, serial, pageId))
+        return true
+    }
+
+    function movePage(serial, pageId, delta) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.moveDevicePage(config, serial, pageId, delta))
+        return true
+    }
+
+    function movePageTo(serial, pageId, targetIndex) {
+        if (!config.devices || !config.devices[serial]) return false
+        _commitConfig(SD.moveDevicePageTo(config, serial, pageId, targetIndex))
         return true
     }
 

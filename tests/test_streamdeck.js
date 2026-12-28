@@ -163,4 +163,25 @@ mvCfg = SD.swapOrMoveKeys(mvCfg, "v-mv", "page-1", 4, 2);
 check(SD.getKeyConfig(mvCfg.devices["v-mv"], "page-1", 2).actionType === "music_play_pause", "swap puts source in target");
 check(SD.getKeyConfig(mvCfg.devices["v-mv"], "page-1", 4).actionType === "deck_overview", "swap puts target in source");
 
+// 9. duplicateDevicePage, moveDevicePage, moveDevicePageTo
+let pgCfg = SD.ensureDeviceConfig(SD.defaultConfig(), "v-pg", "mk2", "Pages", true);
+pgCfg = SD.setKeyConfig(pgCfg, "v-pg", "page-1", 0, { actionType: "obs_scene", params: { sceneName: "Live" } });
+pgCfg = SD.duplicateDevicePage(pgCfg, "v-pg", "page-1");
+check(pgCfg.devices["v-pg"].pages.length === 2, "duplicateDevicePage creates 2nd page");
+check(SD.getKeyConfig(pgCfg.devices["v-pg"], pgCfg.devices["v-pg"].pages[1].id, 0).actionType === "obs_scene", "duplicated page preserves keys");
+pgCfg = SD.addDevicePage(pgCfg, "v-pg", "Page 3");
+const p3Id = pgCfg.devices["v-pg"].pages[2].id;
+pgCfg = SD.moveDevicePage(pgCfg, "v-pg", p3Id, -1);
+check(pgCfg.devices["v-pg"].pages[1].id === p3Id, "moveDevicePage(-1) moves page up");
+pgCfg = SD.moveDevicePageTo(pgCfg, "v-pg", p3Id, 0);
+check(pgCfg.devices["v-pg"].pages[0].id === p3Id, "moveDevicePageTo(0) moves page to first");
+
+// 10. buildCategoryPills & describeAction
+const pills = SD.buildCategoryPills(SD.allActions([]), "", null);
+check(pills.length >= 5 && pills[0].id === "all" && pills[0].count === 16, "buildCategoryPills computes counts");
+const pillsSearch = SD.buildCategoryPills(SD.allActions([]), "obs", null);
+check(pillsSearch[0].matchCount === 4, "buildCategoryPills computes search matchCount");
+const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
+check(desc.title.length > 0 && desc.subtitle.length > 0 && desc.tooltip.indexOf("—") >= 0, "describeAction provides title, subtitle, tooltip");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);
