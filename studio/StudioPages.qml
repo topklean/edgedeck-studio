@@ -16,6 +16,7 @@ ColumnLayout {
     property real animatedPagesWidth: 224
     property bool pagesCollapsed: !!(win && win.pageListCollapsed)
     property bool inspectorOnLeft: !!(win && win.inspectorOnLeft)
+    readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
     property bool pagesAnimating: false
     property bool inspectorMovedToLeft: false
 
@@ -115,8 +116,9 @@ ColumnLayout {
             orientation: Qt.Horizontal
             handle: Rectangle {
                 readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
-                readonly property bool lockHandle: (editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle
-                implicitWidth: 6
+                readonly property bool lockHandle: editorPage.canvasMaximized || ((editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle)
+                implicitWidth: editorPage.canvasMaximized ? 0 : 6
+                visible: !editorPage.canvasMaximized
                 enabled: !lockHandle
                 color: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
                     ? editorPage.editorColors.accent
@@ -125,12 +127,13 @@ ColumnLayout {
             StudioPageList {
                 id: pagesPane
                 win: editorPage.win
+                visible: !editorPage.canvasMaximized
                 collapsed: editorPage.pagesCollapsed
                 onCollapseToggled: editorPage.togglePagesCollapsed()
                 onDeletePageRequested: editorPage.deletePageRequested()
-                SplitView.preferredWidth: editorPage.animatedPagesWidth
-                SplitView.minimumWidth: (editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 224
-                SplitView.maximumWidth: (!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 310
+                SplitView.preferredWidth: editorPage.canvasMaximized ? 0 : editorPage.animatedPagesWidth
+                SplitView.minimumWidth: editorPage.canvasMaximized ? 0 : ((editorPage.pagesCollapsed || editorPage.pagesAnimating) ? editorPage.collapsedPagesWidth : 224)
+                SplitView.maximumWidth: editorPage.canvasMaximized ? 0 : ((!editorPage.pagesAnimating && editorPage.pagesCollapsed) ? editorPage.collapsedPagesWidth : 310)
             }
             StudioCanvasCatalog {
                 id: canvasPane
@@ -141,6 +144,7 @@ ColumnLayout {
             StudioWidgetProperties {
                 id: inspectorPane
                 win: editorPage.win
+                visible: !editorPage.canvasMaximized
                 inspectorOnLeft: editorPage.inspectorOnLeft
                 onToggleSideRequested: editorPage.toggleInspectorSide()
                 SplitView.preferredWidth:332; SplitView.minimumWidth:292; SplitView.maximumWidth:462

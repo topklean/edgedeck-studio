@@ -513,6 +513,8 @@ var data = {
   "studio.catalog.snapOffTip": "Aimant de grille désactivé (cliquer pour magnétiser)",
   "studio.catalog.livePreviewOnTip": "Aperçu en direct synchronisé avec le Deck activé (cliquer pour vue légère)",
   "studio.catalog.livePreviewOffTip": "Aperçu en direct désactivé (cliquer pour synchroniser avec le Deck)",
+  "studio.catalog.maximizeTip": "Maximiser l’aperçu dans toute la fenêtre Studio",
+  "studio.catalog.restoreTip": "Quitter l’aperçu maximisé et restaurer les panneaux Studio",
   "studio.preview.twitchMirrorTitle": "Twitch · Lecteur Deck",
   "studio.preview.videoMirrorTitle": "Vidéo · Lecteur Deck",
   "studio.preview.twitchActiveChannel": "Chaîne active : {channel}",

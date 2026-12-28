@@ -513,6 +513,8 @@ var data = {
   "studio.catalog.snapOffTip": "Grid snap disabled (click to enable)",
   "studio.catalog.livePreviewOnTip": "Live Deck-synced preview enabled (click for lightweight view)",
   "studio.catalog.livePreviewOffTip": "Live preview disabled (click to sync widgets with Deck)",
+  "studio.catalog.maximizeTip": "Maximize preview to fill the Studio window",
+  "studio.catalog.restoreTip": "Exit maximized preview and restore Studio panels",
   "studio.preview.twitchMirrorTitle": "Twitch · Deck Player",
   "studio.preview.videoMirrorTitle": "Video · Deck Player",
   "studio.preview.twitchActiveChannel": "Active channel: {channel}",

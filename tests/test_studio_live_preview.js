@@ -53,5 +53,13 @@ ok(!mirror.includes('VideoOutput'), 'StudioMediaMirrorPreview never instantiates
 ok(!mirror.includes('TwitchPlayerView'), 'StudioMediaMirrorPreview never instantiates TwitchPlayerView');
 ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(mirror), 'StudioMediaMirrorPreview has integer font.pixelSize only');
 ok(fs.existsSync(path.join(root, 'studio/icons/actions/eye.svg')), 'eye.svg toolbar icon exists');
+ok(fs.existsSync(path.join(root, 'studio/icons/actions/canvas-maximize.svg')), 'canvas-maximize.svg exists');
+ok(fs.existsSync(path.join(root, 'studio/icons/actions/canvas-restore.svg')), 'canvas-restore.svg exists');
+
+// 5. Maximize canvas preview mode (fills Studio window, keeps only top toolbar)
+ok(win.includes('property bool canvasMaximized: false'), 'StudioWindow exposes canvasMaximized');
+ok(catalog.includes('objectName: "canvasMaximizeButton"'), 'StudioCanvasCatalog exposes maximize/restore button');
+const pagesQml = read('studio/StudioPages.qml');
+ok(pagesQml.includes('visible: !editorPage.canvasMaximized'), 'StudioPages hides side columns when canvasMaximized');
 
 console.log(`${count} assertions Studio live Deck-synced preview (read-only, toggle, no duplicate player) PASS`);
