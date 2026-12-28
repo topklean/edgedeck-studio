@@ -95,5 +95,15 @@ assert.ok(read('studio/StudioAudioRoute.qml').includes('panel.tr("studio.audioRo
 assert.ok(read('studio/StudioFavoriteProperties.qml').includes('panel.tr("studio.favoriteProps.fold"'));
 assert.ok(read('studio/StudioTwitchAccountProperties.qml').includes('panel.tr("studio.twitchAccountProps.fold"'));
 assert.ok(read('studio/StudioGroupFrameProperties.qml').includes('panel.tr("studio.groupFrameProps.fold"'));
+// Lot 4a Devices plugin, OBS & Monitor sub-inspectors wiring
+assert.ok(read('studio/StudioTabHost.qml').includes('i18n: host.i18n'));
+assert.ok(read('plugins/devices/DevicesView.qml').includes('page.tr("devices.sectionDeckTitle"'));
+assert.ok(read('studio/StudioObsAppearance.qml').includes('appearance.tr("studio.obs.customImageLabel"'));
+assert.ok(read('studio/StudioObsSceneProperties.qml').includes('panel.tr("studio.obs.sceneFold"'));
+assert.ok(read('studio/StudioObsSceneGridProperties.qml').includes('panel.tr("studio.obs.sceneGridFold"'));
+assert.ok(read('studio/StudioObsSourceProperties.qml').includes('panel.tr("studio.obs.sourceToggleFold"'));
+assert.ok(read('studio/StudioObsFilterProperties.qml').includes('panel.tr("studio.obs.filterToggleFold"'));
+assert.ok(read('studio/StudioObsMacroProperties.qml').includes('panel.tr("studio.obs.macroFold"'));
+assert.ok(read('studio/MonitorProperties.qml').includes('panel.tr("studio.monitor.sourceFold"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3a+3b+3c wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3+4a wiring PASS');

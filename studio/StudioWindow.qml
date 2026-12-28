@@ -204,6 +204,7 @@ FloatingWindow {
                         selected: studioHeader.currentId === modelData.id
                         windowVisible: win.visible
                         zoom: win.uiScale
+                        i18n: win.i18n
                         activeDeckOutput: win.service && win.service.outputName ? win.service.outputName : ""
                         preferredStudioOutput: win.service && win.service.studioOutput ? win.service.studioOutput : ""
                         activeDisplays: win.service && win.service.profiles ? win.service.profiles.activeDisplays : ({})

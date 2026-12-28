@@ -24,6 +24,20 @@ Item {
     property var setDisplayZoomReal: null
     property string deckApplyFeedback: ""
     readonly property var colors: studioContext.colors
+    readonly property var i18n: studioContext && studioContext.i18n ? studioContext.i18n : null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n && typeof i18n.tn === "function") return i18n.tn(baseKey, count, params, fallbackOne, fallbackOther)
+        const p = Object.assign({ count: count }, params || {})
+        return tr(baseKey, p, Math.abs(Number(count)) === 1 ? fallbackOne : fallbackOther)
+    }
     readonly property var studioThemeScope: page
     readonly property real studioZoom: studioContext && Number.isFinite(studioContext.zoom) ? studioContext.zoom : 1
     property var probeResult: null
@@ -151,7 +165,7 @@ Item {
         if (!targetName) return false
         const row = inventory.rows.find(r => r.name === targetName) || null
         if (nextEnabled && (!row || row.deck.status !== "resolved")) {
-            deckApplyFeedback = "Impossible d’activer " + targetName + " : sortie absente ou ambiguë."
+            deckApplyFeedback = tr("devices.feedbackCannotEnable", { name: targetName }, "Impossible d’activer " + targetName + " : sortie absente ou ambiguë.")
             return false
         }
         const rowIsEdge = !!(row && row.details && row.details.isEdge === true)
@@ -161,10 +175,10 @@ Item {
             const ok = !!setDisplayDeckEnabledReal(targetName, !!nextEnabled, grid.cols, grid.rows)
             if (ok) {
                 deckApplyFeedback = nextEnabled
-                    ? "Mode Deck activé sur " + targetName + " dans ce profil (grille " + grid.cols + " × " + grid.rows + ")."
-                    : "Mode Deck désactivé sur " + targetName + " dans ce profil."
+                    ? tr("devices.feedbackDeckOn", { name: targetName, cols: grid.cols, rows: grid.rows }, "Mode Deck activé sur " + targetName + " dans ce profil (grille " + grid.cols + " × " + grid.rows + ").")
+                    : tr("devices.feedbackDeckOff", { name: targetName }, "Mode Deck désactivé sur " + targetName + " dans ce profil.")
             } else {
-                deckApplyFeedback = "Impossible de modifier le mode Deck pour " + targetName + "."
+                deckApplyFeedback = tr("devices.feedbackDeckError", { name: targetName }, "Impossible de modifier le mode Deck pour " + targetName + ".")
             }
             return ok
         }
@@ -181,8 +195,8 @@ Item {
         const ok = !!setDisplayFullscreenReal(targetName, !!nextFullscreen, grid.cols, grid.rows)
         if (ok) {
             deckApplyFeedback = nextFullscreen
-                ? targetName + " basculé en mode plein écran."
-                : targetName + " basculé en mode fenêtre redimensionnable."
+                ? tr("devices.feedbackFullscreenOn", { name: targetName }, targetName + " basculé en mode plein écran.")
+                : tr("devices.feedbackFullscreenOff", { name: targetName }, targetName + " basculé en mode fenêtre redimensionnable.")
         }
         return ok
     }
@@ -191,14 +205,14 @@ Item {
         const z = Devices.normalizeDisplayZoom(zoomPercent, selectedIsEdge)
         const grid = Devices.gridForRow(selectedScreenRow, z)
         const ok = !!setDisplayZoomReal(requestedOutput, z, grid.cols, grid.rows)
-        if (ok) deckApplyFeedback = "Zoom de " + requestedOutput + " réglé à " + z + " % (grille " + grid.cols + " × " + grid.rows + ")."
+        if (ok) deckApplyFeedback = tr("devices.feedbackZoom", { name: requestedOutput, zoom: z, cols: grid.cols, rows: grid.rows }, "Zoom de " + requestedOutput + " réglé à " + z + " % (grille " + grid.cols + " × " + grid.rows + ").")
         return ok
     }
     function fitDisplayGridToSelected() {
         if (!enabled || !setDisplayGridReal || !requestedOutput) return false
         const g = selectedRecommendedGrid
         const ok = !!setDisplayGridReal(requestedOutput, g.cols, g.rows)
-        if (ok) deckApplyFeedback = "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques)."
+        if (ok) deckApplyFeedback = tr("devices.feedbackGridFit", { name: requestedOutput, cols: g.cols, rows: g.rows, w: g.cols * 20, h: g.rows * 20 }, "Espace Deck de " + requestedOutput + " ajusté à " + g.cols + " × " + g.rows + " (" + (g.cols * 20) + " × " + (g.rows * 20) + " px logiques).")
         return ok
     }
 
@@ -334,7 +348,7 @@ Item {
                 topPadding: 8
                 bottomPadding: 8
                 hoverEnabled: true
-                Accessible.name: card.title + (card.expanded ? " — replier" : " — déplier")
+                Accessible.name: card.title + (card.expanded ? page.tr("devices.foldCollapseSuffix", null, " — replier") : page.tr("devices.foldExpandSuffix", null, " — déplier"))
                 onClicked: card.toggleRequested()
                 background: Rectangle {
                     radius: Tokens.cardRadius
@@ -436,7 +450,7 @@ Item {
 
                 Text {
                     Layout.fillWidth: true
-                    text: "ACTIONS RAPIDES"
+                    text: page.tr("devices.quickActionsHeading", null, "ACTIONS RAPIDES")
                     color: page.colors.muted
                     font.pixelSize: 11
                     font.bold: true
@@ -454,9 +468,9 @@ Item {
                         iconFile: "scan.svg"
                         highlighted: page.scanAvailable && !page.probeBusy && !page.probeResult
                         enabled: page.scanAvailable && !page.probeBusy
-                        tip: page.probeBusy ? "Opération en cours…"
-                            : page.probeResult ? "Relancer le scan détaillé"
-                            : "Scanner les écrans"
+                        tip: page.probeBusy ? page.tr("devices.scanBusy", null, "Opération en cours…")
+                            : page.probeResult ? page.tr("devices.scanRescan", null, "Relancer le scan détaillé")
+                            : page.tr("devices.scanRun", null, "Scanner les écrans")
                         onClicked: page.requestScan()
                     }
                     QuickActionButton {
@@ -464,8 +478,8 @@ Item {
                         iconFile: "preferred-mode.svg"
                         enabled: page.canApplyPreferredMode
                         tip: page.preferredModeObj
-                            ? "Appliquer le mode préféré (" + Devices.modeLabel(page.preferredModeObj) + ") · confirmation 20 s"
-                            : "Mode natif préféré indisponible"
+                            ? page.tr("devices.preferredModeTip", { mode: Devices.modeLabel(page.preferredModeObj) }, "Appliquer le mode préféré (" + Devices.modeLabel(page.preferredModeObj) + ") · confirmation 20 s")
+                            : page.tr("devices.preferredModeUnavailable", null, "Mode natif préféré indisponible")
                         onClicked: if (page.preferredModeObj) page.setMode(page.preferredModeObj.id)
                     }
                     QuickActionButton {
@@ -473,8 +487,8 @@ Item {
                         iconFile: "rotate-cw.svg"
                         enabled: page.canQuickRotate
                         tip: page.canQuickRotate
-                            ? "Pivoter l’écran de +90° (confirmation 20 s)"
-                            : "Rotation rapide indisponible"
+                            ? page.tr("devices.rotateNextTip", null, "Pivoter l’écran de +90° (confirmation 20 s)")
+                            : page.tr("devices.rotateUnavailable", null, "Rotation rapide indisponible")
                         onClicked: if (page.nextRotationAngle !== null) page.setRotation(page.nextRotationAngle)
                     }
                     QuickActionButton {
@@ -483,15 +497,15 @@ Item {
                         activeHighlight: page.hasPendingDrafts
                         enabled: page.enabled && page.hasPendingDrafts
                         tip: page.hasPendingDrafts
-                            ? "Rétablir les réglages brouillon non appliqués"
-                            : "Aucun brouillon en attente"
+                            ? page.tr("devices.resetDraftsTip", null, "Rétablir les réglages brouillon non appliqués")
+                            : page.tr("devices.noDraftsTip", null, "Aucun brouillon en attente")
                         onClicked: page.resetDrafts()
                     }
                     QuickActionButton {
                         objectName: "quickToggleFold"
                         iconFile: page.allSectionsOpen ? "collapse-all.svg" : "expand-all.svg"
                         enabled: page.enabled
-                        tip: page.allSectionsOpen ? "Tout replier" : "Tout déplier"
+                        tip: page.allSectionsOpen ? page.tr("devices.collapseAll", null, "Tout replier") : page.tr("devices.expandAll", null, "Tout déplier")
                         onClicked: page.toggleAllSections()
                     }
                 }
@@ -503,7 +517,7 @@ Item {
                     spacing: 6
                     Text {
                         Layout.fillWidth: true
-                        text: "ÉCRANS DÉTECTÉS"
+                        text: page.tr("devices.detectedHeading", null, "ÉCRANS DÉTECTÉS")
                         color: page.colors.muted
                         font.pixelSize: 11
                         font.bold: true
@@ -511,7 +525,7 @@ Item {
                     }
                     StatusBadge {
                         visible: page.activeDeckCount > 0
-                        label: page.activeDeckCount + " Deck" + (page.activeDeckCount > 1 ? "s" : "")
+                        label: page.trn("devices.deckCount", page.activeDeckCount, null, "{count} Deck", "{count} Decks")
                         tone: "accent"
                     }
                 }
@@ -532,7 +546,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             visible: !page.inventory.rows.length
-                            text: "Aucun écran détecté par Qt."
+                            text: page.tr("devices.noQtDisplay", null, "Aucun écran détecté par Qt.")
                             color: page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -581,11 +595,11 @@ Item {
                                         }
                                         StatusBadge {
                                             visible: screenCard.isDeckOn
-                                            label: screenCard.dispCfg.fullscreen ? "Deck" : "Fenêtre"
+                                            label: screenCard.dispCfg.fullscreen ? page.tr("devices.badgeDeck", null, "Deck") : page.tr("devices.badgeWindow", null, "Fenêtre")
                                             tone: "accent"
                                         }
                                         StatusBadge {
-                                            label: screenCard.isEdgeScreen ? "Edge" : "Non tactile"
+                                            label: screenCard.isEdgeScreen ? page.tr("devices.badgeEdge", null, "Edge") : page.tr("devices.badgeNonTouch", null, "Non tactile")
                                             tone: screenCard.isEdgeScreen ? "accent" : "muted"
                                         }
                                     }
@@ -605,10 +619,10 @@ Item {
                                         color: page.colors.muted
                                         font.pixelSize: 11
                                         text: (Devices.shortDimensions(screenCard.modelData.deck.target) || Devices.status(screenCard.modelData.deck))
-                                              + " · grille " + screenCard.dispCfg.canvasCols + "×" + screenCard.dispCfg.canvasRows
+                                              + " · " + page.tr("devices.cardGrid", { cols: screenCard.dispCfg.canvasCols, rows: screenCard.dispCfg.canvasRows }, "grille " + screenCard.dispCfg.canvasCols + "×" + screenCard.dispCfg.canvasRows)
                                               + (screenCard.dispCfg.configured
-                                                 ? "\n" + screenCard.dispCfg.pageCount + " page(s) · " + screenCard.dispCfg.widgetCount + " widget(s)"
-                                                 : (screenCard.modelData.name === page.activeDeckOutput ? "" : "\nVide (0 page · 0 widget)"))
+                                                 ? "\n" + page.tr("devices.cardConfigured", { pages: screenCard.dispCfg.pageCount, widgets: screenCard.dispCfg.widgetCount }, screenCard.dispCfg.pageCount + " page(s) · " + screenCard.dispCfg.widgetCount + " widget(s)")
+                                                 : (screenCard.modelData.name === page.activeDeckOutput ? "" : "\n" + page.tr("devices.cardEmpty", null, "Vide (0 page · 0 widget)")))
                                         wrapMode: Text.Wrap
                                         textFormat: Text.PlainText
                                     }
@@ -627,7 +641,7 @@ Item {
                                         Layout.minimumHeight: 44
                                         hoverEnabled: true
                                         enabled: screenCard.modelData.deck.status === "resolved"
-                                        Accessible.name: "Sélectionner " + screenCard.modelData.name
+                                        Accessible.name: page.tr("devices.selectDisplayAccessible", { name: screenCard.modelData.name }, "Sélectionner " + screenCard.modelData.name)
                                         onClicked: {
                                             page.choose(screenCard.modelData.name)
                                             viewport.contentY = 0
@@ -643,7 +657,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             visible: page.inventory.unnamed > 0
-                            text: page.inventory.unnamed + " écran(s) sans nom exploitable."
+                            text: page.tr("devices.unnamedDisplays", { count: page.inventory.unnamed }, page.inventory.unnamed + " écran(s) sans nom exploitable.")
                             color: page.colors.muted
                             font.pixelSize: 11
                             wrapMode: Text.Wrap
@@ -669,9 +683,9 @@ Item {
                     Text {
                         objectName: "scanSummary"
                         Layout.fillWidth: true
-                        text: page.scanStats.connected + " écran(s) détecté(s) par Qt"
-                              + (page.scanStats.unknownModels ? " · " + page.scanStats.unknownModels + " modèle(s) inconnu(s)" : "")
-                              + (page.scanStats.unavailable ? " · " + page.scanStats.unavailable + " entrée(s) indisponible(s)" : "")
+                        text: page.tr("devices.qtDetected", { count: page.scanStats.connected }, page.scanStats.connected + " écran(s) détecté(s) par Qt")
+                              + (page.scanStats.unknownModels ? page.tr("devices.unknownModels", { count: page.scanStats.unknownModels }, " · " + page.scanStats.unknownModels + " modèle(s) inconnu(s)") : "")
+                              + (page.scanStats.unavailable ? page.tr("devices.unavailableEntries", { count: page.scanStats.unavailable }, " · " + page.scanStats.unavailable + " entrée(s) indisponible(s)") : "")
                         color: page.colors.muted
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
@@ -680,19 +694,24 @@ Item {
                     Text {
                         objectName: "probeStatus"
                         Layout.fillWidth: true
-                        text: page.writeState === "applying" ? "Vérification et application du réglage réel…"
-                              : page.writeState === "restoring" ? "Restauration en cours…"
-                              : page.writeState === "confirming" ? "Confirmation en cours…"
-                              : page.probeBusy ? "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)"
-                              : page.probeState === "unavailable" ? "Service Devices indisponible. Redémarrer EdgeDeck."
-                              : page.probeState === "timeout" ? "Délai dépassé. Relancer le scan."
-                              : page.probeState === "error" ? "Lecture matérielle indisponible. Relancer le scan."
-                              : page.probeState === "scheduled" ? "Scan automatique imminent…"
-                              : page.probeResult ? (page.probeResult.displayBackend || "Compositeur") + " : "
+                        text: page.writeState === "applying" ? page.tr("devices.probeApplying", null, "Vérification et application du réglage réel…")
+                              : page.writeState === "restoring" ? page.tr("devices.probeRestoring", null, "Restauration en cours…")
+                              : page.writeState === "confirming" ? page.tr("devices.probeConfirming", null, "Confirmation en cours…")
+                              : page.probeBusy ? page.tr("devices.probeBusy", null, "Lecture des écrans, EDID et DDC/CI en cours… (jusqu’à 55 s)")
+                              : page.probeState === "unavailable" ? page.tr("devices.probeUnavailable", null, "Service Devices indisponible. Redémarrer EdgeDeck.")
+                              : page.probeState === "timeout" ? page.tr("devices.probeTimeout", null, "Délai dépassé. Relancer le scan.")
+                              : page.probeState === "error" ? page.tr("devices.probeError", null, "Lecture matérielle indisponible. Relancer le scan.")
+                              : page.probeState === "scheduled" ? page.tr("devices.probeScheduled", null, "Scan automatique imminent…")
+                              : page.probeResult ? page.tr("devices.probeSummary", {
+                                    backend: page.probeResult.displayBackend || page.tr("devices.probeCompositor", null, "Compositeur"),
+                                    display: Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri),
+                                    edid: Devices.sourceLabel(page.probeResult.sources.edid),
+                                    ddc: Devices.sourceLabel(page.probeResult.sources.ddc)
+                                }, (page.probeResult.displayBackend || "Compositeur") + " : "
                                   + Devices.sourceLabel(page.probeResult.sources.display || page.probeResult.sources.niri)
                                   + " · EDID : " + Devices.sourceLabel(page.probeResult.sources.edid)
-                                  + " · DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc)
-                              : "Scan détaillé non lancé. Seules les données Qt sont disponibles."
+                                  + " · DDC/CI : " + Devices.sourceLabel(page.probeResult.sources.ddc))
+                              : page.tr("devices.probeIdle", null, "Scan détaillé non lancé. Seules les données Qt sont disponibles.")
                         color: page.colors.muted
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
@@ -732,7 +751,7 @@ Item {
                             text: page.selectedScreenRow
                                 ? (page.selectedScreenRow.details && page.selectedScreenRow.details.model
                                    ? page.selectedScreenRow.details.model + " (" + page.selectedScreenRow.name + ")"
-                                   : "Écran " + page.selectedScreenRow.name)
+                                   : page.tr("devices.displayTitleFallback", { name: page.selectedScreenRow.name }, "Écran " + page.selectedScreenRow.name))
                                 : (page.edge.target ? page.edge.target.details.model : "Corsair XENEON EDGE")
                             textFormat: Text.PlainText
                             font.pixelSize: 18
@@ -743,10 +762,10 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: page.selectedIsNonTouch
-                                ? "Affichage non tactile (pilotable à la souris) · grille adaptée " + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows
+                                ? page.tr("devices.headerNonTouch", { cols: page.selectedRecommendedGrid.cols, rows: page.selectedRecommendedGrid.rows }, "Affichage non tactile (pilotable à la souris) · grille adaptée " + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows)
                                 : page.realAvailable
-                                  ? "Réglages réels — confirmation obligatoire (20 s). Les capacités non vérifiées restent en lecture seule."
-                                  : "Réglages réels indisponibles dans cet environnement."
+                                  ? page.tr("devices.headerReal", null, "Réglages réels — confirmation obligatoire (20 s). Les capacités non vérifiées restent en lecture seule.")
+                                  : page.tr("devices.headerUnavailable", null, "Réglages réels indisponibles dans cet environnement.")
                             color: page.selectedIsNonTouch || page.realAvailable ? page.colors.accentText : page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -758,17 +777,17 @@ Item {
                         Layout.alignment: Qt.AlignVCenter
                         spacing: 6
                         StatusBadge {
-                            label: page.selectedDisplayDeckEnabled ? "Mode Deck : Actif" : "Mode Deck : Inactif"
+                            label: page.selectedDisplayDeckEnabled ? page.tr("devices.modeDeckActiveBadge", null, "Mode Deck : Actif") : page.tr("devices.modeDeckInactiveBadge", null, "Mode Deck : Inactif")
                             tone: page.selectedDisplayDeckEnabled ? "accent" : "muted"
                         }
                         StatusBadge {
                             visible: !!page.selectedScreenRow
-                            label: page.selectedIsNonTouch ? "Non tactile · souris" : "XENEON EDGE"
+                            label: page.selectedIsNonTouch ? page.tr("devices.nonTouchMouseBadge", null, "Non tactile · souris") : "XENEON EDGE"
                             tone: page.selectedIsNonTouch ? "muted" : "accent"
                         }
                         StatusBadge {
                             visible: page.activeProfileName.length > 0
-                            label: "Profil : " + page.activeProfileName
+                            label: page.tr("devices.profileBadge", { name: page.activeProfileName }, "Profil : " + page.activeProfileName)
                             tone: "muted"
                         }
                         StatusBadge {
@@ -841,10 +860,10 @@ Item {
                     // SECTION 1: Contextual Deck Mode (parallel multi-Deck inside active profile) & adaptive grid
                     SectionCard {
                         objectName: "sectionDeckMode"
-                        title: "Mode Deck & Espace d’affichage"
-                        subtitle: (page.activeProfileName ? "Profil « " + page.activeProfileName + " » · " : "")
-                                  + "activation indépendante de cet écran (plusieurs Decks possibles en parallèle)"
-                        badgeText: page.selectedDisplayDeckEnabled ? "Deck actif" : "Inactif"
+                        title: page.tr("devices.sectionDeckTitle", null, "Mode Deck & Espace d’affichage")
+                        subtitle: (page.activeProfileName ? page.tr("devices.sectionDeckProfilePrefix", { name: page.activeProfileName }, "Profil « " + page.activeProfileName + " » · ") : "")
+                                  + page.tr("devices.sectionDeckSubtitle", null, "activation indépendante de cet écran (plusieurs Decks possibles en parallèle)")
+                        badgeText: page.selectedDisplayDeckEnabled ? page.tr("devices.deckActiveBadge", null, "Deck actif") : page.tr("devices.inactiveBadge", null, "Inactif")
                         badgeTone: page.selectedDisplayDeckEnabled ? "accent" : "muted"
                         expanded: page.deckSectionOpen
                         onToggleRequested: page.deckSectionOpen = !page.deckSectionOpen
@@ -871,7 +890,7 @@ Item {
                                         id: deckModeSwitch
                                         objectName: "deckModeSwitch"
                                         Layout.fillWidth: true
-                                        text: "Activer « " + (page.requestedOutput || "cet écran") + " » en mode Deck"
+                                        text: page.tr("devices.enableDeckSwitch", { name: page.requestedOutput || page.tr("devices.thisDisplay", null, "cet écran") }, "Activer « " + (page.requestedOutput || "cet écran") + " » en mode Deck")
                                         font.pixelSize: 14
                                         checked: page.selectedDisplayDeckEnabled
                                         enabled: page.enabled && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
@@ -879,7 +898,7 @@ Item {
                                         onToggled: page.toggleDisplayDeckMode(page.requestedOutput, checked)
                                     }
                                     StatusBadge {
-                                        label: page.activeDeckCount + " actif" + (page.activeDeckCount > 1 ? "s" : "")
+                                        label: page.trn("devices.activeCount", page.activeDeckCount, null, "{count} actif", "{count} actifs")
                                         tone: page.activeDeckCount > 0 ? "accent" : "muted"
                                     }
                                 }
@@ -891,7 +910,7 @@ Item {
                                         id: deckFullscreenSwitch
                                         objectName: "deckFullscreenSwitch"
                                         Layout.fillWidth: true
-                                        text: "Mode plein écran"
+                                        text: page.tr("devices.fullscreenSwitch", null, "Mode plein écran")
                                         font.pixelSize: 13
                                         checked: page.selectedDisplayFullscreen
                                         enabled: page.enabled && !!page.selectedScreenRow && page.selectedScreenRow.deck.status === "resolved"
@@ -899,7 +918,7 @@ Item {
                                         onToggled: page.toggleDisplayFullscreen(page.requestedOutput, checked)
                                     }
                                     StatusBadge {
-                                        label: page.selectedDisplayFullscreen ? "Plein écran" : "Mode fenêtre"
+                                        label: page.selectedDisplayFullscreen ? page.tr("devices.fullscreenBadge", null, "Plein écran") : page.tr("devices.windowedBadge", null, "Mode fenêtre")
                                         tone: page.selectedDisplayFullscreen ? "muted" : "accent"
                                     }
                                 }
@@ -907,10 +926,10 @@ Item {
                                 Text {
                                     Layout.fillWidth: true
                                     text: page.selectedDisplayFullscreen
-                                        ? "Mode plein écran actif. Accès rapide Studio / Fenêtre disponible dans la Vue d’ensemble (▦) ou via Ctrl+Shift+S."
+                                        ? page.tr("devices.fullscreenNote", null, "Mode plein écran actif. Accès rapide Studio / Fenêtre disponible dans la Vue d’ensemble (▦) ou via Ctrl+Shift+S.")
                                         : (page.selectedIsNonTouch
-                                           ? "Mode fenêtre par défaut sur les écrans non-Edge : fenêtre redimensionnable qui laisse Studio accessible. Fermer la fenêtre désactive automatiquement son mode Deck."
-                                           : "Mode fenêtre actif : ce Deck s’ouvre dans une fenêtre redimensionnable. Fermer la fenêtre désactive automatiquement son mode Deck.")
+                                           ? page.tr("devices.windowedNonTouchNote", null, "Mode fenêtre par défaut sur les écrans non-Edge : fenêtre redimensionnable qui laisse Studio accessible. Fermer la fenêtre désactive automatiquement son mode Deck.")
+                                           : page.tr("devices.windowedNote", null, "Mode fenêtre actif : ce Deck s’ouvre dans une fenêtre redimensionnable. Fermer la fenêtre désactive automatiquement son mode Deck."))
                                     color: page.colors.muted
                                     font.pixelSize: 12
                                     wrapMode: Text.Wrap
@@ -943,7 +962,7 @@ Item {
                                 spacing: 8
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "Zoom d’affichage du Deck"
+                                    text: page.tr("devices.zoomHeading", null, "Zoom d’affichage du Deck")
                                     color: page.colors.text
                                     font.pixelSize: 14
                                     font.bold: true
@@ -976,7 +995,7 @@ Item {
 
                             Text {
                                 Layout.fillWidth: true
-                                text: "Agrandit harmonieusement tous les widgets et textes sur cet écran (150 % recommandé ; 100 % = densité maximale 1:1)."
+                                text: page.tr("devices.zoomNote", null, "Agrandit harmonieusement tous les widgets et textes sur cet écran (150 % recommandé ; 100 % = densité maximale 1:1).")
                                 color: page.colors.muted
                                 font.pixelSize: 12
                                 wrapMode: Text.Wrap
@@ -997,7 +1016,7 @@ Item {
                                     spacing: 2
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Pages et espace Deck pour " + (page.requestedOutput || "cet écran")
+                                        text: page.tr("devices.pagesSpaceHeading", { name: page.requestedOutput || page.tr("devices.thisDisplay", null, "cet écran") }, "Pages et espace Deck pour " + (page.requestedOutput || "cet écran"))
                                         color: page.colors.text
                                         font.pixelSize: 14
                                         font.bold: true
@@ -1006,10 +1025,9 @@ Item {
                                         objectName: "selectedDisplayContentSummary"
                                         Layout.fillWidth: true
                                         text: (page.selectedDisplayCfg.configured
-                                               ? page.selectedDisplayCfg.pageCount + " page(s) · " + page.selectedDisplayCfg.widgetCount + " widget(s)"
-                                               : (page.requestedOutput === page.activeDeckOutput ? "Utilise la configuration principale du profil" : "Aucune page ni widget par défaut"))
-                                              + " · grille adaptée " + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows
-                                              + " (" + (page.selectedRecommendedGrid.cols * 20) + " × " + (page.selectedRecommendedGrid.rows * 20) + " px logiques)"
+                                               ? page.tr("devices.cardConfigured", { pages: page.selectedDisplayCfg.pageCount, widgets: page.selectedDisplayCfg.widgetCount }, page.selectedDisplayCfg.pageCount + " page(s) · " + page.selectedDisplayCfg.widgetCount + " widget(s)")
+                                               : (page.requestedOutput === page.activeDeckOutput ? page.tr("devices.usesPrimaryProfile", null, "Utilise la configuration principale du profil") : page.tr("devices.noPagesByDefault", null, "Aucune page ni widget par défaut")))
+                                              + page.tr("devices.adaptedGridSuffix", { cols: page.selectedRecommendedGrid.cols, rows: page.selectedRecommendedGrid.rows, w: page.selectedRecommendedGrid.cols * 20, h: page.selectedRecommendedGrid.rows * 20 }, " · grille adaptée " + page.selectedRecommendedGrid.cols + " × " + page.selectedRecommendedGrid.rows + " (" + (page.selectedRecommendedGrid.cols * 20) + " × " + (page.selectedRecommendedGrid.rows * 20) + " px logiques)")
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
@@ -1018,7 +1036,7 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         visible: page.selectedNeedsManualGridFit
-                                        text: "Grille enregistrée : " + page.selectedConfiguredCols + " × " + page.selectedConfiguredRows + " (différente de la résolution détectée · " + page.selectedDisplayCfg.widgetCount + " widget(s) à recadrer)."
+                                        text: page.tr("devices.savedGridDiffers", { cols: page.selectedConfiguredCols, rows: page.selectedConfiguredRows, widgets: page.selectedDisplayCfg.widgetCount }, "Grille enregistrée : " + page.selectedConfiguredCols + " × " + page.selectedConfiguredRows + " (différente de la résolution détectée · " + page.selectedDisplayCfg.widgetCount + " widget(s) à recadrer).")
                                         color: page.colors.accentText
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
@@ -1030,7 +1048,7 @@ Item {
                                     visible: !!page.setDisplayGridReal && !!page.selectedScreenRow && page.selectedNeedsManualGridFit
                                     Layout.minimumHeight: 44
                                     font.pixelSize: 12
-                                    text: "Ajuster la grille"
+                                    text: page.tr("devices.fitGridButton", null, "Ajuster la grille")
                                     highlighted: true
                                     enabled: page.enabled && page.selectedNeedsManualGridFit
                                     onClicked: page.fitDisplayGridToSelected()
@@ -1043,9 +1061,9 @@ Item {
                     SectionCard {
                         objectName: "sectionDisplay"
                         visible: page.selectedIsEdge
-                        title: "Affichage réel"
-                        subtitle: page.display ? (page.display.backend || "Compositeur") + " · modes vidéo, échelle et orientation" : "Modes vidéo, échelle et orientation"
-                        badgeText: page.realAvailable ? "Réel · 20 s" : "Lecture seule"
+                        title: page.tr("devices.sectionDisplayTitle", null, "Affichage réel")
+                        subtitle: page.display ? page.tr("devices.sectionDisplaySubtitleBackend", { backend: page.display.backend || page.tr("devices.probeCompositor", null, "Compositeur") }, (page.display.backend || "Compositeur") + " · modes vidéo, échelle et orientation") : page.tr("devices.sectionDisplaySubtitle", null, "Modes vidéo, échelle et orientation")
+                        badgeText: page.realAvailable ? page.tr("devices.realBadge", null, "Réel · 20 s") : page.tr("devices.readOnlyBadge", null, "Lecture seule")
                         badgeTone: page.realAvailable ? "accent" : "muted"
                         expanded: page.displaySectionOpen
                         onToggleRequested: page.displaySectionOpen = !page.displaySectionOpen
@@ -1063,13 +1081,13 @@ Item {
                                     Layout.fillWidth: true
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Mode vidéo"
+                                        text: page.tr("devices.videoModeHeading", null, "Mode vidéo")
                                         color: page.colors.text
                                         font.pixelSize: 14
                                         font.bold: true
                                     }
                                     Text {
-                                        text: page.modes.length ? page.modes.length + " mode(s)" : ""
+                                        text: page.modes.length ? page.tr("devices.modesCount", { count: page.modes.length }, page.modes.length + " mode(s)") : ""
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                         visible: page.modes.length > 0
@@ -1080,8 +1098,8 @@ Item {
                                     Layout.fillWidth: true
                                     visible: !page.modes.length
                                     text: page.probeResult
-                                        ? "Aucun mode vidéo détaillé disponible pour cette session."
-                                        : "Modes vidéo et échelle : lancer le scan détaillé."
+                                        ? page.tr("devices.noModesAvailable", null, "Aucun mode vidéo détaillé disponible pour cette session.")
+                                        : page.tr("devices.modesNeedScan", null, "Modes vidéo et échelle : lancer le scan détaillé.")
                                     color: page.colors.muted
                                     font.pixelSize: 13
                                     wrapMode: Text.Wrap
@@ -1099,7 +1117,7 @@ Item {
                                         Layout.minimumHeight: 44
                                         font.pixelSize: 13
                                         popupZoom: page.studioZoom
-                                        Accessible.name: "Mode vidéo de l’écran"
+                                        Accessible.name: page.tr("devices.videoModeAccessible", null, "Mode vidéo de l’écran")
                                         model: page.modeOptions
                                         textRole: "label"
                                         valueRole: "value"
@@ -1121,7 +1139,7 @@ Item {
                                         Layout.preferredWidth: 112
                                         Layout.minimumHeight: 44
                                         font.pixelSize: 13
-                                        text: "Appliquer"
+                                        text: page.tr("devices.apply", null, "Appliquer")
                                         highlighted: !!page.display && page.draftModeId !== "" && page.draftModeId !== page.display.currentMode
                                         enabled: !!page.display && page.draftModeId !== "" && page.draftModeId !== page.display.currentMode
                                                  && page.canWrite("mode", page.draftModeId, "")
@@ -1135,7 +1153,7 @@ Item {
                                     spacing: 10
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Fréquence variable (VRR)"
+                                        text: page.tr("devices.vrrHeading", null, "Fréquence variable (VRR)")
                                         color: page.colors.text
                                         font.pixelSize: 13
                                         font.bold: true
@@ -1145,7 +1163,7 @@ Item {
                                         Layout.minimumHeight: 44
                                         Layout.preferredWidth: 156
                                         font.pixelSize: 13
-                                        text: page.display && page.display.vrrEnabled ? "VRR : activé" : "VRR : désactivé"
+                                        text: page.display && page.display.vrrEnabled ? page.tr("devices.vrrOn", null, "VRR : activé") : page.tr("devices.vrrOff", null, "VRR : désactivé")
                                         highlighted: !!page.display && page.display.vrrEnabled === true
                                         enabled: !!page.display && page.canWrite("vrr", !page.display.vrrEnabled, "")
                                         onClicked: page.write("vrr", !page.display.vrrEnabled, "")
@@ -1165,14 +1183,13 @@ Item {
                                     Layout.fillWidth: true
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Échelle"
+                                        text: page.tr("devices.scaleHeading", null, "Échelle")
                                         color: page.colors.text
                                         font.pixelSize: 14
                                         font.bold: true
                                     }
                                     Text {
-                                        text: "Actuelle : " + (page.display && page.display.scale != null ? page.display.scale.toFixed(2) : "—")
-                                              + "× · demandée : " + page.draftScale.toFixed(2) + "×"
+                                        text: page.tr("devices.scaleSummary", { current: page.display && page.display.scale != null ? page.display.scale.toFixed(2) : "—", draft: page.draftScale.toFixed(2) }, "Actuelle : " + (page.display && page.display.scale != null ? page.display.scale.toFixed(2) : "—") + "× · demandée : " + page.draftScale.toFixed(2) + "×")
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                     }
@@ -1196,7 +1213,7 @@ Item {
                                         Layout.preferredWidth: 112
                                         Layout.minimumHeight: 44
                                         font.pixelSize: 13
-                                        text: "Appliquer"
+                                        text: page.tr("devices.apply", null, "Appliquer")
                                         highlighted: !!page.display && page.display.scale != null && Math.abs(page.draftScale - page.display.scale) > 0.001
                                         enabled: !!page.display && page.display.scale != null
                                                  && page.canWrite("scale", page.draftScale, "") && page.draftScale !== page.display.scale
@@ -1221,7 +1238,7 @@ Item {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Orientation"
+                                        text: page.tr("devices.orientationHeading", null, "Orientation")
                                         color: page.colors.text
                                         font.pixelSize: 14
                                         font.bold: true
@@ -1248,8 +1265,8 @@ Item {
                                         objectName: "rotationDimensions"
                                         Layout.fillWidth: true
                                         text: page.rotationGeometry
-                                            ? "Format réel : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height
-                                            : "Orientation réelle non vérifiée."
+                                            ? page.tr("devices.realFormat", { w: page.rotationGeometry.width, h: page.rotationGeometry.height }, "Format réel : " + page.rotationGeometry.width + " × " + page.rotationGeometry.height)
+                                            : page.tr("devices.orientationUnverified", null, "Orientation réelle non vérifiée.")
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
@@ -1295,16 +1312,21 @@ Item {
                     SectionCard {
                         objectName: "sectionHardware"
                         visible: page.selectedIsEdge
-                        title: "Réglages matériels réels (DDC/CI)"
+                        title: page.tr("devices.sectionHardwareTitle", null, "Réglages matériels réels (DDC/CI)")
                         subtitle: page.ddc
-                            ? "Capacités : " + Devices.sourceLabel(page.ddc.capabilityStatus)
+                            ? page.tr("devices.ddcSummary", {
+                                caps: Devices.sourceLabel(page.ddc.capabilityStatus),
+                                vals: Devices.sourceLabel(page.ddc.valueStatus),
+                                read: page.ddc.features.filter(f => f.kind).length,
+                                declared: page.ddc.features.filter(f => f.declared).length
+                            }, "Capacités : " + Devices.sourceLabel(page.ddc.capabilityStatus)
                               + " · valeurs : " + Devices.sourceLabel(page.ddc.valueStatus)
                               + " · " + page.ddc.features.filter(f => f.kind).length + " lue(s) / "
-                              + page.ddc.features.filter(f => f.declared).length + " annoncée(s)"
+                              + page.ddc.features.filter(f => f.declared).length + " annoncée(s)")
                             : page.probeResult
-                              ? "Aucun réglage DDC/CI confirmé pour cet écran."
-                              : "Lancer le scan détaillé pour lire les réglages de l’écran."
-                        badgeText: page.ddc ? "DDC/CI · 20 s" : "Non lu"
+                              ? page.tr("devices.ddcNone", null, "Aucun réglage DDC/CI confirmé pour cet écran.")
+                              : page.tr("devices.ddcNeedScan", null, "Lancer le scan détaillé pour lire les réglages de l’écran.")
+                        badgeText: page.ddc ? page.tr("devices.ddcBadge", null, "DDC/CI · 20 s") : page.tr("devices.unreadBadge", null, "Non lu")
                         badgeTone: page.ddc ? "accent" : "muted"
                         expanded: page.hardwareSectionOpen
                         onToggleRequested: page.hardwareSectionOpen = !page.hardwareSectionOpen
@@ -1313,8 +1335,8 @@ Item {
                             Layout.fillWidth: true
                             visible: !page.ddcFeaturesVisible.length
                             text: page.probeResult
-                                ? "Aucun code VCP actif ou annoncé sur cet écran."
-                                : "Lance un scan avec le bouton dédié en haut de la colonne de gauche."
+                                ? page.tr("devices.vcpNone", null, "Aucun code VCP actif ou annoncé sur cet écran.")
+                                : page.tr("devices.vcpRunScan", null, "Lance un scan avec le bouton dédié en haut de la colonne de gauche.")
                             color: page.colors.muted
                             font.pixelSize: 13
                             wrapMode: Text.Wrap
@@ -1361,14 +1383,14 @@ Item {
                                     }
                                     StatusBadge {
                                         visible: featureRow.isReadOnlyInput
-                                        label: "Lecture seule"
+                                        label: page.tr("devices.readOnlyBadge", null, "Lecture seule")
                                         tone: "muted"
                                     }
                                     Text {
                                         text: featureRow.modelData.kind
-                                            ? "Réel : " + Devices.valueLabel(featureRow.modelData.current)
+                                            ? page.tr("devices.vcpRealValue", { value: Devices.valueLabel(featureRow.modelData.current) }, "Réel : " + Devices.valueLabel(featureRow.modelData.current))
                                               + (featureRow.modelData.kind === "continuous" ? " / " + featureRow.modelData.maximum : "")
-                                            : "Annoncé"
+                                            : page.tr("devices.vcpDeclared", null, "Annoncé")
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                         textFormat: Text.PlainText
@@ -1381,10 +1403,10 @@ Item {
                                              || !featureRow.modelData.kind
                                              || (featureRow.modelData.kind === "choice" && !featureRow.modelData.choices.length)
                                     text: featureRow.isReadOnlyInput
-                                        ? "Lecture seule : changement d’entrée vidéo non réversible."
+                                        ? page.tr("devices.vcpInputReadOnly", null, "Lecture seule : changement d’entrée vidéo non réversible.")
                                         : !featureRow.modelData.kind
-                                          ? "Valeur non confirmée" + (featureRow.modelData.choices.length ? " · options : " + featureRow.modelData.choices.join(", ") : "")
-                                          : "Options non transmises par l’écran."
+                                          ? page.tr("devices.vcpUnconfirmed", null, "Valeur non confirmée") + (featureRow.modelData.choices.length ? page.tr("devices.vcpOptionsSuffix", { options: featureRow.modelData.choices.join(", ") }, " · options : " + featureRow.modelData.choices.join(", ")) : "")
+                                          : page.tr("devices.vcpNoOptions", null, "Options non transmises par l’écran.")
                                     color: page.colors.muted
                                     font.pixelSize: 12
                                     wrapMode: Text.Wrap
@@ -1417,7 +1439,7 @@ Item {
                                         Layout.preferredWidth: 112
                                         Layout.minimumHeight: 44
                                         font.pixelSize: 13
-                                        text: "Appliquer"
+                                        text: page.tr("devices.apply", null, "Appliquer")
                                         highlighted: featureRow.isDirty
                                         enabled: page.canWrite("vcp", Math.round(featureRow.draft), featureRow.modelData.code)
                                                  && Math.round(featureRow.draft) !== featureRow.modelData.current
@@ -1455,7 +1477,7 @@ Item {
                                         Layout.preferredWidth: 112
                                         Layout.minimumHeight: 44
                                         font.pixelSize: 13
-                                        text: "Appliquer"
+                                        text: page.tr("devices.apply", null, "Appliquer")
                                         highlighted: featureRow.isDirty
                                         enabled: featureRow.choiceDraft !== ""
                                                  && featureRow.choiceDraft !== page.featureValue(featureRow.modelData)
@@ -1469,7 +1491,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             visible: page.ddcFeaturesUnconfirmed.length > 0
-                            text: "Non confirmés : " + page.ddcFeaturesUnconfirmed.map(f => f.label).join(", ")
+                            text: page.tr("devices.vcpUnconfirmedList", { items: page.ddcFeaturesUnconfirmed.map(f => f.label).join(", ") }, "Non confirmés : " + page.ddcFeaturesUnconfirmed.map(f => f.label).join(", "))
                             color: page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -1479,11 +1501,11 @@ Item {
                     // SECTION 4: Contextual technical specifications (EDID/DDC for Edge, Qt metadata for any other display)
                     SectionCard {
                         objectName: "sectionSpecs"
-                        title: "Fiche technique"
+                        title: page.tr("devices.sectionSpecsTitle", null, "Fiche technique")
                         subtitle: page.selectedIsEdge
-                            ? "Identification matérielle (EDID / DDC) et caractéristiques d’affichage"
-                            : "Métadonnées détectées pour " + (page.requestedOutput || "cet affichage")
-                        badgeText: "Lecture seule"
+                            ? page.tr("devices.specsEdgeSubtitle", null, "Identification matérielle (EDID / DDC) et caractéristiques d’affichage")
+                            : page.tr("devices.specsOtherSubtitle", { name: page.requestedOutput || page.tr("devices.thisOutput", null, "cet affichage") }, "Métadonnées détectées pour " + (page.requestedOutput || "cet affichage"))
+                        badgeText: page.tr("devices.readOnlyBadge", null, "Lecture seule")
                         badgeTone: "muted"
                         expanded: page.specsSectionOpen
                         onToggleRequested: page.specsSectionOpen = !page.specsSectionOpen
@@ -1513,7 +1535,7 @@ Item {
                                     spacing: 8
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Identification"
+                                        text: page.tr("devices.identityHeading", null, "Identification")
                                         color: page.colors.accentText
                                         font.pixelSize: 14
                                         font.bold: true
@@ -1555,8 +1577,8 @@ Item {
                                         Layout.fillWidth: true
                                         visible: !page.contextualInfo.identity.length
                                         text: page.probeResult
-                                            ? "Aucune information d’identification supplémentaire reçue."
-                                            : "Fabricant et série : scan détaillé requis."
+                                            ? page.tr("devices.noExtraIdentity", null, "Aucune information d’identification supplémentaire reçue.")
+                                            : page.tr("devices.identityNeedScan", null, "Fabricant et série : scan détaillé requis.")
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
@@ -1582,7 +1604,7 @@ Item {
                                     spacing: 8
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Caractéristiques"
+                                        text: page.tr("devices.characteristicsHeading", null, "Caractéristiques")
                                         color: page.colors.accentText
                                         font.pixelSize: 14
                                         font.bold: true
@@ -1623,7 +1645,7 @@ Item {
                                     Text {
                                         Layout.fillWidth: true
                                         visible: !page.contextualInfo.characteristics.length
-                                        text: "Aucune donnée disponible pour le moment."
+                                        text: page.tr("devices.noDataYet", null, "Aucune donnée disponible pour le moment.")
                                         color: page.colors.muted
                                         font.pixelSize: 12
                                         wrapMode: Text.Wrap
@@ -1635,7 +1657,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             visible: page.selectedIsEdge && !!page.probeResult && !!page.edge.target && page.information.missing.length > 0
-                            text: "Non transmis : " + page.information.missing.join(", ") + "."
+                            text: page.tr("devices.notReported", { items: page.information.missing.join(", ") }, "Non transmis : " + page.information.missing.join(", ") + ".")
                             color: page.colors.muted
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -1649,16 +1671,20 @@ Item {
                             spacing: 8
                             Text {
                                 Layout.fillWidth: true
-                                text: "Multi-Deck : " + page.activeDeckCount + " Deck(s) actif(s) · "
+                                text: page.tr("devices.multiDeckSummary", {
+                                    decks: page.activeDeckCount,
+                                    targets: page.checks.distinctTargets,
+                                    studio: page.checks.studioResolved ? page.tr("devices.yes", null, "oui") : page.tr("devices.no", null, "non")
+                                }, "Multi-Deck : " + page.activeDeckCount + " Deck(s) actif(s) · "
                                       + page.checks.distinctTargets + " sortie(s) hors Studio · Studio distinct : "
-                                      + (page.checks.studioResolved ? "oui" : "non")
+                                      + (page.checks.studioResolved ? "oui" : "non"))
                                 color: page.colors.muted
                                 font.pixelSize: 12
                                 wrapMode: Text.Wrap
                                 textFormat: Text.PlainText
                             }
                             StatusBadge {
-                                label: page.checks.ready ? "Multi-écrans prêt" : "Incomplet"
+                                label: page.checks.ready ? page.tr("devices.multiReady", null, "Multi-écrans prêt") : page.tr("devices.incomplete", null, "Incomplet")
                                 tone: page.checks.ready ? "accent" : "muted"
                             }
                         }
@@ -1690,9 +1716,17 @@ Item {
                 font.pixelSize: 14
                 font.bold: true
                 wrapMode: Text.Wrap
-                text: ({confirm:"Réglage réel vérifié. Confirmer sous 20 s ou retour automatique.",restoring:"Restauration en cours…",confirming:"Confirmation en cours…",applied:"Réglage confirmé.",
-                        rolled_back:"Réglage précédent restauré.",rollback_failed:"Retour non vérifié : contrôler l’écran et les réglages système.",
-                        refused:"Commande refusée : identité ou capacité non confirmée.",error:"Opération interrompue : vérifier l’état réel.",unchanged:"Valeur déjà appliquée."})[page.writeState] || ""
+                text: ({
+                    confirm: page.tr("devices.confirmPrompt", null, "Réglage réel vérifié. Confirmer sous 20 s ou retour automatique."),
+                    restoring: page.tr("devices.probeRestoring", null, "Restauration en cours…"),
+                    confirming: page.tr("devices.probeConfirming", null, "Confirmation en cours…"),
+                    applied: page.tr("devices.confirmApplied", null, "Réglage confirmé."),
+                    rolled_back: page.tr("devices.confirmRolledBack", null, "Réglage précédent restauré."),
+                    rollback_failed: page.tr("devices.confirmRollbackFailed", null, "Retour non vérifié : contrôler l’écran et les réglages système."),
+                    refused: page.tr("devices.confirmRefused", null, "Commande refusée : identité ou capacité non confirmée."),
+                    error: page.tr("devices.confirmError", null, "Opération interrompue : vérifier l’état réel."),
+                    unchanged: page.tr("devices.confirmUnchanged", null, "Valeur déjà appliquée.")
+                })[page.writeState] || ""
             }
             RowLayout {
                 Layout.fillWidth: true
@@ -1702,7 +1736,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumHeight: 44
                     font.pixelSize: 14
-                    text: "Conserver"
+                    text: page.tr("devices.keepButton", null, "Conserver")
                     highlighted: true
                     onClicked: if (page.decideReal) page.decideReal(true)
                 }
@@ -1710,7 +1744,7 @@ Item {
                     Layout.fillWidth: true
                     Layout.minimumHeight: 44
                     font.pixelSize: 14
-                    text: "Annuler"
+                    text: page.tr("devices.cancelButton", null, "Annuler")
                     onClicked: if (page.decideReal) page.decideReal(false)
                 }
             }

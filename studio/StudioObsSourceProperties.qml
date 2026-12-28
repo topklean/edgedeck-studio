@@ -7,6 +7,15 @@ import "../widgets/ObsSource.js" as ObsSource
 StudioFold {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property bool editable: !!win.selected && ObsSource.isSourceKind(win.selected.kind) && win.store.ready
     readonly property string actionMode: editable ? ObsSource.actionModeFor(win.selected.kind) : "toggle"
     readonly property var activeContract: editable ? ObsSource.contractFor(win.selected.kind) : null
@@ -19,9 +28,9 @@ StudioFold {
     readonly property var availableScenes: Array.isArray(obsData.scenes) ? obsData.scenes : []
     readonly property var sceneItemsMap: obsData.scene_items && typeof obsData.scene_items === "object" && !Array.isArray(obsData.scene_items) ? obsData.scene_items : ({})
     readonly property var availableItems: panel.prefs.scene && Array.isArray(panel.sceneItemsMap[panel.prefs.scene]) ? panel.sceneItemsMap[panel.prefs.scene] : []
-    title: actionMode === "show" ? "Afficher un objet OBS"
-        : actionMode === "hide" ? "Masquer un objet OBS"
-        : "Basculer un objet OBS"
+    title: actionMode === "show" ? panel.tr("studio.obs.sourceShowFold", null, "Afficher un objet OBS")
+        : actionMode === "hide" ? panel.tr("studio.obs.sourceHideFold", null, "Masquer un objet OBS")
+        : panel.tr("studio.obs.sourceToggleFold", null, "Basculer un objet OBS")
     enabled: editable
 
     function setPreference(key, value) {
@@ -29,7 +38,7 @@ StudioFold {
         win.store.setPluginSetting(win.selected.wid, activeContract, key, value)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Scène OBS" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.sceneFold", null, "Scène OBS") }
     StudioComboBox {
         id: sceneCombo
         objectName: "obsSourceSceneCombo"
@@ -37,7 +46,7 @@ StudioFold {
         Layout.fillWidth: true
         popupZoom: panel.win ? panel.win.uiScale : 1
         readonly property var sceneKeys: [""].concat(panel.availableScenes)
-        model: ["Sélectionner une scène…"].concat(panel.availableScenes)
+        model: [panel.tr("studio.obs.selectScenePrompt", null, "Sélectionner une scène…")].concat(panel.availableScenes)
         Binding {
             target: sceneCombo
             property: "currentIndex"
@@ -52,12 +61,12 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Nom exact de la scène" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.exactSceneName", null, "Nom exact de la scène") }
     TextField {
         id: sceneInput
         objectName: "obsSourceSceneInput"
         Layout.fillWidth: true
-        placeholderText: "Ex. Jeu, Discussion, Pause…"
+        placeholderText: panel.tr("studio.obs.scenePlaceholder", null, "Ex. Jeu, Discussion, Pause…")
         maximumLength: 256
         font.pixelSize: 14
         property string editingWid: ""
@@ -80,7 +89,7 @@ StudioFold {
         selectedTextColor: panel.editorColors.onAccent
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Objet / source dans la scène" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.sourceInScene", null, "Objet / source dans la scène") }
     StudioComboBox {
         id: sourceCombo
         objectName: "obsSourceItemCombo"
@@ -89,9 +98,9 @@ StudioFold {
         readonly property bool hasExtraSaved: panel.prefs.source.length > 0 && !panel.availableItems.some(it => it.name === panel.prefs.source)
         readonly property var itemNames: [""].concat(panel.availableItems.map(it => it.name)).concat(hasExtraSaved ? [panel.prefs.source] : [])
         enabled: panel.editable && itemNames.length > 1
-        model: [itemNames.length > 1 ? "Sélectionner un objet…" : (panel.obsConnected ? "Aucun objet dans cette scène" : "Connecter OBS pour choisir un objet")]
-            .concat(panel.availableItems.map(it => it.name + (it.enabled ? " · Visible" : " · Masqué")))
-            .concat(hasExtraSaved ? [panel.prefs.source + (panel.obsConnected ? " · Introuvable" : " · Hors ligne")] : [])
+        model: [itemNames.length > 1 ? panel.tr("studio.obs.selectSourcePrompt", null, "Sélectionner un objet…") : (panel.obsConnected ? panel.tr("studio.obs.noSourcesInScene", null, "Aucun objet dans cette scène") : panel.tr("studio.obs.connectToPickSource", null, "Connecter OBS pour choisir un objet"))]
+            .concat(panel.availableItems.map(it => it.name + (it.enabled ? panel.tr("studio.obs.visibleSuffix", null, " · Visible") : panel.tr("studio.obs.hiddenSuffix", null, " · Masqué"))))
+            .concat(hasExtraSaved ? [panel.prefs.source + (panel.obsConnected ? panel.tr("studio.obs.missingSuffix", null, " · Introuvable") : panel.tr("studio.obs.offlineSuffix", null, " · Hors ligne"))] : [])
         Binding {
             target: sourceCombo
             property: "currentIndex"
@@ -109,10 +118,10 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: !panel.obsConnected
-            ? "OBS hors ligne — connecte OBS dans Comptes → OBS Studio pour lister les objets de la scène."
+            ? panel.tr("studio.obs.sourceOfflineHint", null, "OBS hors ligne — connecte OBS dans Comptes → OBS Studio pour lister les objets de la scène.")
             : panel.prefs.scene.length === 0
-                ? "OBS connecté · choisis d’abord une scène (" + panel.availableScenes.length + " disponible(s))."
-                : "OBS connecté · " + panel.availableItems.length + " objet(s) détecté(s) dans « " + panel.prefs.scene + " »."
+                ? panel.tr("studio.obs.sourcePickSceneFirst", { count: panel.availableScenes.length }, "OBS connecté · choisis d’abord une scène (" + panel.availableScenes.length + " disponible(s)).")
+                : panel.tr("studio.obs.sourceDetectedCount", { count: panel.availableItems.length, scene: panel.prefs.scene }, "OBS connecté · " + panel.availableItems.length + " objet(s) détecté(s) dans « " + panel.prefs.scene + " ».")
     }
 
     StudioObsAppearance {
@@ -122,7 +131,7 @@ StudioFold {
         onImagePathCommitted: path => panel.setPreference("imagePath", path)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.streamDeckIcon", null, "Icône Stream Deck") }
     GridLayout {
         Layout.fillWidth: true
         columns: 3
@@ -141,7 +150,7 @@ StudioFold {
                 Layout.preferredHeight: 54
                 highlighted: chosen
                 text: modelData.label
-                Accessible.name: "Icône " + modelData.label + (chosen ? " — sélectionnée" : "")
+                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: modelData.label }, "Icône " + modelData.label) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
                 onClicked: panel.setPreference("icon", modelData.id)
                 contentItem: ColumnLayout {
                     spacing: 3
@@ -181,9 +190,9 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: panel.actionMode === "show"
-            ? "Un appui affiche cet objet dans la scène OBS sélectionnée, via la connexion persistante."
+            ? panel.tr("studio.obs.sourceShowNote", null, "Un appui affiche cet objet dans la scène OBS sélectionnée, via la connexion persistante.")
             : panel.actionMode === "hide"
-                ? "Un appui masque cet objet dans la scène OBS sélectionnée, via la connexion persistante."
-                : "Un appui bascule la visibilité (afficher / masquer) de cet objet dans la scène OBS sélectionnée, via la connexion persistante."
+                ? panel.tr("studio.obs.sourceHideNote", null, "Un appui masque cet objet dans la scène OBS sélectionnée, via la connexion persistante.")
+                : panel.tr("studio.obs.sourceToggleNote", null, "Un appui bascule la visibilité (afficher / masquer) de cet objet dans la scène OBS sélectionnée, via la connexion persistante.")
     }
 }

@@ -7,6 +7,15 @@ import "../widgets/ObsScene.js" as ObsScene
 StudioFold {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property bool editable: !!win.selected && win.selected.kind === "obs_scene" && win.store.ready
     readonly property var prefs: {
         win.store.revision
@@ -15,7 +24,7 @@ StudioFold {
     readonly property var obsData: win.service && win.service.obs ? win.service.obs : ({})
     readonly property bool obsConnected: obsData.obs_connected === true
     readonly property var availableScenes: Array.isArray(obsData.scenes) ? obsData.scenes : []
-    title: "Scène OBS"
+    title: panel.tr("studio.obs.sceneFold", null, "Scène OBS")
     enabled: editable
 
     function setPreference(key, value) {
@@ -23,7 +32,7 @@ StudioFold {
         win.store.setPluginSetting(win.selected.wid, ObsScene.contract, key, value)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Scènes détectées dans OBS" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.detectedScenes", null, "Scènes détectées dans OBS") }
     GridLayout {
         visible: panel.availableScenes.length > 0
         Layout.fillWidth: true
@@ -39,18 +48,18 @@ StudioFold {
                 Layout.minimumWidth: 0
                 text: modelData
                 highlighted: panel.prefs.scene === modelData
-                Accessible.name: "Sélectionner la scène OBS " + modelData
+                Accessible.name: panel.tr("studio.obs.selectSceneAccessible", { name: modelData }, "Sélectionner la scène OBS " + modelData)
                 onClicked: panel.setPreference("scene", modelData)
             }
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Nom exact de la scène" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.exactSceneName", null, "Nom exact de la scène") }
     TextField {
         id: sceneInput
         objectName: "obsSceneInput"
         Layout.fillWidth: true
-        placeholderText: "Ex. Jeu, Discussion, Pause…"
+        placeholderText: panel.tr("studio.obs.scenePlaceholder", null, "Ex. Jeu, Discussion, Pause…")
         maximumLength: 256
         font.pixelSize: 14
         property string editingWid: ""
@@ -76,8 +85,8 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: panel.obsConnected
-            ? "OBS connecté · " + panel.availableScenes.length + " scène(s) disponible(s)."
-            : "OBS hors ligne — tu peux saisir le nom exact ou connecter OBS dans Comptes → OBS Studio."
+            ? panel.tr("studio.obs.connectedScenesCount", { count: panel.availableScenes.length }, "OBS connecté · " + panel.availableScenes.length + " scène(s) disponible(s).")
+            : panel.tr("studio.obs.offlineSceneHint", null, "OBS hors ligne — tu peux saisir le nom exact ou connecter OBS dans Comptes → OBS Studio.")
     }
 
     StudioObsAppearance {
@@ -87,7 +96,7 @@ StudioFold {
         onImagePathCommitted: path => panel.setPreference("imagePath", path)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.streamDeckIcon", null, "Icône Stream Deck") }
     GridLayout {
         Layout.fillWidth: true
         columns: 3
@@ -106,7 +115,7 @@ StudioFold {
                 Layout.preferredHeight: 54
                 highlighted: chosen
                 text: modelData.label
-                Accessible.name: "Icône " + modelData.label + (chosen ? " — sélectionnée" : "")
+                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: modelData.label }, "Icône " + modelData.label) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
                 onClicked: panel.setPreference("icon", modelData.id)
                 contentItem: ColumnLayout {
                     spacing: 3
@@ -145,6 +154,6 @@ StudioFold {
     }
     StudioSmallText {
         theme: panel.editorColors
-        text: "Ajoute autant de widgets Scène OBS que nécessaire. Un appui sur une scène déjà active ne renvoie aucune commande à OBS."
+        text: panel.tr("studio.obs.sceneNote", null, "Ajoute autant de widgets Scène OBS que nécessaire. Un appui sur une scène déjà active ne renvoie aucune commande à OBS.")
     }
 }

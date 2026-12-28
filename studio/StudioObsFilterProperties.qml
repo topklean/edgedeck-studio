@@ -7,6 +7,15 @@ import "../widgets/ObsFilter.js" as ObsFilter
 StudioFold {
     id: panel
     required property var win
+    readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
     readonly property bool editable: !!win.selected && ObsFilter.isFilterKind(win.selected.kind) && win.store.ready
     readonly property string actionMode: editable ? ObsFilter.actionModeFor(win.selected.kind) : "toggle"
     readonly property var activeContract: editable ? ObsFilter.contractFor(win.selected.kind) : null
@@ -19,9 +28,9 @@ StudioFold {
     readonly property var sourceFiltersMap: obsData.source_filters && typeof obsData.source_filters === "object" && !Array.isArray(obsData.source_filters) ? obsData.source_filters : ({})
     readonly property var availableSources: ObsFilter.listSources(obsData)
     readonly property var availableFilters: panel.prefs.source && Array.isArray(panel.sourceFiltersMap[panel.prefs.source]) ? panel.sourceFiltersMap[panel.prefs.source] : []
-    title: actionMode === "show" ? "Afficher un filtre OBS"
-        : actionMode === "hide" ? "Masquer un filtre OBS"
-        : "Basculer un filtre OBS"
+    title: actionMode === "show" ? panel.tr("studio.obs.filterShowFold", null, "Afficher un filtre OBS")
+        : actionMode === "hide" ? panel.tr("studio.obs.filterHideFold", null, "Masquer un filtre OBS")
+        : panel.tr("studio.obs.filterToggleFold", null, "Basculer un filtre OBS")
     enabled: editable
 
     function setPreference(key, value) {
@@ -29,7 +38,7 @@ StudioFold {
         win.store.setPluginSetting(win.selected.wid, activeContract, key, value)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Objet / source OBS" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.sourceObs", null, "Objet / source OBS") }
     StudioComboBox {
         id: sourceCombo
         objectName: "obsFilterSourceCombo"
@@ -38,9 +47,9 @@ StudioFold {
         popupZoom: panel.win ? panel.win.uiScale : 1
         readonly property bool hasExtraSaved: panel.prefs.source.length > 0 && !panel.availableSources.some(s => s.name === panel.prefs.source)
         readonly property var sourceNames: [""].concat(panel.availableSources.map(s => s.name)).concat(hasExtraSaved ? [panel.prefs.source] : [])
-        model: ["Sélectionner un objet…"]
-            .concat(panel.availableSources.map(s => s.filterCount > 0 ? s.name + " · " + s.filterCount + " filtre(s)" : s.name))
-            .concat(hasExtraSaved ? [panel.prefs.source + (panel.obsConnected ? " · Introuvable" : " · Hors ligne")] : [])
+        model: [panel.tr("studio.obs.selectSourcePrompt", null, "Sélectionner un objet…")]
+            .concat(panel.availableSources.map(s => s.filterCount > 0 ? s.name + panel.tr("studio.obs.filtersCountSuffix", { count: s.filterCount }, " · " + s.filterCount + " filtre(s)") : s.name))
+            .concat(hasExtraSaved ? [panel.prefs.source + (panel.obsConnected ? panel.tr("studio.obs.missingSuffix", null, " · Introuvable") : panel.tr("studio.obs.offlineSuffix", null, " · Hors ligne"))] : [])
         Binding {
             target: sourceCombo
             property: "currentIndex"
@@ -55,12 +64,12 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Nom exact de l’objet" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.exactSourceName", null, "Nom exact de l’objet") }
     TextField {
         id: sourceInput
         objectName: "obsFilterSourceInput"
         Layout.fillWidth: true
-        placeholderText: "Ex. Webcam, Micro, Jeu…"
+        placeholderText: panel.tr("studio.obs.sourcePlaceholder", null, "Ex. Webcam, Micro, Jeu…")
         maximumLength: 256
         font.pixelSize: 14
         property string editingWid: ""
@@ -83,7 +92,7 @@ StudioFold {
         selectedTextColor: panel.editorColors.onAccent
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Filtre de l’objet" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.filterOfSource", null, "Filtre de l’objet") }
     StudioComboBox {
         id: filterCombo
         objectName: "obsFilterItemCombo"
@@ -92,9 +101,9 @@ StudioFold {
         readonly property bool hasExtraSaved: panel.prefs.filter.length > 0 && !panel.availableFilters.some(f => f.name === panel.prefs.filter)
         readonly property var filterNames: [""].concat(panel.availableFilters.map(f => f.name)).concat(hasExtraSaved ? [panel.prefs.filter] : [])
         enabled: panel.editable && filterNames.length > 1
-        model: [filterNames.length > 1 ? "Sélectionner un filtre…" : (panel.obsConnected ? "Aucun filtre sur cet objet" : "Connecter OBS pour choisir un filtre")]
-            .concat(panel.availableFilters.map(f => f.name + (f.enabled ? " · Actif" : " · Masqué")))
-            .concat(hasExtraSaved ? [panel.prefs.filter + (panel.obsConnected ? " · Introuvable" : " · Hors ligne")] : [])
+        model: [filterNames.length > 1 ? panel.tr("studio.obs.selectFilterPrompt", null, "Sélectionner un filtre…") : (panel.obsConnected ? panel.tr("studio.obs.noFiltersOnSource", null, "Aucun filtre sur cet objet") : panel.tr("studio.obs.connectToPickFilter", null, "Connecter OBS pour choisir un filtre"))]
+            .concat(panel.availableFilters.map(f => f.name + (f.enabled ? panel.tr("studio.obs.activeSuffix", null, " · Actif") : panel.tr("studio.obs.hiddenSuffix", null, " · Masqué"))))
+            .concat(hasExtraSaved ? [panel.prefs.filter + (panel.obsConnected ? panel.tr("studio.obs.missingSuffix", null, " · Introuvable") : panel.tr("studio.obs.offlineSuffix", null, " · Hors ligne"))] : [])
         Binding {
             target: filterCombo
             property: "currentIndex"
@@ -109,12 +118,12 @@ StudioFold {
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Nom exact du filtre" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.exactFilterName", null, "Nom exact du filtre") }
     TextField {
         id: filterInput
         objectName: "obsFilterNameInput"
         Layout.fillWidth: true
-        placeholderText: "Ex. Flou, Chroma Key, Suppression bruit…"
+        placeholderText: panel.tr("studio.obs.filterPlaceholder", null, "Ex. Flou, Chroma Key, Suppression bruit…")
         maximumLength: 256
         font.pixelSize: 14
         property string editingWid: ""
@@ -140,10 +149,10 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: !panel.obsConnected
-            ? "OBS hors ligne — connecte OBS dans Comptes → OBS Studio pour lister les filtres disponibles."
+            ? panel.tr("studio.obs.filterOfflineHint", null, "OBS hors ligne — connecte OBS dans Comptes → OBS Studio pour lister les filtres disponibles.")
             : panel.prefs.source.length === 0
-                ? "OBS connecté · choisis d’abord un objet OBS (" + panel.availableSources.length + " détecté(s))."
-                : "OBS connecté · " + panel.availableFilters.length + " filtre(s) détecté(s) sur « " + panel.prefs.source + " »."
+                ? panel.tr("studio.obs.filterPickSourceFirst", { count: panel.availableSources.length }, "OBS connecté · choisis d’abord un objet OBS (" + panel.availableSources.length + " détecté(s)).")
+                : panel.tr("studio.obs.filterDetectedCount", { count: panel.availableFilters.length, source: panel.prefs.source }, "OBS connecté · " + panel.availableFilters.length + " filtre(s) détecté(s) sur « " + panel.prefs.source + " ».")
     }
 
     StudioObsAppearance {
@@ -153,7 +162,7 @@ StudioFold {
         onImagePathCommitted: path => panel.setPreference("imagePath", path)
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: "Icône Stream Deck" }
+    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.obs.streamDeckIcon", null, "Icône Stream Deck") }
     GridLayout {
         Layout.fillWidth: true
         columns: 3
@@ -172,7 +181,7 @@ StudioFold {
                 Layout.preferredHeight: 54
                 highlighted: chosen
                 text: modelData.label
-                Accessible.name: "Icône " + modelData.label + (chosen ? " — sélectionnée" : "")
+                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: modelData.label }, "Icône " + modelData.label) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
                 onClicked: panel.setPreference("icon", modelData.id)
                 contentItem: ColumnLayout {
                     spacing: 3
@@ -212,9 +221,9 @@ StudioFold {
     StudioSmallText {
         theme: panel.editorColors
         text: panel.actionMode === "show"
-            ? "Un appui active (affiche) ce filtre sur l’objet OBS sélectionné, via la connexion persistante."
+            ? panel.tr("studio.obs.filterShowNote", null, "Un appui active (affiche) ce filtre sur l’objet OBS sélectionné, via la connexion persistante.")
             : panel.actionMode === "hide"
-                ? "Un appui désactive (masque) ce filtre sur l’objet OBS sélectionné, via la connexion persistante."
-                : "Un appui bascule l’activation (afficher / masquer) de ce filtre sur l’objet OBS sélectionné, via la connexion persistante."
+                ? panel.tr("studio.obs.filterHideNote", null, "Un appui désactive (masque) ce filtre sur l’objet OBS sélectionné, via la connexion persistante.")
+                : panel.tr("studio.obs.filterToggleNote", null, "Un appui bascule l’activation (afficher / masquer) de ce filtre sur l’objet OBS sélectionné, via la connexion persistante.")
     }
 }
