@@ -975,6 +975,30 @@ StudioSection {
             property real dragPointerY: 0
             property real dragPressOffsetY: 20
 
+            readonly property bool dragSelected: dragPid !== "" && dragPid === win.store.currentPage
+            readonly property var dragItemsList: {
+                win.store.revision
+                return dragPid && win.store.items ? win.store.items(dragPid) : []
+            }
+            readonly property int dragWidgetCount: Array.isArray(dragItemsList) ? dragItemsList.length : 0
+            readonly property int dragThumbCols: win.store && win.store.canvasCols ? win.store.canvasCols : 64
+            readonly property int dragThumbRows: win.store && win.store.canvasRows ? win.store.canvasRows : 18
+            readonly property string dragIconKey: {
+                win.store.revision
+                if (!dragPid || !win.store.pages) return ""
+                for (let i = 0; i < win.store.pages.count; ++i) {
+                    const row = win.store.pages.get(i)
+                    if (row && row.pid === dragPid) return row.icon ? String(row.icon) : ""
+                }
+                return ""
+            }
+            readonly property var dragResolvedIcon: {
+                if (listPanel.win && listPanel.win.iconThemes) listPanel.win.iconThemes.revision
+                if (listPanel.win && listPanel.win.store) listPanel.win.store.revision
+                return listPanel.resolvePageIcon(dragIconKey)
+            }
+            readonly property bool dragHasIcon: !!(dragResolvedIcon && dragResolvedIcon.found && dragResolvedIcon.source)
+
             readonly property int dragTargetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
             readonly property bool dragVisualActive: (dragActive && dragMoved) || settling
             readonly property bool hasDistinctTarget: dragVisualActive && dragTargetIndex >= 0 && dragTargetIndex !== dragFromIndex
@@ -1135,7 +1159,7 @@ StudioSection {
                 }
             }
 
-            // Slightly darker inset backdrop behind the dimmed/desaturated original card during drag.
+            // Subtle darker tinted backdrop (never crushed to pure black) behind the dimmed original card during drag.
             Rectangle {
                 id: originSlotShadow
                 objectName: "pageOriginShadow"
@@ -1144,10 +1168,12 @@ StudioSection {
                 height: listPanel.rowHeight
                 y: pageListContainer.originSlotY
                 radius: 10
-                color: StudioPalette.mix(listPanel.editorColors.bg, "#000000", listPanel.lightChrome ? 0.08 : 0.30)
+                color: listPanel.lightChrome
+                    ? StudioPalette.mix(listPanel.editorColors.bg, listPanel.editorColors.border, 0.25)
+                    : StudioPalette.mix(listPanel.editorColors.panel, listPanel.editorColors.bg, 0.72)
                 border.width: 1
                 border.color: listPanel.editorColors.border
-                opacity: pageListContainer.dragVisualActive ? 0.85 : 0.0
+                opacity: pageListContainer.dragVisualActive ? 0.65 : 0.0
                 visible: opacity > 0.01
                 Behavior on opacity {
                     enabled: !pageListContainer.suppressShiftAnim
@@ -1294,7 +1320,7 @@ StudioSection {
                     }
 
                     // Shiftable visual body: slides smoothly up/down to open the target slot.
-                    // The dragged card stays visible in its origin slot, desaturated and dimmed on a darker backdrop.
+                    // The dragged card stays visible in its origin slot, gently desaturated on a darker (non-black) tinted fill.
                     Item {
                         id: rowVisual
                         objectName: "pageRowVisual_" + pageRow.pid
@@ -1303,12 +1329,12 @@ StudioSection {
                         y: pageRow.visualShiftY
                         width: pageRow.width
                         height: pageRow.height
-                        opacity: pageRow.isDragged ? 0.72 : 1.0
+                        opacity: pageRow.isDragged ? 0.62 : 1.0
                         layer.enabled: pageRow.isDragged
                         layer.smooth: true
                         layer.effect: MultiEffect {
-                            saturation: -0.85
-                            brightness: listPanel.lightChrome ? -0.10 : -0.22
+                            saturation: -0.75
+                            brightness: listPanel.lightChrome ? -0.05 : -0.06
                             autoPaddingEnabled: false
                         }
 
@@ -1329,7 +1355,9 @@ StudioSection {
                             background: Rectangle {
                                 radius: 10
                                 color: pageRow.isDragged
-                                    ? StudioPalette.mix(listPanel.editorColors.bg, "#000000", listPanel.lightChrome ? 0.08 : 0.30)
+                                    ? (listPanel.lightChrome
+                                        ? StudioPalette.mix(listPanel.editorColors.bg, listPanel.editorColors.border, 0.22)
+                                        : StudioPalette.mix(listPanel.editorColors.panel, listPanel.editorColors.bg, 0.72))
                                     : pageButton.selected ? listPanel.editorColors.selected
                                     : pageButton.down ? listPanel.editorColors.pressed
                                     : pageButton.hovered ? listPanel.editorColors.hover
@@ -1783,7 +1811,7 @@ StudioSection {
                 }
             }
 
-            // Translucent floating preview with start-drag shrink/bounce and smooth settle-to-target animation.
+            // Complete translucent (~55%) floating button image with grip, miniature layout thumbnail, title, widget count & icon.
             Rectangle {
                 id: dragGhost
                 objectName: "pageDragGhost"
@@ -1792,39 +1820,126 @@ StudioSection {
                 width: pageListContainer.rowWidth
                 height: listPanel.rowHeight
                 transformOrigin: Item.Center
-                radius: 6
-                color: "transparent"
-                border.width: 0
+                radius: 10
+                color: pageListContainer.dragSelected ? listPanel.editorColors.selected : listPanel.editorColors.surface
+                border.width: 1.5
+                border.color: listPanel.editorColors.accent
                 opacity: 0.0
                 scale: 1.0
 
-                Row {
-                    anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
-                    spacing: 9
-                    Grid {
-                        anchors.verticalCenter: parent.verticalCenter
-                        columns: 2
-                        rowSpacing: 3
-                        columnSpacing: 3
-                        Repeater {
-                            model: 6
-                            Rectangle {
-                                width: 2
-                                height: 2
-                                radius: 1
-                                color: listPanel.editorColors.accent
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 8; rightMargin: 10; topMargin: 4; bottomMargin: 4 }
+                    spacing: 8
+
+                    Item {
+                        Layout.preferredWidth: 14
+                        Layout.fillHeight: true
+                        Grid {
+                            anchors.centerIn: parent
+                            columns: 2
+                            rowSpacing: 3
+                            columnSpacing: 3
+                            Repeater {
+                                model: 6
+                                Rectangle {
+                                    width: 2
+                                    height: 2
+                                    radius: 1
+                                    color: listPanel.editorColors.accent
+                                }
                             }
                         }
                     }
-                    Text {
-                        width: Math.max(0, dragGhost.width - 38)
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: pageListContainer.dragName
-                        color: listPanel.editorColors.text
-                        font.pixelSize: 13
-                        font.bold: true
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
+
+                    Rectangle {
+                        objectName: "pageDragGhostThumb"
+                        Layout.preferredWidth: 40
+                        Layout.preferredHeight: 28
+                        Layout.alignment: Qt.AlignVCenter
+                        radius: 5
+                        color: listPanel.editorColors.panel
+                        border.width: 1
+                        border.color: pageListContainer.dragSelected ? listPanel.editorColors.accent : listPanel.editorColors.border
+                        clip: true
+
+                        Item {
+                            anchors.fill: parent
+                            anchors.margins: 3
+                            Repeater {
+                                model: pageListContainer.dragItemsList.slice(0, 12)
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    required property int index
+                                    readonly property real rx: Number.isFinite(modelData && modelData.gx) ? modelData.gx : 0
+                                    readonly property real ry: Number.isFinite(modelData && modelData.gy) ? modelData.gy : 0
+                                    readonly property real rw: Number.isFinite(modelData && modelData.gw) ? modelData.gw : 8
+                                    readonly property real rh: Number.isFinite(modelData && modelData.gh) ? modelData.gh : 6
+                                    x: Math.round(rx / Math.max(1, pageListContainer.dragThumbCols) * parent.width)
+                                    y: Math.round(ry / Math.max(1, pageListContainer.dragThumbRows) * parent.height)
+                                    width: Math.max(3, Math.round(rw / Math.max(1, pageListContainer.dragThumbCols) * parent.width) - 1)
+                                    height: Math.max(3, Math.round(rh / Math.max(1, pageListContainer.dragThumbRows) * parent.height) - 1)
+                                    radius: 1.5
+                                    color: index === 0 ? listPanel.editorColors.accent : listPanel.editorColors.surface
+                                    opacity: index === 0 ? (pageListContainer.dragSelected ? 0.85 : 0.55) : 0.9
+                                    border.width: index === 0 ? 0 : 1
+                                    border.color: listPanel.editorColors.border
+                                }
+                            }
+                            Row {
+                                visible: pageListContainer.dragWidgetCount === 0
+                                anchors.centerIn: parent
+                                spacing: 3
+                                opacity: 0.35
+                                Rectangle { width: 12; height: 8; radius: 1.5; color: listPanel.editorColors.border }
+                                Rectangle { width: 10; height: 8; radius: 1.5; color: listPanel.editorColors.border }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 1
+                        Text {
+                            Layout.fillWidth: true
+                            text: pageListContainer.dragName
+                            color: listPanel.editorColors.text
+                            font.pixelSize: 13
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: listPanel.trn("studio.pages.widgetCount", pageListContainer.dragWidgetCount, null, pageListContainer.dragWidgetCount + " widget", pageListContainer.dragWidgetCount + " widgets")
+                            color: pageListContainer.dragSelected ? listPanel.editorColors.accentText : listPanel.editorColors.muted
+                            font.pixelSize: 11
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                    }
+
+                    Item {
+                        objectName: "pageDragGhostIcon"
+                        visible: pageListContainer.dragHasIcon
+                        Layout.preferredWidth: 18
+                        Layout.preferredHeight: 18
+                        Layout.alignment: Qt.AlignVCenter
+                        Image {
+                            anchors.centerIn: parent
+                            width: pageListContainer.dragResolvedIcon && !pageListContainer.dragResolvedIcon.monochrome ? 18 : 15
+                            height: width
+                            source: pageListContainer.dragHasIcon ? pageListContainer.dragResolvedIcon.source : ""
+                            sourceSize: Qt.size(36, 36)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            layer.enabled: dragGhost.visible && pageListContainer.dragHasIcon && !!(pageListContainer.dragResolvedIcon && pageListContainer.dragResolvedIcon.monochrome)
+                            layer.effect: MultiEffect {
+                                colorization: 1
+                                colorizationColor: pageListContainer.dragSelected ? listPanel.editorColors.accentText : listPanel.editorColors.text
+                                autoPaddingEnabled: false
+                            }
+                        }
                     }
                 }
             }
@@ -1834,7 +1949,7 @@ StudioSection {
                 NumberAnimation {
                     target: dragGhost
                     property: "opacity"
-                    to: 0.58
+                    to: 0.55
                     duration: 100
                     easing.type: Easing.OutCubic
                 }
