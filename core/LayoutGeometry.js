@@ -1,7 +1,9 @@
 .import "LayoutCatalog.js" as Catalog
 
 var COLS = 64, ROWS = 18;
-var MIN_GRID = 12, MAX_GRID = 256;
+var MIN_GRID = 9, MAX_GRID = 256;
+var DISPLAY_ZOOM_MIN = 75, DISPLAY_ZOOM_MAX = 200, DISPLAY_ZOOM_STEP = 5;
+var DISPLAY_ZOOM_STEPS = [75, 100, 125, 150, 175, 200];
 function clamp(v,min,max) { return Math.min(max,Math.max(min,Math.round(v))); }
 function normalizeBounds(bounds) {
  if(!bounds || typeof bounds !== 'object') return {cols:COLS, rows:ROWS};
@@ -12,21 +14,17 @@ function normalizeBounds(bounds) {
 function normalizeDisplayZoom(zoomPercent, isEdge) {
  const defZoom = isEdge ? 100 : 150;
  if(!Number.isFinite(zoomPercent)) return defZoom;
- const steps = [100, 125, 150, 175, 200];
- let best = steps[0], bestDist = Math.abs(zoomPercent - best);
- for(let i = 1; i < steps.length; ++i) {
-  const d = Math.abs(zoomPercent - steps[i]);
-  if(d < bestDist) { best = steps[i]; bestDist = d; }
- }
- return best;
+ const snapped = Math.round(zoomPercent / DISPLAY_ZOOM_STEP) * DISPLAY_ZOOM_STEP;
+ return Math.max(DISPLAY_ZOOM_MIN, Math.min(DISPLAY_ZOOM_MAX, snapped));
 }
 function gridForResolution(width, height, isEdge, zoomPercent) {
  if(!Number.isFinite(width) || !Number.isFinite(height) || width <= 0 || height <= 0)
   return {cols:COLS, rows:ROWS};
  if(isEdge) {
-  if(width >= height)
-   return {cols:COLS, rows:clamp(Math.round(COLS * height / width), MIN_GRID, COLS)};
-  return {cols:clamp(Math.round(COLS * width / height), MIN_GRID, COLS), rows:COLS};
+  const scale = normalizeDisplayZoom(zoomPercent, true) / 100;
+  const baseCols = width >= height ? COLS : clamp(Math.round(COLS * width / height), MIN_GRID, COLS);
+  const baseRows = width >= height ? clamp(Math.round(COLS * height / width), MIN_GRID, COLS) : COLS;
+  return {cols:clamp(Math.round(baseCols / scale), MIN_GRID, MAX_GRID), rows:clamp(Math.round(baseRows / scale), MIN_GRID, MAX_GRID)};
  }
  const scale = normalizeDisplayZoom(zoomPercent, false) / 100;
  return {cols:clamp(Math.round((width / scale) / 20), MIN_GRID, MAX_GRID), rows:clamp(Math.round((height / scale) / 20), MIN_GRID, MAX_GRID)};

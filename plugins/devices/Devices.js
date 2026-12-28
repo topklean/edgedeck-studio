@@ -282,18 +282,16 @@ function shortDimensions(target) {
     return w !== null && h !== null ? w + " × " + h : ""
 }
 
-var DISPLAY_ZOOM_STEPS = [100, 125, 150, 175, 200]
+var DISPLAY_ZOOM_MIN = 75
+var DISPLAY_ZOOM_MAX = 200
+var DISPLAY_ZOOM_STEP = 5
+var DISPLAY_ZOOM_STEPS = [75, 100, 125, 150, 175, 200]
 
 function normalizeDisplayZoom(zoomPercent, isEdge) {
     const fallback = isEdge ? 100 : 150
     if (!Number.isFinite(zoomPercent)) return fallback
-    let best = DISPLAY_ZOOM_STEPS[0]
-    let bestDist = Math.abs(zoomPercent - best)
-    for (let i = 1; i < DISPLAY_ZOOM_STEPS.length; ++i) {
-        const d = Math.abs(zoomPercent - DISPLAY_ZOOM_STEPS[i])
-        if (d < bestDist) { best = DISPLAY_ZOOM_STEPS[i]; bestDist = d }
-    }
-    return best
+    const snapped = Math.round(zoomPercent / DISPLAY_ZOOM_STEP) * DISPLAY_ZOOM_STEP
+    return Math.max(DISPLAY_ZOOM_MIN, Math.min(DISPLAY_ZOOM_MAX, snapped))
 }
 
 function displayZoomPercent(name, activeDisplays, isEdge) {
@@ -312,12 +310,13 @@ function gridForResolution(width, height, isEdge, zoomPercent) {
         return {cols: 64, rows: 18}
     const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
     if (isEdge) {
-        if (width >= height)
-            return {cols: 64, rows: clamp(64 * height / width, 12, 64)}
-        return {cols: clamp(64 * width / height, 12, 64), rows: 64}
+        const scale = normalizeDisplayZoom(zoomPercent, true) / 100
+        const baseCols = width >= height ? 64 : clamp(64 * width / height, 9, 64)
+        const baseRows = width >= height ? clamp(64 * height / width, 9, 64) : 64
+        return {cols: clamp(baseCols / scale, 9, 256), rows: clamp(baseRows / scale, 9, 256)}
     }
     const scale = normalizeDisplayZoom(zoomPercent, false) / 100
-    return {cols: clamp((width / scale) / 20, 12, 256), rows: clamp((height / scale) / 20, 12, 256)}
+    return {cols: clamp((width / scale) / 20, 9, 256), rows: clamp((height / scale) / 20, 9, 256)}
 }
 
 function gridForRow(row, zoomPercent) {

@@ -105,7 +105,7 @@ ShellRoot {
         if (!name || typeof name !== "string") return defZoom
         const displays = profileManager && profileManager.activeDisplays ? profileManager.activeDisplays : null
         if (displays && Object.prototype.hasOwnProperty.call(displays, name) && displays[name] && Number.isFinite(displays[name].zoomPercent))
-            return Math.max(100, Math.min(200, Math.round(displays[name].zoomPercent / 25) * 25))
+            return Math.max(75, Math.min(200, Math.round(displays[name].zoomPercent / 5) * 5))
         return defZoom
     }
     function recommendedGridForScreen(screenObj, isPrimary, zoomPercent) {
@@ -113,13 +113,15 @@ ShellRoot {
         const h = screenObj && screenObj.height > 0 ? screenObj.height : 0
         if (!(w > 0 && h > 0)) return {cols: 64, rows: 18}
         const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, Math.round(v)))
-        if (isPrimary) {
-            if (w >= h) return {cols: 64, rows: clamp(64 * h / w, 12, 64)}
-            return {cols: clamp(64 * w / h, 12, 64), rows: 64}
-        }
-        const z = Number.isFinite(zoomPercent) ? Math.max(100, Math.min(200, Math.round(zoomPercent / 25) * 25)) : 150
+        const defZoom = isPrimary ? 100 : 150
+        const z = Number.isFinite(zoomPercent) ? Math.max(75, Math.min(200, Math.round(zoomPercent / 5) * 5)) : defZoom
         const scale = z / 100
-        return {cols: clamp((w / scale) / 20, 12, 256), rows: clamp((h / scale) / 20, 12, 256)}
+        if (isPrimary) {
+            const baseCols = w >= h ? 64 : clamp(64 * w / h, 9, 64)
+            const baseRows = w >= h ? clamp(64 * h / w, 9, 64) : 64
+            return {cols: clamp(baseCols / scale, 9, 256), rows: clamp(baseRows / scale, 9, 256)}
+        }
+        return {cols: clamp((w / scale) / 20, 9, 256), rows: clamp((h / scale) / 20, 9, 256)}
     }
     function autoFitEmptyDisplayGrids() {
         if (!profileManager || !profileManager.activeProfileId || profileManager.busy) return

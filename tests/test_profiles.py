@@ -406,6 +406,16 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertTrue(r_zoom["ok"])
             self.assertEqual(r_zoom["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
             self.assertEqual((r_zoom["activeDisplays"]["HDMI-A-1"]["canvasCols"], r_zoom["activeDisplays"]["HDMI-A-1"]["canvasRows"]), (102, 58))
+            # Fine 5% step (135%) and 75% lower bound + Edge 200% (32x9) are preserved cleanly
+            r_zoom_fine = profiles.action_set_display_zoom("HDMI-A-1", 137, False, 95, 53, root, legacy)
+            self.assertTrue(r_zoom_fine["ok"])
+            self.assertEqual(r_zoom_fine["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 135)
+            r_zoom_edge = profiles.action_set_display_zoom("DP-3", 200, True, 32, 9, root, legacy)
+            self.assertTrue(r_zoom_edge["ok"])
+            self.assertEqual(r_zoom_edge["activeDisplays"]["DP-3"]["zoomPercent"], 200)
+            self.assertEqual((r_zoom_edge["activeDisplays"]["DP-3"]["canvasCols"], r_zoom_edge["activeDisplays"]["DP-3"]["canvasRows"]), (32, 9))
+            profiles.action_set_display_zoom("DP-3", 100, True, 64, 18, root, legacy)
+            profiles.action_set_display_zoom("HDMI-A-1", 125, False, 102, 58, root, legacy)
             # Explicit toggle to fullscreen ON on HDMI-A-1 preserves zoomPercent=125
             r_fs = profiles.action_set_display_fullscreen("HDMI-A-1", True, False, 102, 58, root, legacy)
             self.assertTrue(r_fs["ok"])
