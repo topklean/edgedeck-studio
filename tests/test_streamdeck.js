@@ -152,10 +152,17 @@ check(obsPill && obsPill.count === 25, "obs pill aggregates 4 native + 21 obs_ac
 
 // 7. Lot B: PluginAction.js M04 contract & user plugin rootPath resolution
 const PA = loadQmlJs("widgets/PluginAction.js");
-check(PA.contract.kind === "plugin_action" && PA.contract.version === 1, "PluginAction M04 contract");
+const Persist = loadQmlJs("core/LayoutPersistence.js");
+check(PA.contract.kind === "plugin_action" && PA.contract.version === 1 && typeof PA.contract.rules.actionId === "function", "PluginAction M04 contract uses rules");
 const normPa = JSON.parse(PA.preferences({ actionId: "obs_actions.reconnect", paramsJson: '{"sceneName":"Live"}', bgColor: "#181b29", activeColor: "bad" }));
 check(normPa.actionId === "obs_actions.reconnect" && normPa.bgColor === "#181b29" && normPa.activeColor === "", "PluginAction preferences sanitized");
 check(PA.parseParams(normPa.paramsJson).sceneName === "Live", "PluginAction parseParams works");
+// Real M04 LayoutPersistence round-trip (regression guard: rules must allow setPluginSetting + pluginSetting)
+const initPreserved = JSON.stringify({ root: {}, widgets: {} });
+const savedPreserved = Persist.setting(initPreserved, "w-obs-1", "plugin_action", PA.contract, "actionId", true, "obs_actions.stream_toggle");
+check(typeof savedPreserved === "string" && savedPreserved !== initPreserved, "LayoutPersistence accepts PluginAction.contract actionId write");
+const readActionId = Persist.setting(savedPreserved, "w-obs-1", "plugin_action", PA.contract, "actionId", false);
+check(readActionId === "obs_actions.stream_toggle", "LayoutPersistence reads back PluginAction actionId");
 
 const userReg = {
     apiVersion: 1,

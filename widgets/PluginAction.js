@@ -1,14 +1,34 @@
 .pragma library
 
+function _normalizeActionId(v) {
+    return typeof v === "string" ? v.trim().slice(0, 64) : undefined
+}
+
+function _normalizeParamsJson(v) {
+    if (typeof v !== "string") return undefined
+    return JSON.stringify(parseParams(v))
+}
+
+function _normalizeIconPath(v) {
+    return typeof v === "string" ? v.trim().slice(0, 240) : undefined
+}
+
+function _normalizeHex(v) {
+    if (typeof v !== "string") return undefined
+    const s = v.trim()
+    if (s === "") return ""
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s : undefined
+}
+
 var contract = {
     kind: "plugin_action",
     version: 1,
-    fields: {
-        actionId:    { type: "string", default: "" },
-        paramsJson:  { type: "string", default: "{}" },
-        iconPath:    { type: "string", default: "" },
-        bgColor:     { type: "string", default: "" },
-        activeColor: { type: "string", default: "" }
+    rules: {
+        actionId:    _normalizeActionId,
+        paramsJson:  _normalizeParamsJson,
+        iconPath:    _normalizeIconPath,
+        bgColor:     _normalizeHex,
+        activeColor: _normalizeHex
     }
 }
 
@@ -40,12 +60,14 @@ function preferences(rawJson) {
 }
 
 function effective(store, wid) {
-    if (!store || typeof store.pluginSetting !== "function" || !wid) return preferences("{}")
-    const obj = {}
-    const keys = Object.keys(contract.fields)
-    for (let i = 0; i < keys.length; ++i) {
-        const k = keys[i]
-        obj[k] = store.pluginSetting(wid, contract, k)
+    const p = JSON.parse(preferences("{}"))
+    if (store && typeof store.pluginSetting === "function" && wid) {
+        const keys = Object.keys(contract.rules)
+        for (let i = 0; i < keys.length; ++i) {
+            const k = keys[i]
+            const val = store.pluginSetting(wid, contract, k)
+            if (val !== undefined) p[k] = val
+        }
     }
-    return preferences(obj)
+    return preferences(p)
 }

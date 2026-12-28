@@ -13,6 +13,8 @@ import "../widgets/ObsSource.js" as ObsSource
 import "../widgets/ObsFilter.js" as ObsFilter
 import "../widgets/ObsMacro.js" as ObsMacro
 import "../widgets/GroupFrame.js" as GroupFrame
+import "../widgets/PluginAction.js" as PluginAction
+import "../modules/streamdeck/StreamDeck.js" as SD
 
 StudioSection {
     id: propertiesPanel
@@ -683,7 +685,24 @@ StudioSection {
                 Rectangle {
                     id: selectedWidgetCard
                     objectName: "inspectorWidgetSummaryCard"
-                    readonly property var selectedSpec: win.selected ? win.store.spec(win.selected.kind) : null
+                    readonly property var selectedSpec: {
+                        if (win && win.store) win.store.revision
+                        const base = win.selected ? win.store.spec(win.selected.kind) : null
+                        if (!base || base.kind !== "plugin_action" || !win.selected || !win.selected.wid) return base
+                        const eff = JSON.parse(PluginAction.effective(win.store, win.selected.wid))
+                        if (!eff || !eff.actionId) return base
+                        const rt = win.service ? win.service.streamDeckRuntime : null
+                        const def = SD.findActionDef(eff.actionId, rt ? rt.pluginActions : [])
+                        if (!def || def.id === "none") return base
+                        const catLow = String(def.category || "").toLowerCase()
+                        const svcs = Array.isArray(def.services) ? def.services : []
+                        const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS" : base.group
+                        return Object.assign({}, base, {
+                            kind: "plugin_action::" + def.id,
+                            name: def.fallback || def.id,
+                            group: grp
+                        })
+                    }
                     readonly property var selectedMeta: CatalogLogic.describeWidget(selectedSpec, false, propertiesPanel.i18n)
                     Layout.fillWidth: true
                     implicitHeight: 54

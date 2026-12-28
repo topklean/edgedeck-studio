@@ -103,7 +103,8 @@ ColumnLayout {
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
     readonly property var effectiveCatalog: {
-        const base = win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog.slice() : []
+        const raw = win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : []
+        const base = raw.filter(s => s && s.kind !== "plugin_action")
         const rt = win && win.service ? win.service.streamDeckRuntime : null
         const acts = rt && Array.isArray(rt.pluginActions) ? rt.pluginActions : []
         for (let i = 0; i < acts.length; ++i) {
@@ -148,8 +149,17 @@ ColumnLayout {
         if (!win || !win.store || !pid) return map
         const list = win.store.items(pid)
         for (let i = 0; i < list.length; ++i) {
-            const k = list[i] && list[i].kind ? list[i].kind : ""
-            if (k) map[k] = (map[k] || 0) + 1
+            const item = list[i]
+            const k = item && item.kind ? item.kind : ""
+            if (!k) continue
+            map[k] = (map[k] || 0) + 1
+            if (k === "plugin_action" && item.wid) {
+                const eff = JSON.parse(PluginAction.effective(win.store, item.wid))
+                if (eff && eff.actionId) {
+                    const ak = "plugin_action::" + eff.actionId
+                    map[ak] = (map[ak] || 0) + 1
+                }
+            }
         }
         return map
     }
