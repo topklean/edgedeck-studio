@@ -8,6 +8,7 @@ import QtQuick.Layouts
 StudioSection {
     id: listPanel
     readonly property var editorColors: StudioPalette.forItem(listPanel)
+    readonly property bool lightChrome: StudioPalette.luminance(editorColors.bg) > 0.45
     required property var win
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
     function tr(key, params, fallbackText) {
@@ -1127,7 +1128,7 @@ StudioSection {
                 }
             }
 
-            // Blank shaded placeholder button keeping the origin slot empty until drag finishes.
+            // Slightly darker inset backdrop behind the dimmed/desaturated original card during drag.
             Rectangle {
                 id: originSlotShadow
                 objectName: "pageOriginShadow"
@@ -1135,8 +1136,8 @@ StudioSection {
                 width: pageListContainer.rowWidth
                 height: listPanel.rowHeight
                 y: pageListContainer.originSlotY
-                radius: 6
-                color: listPanel.editorColors.bg
+                radius: 10
+                color: StudioPalette.mix(listPanel.editorColors.bg, "#000000", listPanel.lightChrome ? 0.08 : 0.30)
                 border.width: 1
                 border.color: listPanel.editorColors.border
                 opacity: pageListContainer.dragVisualActive ? 0.85 : 0.0
@@ -1144,13 +1145,6 @@ StudioSection {
                 Behavior on opacity {
                     enabled: !pageListContainer.suppressShiftAnim
                     NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    anchors.margins: 1
-                    radius: 5
-                    color: "#2a000000"
                 }
             }
 
@@ -1293,6 +1287,7 @@ StudioSection {
                     }
 
                     // Shiftable visual body: slides smoothly up/down to open the target slot.
+                    // The dragged card stays visible in its origin slot, desaturated and dimmed on a darker backdrop.
                     Item {
                         id: rowVisual
                         objectName: "pageRowVisual_" + pageRow.pid
@@ -1301,7 +1296,14 @@ StudioSection {
                         y: pageRow.visualShiftY
                         width: pageRow.width
                         height: pageRow.height
-                        opacity: pageRow.isDragged ? 0.0 : 1.0
+                        opacity: pageRow.isDragged ? 0.72 : 1.0
+                        layer.enabled: pageRow.isDragged
+                        layer.smooth: true
+                        layer.effect: MultiEffect {
+                            saturation: -0.85
+                            brightness: listPanel.lightChrome ? -0.10 : -0.22
+                            autoPaddingEnabled: false
+                        }
 
                         Behavior on y {
                             enabled: !pageListContainer.suppressShiftAnim
@@ -1319,14 +1321,18 @@ StudioSection {
                             selected: pageRow.isSelected
                             background: Rectangle {
                                 radius: 10
-                                color: pageButton.selected ? listPanel.editorColors.selected
+                                color: pageRow.isDragged
+                                    ? StudioPalette.mix(listPanel.editorColors.bg, "#000000", listPanel.lightChrome ? 0.08 : 0.30)
+                                    : pageButton.selected ? listPanel.editorColors.selected
                                     : pageButton.down ? listPanel.editorColors.pressed
                                     : pageButton.hovered ? listPanel.editorColors.hover
                                     : listPanel.editorColors.bg
-                                border.width: pageButton.visualFocus ? 2 : 1
-                                border.color: (pageButton.visualFocus || pageButton.selected)
-                                    ? listPanel.editorColors.accent
-                                    : pageButton.hovered ? listPanel.editorColors.border : "transparent"
+                                border.width: pageButton.visualFocus && !pageRow.isDragged ? 2 : 1
+                                border.color: pageRow.isDragged
+                                    ? listPanel.editorColors.border
+                                    : (pageButton.visualFocus || pageButton.selected)
+                                        ? listPanel.editorColors.accent
+                                        : pageButton.hovered ? listPanel.editorColors.border : "transparent"
                                 Behavior on color { ColorAnimation { duration: 110 } }
                                 Behavior on border.color { ColorAnimation { duration: 110 } }
                             }

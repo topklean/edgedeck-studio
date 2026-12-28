@@ -114,6 +114,8 @@ for (const token of [
     'objectName: "deletePageButton"',
     'objectName: "pageOriginShadow"',
     'objectName: "pageTargetShadow"',
+    'layer.enabled: pageRow.isDragged',
+    'saturation: -0.85',
     'objectName: "pageDragHandle_" + pageRow.pid',
     'objectName: "pageHoverActions_" + pageRow.pid',
     'objectName: "pageRowDuplicate_" + pageRow.pid',
