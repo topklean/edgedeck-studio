@@ -115,7 +115,7 @@ for (const token of [
     'objectName: "pageOriginShadow"',
     'objectName: "pageTargetShadow"',
     'layer.enabled: pageRow.isDragged',
-    'saturation: -0.85',
+    'saturation: -0.75',
     'objectName: "pageDragHandle_" + pageRow.pid',
     'objectName: "pageHoverActions_" + pageRow.pid',
     'objectName: "pageRowDuplicate_" + pageRow.pid',
@@ -138,9 +138,13 @@ for (const token of [
     'win.store.renamePage(value, pid)',
     'win.store.duplicatePage(targetPid)',
     'ListView.delayRemove:',
+    'objectName: "pageDragGhostThumb"',
+    'objectName: "pageDragGhostIcon"',
 ]) {
     assert.ok(qml.includes(token), 'Missing token in StudioPageList.qml: ' + token);
 }
+assert.ok(!qml.includes('StudioPalette.mix(listPanel.editorColors.bg, "#000000"'), 'Origin drag card should use a tinted darker fill, not crushed black');
+assert.ok(qml.includes('to: 0.55'), 'Dragged full-button ghost should animate to ~55% opacity');
 assert.ok(!qml.includes('Nom de la page'), 'Legacy bottom rename field should be removed');
 assert.ok(!qml.includes('Ajoute une page de monitoring sans remplacer les autres.'), 'Monitoring helper text should be removed');
 assert.ok(!qml.includes('StudioSmallText'), 'Bottom helper texts should stay removed');
