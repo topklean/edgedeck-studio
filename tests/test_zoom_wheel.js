@@ -57,9 +57,9 @@ for(const key of Object.keys(wheelModifiers)){
 }
 reset();eq(c.wheelZoomDelta(17,0,120,0,0),120); // ignore unrelated modifier bits
 reset();eq(c.wheelZoomDelta(1,0,120,0,40),120); // no duplicate angle/pixel counting
-for(const token of ['zoomModifier:win.zoomModifier','onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)','z: 1000','id: studioWheelCapture','acceptedButtons: Qt.NoButton','scrollGestureEnabled: true','controller.wheelZoomDelta(event.modifiers','controller.zoomByWheel(delta)','event.accepted = handled','onZoomModifierChanged: wheelRemainder = 0','wheelIdle.restart()','EDGE_STUDIO_WHEEL_DEBUG','[EdgeDeck wheel]'])ok(studio.includes(token));
+for(const token of ['zoomModifier:win.zoomModifier','onZoomModifierRequested: modifier => win.changeZoomModifier(modifier)','WheelHandler {','id: studioWheelCapture','acceptedDevices: PointerDevice.AllDevices','acceptedModifiers: Qt.KeyboardModifierMask','blocking: false','controller.wheelZoomDelta(event.modifiers','controller.zoomByWheel(delta)','event.accepted = handled','onZoomModifierChanged: wheelRemainder = 0','wheelIdle.restart()','EDGE_STUDIO_WHEEL_DEBUG','[EdgeDeck wheel]'])ok(studio.includes(token));
 ok(preferences.includes('property string zoomWheelModifier: "ctrl"'));
-ok(!studio.includes('WheelHandler {'));
+ok(!studio.includes('z: 1000'));
 for(const token of ['onActivated: panel.zoomModifierRequested(currentValue)','panel.zoomModifierRequested("ctrl")','valueRole:"value"'])ok(panel.includes(token));
 console.log(count+' assertions wheel zoom, modifiers, bounds and static wiring OK');
 

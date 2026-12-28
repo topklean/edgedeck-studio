@@ -466,16 +466,13 @@ FloatingWindow {
                 }
             }
         }
-        // A wheel-only overlay. MouseArea receives the actual QWheelEvent and
-        // does not restrict delivery to a particular pointing-device type.
-        // No buttons are accepted: clicks and drags go to the underlying UI.
-        MouseArea {
+        // Native Qt 6 WheelHandler on studioRoot: receives wheel events from all pointing
+        // devices without placing a fullscreen MouseArea overlay that would override item cursors.
+        WheelHandler {
             id: studioWheelCapture
-            anchors.fill: parent
-            z: 1000
-            acceptedButtons: Qt.NoButton
-            hoverEnabled: false
-            scrollGestureEnabled: true
+            acceptedDevices: PointerDevice.AllDevices
+            acceptedModifiers: Qt.KeyboardModifierMask
+            blocking: false
             onWheel: function(event) { studioZoom.handleWheel(event) }
         }
     }
