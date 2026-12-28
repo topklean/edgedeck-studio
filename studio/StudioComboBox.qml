@@ -32,8 +32,10 @@ ComboBox {
         x: control.width - width - 10
         y: (control.height - height) / 2
         rotation: control.popup.visible ? 180 : 0
-        Rectangle { x: 2; y: 6; width: 7; height: 1.5; radius: 1; rotation: 45; color: control.editorColors.muted }
-        Rectangle { x: 6; y: 6; width: 7; height: 1.5; radius: 1; rotation: -45; color: control.editorColors.muted }
+        readonly property color arrowInk: !control.enabled ? control.editorColors.disabled
+            : (control.popup.visible || control.hovered) ? control.editorColors.text : control.editorColors.muted
+        Rectangle { x: 2; y: 6; width: 7; height: 1.5; radius: 1; rotation: 45; color: parent.arrowInk }
+        Rectangle { x: 6; y: 6; width: 7; height: 1.5; radius: 1; rotation: -45; color: parent.arrowInk }
     }
 
     background: StudioControlBackground {
@@ -50,6 +52,7 @@ ComboBox {
         implicitHeight: menu.rowHeight
         height: implicitHeight
         padding: Math.round(10 * control.menuZoom)
+        hoverEnabled: true
         font.pixelSize: Math.round(control.font.pixelSize * control.menuZoom)
         text: {
             if (control.textRole && modelData && typeof modelData === "object" && modelData[control.textRole] !== undefined)
@@ -60,12 +63,12 @@ ComboBox {
         readonly property bool chosen: control.currentIndex === index
         contentItem: Item {
             Text {
-                anchors { left: parent.left; right: checkmark.left; rightMargin: 6; verticalCenter: parent.verticalCenter }
+                anchors { left: parent.left; right: checkmark.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
                 text: option.text
                 font.pixelSize: option.font.pixelSize
                 font.bold: option.chosen
                 textFormat: Text.PlainText
-                color: option.chosen || option.highlighted ? control.editorColors.accentText : control.editorColors.text
+                color: option.chosen ? control.editorColors.accentText : control.editorColors.text
                 elide: Text.ElideRight
             }
             Text {
@@ -73,12 +76,18 @@ ComboBox {
                 anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                 text: option.chosen ? "✓" : ""
                 font.pixelSize: option.font.pixelSize
+                font.bold: true
                 color: control.editorColors.accentText
             }
         }
         background: Rectangle {
-            radius: 4
-            color: option.chosen || option.highlighted ? control.editorColors.selected : option.down ? control.editorColors.bg : control.editorColors.panel
+            radius: 6
+            color: option.chosen ? control.editorColors.selected
+                : option.down ? control.editorColors.pressed
+                : (option.hovered || option.highlighted) ? control.editorColors.hover
+                : "transparent"
+            border.width: option.chosen ? 1 : 0
+            border.color: control.editorColors.accent
         }
     }
 
@@ -86,31 +95,33 @@ ComboBox {
         id: menu
         popupType: Popup.Item
         readonly property real rowHeight: Math.round(Tokens.studioAudioOptionHeight * control.menuZoom)
-        readonly property real scrollWidth: Math.round(10 * control.menuZoom)
+        readonly property real scrollWidth: Math.round(8 * control.menuZoom)
         readonly property var hostWindow: control.Window.window
         margins: 6
-        padding: 2
-        y: control.height - 1
+        padding: 4
+        y: control.height + 2
         width: Math.max(0, Math.min(control.width * control.menuZoom, hostWindow ? hostWindow.width - 2 * margins : control.width * control.menuZoom))
-        height: Math.max(0, Math.min(rowHeight * Math.min(control.count, control.maxVisibleRows) + 2 * padding,
+        height: Math.max(0, Math.min(rowHeight * Math.min(control.count, control.maxVisibleRows) + Math.max(0, Math.min(control.count, control.maxVisibleRows) - 1) * 2 + 2 * padding,
                                   hostWindow ? hostWindow.height - 2 * margins : rowHeight * control.maxVisibleRows + 2 * padding))
         contentItem: ListView {
             clip: true
+            spacing: 2
             model: control.delegateModel
             currentIndex: control.highlightedIndex
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {
                 width: menu.scrollWidth
                 policy: ScrollBar.AsNeeded
-                minimumSize: .12
-                contentItem: Rectangle { implicitWidth: menu.scrollWidth; radius: 3; color: control.editorColors.muted }
-                background: Rectangle { radius: 3; color: control.editorColors.surface }
+                minimumSize: .14
+                contentItem: Rectangle { implicitWidth: menu.scrollWidth; radius: 3; color: control.editorColors.muted; opacity: 0.65 }
+                background: Rectangle { radius: 3; color: "transparent" }
             }
         }
         background: Rectangle {
             radius: 8
             color: control.editorColors.panel
-            border.color: control.editorColors.border
+            border.width: 1
+            border.color: control.editorColors.accent
         }
     }
 }

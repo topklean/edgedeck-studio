@@ -420,7 +420,7 @@ Rectangle {
         anchors { top: parent.top; bottom: parent.bottom; left: profileSelector.right; topMargin: 2; bottomMargin: 1; leftMargin: 4 }
         width: Math.max(0, Math.min(Math.round(680 * win.uiScale + extraSpace), headerActions.x - x - 12))
         position: T.TabBar.Header
-        currentIndex: 0
+        currentIndex: 1
         padding: 0
         contentHeight: availableHeight
         topInset: 0
@@ -445,31 +445,31 @@ Rectangle {
         }
         StudioTab {
             header: studioHeader
-            tabId: "pages"
-            text: studioHeader.tr("studio.tabs.pages", null, "Pages et widgets")
-            onClicked: studioHeader.pagesClicked()
-            width: Math.floor(studioTabs.tabSpace * 0.32)
+            tabId: "global"
+            text: studioHeader.tr("studio.tabs.global", null, "Global")
+            width: Math.floor(studioTabs.tabSpace * 0.20)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
-            tabId: "global"
-            text: studioHeader.tr("studio.tabs.global", null, "Réglages globaux")
-            width: Math.floor(studioTabs.tabSpace * 0.32)
+            tabId: "pages"
+            text: studioHeader.tr("studio.tabs.pages", null, "Pages et widgets")
+            onClicked: studioHeader.pagesClicked()
+            width: Math.floor(studioTabs.tabSpace * 0.34)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "drawer"
             text: studioHeader.tr("studio.tabs.drawer", null, "Tiroir")
-            width: Math.floor(studioTabs.tabSpace * 0.16)
+            width: Math.floor(studioTabs.tabSpace * 0.20)
             height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "accounts"
             text: studioHeader.tr("studio.tabs.accounts", null, "Comptes")
-            width: Math.max(0, studioTabs.tabSpace - 2 * Math.floor(studioTabs.tabSpace * 0.32) - Math.floor(studioTabs.tabSpace * 0.16))
+            width: Math.max(0, studioTabs.tabSpace - Math.floor(studioTabs.tabSpace * 0.34) - 2 * Math.floor(studioTabs.tabSpace * 0.20))
             height: studioTabs.height
         }
         Repeater {

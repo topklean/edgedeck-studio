@@ -19,14 +19,14 @@ for(let zoom=75;zoom<=200;zoom++) for(const actionsHeight of [24,32,40,48]) for(
   const spacing=4;
   const tabSpace=evalExpr('readonly property real tabSpace:', {width,spacing,extraSpace});
   const studioTabs={width,spacing,tabSpace};
-  const left=evalExpr('width: Math.floor(studioTabs.tabSpace', {studioTabs});
-  const middle=left;
-  const drawer=evalExpr('width: Math.floor(studioTabs.tabSpace * 0.16)', {studioTabs});
+  const globalTab=evalExpr('width: Math.floor(studioTabs.tabSpace * 0.20)', {studioTabs});
+  const pagesTab=evalExpr('width: Math.floor(studioTabs.tabSpace * 0.34)', {studioTabs});
+  const drawer=globalTab;
   const right=evalExpr('width: Math.max(0, studioTabs.tabSpace', {studioTabs});
   const radius=evalExpr('topLeftRadius:', {win});
   assert.equal(2+tabHeight,header-1);
-  assert.ok(left>0 && middle>0 && drawer>0 && right>0);
-  assert.equal(left+middle+drawer+right+3*spacing,width);
+  assert.ok(globalTab>0 && pagesTab>0 && drawer>0 && right>0);
+  assert.equal(globalTab+pagesTab+drawer+right+3*spacing,width);
   assert.ok(x+width+12<=headerActions.x);
   assert.ok(radius>=5 && radius<=tabHeight/2);
   for (const n of [1,5]) {
@@ -38,5 +38,11 @@ for(let zoom=75;zoom<=200;zoom++) for(const actionsHeight of [24,32,40,48]) for(
   cases++;
 }
 assert.equal((s.match(/^        StudioTab\s*\{/gm)||[]).length,4);
-assert.equal((s.match(/width: Math.floor\(studioTabs.tabSpace \* 0.32\)/g)||[]).length,2);
-console.log(cases+' simulated four-tab geometries and static wiring OK');
+assert.equal((s.match(/width: Math.floor\(studioTabs.tabSpace \* 0.20\)/g)||[]).length,2);
+assert.equal((s.match(/width: Math.floor\(studioTabs.tabSpace \* 0.34\)/g)||[]).length,1);
+assert.ok(s.indexOf('tabId: "global"') < s.indexOf('tabId: "pages"'), 'Global tab precedes Pages & widgets');
+for (const file of ['studio/GlobalSettings.qml', 'studio/AppearanceSettings.qml']) {
+  const src = fs.readFileSync(__dirname + '/../' + file, 'utf8');
+  assert.doesNotMatch(src, /(^|[^.\w])ComboBox\s*\{/m, file + ' must use themed StudioComboBox');
+}
+console.log(cases+' simulated four-tab geometries, Global-first order and themed ComboBox wiring OK');

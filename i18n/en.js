@@ -10,7 +10,7 @@ var data = {
   "tray.nextPage": "Next page",
   "tray.quit": "Quit EdgeDeck",
   "studio.tabs.pages": "Pages & widgets",
-  "studio.tabs.global": "Global settings",
+  "studio.tabs.global": "Global",
   "studio.tabs.drawer": "Drawer",
   "studio.tabs.accounts": "Accounts",
   "studio.tabs.devices": "Devices",
