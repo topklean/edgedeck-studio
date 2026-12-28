@@ -61,6 +61,10 @@ SplitView {
     property var clearKeysBatchReal: null
     property var swapKeysReal: null
     property var triggerKeyReal: null
+    property var setDialReal: null
+    property var clearDialReal: null
+    property var triggerDialTurnReal: null
+    property var triggerDialPressReal: null
     property var undoReal: null
     property var redoReal: null
     readonly property bool lightChrome: StudioPalette.luminance(colors.bg) > 0.45
@@ -99,6 +103,16 @@ SplitView {
     readonly property int selectedCount: Array.isArray(selectedKeyIndices) ? selectedKeyIndices.length : 0
     readonly property bool hasSelection: selectedCount > 0 && selectedKeyIndex >= 0
     readonly property bool multiSelected: selectedCount > 1
+
+    // Stream Deck+ rotary dial selection (mutually exclusive with key selection)
+    readonly property int dialCount: editor.device && editor.device.dials > 0 ? editor.device.dials : 0
+    property int selectedDialIndex: -1
+    readonly property bool hasDialSelection: dialCount > 0 && selectedDialIndex >= 0 && selectedDialIndex < dialCount
+    readonly property var activeDialCfg: {
+        void configRevision
+        if (!deviceCfg || !activePageObj || !hasDialSelection) return SD.defaultDial()
+        return SD.getDialConfig(deviceCfg, activePageObj.id, selectedDialIndex)
+    }
 
     // Page list UI state
     property string renamingPageId: ""
@@ -225,6 +239,22 @@ SplitView {
     function clearSelection() {
         selectedKeyIndices = []
         selectedKeyIndex = -1
+        selectedDialIndex = -1
+    }
+
+    function selectDial(idx) {
+        if (idx < 0 || idx >= dialCount) return
+        selectedKeyIndices = []
+        selectedKeyIndex = -1
+        selectedDialIndex = idx
+    }
+
+    function updateSelectedDial(patch) {
+        if (!serial || !activePageObj || !hasDialSelection || typeof setDialReal !== "function") return
+        const base = SD.getDialConfig(deviceCfg, activePageObj.id, selectedDialIndex)
+        const merged = Object.assign({}, base, patch)
+        if (patch.params !== undefined) merged.params = Object.assign({}, base.params || {}, patch.params)
+        setDialReal(serial, activePageObj.id, selectedDialIndex, merged)
     }
 
     function selectAllKeys() {
@@ -239,6 +269,7 @@ SplitView {
     function selectKey(idx, modifiers) {
         const total = device ? device.keys : 15
         if (idx < 0 || idx >= total) return
+        selectedDialIndex = -1
         const ctrl = !!(modifiers & Qt.ControlModifier)
         const shift = !!(modifiers & Qt.ShiftModifier)
         if (ctrl) {
@@ -500,6 +531,7 @@ SplitView {
     onSerialChanged: {
         selectedKeyIndex = 0
         selectedKeyIndices = [0]
+        selectedDialIndex = -1
         renamingPageId = ""
         editingPageTitle = false
         pageSearchQuery = ""
@@ -2017,11 +2049,15 @@ SplitView {
 
                             readonly property int cols: editor.device ? editor.device.cols : 5
                             readonly property int rows: editor.device ? editor.device.rows : 3
+                            readonly property bool hasDials: editor.dialCount > 0
                             readonly property int spacingPx: cols >= 8 || width < 420 ? 6 : 10
                             readonly property int padPx: width < 420 ? 10 : 18
+                            readonly property int touchStripH: hasDials ? Math.max(42, Math.min(62, Math.round(height * 0.17))) : 0
+                            readonly property int dialRowH: hasDials ? Math.max(38, Math.min(54, Math.round(height * 0.15))) : 0
+                            readonly property int extraPlusH: hasDials ? (touchStripH + dialRowH + spacingPx * 2) : 0
                             readonly property int tilePx: {
                                 const availW = Math.max(80, width - padPx * 2 - spacingPx * (cols - 1))
-                                const availH = Math.max(80, height - padPx * 2 - spacingPx * (rows - 1))
+                                const availH = Math.max(60, height - padPx * 2 - extraPlusH - spacingPx * (rows - 1))
                                 return Math.max(28, Math.min(104, Math.floor(Math.min(availW / cols, availH / rows))))
                             }
 
@@ -2053,15 +2089,19 @@ SplitView {
                                 id: hardwareBezel
                                 anchors.centerIn: parent
                                 width: previewContainer.cols * previewContainer.tilePx + (previewContainer.cols - 1) * previewContainer.spacingPx + previewContainer.padPx * 2
-                                height: previewContainer.rows * previewContainer.tilePx + (previewContainer.rows - 1) * previewContainer.spacingPx + previewContainer.padPx * 2
+                                height: previewContainer.rows * previewContainer.tilePx + (previewContainer.rows - 1) * previewContainer.spacingPx + previewContainer.extraPlusH + previewContainer.padPx * 2
                                 radius: 16
                                 color: "#0b0d14"
                                 border.width: 2
                                 border.color: editor.colors.border
 
+                                Column {
+                                    anchors.centerIn: parent
+                                    spacing: previewContainer.spacingPx
+
                                 Grid {
                                     id: keyGrid
-                                    anchors.centerIn: parent
+                                    anchors.horizontalCenter: parent.horizontalCenter
                                     columns: previewContainer.cols
                                     rows: previewContainer.rows
                                     spacing: previewContainer.spacingPx
@@ -2177,6 +2217,138 @@ SplitView {
                                             }
                                         }
                                     }
+                                }
+
+                                // Stream Deck+ live LCD touch strip (4 x 200x100 zones)
+                                Rectangle {
+                                    id: touchStripPreview
+                                    objectName: "sdTouchStrip"
+                                    visible: previewContainer.hasDials
+                                    width: keyGrid.width
+                                    height: previewContainer.touchStripH
+                                    radius: 8
+                                    color: "#0f121d"
+                                    border.width: 1.5
+                                    border.color: editor.hasDialSelection ? editor.colors.accent : "#252b3d"
+                                    clip: true
+
+                                    Row {
+                                        anchors.fill: parent
+                                        Repeater {
+                                            model: editor.dialCount
+                                            delegate: Rectangle {
+                                                id: touchSeg
+                                                required property int index
+                                                objectName: "sdTouchSlot_" + index
+                                                width: touchStripPreview.width / Math.max(1, editor.dialCount)
+                                                height: touchStripPreview.height
+                                                color: editor.selectedDialIndex === index ? Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.14) : "transparent"
+
+                                                readonly property var dCfg: {
+                                                    void editor.configRevision
+                                                    return (editor.deviceCfg && editor.activePageObj)
+                                                        ? SD.getDialConfig(editor.deviceCfg, editor.activePageObj.id, index)
+                                                        : SD.defaultDial()
+                                                }
+                                                readonly property var dVis: SD.resolveDialVisual(dCfg, editor.currentLiveState, editor.colors, editor.i18n)
+
+                                                Rectangle { visible: touchSeg.index > 0; anchors { left: parent.left; top: parent.top; bottom: parent.bottom; topMargin: 6; bottomMargin: 6 } width: 1; color: "#252b3d" }
+                                                Rectangle { visible: touchSeg.dVis.actionType !== "none"; anchors { top: parent.top; left: parent.left; right: parent.right; leftMargin: 6; rightMargin: 6; topMargin: 2 } height: 2; radius: 1; color: touchSeg.dVis.accent }
+
+                                                RowLayout {
+                                                    anchors { left: parent.left; right: parent.right; top: parent.top; margins: 6; topMargin: 7 }
+                                                    spacing: 4
+                                                    Text {
+                                                        Layout.fillWidth: true; text: touchSeg.dVis.title
+                                                        font.pixelSize: 10; font.bold: true; color: touchSeg.dVis.fg
+                                                        elide: Text.ElideRight; textFormat: Text.PlainText
+                                                    }
+                                                    Text {
+                                                        visible: !!(touchSeg.dVis.badge || touchSeg.dVis.valueText)
+                                                        text: touchSeg.dVis.badge || touchSeg.dVis.valueText
+                                                        font.pixelSize: 9; font.bold: true
+                                                        color: touchSeg.dVis.badge ? touchSeg.dVis.accent : "#98a2bd"
+                                                        textFormat: Text.PlainText
+                                                    }
+                                                }
+
+                                                Rectangle {
+                                                    visible: touchSeg.dVis.fraction >= 0
+                                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 7; rightMargin: 7; bottomMargin: 7 }
+                                                    height: 5; radius: 3; color: "#202638"
+                                                    Rectangle {
+                                                        width: Math.round(parent.width * Math.max(0, Math.min(1, touchSeg.dVis.fraction)))
+                                                        height: parent.height; radius: 3; color: touchSeg.dVis.accent
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                    onClicked: editor.selectDial(touchSeg.index)
+                                                    onDoubleClicked: {
+                                                        editor.selectDial(touchSeg.index)
+                                                        if (editor.serial && typeof editor.triggerDialPressReal === "function")
+                                                            editor.triggerDialPressReal(editor.serial, touchSeg.index)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Stream Deck+ 4 physical rotary encoders
+                                Row {
+                                    id: dialRowPreview
+                                    visible: previewContainer.hasDials
+                                    width: keyGrid.width
+                                    height: previewContainer.dialRowH
+                                    Repeater {
+                                        model: editor.dialCount
+                                        delegate: Item {
+                                            id: dialCell
+                                            required property int index
+                                            width: dialRowPreview.width / Math.max(1, editor.dialCount)
+                                            height: dialRowPreview.height
+                                            readonly property int knobSize: Math.max(30, Math.min(46, Math.round(Math.min(width - 10, height - 4))))
+
+                                            Rectangle {
+                                                objectName: "sdDialBtn_" + dialCell.index
+                                                anchors.centerIn: parent
+                                                width: dialCell.knobSize; height: dialCell.knobSize; radius: width / 2
+                                                color: editor.selectedDialIndex === dialCell.index ? "#22273a" : "#151926"
+                                                border.width: editor.selectedDialIndex === dialCell.index ? 2 : 1.5
+                                                border.color: editor.selectedDialIndex === dialCell.index ? editor.colors.accent : "#343b54"
+
+                                                Rectangle {
+                                                    anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 4 }
+                                                    width: 3; height: 7; radius: 1.5
+                                                    color: editor.selectedDialIndex === dialCell.index ? editor.colors.accent : "#6c7694"
+                                                }
+                                                Text {
+                                                    anchors.centerIn: parent; anchors.verticalCenterOffset: 3
+                                                    text: "D" + (dialCell.index + 1)
+                                                    font.pixelSize: 10; font.bold: true
+                                                    color: editor.selectedDialIndex === dialCell.index ? editor.colors.accentText : "#98a2bd"
+                                                    textFormat: Text.PlainText
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent; cursorShape: Qt.PointingHandCursor
+                                                    onClicked: editor.selectDial(dialCell.index)
+                                                    onDoubleClicked: {
+                                                        editor.selectDial(dialCell.index)
+                                                        if (editor.serial && typeof editor.triggerDialPressReal === "function")
+                                                            editor.triggerDialPressReal(editor.serial, dialCell.index)
+                                                    }
+                                                    onWheel: wheel => {
+                                                        editor.selectDial(dialCell.index)
+                                                        if (editor.serial && typeof editor.triggerDialTurnReal === "function")
+                                                            editor.triggerDialTurnReal(editor.serial, dialCell.index, wheel.angleDelta.y > 0 ? 1 : -1)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                                 }
                             }
 
@@ -2875,11 +3047,13 @@ SplitView {
                 }
                 Studio.StudioHeading {
                     Layout.fillWidth: true; theme: editor.colors
-                    text: editor.multiSelected
-                        ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedCount }, editor.selectedCount + " touches sélectionnées")
-                        : (editor.hasSelection
-                            ? editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
-                            : editor.tr("streamdeck.inspector.heading", null, "Propriétés de la touche"))
+                    text: editor.hasDialSelection
+                        ? editor.tr("streamdeck.dial.title", { index: editor.selectedDialIndex + 1 }, "Molette #" + (editor.selectedDialIndex + 1))
+                        : editor.multiSelected
+                            ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedCount }, editor.selectedCount + " touches sélectionnées")
+                            : (editor.hasSelection
+                                ? editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
+                                : editor.tr("streamdeck.inspector.heading", null, "Propriétés de la touche"))
                 }
                 Button {
                     id: toggleSideBtn
@@ -2983,11 +3157,151 @@ SplitView {
 
             // Empty selection state (matches StudioWidgetProperties emptySelection)
             Studio.StudioSmallText {
-                visible: !editor.hasSelection
+                visible: !editor.hasSelection && !editor.hasDialSelection
                 theme: editor.colors
                 text: editor.tr("streamdeck.inspector.emptySelection", null, "Sélectionne une touche (Ctrl+clic pour ajouter/retirer, Shift+clic pour une plage, ou glisse un rectangle).")
             }
-            Item { Layout.fillHeight: true; visible: !editor.hasSelection }
+            Item { Layout.fillHeight: true; visible: !editor.hasSelection && !editor.hasDialSelection }
+
+            // Stream Deck+ Rotary Dial Inspector
+            ScrollView {
+                id: sdDialInspectorScroll
+                visible: editor.hasDialSelection
+                Layout.fillWidth: true; Layout.fillHeight: true
+                clip: true; contentWidth: availableWidth
+                ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+
+                ColumnLayout {
+                    width: Math.max(0, sdDialInspectorScroll.availableWidth - 6)
+                    spacing: 8
+
+                    Studio.StudioFold {
+                        title: editor.tr("streamdeck.dial.section", null, "Action de la molette")
+                        expanded: true
+
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 8
+
+                            Studio.StudioComboBox {
+                                objectName: "sdDialActionCombo"
+                                Layout.fillWidth: true; popupZoom: editor.zoom
+                                model: SD.DIAL_ACTION_TYPES.map(a => a.labelKey ? editor.tr(a.labelKey, null, a.fallback) : a.fallback)
+                                currentIndex: Math.max(0, SD.DIAL_ACTION_TYPES.findIndex(a => a.id === editor.activeDialCfg.actionType))
+                                onActivated: idx => {
+                                    if (idx >= 0 && idx < SD.DIAL_ACTION_TYPES.length)
+                                        editor.updateSelectedDial({ actionType: SD.DIAL_ACTION_TYPES[idx].id })
+                                }
+                            }
+
+                            // PipeWire audio node for audio_volume
+                            ColumnLayout {
+                                visible: editor.activeDialCfg.actionType === "audio_volume"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.param.audioNode", null, "Périphérique / source PipeWire"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: Array.isArray(editor.audioNodesList) && editor.audioNodesList.length > 0
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.audioNodesList.map(n => n.label)
+                                    currentIndex: Math.max(0, editor.audioNodesList.findIndex(n => n.key === String(editor.activeDialCfg.params.nodeKey || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.audioNodesList.length) editor.updateSelectedDial({ params: { nodeKey: editor.audioNodesList[idx].key, nodeLabel: editor.audioNodesList[idx].label } }) }
+                                }
+                            }
+
+                            // OBS audio input for obs_input_volume
+                            ColumnLayout {
+                                visible: editor.activeDialCfg.actionType === "obs_input_volume"
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.dial.obsInput", null, "Source audio OBS"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    visible: Array.isArray(editor.obsInputsList) && editor.obsInputsList.length > 0
+                                    Layout.fillWidth: true; popupZoom: editor.zoom; model: editor.obsInputsList
+                                    currentIndex: Math.max(0, editor.obsInputsList.indexOf(String(editor.activeDialCfg.params.inputName || "")))
+                                    onActivated: idx => { if (idx >= 0 && idx < editor.obsInputsList.length) editor.updateSelectedDial({ params: { inputName: editor.obsInputsList[idx] } }) }
+                                }
+                                TextField {
+                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: editor.tr("streamdeck.param.sourcePlaceholder", null, "Nom de la source OBS…")
+                                    text: String(editor.activeDialCfg.params.inputName || "")
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                    onEditingFinished: editor.updateSelectedDial({ params: { inputName: text.trim() } })
+                                }
+                            }
+
+                            // Step slider for volume / OBS dB / brightness
+                            ColumnLayout {
+                                visible: editor.activeDialCfg.actionType === "audio_volume" || editor.activeDialCfg.actionType === "obs_input_volume" || editor.activeDialCfg.actionType === "sd_brightness"
+                                Layout.fillWidth: true; spacing: 4
+                                readonly property int maxStep: editor.activeDialCfg.actionType === "obs_input_volume" ? 12 : 25
+                                readonly property int defStep: editor.activeDialCfg.actionType === "obs_input_volume" ? 2 : 5
+                                Text {
+                                    text: editor.tr("streamdeck.dial.step", null, "Pas par cran") + " (" + Math.round(Number(editor.activeDialCfg.params.step) || parent.defStep) + (editor.activeDialCfg.actionType === "obs_input_volume" ? " dB)" : "%)")
+                                    font.pixelSize: 12; color: editor.colors.muted
+                                }
+                                Studio.StudioSlider {
+                                    Layout.fillWidth: true; from: 1; to: parent.maxStep; stepSize: 1
+                                    value: Math.max(1, Math.min(parent.maxStep, Math.round(Number(editor.activeDialCfg.params.step) || parent.defStep)))
+                                    onMoved: editor.updateSelectedDial({ params: { step: Math.round(value) } })
+                                }
+                            }
+
+                            // Test turn (- / Press / +)
+                            RowLayout {
+                                visible: editor.activeDialCfg.actionType !== "none"
+                                Layout.fillWidth: true; spacing: 4
+                                Studio.StudioButton {
+                                    Layout.fillWidth: true; implicitHeight: 30; text: "−"
+                                    onClicked: if (editor.serial && typeof editor.triggerDialTurnReal === "function") editor.triggerDialTurnReal(editor.serial, editor.selectedDialIndex, -1)
+                                }
+                                Studio.StudioButton {
+                                    Layout.fillWidth: true; implicitHeight: 30; text: editor.tr("streamdeck.dial.press", null, "Appui")
+                                    onClicked: if (editor.serial && typeof editor.triggerDialPressReal === "function") editor.triggerDialPressReal(editor.serial, editor.selectedDialIndex)
+                                }
+                                Studio.StudioButton {
+                                    Layout.fillWidth: true; implicitHeight: 30; text: "+"
+                                    onClicked: if (editor.serial && typeof editor.triggerDialTurnReal === "function") editor.triggerDialTurnReal(editor.serial, editor.selectedDialIndex, 1)
+                                }
+                            }
+                        }
+                    }
+
+                    Studio.StudioFold {
+                        title: editor.tr("streamdeck.inspector.appearance", null, "Apparence")
+                        expanded: true
+                        ColumnLayout {
+                            Layout.fillWidth: true; spacing: 8
+                            Text { text: editor.tr("streamdeck.inspector.label", null, "Libellé personnalisé"); font.pixelSize: 12; color: editor.colors.muted }
+                            TextField {
+                                Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                placeholderText: editor.tr("streamdeck.inspector.labelPlaceholder", null, "Automatique si vide…")
+                                text: editor.activeDialCfg.label || ""
+                                background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                onEditingFinished: editor.updateSelectedDial({ label: text.trim() })
+                            }
+                            Text { text: editor.tr("streamdeck.inspector.accentColor", null, "Couleur d'accent / actif"); font.pixelSize: 12; color: editor.colors.muted }
+                            RowLayout {
+                                spacing: 6
+                                Repeater {
+                                    model: editor.accentSwatches
+                                    delegate: Rectangle {
+                                        required property string modelData
+                                        width: 24; height: 24; radius: 6
+                                        color: modelData || editor.colors.accent
+                                        border.width: (editor.activeDialCfg.accentColor || "") === modelData ? 2 : 1
+                                        border.color: (editor.activeDialCfg.accentColor || "") === modelData ? editor.colors.text : editor.colors.border
+                                        Text { anchors.centerIn: parent; visible: modelData === ""; text: "A"; font.pixelSize: 10; color: "#ffffff" }
+                                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: editor.updateSelectedDial({ accentColor: modelData }) }
+                                    }
+                                }
+                            }
+                            Studio.StudioButton {
+                                Layout.fillWidth: true; implicitHeight: 30
+                                text: editor.tr("streamdeck.dial.clear", null, "Vider la molette")
+                                enabled: editor.activeDialCfg.actionType !== "none" || !!editor.activeDialCfg.label
+                                onClicked: if (editor.serial && editor.activePageObj && typeof editor.clearDialReal === "function") editor.clearDialReal(editor.serial, editor.activePageObj.id, editor.selectedDialIndex)
+                            }
+                        }
+                    }
+                }
+            }
 
             // Inspector ScrollView with custom 5px fade vertical ScrollBar
             ScrollView {

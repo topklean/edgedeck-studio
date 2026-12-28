@@ -176,6 +176,9 @@ Singleton {
                 rows: p.rows || mInfo.rows,
                 keys: p.keys || mInfo.keys,
                 keySize: p.keySize || mInfo.keySize,
+                dials: p.dials !== undefined ? p.dials : (mInfo.dials || 0),
+                touchWidth: p.touchWidth !== undefined ? p.touchWidth : (mInfo.touchWidth || 0),
+                touchHeight: p.touchHeight !== undefined ? p.touchHeight : (mInfo.touchHeight || 0),
                 connected: true,
                 supported: p.supported !== false,
                 virtual: false,
@@ -200,6 +203,9 @@ Singleton {
                 rows: mInfo.rows,
                 keys: mInfo.keys,
                 keySize: mInfo.keySize,
+                dials: mInfo.dials || 0,
+                touchWidth: mInfo.touchWidth || 0,
+                touchHeight: mInfo.touchHeight || 0,
                 connected: false,
                 supported: true,
                 virtual: !!d.virtual,
@@ -342,16 +348,29 @@ Singleton {
         return true
     }
 
+    function setDial(serial, pageId, dialIndex, dialPatch) {
+        if (!config.devices || !config.devices[serial] || dialIndex < 0 || dialIndex > 3) return false
+        _commitConfig(SD.setDialConfig(config, serial, pageId, dialIndex, dialPatch))
+        return true
+    }
+
+    function clearDial(serial, pageId, dialIndex) {
+        return setDial(serial, pageId, dialIndex, SD.defaultDial())
+    }
+
     // --- Live M05 state snapshot (read-only observation of single Deck services) ---
     function liveStateSnapshot(serial) {
         void liveRevision
         const h = host
         const audioMutedByKey = {}
+        const audioVolumeByKey = {}
         if (h && Array.isArray(h.audioNodes) && typeof h.audioKey === "function") {
             for (let i = 0; i < h.audioNodes.length; ++i) {
                 const n = h.audioNodes[i]
                 if (!n || !n.audio) continue
-                audioMutedByKey[h.audioKey(n)] = !!n.audio.muted
+                const k = h.audioKey(n)
+                audioMutedByKey[k] = !!n.audio.muted
+                if (Number.isFinite(n.audio.volume)) audioVolumeByKey[k] = n.audio.volume
             }
         }
         const devCfg = serial && config.devices ? config.devices[serial] : null
@@ -374,6 +393,7 @@ Singleton {
             obs: h && h.obs ? h.obs : ({}),
             obsMacro: h && h.obsMacro ? h.obsMacro : ({}),
             audioMutedByKey: audioMutedByKey,
+            audioVolumeByKey: audioVolumeByKey,
             musicPlaying: !!(music && music.isPlaying),
             musicTrackTitle: track && track.title ? String(track.title) : "",
             deckCurrentPage: dash ? String(dash.currentPage || "") : "",
@@ -847,6 +867,93 @@ Singleton {
         return triggerAction(keyCfg.actionType, keyCfg.params, { serial: serial, pageId: devCfg.activePageId, key: keyIndex })
     }
 
+    function _wakeIfSleeping(serial) {
+        if (!_sleepingBySerial[serial]) return false
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        const sl = Object.assign({}, _sleepingBySerial)
+        delete sl[serial]
+        _sleepingBySerial = sl
+        if (devCfg) _sendWorker({ type: "set_brightness", serial: serial, brightness: devCfg.brightness })
+        scheduleSyncKeys()
+        return true
+    }
+
+    function triggerDialTurn(serial, dialIndex, delta) {
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg || dialIndex < 0 || dialIndex > 3 || !delta) return false
+        if (_wakeIfSleeping(serial)) return true
+        const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, dialIndex)
+        if (!dialCfg || dialCfg.actionType === "none") return false
+        const t = dialCfg.actionType
+        const p = dialCfg.params || {}
+        const h = host
+        const dir = delta > 0 ? 1 : -1
+
+        if (t === "audio_volume") {
+            if (!h || !Array.isArray(h.audioNodes) || typeof h.audioKey !== "function" || !p.nodeKey) return false
+            const stepPct = Math.max(1, Math.min(25, Math.round(Number(p.step) || 5)))
+            for (let i = 0; i < h.audioNodes.length; ++i) {
+                const n = h.audioNodes[i]
+                if (n && n.audio && h.audioKey(n) === p.nodeKey) {
+                    const cur = Number.isFinite(n.audio.volume) ? n.audio.volume : 0
+                    n.audio.volume = Math.max(0, Math.min(1.5, Math.round((cur + (delta * stepPct) / 100) * 100) / 100))
+                    scheduleSyncKeys()
+                    return true
+                }
+            }
+            return false
+        }
+        if (t === "obs_input_volume") {
+            if (!h || typeof h.sendObsAction !== "function" || !p.inputName) return false
+            const stepDb = Math.max(1, Math.min(12, Math.round(Number(p.step) || 2)))
+            return !!h.sendObsAction("set_input_volume", { inputName: String(p.inputName), mode: "delta", volumeDb: delta * stepDb })
+        }
+        if (t === "sd_brightness") {
+            const step = Math.max(1, Math.min(25, Math.round(Number(p.step) || 5)))
+            return setDeviceBrightness(serial, devCfg.brightness + delta * step)
+        }
+        if (t === "sd_page_step") {
+            return setDevicePage(serial, SD.stepDevicePage(devCfg, dir), true)
+        }
+        if (t === "deck_page_step") {
+            return triggerAction(dir > 0 ? "deck_next_page" : "deck_prev_page", {}, { serial: serial })
+        }
+        if (t === "music_volume_track") {
+            return triggerAction(dir > 0 ? "music_next" : "music_prev", {}, { serial: serial })
+        }
+        return false
+    }
+
+    function triggerDialPress(serial, dialIndex) {
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg || dialIndex < 0 || dialIndex > 3) return false
+        if (_wakeIfSleeping(serial)) return true
+        const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, dialIndex)
+        if (!dialCfg || dialCfg.actionType === "none") return false
+        const t = dialCfg.actionType
+        const p = dialCfg.params || {}
+        if (t === "audio_volume") return triggerAction("audio_mute", { nodeKey: p.nodeKey }, { serial: serial })
+        if (t === "obs_input_volume") return host && typeof host.sendObsAction === "function" && p.inputName
+            ? !!host.sendObsAction("toggle_input_mute", { inputName: String(p.inputName) }) : false
+        if (t === "sd_brightness") return triggerAction("sd_sleep", {}, { serial: serial })
+        if (t === "sd_page_step") return triggerAction("sd_home", {}, { serial: serial })
+        if (t === "deck_page_step") return triggerAction("deck_overview", {}, { serial: serial })
+        if (t === "music_volume_track") return triggerAction("music_play_pause", {}, { serial: serial })
+        return false
+    }
+
+    function handleTouchEvent(serial, msg) {
+        if (!serial || !msg) return false
+        if (_wakeIfSleeping(serial)) return true
+        if (msg.event === "swipe" && msg.delta) {
+            return triggerAction(msg.delta > 0 ? "sd_next_page" : "sd_prev_page", {}, { serial: serial })
+        }
+        if ((msg.event === "tap" || msg.event === "long") && Number.isInteger(msg.slot)) {
+            return triggerDialPress(serial, msg.slot)
+        }
+        return false
+    }
+
     function _sendWorker(obj) {
         if (!worker.running) return false
         try {
@@ -880,6 +987,15 @@ Singleton {
                 batch.push({ key: k, spec: vis })
             }
             _sendWorker({ type: "set_keys", serial: p.serial, keys: batch })
+            const dialCount = p.dials || SD.modelInfo(devCfg.model).dials || 0
+            if (dialCount > 0) {
+                const stripSlots = []
+                for (let d = 0; d < dialCount; ++d) {
+                    const dialCfg = SD.getDialConfig(devCfg, devCfg.activePageId, d)
+                    stripSlots.push(SD.resolveDialVisual(dialCfg, live, null, i18n))
+                }
+                _sendWorker({ type: "set_touchstrip", serial: p.serial, slots: stripSlots })
+            }
         }
     }
 
@@ -1077,6 +1193,13 @@ Singleton {
                         if (msg.pressed === true && msg.serial) {
                             runtime.triggerKey(String(msg.serial), Number(msg.key))
                         }
+                    } else if (msg.type === "dial_event") {
+                        if (msg.serial) {
+                            if (msg.event === "turn") runtime.triggerDialTurn(String(msg.serial), Number(msg.dial), Number(msg.delta))
+                            else if (msg.event === "push" && msg.pressed === true) runtime.triggerDialPress(String(msg.serial), Number(msg.dial))
+                        }
+                    } else if (msg.type === "touch_event") {
+                        if (msg.serial) runtime.handleTouchEvent(String(msg.serial), msg)
                     }
                 } catch (_) {}
             }

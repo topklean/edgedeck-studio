@@ -231,6 +231,89 @@ class StreamDeckTests(unittest.TestCase):
         self.assertTrue(res_cmd["ok"])
         self.assertEqual(launched[-1][0], ["/usr/bin/bash", "-c", "echo hi"])
 
+    def test_streamdeck_plus_dials_and_touchscreen_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, EDGE_STUDIO_CONFIG=tmp)
+            env.pop("EDGE_PROFILE_DIR", None)
+            payload = {
+                "schemaVersion": 1,
+                "devices": {
+                    "plus-1": {
+                        "model": "plus",
+                        "label": "Desk +",
+                        "virtual": False,
+                        "pages": [{
+                            "id": "page-1",
+                            "name": "Mix",
+                            "keys": {},
+                            "dials": {
+                                "0": {"actionType": "audio_volume", "label": "Master", "params": {"nodeKey": "out:hp", "step": 5}},
+                                "1": {"actionType": "sd_brightness", "params": {"step": 10}},
+                            },
+                        }],
+                    }
+                },
+            }
+            save = subprocess.run(
+                [sys.executable, str(CONFIG_SCRIPT), "save", "--stdin"],
+                input=json.dumps(payload) + "\n",
+                text=True,
+                capture_output=True,
+                env=env,
+                check=True,
+            )
+            saved = json.loads(save.stdout.strip().splitlines()[-1])
+            dev = saved["config"]["devices"]["plus-1"]
+            self.assertEqual(dev["model"], "plus")
+            self.assertEqual(dev["pages"][0]["dials"]["0"]["actionType"], "audio_volume")
+            self.assertEqual(dev["pages"][0]["dials"]["1"]["actionType"], "sd_brightness")
+
+        proc = subprocess.Popen(
+            [sys.executable, "-u", str(WORKER_SCRIPT), "--mock", "--mock-model", "plus"],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        try:
+            assert proc.stdin is not None and proc.stdout is not None
+            status = json.loads(proc.stdout.readline())
+            self.assertTrue(status["available"])
+            devices = json.loads(proc.stdout.readline())
+            d0 = devices["devices"][0]
+            self.assertEqual(d0["model"], "plus")
+            self.assertTrue(d0["supported"])
+            self.assertEqual(d0["keys"], 8)
+            self.assertEqual(d0["dials"], 4)
+            self.assertEqual(d0["touchWidth"], 800)
+            self.assertEqual(d0["touchHeight"], 100)
+            serial = d0["serial"]
+
+            proc.stdin.write(json.dumps({"type": "set_touchstrip", "serial": serial, "slots": [{"actionType": "sd_brightness", "title": "Lum", "valueText": "75%", "fraction": 0.75}]}) + "\n")
+            proc.stdin.write(json.dumps({"type": "simulate_dial", "serial": serial, "dial": 2, "event": "turn", "delta": 1}) + "\n")
+            proc.stdin.write(json.dumps({"type": "simulate_dial", "serial": serial, "dial": 2, "event": "push", "pressed": True}) + "\n")
+            proc.stdin.write(json.dumps({"type": "simulate_touch", "serial": serial, "event": "short", "value": {"x": 450, "y": 50}}) + "\n")
+            proc.stdin.write(json.dumps({"type": "simulate_touch", "serial": serial, "event": "drag", "value": {"x": 600, "y": 50, "x_out": 200, "y_out": 50}}) + "\n")
+            proc.stdin.write(json.dumps({"type": "shutdown"}) + "\n")
+            proc.stdin.flush()
+
+            ev1 = json.loads(proc.stdout.readline())
+            self.assertEqual((ev1["type"], ev1["dial"], ev1["event"], ev1["delta"]), ("dial_event", 2, "turn", 1))
+            ev2 = json.loads(proc.stdout.readline())
+            self.assertEqual((ev2["type"], ev2["dial"], ev2["event"], ev2["pressed"]), ("dial_event", 2, "push", True))
+            ev3 = json.loads(proc.stdout.readline())
+            self.assertEqual((ev3["type"], ev3["event"], ev3["slot"]), ("touch_event", "tap", 2))
+            ev4 = json.loads(proc.stdout.readline())
+            self.assertEqual((ev4["type"], ev4["event"], ev4["delta"]), ("touch_event", "swipe", 1))
+            self.assertEqual(proc.wait(timeout=5), 0)
+        finally:
+            if proc.poll() is None:
+                proc.kill()
+                proc.wait(timeout=5)
+            for s in (proc.stdin, proc.stdout, proc.stderr):
+                if s is not None:
+                    s.close()
+
 
 if __name__ == "__main__":
     unittest.main()

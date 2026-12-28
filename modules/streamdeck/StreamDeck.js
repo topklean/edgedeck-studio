@@ -3,13 +3,24 @@
 var SCHEMA_VERSION = 1
 
 var MODELS = {
-    mini: { id: "mini", name: "Stream Deck Mini", cols: 3, rows: 2, keySize: 80, keys: 6 },
-    mk2:  { id: "mk2",  name: "Stream Deck MK.2 / Original", cols: 5, rows: 3, keySize: 72, keys: 15 },
-    xl:   { id: "xl",   name: "Stream Deck XL", cols: 8, rows: 4, keySize: 96, keys: 32 },
-    neo:  { id: "neo",  name: "Stream Deck Neo", cols: 4, rows: 2, keySize: 96, keys: 8 }
+    mini: { id: "mini", name: "Stream Deck Mini", cols: 3, rows: 2, keySize: 80, keys: 6, dials: 0, touchWidth: 0, touchHeight: 0 },
+    mk2:  { id: "mk2",  name: "Stream Deck MK.2 / Original", cols: 5, rows: 3, keySize: 72, keys: 15, dials: 0, touchWidth: 0, touchHeight: 0 },
+    xl:   { id: "xl",   name: "Stream Deck XL", cols: 8, rows: 4, keySize: 96, keys: 32, dials: 0, touchWidth: 0, touchHeight: 0 },
+    neo:  { id: "neo",  name: "Stream Deck Neo", cols: 4, rows: 2, keySize: 96, keys: 8, dials: 0, touchWidth: 0, touchHeight: 0 },
+    plus: { id: "plus", name: "Stream Deck +", cols: 4, rows: 2, keySize: 120, keys: 8, dials: 4, touchWidth: 800, touchHeight: 100 }
 }
 
-var MODEL_ORDER = ["mini", "mk2", "xl", "neo"]
+var MODEL_ORDER = ["mini", "mk2", "xl", "neo", "plus"]
+
+var DIAL_ACTION_TYPES = [
+    { id: "none",               labelKey: "streamdeck.dial.none",            fallback: "Aucune action",                defaultIcon: "" },
+    { id: "audio_volume",       labelKey: "streamdeck.dial.audioVolume",     fallback: "Audio · Volume & Mute",        defaultIcon: "studio/icons/pages/audio.svg" },
+    { id: "obs_input_volume",   labelKey: "streamdeck.dial.obsVolume",       fallback: "OBS · Volume & Mute source",   defaultIcon: "studio/icons/pages/obs.svg" },
+    { id: "sd_brightness",      labelKey: "streamdeck.dial.brightness",      fallback: "Stream Deck · Luminosité",     defaultIcon: "studio/icons/pages/lights.svg" },
+    { id: "sd_page_step",       labelKey: "streamdeck.dial.sdPage",          fallback: "Stream Deck · Pages",          defaultIcon: "studio/icons/actions/page.svg" },
+    { id: "deck_page_step",     labelKey: "streamdeck.dial.deckPage",        fallback: "Deck · Pages",                 defaultIcon: "studio/icons/pages/dashboard.svg" },
+    { id: "music_volume_track", labelKey: "streamdeck.dial.musicTrack",      fallback: "Musique · Piste & Lecture",    defaultIcon: "studio/icons/pages/music.svg" }
+]
 
 var ACTION_TYPES = [
     { id: "none",              group: "general", labelKey: "streamdeck.action.none",             fallback: "Aucune action",            descFallback: "Touche vide",                          defaultIcon: "" },
@@ -309,11 +320,50 @@ function normalizeKey(raw) {
     }
 }
 
+function dialActionInfo(actionType) {
+    const id = typeof actionType === "string" ? actionType.trim() : "none"
+    for (let i = 0; i < DIAL_ACTION_TYPES.length; ++i) {
+        if (DIAL_ACTION_TYPES[i].id === id) return DIAL_ACTION_TYPES[i]
+    }
+    return DIAL_ACTION_TYPES[0]
+}
+
+function defaultDial() {
+    return {
+        actionType: "none",
+        label: "",
+        accentColor: "",
+        params: {}
+    }
+}
+
+function normalizeDial(raw) {
+    if (!raw || typeof raw !== "object") return defaultDial()
+    const info = dialActionInfo(raw.actionType)
+    const params = {}
+    if (raw.params && typeof raw.params === "object") {
+        const keys = Object.keys(raw.params)
+        for (let i = 0; i < keys.length; ++i) {
+            const k = keys[i]
+            const v = raw.params[k]
+            if (typeof v === "string" || typeof v === "number" || typeof v === "boolean")
+                params[k] = v
+        }
+    }
+    return {
+        actionType: info.id,
+        label: typeof raw.label === "string" ? raw.label.slice(0, 32) : "",
+        accentColor: typeof raw.accentColor === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.accentColor) ? raw.accentColor : "",
+        params: params
+    }
+}
+
 function defaultPage(id, name) {
     return {
         id: id || "page-1",
         name: name || "Page 1",
-        keys: {}
+        keys: {},
+        dials: {}
     }
 }
 
@@ -334,7 +384,18 @@ function normalizePage(raw, fallbackIndex) {
                 keys[slot] = k
         }
     }
-    return { id: id, name: name, keys: keys }
+    const dials = {}
+    if (raw && raw.dials && typeof raw.dials === "object") {
+        const dSlots = Object.keys(raw.dials)
+        for (let j = 0; j < dSlots.length; ++j) {
+            const ds = String(dSlots[j])
+            if (!/^[0-3]$/.test(ds)) continue
+            const d = normalizeDial(raw.dials[ds])
+            if (d.actionType !== "none" || d.label || d.accentColor)
+                dials[ds] = d
+        }
+    }
+    return { id: id, name: name, keys: keys, dials: dials }
 }
 
 function normalizeDevice(serial, raw) {
@@ -429,6 +490,27 @@ function getKeyConfig(devCfg, pageId, keyIndex) {
     const page = getDevicePage(devCfg, pageId)
     const slot = String(keyIndex)
     return page && page.keys && page.keys[slot] ? normalizeKey(page.keys[slot]) : defaultKey()
+}
+
+function getDialConfig(devCfg, pageId, dialIndex) {
+    const page = getDevicePage(devCfg, pageId)
+    const slot = String(dialIndex)
+    return page && page.dials && page.dials[slot] ? normalizeDial(page.dials[slot]) : defaultDial()
+}
+
+function setDialConfig(cfg, serial, pageId, dialIndex, dialPatch) {
+    const next = cloneConfig(cfg)
+    const dev = next.devices[serial]
+    if (!dev || dialIndex < 0 || dialIndex > 3) return next
+    const page = getDevicePage(dev, pageId)
+    if (!page.dials) page.dials = {}
+    const slot = String(dialIndex)
+    const merged = normalizeDial(dialPatch)
+    if (merged.actionType === "none" && !merged.label && !merged.accentColor)
+        delete page.dials[slot]
+    else
+        page.dials[slot] = merged
+    return next
 }
 
 function setKeyConfig(cfg, serial, pageId, keyIndex, keyPatch) {
@@ -545,7 +627,8 @@ function duplicateDevicePage(cfg, serial, pageId) {
     const cloned = {
         id: id,
         name: copyName,
-        keys: JSON.parse(JSON.stringify(src.keys || {}))
+        keys: JSON.parse(JSON.stringify(src.keys || {})),
+        dials: JSON.parse(JSON.stringify(src.dials || {}))
     }
     dev.pages.splice(idx + 1, 0, cloned)
     dev.activePageId = id
@@ -613,6 +696,11 @@ function configNeedsObs(cfg, pluginActions) {
                     || obsPluginIds[t] || t.indexOf("obs_actions.") === 0)
                     return true
             }
+            const dials = dev.pages[p].dials || {}
+            const dSlots = Object.keys(dials)
+            for (let d = 0; d < dSlots.length; ++d) {
+                if (dials[dSlots[d]].actionType === "obs_input_volume") return true
+            }
         }
     }
     return false
@@ -630,6 +718,11 @@ function configNeedsMusic(cfg) {
                 const t = keys[slots[k]].actionType
                 if (t === "music_play_pause" || t === "music_next" || t === "music_prev")
                     return true
+            }
+            const dials = dev.pages[p].dials || {}
+            const dSlots = Object.keys(dials)
+            for (let d = 0; d < dSlots.length; ++d) {
+                if (dials[dSlots[d]].actionType === "music_volume_track") return true
             }
         }
     }
@@ -1038,5 +1131,77 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
         accent: accent,
         state: state,
         active: active
+    }
+}
+
+function resolveDialVisual(dialCfg, live, palette, i18n) {
+    const d = normalizeDial(dialCfg)
+    const pal = palette || {}
+    const st = live || {}
+    const accent = d.accentColor || pal.accent || "#8552f5"
+    const fg = pal.text || "#f3f5ff"
+    const muted = pal.muted || "#98a2bd"
+    if (d.actionType === "none") {
+        return { actionType: "none", title: d.label || "—", valueText: "", badge: "", fraction: -1, accent: accent, fg: muted, active: false, muted: false }
+    }
+    let title = d.label
+    let valueText = ""
+    let badge = ""
+    let fraction = -1
+    let active = false
+    let isMuted = false
+    let barAccent = accent
+
+    if (d.actionType === "audio_volume") {
+        const key = String(d.params.nodeKey || "")
+        if (!title) title = d.params.nodeLabel ? String(d.params.nodeLabel).split("·").pop().trim() : _tr(i18n, "streamdeck.tile.audio", null, "Audio")
+        const volMap = st.audioVolumeByKey || {}
+        const muteMap = st.audioMutedByKey || {}
+        const mutedVal = !!(key && muteMap[key])
+        isMuted = mutedVal
+        if (key && Number.isFinite(volMap[key])) {
+            const pct = Math.max(0, Math.min(150, Math.round(volMap[key] * 100)))
+            fraction = Math.max(0, Math.min(1, pct / 100))
+            valueText = pct + "%"
+        }
+        if (mutedVal) { badge = "MUTE"; barAccent = "#e5484d"; active = true }
+    } else if (d.actionType === "obs_input_volume") {
+        const inp = String(d.params.inputName || "")
+        if (!title) title = inp || "OBS Audio"
+        const obs = st.obs || {}
+        if (!obs.obs_connected) { badge = "OFF" }
+        else { valueText = "dB"; active = true }
+    } else if (d.actionType === "sd_brightness") {
+        if (!title) title = _tr(i18n, "streamdeck.brightness", null, "Luminosité")
+        const br = Number.isFinite(st.sdBrightness) ? clampBrightness(st.sdBrightness) : 75
+        fraction = br / 100
+        valueText = br + "%"
+        if (st.sdSleeping) { badge = "ZZZ"; active = true }
+    } else if (d.actionType === "sd_page_step") {
+        const idx = Number.isInteger(st.sdCurrentPageIndex) ? st.sdCurrentPageIndex : 0
+        const total = Number.isInteger(st.sdPageCount) && st.sdPageCount > 0 ? st.sdPageCount : 1
+        if (!title) title = st.sdCurrentPageName || _tr(i18n, "streamdeck.tile.sdPage", null, "Page")
+        valueText = (idx + 1) + " / " + total
+        fraction = total > 1 ? idx / (total - 1) : 1
+    } else if (d.actionType === "deck_page_step") {
+        if (!title) title = "Deck"
+        valueText = st.overviewOpen ? "OVERVIEW" : _tr(i18n, "streamdeck.tile.deckPage", null, "Page")
+        if (st.overviewOpen) active = true
+    } else if (d.actionType === "music_volume_track") {
+        if (!title) title = st.musicTrackTitle ? String(st.musicTrackTitle).slice(0, 16) : _tr(i18n, "streamdeck.cat.music", null, "Musique")
+        badge = st.musicPlaying ? "PLAY" : "PAUSE"
+        active = !!st.musicPlaying
+    }
+
+    return {
+        actionType: d.actionType,
+        title: String(title || "").slice(0, 18),
+        valueText: valueText,
+        badge: badge,
+        fraction: fraction,
+        accent: barAccent,
+        fg: fg,
+        active: active,
+        muted: isMuted
     }
 }
