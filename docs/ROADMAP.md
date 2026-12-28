@@ -5,7 +5,7 @@
 ## Jalons
 - **0.6.8 – 0.6.10 (clos sur `main`)** : favoris Twitch partagés + multi-comptes/favoris par compte, suite OBS WS v5 (8 widgets), `group_frame`, refonte Studio (catalogue A+C, inspecteur B, rail Pages `48 px`, icônes de pages + thèmes Openclipart CC0, export JSON, barre d’état), jauges audio pondérées par volume, lecteur musique local (`music_player`), modularisation lots 0–16 et Devices M03.
 - **En cours (`feat/config-profiles`)** : profils de configuration complets (comptes inclus), migration M1, bascule à chaud B1, clonage sélectif, transfert copier/déplacer T1.
-- **0.7.0 (ouvert)** : qualification complète machine cible (`qmllint`, `qmltestrunner`, `smoke`, `test-release.sh`), réalignement des suites JS préexistantes et stabilisation.
+- **0.7.0 (ouvert)** : qualification complète machine cible (`qmllint`, `qmltestrunner`, `smoke`, `test-release.sh`), fusion des branches de maintenance et suivi de la dette technique ([TECH_DEBT.md](TECH_DEBT.md)).
 - **Lot 17 (reporté, non engagé)** : Stream Deck, Android Wi-Fi/USB, IPC supplémentaire, renderers alternatifs, plugins tiers.
 
 ## Contrat transversal Twitch (invariant)
