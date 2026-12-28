@@ -2,6 +2,19 @@
 
 > Historique complet des versions `0.1.x` à `0.6.10` sauvegardé dans [docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.7.6` (2026-12-28)
+
+### Studio — Animation drag & drop Pages, défilement catégories & correctif poignées
+- **Drag & drop colonne `Pages`** (`studio/StudioPageList.qml`, `tests/test_page_reorder.js`, `tests/test_studio_page_reorder.py`) :
+  - L’emplacement d’origine adopte désormais un fond foncé nuancé issu du thème (`StudioPalette.mix(panel, bg, 0.72)` en sombre, `mix(bg, border, 0.22–0.25)` sur *Arctic Light*) avec désaturation douce (`saturation: -0.75`, `brightness: -0.06/-0.05`, `opacity: 0.62`), sans jamais virer au noir.
+  - Le fantôme déplacé (`pageDragGhost`, `opacity: 0.55`) affiche désormais une **copie complète transparente du bouton de page** (fond arrondi, bordure accent, poignée 6 points, miniature de layout `pageDragGhostThumb`, titre, compteur de widgets et icône `pageDragGhostIcon`).
+- **Barre de défilement horizontale des catégories & drag à la main** (`studio/StudioCanvasCatalog.qml`, `tests/test_studio_catalog.js`) :
+  - Ajout d’une barre de défilement horizontale discrète (`catalogPillsScrollBar`, `4 px`, centrée verticalement avec `6 px` au-dessus et `6 px` en dessous entre les boutons et le cadre des widgets), affichée uniquement en cas de débordement (`canScrollPills`), avec timeout de disparition (`1200 ms`) et animation fade-in (`130 ms`) / fade-out (`280 ms`).
+  - Drag horizontal confié à un `DragHandler` natif Qt 6 (`catalogPillsDragHandler`) qui verrouille `Qt.ClosedHandCursor` même si le pointeur sort de la bande pendant le glisser, et affiche `Qt.OpenHandCursor` au survol des catégories défilables.
+- **Correctif poignées de redimensionnement dans l’aperçu** (`studio/StudioCanvasCatalog.qml`, `tests/test_canvas_resize_handles.js`) :
+  - `selectionHandlesLayer.selectedItem` retourne désormais un snapshot JS neuf `{ wid, gx, gy, gw, gh }` à chaque `win.store.revision` au lieu de la référence `ListModel.get(i)` réutilisée, corrigeant le bug où les 8 poignées restaient figées à l’ancienne position après un clic-glisser direct ou un redimensionnement.
+  - Dans `hitResizeHandle()`, la zone de saisie intérieure est bornée proportionnellement (`inX`/`inY` ≤ `22 %`, max `6 px`) afin de préserver un centre dégagé pour le drag direct des petits widgets (`note`, boutons courts) tout en conservant `9 px` de marge extérieure.
+
 ## `0.7.5` (2026-12-28)
 
 ### Périphériques — Cartes agrandies, switch Deck en bas à droite & renommage inline

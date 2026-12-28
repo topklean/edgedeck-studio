@@ -1,13 +1,22 @@
-# État de développement — v0.7.5
+# État de développement — v0.7.6
 
 > Archive intégrale pré-compression (53 fichiers) : [docs/history/v0.6.10-full-2026-12-26/README.md](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.5` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.7.5` — onglet `Périphériques` (cartes périphériques agrandies, switch *Mode Deck* déplacé dans le coin inférieur droit de chaque carte avec retrait du doublon à droite, renommage inline par icône crayon persisté dans `displays.json` et propagé dans Studio & `FloatingWindow`, `feat/devices-card-switch-rename` → `main` `0ddd49d`), + documentation exploratoire `docs/IDEAS.md` (`cda2546`) ; **`2 227` clés** `en`/`fr` en parité stricte.
-- **Branche candidate active** : aucune.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.7.6` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.7.6` — drag & drop colonne `Pages` (fond d’origine foncé nuancé non noir + bouton complet transparent ~55 %, `style/page-drag-ghost-and-origin` → `main` `8532ef1`), barre de défilement horizontale fade-in/out centrée sous les catégories + `DragHandler` main verrouillée (`feat/catalog-pills-hscrollbar` → `main` `7f054a2`), correctif synchronisation des 8 poignées de redimensionnement après drag/resize + zone centrale drag sur petits widgets (`fix/canvas-handles-sync-after-drag` → `main` `ce4e9b6`) ; **`2 227` clés** `en`/`fr` en parité stricte.
+- **Branche candidate active** : aucune (`fix/splitview-drag-cursor-lock` non fusionnée / abandonnée après test réel Wayland).
 
-## Dernier lot livré — Cartes Périphériques agrandies, switch en carte & renommage inline (`0.7.5`)
+## Dernier lot livré — Ergonomie Pages, barre catégories & correctif poignées (`0.7.6`)
+- **Colonne `Pages` — drag & drop (`style/page-drag-ghost-and-origin` → `main` `8532ef1`)** :
+  - Fond d’origine foncé nuancé dérivé du thème (sans écrasement en noir) et fantôme déplacé (`pageDragGhost`, `opacity: 0.55`) reproduisant le bouton complet (fond, bordure accent, poignée, miniature `pageDragGhostThumb`, titre, compteur widgets, icône `pageDragGhostIcon`).
+- **Bibliothèque de widgets — barre horizontale catégories (`feat/catalog-pills-hscrollbar` → `main` `7f054a2`)** :
+  - Barre fine `4 px` (`catalogPillsScrollBar`) centrée verticalement (`6 px` haut / `6 px` bas via `Layout.bottomMargin: -8`), visible uniquement en débordement (`canScrollPills`), timeout `1200 ms`, fade-in `130 ms` / fade-out `280 ms`, et `DragHandler` natif (`catalogPillsDragHandler`) verrouillant `Qt.ClosedHandCursor` hors bande.
+- **Aperçu Deck — correctif poignées de redimensionnement (`fix/canvas-handles-sync-after-drag` → `main` `ce4e9b6`)** :
+  - Snapshot JS neuf `{ wid, gx, gy, gw, gh }` dans `selectionHandlesLayer.selectedItem` (évite la suppression de `selectedItemChanged` par réutilisation de référence `ListModel.get(i)`), et bornage intérieur proportionnel (`22 %`, max `6 px`) dans `hitResizeHandle()` pour garder le centre des petits widgets (`note`) libre au drag.
+- **Validation réelle (`0.7.6`)** : `./scripts/test.sh` **PASS (`exit 0`)** — Python `277/277` **PASS** (après alignement de `tests/test_studio_page_reorder.py`), **100 % suites JS** (`test_canvas_resize_handles` `25`, `test_studio_catalog` `424`, `test_page_reorder`, `test_studio_minimal` `3339`) **PASS**, Bash **PASS**, AST/JSON/`244` SVG **PASS** ; `python3 scripts/test-qml.py lint` **PASS** (`0` erreur) ; `qmltestrunner` offscreen `tst_StudioPageCreation.qml` **PASS (`6/6`, `0` warning)** ; recette visuelle sur machine cible validée par le mainteneur avant fusion.
+
+## Lot précédent — Cartes Périphériques agrandies, switch en carte & renommage inline (`0.7.5`)
 - **Cartes périphériques & switch en coin inférieur droit (`feat/devices-card-switch-rename` → `main` `0ddd49d`)** :
   - Colonne gauche `devicesLeftRail` élargie (`320 px`, `280–380 px`) et cartes `screenCard` agrandies (`minimumHeight: 112 px`, marges `12 px`).
   - Switch `StudioSwitch` (`cardDeckSwitch_<output>`) déplacé dans le coin inférieur droit de chaque carte ; doublon `deckModeSwitch` retiré de la colonne droite.
@@ -135,5 +144,6 @@
 - **Studio** : catalogue Option A+C (`SplitView`, rail 2 blocs `48 px`), rail Pages rétractable `48 px` sans flyout, bulles haute visibilité, icônes de pages éditables (`pages[].icon`, clic droit immédiat sur barre d’actions, dialogue sélecteur, thèmes d’icônes téléchargeables Openclipart CC0 + import local dans *Réglages globaux*), inspecteur Option B (`StudioFold` + accordéon), scrollbars fines auto-masquées `4–5 px`, export JSON, barre d’état avec zoom et statut sauvegarde.
 
 ## Dettes & points ouverts
-1. **Qualification `0.7.5` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
-2. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC) ; pistes exploratoires [docs/IDEAS.md](docs/IDEAS.md) (Stream Deck, Android Deck — Lot 17).
+1. **Qualification `0.7.6` machine cible** : `python3 scripts/test-qml.py lint|components|smoke` et `./scripts/test-release.sh`.
+2. **Curseur `SplitView` sous Wayland** : piste `fix/splitview-drag-cursor-lock` non retenue (comportement `QQuickSplitView` à investiguer ultérieurement si besoin).
+3. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC) ; pistes exploratoires [docs/IDEAS.md](docs/IDEAS.md) (Stream Deck, Android Deck — Lot 17).

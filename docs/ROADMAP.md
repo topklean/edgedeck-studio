@@ -4,13 +4,14 @@
 
 ## Jalons
 - **0.6.8 – 0.6.11 (clos sur `main`)** : favoris Twitch partagés + multi-comptes/favoris par compte, suite OBS WS v5 (`9` widgets dont `obs_scene_grid`), `group_frame`, refonte Studio (catalogue A+C, inspecteur B, rail Pages `48 px`, icônes de pages + thèmes Openclipart CC0, export JSON, barre d’état), jauges audio pondérées par volume, lecteur musique local 50K+ SQLite & enrichissement opt-in (`music_player`), profils complets Lots A+B, multi-Deck parallèle & onglet `Périphériques` 2 colonnes, modularisation lots 0–16.
-- **0.7.0 – 0.7.5 (clos sur `main`)** :
+- **0.7.0 – 0.7.6 (clos sur `main`)** :
   - `0.7.0` : multilangue complet (`system` / EN / FR, bascule à chaud Studio + Deck + tray), purge globale du code mort (`-379` L), `./scripts/test.sh` 100 % **PASS**, registre [TECH_DEBT.md](TECH_DEBT.md).
   - `0.7.1` : localisation intégrale Périphériques, UI, services QML et 16 backends Python (`app.ini`).
   - `0.7.2` : refonte UX Studio (palette indigo-violet, panneaux/contrôles modernisés, bibliothèque horizontale, inspecteur enrichi) et option *Hériter du design global* universelle (131/131 widgets).
   - `0.7.3` : zoom Deck harmonisé tous écrans (`75–200 %`, 6 paliers + curseur `5 %`), onglet `Global` déplacé en 1re position, cartes de navigation détachées (`Global`/`Comptes`/`Tiroir`), `StudioComboBox` unifiés, fenêtres de profils alignées thème/zoom `uiScale` + correctif *Cloner*, nouvelle icône profil et photo/icône personnalisée par profil.
   - `0.7.4` : aperçus Studio en direct lecture seule synchronisés avec le Deck + interrupteur Aperçu live + miroir léger vidéo/Twitch, mode aperçu maximisé plein cadre, 8 sabots interactifs centrés sur bordure + `WheelHandler` natif restaurant tous les curseurs Studio, et carte d’origine désaturée/assombrie au drag dans `Pages` (`2 219` clés `en`/`fr`).
   - `0.7.5` : onglet `Périphériques` (cartes agrandies, switch *Mode Deck* déplacé en bas à droite de chaque carte, renommage inline persisté par profil dans `displays.json` et propagé dans Studio & `FloatingWindow`, `2 227` clés `en`/`fr`) + recueil exploratoire `docs/IDEAS.md`.
+  - `0.7.6` : drag & drop colonne `Pages` (fond d’origine foncé nuancé non noir + bouton complet transparent ~55 %), barre de défilement horizontale fade-in/out centrée sous les catégories + `DragHandler` main verrouillée, et correctif synchronisation des 8 poignées après drag/resize (dont petits widgets `note`).
 - **0.7.x (ouvert)** : qualification matérielle complète (`smoke` Wayland + `tst_AudioRouting.qml` avec `QtMultimedia`), suivi de [TECH_DEBT.md](TECH_DEBT.md) au fil de l’eau.
 - **Lot 17 (reporté, non engagé)** : Stream Deck, Android Wi-Fi/USB, IPC supplémentaire, renderers alternatifs, plugins tiers.
 
