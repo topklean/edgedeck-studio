@@ -32,7 +32,142 @@ Popup {
     property string mode: "manage"
     property string cloneSourceId: ""
     property string editingProfileId: ""
+    property string editingAvatarProfileId: ""
     property string confirmDeleteId: ""
+    property string createIconId: ""
+    property string createAvatarPath: ""
+    property string avatarErrorText: ""
+    readonly property var presetIcons: [
+        "", "home", "work", "gaming", "stream", "music", "video", "audio",
+        "mic", "headphones", "obs", "dashboard", "cpu", "monitoring", "apps",
+        "chat", "web", "shortcuts", "star", "settings", "lights", "clock"
+    ]
+
+    Connections {
+        target: dlg.profileManager
+        enabled: !!dlg.profileManager
+        function onAvatarPhotoPicked(targetKey, ok, path, message) {
+            if (ok && path) {
+                dlg.avatarErrorText = ""
+                if (targetKey === "create") {
+                    dlg.createAvatarPath = path
+                } else if (targetKey && dlg.profileManager && dlg.profileManager.setProfileAvatar) {
+                    dlg.profileManager.setProfileAvatar(targetKey, null, path, false)
+                }
+            } else if (message) {
+                dlg.avatarErrorText = message
+            }
+        }
+    }
+
+    component ProfileAvatarPicker: Rectangle {
+        id: picker
+        property string targetKey: ""
+        property string currentIconId: ""
+        property string currentAvatarPath: ""
+        property string currentAvatarVersion: ""
+        signal iconChosen(string iconKey)
+        signal photoRequested(string key)
+        signal resetRequested()
+
+        Layout.fillWidth: true
+        implicitHeight: pickerCol.implicitHeight + 20
+        radius: 10
+        color: dlg.editorColors.surface
+        border.width: 1
+        border.color: dlg.editorColors.border
+
+        ColumnLayout {
+            id: pickerCol
+            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
+            spacing: 10
+
+            RowLayout {
+                Layout.fillWidth: true
+                spacing: 10
+
+                StudioProfileAvatar {
+                    Layout.preferredWidth: 44
+                    Layout.preferredHeight: 44
+                    cornerRadius: 11
+                    colors: dlg.editorColors
+                    iconId: picker.currentIconId
+                    avatarPath: picker.currentAvatarPath
+                    avatarVersion: picker.currentAvatarVersion
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: dlg.tr("studio.profiles.avatarHint", null, "Choisis une photo (.jpg / .png) ou une icône ci-dessous.")
+                    color: dlg.editorColors.text
+                    opacity: 0.82
+                    font.pixelSize: 12
+                    wrapMode: Text.WordWrap
+                    textFormat: Text.PlainText
+                }
+
+                StudioButton {
+                    objectName: "profileAvatarPhotoBtn_" + picker.targetKey
+                    text: (dlg.profileManager && dlg.profileManager.pickingAvatar)
+                        ? dlg.tr("studio.profiles.avatarPicking", null, "Sélection…")
+                        : dlg.tr("studio.profiles.avatarChoosePhoto", null, "Choisir une photo…")
+                    enabled: !!dlg.profileManager && !dlg.profileManager.pickingAvatar && !dlg.profileManager.busy
+                    onClicked: picker.photoRequested(picker.targetKey)
+                }
+
+                StudioButton {
+                    objectName: "profileAvatarResetBtn_" + picker.targetKey
+                    text: dlg.tr("studio.profiles.avatarReset", null, "Par défaut")
+                    enabled: (picker.currentAvatarPath.length > 0 || picker.currentIconId.length > 0) && (!dlg.profileManager || !dlg.profileManager.busy)
+                    onClicked: picker.resetRequested()
+                }
+            }
+
+            Flow {
+                Layout.fillWidth: true
+                spacing: 6
+
+                Repeater {
+                    model: dlg.presetIcons
+                    delegate: Button {
+                        id: iconBtn
+                        required property string modelData
+                        readonly property bool chosen: picker.currentAvatarPath.length === 0 && picker.currentIconId === modelData
+                        objectName: "profileIconOpt_" + (modelData || "default")
+                        width: 34
+                        height: 34
+                        padding: 0
+                        hoverEnabled: true
+                        focusPolicy: Qt.NoFocus
+                        onClicked: picker.iconChosen(modelData)
+
+                        background: Rectangle {
+                            radius: 8
+                            color: iconBtn.chosen ? dlg.editorColors.accent
+                                : iconBtn.down ? dlg.editorColors.pressed
+                                : iconBtn.hovered ? dlg.editorColors.hover : dlg.editorColors.bg
+                            border.width: iconBtn.chosen ? 2 : 1
+                            border.color: iconBtn.chosen ? dlg.editorColors.accent : dlg.editorColors.border
+                        }
+
+                        contentItem: Item {
+                            StudioProfileAvatar {
+                                anchors.centerIn: parent
+                                width: 24
+                                height: 24
+                                cornerRadius: 6
+                                colors: dlg.editorColors
+                                accentBackground: iconBtn.chosen
+                                iconId: iconBtn.modelData
+                                avatarPath: ""
+                                iconRatio: 0.72
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     modal: true
     focus: true
@@ -40,7 +175,7 @@ Popup {
     anchors.centerIn: Overlay.overlay
     width: Math.min(Math.round(740 * uiScale), Math.max(360, (Overlay.overlay ? Overlay.overlay.width : 960) - 36))
     height: Math.min(
-        Math.round((mode === "create" ? 500 : 640) * uiScale),
+        Math.round((mode === "create" ? 600 : 640) * uiScale),
         Math.max(320, (Overlay.overlay ? Overlay.overlay.height : 760) - 36)
     )
     padding: 0
@@ -55,7 +190,11 @@ Popup {
     function openCreate() {
         mode = "create"
         editingProfileId = ""
+        editingAvatarProfileId = ""
         confirmDeleteId = ""
+        avatarErrorText = ""
+        createIconId = ""
+        createAvatarPath = ""
         createNameField.text = ""
         createDescField.text = ""
         createSwitchToggle.checked = true
@@ -66,7 +205,9 @@ Popup {
     function openClone(sourceId) {
         mode = "clone"
         editingProfileId = ""
+        editingAvatarProfileId = ""
         confirmDeleteId = ""
+        avatarErrorText = ""
         const targetId = sourceId || activeProfileId || (profilesList.length > 0 ? profilesList[0].id : "")
         cloneSourceId = targetId
         const src = profileManager && profileManager.profileById ? profileManager.profileById(targetId) : null
@@ -84,7 +225,9 @@ Popup {
     function openManage() {
         mode = "manage"
         editingProfileId = ""
+        editingAvatarProfileId = ""
         confirmDeleteId = ""
+        avatarErrorText = ""
         if (profileManager && profileManager.refresh) profileManager.refresh()
         open()
     }
@@ -191,7 +334,7 @@ Popup {
                 // Status feedback banner
                 Rectangle {
                     Layout.fillWidth: true
-                    visible: !!dlg.profileManager && dlg.profileManager.lastError && dlg.profileManager.lastMessage.length > 0
+                    visible: dlg.avatarErrorText.length > 0 || (!!dlg.profileManager && dlg.profileManager.lastError && dlg.profileManager.lastMessage.length > 0)
                     implicitHeight: errTxt.implicitHeight + 16
                     radius: 8
                     color: dlg.editorColors.surface
@@ -200,7 +343,7 @@ Popup {
                     Text {
                         id: errTxt
                         anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 12; rightMargin: 12 }
-                        text: dlg.profileManager ? dlg.profileManager.lastMessage : ""
+                        text: dlg.avatarErrorText.length > 0 ? dlg.avatarErrorText : (dlg.profileManager ? dlg.profileManager.lastMessage : "")
                         color: dlg.editorColors.danger
                         font.pixelSize: 13
                         font.bold: true
@@ -343,6 +486,39 @@ Popup {
                                 }
                             }
 
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 6
+                                StudioFieldLabel {
+                                    theme: dlg.editorColors
+                                    text: dlg.tr("studio.profiles.avatarLabel", null, "Photo ou icône du profil")
+                                    color: dlg.editorColors.text
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                }
+                                ProfileAvatarPicker {
+                                    objectName: "profileCreateAvatarPicker"
+                                    targetKey: "create"
+                                    currentIconId: dlg.createIconId
+                                    currentAvatarPath: dlg.createAvatarPath
+                                    currentAvatarVersion: ""
+                                    onIconChosen: iconKey => {
+                                        dlg.avatarErrorText = ""
+                                        dlg.createAvatarPath = ""
+                                        dlg.createIconId = iconKey
+                                    }
+                                    onPhotoRequested: key => {
+                                        if (dlg.profileManager && dlg.profileManager.pickAvatarPhoto)
+                                            dlg.profileManager.pickAvatarPhoto(key)
+                                    }
+                                    onResetRequested: {
+                                        dlg.avatarErrorText = ""
+                                        dlg.createAvatarPath = ""
+                                        dlg.createIconId = ""
+                                    }
+                                }
+                            }
+
                             StudioSwitch {
                                 id: createSwitchToggle
                                 Layout.fillWidth: true
@@ -371,7 +547,13 @@ Popup {
                             text: dlg.tr("studio.profiles.createConfirm", null, "Créer le profil")
                             enabled: !!dlg.profileManager && !dlg.profileManager.busy && createNameField.text.trim().length > 0
                             onClicked: {
-                                dlg.profileManager.createProfile(createNameField.text.trim(), createDescField.text.trim(), createSwitchToggle.checked)
+                                dlg.profileManager.createProfile(
+                                    createNameField.text.trim(),
+                                    createDescField.text.trim(),
+                                    createSwitchToggle.checked,
+                                    dlg.createIconId,
+                                    dlg.createAvatarPath
+                                )
                                 dlg.close()
                             }
                         }
@@ -693,6 +875,7 @@ Popup {
                                     required property var modelData
                                     readonly property bool isActive: modelData.id === dlg.activeProfileId
                                     readonly property bool isEditing: dlg.editingProfileId === modelData.id
+                                    readonly property bool isEditingAvatar: dlg.editingAvatarProfileId === modelData.id
                                     readonly property bool confirmingDelete: dlg.confirmDeleteId === modelData.id
                                     objectName: "profileManageCard_" + modelData.id
                                     Layout.fillWidth: true
@@ -712,6 +895,28 @@ Popup {
                                             Layout.fillWidth: true
                                             visible: !pCard.isEditing
                                             spacing: 12
+
+                                            Item {
+                                                Layout.preferredWidth: 42
+                                                Layout.preferredHeight: 42
+                                                StudioProfileAvatar {
+                                                    anchors.fill: parent
+                                                    cornerRadius: 11
+                                                    colors: dlg.editorColors
+                                                    iconId: pCard.modelData.icon || ""
+                                                    avatarPath: pCard.modelData.avatarPath || ""
+                                                    avatarVersion: pCard.modelData.avatarVersion || ""
+                                                }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: {
+                                                        dlg.confirmDeleteId = ""
+                                                        dlg.editingProfileId = ""
+                                                        dlg.editingAvatarProfileId = pCard.isEditingAvatar ? "" : pCard.modelData.id
+                                                    }
+                                                }
+                                            }
 
                                             ColumnLayout {
                                                 Layout.fillWidth: true
@@ -776,10 +981,22 @@ Popup {
                                                     }
                                                 }
                                                 StudioButton {
+                                                    objectName: "profileAvatarBtn_" + pCard.modelData.id
+                                                    text: dlg.tr("studio.profiles.avatarEdit", null, "Icône")
+                                                    highlighted: pCard.isEditingAvatar
+                                                    enabled: !!dlg.profileManager && !dlg.profileManager.busy
+                                                    onClicked: {
+                                                        dlg.confirmDeleteId = ""
+                                                        dlg.editingProfileId = ""
+                                                        dlg.editingAvatarProfileId = pCard.isEditingAvatar ? "" : pCard.modelData.id
+                                                    }
+                                                }
+                                                StudioButton {
                                                     text: dlg.tr("studio.profiles.rename", null, "Renommer")
                                                     enabled: !!dlg.profileManager && !dlg.profileManager.busy
                                                     onClicked: {
                                                         dlg.confirmDeleteId = ""
+                                                        dlg.editingAvatarProfileId = ""
                                                         dlg.editingProfileId = pCard.modelData.id
                                                         renameNameField.text = pCard.modelData.name
                                                         renameDescField.text = pCard.modelData.description || ""
@@ -805,6 +1022,29 @@ Popup {
                                                         }
                                                     }
                                                 }
+                                            }
+                                        }
+
+                                        // Inline avatar / icon editor
+                                        ProfileAvatarPicker {
+                                            visible: pCard.isEditingAvatar && !pCard.isEditing
+                                            targetKey: pCard.modelData.id
+                                            currentIconId: pCard.modelData.icon || ""
+                                            currentAvatarPath: pCard.modelData.avatarPath || ""
+                                            currentAvatarVersion: pCard.modelData.avatarVersion || ""
+                                            onIconChosen: iconKey => {
+                                                dlg.avatarErrorText = ""
+                                                if (dlg.profileManager && dlg.profileManager.setProfileAvatar)
+                                                    dlg.profileManager.setProfileAvatar(pCard.modelData.id, iconKey, "", true)
+                                            }
+                                            onPhotoRequested: key => {
+                                                if (dlg.profileManager && dlg.profileManager.pickAvatarPhoto)
+                                                    dlg.profileManager.pickAvatarPhoto(key)
+                                            }
+                                            onResetRequested: {
+                                                dlg.avatarErrorText = ""
+                                                if (dlg.profileManager && dlg.profileManager.setProfileAvatar)
+                                                    dlg.profileManager.setProfileAvatar(pCard.modelData.id, "", "", true)
                                             }
                                         }
 

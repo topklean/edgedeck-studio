@@ -110,6 +110,15 @@ for (const f of [
 }
 
 ok(fs.existsSync(path.join(root, 'studio/icons/actions/profile.svg')), 'profile.svg icon exists');
+const profileSvg = read('studio/icons/actions/profile.svg');
+ok(profileSvg.includes('<circle') && !profileSvg.includes('<rect'), 'profile.svg uses a user silhouette icon');
+ok(fs.existsSync(path.join(root, 'studio/StudioProfileAvatar.qml')), 'StudioProfileAvatar component exists');
+const avatarQml = read('studio/StudioProfileAvatar.qml');
+ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(avatarQml), 'StudioProfileAvatar has integer font.pixelSize only');
+ok(header.includes('StudioProfileAvatar {'), 'StudioHeader uses StudioProfileAvatar');
+ok(dlg.includes('component ProfileAvatarPicker: Rectangle') && dlg.includes('objectName: "profileCreateAvatarPicker"'), 'StudioProfileDialog exposes ProfileAvatarPicker');
+const pmQml = read('core/ProfileManager.qml');
+ok(pmQml.includes('function setProfileAvatar(') && pmQml.includes('function pickAvatarPhoto('), 'ProfileManager exposes setProfileAvatar and pickAvatarPhoto');
 ok(fs.existsSync(path.join(root, 'backend/profile_paths.py')), 'backend/profile_paths.py exists');
 ok(fs.existsSync(path.join(root, 'backend/profiles.py')), 'backend/profiles.py exists');
 

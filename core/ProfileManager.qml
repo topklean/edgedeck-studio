@@ -18,6 +18,9 @@ Item {
 
     property string activeProfileId: ""
     property string activeProfileName: "Principal"
+    property string activeProfileIcon: ""
+    property string activeProfileAvatarPath: ""
+    property string activeProfileAvatarVersion: ""
     property string activeProfileDir: ""
     property string activeDashboardPath: ""
     property string activeAccountsDir: ""
@@ -25,6 +28,7 @@ Item {
     property var profiles: []
     property bool ready: false
     property bool busy: worker.running
+    property bool pickingAvatar: avatarPicker.running
     property string busyAction: ""
     property string lastMessage: ""
     property bool lastError: false
@@ -41,8 +45,10 @@ Item {
     signal profileInspected(string profileId, var inventory)
     signal transferCompleted(bool ok, string message, var warnings, var counts)
     signal operationFinished(string action, bool ok, string message)
+    signal avatarPhotoPicked(string targetKey, bool ok, string path, string message)
 
     property string scriptPath: Quickshell.shellDir + "/backend/profiles.py"
+    property string imagePickerScriptPath: Quickshell.shellDir + "/backend/pick_image.py"
     property var _queued: null
     property string _pendingStdin: ""
     property var _inspectQueue: []
@@ -80,6 +86,9 @@ Item {
         if (Array.isArray(payload.profiles)) profiles = payload.profiles
         if (typeof payload.activeProfileId === "string" && payload.activeProfileId) activeProfileId = payload.activeProfileId
         if (typeof payload.activeProfileName === "string" && payload.activeProfileName) activeProfileName = payload.activeProfileName
+        if (typeof payload.activeProfileIcon === "string") activeProfileIcon = payload.activeProfileIcon
+        if (typeof payload.activeProfileAvatarPath === "string") activeProfileAvatarPath = payload.activeProfileAvatarPath
+        if (typeof payload.activeProfileAvatarVersion === "string") activeProfileAvatarVersion = payload.activeProfileAvatarVersion
         if (typeof payload.activeProfileDir === "string" && payload.activeProfileDir) activeProfileDir = payload.activeProfileDir
         if (typeof payload.activeDashboardPath === "string" && payload.activeDashboardPath) activeDashboardPath = payload.activeDashboardPath
         if (typeof payload.activeAccountsDir === "string") activeAccountsDir = payload.activeAccountsDir
@@ -124,12 +133,16 @@ Item {
         _run("switch", ["switch", "--id", String(profileId)], true, true)
     }
 
-    function createProfile(name, description, switchNow) {
+    function createProfile(name, description, switchNow, icon, avatarPath) {
         const clean = String(name || "").trim()
         if (!clean) return
         const args = ["create", "--name", clean]
         if (description !== undefined && description !== null && String(description).trim().length > 0)
             args.push("--description", String(description).trim())
+        if (typeof icon === "string" && icon.trim().length > 0)
+            args.push("--icon", icon.trim())
+        if (typeof avatarPath === "string" && avatarPath.trim().length > 0)
+            args.push("--avatar", avatarPath.trim())
         if (switchNow) args.push("--switch")
         _run("create", args, !!switchNow, !!switchNow)
     }
@@ -156,6 +169,26 @@ Item {
         if (description !== undefined && description !== null)
             args.push("--description", String(description).trim())
         _run("rename", args, false, false)
+    }
+
+    function setProfileAvatar(profileId, iconId, avatarPath, clearAvatar) {
+        if (!profileId) return
+        const args = ["set-avatar", "--id", String(profileId)]
+        if (iconId !== undefined && iconId !== null)
+            args.push("--icon", String(iconId).trim())
+        if (typeof avatarPath === "string" && avatarPath.trim().length > 0)
+            args.push("--avatar", avatarPath.trim())
+        if (clearAvatar)
+            args.push("--clear-avatar")
+        _run("set-avatar", args, false, false)
+    }
+
+    function pickAvatarPhoto(targetKey) {
+        if (avatarPicker.running) return false
+        avatarPicker.targetKey = String(targetKey || "")
+        avatarPicker.command = ["python3", imagePickerScriptPath]
+        avatarPicker.running = true
+        return true
     }
 
     function displayDashboardPath(output, primary) {
@@ -345,6 +378,30 @@ Item {
                     manager._startInspect(nextId)
                 }
             })
+        }
+    }
+
+    Process {
+        id: avatarPicker
+        property string targetKey: ""
+        command: ["python3", manager.imagePickerScriptPath]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const key = avatarPicker.targetKey
+                try {
+                    const res = JSON.parse(text)
+                    if (res && res.ok && typeof res.path === "string" && res.path.length > 0) {
+                        manager.avatarPhotoPicked(key, true, res.path, "")
+                    } else if (res && res.cancelled) {
+                        manager.avatarPhotoPicked(key, false, "", "")
+                    } else {
+                        const msg = res && typeof res.message === "string" ? res.message : manager.tr("studio.profiles.avatarPickError", null, "Impossible de sélectionner cette image.")
+                        manager.avatarPhotoPicked(key, false, "", msg)
+                    }
+                } catch (e) {
+                    manager.avatarPhotoPicked(key, false, "", manager.tr("studio.profiles.avatarPickError", null, "Impossible de sélectionner cette image."))
+                }
+            }
         }
     }
 }

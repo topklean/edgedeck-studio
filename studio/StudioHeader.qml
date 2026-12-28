@@ -32,6 +32,27 @@ Rectangle {
         }
         return studioHeader.tr("studio.header.profileDefaultName", null, "Principal")
     }
+    readonly property string activeProfileIcon: {
+        if (profileManager) {
+            profileManager.revision
+            return profileManager.activeProfileIcon || ""
+        }
+        return ""
+    }
+    readonly property string activeProfileAvatarPath: {
+        if (profileManager) {
+            profileManager.revision
+            return profileManager.activeProfileAvatarPath || ""
+        }
+        return ""
+    }
+    readonly property string activeProfileAvatarVersion: {
+        if (profileManager) {
+            profileManager.revision
+            return profileManager.activeProfileAvatarVersion || ""
+        }
+        return ""
+    }
     readonly property var profilesList: {
         if (profileManager) {
             profileManager.revision
@@ -156,26 +177,14 @@ Rectangle {
             anchors.rightMargin: Math.round(9 * win.uiScale)
             spacing: Math.round(8 * win.uiScale)
 
-            Rectangle {
+            StudioProfileAvatar {
                 Layout.preferredWidth: Math.max(22, Math.round(24 * win.uiScale))
                 Layout.preferredHeight: Math.max(22, Math.round(24 * win.uiScale))
-                radius: Math.max(5, Math.round(6 * win.uiScale))
-                color: colors.accent
-                Image {
-                    anchors.centerIn: parent
-                    width: Math.max(13, Math.round(14 * win.uiScale))
-                    height: Math.max(13, Math.round(14 * win.uiScale))
-                    source: Qt.resolvedUrl("icons/actions/profile.svg")
-                    sourceSize: Qt.size(28, 28)
-                    fillMode: Image.PreserveAspectFit
-                    smooth: true
-                    layer.enabled: visible
-                    layer.effect: MultiEffect {
-                        colorization: 1
-                        colorizationColor: colors.onAccent
-                        autoPaddingEnabled: false
-                    }
-                }
+                cornerRadius: Math.max(5, Math.round(6 * win.uiScale))
+                colors: studioHeader.colors
+                iconId: studioHeader.activeProfileIcon
+                avatarPath: studioHeader.activeProfileAvatarPath
+                avatarVersion: studioHeader.activeProfileAvatarVersion
             }
 
             Text {
@@ -308,9 +317,18 @@ Rectangle {
 
                                 contentItem: RowLayout {
                                     anchors.fill: parent
-                                    anchors.leftMargin: Math.round(12 * profileMenu.menuScale)
+                                    anchors.leftMargin: Math.round(10 * profileMenu.menuScale)
                                     anchors.rightMargin: Math.round(12 * profileMenu.menuScale)
-                                    spacing: Math.round(8 * profileMenu.menuScale)
+                                    spacing: Math.round(10 * profileMenu.menuScale)
+                                    StudioProfileAvatar {
+                                        Layout.preferredWidth: Math.round(34 * profileMenu.menuScale)
+                                        Layout.preferredHeight: Math.round(34 * profileMenu.menuScale)
+                                        cornerRadius: Math.max(7, Math.round(9 * profileMenu.menuScale))
+                                        colors: studioHeader.colors
+                                        iconId: profRowBtn.modelData.icon || ""
+                                        avatarPath: profRowBtn.modelData.avatarPath || ""
+                                        avatarVersion: profRowBtn.modelData.avatarVersion || ""
+                                    }
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: Math.round(2 * profileMenu.menuScale)

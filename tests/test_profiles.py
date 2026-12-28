@@ -420,6 +420,55 @@ class ConfigProfilesTests(unittest.TestCase):
             self.assertFalse(r_clone2["activeDisplays"]["HDMI-A-1"]["fullscreen"])
             self.assertEqual(r_clone2["activeDisplays"]["HDMI-A-1"]["zoomPercent"], 125)
 
+    def test_profile_icon_and_avatar_photo_lifecycle(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td) / "studio"
+            legacy = Path(td) / "legacy"
+            sample_png = Path(td) / "photo.png"
+            sample_png.write_bytes(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)
+            bad_txt = Path(td) / "not-image.txt"
+            bad_txt.write_text("hello", encoding="utf-8")
+
+            # Create profile with preset icon
+            r_icon = profiles.action_create("Gaming", "", True, root, legacy, icon="gaming")
+            self.assertTrue(r_icon["ok"])
+            pid = r_icon["profileId"]
+            self.assertEqual(r_icon["activeProfileIcon"], "gaming")
+            self.assertEqual(r_icon["activeProfileAvatarPath"], "")
+
+            # Reject unsupported avatar format
+            r_bad = profiles.action_set_avatar(pid, None, str(bad_txt), False, root, legacy)
+            self.assertFalse(r_bad["ok"])
+
+            # Install custom photo -> copied inside profile dir and exposed with version
+            r_photo = profiles.action_set_avatar(pid, None, str(sample_png), False, root, legacy)
+            self.assertTrue(r_photo["ok"])
+            avatar_path = Path(r_photo["activeProfileAvatarPath"])
+            self.assertTrue(avatar_path.is_file())
+            self.assertEqual(avatar_path.parent, (root / "profiles" / pid).resolve())
+            self.assertTrue(bool(r_photo["activeProfileAvatarVersion"]))
+
+            # Cloning preserves both icon and avatar file independently
+            r_clone = profiles.action_clone(pid, "Gaming 2", "", True, False, False, False, False, root, legacy)
+            self.assertTrue(r_clone["ok"])
+            cloned = next(p for p in r_clone["profiles"] if p["id"] == r_clone["profileId"])
+            self.assertEqual(cloned["icon"], "gaming")
+            self.assertTrue(Path(cloned["avatarPath"]).is_file())
+            self.assertNotEqual(cloned["avatarPath"], r_photo["activeProfileAvatarPath"])
+
+            # Switching to a preset icon with clear_avatar removes the photo file
+            r_sw_icon = profiles.action_set_avatar(pid, "stream", None, True, root, legacy)
+            self.assertTrue(r_sw_icon["ok"])
+            self.assertEqual(r_sw_icon["activeProfileIcon"], "stream")
+            self.assertEqual(r_sw_icon["activeProfileAvatarPath"], "")
+            self.assertFalse(avatar_path.exists())
+
+            # Reset to default clears both icon and avatar
+            r_reset = profiles.action_set_avatar(pid, "", None, True, root, legacy)
+            self.assertTrue(r_reset["ok"])
+            self.assertEqual(r_reset["activeProfileIcon"], "")
+            self.assertEqual(r_reset["activeProfileAvatarPath"], "")
+
 
 if __name__ == "__main__":
     unittest.main()
