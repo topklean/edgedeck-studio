@@ -688,6 +688,8 @@ ColumnLayout {
         required property var entry
         property bool selected: false
         property bool searchActive: false
+        property bool draggable: false
+        property bool dragging: false
         readonly property int displayCount: searchActive ? entry.matchCount : entry.count
         readonly property bool dimmed: searchActive && displayCount === 0 && !selected
         objectName: "catalogPill_" + (entry.id || "all")
@@ -701,6 +703,11 @@ ColumnLayout {
         opacity: dimmed ? 0.42 : 1.0
         Accessible.name: entry.label + " (" + displayCount + ")"
         onClicked: canvasPanel.selectCatalogCategory(entry.id)
+
+        HoverHandler {
+            cursorShape: pillBtn.dragging ? Qt.ClosedHandCursor
+                : pillBtn.draggable ? Qt.OpenHandCursor : Qt.PointingHandCursor
+        }
 
         background: Rectangle {
             radius: 9
@@ -2522,6 +2529,8 @@ ColumnLayout {
 
                     HoverHandler {
                         id: pillsStripHover
+                        cursorShape: pillsFlick.dragging ? Qt.ClosedHandCursor
+                            : catalogPillsStrip.canScrollPills ? Qt.OpenHandCursor : Qt.ArrowCursor
                         onHoveredChanged: {
                             if (hovered && catalogPillsStrip.canScrollPills)
                                 pillsScrollBar.reveal()
@@ -2590,6 +2599,9 @@ ColumnLayout {
                                     }
                                 }
                             }
+                            HoverHandler {
+                                cursorShape: pillsScrollBar.pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                            }
                             background: Rectangle {
                                 implicitHeight: 4
                                 radius: 2
@@ -2617,6 +2629,8 @@ ColumnLayout {
                                 entry: canvasPanel.railModel.all
                                 selected: canvasPanel.selectedCategoryId === ""
                                 searchActive: canvasPanel.catalogSearchActive
+                                draggable: catalogPillsStrip.canScrollPills
+                                dragging: pillsFlick.dragging
                             }
 
                             Repeater {
@@ -2626,6 +2640,8 @@ ColumnLayout {
                                     entry: modelData
                                     selected: canvasPanel.selectedCategoryId === modelData.id
                                     searchActive: canvasPanel.catalogSearchActive
+                                    draggable: catalogPillsStrip.canScrollPills
+                                    dragging: pillsFlick.dragging
                                 }
                             }
 
@@ -2644,6 +2660,8 @@ ColumnLayout {
                                     entry: modelData
                                     selected: canvasPanel.selectedCategoryId === modelData.id
                                     searchActive: canvasPanel.catalogSearchActive
+                                    draggable: catalogPillsStrip.canScrollPills
+                                    dragging: pillsFlick.dragging
                                 }
                             }
                         }
