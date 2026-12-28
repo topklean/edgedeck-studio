@@ -21,3 +21,4 @@ Dashboard tactile Arch Linux / Niri / Wayland / Quickshell (`2560×720`, canvas 
 - Contrats : [INDEX](docs/contracts/INDEX.md) · [dashboard-schema](docs/contracts/dashboard-schema.md) · [modular-boundaries](docs/contracts/modular-boundaries.md).
 - Dev / QA / Release : [DEVELOPMENT](docs/DEVELOPMENT.md) · [QA](docs/QA.md) · [RELEASE](docs/RELEASE.md) · [plugins/README](plugins/README.md) · [EXTENSION_DEVELOPMENT](docs/EXTENSION_DEVELOPMENT.md).
 - Archives (hors lecture courante) : [backup intégral 0.6.10](docs/history/v0.6.10-full-2026-12-26/README.md).
+- Idées (hors lecture courante, uniquement sur demande explicite) : [IDEAS](docs/IDEAS.md).

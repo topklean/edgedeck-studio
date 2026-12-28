@@ -4,7 +4,7 @@
 
 ## Règles de sobriété (économie de tokens)
 - **Toujours lire à la demande** : `AGENTS.md` → `DEV_STATE.md` → `PROJECT_CONTEXT.md` → `MODULE_CONTEXT.md` du module touché → contrat concerné (`docs/contracts/INDEX.md`).
-- **Ne jamais charger systématiquement** : `README*`, `CHANGELOG.md`, `docs/history/*`, `docs/VALIDATION.txt`.
+- **Ne jamais charger systématiquement** : `README*`, `CHANGELOG.md`, `docs/history/*`, `docs/IDEAS.md`, `docs/ideas/*` (uniquement sur demande explicite), `docs/VALIDATION.txt`.
 - **Maintenance** :
   - Toute évolution fonctionnelle synchronise `docs/FUNCTIONALITIES.md` avec `core/LayoutCatalog.js`, le `MODULE_CONTEXT.md` touché et `DEV_STATE.md`.
   - Conserver les documents actifs concis (tableaux et invariants) ; archiver les journaux longs dans `docs/history/` avant tout compactage.
