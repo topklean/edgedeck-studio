@@ -125,39 +125,153 @@ Item {
         anchors.fill: parent
         spacing: 16
         Rectangle {
-            Layout.preferredWidth: 214; Layout.minimumWidth: 214; Layout.fillHeight: true
-            color: panel.editorColors.panel; radius: 8
+            Layout.preferredWidth: 232; Layout.minimumWidth: 232; Layout.fillHeight: true
+            color: panel.editorColors.panel; radius: 12
+            border.width: 1; border.color: panel.editorColors.border
             ColumnLayout {
-                anchors.fill: parent; anchors.margins: 10; spacing: 4
+                anchors.fill: parent; anchors.margins: 10; spacing: 10
                 ScrollView {
                     id: navScroll
                     Layout.fillWidth: true; Layout.fillHeight: true
                     contentWidth: availableWidth; clip: true
+                    ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
                     ColumnLayout {
-                        width: navScroll.availableWidth; spacing: 4
-                        Repeater {
-                            model: panel.categories
+                        width: navScroll.availableWidth; spacing: 12
+
+                        // Distinct card group 1: Appearance (categories 0..5)
+                        Rectangle {
+                            objectName: "globalNavGroupAppearance"
+                            Layout.fillWidth: true
+                            implicitHeight: appearanceGroupCol.implicitHeight + 16
+                            radius: 10
+                            color: panel.editorColors.bg
+                            border.width: 1
+                            border.color: panel.appearanceCategory || panel.pageIconsCategory ? panel.editorColors.accent : panel.editorColors.border
+
                             ColumnLayout {
-                                id: categoryRow
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth: true; spacing: 4
-                                Text {
-                                    visible: categoryRow.index === 0 || categoryRow.index === 6
-                                    text: categoryRow.modelData.group.toUpperCase()
-                                    color: panel.editorColors.muted; font.pixelSize: 11; font.bold: true
-                                    Layout.topMargin: categoryRow.index === 6 ? 12 : 4
-                                    Layout.leftMargin: 8
-                                }
-                                StudioNavButton {
+                                id: appearanceGroupCol
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                                spacing: 4
+
+                                RowLayout {
                                     Layout.fillWidth: true
-                                    text: categoryRow.modelData.label
-                                    selected: panel.category === categoryRow.modelData.key
-                                    onClicked: panel.category = categoryRow.modelData.key
+                                    Layout.leftMargin: 4; Layout.rightMargin: 4; Layout.bottomMargin: 2
+                                    spacing: 6
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: panel.tr("studio.global.groupAppearance", null, "Apparence").toUpperCase()
+                                        color: panel.editorColors.accentText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        font.letterSpacing: 0.7
+                                        textFormat: Text.PlainText
+                                    }
+                                    Rectangle {
+                                        implicitWidth: 20; implicitHeight: 18; radius: 9
+                                        color: panel.editorColors.surface
+                                        border.width: 1; border.color: panel.editorColors.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "6"
+                                            color: panel.editorColors.muted
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: 2
+                                    height: 1
+                                    color: panel.editorColors.border
+                                    opacity: 0.65
+                                }
+
+                                Repeater {
+                                    model: panel.categories.slice(0, 6)
+                                    StudioNavButton {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        text: modelData.label
+                                        selected: panel.category === modelData.key
+                                        onClicked: panel.category = modelData.key
+                                    }
+                                }
+                            }
+                        }
+
+                        // Distinct card group 2: Behavior (categories 6..8)
+                        Rectangle {
+                            objectName: "globalNavGroupBehavior"
+                            Layout.fillWidth: true
+                            implicitHeight: behaviorGroupCol.implicitHeight + 16
+                            radius: 10
+                            color: panel.editorColors.bg
+                            border.width: 1
+                            border.color: !panel.appearanceCategory && !panel.pageIconsCategory ? panel.editorColors.accent : panel.editorColors.border
+
+                            ColumnLayout {
+                                id: behaviorGroupCol
+                                anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
+                                spacing: 4
+
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Layout.leftMargin: 4; Layout.rightMargin: 4; Layout.bottomMargin: 2
+                                    spacing: 6
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: panel.tr("studio.global.groupBehavior", null, "Comportement").toUpperCase()
+                                        color: panel.editorColors.accentText
+                                        font.pixelSize: 11
+                                        font.bold: true
+                                        font.letterSpacing: 0.7
+                                        textFormat: Text.PlainText
+                                    }
+                                    Rectangle {
+                                        implicitWidth: 20; implicitHeight: 18; radius: 9
+                                        color: panel.editorColors.surface
+                                        border.width: 1; border.color: panel.editorColors.border
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "3"
+                                            color: panel.editorColors.muted
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+                                }
+
+                                Rectangle {
+                                    Layout.fillWidth: true
+                                    Layout.bottomMargin: 2
+                                    height: 1
+                                    color: panel.editorColors.border
+                                    opacity: 0.65
+                                }
+
+                                Repeater {
+                                    model: panel.categories.slice(6)
+                                    StudioNavButton {
+                                        required property var modelData
+                                        Layout.fillWidth: true
+                                        text: modelData.label
+                                        selected: panel.category === modelData.key
+                                        onClicked: panel.category = modelData.key
+                                    }
                                 }
                             }
                         }
                     }
+                }
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 1
+                    color: panel.editorColors.border
+                    opacity: 0.6
                 }
                 StudioButton {
                     objectName: "globalExportButton"
@@ -272,13 +386,15 @@ Item {
                             RowLayout {
                                 Layout.fillWidth:true
                                 Text {text:panel.tr("studio.global.zoomShortcut", null, "Raccourci zoom"); color:panel.editorColors.text; font.pixelSize:15; Layout.fillWidth:true; wrapMode:Text.WordWrap}
-                                ComboBox {
+                                StudioComboBox {
+                                    objectName: "globalZoomShortcutCombo"
                                     Layout.preferredWidth:230
+                                    popupZoom: panel.zoom / 100
                                     Accessible.name:panel.tr("studio.global.zoomShortcutAccessible", null, "Raccourci zoom à la molette")
                                     model:panel.zoomShortcuts
                                     textRole:"label"
                                     valueRole:"value"
-                                    currentIndex:panel.zoomShortcuts.findIndex(option => option.value === panel.zoomModifier)
+                                    currentIndex:Math.max(0, panel.zoomShortcuts.findIndex(option => option.value === panel.zoomModifier))
                                     onActivated: panel.zoomModifierRequested(currentValue)
                                 }
                             }

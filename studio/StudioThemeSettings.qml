@@ -55,17 +55,15 @@ ColumnLayout {
         id: picker
         Layout.fillWidth: true
         Layout.preferredHeight: Tokens.studioTrackRowHeight
-        font.pixelSize: 15
+        font.pixelSize: 14
         leftPadding: 12
         rightPadding: 34
-        palette.window: screenSettings.ink.panel
-        palette.text: screenSettings.ink.text
-        palette.highlight: screenSettings.ink.accent
-        palette.highlightedText: screenSettings.ink.onAccent
+        hoverEnabled: true
         contentItem: Text {
             text: picker.displayText
             color: picker.enabled ? screenSettings.ink.text : screenSettings.ink.disabled
             font: picker.font
+            textFormat: Text.PlainText
             verticalAlignment: Text.AlignVCenter
             elide: Text.ElideRight
         }
@@ -75,53 +73,90 @@ ColumnLayout {
             radius: Tokens.buttonRadius
             focused: picker.activeFocus || picker.popup.visible
         }
-        indicator: Text {
-            x: picker.width - width - 12
-            anchors.verticalCenter: parent.verticalCenter
-            text: picker.popup.visible ? "⌃" : "⌄"
-            color: screenSettings.ink.text
-            font.pixelSize: 18
+        indicator: Item {
+            width: 14
+            height: 14
+            x: picker.width - width - 10
+            y: (picker.height - height) / 2
+            rotation: picker.popup.visible ? 180 : 0
+            readonly property color arrowInk: !picker.enabled ? screenSettings.ink.disabled
+                : (picker.popup.visible || picker.hovered) ? screenSettings.ink.text : screenSettings.ink.muted
+            Rectangle { x: 2; y: 6; width: 7; height: 1.5; radius: 1; rotation: 45; color: parent.arrowInk }
+            Rectangle { x: 6; y: 6; width: 7; height: 1.5; radius: 1; rotation: -45; color: parent.arrowInk }
         }
         delegate: ItemDelegate {
             id: option
             required property int index
             required property string modelData
-            width: ListView.view ? ListView.view.width : picker.width
+            width: Math.max(0, pickerPopup.availableWidth - pickerPopup.scrollWidth)
             height: Math.round(Tokens.studioTrackRowHeight * screenSettings.popupZoom)
+            padding: Math.round(10 * screenSettings.popupZoom)
+            hoverEnabled: true
             highlighted: picker.highlightedIndex === index
+            readonly property bool chosen: option.index === picker.currentIndex
             text: modelData
-            contentItem: Text {
-                text: (option.index === picker.currentIndex ? "✓  " : "    ") + option.text
-                font.pixelSize: Math.round(picker.font.pixelSize * screenSettings.popupZoom)
-                elide: Text.ElideRight
-                color: option.highlighted ? screenSettings.ink.accentText : screenSettings.ink.text
-                verticalAlignment: Text.AlignVCenter
+            contentItem: Item {
+                Text {
+                    anchors { left: parent.left; right: checkGlyph.left; rightMargin: 8; verticalCenter: parent.verticalCenter }
+                    text: option.text
+                    font.pixelSize: Math.round(picker.font.pixelSize * screenSettings.popupZoom)
+                    font.bold: option.chosen
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    color: option.chosen ? screenSettings.ink.accentText : screenSettings.ink.text
+                }
+                Text {
+                    id: checkGlyph
+                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                    text: option.chosen ? "✓" : ""
+                    font.pixelSize: Math.round(picker.font.pixelSize * screenSettings.popupZoom)
+                    font.bold: true
+                    color: screenSettings.ink.accentText
+                }
             }
             background: Rectangle {
-                color: option.highlighted ? screenSettings.ink.selected : screenSettings.ink.panel
+                radius: 6
+                color: option.chosen ? screenSettings.ink.selected
+                    : option.down ? screenSettings.ink.pressed
+                    : (option.hovered || option.highlighted) ? screenSettings.ink.hover
+                    : "transparent"
+                border.width: option.chosen ? 1 : 0
+                border.color: screenSettings.ink.accent
             }
         }
         popup: Popup {
+            id: pickerPopup
             y: picker.height + 2
             // Popup.Item lives outside the scaled Studio viewport.
             popupType: Popup.Item
+            readonly property real rowHeight: Math.round(Tokens.studioTrackRowHeight * screenSettings.popupZoom)
+            readonly property real scrollWidth: Math.round(8 * screenSettings.popupZoom)
             readonly property var host: picker.Window.window
             width: Math.max(0, Math.min(picker.width * screenSettings.popupZoom, host ? host.width - 2*margins : picker.width))
-            padding: 3
+            padding: 4
             margins: 8
-            height: Math.max(0, Math.min(Math.min(picker.count,7) * Math.round(Tokens.studioTrackRowHeight * screenSettings.popupZoom) + 2 * padding,
+            height: Math.max(0, Math.min(Math.min(picker.count,7) * rowHeight + Math.max(0, Math.min(picker.count,7) - 1) * 2 + 2 * padding,
                                       host ? host.height - 2*margins : 320))
             contentItem: ListView {
                 clip: true
+                spacing: 2
                 implicitHeight: contentHeight
                 model: picker.delegateModel
                 currentIndex: picker.highlightedIndex
-                ScrollBar.vertical: ScrollBar {}
+                boundsBehavior: Flickable.StopAtBounds
+                ScrollBar.vertical: ScrollBar {
+                    width: pickerPopup.scrollWidth
+                    policy: ScrollBar.AsNeeded
+                    minimumSize: .14
+                    contentItem: Rectangle { implicitWidth: pickerPopup.scrollWidth; radius: 3; color: screenSettings.ink.muted; opacity: 0.65 }
+                    background: Rectangle { radius: 3; color: "transparent" }
+                }
             }
             background: Rectangle {
                 radius: Tokens.buttonRadius
                 color: screenSettings.ink.panel
-                border.color: screenSettings.ink.border
+                border.width: 1
+                border.color: screenSettings.ink.accent
             }
         }
     }

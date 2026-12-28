@@ -20,6 +20,7 @@ SplitView {
         return text
     }
     property string category: "themes"
+    readonly property real popupZoom: editorThemeContext && Number.isFinite(editorThemeContext.zoom) ? editorThemeContext.zoom : 1
     Layout.fillWidth: true
     orientation:Qt.Horizontal
     handle: Rectangle { implicitWidth:6; color:SplitHandle.pressed || SplitHandle.hovered ? settings.editorColors.accent : settings.editorColors.bg }
@@ -92,8 +93,9 @@ SplitView {
         property var choices: []
         Layout.fillWidth: true
         Caption { text: rowChoice.caption }
-        ComboBox {
-            Layout.preferredWidth: 210
+        StudioComboBox {
+            Layout.preferredWidth: 220
+            popupZoom: settings.popupZoom
             Accessible.name: rowChoice.caption
             model: rowChoice.choices; textRole: "label"; valueRole: "value"
             currentIndex: Math.max(0,rowChoice.choices.findIndex(o => o.value === settings.store.globalSettings[rowChoice.key]))
@@ -183,8 +185,9 @@ SplitView {
                 RowLayout {
                     Layout.fillWidth: true
                     Caption { text: settings.tr("studio.appearance.buttonStyle", null, "Style des boutons") }
-                    ComboBox {
-                        Layout.preferredWidth: 210
+                    StudioComboBox {
+                        Layout.preferredWidth: 220
+                        popupZoom: settings.popupZoom
                         Accessible.name: settings.tr("studio.appearance.buttonStyle", null, "Style des boutons")
                         model: settings.styleOptions
                         textRole: "label"; valueRole: "value"

@@ -73,10 +73,29 @@ ok(favs.includes('function reloadAllForProfile()'), 'TwitchFavoritesService relo
 const win = read('studio/StudioWindow.qml');
 for (const token of [
     'StudioProfileDialog {',
+    'studioThemeScope: editorTheme',
     'function openProfileCreate()',
     'function openProfileClone(sourceId)',
     'function openProfileManage()'
 ]) ok(win.includes(token), 'StudioWindow profile dialog wiring: ' + token);
+for (const popupFile of ['studio/StudioProfileDialog.qml', 'studio/StudioProfileTransferDialog.qml', 'studio/StudioPageIconDialog.qml']) {
+    const popupSrc = read(popupFile);
+    ok(popupSrc.includes('property var studioThemeScope: null'), popupFile + ' exposes studioThemeScope');
+    ok(popupSrc.includes('readonly property var studioThemeScope: dlg.studioThemeScope'), popupFile + ' propagates studioThemeScope into Popup contentItem');
+    ok(popupSrc.includes('studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)'), popupFile + ' resolves live editorColors from studioThemeScope');
+}
+for (const scaledPopup of ['studio/StudioProfileDialog.qml', 'studio/StudioProfileTransferDialog.qml']) {
+    const popupSrc = read(scaledPopup);
+    ok(popupSrc.includes('readonly property real uiScale:'), scaledPopup + ' computes uiScale from popupZoom');
+    ok(popupSrc.includes('scale: dlg.uiScale'), scaledPopup + ' applies general interface uiScale ratio');
+    ok(popupSrc.includes('transformOrigin: Item.TopLeft'), scaledPopup + ' uses TopLeft transformOrigin for scaled content');
+}
+ok(dlg.includes('objectName: "profileCreateScroll"'), 'StudioProfileDialog wraps create form in ScrollView');
+ok(dlg.includes('objectName: "profileCloneScroll"'), 'StudioProfileDialog wraps clone form in ScrollView so footer buttons cannot overflow');
+ok(dlg.indexOf('objectName: "profileCloneScroll"') < dlg.indexOf('objectName: "profileCloneConfirmButton"'), 'StudioProfileDialog pins clone confirm button after ScrollView');
+ok(!/StudioFieldLabel\s*\{(?![^}]*theme\s*:)/.test(dlg), 'StudioProfileDialog passes required theme prop to every StudioFieldLabel');
+ok(header.includes('readonly property real menuScale:'), 'StudioHeader profileMenu scales with win.uiScale');
+ok(header.includes('font.pixelSize: Math.max(13, Math.round(14 * win.uiScale))'), 'StudioHeader profileSelector label scales with win.uiScale');
 
 // 4. Qt 6 integer font.pixelSize & anchors syntax hygiene on all modified/new QML files.
 for (const f of [
@@ -91,6 +110,15 @@ for (const f of [
 }
 
 ok(fs.existsSync(path.join(root, 'studio/icons/actions/profile.svg')), 'profile.svg icon exists');
+const profileSvg = read('studio/icons/actions/profile.svg');
+ok(profileSvg.includes('<circle') && !profileSvg.includes('<rect'), 'profile.svg uses a user silhouette icon');
+ok(fs.existsSync(path.join(root, 'studio/StudioProfileAvatar.qml')), 'StudioProfileAvatar component exists');
+const avatarQml = read('studio/StudioProfileAvatar.qml');
+ok(!/font\.pixelSize\s*:\s*\d+\.\d+/.test(avatarQml), 'StudioProfileAvatar has integer font.pixelSize only');
+ok(header.includes('StudioProfileAvatar {'), 'StudioHeader uses StudioProfileAvatar');
+ok(dlg.includes('component ProfileAvatarPicker: Rectangle') && dlg.includes('objectName: "profileCreateAvatarPicker"'), 'StudioProfileDialog exposes ProfileAvatarPicker');
+const pmQml = read('core/ProfileManager.qml');
+ok(pmQml.includes('function setProfileAvatar(') && pmQml.includes('function pickAvatarPhoto('), 'ProfileManager exposes setProfileAvatar and pickAvatarPhoto');
 ok(fs.existsSync(path.join(root, 'backend/profile_paths.py')), 'backend/profile_paths.py exists');
 ok(fs.existsSync(path.join(root, 'backend/profiles.py')), 'backend/profiles.py exists');
 

@@ -51,6 +51,14 @@ OPTIONAL_STUDIO_FILES = (
 MAX_PROFILES = 32
 MAX_NAME_LEN = 64
 MAX_DESC_LEN = 200
+MAX_AVATAR_BYTES = 10 * 1024 * 1024
+VALID_AVATAR_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+VALID_PROFILE_ICONS = frozenset({
+    "apps", "audio", "chat", "clock", "cpu", "dashboard", "folder", "gaming",
+    "headphones", "home", "lights", "mic", "monitoring", "music", "network",
+    "obs", "settings", "shortcuts", "star", "storage", "stream", "video",
+    "web", "work",
+})
 OUTPUT_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 DEFAULT_COLS = 64
 DEFAULT_ROWS = 18
@@ -223,6 +231,71 @@ def _clean_desc(raw: str) -> str:
     return re.sub(r"\s+", " ", str(raw or "")).strip()[:MAX_DESC_LEN]
 
 
+def _clean_icon(raw) -> str:
+    key = str(raw or "").strip().lower()
+    return key if key in VALID_PROFILE_ICONS else ""
+
+
+def _clear_profile_avatars(pdir: Path) -> None:
+    if not pdir.is_dir():
+        return
+    for ext in VALID_AVATAR_EXTS:
+        cand = pdir / f"avatar{ext}"
+        if cand.is_file() and not cand.is_symlink() and _is_within(cand, pdir):
+            try:
+                cand.unlink()
+            except OSError:
+                pass
+
+
+def _find_profile_avatar(pdir: Path, meta: dict) -> tuple[str, Path | None]:
+    recorded = str(meta.get("avatar") or "").strip()
+    if recorded and "/" not in recorded and "\\" not in recorded:
+        cand = pdir / recorded
+        if cand.suffix.lower() in VALID_AVATAR_EXTS and cand.is_file() and not cand.is_symlink() and _is_within(cand, pdir):
+            return recorded, cand.resolve()
+    for ext in VALID_AVATAR_EXTS:
+        cand = pdir / f"avatar{ext}"
+        if cand.is_file() and not cand.is_symlink() and _is_within(cand, pdir):
+            return cand.name, cand.resolve()
+    return "", None
+
+
+def _install_profile_avatar(pdir: Path, src_raw: str) -> tuple[str | None, str]:
+    raw = str(src_raw or "").strip()
+    if raw.startswith("file://"):
+        raw = raw[7:]
+    if not raw or not raw.startswith("/"):
+        return None, tr("backend.profiles.invalidAvatarPath", "Chemin d’image invalide.")
+    src = Path(raw)
+    if src.is_symlink() or not src.is_file():
+        return None, tr("backend.profiles.avatarNotFound", "Fichier image introuvable.")
+    ext = src.suffix.lower()
+    if ext not in VALID_AVATAR_EXTS:
+        return None, tr("backend.profiles.invalidAvatarFormat", "Format d’image non supporté (JPG, PNG ou WebP requis).")
+    try:
+        size = src.stat().st_size
+    except OSError:
+        return None, tr("backend.profiles.avatarReadError", "Impossible de lire le fichier image.")
+    if size <= 0 or size > MAX_AVATAR_BYTES:
+        return None, tr("backend.profiles.avatarTooLarge", "Image trop volumineuse (10 Mo maximum).")
+    try:
+        data = src.read_bytes()
+    except OSError:
+        return None, tr("backend.profiles.avatarReadError", "Impossible de lire le fichier image.")
+    _clear_profile_avatars(pdir)
+    dest_name = f"avatar{ext}"
+    _write_bytes_atomic(pdir / dest_name, data)
+    return dest_name, ""
+
+
+def _copy_profile_avatar(src_dir: Path, dest_dir: Path, src_meta: dict) -> str:
+    fname, resolved = _find_profile_avatar(src_dir, src_meta)
+    if fname and resolved and _copy_file_atomic(resolved, dest_dir / fname):
+        return fname
+    return ""
+
+
 def _slugify(name: str) -> str:
     norm = unicodedata.normalize("NFD", str(name or ""))
     ascii_only = norm.encode("ascii", "ignore").decode("ascii").lower()
@@ -352,7 +425,14 @@ def _has_legacy_data(studio_root: Path, legacy_acct: Path) -> bool:
     return False
 
 
-def _ensure_profile_skeleton(pdir: Path, pid: str, name: str, description: str = "") -> None:
+def _ensure_profile_skeleton(
+    pdir: Path,
+    pid: str,
+    name: str,
+    description: str = "",
+    icon: str = "",
+    avatar: str = "",
+) -> None:
     pdir.mkdir(parents=True, exist_ok=True)
     acct = pdir / "accounts"
     acct.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -372,6 +452,8 @@ def _ensure_profile_skeleton(pdir: Path, pid: str, name: str, description: str =
                 "id": pid,
                 "name": _clean_name(name, "Principal"),
                 "description": _clean_desc(description),
+                "icon": _clean_icon(icon),
+                "avatar": str(avatar or "").strip(),
                 "createdAt": now,
                 "updatedAt": now,
             },
@@ -538,10 +620,22 @@ def _summarize_profile(pdir: Path, pid: str, active_id: str) -> dict:
     if pl_dir.is_dir():
         playlist_count = sum(1 for p in pl_dir.iterdir() if p.is_file() and p.suffix.lower() in (".m3u", ".m3u8", ".pls", ".xspf"))
 
+    avatar_name, avatar_resolved = _find_profile_avatar(pdir, meta)
+    avatar_version = ""
+    if avatar_resolved is not None:
+        try:
+            avatar_version = str(avatar_resolved.stat().st_mtime_ns)
+        except OSError:
+            avatar_version = str(meta.get("updatedAt") or "")
+
     return {
         "id": pid,
         "name": _clean_name(meta.get("name") or pid, pid),
         "description": _clean_desc(meta.get("description") or ""),
+        "icon": _clean_icon(meta.get("icon") or ""),
+        "avatar": avatar_name,
+        "avatarPath": str(avatar_resolved) if avatar_resolved is not None else "",
+        "avatarVersion": avatar_version,
         "dir": str(pdir.resolve()),
         "dashboardPath": str(dash_path.resolve()),
         "accountsDir": str(acct_dir.resolve()),
@@ -574,6 +668,9 @@ def build_state(studio_root: Path, legacy_acct: Path, index: dict | None = None,
         "rootDir": str(studio_root.resolve()),
         "activeProfileId": active_entry["id"],
         "activeProfileName": active_entry["name"],
+        "activeProfileIcon": active_entry["icon"],
+        "activeProfileAvatarPath": active_entry["avatarPath"],
+        "activeProfileAvatarVersion": active_entry["avatarVersion"],
         "activeProfileDir": active_entry["dir"],
         "activeDashboardPath": active_entry["dashboardPath"],
         "activeAccountsDir": active_entry["accountsDir"],
@@ -600,7 +697,15 @@ def action_switch(profile_id: str, studio_root: Path, legacy_acct: Path) -> dict
     return state
 
 
-def action_create(name: str, description: str, switch_now: bool, studio_root: Path, legacy_acct: Path) -> dict:
+def action_create(
+    name: str,
+    description: str,
+    switch_now: bool,
+    studio_root: Path,
+    legacy_acct: Path,
+    icon: str = "",
+    avatar_source: str = "",
+) -> dict:
     index, _ = ensure_initialized(studio_root, legacy_acct)
     if len(index["profiles"]) >= MAX_PROFILES:
         state = build_state(studio_root, legacy_acct, index)
@@ -614,7 +719,18 @@ def action_create(name: str, description: str, switch_now: bool, studio_root: Pa
 
     profiles_dir = studio_root / "profiles"
     pid = _unique_profile_id(profiles_dir, clean, set(index["profiles"]))
-    _ensure_profile_skeleton(profiles_dir / pid, pid, clean, description)
+    pdir = profiles_dir / pid
+    pdir.mkdir(parents=True, exist_ok=True)
+    avatar_name = ""
+    if str(avatar_source or "").strip():
+        installed, err = _install_profile_avatar(pdir, avatar_source)
+        if installed is None:
+            shutil.rmtree(pdir, ignore_errors=True)
+            state = build_state(studio_root, legacy_acct, index)
+            state.update({"ok": False, "action": "create", "message": err})
+            return state
+        avatar_name = installed
+    _ensure_profile_skeleton(pdir, pid, clean, description, icon=_clean_icon(icon), avatar=avatar_name)
     index["profiles"].append(pid)
     if switch_now:
         index["activeProfileId"] = pid
@@ -680,7 +796,8 @@ def action_clone(
     if include_playlists:
         _copy_playlists_dir(src_dir / "playlists", dest_dir / "playlists")
 
-    _ensure_profile_skeleton(dest_dir, pid, clean, description)
+    copied_avatar = _copy_profile_avatar(src_dir, dest_dir, {"avatar": src_summary.get("avatar", "")})
+    _ensure_profile_skeleton(dest_dir, pid, clean, description, icon=src_summary.get("icon", ""), avatar=copied_avatar)
     index["profiles"].append(pid)
     if switch_now:
         index["activeProfileId"] = pid
@@ -735,6 +852,69 @@ def action_rename(profile_id: str, name: str, description: str | None, studio_ro
         "action": "rename",
         "profileId": profile_id,
         "message": tr("backend.profiles.renamed", f"Profil renommé en « {clean} ».", name=clean),
+    })
+    return state
+
+
+def action_set_avatar(
+    profile_id: str,
+    icon: str | None,
+    avatar_source: str | None,
+    clear_avatar: bool,
+    studio_root: Path,
+    legacy_acct: Path,
+) -> dict:
+    index, _ = ensure_initialized(studio_root, legacy_acct)
+    if not valid_profile_id(profile_id) or profile_id not in index["profiles"]:
+        state = build_state(studio_root, legacy_acct, index)
+        state.update({"ok": False, "action": "set-avatar", "message": tr("backend.profiles.notFound", f"Profil introuvable : {profile_id}", id=profile_id)})
+        return state
+
+    pdir = studio_root / "profiles" / profile_id
+    meta_path = pdir / "profile.json"
+    meta = {}
+    if meta_path.is_file():
+        try:
+            loaded = json.loads(meta_path.read_text(encoding="utf-8"))
+            if isinstance(loaded, dict):
+                meta = loaded
+        except (OSError, ValueError):
+            pass
+
+    next_icon = _clean_icon(meta.get("icon", ""))
+    if icon is not None:
+        next_icon = _clean_icon(icon)
+
+    next_avatar, _ = _find_profile_avatar(pdir, meta)
+    if avatar_source is not None and str(avatar_source).strip():
+        installed, err = _install_profile_avatar(pdir, str(avatar_source))
+        if installed is None:
+            state = build_state(studio_root, legacy_acct, index)
+            state.update({"ok": False, "action": "set-avatar", "message": err})
+            return state
+        next_avatar = installed
+    elif clear_avatar:
+        _clear_profile_avatars(pdir)
+        next_avatar = ""
+
+    meta.update({
+        "schemaVersion": 1,
+        "id": profile_id,
+        "name": _clean_name(meta.get("name") or profile_id, profile_id),
+        "description": _clean_desc(meta.get("description") or ""),
+        "icon": next_icon,
+        "avatar": next_avatar,
+        "createdAt": str(meta.get("createdAt") or _now_iso()),
+        "updatedAt": _now_iso(),
+    })
+    _write_json_atomic(meta_path, meta)
+
+    state = build_state(studio_root, legacy_acct, index)
+    state.update({
+        "ok": True,
+        "action": "set-avatar",
+        "profileId": profile_id,
+        "message": tr("backend.profiles.avatarUpdated", "Apparence du profil mise à jour."),
     })
     return state
 
@@ -1161,6 +1341,8 @@ def main(argv: list[str] | None = None) -> int:
     p_cr = sub.add_parser("create")
     p_cr.add_argument("--name", required=True)
     p_cr.add_argument("--description", default="")
+    p_cr.add_argument("--icon", default="")
+    p_cr.add_argument("--avatar", default="")
     p_cr.add_argument("--switch", action="store_true", dest="switch_now")
 
     p_cl = sub.add_parser("clone")
@@ -1177,6 +1359,12 @@ def main(argv: list[str] | None = None) -> int:
     p_rn.add_argument("--id", required=True)
     p_rn.add_argument("--name", required=True)
     p_rn.add_argument("--description", default=None)
+
+    p_av = sub.add_parser("set-avatar")
+    p_av.add_argument("--id", required=True)
+    p_av.add_argument("--icon", default=None)
+    p_av.add_argument("--avatar", default=None)
+    p_av.add_argument("--clear-avatar", action="store_true", dest="clear_avatar")
 
     p_del = sub.add_parser("delete")
     p_del.add_argument("--id", required=True)
@@ -1234,7 +1422,15 @@ def main(argv: list[str] | None = None) -> int:
     elif args.command == "switch":
         result = action_switch(args.id, root, legacy)
     elif args.command == "create":
-        result = action_create(args.name, args.description, args.switch_now, root, legacy)
+        result = action_create(
+            args.name,
+            args.description,
+            args.switch_now,
+            root,
+            legacy,
+            icon=args.icon,
+            avatar_source=args.avatar,
+        )
     elif args.command == "clone":
         result = action_clone(
             args.source,
@@ -1250,6 +1446,15 @@ def main(argv: list[str] | None = None) -> int:
         )
     elif args.command == "rename":
         result = action_rename(args.id, args.name, args.description, root, legacy)
+    elif args.command == "set-avatar":
+        result = action_set_avatar(
+            args.id,
+            args.icon,
+            args.avatar,
+            args.clear_avatar,
+            root,
+            legacy,
+        )
     elif args.command == "delete":
         result = action_delete(args.id, root, legacy)
     elif args.command == "inspect":
