@@ -210,6 +210,20 @@ QtObject {
         return true
     }
 
+    function sendObsAction(action, payload) {
+        if (obsBusy || typeof action !== "string" || action.length === 0 || action.length > 64)
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        obsBusy = true
+        obsCommandError = ""
+        const msg = Object.assign({}, (payload && typeof payload === "object") ? payload : {}, { action: action })
+        obsProc.write(JSON.stringify(msg) + "\n")
+        return true
+    }
+
     function reconnectObs() {
         if (!needsObs || !obsProc)
             return false

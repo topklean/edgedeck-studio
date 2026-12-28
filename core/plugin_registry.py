@@ -20,8 +20,21 @@ NATIVE_ACTIONS = {
 }
 ACTION_TARGETS = {"streamdeck", "deck"}
 PARAM_TYPES = {"string", "int", "bool", "select", "color"}
-PARAM_SOURCES = {"obs_scenes", "obs_sources", "obs_filters", "obs_macros", "audio_nodes", "deck_pages", "sd_pages"}
-SERVICE_COMMANDS = {"obs.switch_scene", "obs.show_source", "obs.hide_source", "obs.enable_filter", "obs.disable_filter", "obs.reconnect"}
+PARAM_SOURCES = {
+    "obs_scenes", "obs_sources", "obs_filters", "obs_macros",
+    "obs_inputs", "obs_collections", "obs_profiles",
+    "audio_nodes", "deck_pages", "sd_pages",
+}
+SERVICE_COMMANDS = {
+    "obs.switch_scene", "obs.show_source", "obs.hide_source",
+    "obs.enable_filter", "obs.disable_filter", "obs.reconnect",
+    "obs.toggle_stream", "obs.toggle_record", "obs.toggle_record_pause",
+    "obs.toggle_replay_buffer", "obs.save_replay_buffer", "obs.toggle_virtualcam",
+    "obs.toggle_studio_mode", "obs.trigger_transition", "obs.set_preview_scene",
+    "obs.set_scene_collection", "obs.set_profile", "obs.toggle_input_mute",
+    "obs.set_input_volume", "obs.media_action", "obs.save_screenshot",
+    "obs.create_record_chapter",
+}
 ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 ACTION_ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}")
 

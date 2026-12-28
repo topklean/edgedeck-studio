@@ -800,6 +800,41 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions) {
                     if (active) { accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
                 }
             }
+        } else if (cmd === "obs.toggle_stream") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.streaming) { active = true; badge = "LIVE"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
+        } else if (cmd === "obs.toggle_record") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.recording) { active = true; badge = "REC"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
+        } else if (cmd === "obs.toggle_record_pause") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.recording_paused) { active = true; badge = "PAUSE"; accent = "#f59e0b"; bg = "#332611"; state = "active" }
+        } else if (cmd === "obs.toggle_replay_buffer") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.replay_active) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+        } else if (cmd === "obs.toggle_virtualcam") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.virtualcam_active) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+        } else if (cmd === "obs.toggle_studio_mode") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.studio_mode) { active = true; badge = "ON"; accent = k.activeColor || "#8552f5"; bg = "#251c45"; state = "active" }
+        } else if (cmd === "obs.set_preview_scene") {
+            const sc = String(k.params.sceneName || "")
+            if (!k.label && sc) label = sc
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (sc && obs.preview_scene === sc) { active = true; badge = "PRV"; accent = "#30a46c"; bg = "#133022"; state = "preview" }
+        } else if (cmd === "obs.set_scene_collection") {
+            const col = String(k.params.collectionName || "")
+            if (!k.label && col) label = col
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (col && obs.current_collection === col) { active = true; badge = "ACTIF"; bg = "#251c45"; state = "active" }
+        } else if (cmd === "obs.set_profile") {
+            const prof = String(k.params.profileName || "")
+            if (!k.label && prof) label = prof
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (prof && obs.current_profile === prof) { active = true; badge = "ACTIF"; bg = "#251c45"; state = "active" }
+        } else if (cmd.indexOf("obs.") === 0) {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
         }
     }
 

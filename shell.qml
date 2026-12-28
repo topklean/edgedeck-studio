@@ -38,6 +38,7 @@ ShellRoot {
     function setObsSceneItem(sceneName, sourceName, enabled) { return collectors.setObsSceneItem(sceneName, sourceName, enabled) }
     function setObsSourceFilter(sourceName, filterName, enabled) { return collectors.setObsSourceFilter(sourceName, filterName, enabled) }
     function toggleObsSourceFilter(sourceName, filterName) { return collectors.toggleObsSourceFilter(sourceName, filterName) }
+    function sendObsAction(action, payload) { return collectors.sendObsAction(action, payload) }
     function runObsMacro(wid, steps) { return obsMacroRunner.run(wid, steps) }
     function cancelObsMacro() { return obsMacroRunner.cancel("") }
     function reconnectObs() { return collectors.reconnectObs() }
