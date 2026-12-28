@@ -521,7 +521,7 @@ Item {
                 }
                 WidgetHost {
                     id: widgetHost
-                    anchors.fill:parent; service:canvasRoot.service; theme:canvasRoot.deckStore.theme
+                    anchors.fill:parent; service:canvasRoot.service; store:canvasRoot.deckStore; theme:canvasRoot.deckStore.theme
                     kind:widget.kind; widgetId:widget.wid; label:widget.label; path:widget.path; hiddenJson:widget.hiddenJson
                     favoritePrefs:widget.favoritePrefs
                     waveformPrefs:{ canvasRoot.deckStore.revision; return widget.kind==="audio_waveform" ? Waveform.effective(canvasRoot.deckStore,widget.wid,widget.waveformPrefs) : "{}" }

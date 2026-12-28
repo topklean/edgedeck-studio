@@ -29,6 +29,16 @@ class FakeWebSocket:
         self.closed = False
 
     def recv(self, timeout=None):
+        if self.sent and isinstance(self.sent[-1], dict) and self.sent[-1].get('op') == 6:
+            req_id = str(self.sent[-1].get('d', {}).get('requestId', ''))
+            if req_id.startswith(('rec-', 'rep-', 'vcam-', 'sm-', 'col-', 'prof-')):
+                head_id = (
+                    self.responses[0].get('d', {}).get('requestId')
+                    if self.responses and isinstance(self.responses[0], dict)
+                    else None
+                )
+                if head_id != req_id:
+                    return json.dumps({'op': 7, 'd': {'requestId': req_id, 'requestStatus': {'result': False}, 'responseData': {}}})
         if not self.responses:
             raise EOFError('No more responses')
         item = self.responses.pop(0)
@@ -1089,6 +1099,38 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('obsReconnectButton', accounts)
         self.assertIn('panel.obsAccount.save(', accounts)
         self.assertIn('panel.obsAccount.testConnection()', accounts)
+
+    def test_extended_obs_commands_ws_v5(self):
+        def ok_resp(req_id, data=None):
+            return {'op': 7, 'd': {'requestId': req_id, 'requestStatus': {'result': True}, 'responseData': data or {}}}
+
+        commands = [
+            ({'action': 'toggle_stream'}, [ok_resp('cmd-1')], 'ToggleStream'),
+            ({'action': 'toggle_record'}, [ok_resp('cmd-2')], 'ToggleRecord'),
+            ({'action': 'toggle_record_pause'}, [ok_resp('cmd-3')], 'ToggleRecordPause'),
+            ({'action': 'toggle_replay_buffer'}, [ok_resp('cmd-4')], 'ToggleReplayBuffer'),
+            ({'action': 'save_replay_buffer'}, [ok_resp('cmd-5')], 'SaveReplayBuffer'),
+            ({'action': 'toggle_virtualcam'}, [ok_resp('cmd-6')], 'ToggleVirtualCam'),
+            ({'action': 'trigger_transition'}, [ok_resp('cmd-7')], 'TriggerStudioModeTransition'),
+            ({'action': 'toggle_studio_mode'}, [ok_resp('cmd-sm-8', {'studioModeEnabled': False}), ok_resp('cmd-8')], 'SetStudioModeEnabled'),
+            ({'action': 'set_preview_scene', 'sceneName': 'Pause'}, [ok_resp('cmd-9')], 'SetCurrentPreviewScene'),
+            ({'action': 'set_scene_collection', 'collectionName': 'Live'}, [ok_resp('cmd-10')], 'SetCurrentSceneCollection'),
+            ({'action': 'set_profile', 'profileName': '1080p60'}, [ok_resp('cmd-11')], 'SetCurrentProfile'),
+            ({'action': 'toggle_input_mute', 'inputName': 'Micro'}, [ok_resp('cmd-12', {'inputMuted': True})], 'ToggleInputMute'),
+            ({'action': 'set_input_volume', 'inputName': 'Micro', 'mode': 'delta', 'volumeDb': -3}, [ok_resp('cmd-vol-13', {'inputVolumeDb': -6.0}), ok_resp('cmd-13')], 'SetInputVolume'),
+            ({'action': 'media_action', 'inputName': 'Intro.mp4', 'mediaAction': 'RESTART'}, [ok_resp('cmd-14')], 'TriggerMediaInputAction'),
+            ({'action': 'save_screenshot', 'sourceName': 'Main', 'filePath': '/tmp/obs-test.png'}, [ok_resp('cmd-15')], 'SaveSourceScreenshot'),
+            ({'action': 'create_record_chapter', 'chapterName': 'Highlight'}, [ok_resp('cmd-16')], 'CreateRecordChapter'),
+        ]
+        for idx, (req, responses, expected_rpc) in enumerate(commands, start=1):
+            sock = FakeWebSocket(responses)
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                changed = obs_stream._execute_command_on_socket(sock, req, idx, 'Main')
+            self.assertTrue(changed, req['action'])
+            emitted = json.loads(out.getvalue().strip())
+            self.assertTrue(emitted['ok'], req['action'])
+            self.assertEqual(sock.sent[-1]['d']['requestType'], expected_rpc)
 
 
 if __name__ == '__main__':

@@ -78,6 +78,20 @@ function describeAction(actionDef, i18n) {
     }
 }
 
+function categoryIdForAction(actionDef) {
+    if (!actionDef) return "deck"
+    if (!actionDef.isPlugin) return actionDef.group || "deck"
+    const cat = String(actionDef.category || "").trim().toLowerCase()
+    const svcs = Array.isArray(actionDef.services) ? actionDef.services : []
+    if (cat.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) return "obs"
+    if (cat.indexOf("audio") >= 0 || svcs.indexOf("audio") >= 0) return "audio"
+    if (cat.indexOf("musi") >= 0 || svcs.indexOf("music") >= 0) return "music"
+    if (cat === "deck") return "deck"
+    if (cat === "stream deck" || cat === "sd") return "sd"
+    if (cat.indexOf("syst") >= 0) return "system"
+    return "plugin"
+}
+
 function buildCategoryPills(allActionsList, query, i18n) {
     const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none") : []
     const q = typeof query === "string" ? query.trim().toLowerCase() : ""
@@ -85,7 +99,7 @@ function buildCategoryPills(allActionsList, query, i18n) {
     const matches = { all: 0 }
     for (let i = 0; i < list.length; ++i) {
         const a = list[i]
-        const catId = a.isPlugin ? "plugin" : (a.group || "deck")
+        const catId = categoryIdForAction(a)
         totals.all += 1
         totals[catId] = (totals[catId] || 0) + 1
         let ok = true
@@ -123,7 +137,7 @@ function groupActionsByCategory(actions, i18n) {
     for (let i = 0; i < list.length; ++i) {
         const a = list[i]
         if (!a || a.id === "none") continue
-        const catId = a.isPlugin ? "plugin" : (a.group || "deck")
+        const catId = categoryIdForAction(a)
         if (!buckets[catId]) buckets[catId] = []
         buckets[catId].push(a)
     }
@@ -975,6 +989,41 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
                     if (active) { accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
                 }
             }
+        } else if (cmd === "obs.toggle_stream") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.streaming) { active = true; badge = "LIVE"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
+        } else if (cmd === "obs.toggle_record") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.recording) { active = true; badge = "REC"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
+        } else if (cmd === "obs.toggle_record_pause") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.recording_paused) { active = true; badge = "PAUSE"; accent = "#f59e0b"; bg = "#332611"; state = "active" }
+        } else if (cmd === "obs.toggle_replay_buffer") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.replay_active) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+        } else if (cmd === "obs.toggle_virtualcam") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.virtualcam_active) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+        } else if (cmd === "obs.toggle_studio_mode") {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (obs.studio_mode) { active = true; badge = "ON"; accent = k.activeColor || "#8552f5"; bg = "#251c45"; state = "active" }
+        } else if (cmd === "obs.set_preview_scene") {
+            const sc = String(k.params.sceneName || "")
+            if (!k.label && sc) label = sc
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (sc && obs.preview_scene === sc) { active = true; badge = "PRV"; accent = "#30a46c"; bg = "#133022"; state = "preview" }
+        } else if (cmd === "obs.set_scene_collection") {
+            const col = String(k.params.collectionName || "")
+            if (!k.label && col) label = col
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (col && obs.current_collection === col) { active = true; badge = "ACTIF"; bg = "#251c45"; state = "active" }
+        } else if (cmd === "obs.set_profile") {
+            const prof = String(k.params.profileName || "")
+            if (!k.label && prof) label = prof
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
+            else if (prof && obs.current_profile === prof) { active = true; badge = "ACTIF"; bg = "#251c45"; state = "active" }
+        } else if (cmd.indexOf("obs.") === 0) {
+            if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
         }
     }
 

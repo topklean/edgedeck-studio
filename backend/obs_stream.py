@@ -5,6 +5,7 @@ import hashlib
 import ipaddress
 import json
 import math
+from pathlib import Path
 import queue
 import sys
 import threading
@@ -311,7 +312,7 @@ class BitrateTracker:
         return bitrate
 
 
-def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_items=None, source_filters=None, now=None):
+def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_items=None, source_filters=None, now=None, extra=None):
     active = bool(stream_data.get('outputActive'))
     reconnecting = bool(stream_data.get('outputReconnecting'))
     duration_ms = _nonneg_int(stream_data.get('outputDuration')) if active else None
@@ -328,6 +329,7 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_item
     scenes, current_scene, preview_scene = extract_scenes(scene_data)
     clean_items = scene_items if isinstance(scene_items, dict) else {}
     clean_filters = source_filters if isinstance(source_filters, dict) else {}
+    ex = extra if isinstance(extra, dict) else {}
     if active and reconnecting:
         state = 'reconnecting'
         message = tr('backend.obsStream.reconnectingStream', 'Reconnexion du stream…')
@@ -342,6 +344,16 @@ def build_snapshot(stream_data, stats_data, tracker, scene_data=None, scene_item
         'obs_connected': True,
         'streaming': active,
         'reconnecting': reconnecting,
+        'recording': bool(ex.get('recording', False)),
+        'recording_paused': bool(ex.get('recording_paused', False)),
+        'replay_active': bool(ex.get('replay_active', False)),
+        'virtualcam_active': bool(ex.get('virtualcam_active', False)),
+        'studio_mode': bool(ex.get('studio_mode', bool(preview_scene))),
+        'current_collection': str(ex.get('current_collection') or ''),
+        'collections': list(ex.get('collections') or []),
+        'current_profile': str(ex.get('current_profile') or ''),
+        'profiles': list(ex.get('profiles') or []),
+        'inputs': list(ex.get('inputs') or []),
         'bitrate_kbps': bitrate_kbps,
         'fps': fps,
         'dropped_frames': dropped if active else None,
@@ -365,6 +377,16 @@ def disconnected_snapshot(status, message, reconnect_attempt=0, reconnect_max=0,
         'obs_connected': False,
         'streaming': False,
         'reconnecting': False,
+        'recording': False,
+        'recording_paused': False,
+        'replay_active': False,
+        'virtualcam_active': False,
+        'studio_mode': False,
+        'current_collection': '',
+        'collections': [],
+        'current_profile': '',
+        'profiles': [],
+        'inputs': [],
         'bitrate_kbps': None,
         'fps': None,
         'dropped_frames': None,
@@ -498,11 +520,163 @@ def _resolve_source_filter(sock, source, filter_name, seq, source_filters):
     return None
 
 
+_SIMPLE_OBS_RPCS = {
+    'toggle_stream': 'ToggleStream',
+    'toggle_record': 'ToggleRecord',
+    'toggle_record_pause': 'ToggleRecordPause',
+    'toggle_replay_buffer': 'ToggleReplayBuffer',
+    'save_replay_buffer': 'SaveReplayBuffer',
+    'toggle_virtualcam': 'ToggleVirtualCam',
+    'trigger_transition': 'TriggerStudioModeTransition',
+}
+
+_MEDIA_ACTION_MAP = {
+    'PLAY_PAUSE': 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY_PAUSE',
+    'RESTART': 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART',
+    'STOP': 'OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP',
+}
+
+
 def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, source_filters=None):
     action = req.get('action')
     if action == 'reconnect':
         # Already connected on the persistent socket: keep it open.
         return False
+    if action in _SIMPLE_OBS_RPCS:
+        try:
+            rpc_request(sock, _SIMPLE_OBS_RPCS[action], f'cmd-{seq}')
+            emit({'type': 'obs_command', 'ok': True, 'action': action, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'action': action, 'message': str(exc)})
+            return False
+    if action == 'toggle_studio_mode':
+        try:
+            st = rpc_request(sock, 'GetStudioModeEnabled', f'cmd-sm-{seq}')
+            target = not bool(st.get('studioModeEnabled'))
+            rpc_request(sock, 'SetStudioModeEnabled', f'cmd-{seq}', {'studioModeEnabled': target})
+            emit({'type': 'obs_command', 'ok': True, 'action': action, 'studio_mode': target, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'action': action, 'message': str(exc)})
+            return False
+    if action == 'set_preview_scene':
+        scene = req.get('sceneName') or req.get('scene')
+        if not valid_scene_name(scene):
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSceneName', 'Nom de scène OBS invalide.')})
+            return False
+        try:
+            rpc_request(sock, 'SetCurrentPreviewScene', f'cmd-{seq}', {'sceneName': scene})
+            emit({'type': 'obs_command', 'ok': True, 'preview_scene': scene, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'set_scene_collection':
+        col = req.get('collectionName')
+        if not valid_scene_name(col):
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSceneName', 'Nom de scène OBS invalide.')})
+            return False
+        try:
+            rpc_request(sock, 'SetCurrentSceneCollection', f'cmd-{seq}', {'sceneCollectionName': col})
+            emit({'type': 'obs_command', 'ok': True, 'current_collection': col, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'set_profile':
+        prof = req.get('profileName')
+        if not valid_scene_name(prof):
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
+            return False
+        try:
+            rpc_request(sock, 'SetCurrentProfile', f'cmd-{seq}', {'profileName': prof})
+            emit({'type': 'obs_command', 'ok': True, 'current_profile': prof, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'toggle_input_mute':
+        inp = req.get('inputName')
+        if not valid_scene_name(inp):
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
+            return False
+        try:
+            res = rpc_request(sock, 'ToggleInputMute', f'cmd-{seq}', {'inputName': inp})
+            emit({'type': 'obs_command', 'ok': True, 'input': inp, 'muted': bool(res.get('inputMuted')), 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'set_input_volume':
+        inp = req.get('inputName')
+        if not valid_scene_name(inp):
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
+            return False
+        try:
+            val_db = float(req.get('volumeDb', 0))
+        except (TypeError, ValueError):
+            val_db = 0.0
+        mode = str(req.get('mode') or 'set').strip().lower()
+        try:
+            if mode == 'delta':
+                cur = rpc_request(sock, 'GetInputVolume', f'cmd-vol-{seq}', {'inputName': inp})
+                cur_db = float(cur.get('inputVolumeDb', 0.0))
+                target_db = max(-100.0, min(26.0, cur_db + val_db))
+            else:
+                target_db = max(-100.0, min(26.0, val_db))
+            rpc_request(sock, 'SetInputVolume', f'cmd-{seq}', {'inputName': inp, 'inputVolumeDb': target_db})
+            emit({'type': 'obs_command', 'ok': True, 'input': inp, 'volumeDb': target_db, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'media_action':
+        inp = req.get('inputName')
+        m_act = _MEDIA_ACTION_MAP.get(str(req.get('mediaAction') or 'PLAY_PAUSE').strip().upper())
+        if not valid_scene_name(inp) or not m_act:
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
+            return False
+        try:
+            rpc_request(sock, 'TriggerMediaInputAction', f'cmd-{seq}', {'inputName': inp, 'mediaAction': m_act})
+            emit({'type': 'obs_command', 'ok': True, 'input': inp, 'mediaAction': m_act, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'save_screenshot':
+        src = str(req.get('sourceName') or '').strip() or current_scene
+        if not valid_scene_name(src):
+            emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.invalidSourceName', 'Nom d’objet OBS invalide.')})
+            return False
+        raw_path = str(req.get('filePath') or '').strip()
+        if raw_path:
+            dest = str(Path(raw_path).expanduser())
+        else:
+            pics = Path.home() / 'Pictures'
+            pics.mkdir(parents=True, exist_ok=True)
+            dest = str(pics / f'obs-{time.strftime("%Y%m%d-%H%M%S")}.png')
+        try:
+            rpc_request(sock, 'SaveSourceScreenshot', f'cmd-{seq}', {
+                'sourceName': src,
+                'imageFormat': 'png',
+                'imageFilePath': dest,
+            })
+            emit({'type': 'obs_command', 'ok': True, 'source': src, 'filePath': dest, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
+    if action == 'create_record_chapter':
+        name = str(req.get('chapterName') or '').strip()
+        payload = {'chapterName': name} if name else {}
+        try:
+            rpc_request(sock, 'CreateRecordChapter', f'cmd-{seq}', payload)
+            emit({'type': 'obs_command', 'ok': True, 'chapterName': name, 'message': ''})
+            return True
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
+            return False
     if action == 'set_scene':
         scene = req.get('scene')
         if not valid_scene_name(scene):
@@ -608,7 +782,7 @@ def _drain_disconnected_commands(cmd_queue):
         action = req.get('action')
         if action == 'reconnect':
             reconnect_requested = True
-        elif action in ('set_scene', 'set_scene_item', 'toggle_scene_item', 'set_source_filter', 'toggle_source_filter'):
+        elif action:
             emit({'type': 'obs_command', 'ok': False, 'message': tr('backend.obsStream.disconnected', 'OBS Studio déconnecté.')})
 
 
@@ -631,11 +805,18 @@ def _wait_interruptible(duration, cmd_queue, config_loader, expected_cfg, sleep=
         remaining -= step
 
 
+def _optional_rpc(sock, request_type, request_id):
+    try:
+        return rpc_request(sock, request_type, request_id)
+    except (ObsProtocolError, EOFError):
+        return {}
+
+
 def _poll_snapshot(sock, tracker, seq):
     stream_data = rpc_request(sock, 'GetStreamStatus', f's-{seq}')
     stats_data = rpc_request(sock, 'GetStats', f't-{seq}')
     scene_data = rpc_request(sock, 'GetSceneList', f'c-{seq}')
-    scenes, _, _ = extract_scenes(scene_data)
+    scenes, _, preview_scene = extract_scenes(scene_data)
     scene_items = fetch_scene_items(sock, scenes, f'i-{seq}')
     try:
         inputs_resp = rpc_request(sock, 'GetInputList', f'in-{seq}')
@@ -644,6 +825,24 @@ def _poll_snapshot(sock, tracker, seq):
         inputs = []
     sources = collect_filterable_sources(scenes, scene_items, inputs)
     source_filters = fetch_source_filters(sock, sources, f'f-{seq}')
+    rec_data = _optional_rpc(sock, 'GetRecordStatus', f'rec-{seq}')
+    rep_data = _optional_rpc(sock, 'GetReplayBufferStatus', f'rep-{seq}')
+    vcam_data = _optional_rpc(sock, 'GetVirtualCamStatus', f'vcam-{seq}')
+    sm_data = _optional_rpc(sock, 'GetStudioModeEnabled', f'sm-{seq}')
+    col_data = _optional_rpc(sock, 'GetSceneCollectionList', f'col-{seq}')
+    prof_data = _optional_rpc(sock, 'GetProfileList', f'prof-{seq}')
+    extra = {
+        'recording': bool(rec_data.get('outputActive', False)),
+        'recording_paused': bool(rec_data.get('outputPaused', False)),
+        'replay_active': bool(rep_data.get('outputActive', False)),
+        'virtualcam_active': bool(vcam_data.get('outputActive', False)),
+        'studio_mode': bool(sm_data.get('studioModeEnabled', bool(preview_scene))),
+        'current_collection': str(col_data.get('currentSceneCollectionName') or ''),
+        'collections': [str(c) for c in (col_data.get('sceneCollections') or []) if isinstance(c, str) and c],
+        'current_profile': str(prof_data.get('currentProfileName') or ''),
+        'profiles': [str(p) for p in (prof_data.get('profiles') or []) if isinstance(p, str) and p],
+        'inputs': list(inputs),
+    }
     return build_snapshot(
         stream_data,
         stats_data,
@@ -651,6 +850,7 @@ def _poll_snapshot(sock, tracker, seq):
         scene_data=scene_data,
         scene_items=scene_items,
         source_filters=source_filters,
+        extra=extra,
     )
 
 

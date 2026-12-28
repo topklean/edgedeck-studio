@@ -404,6 +404,21 @@ Singleton {
         return o && Array.isArray(o.scenes) ? o.scenes : []
     }
 
+    function obsInputs() {
+        const o = host && host.obs ? host.obs : null
+        return o && Array.isArray(o.inputs) ? o.inputs : []
+    }
+
+    function obsCollections() {
+        const o = host && host.obs ? host.obs : null
+        return o && Array.isArray(o.collections) ? o.collections : []
+    }
+
+    function obsProfiles() {
+        const o = host && host.obs ? host.obs : null
+        return o && Array.isArray(o.profiles) ? o.profiles : []
+    }
+
     function obsSceneSources(sceneName) {
         const o = host && host.obs ? host.obs : null
         if (!o || !o.scene_items || !sceneName) return []
@@ -729,6 +744,10 @@ Singleton {
                 return !!h.setObsSourceFilter(String(p.sourceName), String(p.filterName), false)
             if (cmd === "obs.reconnect" && h && typeof h.reconnectObs === "function")
                 return !!h.reconnectObs()
+            if (cmd.indexOf("obs.") === 0 && h && typeof h.sendObsAction === "function") {
+                const actionName = cmd.slice(4)
+                return !!h.sendObsAction(actionName, p)
+            }
             if (def.handler) {
                 pluginActionRunner.scriptPath = def.handler.indexOf("/") === 0 ? def.handler : (Quickshell.shellDir + "/" + def.handler)
                 pluginActionRunner.payload = JSON.stringify({

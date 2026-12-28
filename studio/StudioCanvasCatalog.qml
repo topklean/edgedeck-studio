@@ -5,6 +5,7 @@ import QtQuick.Layouts
 import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
 import "../core/CanvasDrag.js" as CanvasDrag
+import "../widgets/PluginAction.js" as PluginAction
 import "../design" as Design
 import "../design/Tokens.js" as Tokens
 import "../pages"
@@ -101,13 +102,38 @@ ColumnLayout {
     readonly property int catalogScrollGutter: 10
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
+    readonly property var effectiveCatalog: {
+        const raw = win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : []
+        const base = raw.filter(s => s && s.kind !== "plugin_action")
+        const rt = win && win.service ? win.service.streamDeckRuntime : null
+        const acts = rt && Array.isArray(rt.pluginActions) ? rt.pluginActions : []
+        for (let i = 0; i < acts.length; ++i) {
+            const act = acts[i]
+            if (!act || !act.id) continue
+            const targets = Array.isArray(act.targets) ? act.targets : []
+            if (targets.indexOf("deck") < 0) continue
+            const catLow = String(act.category || "").toLowerCase()
+            const svcs = Array.isArray(act.services) ? act.services : []
+            const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS" : "Utilitaires"
+            base.push({
+                kind: "plugin_action::" + act.id,
+                name: act.fallback || act.id,
+                group: grp,
+                w: 10,
+                h: 6,
+                mw: 5,
+                mh: 4
+            })
+        }
+        return base
+    }
     readonly property var railModel: {
         void(localeTag)
-        return CatalogLogic.buildRailEntries(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], catalogSearchText, i18n)
+        return CatalogLogic.buildRailEntries(effectiveCatalog, catalogSearchText, i18n)
     }
     readonly property var catalogSections: {
         void(localeTag)
-        return CatalogLogic.buildSections(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], selectedCategoryId, catalogSearchText, i18n)
+        return CatalogLogic.buildSections(effectiveCatalog, selectedCategoryId, catalogSearchText, i18n)
     }
     readonly property int catalogTotalCount: railModel && railModel.all ? railModel.all.count : 0
     readonly property int catalogVisibleCount: {
@@ -123,8 +149,17 @@ ColumnLayout {
         if (!win || !win.store || !pid) return map
         const list = win.store.items(pid)
         for (let i = 0; i < list.length; ++i) {
-            const k = list[i] && list[i].kind ? list[i].kind : ""
-            if (k) map[k] = (map[k] || 0) + 1
+            const item = list[i]
+            const k = item && item.kind ? item.kind : ""
+            if (!k) continue
+            map[k] = (map[k] || 0) + 1
+            if (k === "plugin_action" && item.wid) {
+                const eff = JSON.parse(PluginAction.effective(win.store, item.wid))
+                if (eff && eff.actionId) {
+                    const ak = "plugin_action::" + eff.actionId
+                    map[ak] = (map[ak] || 0) + 1
+                }
+            }
         }
         return map
     }
@@ -179,6 +214,15 @@ ColumnLayout {
 
     function addCatalogWidget(kind) {
         const before = win.store.selectedWidget
+        if (typeof kind === "string" && kind.indexOf("plugin_action::") === 0) {
+            const actionId = kind.slice("plugin_action::".length)
+            win.store.addWidget("plugin_action")
+            if (win.store.selectedWidget && win.store.selectedWidget !== before) {
+                win.store.setPluginSetting(win.store.selectedWidget, PluginAction.contract, "actionId", actionId)
+                win.restoreSelectionFocus()
+            }
+            return
+        }
         win.store.addWidget(kind)
         if (win.store.selectedWidget && win.store.selectedWidget !== before) {
             if (LayoutLogic.isTwitchWidget(kind) && win.service && win.service.twitchAccount

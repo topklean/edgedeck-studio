@@ -38,6 +38,9 @@ SplitView {
     property int redoCount: 0
     property var liveStateProvider: null
     property var obsScenesList: []
+    property var obsInputsList: []
+    property var obsCollectionsList: []
+    property var obsProfilesList: []
     property var obsSceneSourcesProvider: null
     property var obsSourceFiltersProvider: null
     property var obsMacrosList: []
@@ -440,13 +443,7 @@ SplitView {
         const cat = activeCategory
         return unifiedActions.filter(a => {
             if (!a || a.id === "none") return false
-            if (cat !== "all") {
-                if (cat === "plugin") {
-                    if (!a.isPlugin) return false
-                } else if (a.group !== cat) {
-                    return false
-                }
-            }
+            if (cat !== "all" && SD.categoryIdForAction(a) !== cat) return false
             if (!q) return true
             const lbl = (a.labelKey ? tr(a.labelKey, null, a.fallback) : a.fallback).toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()
@@ -677,6 +674,9 @@ SplitView {
 
     function optionsForParamSource(source) {
         if (source === "obs_scenes") return Array.isArray(obsScenesList) ? obsScenesList : []
+        if (source === "obs_inputs") return Array.isArray(obsInputsList) ? obsInputsList : []
+        if (source === "obs_collections") return Array.isArray(obsCollectionsList) ? obsCollectionsList : []
+        if (source === "obs_profiles") return Array.isArray(obsProfilesList) ? obsProfilesList : []
         if (source === "obs_sources") {
             const sc = String(activeKeyCfg.params.sceneName || "")
             return (typeof obsSceneSourcesProvider === "function" && sc) ? obsSceneSourcesProvider(sc) : []

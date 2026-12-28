@@ -28,8 +28,11 @@ StudioFold {
     }
     readonly property var curParams: PluginAction.parseParams(prefs.paramsJson)
     readonly property var activeDef: SD.findActionDef(prefs.actionId || "none", pluginActions)
+    readonly property bool hasConfiguredAction: !!(prefs.actionId && prefs.actionId !== "none")
 
-    title: panel.tr("studio.pluginAction.fold", null, "Action du bouton (Plugin / M07)")
+    title: hasConfiguredAction && activeDef && activeDef.fallback
+        ? activeDef.fallback
+        : panel.tr("studio.pluginAction.fold", null, "Action du bouton (Plugin / M07)")
     enabled: editable
 
     function setPref(key, value) {
@@ -50,14 +53,18 @@ StudioFold {
         if (source === "obs_sources") return curParams.sceneName ? sdRuntime.obsSceneSources(String(curParams.sceneName)) : []
         if (source === "obs_filters") return curParams.sourceName ? sdRuntime.obsSourceFilters(String(curParams.sourceName)) : []
         if (source === "obs_macros") return sdRuntime.obsMacros().map(m => m.wid)
+        if (source === "obs_inputs") return sdRuntime.obsInputs()
+        if (source === "obs_collections") return sdRuntime.obsCollections()
+        if (source === "obs_profiles") return sdRuntime.obsProfiles()
         if (source === "audio_nodes") return sdRuntime.audioNodesList().map(n => n.key)
         if (source === "deck_pages") return sdRuntime.deckPagesList().map(p => p.pid)
         return []
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.action", null, "Action") }
+    StudioFieldLabel { visible: !panel.hasConfiguredAction; theme: panel.editorColors; text: panel.tr("streamdeck.inspector.action", null, "Action") }
     StudioComboBox {
         objectName: "pluginActionCombo"
+        visible: !panel.hasConfiguredAction
         Layout.fillWidth: true
         popupZoom: panel.win ? panel.win.uiScale : 1
         model: panel.allActions.map(a => a.labelKey ? panel.tr(a.labelKey, null, a.fallback) : a.fallback)

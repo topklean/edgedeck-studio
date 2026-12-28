@@ -1,7 +1,7 @@
 {
   "id": "obs_actions",
   "name": "OBS Studio Actions",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "apiVersion": 1,
   "dependencies": [],
   "services": ["obs"],
@@ -54,6 +54,170 @@
       "params": [
         { "key": "sourceName", "type": "string", "label": "Source OBS", "required": true, "source": "obs_sources", "placeholder": "Nom de la source…" },
         { "key": "filterName", "type": "string", "label": "Filtre OBS", "required": true, "source": "obs_filters", "placeholder": "Nom du filtre…" }
+      ]
+    },
+    {
+      "id": "obs_actions.stream_toggle",
+      "name": "OBS · Stream ON/OFF",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/stream.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_stream",
+      "params": []
+    },
+    {
+      "id": "obs_actions.record_toggle",
+      "name": "OBS · Enregistrement ON/OFF",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/video.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_record",
+      "params": []
+    },
+    {
+      "id": "obs_actions.record_pause",
+      "name": "OBS · Pause enregistrement",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/video.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_record_pause",
+      "params": []
+    },
+    {
+      "id": "obs_actions.replay_toggle",
+      "name": "OBS · Replay Buffer ON/OFF",
+      "category": "OBS Studio",
+      "icon": "studio/icons/actions/undo.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_replay_buffer",
+      "params": []
+    },
+    {
+      "id": "obs_actions.replay_save",
+      "name": "OBS · Sauvegarder Replay",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/storage.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.save_replay_buffer",
+      "params": []
+    },
+    {
+      "id": "obs_actions.virtualcam_toggle",
+      "name": "OBS · Caméra virtuelle ON/OFF",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/video.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_virtualcam",
+      "params": []
+    },
+    {
+      "id": "obs_actions.studio_mode_toggle",
+      "name": "OBS · Mode Studio ON/OFF",
+      "category": "OBS Studio",
+      "icon": "studio/icons/actions/grid.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_studio_mode",
+      "params": []
+    },
+    {
+      "id": "obs_actions.transition_trigger",
+      "name": "OBS · Transition (Cut)",
+      "category": "OBS Studio",
+      "icon": "studio/icons/actions/transfer.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.trigger_transition",
+      "params": []
+    },
+    {
+      "id": "obs_actions.preview_scene",
+      "name": "OBS · Scène d'aperçu (PRV)",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/obs.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.set_preview_scene",
+      "params": [
+        { "key": "sceneName", "type": "string", "label": "Scène d'aperçu", "required": true, "source": "obs_scenes", "placeholder": "Nom exact de la scène…" }
+      ]
+    },
+    {
+      "id": "obs_actions.scene_collection",
+      "name": "OBS · Collection de scènes",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/folder.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.set_scene_collection",
+      "params": [
+        { "key": "collectionName", "type": "string", "label": "Collection OBS", "required": true, "source": "obs_collections", "placeholder": "Nom de la collection…" }
+      ]
+    },
+    {
+      "id": "obs_actions.profile_set",
+      "name": "OBS · Profil OBS",
+      "category": "OBS Studio",
+      "icon": "studio/icons/actions/profile.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.set_profile",
+      "params": [
+        { "key": "profileName", "type": "string", "label": "Profil OBS", "required": true, "source": "obs_profiles", "placeholder": "Nom du profil…" }
+      ]
+    },
+    {
+      "id": "obs_actions.input_mute_toggle",
+      "name": "OBS · Mute / Unmute audio",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/mic.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.toggle_input_mute",
+      "params": [
+        { "key": "inputName", "type": "string", "label": "Source audio OBS", "required": true, "source": "obs_inputs", "placeholder": "Nom de l'entrée audio…" }
+      ]
+    },
+    {
+      "id": "obs_actions.input_volume",
+      "name": "OBS · Volume audio (dB)",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/audio.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.set_input_volume",
+      "params": [
+        { "key": "inputName", "type": "string", "label": "Source audio OBS", "required": true, "source": "obs_inputs", "placeholder": "Nom de l'entrée audio…" },
+        { "key": "mode", "type": "select", "label": "Mode", "default": "delta", "options": ["delta", "set"] },
+        { "key": "volumeDb", "type": "int", "label": "Niveau / Pas (dB)", "default": -3, "min": -60, "max": 20 }
+      ]
+    },
+    {
+      "id": "obs_actions.media_control",
+      "name": "OBS · Contrôle source média",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/music.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.media_action",
+      "params": [
+        { "key": "inputName", "type": "string", "label": "Source média OBS", "required": true, "source": "obs_inputs", "placeholder": "Nom de la source média…" },
+        { "key": "mediaAction", "type": "select", "label": "Action média", "default": "PLAY_PAUSE", "options": ["PLAY_PAUSE", "RESTART", "STOP"] }
+      ]
+    },
+    {
+      "id": "obs_actions.screenshot",
+      "name": "OBS · Capture d'écran",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/video.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.save_screenshot",
+      "params": [
+        { "key": "sourceName", "type": "string", "label": "Source / scène (vide = active)", "source": "obs_scenes", "placeholder": "Scène active si vide…" },
+        { "key": "filePath", "type": "string", "label": "Chemin PNG (optionnel)", "placeholder": "~/Pictures/obs-….png" }
+      ]
+    },
+    {
+      "id": "obs_actions.record_chapter",
+      "name": "OBS · Chapitre d'enregistrement",
+      "category": "OBS Studio",
+      "icon": "studio/icons/pages/star.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "obs.create_record_chapter",
+      "params": [
+        { "key": "chapterName", "type": "string", "label": "Nom du chapitre (optionnel)", "placeholder": "Ex. Moment fort…" }
       ]
     },
     {

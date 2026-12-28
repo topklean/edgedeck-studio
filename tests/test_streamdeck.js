@@ -131,12 +131,43 @@ const reconVis = SD.resolveKeyVisual(
 );
 check(reconVis.badge === "OK" && reconVis.active === true, "plugin obs.reconnect connected visual");
 
+const extObsPlugin = JSON.parse(fs.readFileSync(path.resolve(__dirname, "..", "plugins/obs_actions/plugin.json"), "utf8"));
+const extMerged = SD.mergePluginActions({ apiVersion: 1, plugins: [extObsPlugin] });
+check(extMerged.length === 21, "obs_actions plugin exposes 21 OBS actions");
+const liveVis = SD.resolveKeyVisual({ actionType: "obs_actions.stream_toggle" }, { obs: { obs_connected: true, streaming: true } }, null, null, extMerged);
+check(liveVis.active === true && liveVis.badge === "LIVE", "obs_actions.stream_toggle LIVE badge");
+const recVis = SD.resolveKeyVisual({ actionType: "obs_actions.record_toggle" }, { obs: { obs_connected: true, recording: true } }, null, null, extMerged);
+check(recVis.active === true && recVis.badge === "REC", "obs_actions.record_toggle REC badge");
+const prvVis = SD.resolveKeyVisual({ actionType: "obs_actions.preview_scene", params: { sceneName: "BRB" } }, { obs: { obs_connected: true, preview_scene: "BRB" } }, null, null, extMerged);
+check(prvVis.active === true && prvVis.badge === "PRV", "obs_actions.preview_scene PRV badge");
+const colVis = SD.resolveKeyVisual({ actionType: "obs_actions.scene_collection", params: { collectionName: "Stream" } }, { obs: { obs_connected: true, current_collection: "Stream" } }, null, null, extMerged);
+check(colVis.active === true && colVis.badge === "ACTIF", "obs_actions.scene_collection ACTIF badge");
+
+// OBS plugin actions must group under "obs" (never an empty/spurious "plugin" category)
+check(SD.categoryIdForAction(extMerged[0]) === "obs", "obs_actions routes to obs category");
+const obsPills = SD.buildCategoryPills(SD.allActions(extMerged), "", null);
+check(!obsPills.some(p => p.id === "plugin"), "no plugin category pill when all plugin actions match native categories");
+const obsPill = obsPills.find(p => p.id === "obs");
+check(obsPill && obsPill.count === 25, "obs pill aggregates 4 native + 21 obs_actions");
+
 // 7. Lot B: PluginAction.js M04 contract & user plugin rootPath resolution
 const PA = loadQmlJs("widgets/PluginAction.js");
-check(PA.contract.kind === "plugin_action" && PA.contract.version === 1, "PluginAction M04 contract");
+const Persist = loadQmlJs("core/LayoutPersistence.js");
+check(PA.contract.kind === "plugin_action" && PA.contract.version === 1 && typeof PA.contract.rules.actionId === "function", "PluginAction M04 contract uses rules");
 const normPa = JSON.parse(PA.preferences({ actionId: "obs_actions.reconnect", paramsJson: '{"sceneName":"Live"}', bgColor: "#181b29", activeColor: "bad" }));
 check(normPa.actionId === "obs_actions.reconnect" && normPa.bgColor === "#181b29" && normPa.activeColor === "", "PluginAction preferences sanitized");
 check(PA.parseParams(normPa.paramsJson).sceneName === "Live", "PluginAction parseParams works");
+// Real M04 LayoutPersistence round-trip (regression guard: rules must allow setPluginSetting + pluginSetting)
+const initPreserved = JSON.stringify({ root: {}, widgets: {} });
+const savedPreserved = Persist.setting(initPreserved, "w-obs-1", "plugin_action", PA.contract, "actionId", true, "obs_actions.stream_toggle");
+check(typeof savedPreserved === "string" && savedPreserved !== initPreserved, "LayoutPersistence accepts PluginAction.contract actionId write");
+const readActionId = Persist.setting(savedPreserved, "w-obs-1", "plugin_action", PA.contract, "actionId", false);
+check(readActionId === "obs_actions.stream_toggle", "LayoutPersistence reads back PluginAction actionId");
+// Deck runtime wiring: WidgetHost must receive deckStore so PluginActionWidget reads dashboard.json
+const hostQml = fs.readFileSync(path.resolve(__dirname, "..", "widgets/WidgetHost.qml"), "utf8");
+const canvasQml = fs.readFileSync(path.resolve(__dirname, "..", "core/DeckCanvas.qml"), "utf8");
+check(hostQml.includes("property var store: null"), "WidgetHost declares store property");
+check(canvasQml.includes("store:canvasRoot.deckStore"), "DeckCanvas passes deckStore to WidgetHost");
 
 const userReg = {
     apiVersion: 1,
