@@ -10,6 +10,18 @@ Rectangle {
     required property var theme
     required property var service
     required property var spec
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    readonly property string defaultTitle: spec ? tr("catalog.widget." + spec.kind, null, spec.name) : ""
+    readonly property string rawUnit: options.monitorUnit || (spec && spec.unit ? spec.unit : "")
+    readonly property string unit: (rawUnit === "Gio" || rawUnit === "Mio" || rawUnit === "Mo/s") ? tr("catalog.unit." + rawUnit, null, rawUnit) : rawUnit
     property bool frameless: false
     property var options: ({})
     property string customTitle: ""
@@ -23,7 +35,6 @@ Rectangle {
     property string lastIdentity: ""
     property real lastStamp: -1
     readonly property string chartStyle: options.monitorStyle && options.monitorStyle !== "auto" ? options.monitorStyle : spec.defaultStyle
-    readonly property string unit: options.monitorUnit || spec.unit || ""
     readonly property bool numeric: sample !== null && typeof sample.value === "number" && Number.isFinite(sample.value)
     readonly property bool availableValue: sample !== null && sample.value !== null && sample.value !== undefined
     readonly property real lower: options.monitorMin || 0
@@ -47,7 +58,7 @@ Rectangle {
         if (typeof v !== "number") return String(v)
         if (spec.kind === "uptime" && !options.monitorUnit) {
             let days=Math.floor(v/86400), h=Math.floor(v/3600)%24, m=Math.floor(v/60)%60
-            return (days?days+"j ":"")+h+"h "+String(m).padStart(2,"0")+"m"
+            return (days?days+tr("widget.monitor.dayShort", null, "j")+" ":"")+h+"h "+String(m).padStart(2,"0")+"m"
         }
         return String(Math.round(v*100)/100)+(suffix ? " "+suffix : "")
     }
@@ -55,8 +66,8 @@ Rectangle {
         if (!service || !spec) return
         if (demo) {
             let now=Date.now()/1000, v=Math.max(0,Math.min(100,demoValue)), seconds=options.monitorHistory||60
-            let rows=Array.from({length:5},(_,i)=>({name:"Exemple "+(i+1),value:Math.min(100,Math.round(v*(.72+i*.14)))}))
-            sample={id:"demo",name:"Simulation",value:v,max:100,rows:rows,stamp:now,detail:"Simulation active"}
+            let rows=Array.from({length:5},(_,i)=>({name:tr("widget.monitor.demoExample", { index: i + 1 }, "Exemple " + (i + 1)),value:Math.min(100,Math.round(v*(.72+i*.14)))}))
+            sample={id:"demo",name:tr("widget.monitor.demoName", null, "Simulation"),value:v,max:100,rows:rows,stamp:now,detail:tr("widget.monitor.demoActive", null, "Simulation active")}
             history=Array.from({length:25},(_,i)=>({t:now-seconds+i*seconds/24,v:i===24?v:Math.max(0,Math.min(100,v*(.55+(i%5)*.11)+Math.sin(i*1.9)*8))}))
             lastIdentity="demo";lastStamp=now
             return
@@ -77,7 +88,7 @@ Rectangle {
         if(!history.length)return ""
         let lo=Infinity,hi=-Infinity,sum=0
         for(let p of history){lo=Math.min(lo,p.v);hi=Math.max(hi,p.v);sum+=p.v}
-        return "min "+format(lo,unit)+" · moy "+format(sum/history.length,unit)+" · max "+format(hi,unit)
+        return "min "+format(lo,unit)+" · "+tr("widget.monitor.avg", null, "moy")+" "+format(sum/history.length,unit)+" · max "+format(hi,unit)
     }
     Component.onCompleted: refresh()
     onOptionsChanged: refresh()
@@ -92,13 +103,13 @@ Rectangle {
             anchors.fill: parent
             anchors.margins: Math.min(10, Math.max(3,tile.height/15))
             spacing: 3
-        Text { Layout.fillWidth:true; visible:!tile.options.monitorHideTitle; text:tile.customTitle || tile.spec.name; color:tile.accent; font.pixelSize:Math.min(16,Math.max(10,tile.valueSize*.55)); font.bold:true; horizontalAlignment:tile.chartStyle==="ring"?Text.AlignHCenter:Text.AlignLeft; elide:Text.ElideRight; textFormat:Text.PlainText }
+        Text { Layout.fillWidth:true; visible:!tile.options.monitorHideTitle; text:tile.customTitle || tile.defaultTitle; color:tile.accent; font.pixelSize:Math.min(16,Math.max(10,tile.valueSize*.55)); font.bold:true; horizontalAlignment:tile.chartStyle==="ring"?Text.AlignHCenter:Text.AlignLeft; elide:Text.ElideRight; textFormat:Text.PlainText }
         Text {
             Layout.fillWidth:true
             Layout.fillHeight:!tile.hasChart && !tile.hasTable
             Layout.preferredHeight: tile.hasChart || tile.hasTable ? Math.min(tile.valueSize*1.35,tile.height*.28) : 0
             visible:(!tile.hasTable || tile.chartStyle==="table") && !(tile.hasChart && tile.chartStyle==="ring")
-            text:tile.availableValue ? tile.format(tile.sample.value,tile.unit) : (tile.spec.target && !tile.options.monitorSource ? "Cible à configurer" : "Indisponible")
+            text:tile.availableValue ? tile.format(tile.sample.value,tile.unit) : (tile.spec.target && !tile.options.monitorSource ? tile.tr("widget.monitor.configureTarget", null, "Cible à configurer") : tile.tr("widget.monitor.unavailable", null, "Indisponible"))
             color:tile.availableValue ? tile.chartStyle==="status" && ["active","up","connected","ok"].includes(String(tile.sample.value).toLowerCase()) ? "#7de1a2" : tile.chartStyle==="status" && ["failed","down","inactive"].includes(String(tile.sample.value).toLowerCase()) ? "#ef7777" : tile.theme.text : tile.theme.muted
             font.pixelSize:tile.valueSize; font.bold:true; fontSizeMode:Text.Fit; minimumPixelSize:9; textFormat:Text.PlainText; wrapMode:Text.Wrap; verticalAlignment:Text.AlignVCenter
         }

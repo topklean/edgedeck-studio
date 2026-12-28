@@ -10,6 +10,17 @@ Rectangle {
     required property var theme
     required property var service
     required property var spec
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
+        let text = typeof fallbackText === "string" ? fallbackText : key
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+    readonly property string defaultTitle: spec ? tr("catalog.widget." + spec.kind, null, spec.name) : ""
+    readonly property string speedUnit: tr("catalog.unit.Mo/s", null, "Mo/s")
     property bool frameless: false
     property var options: ({})
     property string customTitle: ""
@@ -43,10 +54,10 @@ Rectangle {
             anchors.fill: parent
             anchors.margins: Math.min(10,Math.max(4,tile.height/15))
             spacing: 4
-        Text { Layout.fillWidth:true; visible:!tile.options.monitorHideTitle; text:tile.customTitle || tile.spec.name; color:tile.accent; font.bold:true; font.pixelSize:tile.titleSize; elide:Text.ElideRight; textFormat:Text.PlainText }
+        Text { Layout.fillWidth:true; visible:!tile.options.monitorHideTitle; text:tile.customTitle || tile.defaultTitle; color:tile.accent; font.bold:true; font.pixelSize:tile.titleSize; elide:Text.ElideRight; textFormat:Text.PlainText }
         Item {
             Layout.fillWidth:true; Layout.fillHeight:true; visible:!tile.network; clip:true
-            Text { anchors.centerIn:parent; visible:tile.rows.length===0; text:"Indisponible"; color:tile.theme.muted; font.pixelSize:tile.titleSize }
+            Text { anchors.centerIn:parent; visible:tile.rows.length===0; text:tile.tr("widget.monitor.unavailable", null, "Indisponible"); color:tile.theme.muted; font.pixelSize:tile.titleSize }
             Column {
                 id: rowList; anchors.fill:parent; spacing:2
                 readonly property int capacity: Math.max(1,Math.floor(height/Math.max(22,tile.titleSize*1.6)))
@@ -71,8 +82,8 @@ Rectangle {
         RowLayout {
             visible:tile.network
             Layout.fillWidth:true; spacing:5
-            Text { Layout.fillWidth:true; text:"↓ "+tile.numberText(tile.current.rx," Mo/s"); color:tile.accent; font.pixelSize:tile.titleSize; font.bold:true; elide:Text.ElideRight }
-            Text { Layout.fillWidth:true; text:"↑ "+tile.numberText(tile.current.tx," Mo/s"); color:tile.secondary; font.pixelSize:tile.titleSize; font.bold:true; horizontalAlignment:Text.AlignRight; elide:Text.ElideRight }
+            Text { Layout.fillWidth:true; text:"↓ "+tile.numberText(tile.current.rx," "+tile.speedUnit); color:tile.accent; font.pixelSize:tile.titleSize; font.bold:true; elide:Text.ElideRight }
+            Text { Layout.fillWidth:true; text:"↑ "+tile.numberText(tile.current.tx," "+tile.speedUnit); color:tile.secondary; font.pixelSize:tile.titleSize; font.bold:true; horizontalAlignment:Text.AlignRight; elide:Text.ElideRight }
         }
         Canvas {
             id:graph; visible:tile.network; Layout.fillWidth:true; Layout.fillHeight:true

@@ -190,7 +190,7 @@ StudioFold {
                         Layout.fillWidth: true
                         popupZoom: panel.win ? panel.win.uiScale : 1
                         readonly property var typeIds: ObsMacro.stepTypes.map(t => t.id)
-                        model: ObsMacro.stepTypes.map(t => t.label)
+                        model: ObsMacro.stepTypes.map(t => panel.tr("studio.obs.macroStep." + t.id, null, t.label))
                         currentIndex: Math.max(0, typeIds.indexOf(stepCard.stepType))
                         onActivated: panel.changeStepType(stepCard.index, typeIds[currentIndex])
                     }
@@ -361,13 +361,14 @@ StudioFold {
                 required property var modelData
                 readonly property bool chosen: panel.prefs.icon === modelData.id
                 readonly property string relPath: ObsMacro.iconFile(modelData.id)
+                readonly property string iconText: panel.tr("studio.obs.icon." + modelData.id, null, modelData.label)
                 objectName: "obsMacroIconChoice-" + modelData.id
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredHeight: 54
                 highlighted: chosen
-                text: modelData.label
-                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: modelData.label }, "Icône " + modelData.label) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
+                text: iconText
+                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: iconText }, "Icône " + iconText) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
                 onClicked: panel.setIcon(modelData.id)
                 contentItem: ColumnLayout {
                     spacing: 3
@@ -392,7 +393,7 @@ StudioFold {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: iconChoice.modelData.label
+                        text: iconChoice.iconText
                         color: iconChoice.chosen ? panel.editorColors.accentText : panel.editorColors.text
                         font.pixelSize: 11
                         font.bold: iconChoice.chosen

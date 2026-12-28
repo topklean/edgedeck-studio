@@ -150,10 +150,10 @@ Item {
         MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; i18n:host.i18n; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
     }
     Component { id:summaryComp
-        MonitorSummary { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation }
+        MonitorSummary { frameless:host.frameless; theme:host.theme; i18n:host.i18n; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation }
     }
     Component { id:monitorComp
-        MonitorWidget { frameless:host.frameless; theme:host.theme; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation; demoValue:host.monitorDemoValue }
+        MonitorWidget { frameless:host.frameless; theme:host.theme; i18n:host.i18n; service:host.service; spec:host.monitorSpec; options:host.monitorOptions; customTitle:host.label; valueSize:host.valueSize; navigation:host.navigation; demoValue:host.monitorDemoValue }
     }
     Component { id:metricComp
         MetricWidget { frameless:host.frameless; property var values:host.metricData(); theme:host.theme; label:host.kind==="text"?"":host.label||values[0]; value:values[1]; detail:values[2]; fraction:values[3]; valueSize:host.valueSize; titleVAlign:host.titleVAlign; showTitle:host.showTitle; history:host.kind==="cpu"?host.service.cpuHistory:[] }

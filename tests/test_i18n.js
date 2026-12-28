@@ -125,4 +125,103 @@ assert.ok(read('studio/StudioMusicPlayerProperties.qml').includes('panel.tr("stu
 assert.ok(read('widgets/MusicPlayerWidget.qml').includes('root.tr("music.queueHeading"'));
 assert.ok(read('widgets/MusicPlayerWidget.qml').includes('root.trn("music.filteredTracksLabel"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3+4 wiring PASS');
+// Lot 4d Catalog categories, 131 widget names, descriptions, OBS/page icons & Monitor widgets
+const LayoutCatalog = loadPlain('core/LayoutCatalog.js');
+const StudioCatalog = loadPlain('studio/StudioCatalog.js');
+const ObsScene = loadPlain('widgets/ObsScene.js');
+const ObsSource = loadPlain('widgets/ObsSource.js');
+const ObsFilter = loadPlain('widgets/ObsFilter.js');
+const ObsMacro = loadPlain('widgets/ObsMacro.js');
+const pageIconsCatalog = JSON.parse(read('backend/icon_theme_catalog.json'));
+
+function loadPlain(relPath) {
+    const ctx = vm.createContext({});
+    vm.runInContext(read(relPath).replace(/^\.pragma library\s*/m, ''), ctx);
+    return ctx;
+}
+const enDict = dicts.en;
+const frDict = dicts.fr;
+const tEn = (key, params, fallback) => I.translate(dicts, 'en', 'en', key, params, fallback);
+const tFr = (key, params, fallback) => I.translate(dicts, 'fr', 'en', key, params, fallback);
+
+// 100% of the 131 catalog widgets have EN & FR keys, and FR matches spec.name
+assert.equal(LayoutCatalog.catalog.length, 131);
+for (const spec of LayoutCatalog.catalog) {
+    const k = 'catalog.widget.' + spec.kind;
+    assert.ok(typeof enDict[k] === 'string' && enDict[k].length > 0, 'Missing EN widget name: ' + k);
+    assert.ok(typeof frDict[k] === 'string' && frDict[k].length > 0, 'Missing FR widget name: ' + k);
+    assert.equal(frDict[k], spec.name, 'FR widget name drift for ' + spec.kind);
+}
+
+// StudioCatalog localized rail, sections, descriptions and bilingual search
+const enRail = StudioCatalog.buildRailEntries(LayoutCatalog.catalog, '', tEn);
+assert.equal(enRail.all.label, 'All');
+assert.equal(enRail.creation.find(r => r.id === 'Multimédia').label, 'Multimedia');
+assert.equal(enRail.creation.find(r => r.id === 'Utilitaires').label, 'Utilities');
+assert.equal(enRail.monitoring.find(r => r.id === 'summary').label, 'Overview');
+assert.equal(enRail.monitoring.find(r => r.id === 'Stockage').label, 'Storage');
+assert.equal(enRail.monitoring.find(r => r.id === 'Réseau').label, 'Network');
+assert.equal(enRail.monitoring.find(r => r.id === 'Matériel').label, 'Hardware');
+
+const frRail = StudioCatalog.buildRailEntries(LayoutCatalog.catalog, '', tFr);
+assert.equal(frRail.all.label, 'Tout');
+
+const gpuTempSpec = LayoutCatalog.catalog.find(c => c.kind === 'gpu_temp');
+const gpuTempEn = StudioCatalog.describeWidget(gpuTempSpec, true, tEn);
+assert.equal(gpuTempEn.displayName, 'GPU temperature');
+assert.equal(gpuTempEn.subtitle, 'Gauge · °C');
+assert.ok(gpuTempEn.tooltip.includes('GPU temperature') && gpuTempEn.tooltip.includes('Size 14×8 (min 7×4)'));
+
+const vramPctSpec = LayoutCatalog.catalog.find(c => c.kind === 'vram_pct');
+assert.equal(StudioCatalog.describeWidget(vramPctSpec, false, tEn).displayName, 'VRAM used (%)');
+assert.equal(StudioCatalog.describeWidget(LayoutCatalog.catalog.find(c => c.kind === 'ram_used'), true, tEn).subtitle, 'Bar · GiB');
+assert.equal(StudioCatalog.describeWidget(LayoutCatalog.catalog.find(c => c.kind === 'group_frame'), true, tEn).tagText, 'Back');
+assert.equal(StudioCatalog.describeWidget(LayoutCatalog.catalog.find(c => c.kind === 'favorites'), true, tEn).tagText, 'Full');
+
+// Bilingual search works in EN and FR
+const enGpuSearch = StudioCatalog.buildSections(LayoutCatalog.catalog, '', 'gpu temperature', tEn);
+assert.equal(enGpuSearch.length, 1);
+assert.ok(enGpuSearch[0].items.some(i => i.kind === 'gpu_temp'));
+const enStorageSearch = StudioCatalog.buildSections(LayoutCatalog.catalog, '', 'disk write', tEn);
+assert.equal(enStorageSearch.length, 1);
+assert.ok(enStorageSearch[0].items.some(i => i.kind === 'disk_write'));
+
+// 100% of OBS icons & macro steps have EN & FR keys
+for (const icon of ObsScene.icons) {
+    const k = icon.id === 'alert' ? 'studio.obs.icon.alertSpecial' : ('studio.obs.icon.' + icon.id);
+    assert.ok(enDict[k] && frDict[k], 'Missing ObsScene icon key: ' + k);
+}
+for (const icon of ObsSource.icons.concat(ObsFilter.icons)) {
+    const k = icon.id === 'intermission' ? 'studio.obs.icon.intermissionOverlay' : ('studio.obs.icon.' + icon.id);
+    assert.ok(enDict[k] && frDict[k], 'Missing ObsSource/Filter icon key: ' + k);
+}
+for (const icon of ObsMacro.icons) {
+    const k = 'studio.obs.icon.' + icon.id;
+    assert.ok(enDict[k] && frDict[k], 'Missing ObsMacro icon key: ' + k);
+}
+for (const step of ObsMacro.stepTypes) {
+    const k = 'studio.obs.macroStep.' + step.id;
+    assert.ok(enDict[k] && frDict[k], 'Missing ObsMacro step key: ' + k);
+}
+// 100% of page icon categories & icons have EN & FR keys
+for (const cat of pageIconsCatalog.categories) {
+    const k = 'pageIcons.cat.' + cat.id;
+    assert.ok(enDict[k] && frDict[k], 'Missing page icon category key: ' + k);
+}
+for (const ic of pageIconsCatalog.icons) {
+    const k = 'pageIcons.icon.' + ic.key;
+    assert.ok(enDict[k] && frDict[k], 'Missing page icon key: ' + k);
+}
+
+// Static QML wiring checks for Lot 4d
+assert.ok(read('studio/StudioCanvasCatalog.qml').includes('CatalogLogic.describeWidget(spec, singleCategory, canvasPanel.i18n)'));
+assert.ok(read('studio/StudioWidgetProperties.qml').includes('propertiesPanel.tr("catalog.widget." + s.kind'));
+assert.ok(read('studio/StudioObsSceneProperties.qml').includes('studio.obs.icon.'));
+assert.ok(read('studio/StudioObsSourceProperties.qml').includes('studio.obs.icon.'));
+assert.ok(read('studio/StudioObsFilterProperties.qml').includes('studio.obs.icon.'));
+assert.ok(read('studio/StudioObsMacroProperties.qml').includes('studio.obs.macroStep.'));
+assert.ok(read('studio/StudioPageIconDialog.qml').includes('pageIcons.icon.'));
+assert.ok(read('widgets/MonitorWidget.qml').includes('catalog.widget.'));
+assert.ok(read('widgets/MonitorSummary.qml').includes('catalog.widget.'));
+
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices, 131 catalog widgets, icons and Lots 1+2+3+4 wiring PASS');

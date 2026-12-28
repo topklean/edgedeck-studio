@@ -170,7 +170,7 @@ Popup {
                     rightPadding: 10
                     hoverEnabled: true
                     focusPolicy: Qt.NoFocus
-                    text: modelData.label
+                    text: dlg.tr("pageIcons.cat." + modelData.id, null, modelData.label)
                     onClicked: dlg.selectedCategory = modelData.id
                     background: Rectangle {
                         radius: 13
@@ -257,13 +257,14 @@ Popup {
                             id: iconChoice
                             required property var modelData
                             readonly property bool chosen: dlg.currentIconKey === modelData.key
+                            readonly property string iconText: dlg.tr("pageIcons.icon." + modelData.key, null, modelData.label)
                             objectName: "pageIconChoice_" + modelData.key
                             width: 102
                             height: 76
                             padding: 6
                             hoverEnabled: true
                             focusPolicy: Qt.NoFocus
-                            Accessible.name: modelData.label
+                            Accessible.name: iconText
                             onClicked: dlg.applyIcon(modelData.key)
 
                             background: Rectangle {
@@ -299,7 +300,7 @@ Popup {
                                 Text {
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
-                                    text: iconChoice.modelData.label
+                                    text: iconChoice.iconText
                                     color: iconChoice.chosen ? dlg.editorColors.accentText : dlg.editorColors.text
                                     font.pixelSize: 11
                                     font.bold: iconChoice.chosen

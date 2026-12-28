@@ -144,13 +144,14 @@ StudioFold {
                 required property var modelData
                 readonly property bool chosen: panel.prefs.icon === modelData.id
                 readonly property string relPath: ObsSource.iconFile(modelData.id, false)
+                readonly property string iconText: panel.tr(modelData.id === "intermission" ? "studio.obs.icon.intermissionOverlay" : ("studio.obs.icon." + modelData.id), null, modelData.label)
                 objectName: "obsSourceIconChoice-" + modelData.id
                 Layout.fillWidth: true
                 Layout.minimumWidth: 0
                 Layout.preferredHeight: 54
                 highlighted: chosen
-                text: modelData.label
-                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: modelData.label }, "Icône " + modelData.label) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
+                text: iconText
+                Accessible.name: panel.tr("studio.obs.iconAccessible", { label: iconText }, "Icône " + iconText) + (chosen ? panel.tr("studio.obs.iconSelectedSuffix", null, " — sélectionnée") : "")
                 onClicked: panel.setPreference("icon", modelData.id)
                 contentItem: ColumnLayout {
                     spacing: 3
@@ -175,7 +176,7 @@ StudioFold {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: iconChoice.modelData.label
+                        text: iconChoice.iconText
                         color: iconChoice.chosen ? panel.editorColors.accentText : panel.editorColors.text
                         font.pixelSize: 11
                         font.bold: iconChoice.chosen

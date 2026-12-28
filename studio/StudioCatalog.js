@@ -83,33 +83,71 @@ function isFullPage(spec) {
     return !!spec && Number(spec.w) >= 60 && Number(spec.h) >= 16;
 }
 
-function styleLabel(spec) {
+function _tr(t, key, params, fallback) {
+    if (typeof t === "function") return t(key, params, fallback);
+    if (t && typeof t.t === "function") return t.t(key, params, fallback);
+    let text = fallback !== undefined ? String(fallback) : String(key);
+    if (params && typeof params === "object") {
+        for (const k in params) text = text.split("{" + k + "}").join(String(params[k]));
+    }
+    return text;
+}
+
+function categoryLabel(idOrGroup, fallback, t) {
+    const raw = idOrGroup === undefined || idOrGroup === null ? "" : String(idOrGroup);
+    const key = (raw === "" || raw === "Tout") ? "catalog.cat.all" : ("catalog.cat." + raw);
+    const fb = fallback !== undefined ? String(fallback) : (raw || "Tout");
+    return _tr(t, key, null, fb);
+}
+
+function widgetName(spec, t) {
+    if (!spec) return "";
+    const fb = spec.name || spec.kind || "";
+    return spec.kind ? _tr(t, "catalog.widget." + spec.kind, null, fb) : fb;
+}
+
+function unitLabel(unit, t) {
+    if (!unit) return "";
+    const u = String(unit);
+    if (u === "Gio" || u === "Mio" || u === "Mo/s") return _tr(t, "catalog.unit." + u, null, u);
+    return u;
+}
+
+function styleLabel(spec, t) {
     if (!spec) return "";
     if (spec.defaultStyle && STYLE_LABELS[spec.defaultStyle])
-        return STYLE_LABELS[spec.defaultStyle];
-    if (spec.backdrop) return "Arrière-plan";
-    if (isFullPage(spec)) return "Pleine page";
-    if (spec.summary) return "Synthèse";
-    if (spec.media) return "Contrôle média";
-    if (spec.group === "OBS") return "Action OBS";
-    if (spec.kind === "audio") return "Mixeur";
-    if (spec.kind === "audio_waveform") return "Visualiseur";
-    if (spec.kind === "music_player") return "Lecteur audio";
-    if (spec.kind === "twitch_favorites") return "Liste favoris";
-    if (spec.kind === "stream_status") return "Statut live";
-    if (spec.kind === "chat") return "Chat live";
+        return _tr(t, "catalog.style." + spec.defaultStyle, null, STYLE_LABELS[spec.defaultStyle]);
+    if (spec.backdrop) return _tr(t, "catalog.style.backdrop", null, "Arrière-plan");
+    if (isFullPage(spec)) return _tr(t, "catalog.style.fullPage", null, "Pleine page");
+    if (spec.summary) return _tr(t, "catalog.style.summary", null, "Synthèse");
+    if (spec.media) return _tr(t, "catalog.style.media", null, "Contrôle média");
+    if (spec.group === "OBS") return _tr(t, "catalog.style.obsAction", null, "Action OBS");
+    if (spec.kind === "audio") return _tr(t, "catalog.style.audio", null, "Mixeur");
+    if (spec.kind === "audio_waveform") return _tr(t, "catalog.style.audioWaveform", null, "Visualiseur");
+    if (spec.kind === "music_player") return _tr(t, "catalog.style.musicPlayer", null, "Lecteur audio");
+    if (spec.kind === "twitch_favorites") return _tr(t, "catalog.style.twitchFavorites", null, "Liste favoris");
+    if (spec.kind === "stream_status") return _tr(t, "catalog.style.streamStatus", null, "Statut live");
+    if (spec.kind === "chat") return _tr(t, "catalog.style.chat", null, "Chat live");
     return "";
 }
 
-function matchesSearch(spec, normalizedQuery) {
+function matchesSearch(spec, normalizedQuery, t) {
     if (!normalizedQuery) return true;
     if (!spec) return false;
+    const locName = t ? widgetName(spec, t) : "";
+    const locGroup = t && spec.group ? categoryLabel(spec.group, spec.group, t) : "";
+    const locStyle = t ? styleLabel(spec, t) : "";
+    const locUnit = t && spec.unit ? unitLabel(spec.unit, t) : "";
     const haystack = normalizeSearch(
         (spec.name || "") + " " +
+        locName + " " +
         (spec.group || "") + " " +
+        locGroup + " " +
         (spec.kind || "") + " " +
-        styleLabel(spec) + " " +
-        (spec.unit || "")
+        styleLabel(spec, null) + " " +
+        locStyle + " " +
+        (spec.unit || "") + " " +
+        locUnit
     );
     const terms = normalizedQuery.split(/\s+/).filter(Boolean);
     for (let i = 0; i < terms.length; ++i) {
@@ -161,7 +199,7 @@ function orderedCategoryDefs(catalog) {
     return { creation: creation, monitoring: monitoring };
 }
 
-function buildRailEntries(catalog, searchQuery) {
+function buildRailEntries(catalog, searchQuery, t) {
     const list = Array.isArray(catalog) ? catalog : [];
     const query = normalizeSearch(searchQuery);
     const defs = orderedCategoryDefs(list);
@@ -175,18 +213,19 @@ function buildRailEntries(catalog, searchQuery) {
         if (!item || !item.group) continue;
         const g = item.group;
         totalByGroup[g] = (totalByGroup[g] || 0) + 1;
-        if (matchesSearch(item, query)) {
+        if (matchesSearch(item, query, t)) {
             matchByGroup[g] = (matchByGroup[g] || 0) + 1;
             totalMatches++;
         }
     }
 
     const allInfo = categoryIconInfo("Tout");
+    const allLabel = categoryLabel("all", "Tout", t);
     const entries = [{
         id: "",
         name: "",
-        label: "Tout",
-        fullLabel: "Tout (" + list.length + ")",
+        label: allLabel,
+        fullLabel: allLabel + " (" + list.length + ")",
         block: "all",
         groups: null,
         count: list.length,
@@ -210,11 +249,12 @@ function buildRailEntries(catalog, searchQuery) {
             blockTotal += count;
             blockMatches += mCount;
             const info = categoryIconInfo(def.id);
+            const locLabel = categoryLabel(def.id, def.label, t);
             rows.push({
                 id: def.id,
                 name: def.id,
-                label: def.label,
-                fullLabel: def.label + " (" + count + ")",
+                label: locLabel,
+                fullLabel: locLabel + " (" + count + ")",
                 block: def.block,
                 groups: def.groups,
                 count: count,
@@ -241,7 +281,7 @@ function buildRailEntries(catalog, searchQuery) {
     };
 }
 
-function buildSections(catalog, selectedCategoryId, searchQuery) {
+function buildSections(catalog, selectedCategoryId, searchQuery, t) {
     const list = Array.isArray(catalog) ? catalog : [];
     const query = normalizeSearch(searchQuery);
     const defs = orderedCategoryDefs(list);
@@ -260,7 +300,7 @@ function buildSections(catalog, selectedCategoryId, searchQuery) {
             for (let j = 0; j < list.length; ++j) {
                 const item = list[j];
                 if (!item || item.group !== targetGroup) continue;
-                if (!matchesSearch(item, query)) continue;
+                if (!matchesSearch(item, query, t)) continue;
                 items.push(item);
             }
         }
@@ -268,7 +308,7 @@ function buildSections(catalog, selectedCategoryId, searchQuery) {
             const info = categoryIconInfo(def.id);
             sections.push({
                 id: def.id,
-                title: def.label,
+                title: categoryLabel(def.id, def.label, t),
                 block: def.block,
                 icon: info.path,
                 brand: info.brand,
@@ -280,9 +320,10 @@ function buildSections(catalog, selectedCategoryId, searchQuery) {
     return sections;
 }
 
-function describeWidget(spec, singleCategorySelected) {
+function describeWidget(spec, singleCategorySelected, t) {
     if (!spec) {
         return {
+            displayName: "",
             iconPath: "",
             isBrand: false,
             subtitle: "",
@@ -294,37 +335,47 @@ function describeWidget(spec, singleCategorySelected) {
             tooltip: ""
         };
     }
+    const displayName = widgetName(spec, t);
+    const groupLabel = spec.group ? categoryLabel(spec.group, spec.group, t) : "";
     const brand = brandIcon(spec.kind);
     const catInfo = categoryIconInfo(spec.group);
     const iconPath = brand || catInfo.path;
     const isBrand = brand.length > 0 || catInfo.brand;
-    const style = styleLabel(spec);
-    const unit = spec.unit ? String(spec.unit) : "";
+    const style = styleLabel(spec, t);
+    const unit = spec.unit ? unitLabel(spec.unit, t) : "";
     const full = isFullPage(spec);
     const backdrop = !!spec.backdrop;
     const single = !!spec.single;
     const sizeText = (spec.w || 0) + "×" + (spec.h || 0);
-    const tagText = backdrop ? "Fond" : full ? "Plein" : sizeText;
+    const tagText = backdrop
+        ? _tr(t, "catalog.tag.backdrop", null, "Fond")
+        : full
+            ? _tr(t, "catalog.tag.full", null, "Plein")
+            : sizeText;
 
     let subtitle = "";
     if (singleCategorySelected) {
         if (style && unit) subtitle = style + " · " + unit;
         else if (style) subtitle = style;
         else if (unit) subtitle = unit;
-        else subtitle = spec.group || "";
+        else subtitle = groupLabel;
     } else {
-        if (style) subtitle = (spec.group || "") + " · " + style;
-        else subtitle = spec.group || "";
+        if (style) subtitle = groupLabel + " · " + style;
+        else subtitle = groupLabel;
     }
 
-    const parts = [spec.name || spec.kind];
-    if (spec.group) parts.push(spec.group);
+    const parts = [displayName || spec.kind];
+    if (groupLabel) parts.push(groupLabel);
     if (style) parts.push(unit ? (style + " (" + unit + ")") : style);
-    parts.push("Taille " + sizeText + (spec.mw && spec.mh ? " (min " + spec.mw + "×" + spec.mh + ")" : ""));
-    if (backdrop) parts.push("Arrière-plan");
-    if (single) parts.push("Instance unique");
+    const minText = spec.mw && spec.mh ? (spec.mw + "×" + spec.mh) : "";
+    parts.push(minText
+        ? _tr(t, "catalog.tooltip.sizeMin", { size: sizeText, min: minText }, "Taille " + sizeText + " (min " + minText + ")")
+        : _tr(t, "catalog.tooltip.size", { size: sizeText }, "Taille " + sizeText));
+    if (backdrop) parts.push(_tr(t, "catalog.style.backdrop", null, "Arrière-plan"));
+    if (single) parts.push(_tr(t, "catalog.tooltip.single", null, "Instance unique"));
 
     return {
+        displayName: displayName,
         iconPath: iconPath,
         isBrand: isBrand,
         subtitle: subtitle,

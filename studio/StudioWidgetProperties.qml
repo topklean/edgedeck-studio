@@ -645,7 +645,14 @@ StudioSection {
             }
             ColumnLayout {
                 width: Math.max(0, props.availableWidth - propertiesPanel.scrollGutter); spacing:7
-                StudioHeading { theme: propertiesPanel.editorColors; text:win.selected?win.store.spec(win.selected.kind).name:"" }
+                StudioHeading {
+                    theme: propertiesPanel.editorColors
+                    text: {
+                        if (!win.selected) return ""
+                        const s = win.store.spec(win.selected.kind)
+                        return s ? propertiesPanel.tr("catalog.widget." + s.kind, null, s.name) : ""
+                    }
+                }
                 StudioFold {
                     title: propertiesPanel.tr("studio.inspector.generalFold", null, "Général"); expanded:true
                     RowLayout {

@@ -33,6 +33,11 @@ ColumnLayout {
         }
         return text
     }
+    function widgetLabel(kind) {
+        const s = win && win.store ? win.store.spec(kind) : null
+        return CatalogLogic.widgetName(s, i18n) || (s ? s.name : kind)
+    }
+    readonly property string localeTag: i18n ? i18n.effectiveLocale : ""
     function brandIcon(kind) { return CatalogLogic.brandIcon(kind) }
     function categoryIconInfo(group) { return CatalogLogic.categoryIconInfo(group) }
     property string selectedCategoryId: ""
@@ -49,9 +54,15 @@ ColumnLayout {
     readonly property int catalogScrollGutter: 10
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
-    readonly property var railModel: CatalogLogic.buildRailEntries(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], catalogSearchText)
+    readonly property var railModel: {
+        void(localeTag)
+        return CatalogLogic.buildRailEntries(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], catalogSearchText, i18n)
+    }
     readonly property var categoryEntries: railModel ? railModel.flat : []
-    readonly property var catalogSections: CatalogLogic.buildSections(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], selectedCategoryId, catalogSearchText)
+    readonly property var catalogSections: {
+        void(localeTag)
+        return CatalogLogic.buildSections(win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : [], selectedCategoryId, catalogSearchText, i18n)
+    }
     readonly property int catalogTotalCount: railModel && railModel.all ? railModel.all.count : 0
     readonly property int catalogVisibleCount: {
         let total = 0
@@ -425,7 +436,10 @@ ColumnLayout {
         property bool singleCategory: false
         property bool compact: false
         property int pageCount: 0
-        readonly property var meta: CatalogLogic.describeWidget(spec, singleCategory)
+        readonly property var meta: {
+            void(canvasPanel.localeTag)
+            return CatalogLogic.describeWidget(spec, singleCategory, canvasPanel.i18n)
+        }
         readonly property bool onPage: pageCount > 0
 
         objectName: "catalogCard_" + spec.kind
@@ -435,7 +449,7 @@ ColumnLayout {
         implicitHeight: compact ? 34 : 52
         padding: compact ? 6 : 8
         hoverEnabled: true
-        Accessible.name: canvasPanel.tr("studio.catalog.addWidgetAccessible", { name: spec.name }, "Ajouter " + spec.name)
+        Accessible.name: canvasPanel.tr("studio.catalog.addWidgetAccessible", { name: catalogCard.meta.displayName || spec.name }, "Ajouter " + (catalogCard.meta.displayName || spec.name))
 
         background: Rectangle {
             radius: catalogCard.compact ? 5 : 7
@@ -486,7 +500,7 @@ ColumnLayout {
 
                 Text {
                     Layout.fillWidth: true
-                    text: catalogCard.spec.name
+                    text: catalogCard.meta.displayName || catalogCard.spec.name
                     font.pixelSize: 13
                     font.bold: true
                     color: canvasPanel.editorColors.text
@@ -513,7 +527,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
-                    text: catalogCard.spec.name
+                    text: catalogCard.meta.displayName || catalogCard.spec.name
                     font.pixelSize: 12
                     font.bold: true
                     color: canvasPanel.editorColors.text
@@ -549,7 +563,7 @@ ColumnLayout {
                         id: cardBadgeText
                         anchors.centerIn: parent
                         text: catalogCard.onPage
-                            ? (catalogCard.meta.isSingle ? "Actif" : "×" + catalogCard.pageCount)
+                            ? (catalogCard.meta.isSingle ? canvasPanel.tr("catalog.tag.active", null, "Actif") : "×" + catalogCard.pageCount)
                             : catalogCard.meta.tagText
                         font.pixelSize: 10
                         font.bold: catalogCard.onPage || catalogCard.meta.isBackdrop || catalogCard.meta.isFullPage
@@ -587,7 +601,7 @@ ColumnLayout {
                         id: compactBadgeText
                         anchors.centerIn: parent
                         text: catalogCard.onPage
-                            ? (catalogCard.meta.isSingle ? "Actif" : "×" + catalogCard.pageCount)
+                            ? (catalogCard.meta.isSingle ? canvasPanel.tr("catalog.tag.active", null, "Actif") : "×" + catalogCard.pageCount)
                             : catalogCard.meta.tagText
                         font.pixelSize: 10
                         font.bold: catalogCard.onPage
@@ -1258,14 +1272,14 @@ ColumnLayout {
                     Component {
                         id:streamStatusPreview
                         StreamStatusWidget {
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
                         }
                     }
                     Component {
                         id:obsScenePreview
                         ObsSceneWidget {
-                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             preferencesJson:{win.store.revision;return ObsScene.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1273,7 +1287,7 @@ ColumnLayout {
                     Component {
                         id:obsSceneGridPreview
                         ObsSceneGridWidget {
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
                             preferencesJson:{win.store.revision;return ObsSceneGrid.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1281,7 +1295,7 @@ ColumnLayout {
                     Component {
                         id:obsSourcePreview
                         ObsSourceWidget {
-                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             actionMode:ObsSource.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsSource.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -1290,7 +1304,7 @@ ColumnLayout {
                     Component {
                         id:obsFilterPreview
                         ObsFilterWidget {
-                            theme:win.store.theme; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             actionMode:ObsFilter.actionModeFor(block.kind)
                             preferencesJson:{win.store.revision;return ObsFilter.effective(win.store,block.wid,block.kind)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
@@ -1299,7 +1313,7 @@ ColumnLayout {
                     Component {
                         id:obsMacroPreview
                         ObsMacroWidget {
-                            theme:win.store.theme; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; widgetId:block.wid; label:block.label; titleVAlign:block.titleVAlign; preview:true
                             preferencesJson:{win.store.revision;return ObsMacro.effective(win.store,block.wid)}
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:16}
                         }
@@ -1314,7 +1328,7 @@ ColumnLayout {
                     Component {
                         id:musicPlayerPreview
                         MusicPlayerWidget {
-                            theme:win.store.theme; label:block.label; preview:true; activePage:false
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true; activePage:false
                             preferencesJson:{win.store.revision;return MusicPlayer.effective(win.store,block.wid)}
                         }
                     }
@@ -1329,21 +1343,21 @@ ColumnLayout {
                             }
                             twitchAccount: win.service.twitchAccount
                             twitchAccountId: block.twitchAccountId
-                            theme:win.store.theme; label:block.label; preview:true
+                            theme:win.store.theme; i18n:canvasPanel.i18n; label:block.label; preview:true
                             preferencesJson:{win.store.revision;let w=win.store.widget(block.wid);return w?w.favoritePrefs:"{}"}
                         }
                     }
                     Component {
                         id:mediaPreview
                         MediaWidget {
-                            theme:win.store.theme; media:win.service.mediaService; kind:block.kind; label:block.label; preview:true
+                            theme:win.store.theme; media:win.service.mediaService; i18n:canvasPanel.i18n; kind:block.kind; label:block.label; preview:true
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
                         }
                     }
                     Component {
                         id:metricPreview
                         MonitorWidget {
-                            theme:win.store.theme; service:win.service; spec:block.widgetSpec
+                            theme:win.store.theme; service:win.service; i18n:canvasPanel.i18n; spec:block.widgetSpec
                             options:{win.store.revision;return win.store.monitorOptionsFor(block.wid)}
                             customTitle:block.label
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
@@ -1353,7 +1367,7 @@ ColumnLayout {
                     Component {
                         id:summaryPreview
                         MonitorSummary {
-                            theme:win.store.theme; service:win.service; spec:block.widgetSpec
+                            theme:win.store.theme; service:win.service; i18n:canvasPanel.i18n; spec:block.widgetSpec
                             options:{win.store.revision;return win.store.monitorOptionsFor(block.wid)}
                             customTitle:block.label
                             valueSize:{win.store.revision;let w=win.store.widget(block.wid);return w?w.fontSize:24}
@@ -1361,7 +1375,7 @@ ColumnLayout {
                     }
                     Text {
                         visible:!block.graphical
-                        anchors.fill:parent; anchors.margins:5; text:block.label||win.store.spec(block.kind).name
+                        anchors.fill:parent; anchors.margins:5; text:block.label||canvasPanel.widgetLabel(block.kind)
                         color:win.store.theme.text; font.pixelSize:13; fontSizeMode:Text.Fit; minimumPixelSize:7
                         wrapMode:Text.Wrap
                         verticalAlignment: block.titleVAlign === "top" ? Text.AlignTop : block.titleVAlign === "bottom" ? Text.AlignBottom : Text.AlignVCenter
