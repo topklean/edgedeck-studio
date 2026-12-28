@@ -171,11 +171,26 @@ Item {
             compare(scene.clearKeyCalls[0].idx, 0)
 
             // Category filter + catalog card assign
+            compare(pagesEditor.activeCategory, "all")
+            verify(pagesEditor.actionSections.length >= 4)
+            verify(findChild(pagesEditor, "sdCatalogSection_obs") !== null)
+
             const musicPill = findChild(pagesEditor, "sdCatPill_music")
             verify(musicPill !== null)
             mouseClick(musicPill)
             compare(pagesEditor.activeCategory, "music")
             verify(pagesEditor.filteredCatalogActions.length === 3)
+
+            // Multi-selection + keyboard Delete shortcut
+            scene.clearKeyCalls = []
+            pagesEditor.selectKey(0, 0)
+            pagesEditor.selectKey(1, Qt.ControlModifier)
+            compare(pagesEditor.selectedKeyIndices.length, 2)
+            pagesEditor.forceActiveFocus()
+            keyClick(Qt.Key_Delete)
+            compare(scene.clearKeyCalls.length, 2)
+            compare(scene.clearKeyCalls[0].idx, 0)
+            compare(scene.clearKeyCalls[1].idx, 1)
         }
     }
 }

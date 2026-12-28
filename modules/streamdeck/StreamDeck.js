@@ -32,14 +32,41 @@ var ACTION_TYPES = [
 ]
 
 var ACTION_CATEGORIES = [
-    { id: "all",     labelKey: "streamdeck.cat.all",     fallback: "Tout" },
-    { id: "obs",     labelKey: "streamdeck.cat.obs",     fallback: "OBS Studio" },
-    { id: "audio",   labelKey: "streamdeck.cat.audio",   fallback: "Audio" },
-    { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Musique" },
-    { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck" },
-    { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck" },
-    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins" }
+    { id: "all",     labelKey: "streamdeck.cat.all",     fallback: "Tout",        icon: "studio/icons/categories/all.svg" },
+    { id: "obs",     labelKey: "streamdeck.cat.obs",     fallback: "OBS Studio",  icon: "studio/icons/brands/obs.svg", brand: true },
+    { id: "audio",   labelKey: "streamdeck.cat.audio",   fallback: "Audio",       icon: "studio/icons/categories/audio.svg" },
+    { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Musique",     icon: "studio/icons/pages/music.svg" },
+    { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck",        icon: "studio/icons/pages/dashboard.svg" },
+    { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck", icon: "studio/icons/pages/folder.svg" },
+    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins",     icon: "studio/icons/pages/shortcuts.svg" }
 ]
+
+function groupActionsByCategory(actions, i18n) {
+    const list = Array.isArray(actions) ? actions : []
+    const buckets = {}
+    for (let i = 0; i < list.length; ++i) {
+        const a = list[i]
+        if (!a || a.id === "none") continue
+        const catId = a.isPlugin ? "plugin" : (a.group || "deck")
+        if (!buckets[catId]) buckets[catId] = []
+        buckets[catId].push(a)
+    }
+    const sections = []
+    for (let c = 0; c < ACTION_CATEGORIES.length; ++c) {
+        const cat = ACTION_CATEGORIES[c]
+        if (cat.id === "all") continue
+        const items = buckets[cat.id]
+        if (!items || items.length === 0) continue
+        sections.push({
+            id: cat.id,
+            title: _tr(i18n, cat.labelKey, null, cat.fallback),
+            icon: cat.icon || "",
+            brand: !!cat.brand,
+            items: items
+        })
+    }
+    return sections
+}
 
 var ICON_PRESETS = [
     { id: "",           label: "Auto",       path: "" },

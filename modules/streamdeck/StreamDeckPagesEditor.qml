@@ -47,7 +47,71 @@ SplitView {
     property var triggerKeyReal: null
 
     property int selectedKeyIndex: 0
+    property var selectedKeyIndices: [0]
+    onSelectedKeyIndexChanged: {
+        if (!Array.isArray(selectedKeyIndices) || selectedKeyIndices.indexOf(selectedKeyIndex) < 0)
+            selectedKeyIndices = [selectedKeyIndex]
+    }
     property string renamingPageId: ""
+
+    function isKeySelected(idx) {
+        return Array.isArray(selectedKeyIndices) && selectedKeyIndices.indexOf(idx) >= 0
+    }
+
+    function selectKey(idx, modifiers) {
+        const total = device ? device.keys : 15
+        if (idx < 0 || idx >= total) return
+        const ctrl = !!(modifiers & Qt.ControlModifier)
+        const shift = !!(modifiers & Qt.ShiftModifier)
+        if (ctrl) {
+            const next = Array.isArray(selectedKeyIndices) ? selectedKeyIndices.slice() : []
+            const pos = next.indexOf(idx)
+            if (pos >= 0) {
+                if (next.length > 1) next.splice(pos, 1)
+            } else {
+                next.push(idx)
+            }
+            next.sort((a, b) => a - b)
+            selectedKeyIndices = next
+            selectedKeyIndex = next.indexOf(idx) >= 0 ? idx : next[0]
+        } else if (shift) {
+            const lo = Math.min(selectedKeyIndex, idx)
+            const hi = Math.max(selectedKeyIndex, idx)
+            const range = []
+            for (let i = lo; i <= hi; ++i) range.push(i)
+            selectedKeyIndices = range
+        } else {
+            selectedKeyIndex = idx
+            selectedKeyIndices = [idx]
+        }
+    }
+
+    function isTextEditing() {
+        const item = Window.activeFocusItem
+        return !!item && (item instanceof TextInput || item instanceof TextEdit)
+    }
+
+    // Keyboard shortcuts (active when Stream Deck editor is visible and no text input is focused)
+    Shortcut {
+        sequences: [StandardKey.Delete, "Backspace"]
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasAnySelectedKeyContent
+        onActivated: editor.deleteSelectedKey()
+    }
+    Shortcut {
+        sequences: [StandardKey.Copy]
+        enabled: editor.visible && !editor.isTextEditing() && editor.hasSelectedKeyContent
+        onActivated: editor.copySelectedKey()
+    }
+    Shortcut {
+        sequences: [StandardKey.Paste]
+        enabled: editor.visible && !editor.isTextEditing() && editor.clipboardKey !== null
+        onActivated: editor.pasteToSelectedKey()
+    }
+    Shortcut {
+        sequence: "Escape"
+        enabled: editor.visible && !editor.isTextEditing() && editor.selectedKeyIndices.length > 1
+        onActivated: editor.selectedKeyIndices = [editor.selectedKeyIndex]
+    }
 
     // Quick toolbar clipboard
     property var clipboardKey: null
@@ -87,6 +151,15 @@ SplitView {
         return SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndex)
     }
     readonly property bool hasSelectedKeyContent: activeKeyCfg.actionType !== "none" || !!activeKeyCfg.label || !!activeKeyCfg.iconPath
+    readonly property bool hasAnySelectedKeyContent: {
+        void configRevision
+        if (!deviceCfg || !activePageObj || !Array.isArray(selectedKeyIndices)) return false
+        for (let i = 0; i < selectedKeyIndices.length; ++i) {
+            const k = SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndices[i])
+            if (k.actionType !== "none" || !!k.label || !!k.iconPath) return true
+        }
+        return false
+    }
     readonly property var unifiedActions: SD.allActions(pluginActions)
     readonly property var activeActionDef: SD.findActionDef(activeKeyCfg.actionType, pluginActions)
     readonly property var currentLiveState: {
@@ -116,32 +189,49 @@ SplitView {
             return lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || a.id.toLowerCase().indexOf(q) >= 0
         })
     }
+    readonly property var actionSections: {
+        void activeLocale
+        return SD.groupActionsByCategory(filteredCatalogActions, i18n)
+    }
 
     onSerialChanged: {
         selectedKeyIndex = 0
+        selectedKeyIndices = [0]
         renamingPageId = ""
         cancelDrag()
     }
 
     function updateSelectedKey(patch) {
         if (!serial || !activePageObj || typeof setKeyReal !== "function") return
-        const merged = Object.assign({}, activeKeyCfg, patch)
-        if (patch.params !== undefined) merged.params = Object.assign({}, activeKeyCfg.params || {}, patch.params)
-        setKeyReal(serial, activePageObj.id, selectedKeyIndex, merged)
+        const targets = Array.isArray(selectedKeyIndices) && selectedKeyIndices.length > 0 ? selectedKeyIndices : [selectedKeyIndex]
+        for (let i = 0; i < targets.length; ++i) {
+            const idx = targets[i]
+            const base = SD.getKeyConfig(deviceCfg, activePageObj.id, idx)
+            const merged = Object.assign({}, base, patch)
+            if (patch.params !== undefined) merged.params = Object.assign({}, base.params || {}, patch.params)
+            setKeyReal(serial, activePageObj.id, idx, merged)
+        }
     }
 
-    function assignActionToKey(targetIndex, actionId) {
+    function assignActionToKey(targetIndex, actionId, applyToSelection) {
         if (!serial || !activePageObj || typeof setKeyReal !== "function" || !actionId) return
-        selectedKeyIndex = targetIndex
-        setKeyReal(serial, activePageObj.id, targetIndex, {
-            actionType: actionId,
-            label: "",
-            iconPath: "",
-            bgColor: "",
-            activeColor: "",
-            params: {}
-        })
-        triggerDropPulse(targetIndex)
+        const targets = (applyToSelection && Array.isArray(selectedKeyIndices) && selectedKeyIndices.length > 1)
+            ? selectedKeyIndices : [targetIndex]
+        if (!applyToSelection) {
+            selectedKeyIndex = targetIndex
+            selectedKeyIndices = [targetIndex]
+        }
+        for (let i = 0; i < targets.length; ++i) {
+            setKeyReal(serial, activePageObj.id, targets[i], {
+                actionType: actionId,
+                label: "",
+                iconPath: "",
+                bgColor: "",
+                activeColor: "",
+                params: {}
+            })
+        }
+        triggerDropPulse(targets[0])
     }
 
     function copySelectedKey() {
@@ -152,14 +242,18 @@ SplitView {
 
     function pasteToSelectedKey() {
         if (!clipboardKey || !serial || !activePageObj || typeof setKeyReal !== "function") return false
-        setKeyReal(serial, activePageObj.id, selectedKeyIndex, JSON.parse(JSON.stringify(clipboardKey)))
-        triggerDropPulse(selectedKeyIndex)
+        const targets = Array.isArray(selectedKeyIndices) && selectedKeyIndices.length > 0 ? selectedKeyIndices : [selectedKeyIndex]
+        for (let i = 0; i < targets.length; ++i)
+            setKeyReal(serial, activePageObj.id, targets[i], JSON.parse(JSON.stringify(clipboardKey)))
+        triggerDropPulse(targets[0])
         return true
     }
 
     function deleteSelectedKey() {
-        if (!hasSelectedKeyContent || !serial || !activePageObj || typeof clearKeyReal !== "function") return false
-        clearKeyReal(serial, activePageObj.id, selectedKeyIndex)
+        if (!hasAnySelectedKeyContent || !serial || !activePageObj || typeof clearKeyReal !== "function") return false
+        const targets = Array.isArray(selectedKeyIndices) && selectedKeyIndices.length > 0 ? selectedKeyIndices : [selectedKeyIndex]
+        for (let i = 0; i < targets.length; ++i)
+            clearKeyReal(serial, activePageObj.id, targets[i])
         return true
     }
 
@@ -572,8 +666,8 @@ SplitView {
                                     objectName: "sdDeleteKeyBtn"
                                     iconFile: "trash.svg"
                                     destructive: true
-                                    tip: editor.tr("streamdeck.toolbar.delete", null, "Supprimer")
-                                    enabled: editor.hasSelectedKeyContent
+                                    tip: editor.tr("streamdeck.toolbar.delete", null, "Supprimer") + " (Suppr)"
+                                    enabled: editor.hasAnySelectedKeyContent
                                     onClicked: editor.deleteSelectedKey()
                                 }
                             }
@@ -653,7 +747,8 @@ SplitView {
                                                 : SD.defaultKey()
                                         }
                                         readonly property var vis: SD.resolveKeyVisual(kCfg, editor.currentLiveState, editor.colors, editor.i18n, editor.pluginActions)
-                                        readonly property bool isSelected: index === editor.selectedKeyIndex
+                                        readonly property bool isSelected: editor.isKeySelected(index)
+                                        readonly property bool isPrimarySelected: index === editor.selectedKeyIndex
                                         readonly property bool isDragOrigin: editor.dragActive && editor.dragSourceIndex === index
                                         readonly property bool isDragTarget: editor.dragActive && editor.dragTargetIndex === index && editor.dragSourceIndex !== index
                                         readonly property bool isSettling: editor.justDroppedIndex === index
@@ -775,11 +870,11 @@ SplitView {
                                                     editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
                                                 }
                                             }
-                                            onReleased: {
+                                            onReleased: mouse => {
                                                 if (editor.dragActive) {
                                                     editor.finishDrag()
                                                 } else {
-                                                    editor.selectedKeyIndex = keyTile.index
+                                                    editor.selectKey(keyTile.index, mouse.modifiers)
                                                 }
                                             }
                                             onCanceled: editor.cancelDrag()
@@ -1043,144 +1138,288 @@ SplitView {
                         }
                     }
 
-                    // Scrollable grid of vertical action cards (matches Deck widget cards: icon + pill badge top, title + subtitle bottom)
-                    ScrollView {
+                    // Framed grouped actions container (matches Deck widget library Rectangle bg + border + category sections)
+                    Rectangle {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        radius: 10
+                        color: editor.colors.bg
+                        border.width: 1
+                        border.color: editor.colors.border
                         clip: true
-                        contentWidth: availableWidth
-                        ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
 
-                        Flow {
-                            width: parent.width
-                            spacing: 8
+                        ScrollView {
+                            id: sdCatalogScroll
+                            anchors.fill: parent
+                            anchors.margins: 6
+                            clip: true
+                            contentWidth: availableWidth
+                            ScrollBar.horizontal.policy: ScrollBar.AlwaysOff
+                            ScrollBar.vertical: ScrollBar {
+                                id: sdCatalogScrollBar
+                                readonly property bool canScroll: size > 0 && size < 0.999
+                                property bool scrollingRecent: false
+                                readonly property bool shown: canScroll && (scrollingRecent || hovered || pressed)
+                                parent: sdCatalogScroll
+                                x: sdCatalogScroll.width - width
+                                y: sdCatalogScroll.topPadding
+                                height: sdCatalogScroll.availableHeight
+                                z: 5
+                                width: 5
+                                implicitWidth: 5
+                                padding: 0
+                                topPadding: 2
+                                bottomPadding: 2
+                                policy: ScrollBar.AsNeeded
+                                visible: canScroll
+                                hoverEnabled: true
+                                minimumSize: 0.12
+                                onCanScrollChanged: if (!canScroll) { sdCatScrollHideTimer.stop(); scrollingRecent = false }
+                                onPositionChanged: if (canScroll) { scrollingRecent = true; sdCatScrollHideTimer.restart() }
+                                onActiveChanged: if (active && canScroll) { scrollingRecent = true; sdCatScrollHideTimer.restart() }
+                                Timer { id: sdCatScrollHideTimer; interval: 450; repeat: false; onTriggered: sdCatalogScrollBar.scrollingRecent = false }
+                                contentItem: Rectangle {
+                                    implicitWidth: 5; implicitHeight: 24; radius: 2.5
+                                    color: sdCatalogScrollBar.pressed ? editor.colors.accent : editor.colors.muted
+                                    opacity: !sdCatalogScrollBar.shown ? 0.0 : sdCatalogScrollBar.pressed ? 0.68 : sdCatalogScrollBar.hovered ? 0.50 : 0.30
+                                    Behavior on opacity { NumberAnimation { duration: sdCatalogScrollBar.shown ? 110 : 240; easing.type: sdCatalogScrollBar.shown ? Easing.OutCubic : Easing.InOutQuad } }
+                                }
+                                background: Rectangle { implicitWidth: 5; radius: 2.5; color: "transparent" }
+                            }
 
-                            Repeater {
-                                model: editor.filteredCatalogActions
-                                delegate: Rectangle {
-                                    id: actCard
-                                    required property var modelData
-                                    objectName: "sdCatalogAction_" + modelData.id
-                                    readonly property bool isCurrentAction: editor.activeKeyCfg.actionType === modelData.id
-                                    width: Math.max(132, Math.floor((parent.width - 24) / Math.max(2, Math.floor(parent.width / 146))))
-                                    height: 82
-                                    radius: 10
-                                    color: isCurrentAction ? editor.colors.selected
-                                        : cardArea.containsMouse ? editor.colors.hover : editor.colors.surface
-                                    border.width: isCurrentAction ? 1.5 : 1
-                                    border.color: isCurrentAction ? editor.colors.accent
-                                        : cardArea.containsMouse ? editor.colors.accent : editor.colors.border
+                            ColumnLayout {
+                                width: Math.max(0, sdCatalogScroll.availableWidth - (sdCatalogScrollBar.canScroll ? 8 : 0))
+                                spacing: 10
 
-                                    ColumnLayout {
-                                        anchors.fill: parent
-                                        anchors.margins: 9
+                                // Empty state
+                                ColumnLayout {
+                                    visible: editor.actionSections.length === 0
+                                    Layout.fillWidth: true
+                                    Layout.topMargin: 20
+                                    spacing: 8
+
+                                    Text {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        text: editor.catalogQuery.trim().length > 0
+                                            ? editor.tr("streamdeck.catalog.emptySearch", { query: editor.catalogQuery.trim() }, "Aucune action ne correspond à « " + editor.catalogQuery.trim() + " »")
+                                            : editor.tr("streamdeck.catalog.emptyCategory", null, "Aucune action dans cette catégorie")
+                                        font.pixelSize: 12
+                                        color: editor.colors.muted
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    RowLayout {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        spacing: 8
+                                        Studio.StudioButton {
+                                            visible: editor.activeCategory !== "all"
+                                            text: editor.tr("streamdeck.catalog.showAll", null, "Voir tous les résultats")
+                                            implicitHeight: 28
+                                            onClicked: editor.activeCategory = "all"
+                                        }
+                                        Studio.StudioButton {
+                                            visible: editor.catalogQuery.trim().length > 0
+                                            text: editor.tr("streamdeck.catalog.clearSearch", null, "Effacer la recherche")
+                                            implicitHeight: 28
+                                            onClicked: editor.catalogQuery = ""
+                                        }
+                                    }
+                                }
+
+                                // Category sections (icon + title + count + divider + vertical action cards)
+                                Repeater {
+                                    model: editor.actionSections
+                                    delegate: ColumnLayout {
+                                        id: catSection
+                                        required property var modelData
+                                        objectName: "sdCatalogSection_" + modelData.id
+                                        Layout.fillWidth: true
                                         spacing: 6
 
                                         RowLayout {
+                                            visible: editor.actionSections.length > 1
                                             Layout.fillWidth: true
                                             spacing: 6
 
-                                            Rectangle {
-                                                width: 30; height: 30; radius: 8
-                                                color: editor.colors.panel
-                                                border.width: 1
-                                                border.color: editor.colors.border
-                                                Item {
-                                                    anchors.centerIn: parent
-                                                    width: 16; height: 16
-                                                    Image {
-                                                        id: actIconImg
-                                                        anchors.fill: parent
-                                                        source: editor.iconUrlFor(actCard.modelData.defaultIcon || "studio/icons/pages/shortcuts.svg")
-                                                        sourceSize: Qt.size(32, 32)
-                                                        fillMode: Image.PreserveAspectFit
-                                                        visible: false
-                                                    }
-                                                    MultiEffect {
-                                                        anchors.fill: actIconImg
-                                                        source: actIconImg
-                                                        colorization: 1.0
-                                                        colorizationColor: editor.colors.accentText
-                                                    }
+                                            Image {
+                                                visible: !!catSection.modelData.icon
+                                                Layout.preferredWidth: 13
+                                                Layout.preferredHeight: 13
+                                                Layout.alignment: Qt.AlignVCenter
+                                                source: catSection.modelData.icon ? editor.iconUrlFor(catSection.modelData.icon) : ""
+                                                sourceSize: Qt.size(26, 26)
+                                                fillMode: Image.PreserveAspectFit
+                                                smooth: true
+                                                opacity: catSection.modelData.brand ? 1.0 : 0.85
+                                                layer.enabled: !catSection.modelData.brand
+                                                layer.effect: MultiEffect {
+                                                    colorization: 1
+                                                    colorizationColor: editor.colors.muted
+                                                    autoPaddingEnabled: false
                                                 }
                                             }
 
-                                            Item { Layout.fillWidth: true }
+                                            Text {
+                                                text: catSection.modelData.title
+                                                font.pixelSize: 11
+                                                font.bold: true
+                                                color: editor.colors.text
+                                                textFormat: Text.PlainText
+                                            }
+
+                                            Text {
+                                                text: String(catSection.modelData.items.length)
+                                                font.pixelSize: 10
+                                                color: editor.colors.muted
+                                                textFormat: Text.PlainText
+                                            }
 
                                             Rectangle {
-                                                radius: 6
-                                                implicitWidth: cardBadgeTxt.implicitWidth + 8
-                                                implicitHeight: 18
-                                                color: actCard.modelData.isPlugin ? editor.colors.selected : editor.colors.panel
-                                                border.width: 1
-                                                border.color: actCard.modelData.isPlugin ? editor.colors.accent : editor.colors.border
-                                                Text {
-                                                    id: cardBadgeTxt
-                                                    anchors.centerIn: parent
-                                                    text: actCard.modelData.isPlugin
-                                                        ? "Plugin"
-                                                        : String(actCard.modelData.group || "").toUpperCase()
-                                                    font.pixelSize: 9
-                                                    font.bold: true
-                                                    color: actCard.modelData.isPlugin ? editor.colors.accentText : editor.colors.muted
-                                                    textFormat: Text.PlainText
-                                                }
+                                                Layout.fillWidth: true
+                                                height: 1
+                                                color: editor.colors.border
+                                                opacity: 0.55
                                             }
                                         }
 
-                                        Text {
+                                        GridLayout {
                                             Layout.fillWidth: true
-                                            text: actCard.modelData.labelKey
-                                                ? editor.tr(actCard.modelData.labelKey, null, actCard.modelData.fallback)
-                                                : actCard.modelData.fallback
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            color: editor.colors.text
-                                            elide: Text.ElideRight
-                                            textFormat: Text.PlainText
-                                        }
-                                    }
+                                            columns: Math.max(2, Math.floor(Math.max(280, sdCatalogScroll.availableWidth - 10) / 150))
+                                            columnSpacing: 8
+                                            rowSpacing: 8
 
-                                    MouseArea {
-                                        id: cardArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: editor.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
-                                        property real pressX: 0
-                                        property real pressY: 0
-                                        onPressed: mouse => { pressX = mouse.x; pressY = mouse.y }
-                                        onPositionChanged: mouse => {
-                                            if (!(mouse.buttons & Qt.LeftButton)) return
-                                            const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
-                                            if (!editor.dragActive && dist >= 8) {
-                                                editor.dragActive = true
-                                                editor.dragSourceIndex = -1
-                                                editor.dragCatalogActionId = actCard.modelData.id
-                                                editor.dragVisual = {
-                                                    label: actCard.modelData.labelKey
-                                                        ? editor.tr(actCard.modelData.labelKey, null, actCard.modelData.fallback)
-                                                        : actCard.modelData.fallback,
-                                                    iconPath: actCard.modelData.defaultIcon || "",
-                                                    bg: editor.colors.selected,
-                                                    fg: editor.colors.text,
-                                                    accent: editor.colors.accent
+                                            Repeater {
+                                                model: catSection.modelData.items
+                                                delegate: Rectangle {
+                                                    id: actCard
+                                                    required property var modelData
+                                                    objectName: "sdCatalogAction_" + modelData.id
+                                                    readonly property bool isCurrentAction: editor.activeKeyCfg.actionType === modelData.id
+                                                    Layout.fillWidth: true
+                                                    Layout.minimumWidth: 120
+                                                    Layout.preferredHeight: 82
+                                                    implicitHeight: 82
+                                                    radius: 10
+                                                    color: isCurrentAction ? editor.colors.selected
+                                                        : cardArea.containsMouse ? editor.colors.hover : editor.colors.surface
+                                                    border.width: isCurrentAction ? 1.5 : 1
+                                                    border.color: isCurrentAction ? editor.colors.accent
+                                                        : cardArea.containsMouse ? editor.colors.accent : editor.colors.border
+
+                                                    ColumnLayout {
+                                                        anchors.fill: parent
+                                                        anchors.margins: 9
+                                                        spacing: 6
+
+                                                        RowLayout {
+                                                            Layout.fillWidth: true
+                                                            spacing: 6
+
+                                                            Rectangle {
+                                                                width: 30; height: 30; radius: 8
+                                                                color: editor.colors.panel
+                                                                border.width: 1
+                                                                border.color: editor.colors.border
+                                                                Item {
+                                                                    anchors.centerIn: parent
+                                                                    width: 16; height: 16
+                                                                    Image {
+                                                                        id: actIconImg
+                                                                        anchors.fill: parent
+                                                                        source: editor.iconUrlFor(actCard.modelData.defaultIcon || "studio/icons/pages/shortcuts.svg")
+                                                                        sourceSize: Qt.size(32, 32)
+                                                                        fillMode: Image.PreserveAspectFit
+                                                                        visible: false
+                                                                    }
+                                                                    MultiEffect {
+                                                                        anchors.fill: actIconImg
+                                                                        source: actIconImg
+                                                                        colorization: 1.0
+                                                                        colorizationColor: editor.colors.accentText
+                                                                    }
+                                                                }
+                                                            }
+
+                                                            Item { Layout.fillWidth: true }
+
+                                                            Rectangle {
+                                                                radius: 6
+                                                                implicitWidth: cardBadgeTxt.implicitWidth + 8
+                                                                implicitHeight: 18
+                                                                color: actCard.modelData.isPlugin ? editor.colors.selected : editor.colors.panel
+                                                                border.width: 1
+                                                                border.color: actCard.modelData.isPlugin ? editor.colors.accent : editor.colors.border
+                                                                Text {
+                                                                    id: cardBadgeTxt
+                                                                    anchors.centerIn: parent
+                                                                    text: actCard.modelData.isPlugin
+                                                                        ? "Plugin"
+                                                                        : String(actCard.modelData.group || "").toUpperCase()
+                                                                    font.pixelSize: 9
+                                                                    font.bold: true
+                                                                    color: actCard.modelData.isPlugin ? editor.colors.accentText : editor.colors.muted
+                                                                    textFormat: Text.PlainText
+                                                                }
+                                                            }
+                                                        }
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: actCard.modelData.labelKey
+                                                                ? editor.tr(actCard.modelData.labelKey, null, actCard.modelData.fallback)
+                                                                : actCard.modelData.fallback
+                                                            font.pixelSize: 12
+                                                            font.bold: true
+                                                            color: editor.colors.text
+                                                            elide: Text.ElideRight
+                                                            textFormat: Text.PlainText
+                                                        }
+                                                    }
+
+                                                    MouseArea {
+                                                        id: cardArea
+                                                        anchors.fill: parent
+                                                        hoverEnabled: true
+                                                        cursorShape: editor.dragActive ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                                        property real pressX: 0
+                                                        property real pressY: 0
+                                                        onPressed: mouse => { pressX = mouse.x; pressY = mouse.y }
+                                                        onPositionChanged: mouse => {
+                                                            if (!(mouse.buttons & Qt.LeftButton)) return
+                                                            const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
+                                                            if (!editor.dragActive && dist >= 8) {
+                                                                editor.dragActive = true
+                                                                editor.dragSourceIndex = -1
+                                                                editor.dragCatalogActionId = actCard.modelData.id
+                                                                editor.dragVisual = {
+                                                                    label: actCard.modelData.labelKey
+                                                                        ? editor.tr(actCard.modelData.labelKey, null, actCard.modelData.fallback)
+                                                                        : actCard.modelData.fallback,
+                                                                    iconPath: actCard.modelData.defaultIcon || "",
+                                                                    bg: editor.colors.selected,
+                                                                    fg: editor.colors.text,
+                                                                    accent: editor.colors.accent
+                                                                }
+                                                            }
+                                                            if (editor.dragActive) {
+                                                                const pt = actCard.mapToItem(centerSplit, mouse.x, mouse.y)
+                                                                editor.dragX = pt.x
+                                                                editor.dragY = pt.y
+                                                                editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                                            }
+                                                        }
+                                                        onReleased: {
+                                                            if (editor.dragActive) {
+                                                                editor.finishDrag()
+                                                            } else {
+                                                                editor.assignActionToKey(editor.selectedKeyIndex, actCard.modelData.id, true)
+                                                            }
+                                                        }
+                                                        onCanceled: editor.cancelDrag()
+                                                    }
                                                 }
                                             }
-                                            if (editor.dragActive) {
-                                                const pt = actCard.mapToItem(centerSplit, mouse.x, mouse.y)
-                                                editor.dragX = pt.x
-                                                editor.dragY = pt.y
-                                                editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
-                                            }
                                         }
-                                        onReleased: {
-                                            if (editor.dragActive) {
-                                                editor.finishDrag()
-                                            } else {
-                                                editor.assignActionToKey(editor.selectedKeyIndex, actCard.modelData.id)
-                                            }
-                                        }
-                                        onCanceled: editor.cancelDrag()
                                     }
                                 }
                             }
@@ -1279,7 +1518,9 @@ SplitView {
                         Layout.fillWidth: true
                         spacing: 2
                         Text {
-                            text: editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
+                            text: editor.selectedKeyIndices.length > 1
+                                ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedKeyIndices.length }, editor.selectedKeyIndices.length + " touches sélectionnées")
+                                : editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
                             font.pixelSize: 16
                             font.bold: true
                             color: editor.colors.text
