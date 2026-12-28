@@ -12,6 +12,15 @@ Design.EdgeSurface {
     required property var theme
     property var audioRouting: null
     property var musicService: null
+    property var i18n: null
+    function tr(key, params, fallbackText) {
+        return i18n ? i18n.t(key, params, fallbackText) : (fallbackText !== undefined ? fallbackText : key)
+    }
+    function trn(baseKey, count, params, fallbackOne, fallbackOther) {
+        if (i18n) return i18n.tn(baseKey, count, params)
+        const fb = Number(count) === 1 ? fallbackOne : fallbackOther
+        return fb.replace(/\{count\}/g, String(count))
+    }
     property string widgetId: ""
     property string label: ""
     property string folderPath: ""
@@ -512,7 +521,7 @@ Design.EdgeSurface {
             creatingPlaylist = true
             confirmDeleteId = ""
             renamingPlaylistId = ""
-            musicService.showFeedback("Crée une playlist (.m3u8) pour y ajouter des pistes.")
+            musicService.showFeedback(root.tr("music.createPlaylistHint", null, "Crée une playlist (.m3u8) pour y ajouter des pistes."))
             return
         }
         if (targets.length === 1) {
@@ -520,7 +529,7 @@ Design.EdgeSurface {
             return
         }
         pendingAddPaths = clean
-        pendingAddLabel = label || (clean.length === 1 ? "1 piste" : (clean.length + " pistes"))
+        pendingAddLabel = label || root.trn("music.tracksCount", clean.length, { count: clean.length }, "{count} piste", "{count} pistes")
         targetPickerOpen = true
     }
     function removeTrackFromCurrent(origIdx) { if (liveBound) musicService.removeTrackFromCurrent(origIdx) }
@@ -1121,7 +1130,7 @@ Design.EdgeSurface {
                                 variant: "ghost"
                                 btnSize: 32
                                 enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
-                                Accessible.name: "Ouvrir l’album ou le dossier de la piste en cours"
+                                Accessible.name: root.tr("music.locateAccessible", null, "Ouvrir l’album ou le dossier de la piste en cours")
                                 onClicked: root.jumpToCurrentTrackGroup("")
                                 contentItem: Item {
                                     IconGlyph {
@@ -1138,7 +1147,9 @@ Design.EdgeSurface {
                                 btnSize: 32
                                 activeState: root.currentTrackIsFavorite
                                 enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
-                                Accessible.name: root.currentTrackIsFavorite ? "Retirer des Favoris" : "Ajouter aux Favoris"
+                                Accessible.name: root.currentTrackIsFavorite
+                                    ? root.tr("music.removeFavorite", null, "Retirer des Favoris")
+                                    : root.tr("music.addFavorite", null, "Ajouter aux Favoris")
                                 onClicked: if (root.currentTrack && root.currentTrack.path) root.toggleFavoriteTrack(root.currentTrack.path)
                                 contentItem: Item {
                                     IconGlyph {
@@ -1154,7 +1165,7 @@ Design.EdgeSurface {
                                 btnSize: 32
                                 activeState: root.showSidePlaylist || root.showOverlayPlaylist
                                 enabled: !root.preview
-                                Accessible.name: "Afficher ou masquer la playlist"
+                                Accessible.name: root.tr("music.togglePlaylist", null, "Afficher ou masquer la playlist")
                                 onClicked: {
                                     if (root.wideLayout) {
                                         const current = root.userToggledPlaylist ? root.playlistOpen : root.prefs.showPlaylist
@@ -1271,7 +1282,7 @@ Design.EdgeSurface {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.margins: 5
-                        text: "Analyse…"
+                        text: root.tr("music.analyzing", null, "Analyse…")
                         color: root.theme.muted
                         font.pixelSize: 10
                         textFormat: Text.PlainText
@@ -1427,7 +1438,7 @@ Design.EdgeSurface {
                             btnSize: root.compactHeight ? 34 : 38
                             activeState: root.shuffle
                             enabled: !root.preview
-                            Accessible.name: "Lecture aléatoire"
+                            Accessible.name: root.tr("music.shuffleAccessible", null, "Lecture aléatoire")
                             onClicked: root.toggleShuffle()
                             contentItem: Item {
                                 IconGlyph {
@@ -1444,7 +1455,7 @@ Design.EdgeSurface {
                             variant: "subtle"
                             btnSize: root.compactHeight ? 34 : 38
                             enabled: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0 || !!root.currentTrack)
-                            Accessible.name: "Piste précédente"
+                            Accessible.name: root.tr("music.prevAccessible", null, "Piste précédente")
                             onClicked: root.playPrevious()
                             contentItem: Item {
                                 IconGlyph {
@@ -1461,7 +1472,9 @@ Design.EdgeSurface {
                             variant: "primary"
                             btnSize: root.compactHeight ? 38 : 46
                             enabled: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0 || !!root.currentTrack)
-                            Accessible.name: root.isPlaying ? "Pause" : "Lecture"
+                            Accessible.name: root.isPlaying
+                                ? root.tr("music.pauseAccessible", null, "Pause")
+                                : root.tr("music.playAccessible", null, "Lecture")
                             onClicked: root.togglePlayPause()
                             contentItem: Item {
                                 IconGlyph {
@@ -1479,7 +1492,7 @@ Design.EdgeSurface {
                             variant: "subtle"
                             btnSize: root.compactHeight ? 34 : 38
                             enabled: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0 || !!root.currentTrack)
-                            Accessible.name: "Piste suivante"
+                            Accessible.name: root.tr("music.nextAccessible", null, "Piste suivante")
                             onClicked: root.playNext(false)
                             contentItem: Item {
                                 IconGlyph {
@@ -1497,7 +1510,7 @@ Design.EdgeSurface {
                             btnSize: root.compactHeight ? 34 : 38
                             activeState: root.repeatMode !== "none"
                             enabled: !root.preview
-                            Accessible.name: "Répétition"
+                            Accessible.name: root.tr("music.repeatAccessible", null, "Répétition")
                             onClicked: root.cycleRepeatMode()
                             contentItem: Item {
                                 IconGlyph {
@@ -1532,7 +1545,9 @@ Design.EdgeSurface {
                             btnSize: root.compactHeight ? 32 : 36
                             activeState: root.muted
                             enabled: !root.preview
-                            Accessible.name: root.muted ? "Réactiver le son" : "Couper le son"
+                            Accessible.name: root.muted
+                                ? root.tr("music.unmuteAccessible", null, "Réactiver le son")
+                                : root.tr("music.muteAccessible", null, "Couper le son")
                             onClicked: root.toggleMute()
                             contentItem: Item {
                                 IconGlyph {
@@ -1705,7 +1720,7 @@ Design.EdgeSurface {
                             PlayerBtn {
                                 visible: root.showOverlayPlaylist
                                 btnSize: 27
-                                tip: "Retour au lecteur"
+                                tip: root.tr("music.backToPlayer", null, "Retour au lecteur")
                                 onClicked: root.playlistOpen = false
                                 contentItem: Item {
                                     IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "back"; ink: root.theme.text }
@@ -2035,7 +2050,7 @@ Design.EdgeSurface {
                                 btnSize: 30
                                 enabled: !root.preview
                                 activeState: playlistDrawerItem.opened
-                                tip: "Ouvrir le tiroir des playlists (glisser vers le bas)"
+                                tip: root.tr("music.openDrawerTip", null, "Ouvrir le tiroir des playlists (glisser vers le bas)")
                                 onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
                                 contentItem: Item {
                                     IconGlyph {
@@ -2112,7 +2127,7 @@ Design.EdgeSurface {
                             spacing: 5
                             Text {
                                 Layout.fillWidth: true
-                                text: "Ajouter depuis le dossier (" + root.filteredLibraryTracks.length + ")"
+                                text: root.tr("music.addFromFolder", { count: root.filteredLibraryTracks.length }, "Ajouter depuis le dossier (" + root.filteredLibraryTracks.length + ")")
                                 color: root.theme.accent
                                 font.pixelSize: 11
                                 font.bold: true
@@ -2123,14 +2138,14 @@ Design.EdgeSurface {
                                 visible: root.filteredLibraryTracks.length > 0
                                 btnSize: 25
                                 activeState: true
-                                caption: "+ Tout (" + root.filteredLibraryTracks.length + ")"
-                                tip: "Ajouter toutes les pistes affichées (anti-doublon)"
+                                caption: root.tr("music.addAllShownCaption", { count: root.filteredLibraryTracks.length }, "+ Tout (" + root.filteredLibraryTracks.length + ")")
+                                tip: root.tr("music.addAllShownTip", null, "Ajouter toutes les pistes affichées (anti-doublon)")
                                 onClicked: root.addTracksToPlaylist(root.currentPlaylistId, root.filteredLibraryTracks.map(t => t.path))
                             }
                             PlayerBtn {
                                 btnSize: 25
                                 primary: true
-                                caption: "Terminé"
+                                caption: root.tr("music.done", null, "Terminé")
                                 onClicked: root.addingTracksMode = false
                             }
                         }
@@ -2161,7 +2176,7 @@ Design.EdgeSurface {
                                     Text {
                                         anchors.fill: parent
                                         verticalAlignment: Text.AlignVCenter
-                                        text: "Chercher un titre à ajouter…"
+                                        text: root.tr("music.searchToAddPlaceholder", null, "Chercher un titre à ajouter…")
                                         color: root.theme.muted
                                         font.pixelSize: 11
                                         visible: !addSearchInput.text
@@ -2225,8 +2240,10 @@ Design.EdgeSurface {
                                         anchors.fill: parent
                                         verticalAlignment: Text.AlignVCenter
                                         text: root.viewMode === "folders"
-                                            ? "Rechercher un dossier, artiste, style…"
-                                            : (root.viewMode === "albums" ? "Rechercher un album, artiste, style…" : "Filtrer les pistes (titre, artiste, FLAC…)")
+                                            ? root.tr("music.searchFoldersPlaceholder", null, "Rechercher un dossier, artiste, style…")
+                                            : (root.viewMode === "albums"
+                                                ? root.tr("music.searchAlbumsPlaceholder", null, "Rechercher un album, artiste, style…")
+                                                : root.tr("music.searchTracksPlaceholder", null, "Filtrer les pistes (titre, artiste, FLAC…)"))
                                         color: root.theme.muted
                                         font.pixelSize: 11
                                         visible: !trackFilterInput.text
@@ -2254,11 +2271,11 @@ Design.EdgeSurface {
                             visible: root.searchQuery.length > 0 && root.filteredTracks.length > 0
                             btnSize: 27
                             activeState: true
-                            caption: "+ Tout (" + root.filteredTracks.length + ")"
-                            tip: "Ajouter toutes les pistes filtrées dans une playlist"
+                            caption: root.tr("music.addAllShownCaption", { count: root.filteredTracks.length }, "+ Tout (" + root.filteredTracks.length + ")")
+                            tip: root.tr("music.addAllFilteredTip", null, "Ajouter toutes les pistes filtrées dans une playlist")
                             onClicked: root.requestAddTracks(
                                 root.filteredTracks.map(t => t.path),
-                                root.filteredTracks.length + " piste" + (root.filteredTracks.length > 1 ? "s" : "") + " filtrée" + (root.filteredTracks.length > 1 ? "s" : "")
+                                root.trn("music.filteredTracksLabel", root.filteredTracks.length, { count: root.filteredTracks.length }, "{count} piste filtrée", "{count} pistes filtrées")
                             )
                         }
                     }
@@ -2448,7 +2465,7 @@ Design.EdgeSurface {
                                         spacing: 0
                                         Text {
                                             Layout.fillWidth: true
-                                            text: row.modelData.title || row.modelData.fileName || "Piste"
+                                            text: row.modelData.title || row.modelData.fileName || root.tr("music.defaultTrack", null, "Piste")
                                             color: row.isCurrent ? root.theme.accent : root.theme.text
                                             font.pixelSize: root.zFont(12)
                                             font.bold: row.isCurrent
@@ -2595,7 +2612,7 @@ Design.EdgeSurface {
                                             cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 if (row.modelData && row.modelData.path) {
-                                                    const lbl = row.modelData.title || row.modelData.fileName || "1 piste"
+                                                    const lbl = row.modelData.title || row.modelData.fileName || root.tr("music.ctxOneTrack", null, "1 piste")
                                                     root.requestAddTracks([row.modelData.path], lbl)
                                                 }
                                             }
@@ -3225,7 +3242,9 @@ Design.EdgeSurface {
                                         btnSize: 34
                                         primary: true
                                         glyph: isDetailPlaying ? "pause" : "play"; glyphSize: 17
-                                        tip: isDetailPlaying ? "Mettre en pause" : "Lire tout l'album / dossier"
+                                        tip: isDetailPlaying
+                                            ? root.tr("music.pauseGroupTip", null, "Mettre en pause")
+                                            : root.tr("music.playGroupTip", null, "Lire tout l'album / dossier")
                                         onClicked: {
                                             if (isDetailCurrent) root.togglePlayPause()
                                             else if (root.activeGroup) root.playGroupTracks(root.activeGroup.tracks)
@@ -3234,13 +3253,13 @@ Design.EdgeSurface {
                                     PlayerBtn {
                                         btnSize: 34
                                         glyph: "queue"; glyphSize: 17; glyphColor: root.theme.accent
-                                        tip: "Ajouter tout à la file « À suivre »"
+                                        tip: root.tr("music.enqueueGroupTip", null, "Ajouter tout à la file « À suivre »")
                                         onClicked: if (root.activeGroup) root.enqueueGroupTracks(root.activeGroup.tracks)
                                     }
                                     PlayerBtn {
                                         btnSize: 34
                                         glyph: "addTracks"; glyphSize: 17; glyphColor: root.theme.text
-                                        tip: "Ajouter tout à une playlist"
+                                        tip: root.tr("music.addGroupToPlaylistTip", null, "Ajouter tout à une playlist")
                                         onClicked: if (root.activeGroup) root.requestAddTracks(root.activeGroup.tracks.map(t => t.path), root.activeGroup.title)
                                     }
                                     PlayerBtn {
@@ -3248,7 +3267,7 @@ Design.EdgeSurface {
                                         visible: !root.preview && !!(root.activeGroup && root.activeGroup.folderPath)
                                         btnSize: 34
                                         glyph: "eyeOff"; glyphSize: 17
-                                        tip: "Masquer ce dossier de la bibliothèque (sans supprimer les fichiers)"
+                                        tip: root.tr("music.hideFolderLibraryTip", null, "Masquer ce dossier de la bibliothèque (sans supprimer les fichiers)")
                                         onClicked: if (root.activeGroup && root.activeGroup.folderPath) root.excludeFolderAction(root.activeGroup.folderPath)
                                     }
                                 }
@@ -3330,7 +3349,7 @@ Design.EdgeSurface {
                                         }
                                         Text {
                                             Layout.fillWidth: true
-                                            text: gTrackRow.modelData.title || gTrackRow.modelData.fileName || "Piste"
+                                            text: gTrackRow.modelData.title || gTrackRow.modelData.fileName || root.tr("music.defaultTrack", null, "Piste")
                                             color: gTrackRow.isCurrent ? root.theme.accent : root.theme.text
                                             font.pixelSize: root.zFont(12)
                                             font.bold: gTrackRow.isCurrent
@@ -3387,7 +3406,7 @@ Design.EdgeSurface {
                             Text {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                text: "Aucun résultat pour « " + root.searchQuery + " »"
+                                text: root.tr("music.noSearchResults", { query: root.searchQuery }, "Aucun résultat pour « " + root.searchQuery + " »")
                                 color: root.theme.muted
                                 font.pixelSize: 12
                                 font.bold: true
@@ -3398,7 +3417,7 @@ Design.EdgeSurface {
                                 Layout.alignment: Qt.AlignHCenter
                                 btnSize: 26
                                 activeState: true
-                                caption: "Effacer la recherche"
+                                caption: root.tr("music.clearSearch", null, "Effacer la recherche")
                                 onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
                             }
                         }
@@ -3515,8 +3534,8 @@ Design.EdgeSurface {
                                 }
                                 Text {
                                     text: root.viewMode === "tracks"
-                                        ? ("Chargement… " + root.loadedTracksCount + " / " + root.totalTracksCount)
-                                        : ("Chargement… " + root.loadedGroupsCount + " / " + root.totalGroupsCount)
+                                        ? root.tr("music.loadingProgress", { loaded: root.loadedTracksCount, total: root.totalTracksCount }, "Chargement… " + root.loadedTracksCount + " / " + root.totalTracksCount)
+                                        : root.tr("music.loadingProgress", { loaded: root.loadedGroupsCount, total: root.totalGroupsCount }, "Chargement… " + root.loadedGroupsCount + " / " + root.totalGroupsCount)
                                     color: root.theme.text
                                     font.pixelSize: 10
                                     font.bold: true
@@ -3549,10 +3568,12 @@ Design.EdgeSurface {
                                     Text {
                                         Layout.alignment: Qt.AlignHCenter
                                         text: root.activeGroup
-                                            ? "Chargement des pistes…"
+                                            ? root.tr("music.loadingTracks", null, "Chargement des pistes…")
                                             : (root.viewMode === "folders"
-                                                ? "Chargement des dossiers…"
-                                                : (root.viewMode === "albums" ? "Chargement des albums…" : "Chargement des pistes…"))
+                                                ? root.tr("music.loadingFolders", null, "Chargement des dossiers…")
+                                                : (root.viewMode === "albums"
+                                                    ? root.tr("music.loadingAlbums", null, "Chargement des albums…")
+                                                    : root.tr("music.loadingTracks", null, "Chargement des pistes…")))
                                         color: root.theme.text
                                         font.pixelSize: 11
                                         font.bold: true
@@ -3625,7 +3646,7 @@ Design.EdgeSurface {
                                         spacing: 1
                                         Text {
                                             Layout.fillWidth: true
-                                            text: root.contextTrack ? (root.contextTrack.title || root.contextTrack.fileName || "Piste") : ""
+                                            text: root.contextTrack ? (root.contextTrack.title || root.contextTrack.fileName || root.tr("music.defaultTrack", null, "Piste")) : ""
                                             color: root.theme.text
                                             font.pixelSize: 12; font.bold: true
                                             elide: Text.ElideRight; textFormat: Text.PlainText
@@ -3650,7 +3671,7 @@ Design.EdgeSurface {
                                     }
                                     PlayerBtn {
                                         btnSize: 24
-                                        tip: "Fermer"
+                                        tip: root.tr("music.close", null, "Fermer")
                                         onClicked: root.closeTrackMenu()
                                         contentItem: Item {
                                             IconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: root.theme.muted }
@@ -3715,7 +3736,7 @@ Design.EdgeSurface {
                                         }
 
                                         CtxActionRow {
-                                            iconName: "play"; label: "Lire maintenant"; accentInk: true
+                                            iconName: "play"; label: root.tr("music.ctxPlayNow", null, "Lire maintenant"); accentInk: true
                                             onTriggered: {
                                                 const tr = root.contextTrack; const idx = root.contextTrackIndex
                                                 root.closeTrackMenu()
@@ -3724,50 +3745,52 @@ Design.EdgeSurface {
                                             }
                                         }
                                         CtxActionRow {
-                                            iconName: "queue"; label: "Jouer juste après (tête de file)"
+                                            iconName: "queue"; label: root.tr("music.ctxPlayNext", null, "Jouer juste après (tête de file)")
                                             onTriggered: { const tr = root.contextTrack; root.closeTrackMenu(); root.enqueueTrackNext(tr) }
                                         }
                                         CtxActionRow {
-                                            iconName: "plus"; label: "Ajouter à la file « À suivre »"
+                                            iconName: "plus"; label: root.tr("music.ctxAddToQueue", null, "Ajouter à la file « À suivre »")
                                             onTriggered: { const tr = root.contextTrack; root.closeTrackMenu(); root.enqueueTrackLast(tr) }
                                         }
                                         CtxActionRow {
                                             iconName: trackContextMenu.ctxFav ? "heartFilled" : "heart"
-                                            label: trackContextMenu.ctxFav ? "Retirer des Favoris" : "Ajouter aux Favoris"
+                                            label: trackContextMenu.ctxFav
+                                                ? root.tr("music.removeFavorite", null, "Retirer des Favoris")
+                                                : root.tr("music.addFavorite", null, "Ajouter aux Favoris")
                                             accentInk: trackContextMenu.ctxFav
                                             onTriggered: { const tr = root.contextTrack; root.closeTrackMenu(); if (tr && tr.path) root.toggleFavoriteTrack(tr.path) }
                                         }
                                         CtxActionRow {
-                                            iconName: "addTracks"; label: "Ajouter à une playlist…"
+                                            iconName: "addTracks"; label: root.tr("music.ctxAddToPlaylist", null, "Ajouter à une playlist…")
                                             onTriggered: {
                                                 const tr = root.contextTrack
                                                 root.closeTrackMenu()
-                                                if (tr && tr.path) root.requestAddTracks([tr.path], tr.title || tr.fileName || "1 piste")
+                                                if (tr && tr.path) root.requestAddTracks([tr.path], tr.title || tr.fileName || root.tr("music.ctxOneTrack", null, "1 piste"))
                                             }
                                         }
                                         CtxActionRow {
                                             visible: !!(root.contextTrack && root.contextTrack.album)
-                                            iconName: "grid"; label: "Voir l’album « " + (root.contextTrack ? (root.contextTrack.album || "") : "") + " »"
+                                            iconName: "grid"; label: root.tr("music.ctxViewAlbum", { album: root.contextTrack ? (root.contextTrack.album || "") : "" }, "Voir l’album « " + (root.contextTrack ? (root.contextTrack.album || "") : "") + " »")
                                             onTriggered: root.jumpToTrackGroup(root.contextTrack, "albums")
                                         }
                                         CtxActionRow {
                                             visible: !!(root.contextTrack && root.contextTrack.path)
-                                            iconName: "folder"; label: "Voir le dossier"
+                                            iconName: "folder"; label: root.tr("music.ctxViewFolder", null, "Voir le dossier")
                                             onTriggered: root.jumpToTrackGroup(root.contextTrack, "folders")
                                         }
                                         CtxActionRow {
                                             visible: !!(root.contextTrack && root.contextTrack.path)
-                                            iconName: "spark"; label: "Rechercher jaquette & genre en ligne"
+                                            iconName: "spark"; label: root.tr("music.ctxEnrichOnline", null, "Rechercher jaquette & genre en ligne")
                                             onTriggered: if (root.contextTrack && root.contextTrack.path) root.enrichTrackAction(root.contextTrack.path, false)
                                         }
                                         CtxActionRow {
                                             visible: !!(root.contextTrack && root.contextTrack.path)
-                                            iconName: "eq"; label: "Identifier par empreinte audio (AcoustID)"
+                                            iconName: "eq"; label: root.tr("music.ctxAcoustid", null, "Identifier par empreinte audio (AcoustID)")
                                             onTriggered: if (root.contextTrack && root.contextTrack.path) root.enrichTrackAction(root.contextTrack.path, true)
                                         }
                                         CtxActionRow {
                                             visible: !!(root.contextTrack && root.contextTrack.path && MusicLogic.parentFolderPath(root.contextTrack.path))
-                                            iconName: "eyeOff"; label: "Masquer ce dossier (sans supprimer)"
+                                            iconName: "eyeOff"; label: root.tr("music.ctxHideFolder", null, "Masquer ce dossier (sans supprimer)")
                                             onTriggered: {
                                                 const dir = MusicLogic.parentFolderPath(root.contextTrack.path)
                                                 root.excludeFolderAction(dir)
@@ -3775,7 +3798,7 @@ Design.EdgeSurface {
                                         }
                                         CtxActionRow {
                                             visible: root.currentPlaylistEditable && root.contextTrackIndex >= 0
-                                            iconName: "trash"; label: "Retirer de cette playlist"; danger: true
+                                            iconName: "trash"; label: root.tr("music.ctxRemoveFromPlaylist", null, "Retirer de cette playlist"); danger: true
                                             onTriggered: {
                                                 const idx = root.contextTrackIndex
                                                 root.closeTrackMenu()
@@ -3810,7 +3833,7 @@ Design.EdgeSurface {
                                     IconGlyph { width: 14; height: 14; name: "queue"; ink: root.theme.accent }
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "FILE « À SUIVRE » · " + root.playQueue.length
+                                        text: root.tr("music.queueHeading", { count: root.playQueue.length }, "FILE « À SUIVRE » · " + root.playQueue.length)
                                         color: root.theme.accent
                                         font.pixelSize: 11
                                         font.bold: true
@@ -3821,14 +3844,14 @@ Design.EdgeSurface {
                                         visible: root.playQueue.length > 0
                                         btnSize: 24
                                         danger: true
-                                        caption: "Vider"
-                                        tip: "Vider la file d'attente"
+                                        caption: root.tr("music.queueClearCaption", null, "Vider")
+                                        tip: root.tr("music.queueClearTip", null, "Vider la file d'attente")
                                         onClicked: root.clearQueue()
                                     }
                                     PlayerBtn {
                                         btnSize: 24
                                         glyph: "close"; glyphSize: 13
-                                        tip: "Fermer la file"
+                                        tip: root.tr("music.queueCloseTip", null, "Fermer la file")
                                         onClicked: root.queuePanelOpen = false
                                     }
                                 }
@@ -3874,7 +3897,7 @@ Design.EdgeSurface {
                                                 spacing: 0
                                                 Text {
                                                     Layout.fillWidth: true
-                                                    text: qRow.modelData.title || qRow.modelData.fileName || "Piste"
+                                                    text: qRow.modelData.title || qRow.modelData.fileName || root.tr("music.defaultTrack", null, "Piste")
                                                     color: root.theme.text
                                                     font.pixelSize: 12
                                                     elide: Text.ElideRight
@@ -3893,7 +3916,7 @@ Design.EdgeSurface {
                                             PlayerBtn {
                                                 visible: qRow.index > 0
                                                 btnSize: 22
-                                                tip: "Monter dans la file"
+                                                tip: root.tr("music.queueMoveUpTip", null, "Monter dans la file")
                                                 onClicked: root.moveQueueAt(qRow.index, qRow.index - 1)
                                                 contentItem: Item {
                                                     IconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "up"; ink: root.theme.muted }
@@ -3902,7 +3925,7 @@ Design.EdgeSurface {
                                             PlayerBtn {
                                                 visible: qRow.index + 1 < root.playQueue.length
                                                 btnSize: 22
-                                                tip: "Descendre dans la file"
+                                                tip: root.tr("music.queueMoveDownTip", null, "Descendre dans la file")
                                                 onClicked: root.moveQueueAt(qRow.index, qRow.index + 1)
                                                 contentItem: Item {
                                                     IconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "down"; ink: root.theme.muted }
@@ -3910,7 +3933,7 @@ Design.EdgeSurface {
                                             }
                                             PlayerBtn {
                                                 btnSize: 22
-                                                tip: "Retirer de la file"
+                                                tip: root.tr("music.queueRemoveTip", null, "Retirer de la file")
                                                 onClicked: root.removeQueueAt(qRow.index)
                                                 contentItem: Item {
                                                     IconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "close"; ink: "#ef7777" }
@@ -3929,7 +3952,7 @@ Design.EdgeSurface {
                                     wrapMode: Text.Wrap
                                     color: root.theme.muted
                                     font.pixelSize: 11
-                                    text: "File vide.\nClic sur l’icône file d’une piste pour l’ajouter à la suite (clic droit : jouer juste après)."
+                                    text: root.tr("music.queueEmpty", null, "File vide.\nClic sur l’icône file d’une piste pour l’ajouter à la suite (clic droit : jouer juste après).")
                                     textFormat: Text.PlainText
                                 }
                             }
@@ -3957,7 +3980,7 @@ Design.EdgeSurface {
                                     spacing: 6
                                     Text {
                                         Layout.fillWidth: true
-                                        text: "Ajouter « " + root.pendingAddLabel + " » à :"
+                                        text: root.tr("music.addTargetHeading", { label: root.pendingAddLabel }, "Ajouter « " + root.pendingAddLabel + " » à :")
                                         color: root.theme.accent
                                         font.pixelSize: 11
                                         font.bold: true
@@ -3966,7 +3989,7 @@ Design.EdgeSurface {
                                     }
                                     PlayerBtn {
                                         btnSize: 24
-                                        tip: "Annuler"
+                                        tip: root.tr("music.cancel", null, "Annuler")
                                         onClicked: {
                                             root.targetPickerOpen = false
                                             root.pendingAddPaths = []
@@ -4032,7 +4055,7 @@ Design.EdgeSurface {
                                     Layout.fillWidth: true
                                     btnSize: 28
                                     activeState: true
-                                    caption: "+ Créer une nouvelle playlist"
+                                    caption: root.tr("music.createNewPlaylistBtn", null, "+ Créer une nouvelle playlist")
                                     captionSize: 11
                                     onClicked: {
                                         root.targetPickerOpen = false
@@ -4056,10 +4079,10 @@ Design.EdgeSurface {
                             color: root.theme.muted
                             font.pixelSize: 12
                             text: root.addingTracksMode
-                                ? "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio."
+                                ? root.tr("music.emptyFolderAddMode", null, "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio.")
                                 : root.currentPlaylistEditable
-                                    ? "Playlist vide. Glisse vers le bas en haut de cette colonne pour ouvrir le tiroir des playlists et ajouter des musiques."
-                                    : "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…)."
+                                    ? root.tr("music.emptyPlaylistHint", null, "Playlist vide. Glisse vers le bas en haut de cette colonne pour ouvrir le tiroir des playlists et ajouter des musiques.")
+                                    : root.tr("music.emptyFolderNoAudio", null, "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…).")
                             textFormat: Text.PlainText
                         }
                     }
@@ -4159,7 +4182,7 @@ Design.EdgeSurface {
 
                                 Text {
                                     Layout.fillWidth: true
-                                    text: "PLAYLISTS · " + root.playlists.length
+                                    text: root.tr("music.playlistsHeading", { count: root.playlists.length }, "PLAYLISTS · " + root.playlists.length)
                                     color: root.theme.accent
                                     font.pixelSize: 12
                                     font.bold: true
@@ -4172,7 +4195,7 @@ Design.EdgeSurface {
                                     activeState: root.creatingPlaylist
                                     glyph: "plus"; glyphSize: 14
                                     glyphColor: root.creatingPlaylist ? root.theme.accent : root.theme.text
-                                    tip: "Nouvelle playlist (.m3u8)"
+                                    tip: root.tr("music.newPlaylistTip", null, "Nouvelle playlist (.m3u8)")
                                     onClicked: {
                                         root.creatingPlaylist = !root.creatingPlaylist
                                         root.confirmDeleteId = ""
@@ -4183,7 +4206,7 @@ Design.EdgeSurface {
                                 PlayerBtn {
                                     btnSize: 26
                                     glyph: "refresh"; glyphSize: 14
-                                    tip: "Actualiser la bibliothèque"
+                                    tip: root.tr("music.refreshLibraryTip", null, "Actualiser la bibliothèque")
                                     onClicked: root.refreshLibrary()
                                 }
 
@@ -4191,7 +4214,7 @@ Design.EdgeSurface {
                                     btnSize: 26
                                     glyph: "up"; glyphSize: 14
                                     glyphColor: root.theme.text
-                                    tip: "Fermer le tiroir"
+                                    tip: root.tr("music.closeDrawerTip", null, "Fermer le tiroir")
                                     onClicked: playlistDrawerItem.opened = false
                                 }
                             }
@@ -4222,7 +4245,7 @@ Design.EdgeSurface {
                                         Text {
                                             anchors.fill: parent
                                             verticalAlignment: Text.AlignVCenter
-                                            text: "Nom de la playlist (.m3u8)…"
+                                            text: root.tr("music.newPlaylistPlaceholder", null, "Nom de la playlist (.m3u8)…")
                                             color: root.theme.muted
                                             font.pixelSize: 12
                                             visible: !newPlaylistInput.text
@@ -4237,7 +4260,7 @@ Design.EdgeSurface {
                                     primary: true
                                     caption: "OK"
                                     captionSize: 11
-                                    tip: "Créer la playlist"
+                                    tip: root.tr("music.createPlaylistTip", null, "Créer la playlist")
                                     onClicked: {
                                         const name = newPlaylistInput.text.trim()
                                         if (name.length > 0) {
@@ -4335,13 +4358,13 @@ Design.EdgeSurface {
                                             btnSize: 25
                                             primary: true
                                             glyph: "check"; glyphSize: 13
-                                            tip: "Valider le renommage"
+                                            tip: root.tr("music.confirmRenameTip", null, "Valider le renommage")
                                             onClicked: root.commitRenamePlaylist(plItem.modelData.id, renamePlInput.text)
                                         }
                                         PlayerBtn {
                                             btnSize: 25
                                             glyph: "close"; glyphSize: 13
-                                            tip: "Annuler"
+                                            tip: root.tr("music.cancel", null, "Annuler")
                                             onClicked: root.renamingPlaylistId = ""
                                         }
                                     }
@@ -4388,7 +4411,7 @@ Design.EdgeSurface {
                                             visible: plItem.isManaged && !plItem.confirmingDelete
                                             btnSize: 32
                                             glyph: "addTracks"; glyphSize: 17; glyphColor: root.theme.accent
-                                            tip: "Ajouter des pistes à cette playlist"
+                                            tip: root.tr("music.addTracksToPlaylistTip", null, "Ajouter des pistes à cette playlist")
                                             onClicked: root.openBuiltInTrackPickerFor(plItem.modelData.id)
                                         }
 
@@ -4397,7 +4420,7 @@ Design.EdgeSurface {
                                             visible: plItem.isManaged && !plItem.isFavorites && !plItem.confirmingDelete
                                             btnSize: 32
                                             glyph: "edit"; glyphSize: 17
-                                            tip: "Renommer la playlist"
+                                            tip: root.tr("music.renamePlaylistTip", null, "Renommer la playlist")
                                             onClicked: {
                                                 root.confirmDeleteId = ""
                                                 root.renamingPlaylistId = plItem.modelData.id
@@ -4409,7 +4432,7 @@ Design.EdgeSurface {
                                             visible: !plItem.confirmingDelete
                                             btnSize: 32
                                             glyph: "copy"; glyphSize: 17
-                                            tip: "Dupliquer en playlist .m3u8"
+                                            tip: root.tr("music.duplicatePlaylistTip", null, "Dupliquer en playlist .m3u8")
                                             onClicked: root.duplicatePlaylistAction(plItem.modelData.id)
                                         }
 
@@ -4421,9 +4444,11 @@ Design.EdgeSurface {
                                             danger: plItem.confirmingDelete
                                             glyph: plItem.confirmingDelete ? "" : "trash"
                                             glyphSize: 17
-                                            caption: plItem.confirmingDelete ? "Suppr. ?" : ""
+                                            caption: plItem.confirmingDelete ? root.tr("music.deleteConfirmCaption", null, "Suppr. ?") : ""
                                             captionSize: 10
-                                            tip: plItem.confirmingDelete ? "Cliquer pour supprimer la playlist" : "Supprimer la playlist"
+                                            tip: plItem.confirmingDelete
+                                                ? root.tr("music.deleteConfirmTip", null, "Cliquer pour supprimer la playlist")
+                                                : root.tr("music.deletePlaylistTip", null, "Supprimer la playlist")
                                             onClicked: {
                                                 if (plItem.confirmingDelete) {
                                                     root.deleteManagedPlaylist(plItem.modelData.id)

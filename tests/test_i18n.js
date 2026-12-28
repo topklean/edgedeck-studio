@@ -118,5 +118,11 @@ assert.ok(read('pages/FavoritesPage.qml').includes('function tr(key, params, fal
 assert.ok(read('modules/twitch/ChatComposerBar.qml').includes('footer.tr("twitch.composer.inputPlaceholder"'));
 assert.ok(read('modules/twitch/TwitchToolbar.qml').includes('toolbar.tr("twitch.toolbar.play"'));
 assert.ok(read('modules/twitch/TwitchSettings.qml').includes('toolbarDetails.tr("twitch.settings.importFollows"'));
+// Lot 4c Twitch Favorites widget & Music Player (Deck + Studio inspector) wiring
+assert.ok(read('widgets/WidgetHost.qml').includes('i18n:host.i18n'));
+assert.ok(read('widgets/TwitchFavoritesWidget.qml').includes('root.tr("twitch.favorites.title"'));
+assert.ok(read('studio/StudioMusicPlayerProperties.qml').includes('panel.tr("studio.music.libraryFold"'));
+assert.ok(read('widgets/MusicPlayerWidget.qml').includes('root.tr("music.queueHeading"'));
+assert.ok(read('widgets/MusicPlayerWidget.qml').includes('root.trn("music.filteredTracksLabel"'));
 
-console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3+4a+4b wiring PASS');
+console.log('i18n: locale detection, fallback, interpolation, plurals, choices and Lots 1+2+3+4 wiring PASS');

@@ -550,6 +550,7 @@ FloatingWindow {
             twitchAccount: win.service.twitchAccount
             twitchAccountId: favoriteManager.accountId
             theme: editorTheme.colors
+            i18n: win.i18n
             managementMode: true
             activePage: favoriteManager.visible && win.visible && win.accountsTab
             preferencesJson: '{"sort":"manual","fontSize":18}'

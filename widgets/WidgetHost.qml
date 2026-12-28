@@ -209,7 +209,7 @@ Item {
     }
     Component { id:musicPlayerComp
         MusicPlayerWidget {
-            frameless:host.frameless; theme:host.theme; audioRouting:host.service.audioRouting; widgetId:host.widgetId
+            frameless:host.frameless; theme:host.theme; i18n:host.i18n; audioRouting:host.service.audioRouting; widgetId:host.widgetId
             musicService:host.service.musicService
             label:host.label; folderPath:host.path
             preferencesJson:host.musicPlayerPrefs; libraryRevision:host.musicLibraryRevision
@@ -234,7 +234,7 @@ Item {
     }
     // Composite legacy widgets retain the original coordinate system and native player.
     Component { id:favoriteListComp
-        TwitchFavoritesWidget { favorites:host.resolvedFavorites; theme:host.theme; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; twitchAccountId:host.twitchAccountId; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
+        TwitchFavoritesWidget { favorites:host.resolvedFavorites; theme:host.theme; i18n:host.i18n; label:host.label; activePage:host.activePage; navigation:host.navigation; twitchAccount:host.service.twitchAccount; twitchAccountId:host.twitchAccountId; preferencesJson:host.favoritePrefs; onPreferencesRequested: value => host.favoritePrefsRequested(value) }
     }
     Component { id:favComp
         Item { property alias twitchView: favoritesView; FavoritesPage { id: favoritesView; sharedFavorites:host.resolvedFavorites; audioRouting:host.service.audioRouting; widgetId:host.widgetId; anchors.fill:parent; theme:host.theme; i18n:host.i18n; activePage:host.activePage; latencyProfile:host.latencyProfile; twitchAccountId:host.twitchAccountId; ownChatAccountId:host.primaryChatAccountId; twitchToolbarShowBorder:host.twitchToolbarShowBorder; twitchToolbarOpacity:host.twitchToolbarOpacity; twitchToolbarEnabled:host.twitchToolbarEnabled; twitchToolbarPreview:host.twitchToolbarPreview; navigation:host.navigation; twitchAccount:host.service.twitchAccount; ownChatChannel:host.service.chatChannel; ownChatModel:host.service.chatModel; ownChatStatus:host.service.chatStatus } }
