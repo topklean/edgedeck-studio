@@ -83,32 +83,43 @@ function actionInfo(actionType) {
     return ACTION_TYPES[0]
 }
 
-function mergePluginActions(registry) {
+function mergePluginActions(registry, targetFilter) {
     if (!registry || registry.apiVersion !== 1 || !Array.isArray(registry.plugins)) return []
+    const wantTarget = typeof targetFilter === "string" && targetFilter ? targetFilter : ""
     const out = []
     for (let i = 0; i < registry.plugins.length; ++i) {
         const plugin = registry.plugins[i]
         if (!plugin || !Array.isArray(plugin.actions)) continue
         const services = Array.isArray(plugin.services) ? plugin.services : []
+        const userRoot = typeof plugin.rootPath === "string" && plugin.rootPath ? plugin.rootPath : ""
         for (let j = 0; j < plugin.actions.length; ++j) {
             const act = plugin.actions[j]
             if (!act || !isPluginActionId(act.id)) continue
             const targets = Array.isArray(act.targets) ? act.targets : ["streamdeck"]
-            if (targets.indexOf("streamdeck") < 0) continue
-            const iconRel = typeof act.icon === "string" && act.icon
-                ? (act.icon.indexOf("studio/icons/") === 0 ? act.icon : ("plugins/" + plugin.id + "/" + act.icon))
-                : ""
+            if (wantTarget && targets.indexOf(wantTarget) < 0) continue
+            let iconRel = ""
+            if (typeof act.icon === "string" && act.icon) {
+                if (act.icon.indexOf("studio/icons/") === 0) iconRel = act.icon
+                else if (userRoot) iconRel = "file://" + userRoot + "/" + act.icon
+                else iconRel = "plugins/" + plugin.id + "/" + act.icon
+            }
+            let handlerPath = ""
+            if (typeof act.handler === "string" && act.handler) {
+                handlerPath = userRoot ? (userRoot + "/" + act.handler) : ("plugins/" + plugin.id + "/" + act.handler)
+            }
             out.push({
                 id: act.id,
                 pluginId: plugin.id,
                 pluginName: plugin.name || plugin.id,
+                source: plugin.source === "user" ? "user" : "builtin",
                 group: "plugin",
                 labelKey: "",
                 fallback: act.name || act.id,
                 category: act.category || plugin.name || plugin.id,
+                targets: targets,
                 defaultIcon: iconRel,
                 serviceCommand: typeof act.serviceCommand === "string" ? act.serviceCommand : "",
-                handler: typeof act.handler === "string" ? ("plugins/" + plugin.id + "/" + act.handler) : "",
+                handler: handlerPath,
                 services: services,
                 params: Array.isArray(act.params) ? act.params : [],
                 isPlugin: true

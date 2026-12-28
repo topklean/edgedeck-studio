@@ -131,4 +131,25 @@ const reconVis = SD.resolveKeyVisual(
 );
 check(reconVis.badge === "OK" && reconVis.active === true, "plugin obs.reconnect connected visual");
 
+// 7. Lot B: PluginAction.js M04 contract & user plugin rootPath resolution
+const PA = loadQmlJs("widgets/PluginAction.js");
+check(PA.contract.kind === "plugin_action" && PA.contract.version === 1, "PluginAction M04 contract");
+const normPa = JSON.parse(PA.preferences({ actionId: "obs_actions.reconnect", paramsJson: '{"sceneName":"Live"}', bgColor: "#181b29", activeColor: "bad" }));
+check(normPa.actionId === "obs_actions.reconnect" && normPa.bgColor === "#181b29" && normPa.activeColor === "", "PluginAction preferences sanitized");
+check(PA.parseParams(normPa.paramsJson).sceneName === "Live", "PluginAction parseParams works");
+
+const userReg = {
+    apiVersion: 1,
+    plugins: [{
+        id: "user_demo",
+        name: "User Demo",
+        source: "user",
+        rootPath: "/tmp/user_demo",
+        services: [],
+        actions: [{ id: "user_demo.go", name: "Go", category: "User", icon: "ic.svg", handler: "run.py", targets: ["streamdeck", "deck"], params: [] }]
+    }]
+};
+const userMerged = SD.mergePluginActions(userReg, "deck");
+check(userMerged.length === 1 && userMerged[0].source === "user" && userMerged[0].defaultIcon === "file:///tmp/user_demo/ic.svg" && userMerged[0].handler === "/tmp/user_demo/run.py", "user plugin rootPath resolved for deck target");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

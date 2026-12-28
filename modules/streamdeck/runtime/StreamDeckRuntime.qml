@@ -339,16 +339,14 @@ Singleton {
         return out
     }
 
-    // --- M05 Action dispatcher (shared by physical USB presses & Studio test button) ---
-    function triggerKey(serial, keyIndex) {
-        const devCfg = config && config.devices ? config.devices[serial] : null
-        if (!devCfg) return false
-        const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, keyIndex)
-        if (!keyCfg || keyCfg.actionType === "none") return false
+    // --- M05/M06 Action dispatcher (shared by Stream Deck keys AND Deck plugin_action widgets) ---
+    function triggerAction(actionType, params, context) {
+        const t = typeof actionType === "string" ? actionType.trim() : ""
+        if (!t || t === "none") return false
+        const p = params && typeof params === "object" ? params : ({})
+        const ctx = context && typeof context === "object" ? context : ({})
         const h = host
         const dash = h && typeof h.profileGlobalStore === "function" ? h.profileGlobalStore() : null
-        const t = keyCfg.actionType
-        const p = keyCfg.params || {}
 
         if (t === "obs_scene") {
             if (h && typeof h.switchObsScene === "function" && p.sceneName)
@@ -451,14 +449,16 @@ Singleton {
             }
             return false
         }
-        if (t === "sd_page") {
-            return p.targetPageId ? setDevicePage(serial, String(p.targetPageId)) : false
+        if (ctx.serial && t === "sd_page") {
+            return p.targetPageId ? setDevicePage(ctx.serial, String(p.targetPageId)) : false
         }
-        if (t === "sd_prev_page") {
-            return setDevicePage(serial, SD.stepDevicePage(devCfg, -1))
+        if (ctx.serial && t === "sd_prev_page") {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, -1)) : false
         }
-        if (t === "sd_next_page") {
-            return setDevicePage(serial, SD.stepDevicePage(devCfg, 1))
+        if (ctx.serial && t === "sd_next_page") {
+            const devCfg = config && config.devices ? config.devices[ctx.serial] : null
+            return devCfg ? setDevicePage(ctx.serial, SD.stepDevicePage(devCfg, 1)) : false
         }
         // M07 plugin action dispatch (M05 bounded service commands or M06 Python handler)
         const def = SD.findActionDef(t, pluginActions)
@@ -477,13 +477,13 @@ Singleton {
             if (cmd === "obs.reconnect" && h && typeof h.reconnectObs === "function")
                 return !!h.reconnectObs()
             if (def.handler) {
-                pluginActionRunner.scriptPath = Quickshell.shellDir + "/" + def.handler
+                pluginActionRunner.scriptPath = def.handler.indexOf("/") === 0 ? def.handler : (Quickshell.shellDir + "/" + def.handler)
                 pluginActionRunner.payload = JSON.stringify({
                     type: "trigger",
                     actionId: def.id,
                     params: p,
-                    key: keyIndex,
-                    serial: serial
+                    key: ctx.key !== undefined ? ctx.key : -1,
+                    serial: ctx.serial || ""
                 }) + "\n"
                 pluginActionRunner.running = false
                 pluginActionRunner.running = true
@@ -491,6 +491,14 @@ Singleton {
             }
         }
         return false
+    }
+
+    function triggerKey(serial, keyIndex) {
+        const devCfg = config && config.devices ? config.devices[serial] : null
+        if (!devCfg) return false
+        const keyCfg = SD.getKeyConfig(devCfg, devCfg.activePageId, keyIndex)
+        if (!keyCfg || keyCfg.actionType === "none") return false
+        return triggerAction(keyCfg.actionType, keyCfg.params, { serial: serial, key: keyIndex })
     }
 
     function _sendWorker(obj) {
@@ -617,10 +625,10 @@ Singleton {
         stderr: SplitParser { onRead: line => {} }
     }
 
-    // One-shot M01/M07 plugin action discovery (passive, zero plugin code executed)
+    // One-shot M01/M07 plugin action discovery (passive, includes opt-in user plugins)
     Process {
         id: pluginDiscovery
-        command: ["python3", "-B", Quickshell.shellDir + "/core/plugin_registry.py"]
+        command: ["python3", "-B", Quickshell.shellDir + "/core/plugin_registry.py", "--include-user"]
         property string buffer: ""
         stdout: SplitParser {
             splitMarker: ""

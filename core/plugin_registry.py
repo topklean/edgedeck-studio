@@ -1,5 +1,7 @@
 """Discover internal EdgeDeck contributions without loading QML or user data."""
+import argparse
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -212,31 +214,57 @@ def manifest(folder):
     return data
 
 
-def discover(root):
+def user_plugins_dir():
+    override = os.environ.get("EDGE_USER_PLUGINS_DIR", "").strip()
+    if override:
+        return Path(override).expanduser()
+    xdg = os.environ.get("XDG_DATA_HOME", "").strip()
+    base = Path(xdg).expanduser() if xdg else (Path.home() / ".local" / "share")
+    return base / "edge-deck-studio" / "plugins"
+
+
+def discover(root, extra_roots=None):
     """Return accepted plugins in dependency order and stable per-folder errors."""
     kinds = native_kinds()
     if root.is_symlink() or (root.exists() and not root.is_dir()):
         raise Invalid("plugins-root")
     candidates, errors = {}, {}
     owners = defaultdict(list)
-    for folder in sorted(root.iterdir()) if root.exists() else ():
-        if not folder.is_symlink() and not folder.is_dir():
-            continue
-        try:
-            data = manifest(folder)
-        except Invalid as exc:
-            errors[folder.name] = str(exc)
-            continue
-        except (ValueError, RecursionError, OSError):
-            errors[folder.name] = "unreadable-manifest-or-file"
-            continue
-        candidates[folder.name] = data
-        for widget in data["widgets"]:
-            owners["kind", widget["kind"]].append(folder.name)
-        for tab in data["studioTabs"]:
-            owners["tab", tab["id"]].append(folder.name)
-        for act in data["actions"]:
-            owners["action", act["id"]].append(folder.name)
+
+    def _scan_root(scan_dir, is_user):
+        if scan_dir.is_symlink() or not scan_dir.is_dir():
+            return
+        for folder in sorted(scan_dir.iterdir()):
+            if not folder.is_symlink() and not folder.is_dir():
+                continue
+            key_name = folder.name
+            if is_user and (key_name in candidates or key_name in errors):
+                errors.setdefault("user:" + key_name, "collision-plugin:" + key_name)
+                continue
+            try:
+                data = manifest(folder)
+            except Invalid as exc:
+                errors[("user:" + key_name) if is_user else key_name] = str(exc)
+                continue
+            except (ValueError, RecursionError, OSError):
+                errors[("user:" + key_name) if is_user else key_name] = "unreadable-manifest-or-file"
+                continue
+            if is_user:
+                data["source"] = "user"
+                data["rootPath"] = str(folder.resolve())
+            candidates[key_name] = data
+            for widget in data["widgets"]:
+                owners["kind", widget["kind"]].append(key_name)
+            for tab in data["studioTabs"]:
+                owners["tab", tab["id"]].append(key_name)
+            for act in data["actions"]:
+                owners["action", act["id"]].append(key_name)
+
+    _scan_root(root, False)
+    if extra_roots:
+        for extra in extra_roots:
+            if extra is not None:
+                _scan_root(Path(extra), True)
 
     for (space, key), names in sorted(owners.items()):
         reserved = kinds if space == "kind" else (TABS if space == "tab" else NATIVE_ACTIONS)
@@ -265,8 +293,13 @@ def discover(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description="Discover EdgeDeck plugins passively (M01/M07).")
+    parser.add_argument("--include-user", action="store_true", help="Also scan ~/.local/share/edge-deck-studio/plugins")
+    cli_args = parser.parse_args()
+    include_user = cli_args.include_user or os.environ.get("EDGE_USER_PLUGINS") == "1"
+    extra = [user_plugins_dir()] if include_user else None
     try:
-        registry = discover(ROOT / "plugins")
+        registry = discover(ROOT / "plugins", extra_roots=extra)
     except (OSError, Invalid, UnicodeError) as exc:
         print(str(exc) if isinstance(exc, Invalid) else "registry-read-error", file=sys.stderr)
         sys.exit(2)

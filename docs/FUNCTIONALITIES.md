@@ -33,7 +33,7 @@
 - **Streaming (`8`)** : `twitch` *(single)*, `stream_status`, `chat`, `viewers`, `peak`, `average`, `duration`, `streamtitle`
 - **OBS (`9`)** : `obs_scene`, `obs_scene_grid`, `obs_source_show`, `obs_source_hide`, `obs_source`, `obs_filter_show`, `obs_filter_hide`, `obs_filter_toggle`, `obs_macro`
 - **Multimédia (`7`)** : `media_previous`, `media_play`, `media_next`, `media_controls`, `media_info`, `video`, `music_player`
-- **Utilitaires (`5`)** : `clock`, `date`, `text`, `group_frame` *(backdrop)*, `image`
+- **Utilitaires (`6`)** : `clock`, `date`, `text`, `group_frame` *(backdrop)*, `image`, `plugin_action` *(M07)*
 
 ## 3. Paramètres de référence (schéma 1)
 - **Pages (`pages[]`)** : `pid`, `name` (`<=80`), `icon` (`^[a-z0-9][a-z0-9_-]{0,63}$`, défaut `""`).

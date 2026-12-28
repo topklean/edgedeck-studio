@@ -1552,6 +1552,7 @@ var data = {
   "catalog.widget.text": "Text / note",
   "catalog.widget.group_frame": "Group frame",
   "catalog.widget.image": "Local image",
+  "catalog.widget.plugin_action": "Action button (Plugin)",
   "studio.obs.icon.live": "Live",
   "studio.obs.icon.game": "Game",
   "studio.obs.icon.chat": "Chatting",
@@ -2303,5 +2304,7 @@ var data = {
   "streamdeck.tile.sdPrev": "SD prev",
   "streamdeck.tile.source": "Source",
   "streamdeck.virtual.add": "+ Virtual",
-  "streamdeck.virtual.remove": "Remove this virtual device"
+  "streamdeck.virtual.remove": "Remove this virtual device",
+  "studio.pluginAction.fold": "Button action (Plugin / M07)",
+  "widget.pluginAction.unconfigured": "Choose an action"
 }

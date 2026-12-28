@@ -13,7 +13,7 @@
       "name": "OBS · Afficher source",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
-      "targets": ["streamdeck"],
+      "targets": ["streamdeck", "deck"],
       "serviceCommand": "obs.show_source",
       "params": [
         { "key": "sceneName", "type": "string", "label": "Scène OBS", "required": true, "source": "obs_scenes", "placeholder": "Nom exact de la scène…" },
@@ -25,7 +25,7 @@
       "name": "OBS · Masquer source",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
-      "targets": ["streamdeck"],
+      "targets": ["streamdeck", "deck"],
       "serviceCommand": "obs.hide_source",
       "params": [
         { "key": "sceneName", "type": "string", "label": "Scène OBS", "required": true, "source": "obs_scenes", "placeholder": "Nom exact de la scène…" },
@@ -37,7 +37,7 @@
       "name": "OBS · Activer filtre",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/sliders.svg",
-      "targets": ["streamdeck"],
+      "targets": ["streamdeck", "deck"],
       "serviceCommand": "obs.enable_filter",
       "params": [
         { "key": "sourceName", "type": "string", "label": "Source OBS", "required": true, "source": "obs_sources", "placeholder": "Nom de la source…" },
@@ -49,7 +49,7 @@
       "name": "OBS · Désactiver filtre",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/sliders.svg",
-      "targets": ["streamdeck"],
+      "targets": ["streamdeck", "deck"],
       "serviceCommand": "obs.disable_filter",
       "params": [
         { "key": "sourceName", "type": "string", "label": "Source OBS", "required": true, "source": "obs_sources", "placeholder": "Nom de la source…" },
@@ -61,7 +61,7 @@
       "name": "OBS · Reconnecter WebSocket",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/obs.svg",
-      "targets": ["streamdeck"],
+      "targets": ["streamdeck", "deck"],
       "serviceCommand": "obs.reconnect",
       "params": []
     }

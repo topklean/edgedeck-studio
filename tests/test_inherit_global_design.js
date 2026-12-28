@@ -71,10 +71,10 @@ for (const spec of catalog) {
     }
 }
 
-eq(catalog.length, 131, 'catalog has 131 native widgets');
+eq(catalog.length, 132, 'catalog has 132 native widgets');
 eq(monitorCount, 97, '97 monitoring/summary widgets have interactive inheritGlobal');
 eq(fullPageCount, 4, '4 full-page widgets have disabled unchecked inheritGlobal');
-eq(alwaysGlobalCount, 30, '30 non-monitor card widgets have disabled checked inheritGlobal');
+eq(alwaysGlobalCount, 31, '31 non-monitor card widgets have disabled checked inheritGlobal');
 eq(monitorCount + fullPageCount + alwaysGlobalCount, catalog.length, 'every widget covered without gap');
 
 // 3. Verify rendering QML files of non-monitor card widgets actually consume global design tokens.
