@@ -1557,11 +1557,14 @@ ColumnLayout {
                     if (dx <= 1 || dy <= 1) return
                     const majorOnly = step >= 1
                     const inc = majorOnly ? 1 : 2
+                    const isLightBg = StudioPalette.luminance(win.store.theme.bg) > 0.45
+                    const dotColor = isLightBg ? Qt.darker(lineColor, 1.3) : Qt.lighter(lineColor, 1.35)
+                    const vertexColor = isLightBg ? Qt.darker(lineColor, 1.5) : Qt.lighter(lineColor, 1.6)
                     ctx.lineWidth = 1
                     ctx.setLineDash([1, 5])
                     // Minor sparse dotted lines (when gridStep < 1)
                     if (!majorOnly) {
-                        ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.08)
+                        ctx.strokeStyle = Qt.rgba(dotColor.r, dotColor.g, dotColor.b, 0.22)
                         ctx.beginPath()
                         for (let c = 1; c < cols; c += 2) {
                             const x = Math.round(c * dx) + 0.5
@@ -1573,8 +1576,8 @@ ColumnLayout {
                         }
                         ctx.stroke()
                     }
-                    // Major sparse dotted lines
-                    ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.18)
+                    // Major sparse dotted lines (same 1px size, higher visibility)
+                    ctx.strokeStyle = Qt.rgba(dotColor.r, dotColor.g, dotColor.b, 0.45)
                     ctx.beginPath()
                     for (let c = inc; c < cols; c += inc) {
                         const x = Math.round(c * dx) + 0.5
@@ -1586,13 +1589,10 @@ ColumnLayout {
                     }
                     ctx.stroke()
 
-                    // Brighter small "+" crosses at major grid vertices
+                    // Larger, brighter "+" crosses at major grid vertices
                     ctx.setLineDash([])
-                    const vertexColor = StudioPalette.luminance(win.store.theme.bg) > 0.45
-                        ? Qt.darker(lineColor, 1.25)
-                        : Qt.lighter(lineColor, 1.45)
-                    ctx.strokeStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.52)
-                    const arm = 2
+                    ctx.strokeStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.72)
+                    const arm = 4
                     ctx.beginPath()
                     for (let c = inc; c < cols; c += inc) {
                         const x = Math.round(c * dx) + 0.5
