@@ -313,6 +313,12 @@ QtObject {
         return _sendWorker({ type: "set_framing", cameraId: cid, framing: String(framing || "half_body") })
     }
 
+    function setTrackingSpeed(cameraId, speed) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "set_tracking_speed", cameraId: cid, speed: String(speed || "normal") })
+    }
+
     function setMode(cameraId, mode) {
         const cid = cameraId || defaultCameraId()
         if (!cid) return false

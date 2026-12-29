@@ -31,6 +31,7 @@ Flickable {
     signal rescanRequested()
     signal toggleTrackingRequested(string cameraId)
     signal framingChanged(string cameraId, string framing)
+    signal trackingSpeedChanged(string cameraId, string speed)
     signal modeChanged(string cameraId, string mode)
     signal togglePrivacyRequested(string cameraId)
     signal toggleGesturesRequested(string cameraId)
@@ -420,6 +421,32 @@ Flickable {
                             onActivated: idx => {
                                 if (panel.cam && idx >= 0 && idx < Cam.FRAMINGS.length)
                                     scroller.framingChanged(panel.cam.id, Cam.FRAMINGS[idx].id)
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Text {
+                            text: scroller.tr("camera.xu.trackingSpeed", null, "Vitesse du Suivi IA")
+                            font.pixelSize: 11
+                            color: scroller.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioComboBox {
+                            Layout.fillWidth: true
+                            popupZoom: scroller.zoom
+                            enabled: !!panel.caps.xuAvailable
+                            readonly property var speeds: ["slow", "normal", "fast"]
+                            model: [
+                                scroller.tr("camera.xu.speedSlow", null, "Lent"),
+                                scroller.tr("camera.xu.speedNormal", null, "Normal"),
+                                scroller.tr("camera.xu.speedFast", null, "Rapide")
+                            ]
+                            currentIndex: Math.max(0, speeds.indexOf(String(panel.st.trackingSpeed || "normal")))
+                            onActivated: idx => {
+                                if (panel.cam && idx >= 0 && idx < speeds.length)
+                                    scroller.trackingSpeedChanged(panel.cam.id, speeds[idx])
                             }
                         }
                     }

@@ -125,6 +125,7 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
                 saturation: Number(st.saturation) || 0,
                 tracking: !!st.tracking,
                 framing: String(st.framing || "half_body"),
+                trackingSpeed: String(st.trackingSpeed || "normal"),
                 mode: String(st.mode || "normal"),
                 privacy: !!st.privacy,
                 gestureMask: st.gestureMask !== undefined ? (Number(st.gestureMask) & 0x0E) : 0x0E,

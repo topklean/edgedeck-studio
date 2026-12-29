@@ -257,6 +257,13 @@ XU_SELECTORS = {
     "framing": 0x03,
     "privacy": 0x04,
     "gesture": 0x05,
+    "tracking_speed": 0x09,
+}
+
+TRACKING_SPEED_PAYLOADS = {
+    "slow": bytes([0x00]),
+    "normal": bytes([0x01]),
+    "fast": bytes([0x02]),
 }
 
 GESTURE_BIT_TRACKING = 0x02
@@ -273,9 +280,9 @@ MODE_PAYLOADS = {
 }
 
 FRAMING_PAYLOADS = {
-    "head": bytes([0x00]),
-    "half_body": bytes([0x01]),
-    "full_body": bytes([0x02]),
+    "head": bytes([0x00, 0x00]),
+    "half_body": bytes([0x01, 0x00]),
+    "full_body": bytes([0x02, 0x00]),
 }
 
 PRIVACY_PAYLOADS = {
@@ -557,7 +564,7 @@ class LinuxV4L2Backend:
             try:
                 fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, len_q)
                 queried = int(len_buf[0]) | (int(len_buf[1]) << 8)
-                if 1 <= queried <= 64:
+                if 1 <= queried <= 1024:
                     target_len = queried
             except OSError:
                 pass
@@ -595,21 +602,38 @@ class LinuxV4L2Backend:
             try:
                 fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, len_q)
                 queried = int(len_buf[0]) | (int(len_buf[1]) << 8)
-                if 1 <= queried <= 64:
+                if 1 <= queried <= 1024:
                     target_len = queried
             except OSError:
                 pass
 
-            padded = (payload + b"\x00" * target_len)[:target_len]
-            buf = (ctypes.c_uint8 * target_len)(*padded)
-            q = UvcXuControlQuery()
-            q.unit = unit_id
-            q.selector = selector
-            q.query = UVC_SET_CUR
-            q.size = target_len
-            q.data = ctypes.addressof(buf)
-            fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, q)
-            return True, ""
+            def _try_write(sz: int) -> None:
+                padded = (payload + b"\x00" * sz)[:sz]
+                buf = (ctypes.c_uint8 * sz)(*padded)
+                q = UvcXuControlQuery()
+                q.unit = unit_id
+                q.selector = selector
+                q.query = UVC_SET_CUR
+                q.size = sz
+                q.data = ctypes.addressof(buf)
+                fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, q)
+
+            try:
+                _try_write(target_len)
+                return True, ""
+            except OSError as exc:
+                # ENOBUFS (105): driver expects a larger buffer size for this XU selector
+                if exc.errno == errno.ENOBUFS:
+                    for fallback_len in (2, 4, 8, 16, 32, 64):
+                        if fallback_len <= target_len:
+                            continue
+                        try:
+                            _try_write(fallback_len)
+                            return True, ""
+                        except OSError as exc2:
+                            if exc2.errno != errno.ENOBUFS:
+                                return False, f"xu_error:{exc2.errno or exc2}"
+                return False, f"xu_error:{exc.errno or exc}"
         except OSError as exc:
             return False, f"xu_error:{exc.errno or exc}"
         finally:
@@ -701,6 +725,7 @@ class CameraController:
                     "saturation": int(ctrls.get("saturation", {}).get("value", prev.get("saturation", 0))),
                     "tracking": bool(prev.get("tracking", False)),
                     "framing": str(prev.get("framing", "half_body")),
+                    "trackingSpeed": str(prev.get("trackingSpeed", "normal")),
                     "mode": str(prev.get("mode", "normal")),
                     "privacy": bool(prev.get("privacy", False)),
                     "gestureMask": g_mask,
@@ -1034,6 +1059,18 @@ class CameraController:
                     st["gestureWhiteboard"] = bool(target_mask & GESTURE_BIT_WHITEBOARD)
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "gestureMask": st.get("gestureMask", 0), "gesturesEnabled": st.get("gesturesEnabled", False)}
+
+            if cmd == "set_tracking_speed":
+                spd = str(msg.get("speed") or "normal").strip().lower()
+                if spd not in TRACKING_SPEED_PAYLOADS:
+                    return {"ok": False, "error": f"invalid_tracking_speed:{spd}"}
+                ok, err = self.backend.send_xu(
+                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["tracking_speed"], TRACKING_SPEED_PAYLOADS[spd]
+                )
+                if ok:
+                    st["trackingSpeed"] = spd
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "trackingSpeed": spd}
 
             if cmd == "set_control":
                 ctrl_name = str(msg.get("control") or "").strip().lower()

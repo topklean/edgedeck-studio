@@ -356,6 +356,11 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertEqual(st["power_line_frequency"], 2)
         self.assertEqual(st["backlight_compensation"], 1)
 
+        # Tracking speed XU (selector 0x09)
+        self.assertTrue(ctrl.handle_command({"type": "set_tracking_speed", "speed": "fast"})["ok"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["tracking_speed"], cam_w.TRACKING_SPEED_PAYLOADS["fast"]))
+        self.assertEqual(ctrl.snapshot()[0]["state"]["trackingSpeed"], "fast")
+
 
 class CameraConfigTests(unittest.TestCase):
     def test_atomic_save_and_load_presets(self):

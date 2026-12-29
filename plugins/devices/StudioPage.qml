@@ -60,6 +60,7 @@ DevicesView {
     camSetPtzHoldStepReal: camReady ? ((cid, pct) => camService.setPtzHoldStepPct(cid, pct)) : null
     camToggleTrackingReal: camReady ? (cid => camService.toggleTracking(cid)) : null
     camSetFramingReal: camReady ? ((cid, fr) => camService.setFraming(cid, fr)) : null
+    camSetTrackingSpeedReal: camReady ? ((cid, spd) => camService.setTrackingSpeed(cid, spd)) : null
     camSetModeReal: camReady ? ((cid, m) => camService.setMode(cid, m)) : null
     camTogglePrivacyReal: camReady ? (cid => camService.togglePrivacy(cid)) : null
     camToggleGesturesReal: camReady ? (cid => camService.toggleGestures(cid)) : null

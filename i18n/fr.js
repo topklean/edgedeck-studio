@@ -2821,5 +2821,9 @@ var data = {
   "streamdeck.pluginOption.mode.normal": "Normal",
   "streamdeck.pluginOption.mode.deskview": "DeskView",
   "streamdeck.pluginOption.mode.whiteboard": "Whiteboard",
-  "streamdeck.pluginOption.mode.overhead": "Overhead"
+  "streamdeck.pluginOption.mode.overhead": "Overhead",
+  "camera.xu.trackingSpeed": "Vitesse du Suivi IA",
+  "camera.xu.speedSlow": "Lent",
+  "camera.xu.speedNormal": "Normal",
+  "camera.xu.speedFast": "Rapide"
 }

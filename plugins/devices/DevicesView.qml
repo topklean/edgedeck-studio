@@ -48,6 +48,7 @@ Item {
     property var camSetPtzHoldStepReal: null
     property var camToggleTrackingReal: null
     property var camSetFramingReal: null
+    property var camSetTrackingSpeedReal: null
     property var camSetModeReal: null
     property var camTogglePrivacyReal: null
     property var camToggleGesturesReal: null
@@ -1142,6 +1143,7 @@ Item {
             onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
             onToggleTrackingRequested: cid => { if (typeof page.camToggleTrackingReal === "function") page.camToggleTrackingReal(cid) }
             onFramingChanged: (cid, fr) => { if (typeof page.camSetFramingReal === "function") page.camSetFramingReal(cid, fr) }
+            onTrackingSpeedChanged: (cid, spd) => { if (typeof page.camSetTrackingSpeedReal === "function") page.camSetTrackingSpeedReal(cid, spd) }
             onModeChanged: (cid, m) => { if (typeof page.camSetModeReal === "function") page.camSetModeReal(cid, m) }
             onTogglePrivacyRequested: cid => { if (typeof page.camTogglePrivacyReal === "function") page.camTogglePrivacyReal(cid) }
             onToggleGesturesRequested: cid => { if (typeof page.camToggleGesturesReal === "function") page.camToggleGesturesReal(cid) }
