@@ -35,8 +35,9 @@ SERVICE_COMMANDS = {
     "obs.set_scene_collection", "obs.set_profile", "obs.toggle_input_mute",
     "obs.set_input_volume", "obs.media_action", "obs.save_screenshot",
     "obs.create_record_chapter",
-    "camera.toggle_tracking", "camera.toggle_privacy", "camera.recall_preset",
-    "camera.save_preset", "camera.ptz_step", "camera.set_mode", "camera.release_preview",
+    "camera.toggle_tracking", "camera.toggle_privacy", "camera.toggle_gestures",
+    "camera.recall_preset", "camera.save_preset", "camera.ptz_step",
+    "camera.set_mode", "camera.release_preview",
 }
 ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 ACTION_ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}")

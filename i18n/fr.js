@@ -2782,5 +2782,11 @@ var data = {
   "widget.cameraControl.afShort": "AF",
   "widget.cameraControl.awbShort": "AWB",
   "camera.settings.ptzTapStep": "Pas Pan/Tilt (clic)",
-  "camera.settings.ptzHoldStep": "Pas Pan/Tilt (maintenu)"
+  "camera.settings.ptzHoldStep": "Pas Pan/Tilt (maintenu)",
+  "camera.gestures.title": "Reconnaissance de gestes",
+  "camera.gestures.tracking": "Suivi IA",
+  "camera.gestures.zoom": "Zoom",
+  "camera.gestures.whiteboard": "Whiteboard",
+  "streamdeck.pluginAction.camera_actions.gesture_toggle": "Reconnaissance de gestes ON/OFF",
+  "streamdeck.pluginActionDesc.camera_actions.gesture_toggle": "Activer ou désactiver le contrôle par gestes (✋ / ☝️ / ✌️)"
 }

@@ -298,6 +298,34 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertGreater(custom_step, tap_step)
         self.assertLessEqual(custom_step, 26100)
 
+    def test_gesture_recognition_mask_and_toggle(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        # Enable only AI Tracking (0x02) + Zoom (0x04) = 0x06
+        r1 = ctrl.handle_command({"type": "set_gesture_mask", "mask": 0x06})
+        self.assertTrue(r1["ok"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["gesture"], bytes([0x06])))
+        st = ctrl.snapshot()[0]["state"]
+        self.assertTrue(st["gesturesEnabled"])
+        self.assertTrue(st["gestureTracking"])
+        self.assertTrue(st["gestureZoom"])
+        self.assertFalse(st["gestureWhiteboard"])
+
+        # Toggle OFF -> sends 0x00
+        r2 = ctrl.handle_command({"type": "toggle_gestures"})
+        self.assertTrue(r2["ok"])
+        self.assertFalse(r2["gesturesEnabled"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["gesture"], bytes([0x00])))
+
+        # Toggle ON -> restores previous mask 0x06
+        r3 = ctrl.handle_command({"type": "toggle_gestures"})
+        self.assertTrue(r3["ok"])
+        self.assertTrue(r3["gesturesEnabled"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["gesture"], bytes([0x06])))
+
 
 class CameraConfigTests(unittest.TestCase):
     def test_atomic_save_and_load_presets(self):

@@ -33,6 +33,18 @@
       ]
     },
     {
+      "id": "camera_actions.gesture_toggle",
+      "name": "Reconnaissance de gestes ON/OFF",
+      "description": "Activer ou désactiver le contrôle par gestes (✋ / ☝️ / ✌️)",
+      "category": "Caméra",
+      "icon": "studio/icons/actions/swipe.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.toggle_gestures",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" }
+      ]
+    },
+    {
       "id": "camera_actions.preset_recall",
       "name": "Rappeler un preset caméra",
       "description": "Rappeler une position Pan/Tilt/Zoom sauvegardée",

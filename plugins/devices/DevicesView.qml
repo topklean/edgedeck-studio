@@ -50,6 +50,8 @@ Item {
     property var camSetFramingReal: null
     property var camSetModeReal: null
     property var camTogglePrivacyReal: null
+    property var camToggleGesturesReal: null
+    property var camSetGestureMaskReal: null
     property var camCenterPtzReal: null
     property var camStepPtzReal: null
     property var camSetControlReal: null
@@ -1142,6 +1144,8 @@ Item {
             onFramingChanged: (cid, fr) => { if (typeof page.camSetFramingReal === "function") page.camSetFramingReal(cid, fr) }
             onModeChanged: (cid, m) => { if (typeof page.camSetModeReal === "function") page.camSetModeReal(cid, m) }
             onTogglePrivacyRequested: cid => { if (typeof page.camTogglePrivacyReal === "function") page.camTogglePrivacyReal(cid) }
+            onToggleGesturesRequested: cid => { if (typeof page.camToggleGesturesReal === "function") page.camToggleGesturesReal(cid) }
+            onGestureMaskChanged: (cid, mask) => { if (typeof page.camSetGestureMaskReal === "function") page.camSetGestureMaskReal(cid, mask) }
             onCenterPtzRequested: cid => { if (typeof page.camCenterPtzReal === "function") page.camCenterPtzReal(cid) }
             onStepPtzRequested: (cid, axis, delta) => { if (typeof page.camStepPtzReal === "function") page.camStepPtzReal(cid, axis, delta) }
             onSetControlRequested: (cid, ctrl, val) => { if (typeof page.camSetControlReal === "function") page.camSetControlReal(cid, ctrl, val) }

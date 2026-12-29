@@ -240,7 +240,13 @@ XU_SELECTORS = {
     "mode": 0x02,
     "framing": 0x03,
     "privacy": 0x04,
+    "gesture": 0x05,
 }
+
+GESTURE_BIT_TRACKING = 0x02
+GESTURE_BIT_ZOOM = 0x04
+GESTURE_BIT_WHITEBOARD = 0x08
+GESTURE_ALL_MASK = GESTURE_BIT_TRACKING | GESTURE_BIT_ZOOM | GESTURE_BIT_WHITEBOARD
 
 MODE_PAYLOADS = {
     "normal": bytes([0x00, 0x00]),
@@ -518,6 +524,43 @@ class LinuxV4L2Backend:
             if fd >= 0:
                 os.close(fd)
 
+    def get_xu(self, dev_path: str, unit_id: int, selector: int) -> bytes | None:
+        if unit_id <= 0:
+            return None
+        fd = -1
+        try:
+            fd = os.open(dev_path, os.O_RDWR | os.O_NONBLOCK)
+            len_buf = (ctypes.c_uint8 * 2)()
+            len_q = UvcXuControlQuery()
+            len_q.unit = unit_id
+            len_q.selector = selector
+            len_q.query = UVC_GET_LEN
+            len_q.size = 2
+            len_q.data = ctypes.addressof(len_buf)
+            target_len = 1
+            try:
+                fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, len_q)
+                queried = int(len_buf[0]) | (int(len_buf[1]) << 8)
+                if 1 <= queried <= 64:
+                    target_len = queried
+            except OSError:
+                pass
+
+            buf = (ctypes.c_uint8 * target_len)()
+            q = UvcXuControlQuery()
+            q.unit = unit_id
+            q.selector = selector
+            q.query = UVC_GET_CUR
+            q.size = target_len
+            q.data = ctypes.addressof(buf)
+            fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, q)
+            return bytes(buf)
+        except OSError:
+            return None
+        finally:
+            if fd >= 0:
+                os.close(fd)
+
     def send_xu(self, dev_path: str, unit_id: int, selector: int, payload: bytes) -> tuple[bool, str]:
         if unit_id <= 0:
             return False, "xu_unit_unavailable"
@@ -616,6 +659,11 @@ class CameraController:
                 tilt_val = ctrls.get("tilt", {}).get("value", prev.get("tilt", 0))
                 zoom_val = ctrls.get("zoom", {}).get("value", prev.get("zoom", 100))
                 busy = self.backend.is_video_busy(dev["devicePath"])
+                g_mask = int(prev.get("gestureMask", GESTURE_ALL_MASK)) & GESTURE_ALL_MASK
+                if hasattr(self.backend, "get_xu") and int(dev.get("xuUnitId") or 0) > 0:
+                    raw_g = self.backend.get_xu(dev["devicePath"], int(dev["xuUnitId"]), XU_SELECTORS["gesture"])
+                    if raw_g and len(raw_g) >= 1:
+                        g_mask = int(raw_g[0]) & GESTURE_ALL_MASK
                 self._state[cid] = {
                     "pan": int(pan_val),
                     "tilt": int(tilt_val),
@@ -631,6 +679,12 @@ class CameraController:
                     "framing": str(prev.get("framing", "half_body")),
                     "mode": str(prev.get("mode", "normal")),
                     "privacy": bool(prev.get("privacy", False)),
+                    "gestureMask": g_mask,
+                    "lastGestureMask": int(prev.get("lastGestureMask", g_mask or GESTURE_ALL_MASK)) & GESTURE_ALL_MASK or GESTURE_ALL_MASK,
+                    "gesturesEnabled": g_mask != 0,
+                    "gestureTracking": bool(g_mask & GESTURE_BIT_TRACKING),
+                    "gestureZoom": bool(g_mask & GESTURE_BIT_ZOOM),
+                    "gestureWhiteboard": bool(g_mask & GESTURE_BIT_WHITEBOARD),
                     "busy": bool(busy),
                 }
             self._cameras = new_cams
@@ -924,6 +978,32 @@ class CameraController:
                         st["tracking"] = False
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "privacy": st.get("privacy", False)}
+
+            if cmd in ("set_gesture_mask", "toggle_gestures"):
+                if cmd == "toggle_gestures":
+                    cur_mask = int(st.get("gestureMask", 0)) & GESTURE_ALL_MASK
+                    if cur_mask != 0:
+                        st["lastGestureMask"] = cur_mask
+                        target_mask = 0
+                    else:
+                        target_mask = int(st.get("lastGestureMask", GESTURE_ALL_MASK)) & GESTURE_ALL_MASK
+                        if target_mask == 0:
+                            target_mask = GESTURE_ALL_MASK
+                else:
+                    target_mask = int(msg.get("mask", 0)) & GESTURE_ALL_MASK
+                    if target_mask != 0:
+                        st["lastGestureMask"] = target_mask
+                ok, err = self.backend.send_xu(
+                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["gesture"], bytes([target_mask])
+                )
+                if ok:
+                    st["gestureMask"] = target_mask
+                    st["gesturesEnabled"] = target_mask != 0
+                    st["gestureTracking"] = bool(target_mask & GESTURE_BIT_TRACKING)
+                    st["gestureZoom"] = bool(target_mask & GESTURE_BIT_ZOOM)
+                    st["gestureWhiteboard"] = bool(target_mask & GESTURE_BIT_WHITEBOARD)
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "gestureMask": st.get("gestureMask", 0), "gesturesEnabled": st.get("gesturesEnabled", False)}
 
             if cmd == "set_control":
                 ctrl_name = str(msg.get("control") or "").strip().lower()

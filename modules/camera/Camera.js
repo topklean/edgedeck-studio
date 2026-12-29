@@ -120,6 +120,11 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
                 framing: String(st.framing || "half_body"),
                 mode: String(st.mode || "normal"),
                 privacy: !!st.privacy,
+                gestureMask: st.gestureMask !== undefined ? (Number(st.gestureMask) & 0x0E) : 0x0E,
+                gesturesEnabled: st.gesturesEnabled !== undefined ? !!st.gesturesEnabled : true,
+                gestureTracking: st.gestureTracking !== undefined ? !!st.gestureTracking : true,
+                gestureZoom: st.gestureZoom !== undefined ? !!st.gestureZoom : true,
+                gestureWhiteboard: st.gestureWhiteboard !== undefined ? !!st.gestureWhiteboard : true,
                 busy: !!st.busy
             }
         })

@@ -33,6 +33,8 @@ Flickable {
     signal framingChanged(string cameraId, string framing)
     signal modeChanged(string cameraId, string mode)
     signal togglePrivacyRequested(string cameraId)
+    signal toggleGesturesRequested(string cameraId)
+    signal gestureMaskChanged(string cameraId, int mask)
     signal centerPtzRequested(string cameraId)
     signal stepPtzRequested(string cameraId, string axis, int delta)
     signal setControlRequested(string cameraId, string control, var value)
@@ -443,6 +445,76 @@ Flickable {
                             onActivated: idx => {
                                 if (panel.cam && idx >= 0 && idx < Cam.MODES.length)
                                     scroller.modeChanged(panel.cam.id, Cam.MODES[idx].id)
+                            }
+                        }
+                    }
+                }
+
+                // Gesture recognition (global toggle + individual bitmask switches)
+                Rectangle {
+                    Layout.fillWidth: true
+                    implicitHeight: gestureCol.implicitHeight + 16
+                    radius: 8
+                    color: scroller.colors.surface
+                    border.width: 1
+                    border.color: scroller.colors.border
+                    visible: !!panel.caps.xuAvailable
+
+                    ColumnLayout {
+                        id: gestureCol
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        spacing: 6
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text {
+                                Layout.fillWidth: true
+                                text: scroller.tr("camera.gestures.title", null, "Reconnaissance de gestes")
+                                font.pixelSize: 12
+                                font.bold: true
+                                color: scroller.colors.text
+                                textFormat: Text.PlainText
+                            }
+                            Studio.StudioSwitch {
+                                checked: !!panel.st.gesturesEnabled
+                                onToggled: if (panel.cam) scroller.toggleGesturesRequested(panel.cam.id)
+                            }
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Studio.StudioSwitch {
+                                text: scroller.tr("camera.gestures.tracking", null, "Suivi IA")
+                                checked: !!panel.st.gestureTracking
+                                onToggled: {
+                                    if (!panel.cam) return
+                                    const cur = Number(panel.st.gestureMask || 0) & 0x0E
+                                    const next = checked ? (cur | 0x02) : (cur & ~0x02)
+                                    scroller.gestureMaskChanged(panel.cam.id, next)
+                                }
+                            }
+                            Studio.StudioSwitch {
+                                text: scroller.tr("camera.gestures.zoom", null, "Zoom")
+                                checked: !!panel.st.gestureZoom
+                                onToggled: {
+                                    if (!panel.cam) return
+                                    const cur = Number(panel.st.gestureMask || 0) & 0x0E
+                                    const next = checked ? (cur | 0x04) : (cur & ~0x04)
+                                    scroller.gestureMaskChanged(panel.cam.id, next)
+                                }
+                            }
+                            Studio.StudioSwitch {
+                                text: scroller.tr("camera.gestures.whiteboard", null, "Whiteboard")
+                                checked: !!panel.st.gestureWhiteboard
+                                onToggled: {
+                                    if (!panel.cam) return
+                                    const cur = Number(panel.st.gestureMask || 0) & 0x0E
+                                    const next = checked ? (cur | 0x08) : (cur & ~0x08)
+                                    scroller.gestureMaskChanged(panel.cam.id, next)
+                                }
                             }
                         }
                     }

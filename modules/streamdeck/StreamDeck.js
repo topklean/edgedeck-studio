@@ -1467,6 +1467,9 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
                 } else if (cmd === "camera.toggle_privacy") {
                     if (cst.privacy) { active = true; badge = "PRIV"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
                     else { badge = "OFF" }
+                } else if (cmd === "camera.toggle_gestures") {
+                    if (cst.gesturesEnabled) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                    else { badge = "OFF" }
                 } else if (cmd === "camera.set_mode") {
                     const targetMode = String(k.params.mode || "cycle").trim().toLowerCase()
                     const curMode = (cst.mode === "tracking" || !cst.mode) ? "normal" : String(cst.mode)
