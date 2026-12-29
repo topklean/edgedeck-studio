@@ -235,6 +235,7 @@ Rectangle {
             property real dragPointerX: 0
             property real dragGrabOffsetX: 0
             property real ghostX: 0
+            property real ghostScale: 1.0
             readonly property int targetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
 
             function clampedGhostX(rawX) {
@@ -255,14 +256,20 @@ Rectangle {
                 const count = Array.isArray(bar.devices) ? bar.devices.length : 0
                 if (count < 2 || index < 0 || index >= count || settling) return
                 ghostSettleAnim.stop()
+                ghostScaleAnim.stop()
                 suppressShiftAnim = false
                 dragFromIndex = index
                 dragTargetIndex = index
                 dragEntry = entry
                 dragGrabOffsetX = grabOffsetX
                 dragPointerX = pointerInWrapX
+                ghostScale = 1.0
                 dragActive = true
                 syncDragTarget()
+                ghostScaleAnim.to = 0.90
+                ghostScaleAnim.duration = 150
+                ghostScaleAnim.easing.type = Easing.OutBack
+                ghostScaleAnim.restart()
             }
 
             function updateDrag(pointerInWrapX) {
@@ -277,6 +284,11 @@ Rectangle {
                 const toIdx = dragTargetIndex
                 dragActive = false
                 settling = true
+                ghostScaleAnim.stop()
+                ghostScaleAnim.to = 1.0
+                ghostScaleAnim.duration = 135
+                ghostScaleAnim.easing.type = Easing.OutCubic
+                ghostScaleAnim.restart()
                 const targetX = PageReorder.targetVisualSlot(fromIdx, toIdx) * bar.cardStride - cardsFlick.contentX
                 ghostSettleAnim.to = Math.round(targetX)
                 ghostSettleAnim.restart()
@@ -284,11 +296,22 @@ Rectangle {
 
             function cancelDragImmediately() {
                 ghostSettleAnim.stop()
+                ghostScaleAnim.stop()
                 dragActive = false
                 settling = false
                 dragFromIndex = -1
                 dragTargetIndex = -1
                 dragEntry = null
+                ghostScale = 1.0
+            }
+
+            NumberAnimation {
+                id: ghostScaleAnim
+                target: cardsDragWrap
+                property: "ghostScale"
+                duration: 150
+                easing.type: Easing.OutBack
+                easing.overshoot: 0.9
             }
 
             NumberAnimation {
@@ -627,7 +650,7 @@ Rectangle {
                 height: cardsFlick.height
                 radius: 9
                 z: 12
-                scale: cardsDragWrap.dragActive ? 0.94 : 1.0
+                scale: cardsDragWrap.ghostScale
                 transformOrigin: Item.Center
                 color: bar.colors.selected
                 border.width: 1.5
@@ -636,10 +659,6 @@ Rectangle {
                 readonly property var entry: cardsDragWrap.dragEntry
                 readonly property bool showRatioScreen: bar.isDeckScreen(entry) && !bar.hasCustomArtwork(entry)
                 readonly property var fittedBox: bar.fittedScreenSize(entry, 68, 42)
-
-                Behavior on scale {
-                    NumberAnimation { duration: 140; easing.type: Easing.OutBack; easing.overshoot: 0.9 }
-                }
 
                 layer.enabled: cardsDragWrap.dragActive
                 layer.smooth: true
