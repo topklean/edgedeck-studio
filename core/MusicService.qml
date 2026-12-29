@@ -230,6 +230,7 @@ Item {
     }
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: (currentTrack && currentTrack.coverUrl) ? currentTrack.coverUrl : ""
+    readonly property string currentFullCoverUrl: (currentTrack && (currentTrack.coverFullUrl || currentTrack.coverUrl)) ? (currentTrack.coverFullUrl || currentTrack.coverUrl) : ""
     readonly property real liveLevel: MusicLogic.liveEnvelopeAt(waveformBars, progressRatio, muted ? 0 : volumeLevel, isPlaying, livePhase)
     readonly property var upNextInfo: {
         void(tracksPagesRev)

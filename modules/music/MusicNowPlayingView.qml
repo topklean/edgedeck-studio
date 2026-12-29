@@ -110,6 +110,26 @@ Item {
             angle: nowPlayingRoot.coverFlipAngle
         }
 
+        // Soft drop shadow rendered from a dedicated solid backing plate (never re-rasterizes the HD cover image)
+        Rectangle {
+            id: coverShadowPlate
+            anchors.fill: parent
+            radius: coverShadowSource.radius
+            color: "#000000"
+            visible: false
+        }
+        MultiEffect {
+            source: coverShadowPlate
+            anchors.fill: coverShadowPlate
+            shadowEnabled: true
+            shadowColor: Qt.rgba(0, 0, 0, 0.48)
+            shadowBlur: 0.75
+            shadowVerticalOffset: 8
+            shadowHorizontalOffset: 0
+            autoPaddingEnabled: true
+            z: -1
+        }
+
         Rectangle {
             id: coverShadowSource
             anchors.fill: parent
@@ -130,9 +150,9 @@ Item {
                 Image {
                     id: coverArtImage
                     anchors.fill: parent
-                    source: host.currentCoverUrl
+                    source: host.currentFullCoverUrl || host.currentCoverUrl
                     fillMode: Image.PreserveAspectCrop
-                    sourceSize: Qt.size(512, 512)
+                    sourceSize: Qt.size(768, 768)
                     mipmap: true
                     smooth: true
                     asynchronous: true
@@ -199,19 +219,6 @@ Item {
                     host.locateCurrentTrackInLibrary()
                 }
             }
-        }
-
-        // Soft drop shadow around cover art
-        MultiEffect {
-            source: coverShadowSource
-            anchors.fill: coverShadowSource
-            shadowEnabled: true
-            shadowColor: Qt.rgba(0, 0, 0, 0.48)
-            shadowBlur: 0.75
-            shadowVerticalOffset: 8
-            shadowHorizontalOffset: 0
-            autoPaddingEnabled: true
-            z: -1
         }
     }
 

@@ -778,6 +778,7 @@ def _row_to_track(row, original_index=None, cache_root=None):
     cover_path = row['cover_path'] or ''
     url = Path(path_str).as_uri() if path_str else ''
     cover_url = music_thumbs.thumbnail_url(cover_path, cache_root=cache_root) if cover_path else ''
+    cover_full_url = Path(cover_path).as_uri() if cover_path else ''
     out = {
         'path': path_str,
         'url': url,
@@ -802,6 +803,7 @@ def _row_to_track(row, original_index=None, cache_root=None):
         'channels': row['channels'],
         'coverPath': cover_path,
         'coverUrl': cover_url,
+        'coverFullUrl': cover_full_url,
         'coverSource': row['cover_source'],
         'exists': True,
         'empty': False,

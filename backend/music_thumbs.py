@@ -27,7 +27,7 @@ except Exception:
     _HAS_PIL = False
 
 SMALL_FILE_THRESHOLD_BYTES = 48 * 1024
-DEFAULT_MAX_SIZE = 320
+DEFAULT_MAX_SIZE = 512
 _MEM_CACHE = {}  # (abs_path, size, mtime_ns, max_size, cache_dir_str) -> uri
 _MEM_CACHE_MAX = 4096
 
@@ -84,7 +84,7 @@ def thumbnail_url(cover_path, max_size=DEFAULT_MAX_SIZE, cache_root=None):
             img.thumbnail((target, target), Image.Resampling.LANCZOS)
             out_path = thumb_webp
             save_fmt = 'WEBP'
-            save_kw = {'quality': 82, 'method': 4}
+            save_kw = {'quality': 90, 'method': 4}
             if img.mode not in ('RGB', 'RGBA'):
                 img = img.convert('RGBA' if 'A' in img.getbands() else 'RGB')
             fd, tmp_name = tempfile.mkstemp(prefix='.thumb-', suffix='.tmp', dir=str(cdir))
@@ -96,7 +96,7 @@ def thumbnail_url(cover_path, max_size=DEFAULT_MAX_SIZE, cache_root=None):
                     out_path = thumb_jpg
                     if img.mode != 'RGB':
                         img = img.convert('RGB')
-                    img.save(tmp_name, format='JPEG', quality=84, optimize=True)
+                    img.save(tmp_name, format='JPEG', quality=92, optimize=True)
                 os.replace(tmp_name, out_path)
             finally:
                 if os.path.exists(tmp_name):
