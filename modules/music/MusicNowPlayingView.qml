@@ -201,10 +201,11 @@ Item {
                 // Subtle locate current album/artist button
                 MusicPlayerBtn {
                     id: nowPlayingLocateBtn
-                    host: nowPlayingRoot.host
+                    theme: nowPlayingRoot.host.theme
+                    preview: nowPlayingRoot.host.preview
                     visible: !host.preview && !!host.currentTrack
                     btnSize: 24
-                    iconName: "grid"
+                    glyph: "grid"
                     tip: host.tr("music.locateCurrentTip", null, "Afficher cet album dans la bibliothèque")
                     onClicked: host.locateCurrentTrackInLibrary()
                 }

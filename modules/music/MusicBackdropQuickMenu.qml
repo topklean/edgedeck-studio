@@ -53,9 +53,10 @@ Item {
                     textFormat: Text.PlainText
                 }
                 MusicPlayerBtn {
-                    host: quickOverlay.host
+                    theme: quickOverlay.host.theme
+                    preview: quickOverlay.host.preview
                     btnSize: 22
-                    iconName: "close"
+                    glyph: "close"
                     onClicked: quickOverlay.host.backdropMenuOpen = false
                 }
             }

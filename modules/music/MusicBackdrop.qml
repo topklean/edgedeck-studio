@@ -237,15 +237,16 @@ Item {
 
     // 6. Adaptive readability scrim (deepens gently when Library overlay is open)
     Rectangle {
+        id: scrimRect
         anchors.fill: parent
         readonly property real baseDim: Math.max(0.0, Math.min(0.88, (backdrop.dimPercent / 100.0) + (backdrop.libraryOpen ? 0.28 : 0.0)))
         readonly property color scrimBase: backdrop.isLightTheme
             ? Qt.rgba(0.96, 0.97, 0.99, 1.0)
             : Qt.rgba(0.04, 0.05, 0.09, 1.0)
         gradient: Gradient {
-            GradientStop { position: 0.0; color: Qt.rgba(parent.scrimBase.r, parent.scrimBase.g, parent.scrimBase.b, Math.min(0.92, parent.baseDim * 0.85)) }
-            GradientStop { position: 0.55; color: Qt.rgba(parent.scrimBase.r, parent.scrimBase.g, parent.scrimBase.b, Math.min(0.94, parent.baseDim)) }
-            GradientStop { position: 1.0; color: Qt.rgba(parent.scrimBase.r, parent.scrimBase.g, parent.scrimBase.b, Math.min(0.96, parent.baseDim + 0.16)) }
+            GradientStop { position: 0.0; color: Qt.rgba(scrimRect.scrimBase.r, scrimRect.scrimBase.g, scrimRect.scrimBase.b, Math.min(0.92, scrimRect.baseDim * 0.85)) }
+            GradientStop { position: 0.55; color: Qt.rgba(scrimRect.scrimBase.r, scrimRect.scrimBase.g, scrimRect.scrimBase.b, Math.min(0.94, scrimRect.baseDim)) }
+            GradientStop { position: 1.0; color: Qt.rgba(scrimRect.scrimBase.r, scrimRect.scrimBase.g, scrimRect.scrimBase.b, Math.min(0.96, scrimRect.baseDim + 0.16)) }
         }
     }
 }
