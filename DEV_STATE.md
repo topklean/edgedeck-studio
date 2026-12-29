@@ -1,12 +1,16 @@
-# État de développement — v0.8.2
+# État de développement — v0.8.3
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.2` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.2` — support complet **Elgato Stream Deck+** (8 touches LCD `4×2` `120×120`, **4 molettes rotatives** + appui, **bande tactile LCD `800×100`** 4 zones), option **Éteindre tous les Stream Deck** (`sd_sleep` `allDevices`) avec **réveil groupé**, documentation active compactée et **`2 412` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.3` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.3` — rendu **noir pur `#000000`** sur matériel physique des touches et zones de bande tactile Stream Deck non configurées (`set_key_image(key, None)` + canvas `(0, 0, 0)`), sur la base `0.8.2` (Stream Deck+ complet + veille multi-appareils + **`2 412` clés** `en`/`fr` en parité stricte).
 
-## Dernier lot livré — Stream Deck+ complet & veille multi-appareils (`0.8.2`)
+## Dernier lot livré — Touches vides Stream Deck en noir pur (`0.8.3`)
+- **Rendu matériel éteint des emplacements vides (`fix/streamdeck-empty-keys-black` → `main`)** :
+  - `modules/streamdeck/streamdeck_worker.py` : détection `_is_blank_key_spec(spec)` → appel `deck.set_key_image(key, None)` pour les touches non configurées ; `TileRenderer.render_touchstrip()` sur fond noir pur `(0, 0, 0)` sans peinture des zones ni séparateurs vides. Aperçu Studio inchangé.
+  - `tests/test_streamdeck.py` : test de non-régression `test_empty_keys_and_touchstrip_slots_render_black` (`6/6` **PASS**).
+- **Idées exploratoires (`docs/IDEAS.md`)** : fiches [wifi-lights.md](docs/ideas/wifi-lights.md), [camera-insta360.md](docs/ideas/camera-insta360.md) et [camera-canon-r6m2.md](docs/ideas/camera-canon-r6m2.md).
 - **Elgato Stream Deck+ (`feat/streamdeck-plus-full` → `main` `2ba1439`)** :
   - Modèle `plus` (`4×2`, `120×120`, `8` touches, `4` molettes rotatives `D1–D4`, bande tactile `800×100`) dans `modules/streamdeck/StreamDeck.js`, `streamdeck_config.py`, `streamdeck_worker.py` (`set_dial_callback`, `set_touchscreen_callback`, `TileRenderer.render_touchstrip()` JPEG + cache SHA-1, support `MockDeck`) et `runtime/StreamDeckRuntime.qml` (`setDial`, `clearDial`, `triggerDialTurn`, `triggerDialPress`, `handleTouchEvent`, `set_touchstrip`).
   - **6 actions molette** : Volume audio PipeWire (`audio_volume`), Volume source OBS (`obs_input_volume`), Luminosité Stream Deck (`sd_brightness`), Pages Stream Deck (`sd_page_step`), Pages Deck (`deck_page_step`), Volume / piste musique (`music_volume_track`).

@@ -2,6 +2,13 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.3` (2026-12-29)
+
+### Stream Deck — Touches & zones tactiles non configurées en noir pur
+- **Rendu matériel noir pur (`#000000`)** (`modules/streamdeck/streamdeck_worker.py`, `tests/test_streamdeck.py`) :
+  - Les touches non configurées (`actionType: "none"`, sans libellé, badge, icône ni couleur de fond personnalisée) envoient `set_key_image(key, None)` au matériel physique pour afficher du noir pur `#000000` au lieu du fond bleu-gris `#121520` (tout en conservant la grille lisible dans l’aperçu Studio).
+  - La bande tactile `800×100` du **Stream Deck+** utilise un fond noir pur `(0, 0, 0)` et ne peint les zones et séparateurs qu’entre molettes configurées.
+
 ## `0.8.2` (2026-12-29)
 
 ### Stream Deck+ (support complet) & Veille multi-appareils
