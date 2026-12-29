@@ -360,5 +360,34 @@ Item {
 
             pagesEditor.confirmDeleteHandler = null
         }
+
+        function test_device_bar_drag_reorder_animation_and_signal() {
+            const reorders = []
+            const handler = function(fromIdx, toIdx) { reorders.push({ from: fromIdx, to: toIdx }) }
+            deviceBar.reorderDeviceRequested.connect(handler)
+
+            const deckCard = findChild(deviceBar, "deviceBarCard_HDMI-A-1")
+            const ghost = findChild(deviceBar, "deviceBarDragGhost")
+            const dropSlot = findChild(deviceBar, "deviceBarDropSlot")
+            verify(deckCard !== null)
+            verify(ghost !== null)
+            verify(dropSlot !== null)
+            verify(!ghost.visible)
+
+            // Drag first card across two slots to the right (index 0 -> 2)
+            mousePress(deckCard, 60, 30, Qt.LeftButton)
+            mouseMove(deckCard, 80, 30)
+            verify(ghost.visible)
+            mouseMove(deckCard, 720, 30)
+            verify(dropSlot.visible)
+            mouseRelease(deckCard, 720, 30, Qt.LeftButton)
+
+            tryCompare(reorders, "length", 1, 500)
+            compare(reorders[0].from, 0)
+            compare(reorders[0].to, 2)
+            verify(!ghost.visible)
+
+            deviceBar.reorderDeviceRequested.disconnect(handler)
+        }
     }
 }

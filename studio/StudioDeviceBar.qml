@@ -3,6 +3,7 @@ import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
 import "StudioPalette.js" as StudioPalette
+import "PageReorder.js" as PageReorder
 
 // Corsair iCUE-inspired horizontal visual device selector bar for Pages & widgets.
 // Displays realistic PNG fallback renders for Stream Decks, true aspect-ratio previews
@@ -21,7 +22,11 @@ Rectangle {
     signal selectDeviceRequested(var entry)
     signal toggleCollapsedRequested()
     signal editArtworkRequested(var entry)
+    signal reorderDeviceRequested(int fromIndex, int toIndex)
 
+    readonly property int cardWidth: 224
+    readonly property int cardSpacing: 8
+    readonly property int cardStride: cardWidth + cardSpacing
     readonly property var colors: StudioPalette.forItem(bar)
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
 
@@ -212,188 +217,538 @@ Rectangle {
             Item { Layout.fillWidth: true }
         }
 
-        // Expanded visual cards strip (iCUE-style)
-        Flickable {
-            id: cardsFlick
+        // Expanded visual cards strip (iCUE-style) with animated horizontal drag & drop reorder
+        Item {
+            id: cardsDragWrap
             visible: !bar.collapsed
             Layout.fillWidth: true
             Layout.fillHeight: true
-            contentWidth: cardsRow.implicitWidth
-            contentHeight: height
             clip: true
-            flickableDirection: Flickable.HorizontalFlick
-            boundsBehavior: Flickable.StopAtBounds
 
-            Row {
-                id: cardsRow
-                height: cardsFlick.height
-                spacing: 8
+            property bool dragActive: false
+            property bool settling: false
+            readonly property bool dragVisualActive: dragActive || settling
+            property bool suppressShiftAnim: false
+            property int dragFromIndex: -1
+            property int dragTargetIndex: -1
+            property var dragEntry: null
+            property real dragPointerX: 0
+            property real dragGrabOffsetX: 0
+            property real ghostX: 0
+            property real ghostScale: 1.0
+            readonly property int targetVisualSlot: PageReorder.targetVisualSlot(dragFromIndex, dragTargetIndex)
 
-                Repeater {
-                    model: bar.devices
-                    delegate: Rectangle {
-                        id: devCard
-                        required property var modelData
-                        objectName: "deviceBarCard_" + String(modelData.name || "")
-                        readonly property bool isSelected: modelData && modelData.name === bar.activeDeviceName
-                        readonly property bool showRatioScreen: bar.isDeckScreen(modelData) && !bar.hasCustomArtwork(modelData)
-                        readonly property var fittedBox: bar.fittedScreenSize(modelData, 68, 42)
-                        width: 224
-                        height: cardsRow.height
-                        radius: 9
-                        color: isSelected
-                            ? bar.colors.selected
-                            : (cardMa.containsMouse ? bar.colors.hover : bar.colors.surface)
-                        border.width: isSelected ? 1.5 : 1
-                        border.color: isSelected
-                            ? bar.colors.accent
-                            : (cardMa.containsMouse ? bar.colors.muted : bar.colors.border)
+            function clampedGhostX(rawX) {
+                const count = Array.isArray(bar.devices) ? bar.devices.length : 0
+                return PageReorder.clampGhostY(rawX, count, dragVisualActive, bar.cardWidth, bar.cardSpacing, cardsFlick.width, cardsFlick.contentX)
+            }
 
-                        Behavior on color { ColorAnimation { duration: 120 } }
-                        Behavior on border.color { ColorAnimation { duration: 120 } }
+            function syncDragTarget() {
+                const count = Array.isArray(bar.devices) ? bar.devices.length : 0
+                if (!dragActive || count < 2) return
+                const rawGhost = dragPointerX - dragGrabOffsetX
+                ghostX = clampedGhostX(rawGhost)
+                const contentLeftX = ghostX + cardsFlick.contentX
+                dragTargetIndex = PageReorder.targetIndexForTopY(contentLeftX, count, bar.cardStride, dragFromIndex)
+            }
 
-                        Rectangle {
-                            visible: devCard.isSelected
-                            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 12 }
-                            height: 2; radius: 1
-                            color: bar.colors.accent
-                        }
+            function beginDrag(index, entry, pointerInWrapX, grabOffsetX) {
+                const count = Array.isArray(bar.devices) ? bar.devices.length : 0
+                if (count < 2 || index < 0 || index >= count || settling) return
+                ghostSettleAnim.stop()
+                ghostScaleAnim.stop()
+                suppressShiftAnim = false
+                dragFromIndex = index
+                dragTargetIndex = index
+                dragEntry = entry
+                dragGrabOffsetX = grabOffsetX
+                dragPointerX = pointerInWrapX
+                ghostScale = 1.0
+                dragActive = true
+                syncDragTarget()
+                ghostScaleAnim.to = 0.90
+                ghostScaleAnim.duration = 150
+                ghostScaleAnim.easing.type = Easing.OutBack
+                ghostScaleAnim.restart()
+            }
 
-                        RowLayout {
-                            anchors { fill: parent; leftMargin: 8; rightMargin: 10; topMargin: 6; bottomMargin: 6 }
-                            spacing: 9
+            function updateDrag(pointerInWrapX) {
+                if (!dragActive) return
+                dragPointerX = pointerInWrapX
+                syncDragTarget()
+            }
 
-                            // Hardware artwork frame
+            function finishDrag() {
+                if (!dragActive) return
+                const fromIdx = dragFromIndex
+                const toIdx = dragTargetIndex
+                dragActive = false
+                settling = true
+                ghostScaleAnim.stop()
+                ghostScaleAnim.to = 1.0
+                ghostScaleAnim.duration = 135
+                ghostScaleAnim.easing.type = Easing.OutCubic
+                ghostScaleAnim.restart()
+                const targetX = PageReorder.targetVisualSlot(fromIdx, toIdx) * bar.cardStride - cardsFlick.contentX
+                ghostSettleAnim.to = Math.round(targetX)
+                ghostSettleAnim.restart()
+            }
+
+            function cancelDragImmediately() {
+                ghostSettleAnim.stop()
+                ghostScaleAnim.stop()
+                dragActive = false
+                settling = false
+                dragFromIndex = -1
+                dragTargetIndex = -1
+                dragEntry = null
+                ghostScale = 1.0
+            }
+
+            NumberAnimation {
+                id: ghostScaleAnim
+                target: cardsDragWrap
+                property: "ghostScale"
+                duration: 150
+                easing.type: Easing.OutBack
+                easing.overshoot: 0.9
+            }
+
+            NumberAnimation {
+                id: ghostSettleAnim
+                target: cardsDragWrap
+                property: "ghostX"
+                duration: 135
+                easing.type: Easing.OutCubic
+                onFinished: {
+                    const fromIdx = cardsDragWrap.dragFromIndex
+                    const toIdx = cardsDragWrap.dragTargetIndex
+                    cardsDragWrap.suppressShiftAnim = true
+                    cardsDragWrap.settling = false
+                    cardsDragWrap.dragFromIndex = -1
+                    cardsDragWrap.dragTargetIndex = -1
+                    cardsDragWrap.dragEntry = null
+                    if (fromIdx >= 0 && toIdx >= 0 && fromIdx !== toIdx)
+                        bar.reorderDeviceRequested(fromIdx, toIdx)
+                    Qt.callLater(function() { cardsDragWrap.suppressShiftAnim = false })
+                }
+            }
+
+            Timer {
+                id: autoScrollTimer
+                interval: 16
+                repeat: true
+                running: cardsDragWrap.dragActive
+                onTriggered: {
+                    const maxScroll = Math.max(0, cardsFlick.contentWidth - cardsFlick.width)
+                    if (maxScroll <= 0) return
+                    const delta = PageReorder.autoScrollDelta(cardsDragWrap.dragPointerX, cardsFlick.width, 36)
+                    if (delta === 0) return
+                    const nextX = Math.max(0, Math.min(maxScroll, cardsFlick.contentX + delta))
+                    if (nextX !== cardsFlick.contentX) {
+                        cardsFlick.contentX = nextX
+                        cardsDragWrap.syncDragTarget()
+                    }
+                }
+            }
+
+            Connections {
+                target: bar
+                function onCollapsedChanged() { if (bar.collapsed) cardsDragWrap.cancelDragImmediately() }
+                function onVisibleChanged() { if (!bar.visible) cardsDragWrap.cancelDragImmediately() }
+            }
+
+            Flickable {
+                id: cardsFlick
+                anchors.fill: parent
+                contentWidth: Math.max(
+                    cardsRow.implicitWidth,
+                    Math.max(0, (Array.isArray(bar.devices) ? bar.devices.length : 0) + (cardsDragWrap.dragVisualActive ? 1 : 0)) * bar.cardStride - bar.cardSpacing
+                )
+                contentHeight: height
+                clip: true
+                flickableDirection: Flickable.HorizontalFlick
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: !cardsDragWrap.dragActive && !cardsDragWrap.settling
+
+                // Animated drop target indicator opened between shifted cards
+                Rectangle {
+                    id: dropTargetSlot
+                    objectName: "deviceBarDropSlot"
+                    visible: cardsDragWrap.dragVisualActive && cardsDragWrap.dragTargetIndex !== cardsDragWrap.dragFromIndex
+                    x: cardsDragWrap.targetVisualSlot * bar.cardStride
+                    y: 0
+                    width: bar.cardWidth
+                    height: cardsFlick.height
+                    radius: 9
+                    z: 1
+                    color: Qt.rgba(bar.colors.accent.r, bar.colors.accent.g, bar.colors.accent.b, 0.10)
+                    border.width: 1.5
+                    border.color: Qt.rgba(bar.colors.accent.r, bar.colors.accent.g, bar.colors.accent.b, 0.70)
+                    Behavior on x {
+                        enabled: !cardsDragWrap.suppressShiftAnim
+                        NumberAnimation { duration: 120; easing.type: Easing.OutCubic }
+                    }
+                }
+
+                Row {
+                    id: cardsRow
+                    height: cardsFlick.height
+                    spacing: bar.cardSpacing
+                    z: 2
+
+                    Repeater {
+                        model: bar.devices
+                        delegate: Item {
+                            id: devCard
+                            required property var modelData
+                            required property int index
+                            objectName: "deviceBarCard_" + String(modelData.name || "")
+                            readonly property bool isSelected: modelData && modelData.name === bar.activeDeviceName
+                            readonly property bool isDragged: cardsDragWrap.dragVisualActive && cardsDragWrap.dragFromIndex === index
+                            readonly property bool canReorder: Array.isArray(bar.devices) && bar.devices.length > 1
+                            readonly property bool showRatioScreen: bar.isDeckScreen(modelData) && !bar.hasCustomArtwork(modelData)
+                            readonly property var fittedBox: bar.fittedScreenSize(modelData, 68, 42)
+                            readonly property real visualShiftX: cardsDragWrap.dragVisualActive
+                                ? PageReorder.rowShiftY(index, cardsDragWrap.dragFromIndex, cardsDragWrap.dragTargetIndex, bar.cardStride)
+                                : 0
+                            width: bar.cardWidth
+                            height: cardsRow.height
+
                             Rectangle {
-                                Layout.preferredWidth: 84
-                                Layout.preferredHeight: 56
-                                radius: 7
-                                color: "#0e121b"
-                                border.width: 1
-                                border.color: devCard.isSelected ? Qt.alpha(bar.colors.accent, 0.65) : bar.colors.border
-                                clip: true
+                                id: cardVisual
+                                x: devCard.visualShiftX
+                                y: 0
+                                width: devCard.width
+                                height: devCard.height
+                                radius: 9
+                                opacity: devCard.isDragged ? 0.45 : 1.0
+                                color: devCard.isDragged
+                                    ? StudioPalette.mix(bar.colors.panel, bar.colors.bg, 0.65)
+                                    : devCard.isSelected
+                                        ? bar.colors.selected
+                                        : (cardMa.containsMouse && !cardsDragWrap.dragVisualActive ? bar.colors.hover : bar.colors.surface)
+                                border.width: devCard.isDragged ? 1 : (devCard.isSelected ? 1.5 : 1)
+                                border.color: devCard.isDragged
+                                    ? bar.colors.border
+                                    : devCard.isSelected
+                                        ? bar.colors.accent
+                                        : (cardMa.containsMouse && !cardsDragWrap.dragVisualActive ? bar.colors.muted : bar.colors.border)
 
-                                // Realistic PNG/JPG or custom user artwork with breathing room
-                                Image {
-                                    visible: !devCard.showRatioScreen
-                                    anchors.fill: parent
-                                    anchors.margins: 6
-                                    source: !devCard.showRatioScreen ? bar.artworkUrlFor(devCard.modelData) : ""
-                                    sourceSize: Qt.size(168, 112)
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    cache: false
+                                layer.enabled: devCard.isDragged
+                                layer.smooth: true
+                                layer.effect: MultiEffect {
+                                    saturation: -0.75
+                                    brightness: -0.06
+                                    autoPaddingEnabled: false
                                 }
 
-                                // True aspect-ratio Deck screen preview (matches actual pixelWidth / pixelHeight)
+                                Behavior on x {
+                                    enabled: !cardsDragWrap.suppressShiftAnim
+                                    NumberAnimation { duration: 130; easing.type: Easing.OutCubic }
+                                }
+                                Behavior on opacity { NumberAnimation { duration: 120 } }
+                                Behavior on color { ColorAnimation { duration: 120 } }
+                                Behavior on border.color { ColorAnimation { duration: 120 } }
+
                                 Rectangle {
-                                    visible: devCard.showRatioScreen
-                                    anchors.centerIn: parent
-                                    width: devCard.fittedBox.width
-                                    height: devCard.fittedBox.height
-                                    radius: 4
-                                    color: "#151d2e"
-                                    border.width: 1.5
-                                    border.color: devCard.isSelected ? bar.colors.accent : "#4c5770"
-
-                                    RowLayout {
-                                        visible: devCard.fittedBox.ratio >= 1.15
-                                        anchors.fill: parent; anchors.margins: 3; spacing: 2
-                                        Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#1e2e4d"; border.width: 1; border.color: "#3b82f6" }
-                                        Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#2b2149"; border.width: 1; border.color: "#8552f5" }
-                                        Rectangle { visible: devCard.fittedBox.ratio >= 2.2; Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#173429"; border.width: 1; border.color: "#30a46c" }
-                                    }
-                                    ColumnLayout {
-                                        visible: devCard.fittedBox.ratio < 1.15
-                                        anchors.fill: parent; anchors.margins: 3; spacing: 2
-                                        Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#1e2e4d"; border.width: 1; border.color: "#3b82f6" }
-                                        Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#2b2149"; border.width: 1; border.color: "#8552f5" }
-                                    }
+                                    visible: devCard.isSelected && !devCard.isDragged
+                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom; leftMargin: 12; rightMargin: 12 }
+                                    height: 2; radius: 1
+                                    color: bar.colors.accent
                                 }
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 2
 
                                 RowLayout {
-                                    Layout.fillWidth: true
-                                    spacing: 5
-                                    Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; color: bar.statusColorFor(devCard.modelData) }
-                                    Text {
+                                    anchors { fill: parent; leftMargin: 8; rightMargin: 10; topMargin: 6; bottomMargin: 6 }
+                                    spacing: 9
+
+                                    // Hardware artwork frame
+                                    Rectangle {
+                                        Layout.preferredWidth: 84
+                                        Layout.preferredHeight: 56
+                                        radius: 7
+                                        color: "#0e121b"
+                                        border.width: 1
+                                        border.color: devCard.isSelected ? Qt.alpha(bar.colors.accent, 0.65) : bar.colors.border
+                                        clip: true
+
+                                        // Realistic PNG/JPG or custom user artwork with breathing room
+                                        Image {
+                                            visible: !devCard.showRatioScreen
+                                            anchors.fill: parent
+                                            anchors.margins: 6
+                                            source: !devCard.showRatioScreen ? bar.artworkUrlFor(devCard.modelData) : ""
+                                            sourceSize: Qt.size(168, 112)
+                                            fillMode: Image.PreserveAspectFit
+                                            smooth: true
+                                            cache: false
+                                        }
+
+                                        // True aspect-ratio Deck screen preview (matches actual pixelWidth / pixelHeight)
+                                        Rectangle {
+                                            visible: devCard.showRatioScreen
+                                            anchors.centerIn: parent
+                                            width: devCard.fittedBox.width
+                                            height: devCard.fittedBox.height
+                                            radius: 4
+                                            color: "#151d2e"
+                                            border.width: 1.5
+                                            border.color: devCard.isSelected ? bar.colors.accent : "#4c5770"
+
+                                            RowLayout {
+                                                visible: devCard.fittedBox.ratio >= 1.15
+                                                anchors.fill: parent; anchors.margins: 3; spacing: 2
+                                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#1e2e4d"; border.width: 1; border.color: "#3b82f6" }
+                                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#2b2149"; border.width: 1; border.color: "#8552f5" }
+                                                Rectangle { visible: devCard.fittedBox.ratio >= 2.2; Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#173429"; border.width: 1; border.color: "#30a46c" }
+                                            }
+                                            ColumnLayout {
+                                                visible: devCard.fittedBox.ratio < 1.15
+                                                anchors.fill: parent; anchors.margins: 3; spacing: 2
+                                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#1e2e4d"; border.width: 1; border.color: "#3b82f6" }
+                                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#2b2149"; border.width: 1; border.color: "#8552f5" }
+                                            }
+                                        }
+                                    }
+
+                                    ColumnLayout {
                                         Layout.fillWidth: true
-                                        text: String(devCard.modelData.label || devCard.modelData.name || "")
-                                        font.pixelSize: 13; font.bold: true
-                                        color: devCard.isSelected ? bar.colors.accentText : bar.colors.text
-                                        elide: Text.ElideRight; textFormat: Text.PlainText
+                                        Layout.minimumWidth: 0
+                                        spacing: 2
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 5
+                                            Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; color: bar.statusColorFor(devCard.modelData) }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: String(devCard.modelData.label || devCard.modelData.name || "")
+                                                font.pixelSize: 13; font.bold: true
+                                                color: devCard.isSelected ? bar.colors.accentText : bar.colors.text
+                                                elide: Text.ElideRight; textFormat: Text.PlainText
+                                            }
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: bar.subtitleFor(devCard.modelData)
+                                            font.pixelSize: 11; color: bar.colors.muted
+                                            elide: Text.ElideRight; textFormat: Text.PlainText
+                                        }
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: bar.statusTipFor(devCard.modelData)
+                                            font.pixelSize: 10; font.weight: Font.Medium
+                                            color: bar.statusColorFor(devCard.modelData)
+                                            elide: Text.ElideRight; textFormat: Text.PlainText
+                                        }
                                     }
                                 }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: bar.subtitleFor(devCard.modelData)
-                                    font.pixelSize: 11; color: bar.colors.muted
-                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                MouseArea {
+                                    id: cardMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    preventStealing: draggingCard
+                                    cursorShape: draggingCard ? Qt.ClosedHandCursor : Qt.PointingHandCursor
+                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                    property bool leftDown: false
+                                    property bool draggingCard: false
+                                    property real pressWrapX: 0
+                                    property real pressLocalX: 0
+
+                                    onPressed: mouse => {
+                                        if (mouse.button === Qt.RightButton) {
+                                            leftDown = false
+                                            draggingCard = false
+                                            bar.editArtworkRequested(devCard.modelData)
+                                            return
+                                        }
+                                        leftDown = true
+                                        draggingCard = false
+                                        pressLocalX = mouse.x
+                                        pressWrapX = cardVisual.mapToItem(cardsDragWrap, mouse.x, mouse.y).x
+                                    }
+                                    onPositionChanged: mouse => {
+                                        if (!leftDown || !devCard.canReorder) return
+                                        const pt = cardVisual.mapToItem(cardsDragWrap, mouse.x, mouse.y)
+                                        if (!draggingCard && Math.abs(pt.x - pressWrapX) >= 6) {
+                                            draggingCard = true
+                                            cardsDragWrap.beginDrag(devCard.index, devCard.modelData, pt.x, pressLocalX)
+                                            return
+                                        }
+                                        if (draggingCard) cardsDragWrap.updateDrag(pt.x)
+                                    }
+                                    onReleased: mouse => {
+                                        if (mouse.button === Qt.RightButton) return
+                                        const wasDragging = draggingCard
+                                        leftDown = false
+                                        draggingCard = false
+                                        if (wasDragging) cardsDragWrap.finishDrag()
+                                        else bar.selectDeviceRequested(devCard.modelData)
+                                    }
+                                    onCanceled: {
+                                        leftDown = false
+                                        if (draggingCard) {
+                                            draggingCard = false
+                                            cardsDragWrap.cancelDragImmediately()
+                                        }
+                                    }
                                 }
 
-                                Text {
-                                    Layout.fillWidth: true
-                                    text: bar.statusTipFor(devCard.modelData)
-                                    font.pixelSize: 10; font.weight: Font.Medium
-                                    color: bar.statusColorFor(devCard.modelData)
-                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                // Hover button to customize/download device artwork
+                                Button {
+                                    id: editArtBtn
+                                    objectName: "deviceBarEditArt_" + String(devCard.modelData.name || "")
+                                    visible: !cardsDragWrap.dragVisualActive && (cardMa.containsMouse || editArtBtn.hovered)
+                                    anchors { top: parent.top; right: parent.right; topMargin: 4; rightMargin: 4 }
+                                    width: 22; height: 22; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    z: 3
+                                    onClicked: bar.editArtworkRequested(devCard.modelData)
+                                    background: Rectangle {
+                                        radius: 5
+                                        color: editArtBtn.down ? bar.colors.pressed : (editArtBtn.hovered ? bar.colors.accent : Qt.alpha(bar.colors.panel, 0.92))
+                                        border.width: 1
+                                        border.color: editArtBtn.hovered ? bar.colors.accent : bar.colors.border
+                                    }
+                                    contentItem: Item {
+                                        Image {
+                                            anchors.centerIn: parent; width: 12; height: 12
+                                            source: Qt.resolvedUrl("icons/actions/edit.svg")
+                                            sourceSize: Qt.size(24, 24); fillMode: Image.PreserveAspectFit; smooth: true
+                                            layer.enabled: editArtBtn.visible
+                                            layer.effect: MultiEffect {
+                                                colorization: 1
+                                                colorizationColor: editArtBtn.hovered ? bar.colors.onAccent : bar.colors.text
+                                                autoPaddingEnabled: false
+                                            }
+                                        }
+                                    }
+                                    ToolTip {
+                                        id: editArtTip
+                                        visible: editArtBtn.hovered; delay: 250
+                                        text: bar.tr("studio.deviceBar.editArtworkTip", null, "Changer / télécharger le visuel du périphérique")
+                                        background: Rectangle { color: bar.colors.panel; border.width: 1; border.color: bar.colors.border; radius: 5 }
+                                        contentItem: Text { text: editArtTip.text; color: bar.colors.text; font.pixelSize: 11 }
+                                    }
                                 }
                             }
                         }
+                    }
+                }
+            }
 
-                        MouseArea {
-                            id: cardMa
+            // Floating dragged card ghost with gentle scale-in and subtle desaturation
+            Rectangle {
+                id: dragGhost
+                objectName: "deviceBarDragGhost"
+                visible: cardsDragWrap.dragVisualActive && !!cardsDragWrap.dragEntry
+                x: cardsDragWrap.ghostX
+                y: 0
+                width: bar.cardWidth
+                height: cardsFlick.height
+                radius: 9
+                z: 12
+                scale: cardsDragWrap.ghostScale
+                transformOrigin: Item.Center
+                color: bar.colors.selected
+                border.width: 1.5
+                border.color: bar.colors.accent
+
+                readonly property var entry: cardsDragWrap.dragEntry
+                readonly property bool showRatioScreen: bar.isDeckScreen(entry) && !bar.hasCustomArtwork(entry)
+                readonly property var fittedBox: bar.fittedScreenSize(entry, 68, 42)
+
+                layer.enabled: cardsDragWrap.dragActive
+                layer.smooth: true
+                layer.effect: MultiEffect {
+                    saturation: -0.28
+                    brightness: 0.02
+                    autoPaddingEnabled: false
+                }
+
+                RowLayout {
+                    anchors { fill: parent; leftMargin: 8; rightMargin: 10; topMargin: 6; bottomMargin: 6 }
+                    spacing: 9
+
+                    Rectangle {
+                        Layout.preferredWidth: 84
+                        Layout.preferredHeight: 56
+                        radius: 7
+                        color: "#0e121b"
+                        border.width: 1
+                        border.color: Qt.alpha(bar.colors.accent, 0.75)
+                        clip: true
+
+                        Image {
+                            visible: !dragGhost.showRatioScreen && !!dragGhost.entry
                             anchors.fill: parent
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            onClicked: mouse => {
-                                if (mouse.button === Qt.RightButton) bar.editArtworkRequested(devCard.modelData)
-                                else bar.selectDeviceRequested(devCard.modelData)
+                            anchors.margins: 6
+                            source: (!dragGhost.showRatioScreen && dragGhost.entry) ? bar.artworkUrlFor(dragGhost.entry) : ""
+                            sourceSize: Qt.size(168, 112)
+                            fillMode: Image.PreserveAspectFit
+                            smooth: true
+                            cache: false
+                        }
+
+                        Rectangle {
+                            visible: dragGhost.showRatioScreen
+                            anchors.centerIn: parent
+                            width: dragGhost.fittedBox.width
+                            height: dragGhost.fittedBox.height
+                            radius: 4
+                            color: "#151d2e"
+                            border.width: 1.5
+                            border.color: bar.colors.accent
+
+                            RowLayout {
+                                visible: dragGhost.fittedBox.ratio >= 1.15
+                                anchors.fill: parent; anchors.margins: 3; spacing: 2
+                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#1e2e4d"; border.width: 1; border.color: "#3b82f6" }
+                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#2b2149"; border.width: 1; border.color: "#8552f5" }
+                                Rectangle { visible: dragGhost.fittedBox.ratio >= 2.2; Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#173429"; border.width: 1; border.color: "#30a46c" }
+                            }
+                            ColumnLayout {
+                                visible: dragGhost.fittedBox.ratio < 1.15
+                                anchors.fill: parent; anchors.margins: 3; spacing: 2
+                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#1e2e4d"; border.width: 1; border.color: "#3b82f6" }
+                                Rectangle { Layout.fillWidth: true; Layout.fillHeight: true; radius: 2; color: "#2b2149"; border.width: 1; border.color: "#8552f5" }
+                            }
+                        }
+                    }
+
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        Layout.minimumWidth: 0
+                        spacing: 2
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 5
+                            Rectangle { Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 3.5; color: bar.statusColorFor(dragGhost.entry) }
+                            Text {
+                                Layout.fillWidth: true
+                                text: dragGhost.entry ? String(dragGhost.entry.label || dragGhost.entry.name || "") : ""
+                                font.pixelSize: 13; font.bold: true
+                                color: bar.colors.accentText
+                                elide: Text.ElideRight; textFormat: Text.PlainText
                             }
                         }
 
-                        // Hover button to customize/download device artwork
-                        Button {
-                            id: editArtBtn
-                            objectName: "deviceBarEditArt_" + String(devCard.modelData.name || "")
-                            visible: cardMa.containsMouse || editArtBtn.hovered
-                            anchors { top: parent.top; right: parent.right; topMargin: 4; rightMargin: 4 }
-                            width: 22; height: 22; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                            z: 3
-                            onClicked: bar.editArtworkRequested(devCard.modelData)
-                            background: Rectangle {
-                                radius: 5
-                                color: editArtBtn.down ? bar.colors.pressed : (editArtBtn.hovered ? bar.colors.accent : Qt.alpha(bar.colors.panel, 0.92))
-                                border.width: 1
-                                border.color: editArtBtn.hovered ? bar.colors.accent : bar.colors.border
-                            }
-                            contentItem: Item {
-                                Image {
-                                    anchors.centerIn: parent; width: 12; height: 12
-                                    source: Qt.resolvedUrl("icons/actions/edit.svg")
-                                    sourceSize: Qt.size(24, 24); fillMode: Image.PreserveAspectFit; smooth: true
-                                    layer.enabled: editArtBtn.visible
-                                    layer.effect: MultiEffect {
-                                        colorization: 1
-                                        colorizationColor: editArtBtn.hovered ? bar.colors.onAccent : bar.colors.text
-                                        autoPaddingEnabled: false
-                                    }
-                                }
-                            }
-                            ToolTip {
-                                id: editArtTip
-                                visible: editArtBtn.hovered; delay: 250
-                                text: bar.tr("studio.deviceBar.editArtworkTip", null, "Changer / télécharger le visuel du périphérique")
-                                background: Rectangle { color: bar.colors.panel; border.width: 1; border.color: bar.colors.border; radius: 5 }
-                                contentItem: Text { text: editArtTip.text; color: bar.colors.text; font.pixelSize: 11 }
-                            }
+                        Text {
+                            Layout.fillWidth: true
+                            text: bar.subtitleFor(dragGhost.entry)
+                            font.pixelSize: 11; color: bar.colors.muted
+                            elide: Text.ElideRight; textFormat: Text.PlainText
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: bar.statusTipFor(dragGhost.entry)
+                            font.pixelSize: 10; font.weight: Font.Medium
+                            color: bar.statusColorFor(dragGhost.entry)
+                            elide: Text.ElideRight; textFormat: Text.PlainText
                         }
                     }
                 }
