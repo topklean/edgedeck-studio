@@ -17,12 +17,11 @@ Item {
 
     readonly property bool narrowLayout: width < 460
     readonly property int padH: narrowLayout ? 10 : (host.compactHeight ? 14 : 20)
-    readonly property int padV: host.compactHeight ? 4 : 10
+    readonly property int padV: host.compactHeight ? 6 : 12
     readonly property int coverTargetSize: {
-        const infoReserve = host.compactHeight ? 28 : 48
-        const availH = Math.max(96, height - padV * 2 - infoReserve)
-        const availW = narrowLayout ? Math.max(96, width * 0.40) : Math.max(130, width * 0.46)
-        return Math.round(Math.max(96, Math.min(availH, availW, 440)))
+        const availH = Math.max(96, height - padV * 2)
+        const availW = narrowLayout ? Math.max(96, width * 0.42) : Math.max(130, width * 0.46)
+        return Math.round(Math.max(96, Math.min(availH, availW, 460)))
     }
     readonly property real chromeTargetOpacity: host.chromeActive ? 1.0 : 0.0
 
@@ -205,165 +204,6 @@ Item {
                     z: -1
                 }
             }
-
-            // Info pills & Up Next directly underneath the cover art (auto-fades on idle)
-            ColumnLayout {
-                id: underCoverInfo
-                Layout.fillWidth: true
-                spacing: 5
-                opacity: nowPlayingRoot.chromeTargetOpacity
-                enabled: host.chromeActive
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: host.chromeActive ? 180 : 480
-                        easing.type: Easing.InOutCubic
-                    }
-                }
-
-                // Flow of compact pills: Playlist · Format/Quality · Track number · Locate
-                Flow {
-                    Layout.fillWidth: true
-                    spacing: 5
-
-                    // Active playlist pill
-                    Rectangle {
-                        id: activePlaylistBadge
-                        height: 21
-                        width: Math.min(nowPlayingRoot.coverTargetSize, plBadgeRow.implicitWidth + 12)
-                        radius: 10
-                        color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, plBadgeArea.containsMouse ? 0.74 : 0.50)
-                        border.width: 1
-                        border.color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.45)
-                        RowLayout {
-                            id: plBadgeRow
-                            anchors.centerIn: parent
-                            spacing: 4
-                            MusicIconGlyph {
-                                Layout.preferredWidth: 10; Layout.preferredHeight: 10
-                                name: "playlist"
-                                ink: host.theme.accent
-                            }
-                            Text {
-                                Layout.maximumWidth: Math.max(48, nowPlayingRoot.coverTargetSize - 30)
-                                text: host.activePlaylistName
-                                color: host.theme.text
-                                font.pixelSize: 10
-                                font.bold: true
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
-                            }
-                        }
-                        MouseArea {
-                            id: plBadgeArea
-                            anchors.fill: parent
-                            enabled: !host.preview && host.chromeActive
-                            hoverEnabled: true
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: host.openPlaylistDrawer()
-                        }
-                    }
-
-                    // Format / Quality HD pill
-                    Rectangle {
-                        id: nowPlayingFormatPill
-                        visible: host.prefs.showFormatBadge && host.currentFormatLabel.length > 0
-                        height: 21
-                        width: fmtPillRow.implicitWidth + 12
-                        radius: 10
-                        color: host.currentTrackLossless
-                            ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.24)
-                            : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.50)
-                        border.width: 1
-                        border.color: host.currentTrackLossless
-                            ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.65)
-                            : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.45)
-                        RowLayout {
-                            id: fmtPillRow
-                            anchors.centerIn: parent
-                            spacing: 4
-                            MusicIconGlyph {
-                                visible: host.currentTrackLossless
-                                Layout.preferredWidth: 10; Layout.preferredHeight: 10
-                                name: "hd"
-                                ink: host.theme.accent
-                            }
-                            Text {
-                                text: host.currentFormatLabel
-                                color: host.currentTrackLossless ? host.theme.accent : host.theme.muted
-                                font.pixelSize: 10
-                                font.bold: true
-                                textFormat: Text.PlainText
-                            }
-                        }
-                    }
-
-                    // Track counter pill (e.g. "3 / 42")
-                    Rectangle {
-                        id: trackCounterPill
-                        visible: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0)
-                        height: 21
-                        width: trackCounterTxt.implicitWidth + 12
-                        radius: 10
-                        color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.48)
-                        border.width: 1
-                        border.color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.40)
-                        Text {
-                            id: trackCounterTxt
-                            anchors.centerIn: parent
-                            text: (host.currentIndex >= 0 ? (host.currentIndex + 1) : 0) + " / " + (host.totalTracksCount > 0 ? host.totalTracksCount : host.tracks.length)
-                            color: host.theme.muted
-                            font.pixelSize: 10
-                            font.bold: true
-                            textFormat: Text.PlainText
-                        }
-                    }
-
-                    // Locate current album button
-                    MusicPlayerBtn {
-                        id: nowPlayingLocateBtn
-                        theme: nowPlayingRoot.host.theme
-                        preview: nowPlayingRoot.host.preview
-                        visible: !host.preview && !!host.currentTrack
-                        btnSize: 21
-                        glyph: "grid"
-                        glyphSize: 11
-                        tip: host.tr("music.locateCurrentTip", null, "Afficher cet album dans la bibliothèque")
-                        onClicked: host.locateCurrentTrackInLibrary()
-                    }
-                }
-
-                // Subtle clickable "À suivre" (Next) indicator under the pills
-                RowLayout {
-                    id: upNextRow
-                    visible: !host.compactHeight && host.upNextText.length > 0
-                    Layout.fillWidth: true
-                    spacing: 5
-                    MusicIconGlyph {
-                        Layout.preferredWidth: 11; Layout.preferredHeight: 11
-                        name: "queue"
-                        ink: (host.upNextInfo && host.upNextInfo.source === "queue") ? host.theme.accent : host.theme.muted
-                        opacity: (host.upNextInfo && host.upNextInfo.source === "queue") ? 0.95 : 0.72
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: host.upNextText
-                        color: (host.upNextInfo && host.upNextInfo.source === "queue") ? host.theme.accent : host.theme.muted
-                        font.pixelSize: 10
-                        font.bold: !!(host.upNextInfo && host.upNextInfo.source === "queue")
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !host.preview && host.chromeActive
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                host.backdropMenuOpen = false
-                                host.queuePanelOpen = !host.queuePanelOpen
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         // RIGHT COLUMN: Title/Artist (auto-fade) + Tall frameless Waveform (always visible) + Times (auto-fade)
@@ -400,25 +240,50 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                Item {
+                RowLayout {
                     Layout.fillWidth: true
-                    implicitHeight: artistAlbumTxt.implicitHeight
+                    spacing: 8
+                    Item {
+                        Layout.fillWidth: true
+                        implicitHeight: artistAlbumTxt.implicitHeight
+                        Text {
+                            id: artistAlbumTxt
+                            anchors.left: parent.left
+                            anchors.right: parent.right
+                            text: host.currentSubtitle
+                            color: artistAlbumClickArea.containsMouse ? host.theme.accent : host.theme.muted
+                            font.pixelSize: nowPlayingRoot.narrowLayout ? 12 : (host.compactHeight ? 13 : 15)
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        MouseArea {
+                            id: artistAlbumClickArea
+                            anchors.fill: parent
+                            enabled: !host.preview && host.chromeActive && !!host.currentTrack
+                            hoverEnabled: true
+                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                            onClicked: host.locateCurrentTrackInLibrary()
+                        }
+                    }
                     Text {
-                        id: artistAlbumTxt
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        text: host.currentSubtitle
-                        color: artistAlbumClickArea.containsMouse ? host.theme.accent : host.theme.muted
-                        font.pixelSize: nowPlayingRoot.narrowLayout ? 12 : (host.compactHeight ? 13 : 15)
-                        elide: Text.ElideRight
+                        id: nowPlayingFormatPill
+                        visible: host.prefs.showFormatBadge && host.currentFormatLabel.length > 0
+                        text: host.currentFormatLabel
+                        color: host.currentTrackLossless ? host.theme.accent : host.theme.muted
+                        font.pixelSize: 10
+                        font.bold: host.currentTrackLossless
+                        opacity: 0.85
                         textFormat: Text.PlainText
                     }
-                    MouseArea {
-                        id: artistAlbumClickArea
-                        anchors.fill: parent
-                        enabled: !host.preview && host.chromeActive && !!host.currentTrack
-                        hoverEnabled: true
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    MusicPlayerBtn {
+                        id: nowPlayingLocateBtn
+                        theme: nowPlayingRoot.host.theme
+                        preview: nowPlayingRoot.host.preview
+                        visible: !host.preview && !!host.currentTrack
+                        btnSize: 22
+                        glyph: "grid"
+                        glyphSize: 11
+                        tip: host.tr("music.locateCurrentTip", null, "Afficher cet album dans la bibliothèque")
                         onClicked: host.locateCurrentTrackInLibrary()
                     }
                 }
@@ -434,9 +299,10 @@ Item {
                 Layout.maximumHeight: 300
             }
 
-            // Elapsed / Duration row (auto-fades on idle)
+            // Elapsed / Up Next / Duration row (auto-fades on idle)
             RowLayout {
                 Layout.fillWidth: true
+                spacing: 8
                 opacity: nowPlayingRoot.chromeTargetOpacity
                 Behavior on opacity {
                     NumberAnimation {
@@ -450,7 +316,36 @@ Item {
                     font.pixelSize: 11
                     textFormat: Text.PlainText
                 }
-                Item { Layout.fillWidth: true }
+                RowLayout {
+                    id: upNextRow
+                    visible: !host.compactHeight && host.upNextText.length > 0
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Item { Layout.fillWidth: true }
+                    Text {
+                        Layout.maximumWidth: Math.max(80, nowPlayingRoot.width * 0.32)
+                        text: host.upNextText
+                        color: (host.upNextInfo && host.upNextInfo.source === "queue") ? host.theme.accent : host.theme.muted
+                        font.pixelSize: 10
+                        elide: Text.ElideRight
+                        opacity: 0.78
+                        textFormat: Text.PlainText
+                        MouseArea {
+                            anchors.fill: parent
+                            enabled: !host.preview && host.chromeActive
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: {
+                                host.backdropMenuOpen = false
+                                host.queuePanelOpen = !host.queuePanelOpen
+                            }
+                        }
+                    }
+                    Item { Layout.fillWidth: true }
+                }
+                Item {
+                    visible: !upNextRow.visible
+                    Layout.fillWidth: true
+                }
                 Text {
                     text: MusicLogic.formatTime(host.durationMs)
                     color: host.theme.muted

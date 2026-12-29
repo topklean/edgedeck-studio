@@ -1726,15 +1726,14 @@ Design.EdgeSurface {
                 }
             }
 
-            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (aligned left under cover art, auto-fades when idle)
+            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (compact, centered, auto-fades when idle)
             MusicMod.MusicTransportBar {
                 id: transportBar
                 host: root
-                anchors.left: parent.left
-                anchors.leftMargin: nowPlayingView.padH
+                anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: splitHost.dockMargin
-                width: Math.min(parent.width - nowPlayingView.padH * 2, transportBar.implicitWidth)
+                width: Math.min(parent.width - splitHost.dockMargin * 2, transportBar.implicitWidth)
                 height: splitHost.dockHeight
                 z: 12
                 opacity: root.chromeActive ? 1.0 : 0.0
