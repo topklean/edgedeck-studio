@@ -573,6 +573,10 @@ FloatingWindow {
         if (visible && pagesTab && !resetDialog.visible && !deletion.visible)
             deletion.request(kind, id, false)
     }
+    function requestCustomDeletion(target, onConfirm) {
+        if (visible && pagesTab && !resetDialog.visible && !deletion.visible)
+            deletion.requestCustom(target, onConfirm)
+    }
     function requestSelectionDeletion() {
         if (!visible || !pagesTab || resetDialog.visible || deletion.visible) return
         const ids = store.selectedWidgets

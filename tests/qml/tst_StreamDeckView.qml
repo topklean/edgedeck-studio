@@ -340,5 +340,25 @@ Item {
             mouseClick(collapseBtn)
             verify(!deviceBar.collapsed)
         }
+
+        function test_streamdeck_delete_respects_confirmation_handler() {
+            const pendingDeletes = []
+            pagesEditor.confirmDeleteHandler = function(target, onConfirm) {
+                pendingDeletes.push({ target: target, confirm: onConfirm })
+            }
+            scene.clearKeyCalls = []
+            pagesEditor.selectKey(0, 0)
+            pagesEditor.deleteSelectedKey()
+            // Must NOT delete immediately before user confirms
+            compare(scene.clearKeyCalls.length, 0)
+            compare(pendingDeletes.length, 1)
+            compare(pendingDeletes[0].target.kind, "widget")
+            // Confirming invokes the actual clear
+            pendingDeletes[0].confirm()
+            compare(scene.clearKeyCalls.length, 1)
+            compare(scene.clearKeyCalls[0].idx, 0)
+
+            pagesEditor.confirmDeleteHandler = null
+        }
     }
 }

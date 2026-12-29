@@ -260,6 +260,9 @@ ColumnLayout {
             movePageReal: editorPage.sdRuntime ? ((s, pid, d) => editorPage.sdRuntime.movePage(s, pid, d)) : null
             movePageToReal: editorPage.sdRuntime ? ((s, pid, idx) => editorPage.sdRuntime.movePageTo(s, pid, idx)) : null
             removePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.removePage(s, pid)) : null
+            confirmDeleteHandler: (editorPage.win && typeof editorPage.win.requestCustomDeletion === "function")
+                ? ((target, onConfirm) => editorPage.win.requestCustomDeletion(target, onConfirm))
+                : null
             renamePageReal: editorPage.sdRuntime ? ((s, pid, n) => editorPage.sdRuntime.renamePage(s, pid, n)) : null
             setKeyReal: editorPage.sdRuntime ? ((s, pid, idx, p) => editorPage.sdRuntime.setKey(s, pid, idx, p)) : null
             setKeysBatchReal: editorPage.sdRuntime ? ((s, pid, updates) => editorPage.sdRuntime.setKeysBatch(s, pid, updates)) : null

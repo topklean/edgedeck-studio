@@ -34,6 +34,7 @@ Popup {
     property real zoomFactor: 1
     property var pending: null
     property QtObject favoriteOwner: null
+    property var customCallback: null
     readonly property real unit: Math.min(zoomFactor, Math.max(.5, ((parent ? parent.width : 436) - 16) / 420),
                                           Math.max(.5, ((parent ? parent.height : 296) - 16) / 280))
     parent: Overlay.overlay
@@ -52,17 +53,22 @@ Popup {
     }
 
     function request(kind, id, overview) {
-        present(Deletion.capture(store, kind, id, !!overview), null)
+        present(Deletion.capture(store, kind, id, !!overview), null, null)
+    }
+    function requestCustom(target, callback) {
+        if (!target || typeof callback !== "function") return
+        present(target, null, callback)
     }
     function favorite(owner, channel) {
         if (!owner || !owner.canRemoveFavorite(channel)) return
         present({kind:"favorite", id:channel, title:"Retirer ce favori ?",
-                 detail:"Retirer « " + channel + " » des favoris Twitch ?"}, owner)
+                 detail:"Retirer « " + channel + " » des favoris Twitch ?"}, owner, null)
     }
-    function present(target, owner) {
+    function present(target, owner, callback) {
         if (visible || pending || !target || !store.ready) return
         pending = target
         favoriteOwner = owner
+        customCallback = callback || null
         skip.checked = false
         if (store.globalSettings.confirmDeletion === false) commit()
         else open()
@@ -70,12 +76,17 @@ Popup {
     function commit() {
         const target = pending
         const owner = favoriteOwner
+        const cb = customCallback
         const remember = skip.checked
         pending = null
         favoriteOwner = null
+        customCallback = null
         if (visible) close()
         if (!target || !store.ready) return
-        if (target.kind === "favorite") {
+        if (typeof cb === "function") {
+            cb()
+            if (remember) store.setGlobal("confirmDeletion", false)
+        } else if (target.kind === "favorite") {
             if (owner && owner.canRemoveFavorite(target.id))
                 owner.removeFavorite(target.id, remember)
         } else if (Deletion.apply(store, target) && remember) {
@@ -86,6 +97,7 @@ Popup {
     onClosed: {
         pending = null
         favoriteOwner = null
+        customCallback = null
         skip.checked = false
     }
 

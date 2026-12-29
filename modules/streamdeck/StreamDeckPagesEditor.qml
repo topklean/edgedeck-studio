@@ -52,6 +52,7 @@ SplitView {
     property var createMacroReal: null
     property var updateMacroReal: null
     property var deleteMacroReal: null
+    property var confirmDeleteHandler: null
     property var audioNodesList: []
     property var deckPagesList: []
     property var profilesList: []
@@ -719,16 +720,64 @@ SplitView {
         return true
     }
 
-    function deleteSelectedKey() {
-        if (!hasAnySelectedKeyContent || !serial || !activePageObj) return false
-        const targets = selectedKeyIndices
-        if (targets.length > 1 && typeof clearKeysBatchReal === "function") {
-            clearKeysBatchReal(serial, activePageObj.id, targets.slice())
+    function requestDeletePage(pageObj) {
+        if (!serial || !pageObj || !pageObj.id || pagesList.length <= 1 || typeof removePageReal !== "function") return false
+        const targetSerial = serial
+        const targetPid = pageObj.id
+        const doRemove = function() { removePageReal(targetSerial, targetPid) }
+        if (typeof confirmDeleteHandler === "function") {
+            const keysObj = pageObj.keys && typeof pageObj.keys === "object" ? pageObj.keys : ({})
+            const count = Object.keys(keysObj).filter(k => !SD.isKeyEmpty(keysObj[k])).length
+            confirmDeleteHandler({
+                kind: "page",
+                id: targetPid,
+                pageName: String(pageObj.name || targetPid),
+                label: String(pageObj.name || targetPid),
+                count: count
+            }, doRemove)
             return true
         }
-        if (typeof clearKeyReal !== "function") return false
-        for (let i = 0; i < targets.length; ++i)
-            clearKeyReal(serial, activePageObj.id, targets[i])
+        doRemove()
+        return true
+    }
+
+    function deleteSelectedKey() {
+        if (!hasAnySelectedKeyContent || !serial || !activePageObj) return false
+        const targetSerial = serial
+        const targetPid = activePageObj.id
+        const targetPageName = String(activePageObj.name || targetPid)
+        const targets = selectedKeyIndices.slice()
+        const doClear = function() {
+            if (targets.length > 1 && typeof clearKeysBatchReal === "function") {
+                clearKeysBatchReal(targetSerial, targetPid, targets)
+                return
+            }
+            if (typeof clearKeyReal !== "function") return
+            for (let i = 0; i < targets.length; ++i)
+                clearKeyReal(targetSerial, targetPid, targets[i])
+        }
+        if (typeof confirmDeleteHandler === "function") {
+            const occupied = targets.filter(idx => !SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, targetPid, idx)))
+            if (occupied.length === 0) return false
+            if (occupied.length === 1) {
+                const k = SD.getKeyConfig(deviceCfg, targetPid, occupied[0])
+                const def = SD.findActionDef(k.actionType, pluginActions)
+                const lbl = (k.label && k.label.trim()) ? k.label.trim() : SD.describeAction(def, i18n).title
+                confirmDeleteHandler({
+                    kind: "widget",
+                    label: lbl || ("#" + (occupied[0] + 1)),
+                    pageName: targetPageName
+                }, doClear)
+            } else {
+                confirmDeleteHandler({
+                    kind: "widgets",
+                    count: occupied.length,
+                    pageName: targetPageName
+                }, doClear)
+            }
+            return true
+        }
+        doClear()
         return true
     }
 
@@ -1287,7 +1336,7 @@ SplitView {
                     iconFile: "trash.svg"; destructive: true
                     tip: editor.tr("studio.pages.deletePage", null, "Supprimer la page")
                     enabled: !!editor.serial && !!editor.activePageObj && editor.pagesList.length > 1
-                    onClicked: if (editor.serial && editor.activePageObj && typeof editor.removePageReal === "function") editor.removePageReal(editor.serial, editor.activePageObj.id)
+                    onClicked: editor.requestDeletePage(editor.activePageObj)
                 }
             }
 
@@ -1776,8 +1825,7 @@ SplitView {
                                             enabled: editor.pagesList.length > 1
                                             onClicked: {
                                                 editor.pageHoverActionsPid = ""
-                                                if (editor.serial && typeof editor.removePageReal === "function")
-                                                    editor.removePageReal(editor.serial, pageRow.modelData.id)
+                                                editor.requestDeletePage(pageRow.modelData)
                                             }
                                         }
                                     }
