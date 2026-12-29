@@ -36,6 +36,7 @@ SERVICE_COMMANDS = {
     "obs.set_input_volume", "obs.media_action", "obs.save_screenshot",
     "obs.create_record_chapter",
     "camera.toggle_tracking", "camera.toggle_privacy", "camera.toggle_gestures",
+    "camera.cycle_tracking_speed", "camera.cycle_framing",
     "camera.recall_preset", "camera.save_preset", "camera.ptz_step",
     "camera.set_mode", "camera.release_preview",
 }

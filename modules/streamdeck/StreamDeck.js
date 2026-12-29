@@ -1477,6 +1477,22 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
                 } else if (cmd === "camera.toggle_gestures") {
                     if (cst.gesturesEnabled) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
                     else { badge = "OFF" }
+                } else if (cmd === "camera.cycle_tracking_speed") {
+                    const spd = String(cst.trackingSpeed || "normal")
+                    const spdLabel = spd === "slow" ? _tr(i18n, "camera.xu.speedSlow", null, "Lent")
+                        : spd === "fast" ? _tr(i18n, "camera.xu.speedFast", null, "Rapide")
+                        : _tr(i18n, "camera.xu.speedNormal", null, "Normal")
+                    if (!k.label) label = spdLabel
+                    badge = spd === "slow" ? "1×" : (spd === "fast" ? "3×" : "2×")
+                    if (cst.tracking) { active = true; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                } else if (cmd === "camera.cycle_framing") {
+                    const fr = String(cst.framing || "half_body")
+                    const frLabel = fr === "head" ? _tr(i18n, "camera.framing.head", null, "Tête")
+                        : fr === "full_body" ? _tr(i18n, "camera.framing.fullBody", null, "Corps entier")
+                        : _tr(i18n, "camera.framing.halfBody", null, "Buste")
+                    if (!k.label) label = frLabel
+                    badge = fr === "head" ? "HEAD" : (fr === "full_body" ? "FULL" : "HALF")
+                    if (cst.tracking) { active = true; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
                 } else if (cmd === "camera.set_mode") {
                     const targetMode = String(k.params.mode || "cycle").trim().toLowerCase()
                     const curMode = (cst.mode === "tracking" || !cst.mode) ? "normal" : String(cst.mode)

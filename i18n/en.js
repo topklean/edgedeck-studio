@@ -2831,5 +2831,9 @@ var data = {
   "studio.cameraImage.fold": "Camera Image & Focus",
   "widget.cameraImage.title": "Camera Image & Focus",
   "widget.cameraImage.fpsShort": "Auto FPS",
-  "studio.cameraImage.showTitle": "Show widget title"
+  "studio.cameraImage.showTitle": "Show widget title",
+  "streamdeck.pluginAction.camera_actions.tracking_speed_cycle": "AI Tracking speed",
+  "streamdeck.pluginActionDesc.camera_actions.tracking_speed_cycle": "Cycle between Slow, Normal and Fast",
+  "streamdeck.pluginAction.camera_actions.tracking_framing_cycle": "AI Tracking framing",
+  "streamdeck.pluginActionDesc.camera_actions.tracking_framing_cycle": "Cycle between Head, Half body and Full body"
 }

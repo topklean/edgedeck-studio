@@ -21,6 +21,30 @@
       ]
     },
     {
+      "id": "camera_actions.tracking_speed_cycle",
+      "name": "Vitesse du Suivi IA",
+      "description": "Alterner entre Lent, Normal et Rapide",
+      "category": "Caméra",
+      "icon": "studio/icons/actions/sliders.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.cycle_tracking_speed",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" }
+      ]
+    },
+    {
+      "id": "camera_actions.tracking_framing_cycle",
+      "name": "Cadrage du Suivi IA",
+      "description": "Alterner entre Tête, Buste et Corps entier",
+      "category": "Caméra",
+      "icon": "studio/icons/actions/grid.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.cycle_framing",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" }
+      ]
+    },
+    {
       "id": "camera_actions.privacy_toggle",
       "name": "Mode Privacy ON/OFF",
       "description": "Mettre la caméra en veille / masquer l’objectif",

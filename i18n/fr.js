@@ -2831,5 +2831,9 @@ var data = {
   "studio.cameraImage.fold": "Image & Focus caméra",
   "widget.cameraImage.title": "Image & Focus caméra",
   "widget.cameraImage.fpsShort": "FPS Auto",
-  "studio.cameraImage.showTitle": "Afficher le titre du widget"
+  "studio.cameraImage.showTitle": "Afficher le titre du widget",
+  "streamdeck.pluginAction.camera_actions.tracking_speed_cycle": "Vitesse du Suivi IA",
+  "streamdeck.pluginActionDesc.camera_actions.tracking_speed_cycle": "Alterner entre Lent, Normal et Rapide",
+  "streamdeck.pluginAction.camera_actions.tracking_framing_cycle": "Cadrage du Suivi IA",
+  "streamdeck.pluginActionDesc.camera_actions.tracking_framing_cycle": "Alterner entre Tête, Buste et Corps entier"
 }

@@ -319,6 +319,24 @@ QtObject {
         return _sendWorker({ type: "set_tracking_speed", cameraId: cid, speed: String(speed || "normal") })
     }
 
+    function cycleTrackingSpeed(cameraId) {
+        const cam = cameraById(cameraId)
+        if (!cam || !cam.online) return false
+        const order = ["slow", "normal", "fast"]
+        const cur = cam.state && cam.state.trackingSpeed ? String(cam.state.trackingSpeed) : "normal"
+        const idx = order.indexOf(cur)
+        return setTrackingSpeed(cam.id, order[(idx >= 0 ? idx + 1 : 1) % order.length])
+    }
+
+    function cycleFraming(cameraId) {
+        const cam = cameraById(cameraId)
+        if (!cam || !cam.online) return false
+        const order = ["head", "half_body", "full_body"]
+        const cur = cam.state && cam.state.framing ? String(cam.state.framing) : "half_body"
+        const idx = order.indexOf(cur)
+        return setFraming(cam.id, order[(idx >= 0 ? idx + 1 : 1) % order.length])
+    }
+
     function setMode(cameraId, mode) {
         const cid = cameraId || defaultCameraId()
         if (!cid) return false
@@ -470,6 +488,8 @@ QtObject {
         const p = params && typeof params === "object" ? params : {}
         const cid = String(p.cameraId || "").trim()
         if (command === "camera.toggle_tracking") return toggleTracking(cid)
+        if (command === "camera.cycle_tracking_speed") return cycleTrackingSpeed(cid)
+        if (command === "camera.cycle_framing") return cycleFraming(cid)
         if (command === "camera.toggle_privacy") return togglePrivacy(cid)
         if (command === "camera.toggle_gestures") return toggleGestures(cid)
         if (command === "camera.recall_preset") return recallPreset(cid, String(p.presetId || ""))
