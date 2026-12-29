@@ -158,6 +158,7 @@ ColumnLayout {
 
     StudioDeviceArtworkDialog {
         id: deviceArtworkDialog
+        popupZoom: editorPage.win ? editorPage.win.uiScale : 1
         sdRuntime: editorPage.sdRuntime
         i18n: editorPage.win ? editorPage.win.i18n : null
     }
