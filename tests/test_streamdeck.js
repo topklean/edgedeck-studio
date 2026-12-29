@@ -289,4 +289,47 @@ check(dVisAudio.title === "HP" && dVisAudio.valueText === "65%" && Math.abs(dVis
 const dVisBright = SD.resolveDialVisual({ actionType: "sd_brightness" }, { sdBrightness: 80 }, null, null);
 check(dVisBright.valueText === "80%" && Math.abs(dVisBright.fraction - 0.8) < 0.01, "sd_brightness dial visual shows brightness bar");
 
+// 13. Key appearance: full active background color, auto contrast, bgImage idle/active, auto-hidden default icon, hideLabel
+const activeColorVis = SD.resolveKeyVisual(
+    { actionType: "music_play_pause", bgColor: "#112233", activeColor: "#ffaa00" },
+    { musicPlaying: true }, null, null
+);
+check(activeColorVis.active === true && activeColorVis.bg === "#ffaa00", "activeColor fills full background when active");
+check(activeColorVis.fg === "#0f121b", "bright background switches foreground to dark contrast");
+
+const idleColorVis = SD.resolveKeyVisual(
+    { actionType: "music_play_pause", bgColor: "#112233", activeColor: "#ffaa00" },
+    { musicPlaying: false }, null, null
+);
+check(idleColorVis.active === false && idleColorVis.bg === "#112233" && idleColorVis.fg === "#f3f5ff", "idle bgColor fills full background with light foreground");
+
+const bgImgIdle = SD.resolveKeyVisual(
+    { actionType: "music_play_pause", bgImagePath: "/tmp/idle.png", activeBgImagePath: "/tmp/active.png" },
+    { musicPlaying: false }, null, null
+);
+check(bgImgIdle.bgImagePath === "/tmp/idle.png", "bgImagePath used when idle");
+check(bgImgIdle.iconPath === "", "default action icon is auto-hidden when bgImagePath is set");
+
+const bgImgActive = SD.resolveKeyVisual(
+    { actionType: "music_play_pause", bgImagePath: "/tmp/idle.png", activeBgImagePath: "/tmp/active.png" },
+    { musicPlaying: true }, null, null
+);
+check(bgImgActive.bgImagePath === "/tmp/active.png", "activeBgImagePath used when active");
+
+const bgImgFallback = SD.resolveKeyVisual(
+    { actionType: "music_play_pause", bgImagePath: "/tmp/idle.png", iconPath: "studio/icons/pages/star.svg", activeIconPath: "studio/icons/pages/music.svg" },
+    { musicPlaying: true }, null, null
+);
+check(bgImgFallback.bgImagePath === "/tmp/idle.png", "active state falls back to bgImagePath when activeBgImagePath is empty");
+check(bgImgFallback.iconPath === "studio/icons/pages/music.svg", "explicit activeIconPath still renders over bgImage");
+
+const hiddenLabelVis = SD.resolveKeyVisual(
+    { actionType: "sd_page_indicator", hideLabel: true },
+    { sdCurrentPageIndex: 1, sdPageCount: 3, sdCurrentPageName: "Audio" }, null, null
+);
+check(hiddenLabelVis.label === "" && hiddenLabelVis.sublabel === "" && hiddenLabelVis.hideLabel === true, "hideLabel hides label and sublabel");
+
+const noIconVis = SD.resolveKeyVisual({ actionType: "sd_home", iconPath: "none" }, {}, null, null);
+check(noIconVis.iconPath === "", "explicit iconPath='none' hides default icon");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

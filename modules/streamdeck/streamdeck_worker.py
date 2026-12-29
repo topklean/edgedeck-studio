@@ -96,6 +96,8 @@ def _is_blank_key_spec(spec: dict) -> bool:
         return False
     if str(spec.get("iconPath") or "").strip():
         return False
+    if str(spec.get("bgImagePath") or "").strip():
+        return False
     bg = str(spec.get("bg") or "").strip().lower()
     if bg and bg not in ("#121520", "#000000"):
         return False
@@ -299,6 +301,43 @@ class TileRenderer:
         self._font_cache[size] = font
         return font
 
+    def _rasterize_bg_image(self, img_file: Path, w: int, h: int) -> object | None:
+        if self.Image is None:
+            return None
+        try:
+            if img_file.suffix.lower() == ".svg":
+                if not self._rsvg:
+                    return None
+                stat = img_file.stat()
+                key = hashlib.sha1(f"bg:{img_file}:{stat.st_mtime_ns}:{w}x{h}".encode()).hexdigest()
+                cached = _icon_cache_dir() / f"{key}.png"
+                if not cached.is_file():
+                    res = subprocess.run(
+                        [self._rsvg, "-w", str(w), "-h", str(h), str(img_file), "-o", str(cached)],
+                        capture_output=True,
+                        timeout=3,
+                        check=False,
+                    )
+                    if res.returncode != 0 or not cached.is_file():
+                        return None
+                img = self.Image.open(cached).convert("RGBA")
+            else:
+                img = self.Image.open(img_file).convert("RGBA")
+            iw, ih = img.size
+            if iw <= 0 or ih <= 0:
+                return None
+            scale = max(w / iw, h / ih)
+            nw = max(w, int(round(iw * scale)))
+            nh = max(h, int(round(ih * scale)))
+            if (nw, nh) != (iw, ih):
+                resamp = getattr(self.Image, "Resampling", self.Image).LANCZOS
+                img = img.resize((nw, nh), resamp)
+            left = max(0, (nw - w) // 2)
+            top = max(0, (nh - h) // 2)
+            return img.crop((left, top, left + w, top + h))
+        except Exception:
+            return None
+
     def render(self, deck, spec: dict) -> bytes:
         fmt = deck.key_image_format()
         w, h = fmt.get("size", (72, 72))
@@ -309,21 +348,20 @@ class TileRenderer:
         bg = _hex_to_rgb(spec.get("bg", ""), (24, 27, 41))
         fg = _hex_to_rgb(spec.get("fg", ""), (243, 245, 255))
         accent = _hex_to_rgb(spec.get("accent", ""), (133, 82, 245))
-        active = bool(spec.get("active", False))
         label = str(spec.get("label") or "").strip()
         badge = str(spec.get("badge") or "").strip()
         icon_file = self._resolve_icon_file(str(spec.get("iconPath") or ""))
+        bg_file = self._resolve_icon_file(str(spec.get("bgImagePath") or ""))
 
-        canvas = self.Image.new("RGB", (w, h), bg)
+        canvas = self.Image.new("RGBA", (w, h), bg + (255,))
+        has_bg_image = False
+        if bg_file is not None:
+            bg_img = self._rasterize_bg_image(bg_file, w, h)
+            if bg_img is not None:
+                canvas.alpha_composite(bg_img, (0, 0))
+                has_bg_image = True
+
         draw = self.ImageDraw.Draw(canvas)
-
-        # Top accent bar or active frame
-        bar_h = max(3, h // 18)
-        if active:
-            draw.rectangle([0, 0, w - 1, h - 1], outline=accent, width=max(2, w // 32))
-            draw.rectangle([0, 0, w - 1, bar_h], fill=accent)
-        elif spec.get("actionType", "none") != "none":
-            draw.rectangle([0, 0, w - 1, bar_h - 1], fill=accent)
 
         # Badge top-right
         if badge:
@@ -336,21 +374,21 @@ class TileRenderer:
             pad_x, pad_y = 4, 2
             bx1 = w - 4
             bx0 = max(4, bx1 - bw - pad_x * 2)
-            by0 = bar_h + 2
+            by0 = 4
             by1 = by0 + bh + pad_y * 2
             draw.rounded_rectangle([bx0, by0, bx1, by1], radius=3, fill=accent)
             draw.text((bx0 + pad_x, by0 + pad_y - 1), badge, fill=(255, 255, 255), font=bfont)
 
         # Icon centered in upper area
-        icon_px = int(min(w, h) * (0.42 if label else 0.56))
+        icon_px = int(min(w, h) * (0.44 if label else 0.58))
         if icon_file is not None:
             icon_img = self._rasterize_icon(icon_file, icon_px, fg)
             if icon_img is not None:
                 ix = (w - icon_img.width) // 2
                 iy = (h - icon_img.height) // 2 - (h // 9 if label else 0)
-                canvas.paste(icon_img, (ix, max(bar_h + 2, iy)), icon_img)
+                canvas.alpha_composite(icon_img, (ix, max(4, iy)))
 
-        # Label bottom-centered (1-2 short lines)
+        # Label bottom-centered (with dark scrim over background images for readability)
         if label:
             lfont = self._load_font(max(10, h // 7))
             text = label[:14]
@@ -361,15 +399,21 @@ class TileRenderer:
                 tw, th = len(text) * 6, 11
             tx = max(2, (w - tw) // 2)
             ty = h - th - max(4, h // 14)
+            if has_bg_image:
+                scrim_top = max(0, ty - 4)
+                scrim = self.Image.new("RGBA", (w, h - scrim_top), (0, 0, 0, 150))
+                canvas.alpha_composite(scrim, (0, scrim_top))
+                draw = self.ImageDraw.Draw(canvas)
             draw.text((tx, ty), text, fill=fg, font=lfont)
 
+        rgb_canvas = canvas.convert("RGB")
         if self.PILHelper is not None:
             try:
-                return self.PILHelper.to_native_format(deck, canvas)
+                return self.PILHelper.to_native_format(deck, rgb_canvas)
             except Exception:
                 pass
         buf = io.BytesIO()
-        canvas.save(buf, format="JPEG", quality=90)
+        rgb_canvas.save(buf, format="JPEG", quality=90)
         return buf.getvalue()
 
     def render_touchstrip(self, deck, slots: list[dict]) -> bytes:

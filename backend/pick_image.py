@@ -8,6 +8,7 @@ import subprocess
 import sys
 
 VALID_EXTS = ('.jpg', '.jpeg', '.png')
+EXTENDED_EXTS = ('.jpg', '.jpeg', '.png', '.webp', '.svg')
 
 
 from profile_paths import studio_config_dir
@@ -57,7 +58,7 @@ def resolve_start_dir(start_dir=None, state_path=None):
     return os.path.expanduser('~')
 
 
-def valid_image_path(path):
+def valid_image_path(path, allow_svg=False):
     if not isinstance(path, str):
         return False
     p = path.strip()
@@ -67,16 +68,17 @@ def valid_image_path(path):
         return False
     if any(ord(c) < 32 or ord(c) == 127 for c in p):
         return False
-    return p.lower().endswith(VALID_EXTS)
+    exts = EXTENDED_EXTS if allow_svg else VALID_EXTS
+    return p.lower().endswith(exts)
 
 
-def normalize_image_path(path):
+def normalize_image_path(path, allow_svg=False):
     if not isinstance(path, str):
         return ''
     p = path.strip()
     if p.startswith('file://'):
         p = p[7:]
-    return p if valid_image_path(p) else ''
+    return p if valid_image_path(p, allow_svg=allow_svg) else ''
 
 
 valid_jpg_path = valid_image_path
@@ -90,38 +92,47 @@ def _run_picker(cmd):
     return ''
 
 
-def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
+def pick_jpg(start_dir=None, state_path=None, runner=None, which=None, allow_svg=False):
     initial = resolve_start_dir(start_dir=start_dir, state_path=state_path)
     run_cmd = _run_picker if runner is None else runner
     find_bin = shutil.which if which is None else which
     initial_slash = initial.rstrip('/') + '/'
 
-    title = tr('backend.pickImage.dialogTitle', 'Choisir une image (JPG / PNG)')
-    images_lbl = tr('backend.pickImage.imagesFilter', 'Images')
-    images_jpg_png = tr('backend.pickImage.imagesJpgPng', 'Images JPG / PNG')
+    if allow_svg:
+        title = tr('backend.pickImage.dialogTitleAll', 'Choisir une image ou icône (PNG / JPG / WEBP / SVG)')
+        images_lbl = tr('backend.pickImage.imagesFilter', 'Images')
+        images_filter_lbl = tr('backend.pickImage.imagesAll', 'Images PNG / JPG / WEBP / SVG')
+        zenity_pat = '*.png *.jpg *.jpeg *.webp *.svg *.PNG *.JPG *.JPEG *.WEBP *.SVG'
+        kdialog_pat = '*.png *.jpg *.jpeg *.webp *.svg'
+    else:
+        title = tr('backend.pickImage.dialogTitle', 'Choisir une image (JPG / PNG)')
+        images_lbl = tr('backend.pickImage.imagesFilter', 'Images')
+        images_filter_lbl = tr('backend.pickImage.imagesJpgPng', 'Images JPG / PNG')
+        zenity_pat = '*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG'
+        kdialog_pat = '*.jpg *.jpeg *.png'
     if find_bin('zenity'):
         chosen = run_cmd([
             'zenity', '--file-selection',
             f'--title={title}',
             f'--filename={initial_slash}',
-            f'--file-filter={images_lbl} (*.jpg *.jpeg *.png) | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
+            f'--file-filter={images_lbl} ({kdialog_pat}) | {zenity_pat}',
         ])
-        return _finish(chosen, state_path=state_path)
+        return _finish(chosen, state_path=state_path, allow_svg=allow_svg)
 
     if find_bin('kdialog'):
         chosen = run_cmd([
             'kdialog', '--title', title,
-            '--getopenfilename', initial, f'*.jpg *.jpeg *.png|{images_jpg_png}',
+            '--getopenfilename', initial, f'{kdialog_pat}|{images_filter_lbl}',
         ])
-        return _finish(chosen, state_path=state_path)
+        return _finish(chosen, state_path=state_path, allow_svg=allow_svg)
 
     if find_bin('yad'):
         chosen = run_cmd([
             'yad', '--file', f'--title={title}',
             f'--filename={initial_slash}',
-            f'--file-filter={images_lbl} | *.jpg *.jpeg *.png *.JPG *.JPEG *.PNG',
+            f'--file-filter={images_lbl} | {zenity_pat}',
         ])
-        return _finish(chosen, state_path=state_path)
+        return _finish(chosen, state_path=state_path, allow_svg=allow_svg)
 
     try:
         import tkinter as tk
@@ -132,11 +143,11 @@ def pick_jpg(start_dir=None, state_path=None, runner=None, which=None):
             chosen = filedialog.askopenfilename(
                 title=title,
                 initialdir=initial,
-                filetypes=[(images_jpg_png, '*.jpg *.jpeg *.png *.JPG *.JPEG *.PNG')],
+                filetypes=[(images_filter_lbl, zenity_pat)],
             )
         finally:
             root.destroy()
-        return _finish(chosen or '', state_path=state_path)
+        return _finish(chosen or '', state_path=state_path, allow_svg=allow_svg)
     except Exception:
         return {
             'ok': False,
@@ -160,22 +171,27 @@ def _remember_from_selection(chosen, state_path=None):
         save_last_dir(directory, state_path=state_path)
 
 
-def _finish(chosen, state_path=None):
+def _finish(chosen, state_path=None, allow_svg=False):
     if not chosen:
         return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
     _remember_from_selection(chosen, state_path=state_path)
-    norm = normalize_image_path(chosen)
+    norm = normalize_image_path(chosen, allow_svg=allow_svg)
     if not norm:
         return {
             'ok': False,
             'cancelled': False,
             'unavailable': False,
             'path': '',
-            'message': tr('backend.pickImage.unsupportedFormat', 'Format non supporté : choisis une image .jpg, .jpeg ou .png.'),
+            'message': tr(
+                'backend.pickImage.unsupportedFormatAll' if allow_svg else 'backend.pickImage.unsupportedFormat',
+                'Format non supporté : choisis une image .png, .jpg, .webp ou .svg.' if allow_svg else 'Format non supporté : choisis une image .jpg, .jpeg ou .png.',
+            ),
         }
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': norm, 'message': ''}
 
 
 if __name__ == '__main__':
-    start = sys.argv[1] if len(sys.argv) > 1 else None
-    print(json.dumps(pick_jpg(start), ensure_ascii=False))
+    args = [a for a in sys.argv[1:] if a != '--allow-svg']
+    allow_svg = '--allow-svg' in sys.argv[1:]
+    start = args[0] if args else None
+    print(json.dumps(pick_jpg(start, allow_svg=allow_svg), ensure_ascii=False))

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import "../../design" as Design
 import "../../studio" as Studio
 import "../../studio/StudioPalette.js" as StudioPalette
 import "../../studio/PageReorder.js" as PageReorder
@@ -37,6 +38,8 @@ SplitView {
     property int undoCount: 0
     property int redoCount: 0
     property var liveStateProvider: null
+    property bool pickingImage: false
+    signal pickImageRequested(string fieldName, string currentPath)
     property var obsScenesList: []
     property var obsInputsList: []
     property var obsCollectionsList: []
@@ -430,13 +433,13 @@ SplitView {
         if (!deviceCfg || !activePageObj || !hasSelection) return SD.defaultKey()
         return SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndex)
     }
-    readonly property bool hasSelectedKeyContent: hasSelection && (activeKeyCfg.actionType !== "none" || !!activeKeyCfg.label || !!activeKeyCfg.iconPath)
+    readonly property bool hasSelectedKeyContent: hasSelection && !SD.isKeyEmpty(activeKeyCfg)
     readonly property bool hasAnySelectedKeyContent: {
         void configRevision
         if (!deviceCfg || !activePageObj || !Array.isArray(selectedKeyIndices) || selectedKeyIndices.length === 0) return false
         for (let i = 0; i < selectedKeyIndices.length; ++i) {
             const k = SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndices[i])
-            if (k.actionType !== "none" || !!k.label || !!k.iconPath) return true
+            if (!SD.isKeyEmpty(k)) return true
         }
         return false
     }
@@ -576,7 +579,7 @@ SplitView {
             selectedKeyIndices = [idx]
             targets = [idx]
         }
-        const blank = { actionType: actionId, label: "", iconPath: "", bgColor: "", activeColor: "", params: {} }
+        const blank = Object.assign(SD.defaultKey(), { actionType: actionId, params: {} })
         if (targets.length > 1 && typeof setKeysBatchReal === "function") {
             setKeysBatchReal(serial, activePageObj.id, targets.map(idx => ({ index: idx, key: Object.assign({}, blank, { params: {} }) })))
         } else if (typeof setKeyReal === "function") {
@@ -725,9 +728,28 @@ SplitView {
     }
 
     function iconUrlFor(relPath) {
-        if (!relPath) return ""
+        if (!relPath || relPath === "none") return ""
         if (relPath.indexOf("://") >= 0) return relPath
+        if (relPath.startsWith("/")) return "file://" + relPath
         return Qt.resolvedUrl("../../" + relPath)
+    }
+
+    function isSvgPath(relPath) {
+        return typeof relPath === "string" && relPath.toLowerCase().endsWith(".svg")
+    }
+
+    function fileNameOf(p) {
+        if (!p || p === "none") return ""
+        const s = String(p)
+        const idx = s.lastIndexOf("/")
+        return idx >= 0 ? s.slice(idx + 1) : s
+    }
+
+    function normalizeHexInput(raw) {
+        const s = String(raw || "").trim()
+        if (!s) return ""
+        const withHash = s.startsWith("#") ? s : ("#" + s)
+        return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash.toLowerCase() : null
     }
 
     readonly property var colorSwatches: [
@@ -2140,20 +2162,41 @@ SplitView {
                                             Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                                             Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
 
-                                            Rectangle {
-                                                visible: keyTile.vis.actionType !== "none"
-                                                anchors { top: parent.top; left: parent.left; right: parent.right }
-                                                height: 3; color: keyTile.vis.accent
+                                            Design.EdgeRoundedClip {
+                                                anchors.fill: parent
+                                                anchors.margins: keyTile.border.width
+                                                radius: Math.max(0, keyTile.radius - keyTile.border.width)
+                                                visible: !!keyTile.vis.bgImagePath
+
+                                                Image {
+                                                    anchors.fill: parent
+                                                    source: editor.iconUrlFor(keyTile.vis.bgImagePath)
+                                                    fillMode: Image.PreserveAspectCrop
+                                                    asynchronous: true
+                                                    smooth: true
+                                                }
+
+                                                Rectangle {
+                                                    visible: !!keyTile.vis.label
+                                                    anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+                                                    height: Math.max(20, Math.round(keyTile.height * 0.34))
+                                                    gradient: Gradient {
+                                                        GradientStop { position: 0.0; color: "#00000000" }
+                                                        GradientStop { position: 1.0; color: "#b8000000" }
+                                                    }
+                                                }
                                             }
 
                                             Text {
-                                                anchors { top: parent.top; left: parent.left; topMargin: 5; leftMargin: 6 }
-                                                text: String(keyTile.index + 1); font.pixelSize: 10; color: "#8892b0"; textFormat: Text.PlainText
+                                                anchors { top: parent.top; left: parent.left; topMargin: 4; leftMargin: 5 }
+                                                text: String(keyTile.index + 1); font.pixelSize: 10
+                                                color: keyTile.vis.bgImagePath ? "#d0ffffff" : "#8892b0"
+                                                textFormat: Text.PlainText
                                             }
 
                                             Rectangle {
                                                 visible: !!keyTile.vis.badge
-                                                anchors { top: parent.top; right: parent.right; topMargin: 5; rightMargin: 5 }
+                                                anchors { top: parent.top; right: parent.right; topMargin: 4; rightMargin: 5 }
                                                 radius: 4; implicitWidth: tileBadgeTxt.implicitWidth + 6; implicitHeight: 15
                                                 color: keyTile.vis.accent
                                                 Text { id: tileBadgeTxt; anchors.centerIn: parent; text: keyTile.vis.badge; font.pixelSize: 9; font.bold: true; color: "#ffffff"; textFormat: Text.PlainText }
@@ -2164,13 +2207,20 @@ SplitView {
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 anchors.verticalCenter: parent.verticalCenter
                                                 anchors.verticalCenterOffset: keyTile.vis.label ? -8 : 0
-                                                width: Math.max(18, Math.round(keyTile.width * 0.36)); height: width
+                                                width: Math.max(18, Math.round(keyTile.width * 0.40)); height: width
+                                                readonly property bool tintSvg: editor.isSvgPath(keyTile.vis.iconPath)
                                                 Image {
                                                     id: tileIconImg; anchors.fill: parent
                                                     source: editor.iconUrlFor(keyTile.vis.iconPath)
-                                                    sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit; visible: false
+                                                    sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit
+                                                    smooth: true
+                                                    visible: !parent.tintSvg
                                                 }
-                                                MultiEffect { anchors.fill: tileIconImg; source: tileIconImg; colorization: 1.0; colorizationColor: keyTile.vis.fg }
+                                                MultiEffect {
+                                                    visible: parent.tintSvg
+                                                    anchors.fill: tileIconImg; source: tileIconImg
+                                                    colorization: 1.0; colorizationColor: keyTile.vis.fg
+                                                }
                                             }
 
                                             Text {
@@ -2981,12 +3031,25 @@ SplitView {
             Behavior on x { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
             Behavior on y { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
 
+            Design.EdgeRoundedClip {
+                anchors.fill: parent
+                anchors.margins: 2
+                radius: 8
+                visible: !!(editor.dragVisual && editor.dragVisual.bgImagePath)
+                Image {
+                    anchors.fill: parent
+                    source: editor.dragVisual ? editor.iconUrlFor(editor.dragVisual.bgImagePath) : ""
+                    fillMode: Image.PreserveAspectCrop
+                    smooth: true
+                }
+            }
             Item {
                 visible: !!(editor.dragVisual && editor.dragVisual.iconPath)
                 anchors.horizontalCenter: parent.horizontalCenter; anchors.verticalCenter: parent.verticalCenter; anchors.verticalCenterOffset: -7
-                width: Math.round(parent.width * 0.36); height: width
-                Image { id: ghostIcon; anchors.fill: parent; source: editor.dragVisual ? editor.iconUrlFor(editor.dragVisual.iconPath) : ""; sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit; visible: false }
-                MultiEffect { anchors.fill: ghostIcon; source: ghostIcon; colorization: 1.0; colorizationColor: editor.dragVisual ? editor.dragVisual.fg : "#ffffff" }
+                width: Math.round(parent.width * 0.38); height: width
+                readonly property bool tintSvg: !!(editor.dragVisual && editor.isSvgPath(editor.dragVisual.iconPath))
+                Image { id: ghostIcon; anchors.fill: parent; source: editor.dragVisual ? editor.iconUrlFor(editor.dragVisual.iconPath) : ""; sourceSize: Qt.size(width * 2, height * 2); fillMode: Image.PreserveAspectFit; smooth: true; visible: !parent.tintSvg }
+                MultiEffect { visible: parent.tintSvg; anchors.fill: ghostIcon; source: ghostIcon; colorization: 1.0; colorizationColor: editor.dragVisual ? editor.dragVisual.fg : "#ffffff" }
             }
             Text {
                 anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 4 }
@@ -3881,30 +3944,61 @@ SplitView {
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 4
                                 Text { text: editor.tr("streamdeck.inspector.label", null, "Libellé personnalisé"); font.pixelSize: 12; color: editor.colors.muted }
-                                TextField {
-                                    objectName: "sdKeyLabelInput"
-                                    Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
-                                    placeholderText: editor.tr("streamdeck.inspector.labelPlaceholder", null, "Automatique si vide…")
-                                    text: editor.activeKeyCfg.label || ""
-                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
-                                    onEditingFinished: editor.updateSelectedKey({ label: text.trim() })
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    TextField {
+                                        objectName: "sdKeyLabelInput"
+                                        Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                        enabled: !editor.activeKeyCfg.hideLabel
+                                        opacity: editor.activeKeyCfg.hideLabel ? 0.5 : 1.0
+                                        placeholderText: editor.activeKeyCfg.hideLabel
+                                            ? editor.tr("streamdeck.inspector.labelHidden", null, "Titre masqué")
+                                            : editor.tr("streamdeck.inspector.labelPlaceholder", null, "Automatique si vide…")
+                                        text: editor.activeKeyCfg.label || ""
+                                        background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
+                                        onEditingFinished: editor.updateSelectedKey({ label: text.trim() })
+                                    }
+                                    Rectangle {
+                                        id: hideLabelBtn
+                                        objectName: "sdHideLabelBtn"
+                                        Layout.preferredWidth: 34; Layout.preferredHeight: 34; radius: 8
+                                        readonly property bool hidden: !!editor.activeKeyCfg.hideLabel
+                                        color: hidden ? editor.colors.accent : (hideLabelMa.containsMouse ? editor.colors.hover : editor.colors.surface)
+                                        border.width: 1
+                                        border.color: hidden ? editor.colors.accent : editor.colors.border
+                                        Image {
+                                            id: hideLabelEyeImg
+                                            anchors.centerIn: parent; width: 16; height: 16
+                                            source: editor.iconUrlFor("studio/icons/actions/eye.svg")
+                                            sourceSize: Qt.size(32, 32); fillMode: Image.PreserveAspectFit; visible: false
+                                        }
+                                        MultiEffect {
+                                            anchors.fill: hideLabelEyeImg; source: hideLabelEyeImg
+                                            colorization: 1.0; colorizationColor: hideLabelBtn.hidden ? "#ffffff" : editor.colors.muted
+                                        }
+                                        // Diagonal slash overlay when title is hidden
+                                        Rectangle {
+                                            visible: hideLabelBtn.hidden
+                                            anchors.centerIn: parent
+                                            width: 18; height: 2; radius: 1
+                                            rotation: -45; color: "#ffffff"
+                                        }
+                                        MouseArea {
+                                            id: hideLabelMa; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor
+                                            onClicked: editor.updateSelectedKey({ hideLabel: !hideLabelBtn.hidden })
+                                        }
+                                        ToolTip.visible: hideLabelMa.containsMouse
+                                        ToolTip.delay: 350
+                                        ToolTip.text: hideLabelBtn.hidden
+                                            ? editor.tr("streamdeck.inspector.showLabelTooltip", null, "Afficher le titre sur le bouton")
+                                            : editor.tr("streamdeck.inspector.hideLabelTooltip", null, "Masquer le titre sur le bouton")
+                                    }
                                 }
                             }
 
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 4
-                                Text { text: editor.tr("streamdeck.inspector.icon", null, "Icône"); font.pixelSize: 12; color: editor.colors.muted }
-                                Studio.StudioComboBox {
-                                    Layout.fillWidth: true; popupZoom: editor.zoom
-                                    model: SD.ICON_PRESETS.map(p => p.label)
-                                    currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (editor.activeKeyCfg.iconPath || "")))
-                                    onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) editor.updateSelectedKey({ iconPath: SD.ICON_PRESETS[idx].path }) }
-                                }
-                            }
-
-                            ColumnLayout {
-                                Layout.fillWidth: true; spacing: 4
-                                Text { text: editor.tr("streamdeck.inspector.bgColor", null, "Couleur de fond"); font.pixelSize: 12; color: editor.colors.muted }
+                                Text { text: editor.tr("streamdeck.inspector.bgColor", null, "Couleur de fond (inactif)"); font.pixelSize: 12; color: editor.colors.muted }
                                 RowLayout {
                                     spacing: 6
                                     Repeater {
@@ -3920,11 +4014,23 @@ SplitView {
                                         }
                                     }
                                 }
+                                TextField {
+                                    objectName: "sdKeyBgHexInput"
+                                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "#181b29"
+                                    text: editor.activeKeyCfg.bgColor || ""
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 7 }
+                                    onEditingFinished: {
+                                        const hex = editor.normalizeHexInput(text)
+                                        if (hex !== null) editor.updateSelectedKey({ bgColor: hex })
+                                        else text = editor.activeKeyCfg.bgColor || ""
+                                    }
+                                }
                             }
 
                             ColumnLayout {
                                 Layout.fillWidth: true; spacing: 4
-                                Text { text: editor.tr("streamdeck.inspector.accentColor", null, "Couleur d'accent / actif"); font.pixelSize: 12; color: editor.colors.muted }
+                                Text { text: editor.tr("streamdeck.inspector.activeBgColor", null, "Couleur de fond (actif)"); font.pixelSize: 12; color: editor.colors.muted }
                                 RowLayout {
                                     spacing: 6
                                     Repeater {
@@ -3939,6 +4045,156 @@ SplitView {
                                             MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: editor.updateSelectedKey({ activeColor: modelData }) }
                                         }
                                     }
+                                }
+                                TextField {
+                                    objectName: "sdKeyActiveBgHexInput"
+                                    Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
+                                    placeholderText: "#8552f5"
+                                    text: editor.activeKeyCfg.activeColor || ""
+                                    background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 7 }
+                                    onEditingFinished: {
+                                        const hex = editor.normalizeHexInput(text)
+                                        if (hex !== null) editor.updateSelectedKey({ activeColor: hex })
+                                        else text = editor.activeKeyCfg.activeColor || ""
+                                    }
+                                }
+                            }
+
+                            // Background image (Idle)
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.bgImageIdle", null, "Image de fond (inactif)"); font.pixelSize: 12; color: editor.colors.muted }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Rectangle {
+                                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 6
+                                        color: editor.colors.surface; border.width: 1; border.color: editor.colors.border; clip: true
+                                        Design.EdgeRoundedClip {
+                                            anchors.fill: parent; anchors.margins: 1; radius: 5
+                                            visible: !!(editor.activeKeyCfg.bgImagePath)
+                                            Image { anchors.fill: parent; source: editor.iconUrlFor(editor.activeKeyCfg.bgImagePath); fillMode: Image.PreserveAspectCrop; smooth: true }
+                                        }
+                                        Text { anchors.centerIn: parent; visible: !editor.activeKeyCfg.bgImagePath; text: "—"; font.pixelSize: 11; color: editor.colors.muted }
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11
+                                        color: editor.activeKeyCfg.bgImagePath ? editor.colors.text : editor.colors.muted
+                                        text: editor.activeKeyCfg.bgImagePath ? editor.fileNameOf(editor.activeKeyCfg.bgImagePath) : editor.tr("streamdeck.inspector.noImage", null, "Aucune")
+                                        textFormat: Text.PlainText
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdBgImagePickBtn"
+                                        text: editor.tr("streamdeck.inspector.chooseImage", null, "Choisir…")
+                                        enabled: !editor.pickingImage
+                                        onClicked: editor.pickImageRequested("bgImagePath", editor.activeKeyCfg.bgImagePath || "")
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdBgImageClearBtn"
+                                        visible: !!(editor.activeKeyCfg.bgImagePath)
+                                        text: "×"
+                                        onClicked: editor.updateSelectedKey({ bgImagePath: "" })
+                                    }
+                                }
+                            }
+
+                            // Background image (Active)
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.bgImageActive", null, "Image de fond (actif)"); font.pixelSize: 12; color: editor.colors.muted }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Rectangle {
+                                        Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 6
+                                        color: editor.colors.surface; border.width: 1; border.color: editor.colors.border; clip: true
+                                        Design.EdgeRoundedClip {
+                                            anchors.fill: parent; anchors.margins: 1; radius: 5
+                                            visible: !!(editor.activeKeyCfg.activeBgImagePath)
+                                            Image { anchors.fill: parent; source: editor.iconUrlFor(editor.activeKeyCfg.activeBgImagePath); fillMode: Image.PreserveAspectCrop; smooth: true }
+                                        }
+                                        Text { anchors.centerIn: parent; visible: !editor.activeKeyCfg.activeBgImagePath; text: "—"; font.pixelSize: 11; color: editor.colors.muted }
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11
+                                        color: editor.activeKeyCfg.activeBgImagePath ? editor.colors.text : editor.colors.muted
+                                        text: editor.activeKeyCfg.activeBgImagePath ? editor.fileNameOf(editor.activeKeyCfg.activeBgImagePath) : editor.tr("streamdeck.inspector.sameAsIdle", null, "Identique")
+                                        textFormat: Text.PlainText
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdActiveBgImagePickBtn"
+                                        text: editor.tr("streamdeck.inspector.chooseImage", null, "Choisir…")
+                                        enabled: !editor.pickingImage
+                                        onClicked: editor.pickImageRequested("activeBgImagePath", editor.activeKeyCfg.activeBgImagePath || editor.activeKeyCfg.bgImagePath || "")
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdActiveBgImageClearBtn"
+                                        visible: !!(editor.activeKeyCfg.activeBgImagePath)
+                                        text: "×"
+                                        onClicked: editor.updateSelectedKey({ activeBgImagePath: "" })
+                                    }
+                                }
+                            }
+
+                            // Center icon (Idle)
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.iconIdle", null, "Icône (inactif)"); font.pixelSize: 12; color: editor.colors.muted }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Studio.StudioComboBox {
+                                        Layout.fillWidth: true; popupZoom: editor.zoom
+                                        model: SD.ICON_PRESETS.map(p => p.label)
+                                        currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (editor.activeKeyCfg.iconPath || "")))
+                                        onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) editor.updateSelectedKey({ iconPath: SD.ICON_PRESETS[idx].path }) }
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdIconPickBtn"
+                                        text: editor.tr("streamdeck.inspector.chooseFile", null, "Fichier…")
+                                        enabled: !editor.pickingImage
+                                        onClicked: editor.pickImageRequested("iconPath", editor.activeKeyCfg.iconPath || "")
+                                    }
+                                    Studio.StudioButton {
+                                        visible: !!(editor.activeKeyCfg.iconPath && editor.activeKeyCfg.iconPath.startsWith("/"))
+                                        text: "×"
+                                        onClicked: editor.updateSelectedKey({ iconPath: "" })
+                                    }
+                                }
+                                Text {
+                                    visible: !!(editor.activeKeyCfg.iconPath && editor.activeKeyCfg.iconPath.startsWith("/"))
+                                    Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11; color: editor.colors.muted
+                                    text: editor.fileNameOf(editor.activeKeyCfg.iconPath)
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            // Center icon (Active)
+                            ColumnLayout {
+                                Layout.fillWidth: true; spacing: 4
+                                Text { text: editor.tr("streamdeck.inspector.iconActive", null, "Icône (actif)"); font.pixelSize: 12; color: editor.colors.muted }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Studio.StudioComboBox {
+                                        Layout.fillWidth: true; popupZoom: editor.zoom
+                                        model: SD.ICON_PRESETS.map((p, i) => i === 0 ? editor.tr("streamdeck.inspector.sameAsIdle", null, "Identique") : p.label)
+                                        currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (editor.activeKeyCfg.activeIconPath || "")))
+                                        onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) editor.updateSelectedKey({ activeIconPath: SD.ICON_PRESETS[idx].path }) }
+                                    }
+                                    Studio.StudioButton {
+                                        objectName: "sdActiveIconPickBtn"
+                                        text: editor.tr("streamdeck.inspector.chooseFile", null, "Fichier…")
+                                        enabled: !editor.pickingImage
+                                        onClicked: editor.pickImageRequested("activeIconPath", editor.activeKeyCfg.activeIconPath || editor.activeKeyCfg.iconPath || "")
+                                    }
+                                    Studio.StudioButton {
+                                        visible: !!(editor.activeKeyCfg.activeIconPath)
+                                        text: "×"
+                                        onClicked: editor.updateSelectedKey({ activeIconPath: "" })
+                                    }
+                                }
+                                Text {
+                                    visible: !!(editor.activeKeyCfg.activeIconPath && editor.activeKeyCfg.activeIconPath.startsWith("/"))
+                                    Layout.fillWidth: true; elide: Text.ElideMiddle; font.pixelSize: 11; color: editor.colors.muted
+                                    text: editor.fileNameOf(editor.activeKeyCfg.activeIconPath)
+                                    textFormat: Text.PlainText
                                 }
                             }
                         }

@@ -1060,6 +1060,52 @@ Singleton {
         }
     }
 
+    readonly property bool pickingImage: imagePickerProc.running
+
+    function pickImageForKey(serial, pageId, keyIndex, fieldName, currentPath) {
+        if (!serial || !pageId || keyIndex < 0 || imagePickerProc.running) return false
+        const allowed = ["iconPath", "activeIconPath", "bgImagePath", "activeBgImagePath"]
+        if (allowed.indexOf(fieldName) < 0) return false
+        imagePickerProc.targetSerial = serial
+        imagePickerProc.targetPageId = pageId
+        imagePickerProc.targetKeyIndex = keyIndex
+        imagePickerProc.targetField = fieldName
+        const cur = typeof currentPath === "string" ? currentPath : ""
+        const slash = cur.startsWith("/") ? cur.lastIndexOf("/") : -1
+        const startDir = slash > 0 ? cur.slice(0, slash) : ""
+        const script = Quickshell.shellDir + "/backend/pick_image.py"
+        imagePickerProc.command = startDir
+            ? ["python3", script, "--allow-svg", startDir]
+            : ["python3", script, "--allow-svg"]
+        imagePickerProc.running = true
+        return true
+    }
+
+    Process {
+        id: imagePickerProc
+        property string targetSerial: ""
+        property string targetPageId: ""
+        property int targetKeyIndex: -1
+        property string targetField: ""
+        command: ["python3", Quickshell.shellDir + "/backend/pick_image.py", "--allow-svg"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const res = JSON.parse(text)
+                    if (res && res.ok && typeof res.path === "string" && res.path.length > 0) {
+                        const dev = runtime.config && runtime.config.devices ? runtime.config.devices[imagePickerProc.targetSerial] : null
+                        if (dev) {
+                            const existing = SD.getKeyConfig(dev, imagePickerProc.targetPageId, imagePickerProc.targetKeyIndex)
+                            const merged = Object.assign({}, existing)
+                            merged[imagePickerProc.targetField] = res.path
+                            runtime.setKey(imagePickerProc.targetSerial, imagePickerProc.targetPageId, imagePickerProc.targetKeyIndex, merged)
+                        }
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
     Timer {
         id: saveTimer
         interval: 250

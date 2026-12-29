@@ -83,7 +83,18 @@ def config_path(root_override: str | Path | None = None) -> Path:
 
 def _normalize_key(raw: object) -> dict:
     if not isinstance(raw, dict):
-        return {"actionType": "none", "label": "", "iconPath": "", "bgColor": "", "activeColor": "", "params": {}}
+        return {
+            "actionType": "none",
+            "label": "",
+            "hideLabel": False,
+            "iconPath": "",
+            "activeIconPath": "",
+            "bgColor": "",
+            "activeColor": "",
+            "bgImagePath": "",
+            "activeBgImagePath": "",
+            "params": {},
+        }
     action = str(raw.get("actionType") or "none").strip()
     if action not in VALID_ACTIONS and not PLUGIN_ACTION_RE.fullmatch(action):
         action = "none"
@@ -102,9 +113,13 @@ def _normalize_key(raw: object) -> dict:
     return {
         "actionType": action,
         "label": str(raw.get("label") or "")[:32],
-        "iconPath": str(raw.get("iconPath") or "")[:240],
+        "hideLabel": bool(raw.get("hideLabel", False)),
+        "iconPath": str(raw.get("iconPath") or "")[:512],
+        "activeIconPath": str(raw.get("activeIconPath") or "")[:512],
         "bgColor": bg if COLOR_RE.fullmatch(bg) else "",
         "activeColor": ac if COLOR_RE.fullmatch(ac) else "",
+        "bgImagePath": str(raw.get("bgImagePath") or "")[:512],
+        "activeBgImagePath": str(raw.get("activeBgImagePath") or "")[:512],
         "params": params,
     }
 
@@ -145,7 +160,17 @@ def _normalize_page(raw: object, idx: int) -> dict:
             if not s.isdigit() or int(s) < 0 or int(s) > 63:
                 continue
             nk = _normalize_key(val)
-            if nk["actionType"] != "none" or nk["label"] or nk["iconPath"] or nk["bgColor"] or nk["activeColor"]:
+            if (
+                nk["actionType"] != "none"
+                or nk["label"]
+                or nk["hideLabel"]
+                or nk["iconPath"]
+                or nk["activeIconPath"]
+                or nk["bgColor"]
+                or nk["activeColor"]
+                or nk["bgImagePath"]
+                or nk["activeBgImagePath"]
+            ):
                 keys[s] = nk
     dials = {}
     raw_dials = raw.get("dials")
