@@ -257,11 +257,11 @@ QtObject {
         return _sendWorker(msg)
     }
 
-    function stepPtz(cameraId, axis, delta, step) {
+    function stepPtz(cameraId, axis, delta, step, fine) {
         const cid = cameraId || defaultCameraId()
         if (!cid) return false
         if (axis === "center") return centerPtz(cid)
-        const msg = { type: "step_ptz", cameraId: cid, axis: String(axis || ""), delta: Number(delta) || 0 }
+        const msg = { type: "step_ptz", cameraId: cid, axis: String(axis || ""), delta: Number(delta) || 0, fine: !!fine }
         if (step !== undefined && Number(step) > 0) msg.step = Math.round(Number(step))
         return _sendWorker(msg)
     }

@@ -261,7 +261,7 @@ PRIVACY_PAYLOADS = {
     True: bytes([0x01]),
 }
 
-COALESCE_INTERVAL_SEC = 0.06
+COALESCE_INTERVAL_SEC = 0.04
 
 
 # ---------------------------------------------------------------------------
@@ -669,14 +669,21 @@ class CameraController:
             clamped = max(lo, min(hi, clamped))
         return int(clamped)
 
-    def _default_step(self, dev: dict, name: str) -> int:
+    def _default_step(self, dev: dict, name: str, fine: bool = False) -> int:
         info = (dev.get("controls") or {}).get(name)
         if not info:
-            return 3600 if name in ("pan", "tilt") else 10
+            base = 3600 if name in ("pan", "tilt") else 5
+            return max(1, base // 2) if fine else base
         span = max(1, int(info["max"]) - int(info["min"]))
         step = max(1, int(info.get("step", 1)))
-        # ~5% of full range per step, aligned to control step
-        raw = max(step, span // 20)
+        # Pan/Tilt: ~2% of full range on single tap (2.5x finer than 5%),
+        # ~1% micro-steps during continuous press-and-hold for smooth motion.
+        # Zoom: ~3% on single tap, ~1.5% continuous.
+        if name in ("pan", "tilt"):
+            divisor = 90 if fine else 50
+        else:
+            divisor = 60 if fine else 30
+        raw = max(step, span // divisor)
         return max(step, (raw // step) * step)
 
     def _disable_tracking_if_active(self, cid: str, dev: dict) -> None:
@@ -842,7 +849,8 @@ class CameraController:
                 if delta == 0:
                     return {"ok": True, "cameraId": cid}
                 raw_step = msg.get("step")
-                step = int(raw_step) if raw_step is not None and int(raw_step) > 0 else self._default_step(dev, axis)
+                fine = bool(msg.get("fine", False))
+                step = int(raw_step) if raw_step is not None and int(raw_step) > 0 else self._default_step(dev, axis, fine=fine)
                 pending_val = self._pending_ptz.get(cid, {}).get(axis)
                 base_val = int(pending_val if pending_val is not None else st.get(axis, 0))
                 target = self._clamp_ctrl(dev, axis, base_val + delta * step)

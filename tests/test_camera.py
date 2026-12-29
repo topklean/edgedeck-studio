@@ -272,6 +272,24 @@ class CameraWorkerTests(unittest.TestCase):
         ctrl.handle_command({"type": "check_busy"})
         self.assertEqual(ctrl.snapshot()[0]["state"]["focus"], 74)
 
+    def test_ptz_step_granularity_and_fine_hold_mode(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        ctrl.handle_command({"type": "step_ptz", "axis": "pan", "delta": 1, "immediate": True})
+        tap_step = ctrl.snapshot()[0]["state"]["pan"]
+        self.assertGreater(tap_step, 0)
+        # Tap step must be <= 2.5% of full span (1_044_000 * 0.025 = 26_100)
+        self.assertLessEqual(tap_step, 26100)
+
+        ctrl.handle_command({"type": "center"})
+        ctrl.handle_command({"type": "step_ptz", "axis": "pan", "delta": 1, "fine": True, "immediate": True})
+        fine_step = ctrl.snapshot()[0]["state"]["pan"]
+        self.assertGreater(fine_step, 0)
+        self.assertLess(fine_step, tap_step)
+
 
 class CameraConfigTests(unittest.TestCase):
     def test_atomic_save_and_load_presets(self):

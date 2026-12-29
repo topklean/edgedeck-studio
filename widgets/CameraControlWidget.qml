@@ -114,7 +114,7 @@ Design.EdgeSurface {
         _touchActivity()
         _holdAxis = axis
         _holdDelta = delta
-        camService.stepPtz(cam.id, axis, delta)
+        camService.stepPtz(cam.id, axis, delta, 0, false)
         holdTimer.restart()
     }
 
@@ -135,7 +135,7 @@ Design.EdgeSurface {
 
     Timer {
         id: holdTimer
-        interval: 120
+        interval: 75
         repeat: true
         onTriggered: {
             if (root.preview || !root.camService || !root.cam || !root._holdAxis || !root._holdDelta) {
@@ -143,7 +143,7 @@ Design.EdgeSurface {
                 return
             }
             root._touchActivity()
-            root.camService.stepPtz(root.cam.id, root._holdAxis, root._holdDelta)
+            root.camService.stepPtz(root.cam.id, root._holdAxis, root._holdDelta, 0, true)
         }
     }
 
