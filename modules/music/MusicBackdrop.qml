@@ -18,6 +18,7 @@ Item {
     property string imagePath: ""
     property string plasmaPalette: "theme"
     property string animStyle: "aurora_ribbons"
+    property int reactivityPercent: 100
     property real liveLevel: 0.0
     property bool isPlaying: false
     property bool active: true
@@ -153,7 +154,10 @@ Item {
             ctx.fillRect(0, 0, w, h)
 
             const t = phase
-            const energy = backdrop.isPlaying ? Math.max(0.12, Math.min(1.0, backdrop.liveLevel)) : 0.14
+            const react = Math.max(0.0, Math.min(2.0, backdrop.reactivityPercent / 100.0))
+            const energy = backdrop.isPlaying
+                ? Math.max(0.06, Math.min(1.65, 0.12 + backdrop.liveLevel * react))
+                : 0.12
             const style = backdrop.animStyle || "aurora_ribbons"
 
             if (style === "aurora_ribbons") {
@@ -314,6 +318,7 @@ Item {
             target: backdrop
             function onPlasmaPaletteChanged() { if (plasmaCanvas.visible) plasmaCanvas.requestPaint() }
             function onAnimStyleChanged() { if (plasmaCanvas.visible) plasmaCanvas.requestPaint() }
+            function onReactivityPercentChanged() { if (plasmaCanvas.visible) plasmaCanvas.requestPaint() }
             function onThemeChanged() { if (plasmaCanvas.visible) plasmaCanvas.requestPaint() }
             function onColor1Changed() { if (plasmaCanvas.visible) plasmaCanvas.requestPaint() }
         }
@@ -325,7 +330,8 @@ Item {
         repeat: true
         running: plasmaCanvas.visible && backdrop.active && !backdrop.preview
         onTriggered: {
-            const step = backdrop.isPlaying ? (0.042 + backdrop.liveLevel * 0.032) : 0.030
+            const react = Math.max(0.0, Math.min(2.0, backdrop.reactivityPercent / 100.0))
+            const step = backdrop.isPlaying ? (0.030 + backdrop.liveLevel * 0.034 * react) : 0.026
             plasmaCanvas.phase += step
             plasmaCanvas.requestPaint()
         }

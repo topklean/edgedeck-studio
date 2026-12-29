@@ -942,6 +942,21 @@ ColumnLayout {
         StudioFieldLabel {
             visible: backdropFold.usesPlasma
             theme: panel.editorColors
+            text: panel.tr("studio.music.backdropReactivity", { reactivity: panel.prefs.backdropReactivity }, "Réponse dynamique à la musique : " + panel.prefs.backdropReactivity + " %")
+        }
+        StudioSlider {
+            id: backdropReactivitySlider
+            visible: backdropFold.usesPlasma
+            Layout.fillWidth: true
+            from: 0; to: 200; stepSize: 10
+            enabled: panel.editable
+            value: panel.prefs.backdropReactivity
+            onMoved: panel.setSetting("backdropReactivity", Math.round(value))
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesPlasma
+            theme: panel.editorColors
             text: panel.tr("studio.music.backdropPlasmaPalette", null, "Palette du fond plasma animé")
         }
         StudioComboBox {

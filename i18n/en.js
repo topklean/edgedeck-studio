@@ -1434,6 +1434,8 @@ var data = {
   "music.backdropAnim.starfield_bokeh": "Bokeh & particles",
   "music.backdropAnim.plasma": "Soft plasma",
   "studio.music.backdropAnimStyle": "Animated backdrop style",
+  "studio.music.backdropReactivity": "Audio dynamic response: {reactivity}%",
+  "music.backdropReactivityShort": "Dynamics",
   "music.createNewPlaylistBtn": "+ Create a new playlist",
   "music.emptyFolderAddMode": "No tracks available in the music folder.\nClick “Files…” or configure a folder in Studio.",
   "music.emptyPlaylistHint": "Empty playlist. Swipe down at the top of this column to open the playlists drawer and add music.",
