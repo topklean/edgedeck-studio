@@ -2,6 +2,18 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.17` (2026-12-30)
+
+### Lecteur de musique (`music_player`) — Harmonisation du volume sonore (ReplayGain / EBU R128 LUFS)
+- **Analyse lecture seule & cache SQLite (`backend/music_loudness.py`, `backend/music_worker.py`)** :
+  - Lecture des tags existants `REPLAYGAIN_TRACK_GAIN` / `REPLAYGAIN_ALBUM_GAIN` / `REPLAYGAIN_TRACK_PEAK` / `R128_TRACK_GAIN` via `ffprobe`, et mesure EBU R128 (`ffmpeg ebur128`) en tâche de fond pour les pistes sans tag, mise en cache dans la table SQLite dédiée `track_loudness` (zéro écriture sur les fichiers audio).
+  - Nouvelle commande RPC `analyze-loudness` dans `music_worker.py` + pré-analyse silencieuse de la piste suivante dans `core/MusicService.qml`.
+- **Application fluide & protection anti-clipping (`widgets/MusicPlayer.js`, `widgets/MusicPlayerEngine.qml`, `shell.qml`)** :
+  - Calcul pur `computeNormalizationGain()` avec plafond anti-saturation (`-0,5 dBFS`), clamp `[-18 dB, +6 dB]` et transition douce (`180 ms`) sur `gainFactor` sans altérer le curseur de volume utilisateur.
+- **Configuration Studio & i18n (`studio/StudioMusicPlayerProperties.qml`, `i18n/fr.js`, `i18n/en.js`)** :
+  - Switch **Harmoniser le volume (ReplayGain / LUFS)**, choix **Par piste / Par album** et curseur **Niveau cible (`-18` à `-11 LUFS`, défaut `-14 LUFS`)**, entièrement traduits EN/FR.
+- **Validation** : `tests/test_music_loudness.py` (`3/3`), `tests/test_music_player.js` (`374`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS**.
+
 ## `0.8.16` (2026-12-29)
 
 ### Caméra Insta360 (série Link / Link 2 / Link 2C) — Intégration complète Lots 1 & 2, V4L2/UVC XU, widgets Deck & Stream Deck+
