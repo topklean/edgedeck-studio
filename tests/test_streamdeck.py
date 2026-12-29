@@ -536,7 +536,7 @@ class StreamDeckTests(unittest.TestCase):
             import time as _t
             _t.sleep(0.01)
             res_set2 = subprocess.run(
-                [sys.executable, str(art_script), "set-file", "--device", "sd:XL-1", "--path", str(src), "--root", tmp],
+                [sys.executable, str(art_script), "set-file", "--device", "sd:XL-1", "--path", str(src), "--remove-bg", "--root", tmp],
                 text=True, capture_output=True, env=env, check=True,
             )
             msg_set2 = json.loads(res_set2.stdout.strip().splitlines()[-1])

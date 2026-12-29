@@ -2573,6 +2573,7 @@ var data = {
   "studio.deviceArt.downloading": "Downloading artwork…",
   "studio.deviceArt.localFileBtn": "Local file…",
   "studio.deviceArt.noResults": "No results found. Try different keywords, paste an image URL, or pick a local file.",
+  "studio.deviceArt.removeBg": "Automatically remove solid background (cutout)",
   "studio.deviceArt.resetBtn": "Default artwork",
   "studio.deviceArt.resultsCount": "{count} image(s) found — click one to apply.",
   "studio.deviceArt.searchBtn": "Search",

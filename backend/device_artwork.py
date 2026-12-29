@@ -8,6 +8,7 @@ Strictly manual: never performs network requests unless explicitly invoked with
 
 from __future__ import annotations
 
+from collections import deque
 import argparse
 import hashlib
 import io
@@ -101,7 +102,119 @@ def _detect_image_ext(raw_bytes: bytes) -> str:
     return ""
 
 
-def _save_image_bytes(raw_bytes: bytes, dest: Path) -> Path:
+def _remove_uniform_background(img):
+    """Remove a uniform studio background via border flood-fill + soft edge feathering.
+
+    Only removes pixels connected to the outer border whose color stays close to the
+    sampled corner color, so interior light/dark details of the device are preserved.
+    """
+    rgba = img.convert("RGBA")
+    w, h = rgba.size
+    if w < 8 or h < 8:
+        return rgba
+    px = rgba.load()
+
+    # If the image already has transparent border pixels, keep existing cutout intact
+    border_total = 2 * (w + h) - 4
+    transparent_border = 0
+    for x in range(w):
+        if px[x, 0][3] < 200:
+            transparent_border += 1
+        if px[x, h - 1][3] < 200:
+            transparent_border += 1
+    for y in range(1, h - 1):
+        if px[0, y][3] < 200:
+            transparent_border += 1
+        if px[w - 1, y][3] < 200:
+            transparent_border += 1
+    if border_total > 0 and (transparent_border / border_total) > 0.15:
+        bbox = rgba.getbbox()
+        return rgba.crop(bbox) if bbox else rgba
+
+    # Sample the 4 corners (3x3 patches) and verify background uniformity
+    corners = []
+    for cx, cy in ((0, 0), (w - 3, 0), (0, h - 3), (w - 3, h - 3)):
+        rs = gs = bs = n = 0
+        for dx in range(3):
+            for dy in range(3):
+                r, g, b, _ = px[cx + dx, cy + dy]
+                rs += r; gs += g; bs += b; n += 1
+        corners.append((rs / n, gs / n, bs / n))
+
+    bg_r = sum(c[0] for c in corners) / 4.0
+    bg_g = sum(c[1] for c in corners) / 4.0
+    bg_b = sum(c[2] for c in corners) / 4.0
+
+    # Require at least 3 of 4 corners to be close to the mean background color
+    close_corners = sum(
+        1 for c in corners
+        if (abs(c[0] - bg_r) + abs(c[1] - bg_g) + abs(c[2] - bg_b)) <= 90.0
+    )
+    if close_corners < 3:
+        return rgba
+
+    # Flood-fill from outer border using Manhattan RGB distance
+    tol_hard = 48.0
+    tol_soft = 84.0
+    visited = bytearray(w * h)
+    q = deque()
+
+    def _dist(x: int, y: int) -> float:
+        r, g, b, _ = px[x, y]
+        return abs(r - bg_r) + abs(g - bg_g) + abs(b - bg_b)
+
+    def _try_push(x: int, y: int) -> None:
+        idx = y * w + x
+        if visited[idx]:
+            return
+        d = _dist(x, y)
+        if d <= tol_soft:
+            visited[idx] = 1
+            q.append((x, y, d))
+
+    for x in range(w):
+        _try_push(x, 0)
+        _try_push(x, h - 1)
+    for y in range(1, h - 1):
+        _try_push(0, y)
+        _try_push(w - 1, y)
+
+    while q:
+        x, y, d = q.popleft()
+        r, g, b, a = px[x, y]
+        if d <= tol_hard:
+            px[x, y] = (r, g, b, 0)
+            if x > 0:
+                _try_push(x - 1, y)
+            if x + 1 < w:
+                _try_push(x + 1, y)
+            if y > 0:
+                _try_push(x, y - 1)
+            if y + 1 < h:
+                _try_push(x, y + 1)
+        else:
+            # Soft anti-aliased transition at silhouette edge
+            frac = (d - tol_hard) / (tol_soft - tol_hard)
+            new_a = max(0, min(a, int(round(a * frac))))
+            px[x, y] = (r, g, b, new_a)
+
+    # Auto-crop to visible subject with a small breathing margin
+    bbox = rgba.getbbox()
+    if bbox:
+        x0, y0, x1, y1 = bbox
+        bw, bh = x1 - x0, y1 - y0
+        # Sanity guard: if removal wiped >95% of image, keep original
+        if bw * bh > (w * h) * 0.05:
+            pad_x = max(2, int(round(bw * 0.04)))
+            pad_y = max(2, int(round(bh * 0.04)))
+            crop_box = (max(0, x0 - pad_x), max(0, y0 - pad_y), min(w, x1 + pad_x), min(h, y1 + pad_y))
+            rgba = rgba.crop(crop_box)
+        else:
+            return img.convert("RGBA")
+    return rgba
+
+
+def _save_image_bytes(raw_bytes: bytes, dest: Path, remove_bg: bool = False) -> Path:
     dest.parent.mkdir(parents=True, exist_ok=True)
     try:
         from PIL import Image  # type: ignore
@@ -109,6 +222,8 @@ def _save_image_bytes(raw_bytes: bytes, dest: Path) -> Path:
         with Image.open(io.BytesIO(raw_bytes)) as img:
             img = img.convert("RGBA")
             img.thumbnail(MAX_ARTWORK_DIM, Image.Resampling.LANCZOS)
+            if remove_bg:
+                img = _remove_uniform_background(img)
             fd, tmp = tempfile.mkstemp(prefix=".tmp-img-", suffix=".png", dir=str(dest.parent))
             os.close(fd)
             try:
@@ -302,14 +417,14 @@ def _replace_index_entry(device_key: str, dest: Path, root_override: str | Path 
             pass
 
 
-def set_from_url(device_key: str, url: str, root_override: str | Path | None = None) -> Path:
+def set_from_url(device_key: str, url: str, root_override: str | Path | None = None, remove_bg: bool = False) -> Path:
     raw = _http_get_bytes(url.strip())
-    dest = _save_image_bytes(raw, artworks_dir(root_override) / _safe_filename(device_key))
+    dest = _save_image_bytes(raw, artworks_dir(root_override) / _safe_filename(device_key), remove_bg=remove_bg)
     _replace_index_entry(device_key, dest, root_override)
     return dest
 
 
-def set_from_file(device_key: str, src_path: str, root_override: str | Path | None = None) -> Path:
+def set_from_file(device_key: str, src_path: str, root_override: str | Path | None = None, remove_bg: bool = False) -> Path:
     src = Path(src_path.strip()).expanduser()
     if not src.is_file():
         raise FileNotFoundError("source_not_found")
@@ -319,7 +434,7 @@ def set_from_file(device_key: str, src_path: str, root_override: str | Path | No
         dest.parent.mkdir(parents=True, exist_ok=True)
         dest.write_bytes(src.read_bytes())
     else:
-        dest = _save_image_bytes(src.read_bytes(), dest)
+        dest = _save_image_bytes(src.read_bytes(), dest, remove_bg=remove_bg)
     _replace_index_entry(device_key, dest, root_override)
     return dest
 
@@ -355,11 +470,13 @@ def main(argv: list[str] | None = None) -> int:
     p_dl = sub.add_parser("download")
     p_dl.add_argument("--device", required=True)
     p_dl.add_argument("--url", required=True)
+    p_dl.add_argument("--remove-bg", action="store_true")
     p_dl.add_argument("--root", default="")
 
     p_file = sub.add_parser("set-file")
     p_file.add_argument("--device", required=True)
     p_file.add_argument("--path", required=True)
+    p_file.add_argument("--remove-bg", action="store_true")
     p_file.add_argument("--root", default="")
 
     p_clr = sub.add_parser("clear")
@@ -378,11 +495,11 @@ def main(argv: list[str] | None = None) -> int:
             emit({"ok": True, "results": results, "warnings": warnings})
             return 0
         if args.cmd == "download":
-            dest = set_from_url(args.device, args.url, root)
+            dest = set_from_url(args.device, args.url, root, remove_bg=bool(args.remove_bg))
             emit({"ok": True, "device": args.device, "path": str(dest), "artworks": load_index(root)})
             return 0
         if args.cmd == "set-file":
-            dest = set_from_file(args.device, args.path, root)
+            dest = set_from_file(args.device, args.path, root, remove_bg=bool(args.remove_bg))
             emit({"ok": True, "device": args.device, "path": str(dest), "artworks": load_index(root)})
             return 0
         if args.cmd == "clear":

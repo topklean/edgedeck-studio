@@ -1337,18 +1337,22 @@ Singleton {
         return true
     }
 
-    function downloadDeviceArtwork(deviceKey, url, callback) {
+    function downloadDeviceArtwork(deviceKey, url, callback, removeBg) {
         if (!deviceKey || !url || artworkActionProc.running) return false
         artworkActionProc.callback = typeof callback === "function" ? callback : null
-        artworkActionProc.command = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "download", "--device", String(deviceKey), "--url", String(url)]
+        const cmd = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "download", "--device", String(deviceKey), "--url", String(url)]
+        if (removeBg !== false) cmd.push("--remove-bg")
+        artworkActionProc.command = cmd
         artworkActionProc.running = true
         return true
     }
 
-    function setDeviceArtworkFile(deviceKey, filePath, callback) {
+    function setDeviceArtworkFile(deviceKey, filePath, callback, removeBg) {
         if (!deviceKey || !filePath || artworkActionProc.running) return false
         artworkActionProc.callback = typeof callback === "function" ? callback : null
-        artworkActionProc.command = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "set-file", "--device", String(deviceKey), "--path", String(filePath)]
+        const cmd = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "set-file", "--device", String(deviceKey), "--path", String(filePath)]
+        if (removeBg !== false) cmd.push("--remove-bg")
+        artworkActionProc.command = cmd
         artworkActionProc.running = true
         return true
     }

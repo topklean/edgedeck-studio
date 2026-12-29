@@ -19,6 +19,7 @@ Dialog {
     property var i18n: null
     property bool searching: false
     property bool busy: false
+    property bool autoRemoveBg: true
     property string statusMessage: ""
     property var searchResults: []
 
@@ -87,7 +88,7 @@ Dialog {
             dlg.busy = false
             if (ok) dlg.close()
             else dlg.statusMessage = dlg.tr("studio.deviceArt.downloadError", { error: err || "" }, "Téléchargement impossible : " + (err || "erreur réseau"))
-        })
+        }, dlg.autoRemoveBg)
     }
 
     function pickLocalFile() {
@@ -99,7 +100,7 @@ Dialog {
                 dlg.busy = false
                 if (ok) dlg.close()
                 else dlg.statusMessage = err || "Erreur fichier"
-            })
+            }, dlg.autoRemoveBg)
         })
     }
 
@@ -237,6 +238,14 @@ Dialog {
                 text: dlg.tr("studio.deviceArt.downloadBtn", null, "Télécharger")
                 onClicked: dlg.applyUrl(urlField.text)
             }
+        }
+
+        // Auto background removal toggle
+        StudioSwitch {
+            Layout.fillWidth: true
+            text: dlg.tr("studio.deviceArt.removeBg", null, "Supprimer automatiquement le fond uni (détourage)")
+            checked: dlg.autoRemoveBg
+            onToggled: dlg.autoRemoveBg = checked
         }
 
         // Local file + Reset footer

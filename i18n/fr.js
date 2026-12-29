@@ -2573,6 +2573,7 @@ var data = {
   "studio.deviceArt.downloading": "Téléchargement du visuel…",
   "studio.deviceArt.localFileBtn": "Fichier local…",
   "studio.deviceArt.noResults": "Aucun résultat trouvé. Essaie d'autres mots-clés, colle une URL ou choisis un fichier local.",
+  "studio.deviceArt.removeBg": "Supprimer automatiquement le fond uni (détourage)",
   "studio.deviceArt.resetBtn": "Visuel par défaut",
   "studio.deviceArt.resultsCount": "{count} visuel(s) trouvé(s) — clique sur un visuel pour l'appliquer.",
   "studio.deviceArt.searchBtn": "Rechercher",
