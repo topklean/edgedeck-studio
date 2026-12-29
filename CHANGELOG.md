@@ -2,6 +2,12 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.9` (2026-12-29)
+
+### Stream Deck — Respect de la confirmation de suppression globale
+- **Confirmation avant suppression sur les pages et touches Stream Deck** (`core/DeletionDialog.qml`, `studio/StudioWindow.qml`, `studio/StudioPages.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `tests/qml/tst_StreamDeckView.qml`) :
+  - La suppression d’une page Stream Deck (en-tête ou barre rapide au survol) et la suppression d’une ou plusieurs touches (bouton *Supprimer*, clic droit ou touche `Suppr`) passent désormais par la boîte de confirmation globale (`store.globalSettings.confirmDeletion` et option *Ne plus demander*), en parité complète avec les écrans Deck.
+
 ## `0.8.8` (2026-12-29)
 
 ### Studio — Zoom global sur toutes les boîtes de dialogue & fenêtre visuel agrandie
