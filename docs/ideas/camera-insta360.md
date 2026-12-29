@@ -1,6 +1,6 @@
 # Idée — Caméra Insta360 (Link / Link 2 — PTZ, suivi IA & aperçu libérable)
 
-- **Statut** : Analyse exploratoire (non engagée)
+- **Statut** : Implémenté (`v0.8.16`, Lots 1 & 2 livrés sur `main`)
 - **Référence** : Backlog exploratoire ([IDEAS.md](../IDEAS.md))
 - **Date** : 2026-12-29 (base `v0.8.2`)
 - **Matériel cible** : Webcams USB Insta360 série **Link** (`Vendor ID 0x2e1a` : *Link* `0x4c01`, *Link 2* `0x4c04`, *Link 2C* `0x4c05`), contrôlées sous Linux sans logiciel propriétaire ni module noyau additionnel.
