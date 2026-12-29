@@ -2157,20 +2157,18 @@ SplitView {
                             Layout.fillHeight: true
                             clip: true
 
-                            // Non-blocking overlay toast over the Stream Deck preview (fade in/out + auto timeout)
+                            // Non-blocking overlay toast centered over the Stream Deck preview (fade in/out + auto timeout)
                             Rectangle {
                                 id: deckOverlayToast
                                 objectName: "sdOverlayToast"
                                 z: 950
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                anchors.bottom: parent.bottom
-                                anchors.bottomMargin: 12
-                                width: Math.min(parent.width - 24, deckToastRow.implicitWidth + 24)
-                                height: Math.max(30, deckToastRow.implicitHeight + 12)
-                                radius: 10
-                                color: Qt.alpha(editor.colors.panel, 0.94)
-                                border.width: 1
-                                border.color: editor.colors.border
+                                anchors.centerIn: parent
+                                width: Math.min(parent.width - 28, deckToastRow.implicitWidth + 36)
+                                height: Math.max(40, deckToastRow.implicitHeight + 20)
+                                radius: 12
+                                color: "#eb0d1018"
+                                border.width: 2
+                                border.color: editor.colors.accent
                                 opacity: editor.deckToastVisible ? 1.0 : 0.0
                                 visible: opacity > 0.01
                                 Behavior on opacity {
@@ -2182,17 +2180,20 @@ SplitView {
                                 RowLayout {
                                     id: deckToastRow
                                     anchors.centerIn: parent
-                                    width: Math.min(implicitWidth, deckOverlayToast.width - 20)
-                                    spacing: 8
+                                    width: Math.min(implicitWidth, deckOverlayToast.width - 28)
+                                    spacing: 10
                                     Rectangle {
-                                        Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4
+                                        Layout.preferredWidth: 9; Layout.preferredHeight: 9; radius: 5
                                         color: editor.colors.accent
                                     }
                                     Text {
                                         Layout.fillWidth: true
                                         text: editor.deckToastText
-                                        font.pixelSize: 12; font.weight: Font.Medium
-                                        color: editor.colors.text
+                                        font.pixelSize: 14; font.weight: Font.DemiBold
+                                        color: "#ffffff"
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                        maximumLineCount: 2
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
