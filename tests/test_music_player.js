@@ -452,7 +452,7 @@ eq(M.contract.rules.contentZoom(40), 85);
 eq(M.stepContentZoom(100, 15), 115);
 eq(M.stepContentZoom(160, 15), 160);
 eq(M.stepContentZoom(85, -15), 85);
-ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('function callBackend(') && propsQml.includes('id: pickerProc'), 'Playlist delete uses persistent RPC worker and Studio keeps isolated pickerProc only for native file dialogs');
+ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('function callBackend(') && propsQml.includes('id: pickerProc') && propsQml.includes('property bool _rpcBusy:') && propsQml.includes('readonly property bool busy: _rpcBusy || pickerProc.running'), 'Playlist delete uses persistent RPC worker and Studio decouples _rpcBusy from pickerProc.running so pick-folder result is not dropped');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
 const deckCanvasQml = fs.readFileSync(path.join(root, 'core/DeckCanvas.qml'), 'utf8');

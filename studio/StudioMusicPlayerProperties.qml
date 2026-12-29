@@ -53,7 +53,8 @@ ColumnLayout {
     readonly property string pickerStartDir: configuredFolders.length > 0 ? configuredFolders[0] : primaryPath
     property string pickerMessage: ""
     property var managedPlaylists: []
-    property bool busy: false
+    property bool _rpcBusy: false
+    readonly property bool busy: _rpcBusy || pickerProc.running
     property int _ignoreNextSync: 0
 
     Layout.fillWidth: true
@@ -65,14 +66,14 @@ ColumnLayout {
     }
 
     function runLibraryConfigMutation(mode, args, successMsg) {
-        if (!editable || busy || !musicSvc || !Array.isArray(args) || args.length === 0) return
+        if (!editable || _rpcBusy || !musicSvc || !Array.isArray(args) || args.length === 0) return
         pickerMessage = ""
-        busy = true
+        _rpcBusy = true
         const cmd = String(args[0])
         const rest = args.slice(1)
         const msg = successMsg || ""
         musicSvc.callBackend(cmd, rest, null, function(data) {
-            panel.busy = false
+            panel._rpcBusy = false
             if (data && data.ok && data.config) {
                 panel.libraryConfig = data.config
                 if (msg) panel.pickerMessage = msg
@@ -166,10 +167,10 @@ ColumnLayout {
     }
 
     function _runImportPlaylist(filePath) {
-        if (!editable || !musicSvc || !filePath) return
-        busy = true
+        if (!editable || _rpcBusy || !musicSvc || !filePath) return
+        _rpcBusy = true
         musicSvc.callBackend("import", [filePath], null, function(data) {
-            panel.busy = false
+            panel._rpcBusy = false
             if (data && data.ok) {
                 panel.pickerMessage = panel.tr("studio.music.playlistImported", { name: data.name, count: data.count }, "Playlist importée : " + data.name + " (" + data.count + " pistes)")
                 if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
@@ -183,10 +184,10 @@ ColumnLayout {
     }
 
     function _runCreatePlaylist(name) {
-        if (!editable || busy || !musicSvc || !name) return
-        busy = true
+        if (!editable || _rpcBusy || !musicSvc || !name) return
+        _rpcBusy = true
         musicSvc.callBackend("create", [name], null, function(data) {
-            panel.busy = false
+            panel._rpcBusy = false
             if (data && data.ok) {
                 panel.pickerMessage = panel.tr("studio.music.playlistCreated", { name: data.name }, "Playlist créée : " + data.name + " (.m3u8)")
                 if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
@@ -200,10 +201,10 @@ ColumnLayout {
     }
 
     function _runAddTracks(playlistId, paths) {
-        if (!editable || !musicSvc || !playlistId || !Array.isArray(paths) || paths.length === 0) return
-        busy = true
+        if (!editable || _rpcBusy || !musicSvc || !playlistId || !Array.isArray(paths) || paths.length === 0) return
+        _rpcBusy = true
         musicSvc.callBackend("add-tracks", [playlistId], { paths: paths }, function(data) {
-            panel.busy = false
+            panel._rpcBusy = false
             if (data && data.ok) {
                 const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates, panel.i18n)
                 panel.pickerMessage = msg || panel.tr("studio.music.tracksAddedSummary", { added: data.added, total: data.count }, data.added + " piste(s) ajoutée(s) (" + data.count + " au total).")
@@ -217,10 +218,10 @@ ColumnLayout {
     }
 
     function _runDeletePlaylist(playlistId) {
-        if (!editable || busy || !musicSvc || !playlistId) return
-        busy = true
+        if (!editable || _rpcBusy || !musicSvc || !playlistId) return
+        _rpcBusy = true
         musicSvc.callBackend("delete", [playlistId], null, function(data) {
-            panel.busy = false
+            panel._rpcBusy = false
             if (data && data.ok) {
                 panel.pickerMessage = panel.tr("studio.music.playlistDeleted", null, "Playlist supprimée.")
                 panel.managedPlaylists = panel.managedPlaylists.filter(p => p.id !== data.playlistId)
@@ -282,7 +283,6 @@ ColumnLayout {
             }
         }
         onRunningChanged: {
-            panel.busy = running
             if (running) { buffer = ""; handled = false }
         }
         function tryConsume(line) {
@@ -331,7 +331,6 @@ ColumnLayout {
             }
         }
         onExited: (code) => Qt.callLater(() => {
-            panel.busy = false
             if (!pickerProc.handled) {
                 try {
                     const data = JSON.parse(pickerProc.buffer.trim() || "{}")
