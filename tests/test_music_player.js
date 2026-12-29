@@ -452,6 +452,11 @@ eq(M.contract.rules.playheadStyle('capsule'), undefined);
 eq(M.contract.rules.playheadStyle('orb'), undefined);
 eq(M.contract.rules.playheadStyle('invalid'), undefined);
 ok(propsQml.includes('id: playheadStyleCombo'), 'Studio exposes playheadStyle selector');
+eq(M.BACKDROP_ANIM_STYLES.length, 5);
+eq(M.contract.rules.backdropAnimStyle('aurora_ribbons'), 'aurora_ribbons');
+eq(M.contract.rules.backdropAnimStyle('pulse_rings'), 'pulse_rings');
+eq(M.contract.rules.backdropAnimStyle('bad'), undefined);
+ok(propsQml.includes('id: backdropAnimStyleCombo'), 'Studio exposes animated backdrop style selector');
 ok(widgetQml.includes('id: hdFilterPill') && widgetQml.includes('id: genreFilterPill') && serviceQml.includes('"list-genres"') && musicUiQml.includes('music.ctxViewArtist'), 'HD lossless filter, Genre picker overlay and Artists view wired across UI and MusicService');
 ok(M.VIEW_MODES.some(m => m.id === 'artists') && M.normalizeViewMode('artists') === 'artists', 'VIEW_MODES includes artists mode');
 const artistGroups = M.groupTracksByArtist([

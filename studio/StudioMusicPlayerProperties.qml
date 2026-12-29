@@ -921,6 +921,27 @@ ColumnLayout {
         StudioFieldLabel {
             visible: backdropFold.usesPlasma
             theme: panel.editorColors
+            text: panel.tr("studio.music.backdropAnimStyle", null, "Style d’animation du fond")
+        }
+        StudioComboBox {
+            id: backdropAnimStyleCombo
+            visible: backdropFold.usesPlasma
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: { void panel.activeLocale; return MusicLogic.BACKDROP_ANIM_STYLES.map(s => MusicLogic.backdropAnimStyleLabel(s.id, panel.i18n)) }
+            readonly property var ids: MusicLogic.BACKDROP_ANIM_STYLES.map(s => s.id)
+            Binding {
+                target: backdropAnimStyleCombo
+                property: "currentIndex"
+                value: Math.max(0, backdropAnimStyleCombo.ids.indexOf(panel.prefs.backdropAnimStyle))
+            }
+            onActivated: panel.setSetting("backdropAnimStyle", ids[currentIndex])
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesPlasma
+            theme: panel.editorColors
             text: panel.tr("studio.music.backdropPlasmaPalette", null, "Palette du fond plasma animé")
         }
         StudioComboBox {

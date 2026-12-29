@@ -816,6 +816,9 @@ Design.EdgeSurface {
                 color2: root.prefs.backdropColor2
                 imagePath: root.prefs.backdropImage
                 plasmaPalette: root.prefs.backdropPlasmaPalette
+                animStyle: root.prefs.backdropAnimStyle
+                liveLevel: root.liveLevel
+                isPlaying: root.isPlaying
                 active: root.activePage
                 preview: root.preview
                 libraryOpen: root.libraryOpen

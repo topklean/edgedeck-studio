@@ -143,6 +143,46 @@ Item {
                 }
             }
 
+            // Quick animated backdrop style chips (when animated mode or animated fallback)
+            Flow {
+                visible: quickOverlay.host.prefs.backdropMode === "plasma"
+                    || (quickOverlay.host.prefs.backdropMode === "cover_blur" && quickOverlay.host.prefs.backdropFallback === "plasma")
+                Layout.fillWidth: true
+                spacing: 5
+                Repeater {
+                    model: MusicLogic.BACKDROP_ANIM_STYLES
+                    delegate: Rectangle {
+                        required property var modelData
+                        readonly property bool isSel: quickOverlay.host.prefs.backdropAnimStyle === modelData.id
+                        height: 22
+                        width: animLbl.implicitWidth + 12
+                        radius: 11
+                        color: isSel
+                            ? Qt.rgba(quickOverlay.host.accentCol.r, quickOverlay.host.accentCol.g, quickOverlay.host.accentCol.b, 0.24)
+                            : Qt.rgba(quickOverlay.host.surfaceCol.r, quickOverlay.host.surfaceCol.g, quickOverlay.host.surfaceCol.b, 0.45)
+                        border.width: 1
+                        border.color: isSel ? quickOverlay.host.theme.accent : Qt.rgba(quickOverlay.host.borderCol.r, quickOverlay.host.borderCol.g, quickOverlay.host.borderCol.b, 0.45)
+                        Text {
+                            id: animLbl
+                            anchors.centerIn: parent
+                            text: {
+                                void quickOverlay.host.activeLocale
+                                return MusicLogic.backdropAnimStyleLabel(modelData.id, quickOverlay.host.i18n)
+                            }
+                            color: isSel ? quickOverlay.host.theme.accent : quickOverlay.host.theme.muted
+                            font.pixelSize: 10
+                            font.bold: isSel
+                            textFormat: Text.PlainText
+                        }
+                        MouseArea {
+                            anchors.fill: parent
+                            cursorShape: Qt.PointingHandCursor
+                            onClicked: quickOverlay.host.setBackdropSetting("backdropAnimStyle", modelData.id)
+                        }
+                    }
+                }
+            }
+
             // Quick plasma palette chips (when plasma or cover_blur with plasma fallback)
             Flow {
                 visible: quickOverlay.host.prefs.backdropMode === "plasma"

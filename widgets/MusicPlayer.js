@@ -120,6 +120,23 @@ var BACKDROP_PLASMA_PALETTES = [
     { id: "ocean", label: "Océan profond" }
 ];
 
+var BACKDROP_ANIM_STYLES = [
+    { id: "aurora_ribbons", label: "Aurore boréale fluide" },
+    { id: "audio_nebula", label: "Nébuleuse réactive" },
+    { id: "pulse_rings", label: "Ondes hi-fi (Sonar)" },
+    { id: "starfield_bokeh", label: "Bokeh & particules" },
+    { id: "plasma", label: "Plasma doux" }
+];
+
+function backdropAnimStyleLabel(id, t) {
+    const found = BACKDROP_ANIM_STYLES.find(s => s.id === id);
+    return found ? _tr(t, "music.backdropAnim." + found.id, null, found.label) : String(id || "");
+}
+
+function normalizeBackdropAnimStyle(v) {
+    return ["aurora_ribbons", "audio_nebula", "pulse_rings", "starfield_bokeh", "plasma"].indexOf(v) >= 0 ? v : undefined;
+}
+
 function backdropModeLabel(id, t) {
     const found = BACKDROP_MODES.find(m => m.id === id);
     return found ? _tr(t, "music.backdropMode." + found.id, null, found.label) : String(id || "");
@@ -352,6 +369,7 @@ function preferences(value) {
         backdropColor2: normalizeHexColor(p.backdropColor2) !== undefined ? normalizeHexColor(p.backdropColor2) : "",
         backdropImage: normalizeBackdropImage(p.backdropImage) !== undefined ? normalizeBackdropImage(p.backdropImage) : "",
         backdropPlasmaPalette: normalizeBackdropPlasmaPalette(p.backdropPlasmaPalette) || "theme",
+        backdropAnimStyle: normalizeBackdropAnimStyle(p.backdropAnimStyle) || "aurora_ribbons",
         dockPosX: normalizeDockPos(p.dockPosX) !== undefined ? normalizeDockPos(p.dockPosX) : -1,
         dockPosY: normalizeDockPos(p.dockPosY) !== undefined ? normalizeDockPos(p.dockPosY) : -1
     });
@@ -388,6 +406,7 @@ var contract = {
         backdropColor2: v => normalizeHexColor(v),
         backdropImage: v => normalizeBackdropImage(v),
         backdropPlasmaPalette: v => normalizeBackdropPlasmaPalette(v),
+        backdropAnimStyle: v => normalizeBackdropAnimStyle(v),
         dockPosX: v => normalizeDockPos(v),
         dockPosY: v => normalizeDockPos(v)
     }
