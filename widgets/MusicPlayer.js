@@ -184,6 +184,11 @@ function normalizeBackdropReactivity(v) {
     return Math.round(Math.max(0, Math.min(200, v)));
 }
 
+function normalizeBackdropAnimSpeed(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    return Math.round(Math.max(20, Math.min(300, v)));
+}
+
 function normalizeHexColor(v) {
     if (typeof v !== "string") return undefined;
     const s = v.trim();
@@ -376,6 +381,7 @@ function preferences(value) {
         backdropPlasmaPalette: normalizeBackdropPlasmaPalette(p.backdropPlasmaPalette) || "theme",
         backdropAnimStyle: normalizeBackdropAnimStyle(p.backdropAnimStyle) || "aurora_ribbons",
         backdropReactivity: normalizeBackdropReactivity(p.backdropReactivity) !== undefined ? normalizeBackdropReactivity(p.backdropReactivity) : 100,
+        backdropAnimSpeed: normalizeBackdropAnimSpeed(p.backdropAnimSpeed) !== undefined ? normalizeBackdropAnimSpeed(p.backdropAnimSpeed) : 100,
         dockPosX: normalizeDockPos(p.dockPosX) !== undefined ? normalizeDockPos(p.dockPosX) : -1,
         dockPosY: normalizeDockPos(p.dockPosY) !== undefined ? normalizeDockPos(p.dockPosY) : -1
     });
@@ -414,6 +420,7 @@ var contract = {
         backdropPlasmaPalette: v => normalizeBackdropPlasmaPalette(v),
         backdropAnimStyle: v => normalizeBackdropAnimStyle(v),
         backdropReactivity: v => normalizeBackdropReactivity(v),
+        backdropAnimSpeed: v => normalizeBackdropAnimSpeed(v),
         dockPosX: v => normalizeDockPos(v),
         dockPosY: v => normalizeDockPos(v)
     }

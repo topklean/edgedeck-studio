@@ -957,6 +957,21 @@ ColumnLayout {
         StudioFieldLabel {
             visible: backdropFold.usesPlasma
             theme: panel.editorColors
+            text: panel.tr("studio.music.backdropAnimSpeed", { speed: panel.prefs.backdropAnimSpeed }, "Vitesse de l’animation : " + panel.prefs.backdropAnimSpeed + " %")
+        }
+        StudioSlider {
+            id: backdropSpeedSlider
+            visible: backdropFold.usesPlasma
+            Layout.fillWidth: true
+            from: 20; to: 300; stepSize: 10
+            enabled: panel.editable
+            value: panel.prefs.backdropAnimSpeed
+            onMoved: panel.setSetting("backdropAnimSpeed", Math.round(value))
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesPlasma
+            theme: panel.editorColors
             text: panel.tr("studio.music.backdropPlasmaPalette", null, "Palette du fond plasma animé")
         }
         StudioComboBox {

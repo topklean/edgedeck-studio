@@ -19,6 +19,7 @@ Item {
     property string plasmaPalette: "theme"
     property string animStyle: "aurora_ribbons"
     property int reactivityPercent: 100
+    property int speedPercent: 100
     property real liveLevel: 0.0
     property bool isPlaying: false
     property bool active: true
@@ -331,7 +332,8 @@ Item {
         running: plasmaCanvas.visible && backdrop.active && !backdrop.preview
         onTriggered: {
             const react = Math.max(0.0, Math.min(2.0, backdrop.reactivityPercent / 100.0))
-            const step = backdrop.isPlaying ? (0.030 + backdrop.liveLevel * 0.034 * react) : 0.026
+            const spd = Math.max(0.2, Math.min(3.0, backdrop.speedPercent / 100.0))
+            const step = (backdrop.isPlaying ? (0.030 + backdrop.liveLevel * 0.034 * react) : 0.026) * spd
             plasmaCanvas.phase += step
             plasmaCanvas.requestPaint()
         }

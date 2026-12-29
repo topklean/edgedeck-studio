@@ -1436,6 +1436,8 @@ var data = {
   "studio.music.backdropAnimStyle": "Animated backdrop style",
   "studio.music.backdropReactivity": "Audio dynamic response: {reactivity}%",
   "music.backdropReactivityShort": "Dynamics",
+  "studio.music.backdropAnimSpeed": "Animation speed: {speed}%",
+  "music.backdropSpeedShort": "Speed",
   "music.createNewPlaylistBtn": "+ Create a new playlist",
   "music.emptyFolderAddMode": "No tracks available in the music folder.\nClick “Files…” or configure a folder in Studio.",
   "music.emptyPlaylistHint": "Empty playlist. Swipe down at the top of this column to open the playlists drawer and add music.",

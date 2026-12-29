@@ -461,6 +461,10 @@ eq(M.contract.rules.backdropReactivity(0), 0);
 eq(M.contract.rules.backdropReactivity(150), 150);
 eq(M.contract.rules.backdropReactivity(250), 200);
 ok(propsQml.includes('id: backdropReactivitySlider'), 'Studio exposes backdropReactivity slider');
+eq(M.contract.rules.backdropAnimSpeed(10), 20);
+eq(M.contract.rules.backdropAnimSpeed(180), 180);
+eq(M.contract.rules.backdropAnimSpeed(500), 300);
+ok(propsQml.includes('id: backdropSpeedSlider'), 'Studio exposes backdropAnimSpeed slider');
 ok(widgetQml.includes('id: hdFilterPill') && widgetQml.includes('id: genreFilterPill') && serviceQml.includes('"list-genres"') && musicUiQml.includes('music.ctxViewArtist'), 'HD lossless filter, Genre picker overlay and Artists view wired across UI and MusicService');
 ok(M.VIEW_MODES.some(m => m.id === 'artists') && M.normalizeViewMode('artists') === 'artists', 'VIEW_MODES includes artists mode');
 const artistGroups = M.groupTracksByArtist([

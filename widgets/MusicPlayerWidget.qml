@@ -818,6 +818,7 @@ Design.EdgeSurface {
                 plasmaPalette: root.prefs.backdropPlasmaPalette
                 animStyle: root.prefs.backdropAnimStyle
                 reactivityPercent: root.prefs.backdropReactivity
+                speedPercent: root.prefs.backdropAnimSpeed
                 liveLevel: root.liveLevel
                 isPlaying: root.isPlaying
                 active: root.activePage

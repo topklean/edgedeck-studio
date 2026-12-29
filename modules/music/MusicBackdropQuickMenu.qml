@@ -227,6 +227,51 @@ Item {
                 }
             }
 
+            // Quick animation speed slider (20..300 %)
+            RowLayout {
+                visible: quickOverlay.host.prefs.backdropMode === "plasma"
+                    || (quickOverlay.host.prefs.backdropMode === "cover_blur" && quickOverlay.host.prefs.backdropFallback === "plasma")
+                Layout.fillWidth: true
+                spacing: 6
+                Text {
+                    text: quickOverlay.host.tr("music.backdropSpeedShort", null, "Vitesse")
+                    color: quickOverlay.host.theme.muted
+                    font.pixelSize: 10
+                    textFormat: Text.PlainText
+                }
+                Item {
+                    Layout.fillWidth: true
+                    Layout.preferredHeight: 22
+                    Rectangle {
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width; height: 4; radius: 2
+                        color: Qt.rgba(quickOverlay.host.borderCol.r, quickOverlay.host.borderCol.g, quickOverlay.host.borderCol.b, 0.65)
+                        Rectangle {
+                            width: parent.width * ((quickOverlay.host.prefs.backdropAnimSpeed - 20) / 280.0)
+                            height: parent.height; radius: 2
+                            color: quickOverlay.host.theme.accent
+                        }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        function applyX(mx) {
+                            const raw = 20 + (mx / Math.max(1, width)) * 280
+                            const pct = Math.round(Math.max(20, Math.min(300, raw)) / 10) * 10
+                            quickOverlay.host.setBackdropSetting("backdropAnimSpeed", pct)
+                        }
+                        onPressed: mouse => applyX(mouse.x)
+                        onPositionChanged: mouse => { if (pressed) applyX(mouse.x) }
+                    }
+                }
+                Text {
+                    text: quickOverlay.host.prefs.backdropAnimSpeed + "%"
+                    color: quickOverlay.host.theme.muted
+                    font.pixelSize: 10
+                    textFormat: Text.PlainText
+                }
+            }
+
             // Quick plasma palette chips (when plasma or cover_blur with plasma fallback)
             Flow {
                 visible: quickOverlay.host.prefs.backdropMode === "plasma"
