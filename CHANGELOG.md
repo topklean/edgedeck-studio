@@ -2,6 +2,17 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.4` (2026-12-29)
+
+### Stream Deck — Nouveau design des touches, images inactif/actif & drag & drop fluide
+- **Design complet des touches sans barre supérieure** (`modules/streamdeck/StreamDeck.js`, `streamdeck_config.py`, `streamdeck_worker.py`, `StreamDeckPagesEditor.qml`, `runtime/StreamDeckRuntime.qml`, `studio/StudioPages.qml`, `backend/pick_image.py`) :
+  - Suppression de la barre d’accent supérieure dans Studio et sur le matériel physique.
+  - **Couleurs de fond complètes** (`bgColor` inactif & `activeColor` actif) remplissant 100 % du bouton pour toutes les actions, avec pastilles + saisie `#RRGGBB` + contraste automatique du texte et des icônes SVG.
+  - **Images de fond & icônes inactif/actif** (`bgImagePath`, `activeBgImagePath`, `activeIconPath`) via sélecteur natif étendu (`.png`, `.jpg`, `.jpeg`, `.webp`, `.svg`) : icône par défaut masquée automatiquement lorsqu’une image de fond est définie, préservation des couleurs d’origine des images raster, bandeau sombre dégradé pour la lisibilité du titre.
+  - **Bouton icône simple « Masquer le titre »** (`hideLabel`) dans l’inspecteur.
+- **Drag & drop sans saut** (`StreamDeckPagesEditor.qml`) : suppression du saut initial depuis la position précédente (`dragGhost`) et conservation du point de saisie exact sur les touches de la grille.
+- **Tests & i18n** : `tests/test_streamdeck.js` (`99` assertions), `tests/test_streamdeck.py` (`7/7`), `tst_StreamDeckView.qml` (`6/6`), **`2 427` clés** `en`/`fr` en parité stricte.
+
 ## `0.8.3` (2026-12-29)
 
 ### Stream Deck — Touches & zones tactiles non configurées en noir pur

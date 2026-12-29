@@ -49,9 +49,9 @@ La configuration des appareils, touches et molettes est stockée par profil dans
 
 Elle est automatiquement clonée avec les profils et ne modifie pas le schéma 1 de `dashboard.json`.
 
-## 5. Actions intégrées (v0.8.3)
+## 5. Actions & apparence intégrées (v0.8.4)
 
-- **Rendu matériel** : les touches et zones de bande tactile non configurées sont affichées en **noir pur `#000000`** sur le matériel physique (`set_key_image(key, None)`), tandis que l’aperçu Studio conserve la grille d’édition.
+- **Rendu matériel & apparence des touches** : les touches et zones de bande tactile non configurées sont affichées en **noir pur `#000000`** sur le matériel physique (`set_key_image(key, None)`). Chaque touche supporte une couleur de fond complète inactif/actif (contraste automatique), une image de fond et/ou une icône personnalisée inactif/actif (`.png`/`.jpg`/`.webp`/`.svg`, masquage automatique de l’icône par défaut sur image de fond) et un bouton « Masquer le titre ».
 
 - **Stream Deck (touches)** : navigation (`Page`, `Précédente`, `Suivante`, `Accueil`, `Retour`, `Dossier` avec bouton Retour auto, `N° de page`), changement de profil EdgeDeck, luminosité (`+` / `−` / palier ou cycle), veille écran LCD (cet appareil ou **tous les Stream Deck** avec **réveil groupé** au premier appui sur n’importe quel appareil), `Multi-action`, `Multi-action bascule` (A/B), `Minuterie` live, `Horloge / Date` live, `Séparateur`.
 - **Stream Deck+ (4 molettes & bande tactile `800×100`)** : Volume audio PipeWire (`audio_volume`), Volume source OBS (`obs_input_volume`), Luminosité Stream Deck (`sd_brightness`), Pages Stream Deck (`sd_page_step`), Pages EdgeDeck (`deck_page_step`), Volume / piste musique (`music_volume_track`) — avec appui molette, tap sur la bande tactile et glissement gauche/droite pour changer de page.
