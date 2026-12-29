@@ -249,6 +249,7 @@ FloatingWindow {
                 }
                 AccountSettings {
                     i18n: win.i18n
+                    popupZoom: win.uiScale
                     anchors.fill:parent; anchors.margins:12
                     visible:win.accountsTab; account:win.service.twitchAccount; obsAccount:win.service.obsAccount; obsState:win.service.obs
                     active:win.accountsTab && win.visible
@@ -702,6 +703,7 @@ FloatingWindow {
     StudioPageIconDialog {
         id: pageIconDialog
         studioThemeScope: editorTheme
+        popupZoom: win.uiScale
         store: win.store
         iconThemes: pageIconThemes
         i18n: win.i18n
@@ -723,5 +725,5 @@ FloatingWindow {
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         i18n: win.i18n
     }
-    Dialog { id:resetDialog; palette:studioRoot.palette; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
+    Dialog { id:resetDialog; palette:studioRoot.palette; scale: win.uiScale; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

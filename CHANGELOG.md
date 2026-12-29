@@ -2,6 +2,12 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.8` (2026-12-29)
+
+### Studio — Zoom global sur toutes les boîtes de dialogue & fenêtre visuel agrandie
+- **Fenêtre d’import de visuel périphérique agrandie** (`studio/StudioDeviceArtworkDialog.qml`, `studio/StudioPages.qml`) : taille de base portée à `860×640` (multipliée par `win.uiScale`), grille 3 grandes cartes par ligne (`168 px` de haut, padding `8 px`), polices et champs agrandis (`13–17 px`, `36–38 px`).
+- **Respect du zoom global `win.uiScale` sur toutes les boîtes de dialogue** (`studio/StudioPageIconDialog.qml`, `studio/StudioWindow.qml`, `studio/GlobalSettings.qml`, `studio/AccountSettings.qml`) : sélecteur d’icône de page, fenêtres de confirmation de réinitialisation et déconnexion Twitch suivent désormais le zoom de l’interface.
+
 ## `0.8.7` (2026-12-29)
 
 ### Studio — Bandeau visuel des périphériques (façon iCUE), ratio réel des écrans & visuels en ligne détourés

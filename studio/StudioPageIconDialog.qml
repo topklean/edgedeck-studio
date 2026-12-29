@@ -9,6 +9,8 @@ Popup {
     id: dlg
     objectName: "pageIconPickerDialog"
     property var studioThemeScope: null
+    property real popupZoom: 1
+    readonly property real uiScale: Math.max(0.75, Math.min(2.0, Number.isFinite(popupZoom) ? popupZoom : 1))
     readonly property var editorColors: studioThemeScope ? studioThemeScope.colors : StudioPalette.forItem(dlg)
     required property var store
     property var iconThemes: null
@@ -37,8 +39,8 @@ Popup {
     focus: true
     closePolicy: Popup.CloseOnEscape | Popup.CloseOnPressOutside
     anchors.centerIn: Overlay.overlay
-    width: Math.min(620, Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 620) - 48))
-    height: Math.min(540, Math.max(380, (Overlay.overlay ? Overlay.overlay.height : 540) - 48))
+    width: Math.min(Math.round(620 * uiScale), Math.max(420, (Overlay.overlay ? Overlay.overlay.width : 620) - 48))
+    height: Math.min(Math.round(540 * uiScale), Math.max(380, (Overlay.overlay ? Overlay.overlay.height : 540) - 48))
     padding: 0
 
     readonly property var targetPage: {
@@ -81,17 +83,30 @@ Popup {
     }
 
     background: Rectangle {
-        radius: 12
+        radius: Math.max(10, Math.round(12 * dlg.uiScale))
         color: dlg.editorColors.panel
         border.width: 1
         border.color: dlg.editorColors.accent
     }
 
-    contentItem: ColumnLayout {
-        readonly property var studioThemeScope: dlg.studioThemeScope
-        anchors.fill: parent
-        anchors.margins: 16
-        spacing: 12
+    contentItem: Item {
+        id: iconDlgHost
+        clip: true
+
+        ColumnLayout {
+            readonly property var studioThemeScope: dlg.studioThemeScope
+            x: 0; y: 0
+            transformOrigin: Item.TopLeft
+            width: Math.max(1, iconDlgHost.width / dlg.uiScale)
+            height: Math.max(1, iconDlgHost.height / dlg.uiScale)
+            scale: dlg.uiScale
+            spacing: 0
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                Layout.fillHeight: true
+                Layout.margins: 16
+                spacing: 12
 
         // Header
         RowLayout {
@@ -340,6 +355,8 @@ Popup {
                 objectName: "pageIconPickerCloseButton"
                 text: dlg.tr("studio.pageIcons.close", null, "Fermer")
                 onClicked: dlg.close()
+            }
+        }
             }
         }
     }

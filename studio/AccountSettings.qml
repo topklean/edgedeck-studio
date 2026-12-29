@@ -10,6 +10,7 @@ Item {
     property var obsAccount: null
     property var obsState: null
     property var i18n: null
+    property real popupZoom: 1
     property bool active: false
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
@@ -540,6 +541,7 @@ Item {
     Dialog {
         palette: panel.palette
         id: disconnectDialog
+        scale: Math.max(0.75, Math.min(2.0, Number.isFinite(panel.popupZoom) ? panel.popupZoom : 1))
         title: panel.pendingDisconnectLogin ? panel.tr("studio.accounts.disconnectTitleLogin", { login: panel.pendingDisconnectLogin }, "Déconnecter @" + panel.pendingDisconnectLogin + " ?") : panel.tr("studio.accounts.disconnectTitleGeneric", null, "Déconnecter le compte Twitch ?"); standardButtons: Dialog.Yes | Dialog.No; modal: true; anchors.centerIn: parent
         // Fix the Dialog implicit width itself, independent of wrapped Text sizing.
         implicitWidth: 350 + leftPadding + rightPadding
