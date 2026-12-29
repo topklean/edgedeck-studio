@@ -229,5 +229,38 @@ Item {
             pagesEditor.setCanvasMaximized(false)
             verify(!pagesEditor.canvasMaximized)
         }
+
+        function test_safe_library_click_preserves_occupied_keys_and_shows_toast() {
+            scene.setKeyCalls = []
+            // Keys 0 and 1 are already configured, first empty slot is index 2
+            pagesEditor.selectKey(0, 0)
+            pagesEditor.assignActionFromLibrary("music_next")
+            compare(scene.setKeyCalls.length, 1)
+            // Must NOT overwrite keys 0 or 1: placed on first empty key (index 2)
+            compare(scene.setKeyCalls[0].idx, 2)
+            compare(scene.setKeyCalls[0].actionType, "music_next")
+            compare(pagesEditor.selectedKeyIndex, 2)
+            verify(pagesEditor.deckToastVisible)
+            verify(findChild(pagesEditor, "sdOverlayToast") !== null)
+
+            // When all keys are occupied, nothing is overwritten and page-full toast is shown
+            const origCfg = pagesEditor.deviceCfg
+            const fullKeys = {}
+            for (let i = 0; i < 15; ++i) fullKeys[String(i)] = { actionType: "sd_home", label: "K" + i, params: {} }
+            pagesEditor.deviceCfg = {
+                serial: "virtual-1", model: "mk2", label: "MK.2 Virtuel", virtual: true, enabled: true, brightness: 80,
+                activePageId: "page-1",
+                pages: [{ id: "page-1", name: "Page 1", keys: fullKeys }]
+            }
+            pagesEditor.configRevision += 1
+            scene.setKeyCalls = []
+            pagesEditor.deckToastVisible = false
+            pagesEditor.selectKey(0, 0)
+            pagesEditor.assignActionFromLibrary("music_prev")
+            compare(scene.setKeyCalls.length, 0)
+            verify(pagesEditor.deckToastVisible)
+            pagesEditor.deviceCfg = origCfg
+            pagesEditor.configRevision += 1
+        }
     }
 }

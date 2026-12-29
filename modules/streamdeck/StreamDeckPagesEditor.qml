@@ -142,6 +142,25 @@ SplitView {
     property real dragGrabY: 0
     property int justDroppedIndex: -1
 
+    // Discreet overlay toast on the Stream Deck preview (fade in/out + auto timeout)
+    property string deckToastText: ""
+    property bool deckToastVisible: false
+
+    function showDeckToast(message, durationMs) {
+        if (!message) return
+        deckToastText = String(message)
+        deckToastVisible = true
+        deckToastTimer.interval = (typeof durationMs === "number" && durationMs > 0) ? durationMs : 2600
+        deckToastTimer.restart()
+    }
+
+    Timer {
+        id: deckToastTimer
+        interval: 2600
+        repeat: false
+        onTriggered: editor.deckToastVisible = false
+    }
+
     // Marquee selection state on preview canvas
     property bool marqueeActive: false
     property real marqueeStartX: 0
@@ -567,6 +586,71 @@ SplitView {
             const merged = Object.assign({}, base, patch)
             if (patch.params !== undefined) merged.params = Object.assign({}, base.params || {}, patch.params)
             setKeyReal(serial, activePageObj.id, idx, merged)
+        }
+    }
+
+    function findFirstEmptyKeyIndex() {
+        if (!deviceCfg || !activePageObj) return -1
+        const total = device ? (device.keys || 0) : SD.modelInfo(deviceCfg.model).keys
+        for (let i = 0; i < total; ++i) {
+            if (SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, i)))
+                return i
+        }
+        return -1
+    }
+
+    function assignActionFromLibrary(actionId) {
+        if (!serial || !activePageObj || !actionId) return
+        // Multi-selection: fill only empty keys in the selection, never overwrite occupied ones
+        if (selectedCount > 1) {
+            const emptyInSel = []
+            for (let i = 0; i < selectedKeyIndices.length; ++i) {
+                const idx = selectedKeyIndices[i]
+                if (SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, idx)))
+                    emptyInSel.push(idx)
+            }
+            if (emptyInSel.length > 0) {
+                const blank = Object.assign(SD.defaultKey(), { actionType: actionId, params: {} })
+                if (emptyInSel.length > 1 && typeof setKeysBatchReal === "function") {
+                    setKeysBatchReal(serial, activePageObj.id, emptyInSel.map(idx => ({ index: idx, key: Object.assign({}, blank, { params: {} }) })))
+                } else if (typeof setKeyReal === "function") {
+                    for (let j = 0; j < emptyInSel.length; ++j)
+                        setKeyReal(serial, activePageObj.id, emptyInSel[j], Object.assign({}, blank, { params: {} }))
+                }
+                selectedKeyIndex = emptyInSel[0]
+                selectedKeyIndices = emptyInSel
+                triggerDropPulse(emptyInSel[0])
+                if (emptyInSel.length < selectedCount) {
+                    showDeckToast(tr("streamdeck.toast.placedEmptySelection", { count: emptyInSel.length }, "{count} touche(s) ajoutée(s) — touches occupées préservées"))
+                }
+                return
+            }
+            const nextEmpty = findFirstEmptyKeyIndex()
+            if (nextEmpty >= 0) {
+                assignActionToKey(nextEmpty, actionId, false)
+                showDeckToast(tr("streamdeck.toast.placedNextEmpty", { key: nextEmpty + 1 }, "Ajoutée sur la touche libre #{key}"))
+            } else {
+                showDeckToast(tr("streamdeck.toast.pageFull", null, "Page pleine — glisse l’action sur une touche pour la remplacer"), 3200)
+            }
+            return
+        }
+
+        // Single selection on an empty key -> place directly
+        if (hasSelection && SD.isKeyEmpty(SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndex))) {
+            assignActionToKey(selectedKeyIndex, actionId, false)
+            return
+        }
+
+        // Selected key is already configured (or no selection) -> place on first empty slot
+        const emptyIdx = findFirstEmptyKeyIndex()
+        if (emptyIdx >= 0) {
+            const wasOccupied = hasSelection
+            assignActionToKey(emptyIdx, actionId, false)
+            if (wasOccupied) {
+                showDeckToast(tr("streamdeck.toast.placedNextEmpty", { key: emptyIdx + 1 }, "Ajoutée sur la touche libre #{key}"))
+            }
+        } else {
+            showDeckToast(tr("streamdeck.toast.pageFull", null, "Page pleine — glisse l’action sur une touche pour la remplacer"), 3200)
         }
     }
 
@@ -2073,6 +2157,48 @@ SplitView {
                             Layout.fillHeight: true
                             clip: true
 
+                            // Non-blocking overlay toast over the Stream Deck preview (fade in/out + auto timeout)
+                            Rectangle {
+                                id: deckOverlayToast
+                                objectName: "sdOverlayToast"
+                                z: 950
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                anchors.bottom: parent.bottom
+                                anchors.bottomMargin: 12
+                                width: Math.min(parent.width - 24, deckToastRow.implicitWidth + 24)
+                                height: Math.max(30, deckToastRow.implicitHeight + 12)
+                                radius: 10
+                                color: Qt.alpha(editor.colors.panel, 0.94)
+                                border.width: 1
+                                border.color: editor.colors.border
+                                opacity: editor.deckToastVisible ? 1.0 : 0.0
+                                visible: opacity > 0.01
+                                Behavior on opacity {
+                                    NumberAnimation {
+                                        duration: editor.deckToastVisible ? 160 : 280
+                                        easing.type: Easing.OutCubic
+                                    }
+                                }
+                                RowLayout {
+                                    id: deckToastRow
+                                    anchors.centerIn: parent
+                                    width: Math.min(implicitWidth, deckOverlayToast.width - 20)
+                                    spacing: 8
+                                    Rectangle {
+                                        Layout.preferredWidth: 7; Layout.preferredHeight: 7; radius: 4
+                                        color: editor.colors.accent
+                                    }
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: editor.deckToastText
+                                        font.pixelSize: 12; font.weight: Font.Medium
+                                        color: editor.colors.text
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                            }
+
                             readonly property int cols: editor.device ? editor.device.cols : 5
                             readonly property int rows: editor.device ? editor.device.rows : 3
                             readonly property bool hasDials: editor.dialCount > 0
@@ -3012,7 +3138,7 @@ SplitView {
                                                             }
                                                             onReleased: {
                                                                 if (editor.dragActive) editor.finishDrag()
-                                                                else editor.assignActionToKey(editor.hasSelection ? editor.selectedKeyIndex : 0, actCard.modelData.id, true)
+                                                                else editor.assignActionFromLibrary(actCard.modelData.id)
                                                             }
                                                             onCanceled: editor.cancelDrag()
                                                         }
