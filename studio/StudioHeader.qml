@@ -123,11 +123,11 @@ Rectangle {
             radius: header.controlRadius
             color: tab.checked ? colors.selected
                 : tab.down ? colors.pressed
-                : tab.hovered ? colors.hover : colors.surface
+                : tab.hovered ? colors.hover : "transparent"
             border.width: (tab.checked || tab.visualFocus) ? 1.5 : 1
             border.color: tab.visualFocus ? colors.focus
                 : tab.checked ? colors.accent
-                : tab.hovered ? colors.muted : colors.border
+                : (tab.hovered || tab.down) ? colors.border : "transparent"
             antialiasing: true
             Behavior on color { ColorAnimation { duration: 110 } }
             Behavior on border.color { ColorAnimation { duration: 110 } }
