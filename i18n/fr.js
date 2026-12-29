@@ -511,6 +511,8 @@ var data = {
   "studio.catalog.deleteSelectedOne": "Supprimer le widget sélectionné (Suppr)",
   "studio.catalog.snapOnTip": "Aimant de grille activé (cliquer pour placement libre)",
   "studio.catalog.snapOffTip": "Aimant de grille désactivé (cliquer pour magnétiser)",
+  "studio.catalog.gridVisibleOnTip": "Grille visible (cliquer pour masquer la grille)",
+  "studio.catalog.gridVisibleOffTip": "Grille masquée (cliquer pour afficher la grille)",
   "studio.catalog.livePreviewOnTip": "Aperçu en direct synchronisé avec le Deck activé (cliquer pour vue légère)",
   "studio.catalog.livePreviewOffTip": "Aperçu en direct désactivé (cliquer pour synchroniser avec le Deck)",
   "studio.catalog.maximizeTip": "Maximiser l’aperçu dans toute la fenêtre Studio",

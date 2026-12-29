@@ -511,6 +511,8 @@ var data = {
   "studio.catalog.deleteSelectedOne": "Delete selected widget (Del)",
   "studio.catalog.snapOnTip": "Grid snap enabled (click for free placement)",
   "studio.catalog.snapOffTip": "Grid snap disabled (click to enable)",
+  "studio.catalog.gridVisibleOnTip": "Grid visible (click to hide grid)",
+  "studio.catalog.gridVisibleOffTip": "Grid hidden (click to show grid)",
   "studio.catalog.livePreviewOnTip": "Live Deck-synced preview enabled (click for lightweight view)",
   "studio.catalog.livePreviewOffTip": "Live preview disabled (click to sync widgets with Deck)",
   "studio.catalog.maximizeTip": "Maximize preview to fill the Studio window",

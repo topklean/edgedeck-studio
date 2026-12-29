@@ -14,6 +14,7 @@ QtObject {
     property alias inspectorAutoCollapse: settings.inspectorAutoCollapse
     property alias pageListCollapsed: settings.pageListCollapsed
     property alias canvasGridSize: settings.canvasGridSize
+    property alias canvasGridVisible: settings.canvasGridVisible
     property alias canvasSnapToGrid: settings.canvasSnapToGrid
     property alias canvasLivePreview: settings.canvasLivePreview
     property alias catalogCollapsed: settings.catalogCollapsed
@@ -44,6 +45,7 @@ QtObject {
         property bool inspectorAutoCollapse: false
         property bool pageListCollapsed: false
         property string canvasGridSize: "half"
+        property bool canvasGridVisible: true
         property bool canvasSnapToGrid: true
         property bool canvasLivePreview: true
         property bool catalogCollapsed: false

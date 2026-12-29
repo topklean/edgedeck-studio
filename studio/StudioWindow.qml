@@ -63,6 +63,7 @@ FloatingWindow {
     property alias inspectorAutoCollapse: studioPrefs.inspectorAutoCollapse
     property alias pageListCollapsed: studioPrefs.pageListCollapsed
     property alias canvasGridSize: studioPrefs.canvasGridSize
+    property alias canvasGridVisible: studioPrefs.canvasGridVisible
     property alias canvasSnapToGrid: studioPrefs.canvasSnapToGrid
     property alias canvasLivePreview: studioPrefs.canvasLivePreview
     property bool canvasMaximized: false

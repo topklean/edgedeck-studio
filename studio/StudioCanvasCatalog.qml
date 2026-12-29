@@ -30,6 +30,7 @@ ColumnLayout {
     required property real viewportHeight
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
     readonly property bool livePreviewEnabled: !win || win.canvasLivePreview !== false
+    readonly property bool canvasGridVisible: !win || win.canvasGridVisible !== false
     readonly property bool livePreviewActive: livePreviewEnabled && !!(win && win.visible && win.pagesTab)
     readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
     function previewStreamFor(accountId) {
@@ -1137,19 +1138,14 @@ ColumnLayout {
                                 objectName: "canvasGridSizeSelector"
                                 spacing: 3
 
-                                Image {
-                                    width: 14
-                                    height: 14
-                                    source: Qt.resolvedUrl("icons/actions/grid.svg")
-                                    sourceSize: Qt.size(28, 28)
-                                    fillMode: Image.PreserveAspectFit
-                                    smooth: true
-                                    layer.enabled: true
-                                    layer.effect: MultiEffect {
-                                        colorization: 1
-                                        colorizationColor: canvasPanel.editorColors.muted
-                                        autoPaddingEnabled: false
-                                    }
+                                CanvasToolButton {
+                                    objectName: "canvasGridVisibleButton"
+                                    iconFile: "grid.svg"
+                                    active: canvasPanel.canvasGridVisible
+                                    tip: active
+                                        ? canvasPanel.tr("studio.catalog.gridVisibleOnTip", null, "Grille visible (cliquer pour masquer la grille)")
+                                        : canvasPanel.tr("studio.catalog.gridVisibleOffTip", null, "Grille masquée (cliquer pour afficher la grille)")
+                                    onClicked: if (win && typeof win.canvasGridVisible === "boolean") win.canvasGridVisible = !win.canvasGridVisible
                                 }
 
                                 GridSizeChip {
@@ -1538,10 +1534,12 @@ ColumnLayout {
                 id: dottedGridCanvas
                 objectName: "canvasDottedGrid"
                 anchors.fill: parent
+                visible: canvasPanel.canvasGridVisible
                 readonly property color lineColor: win.store.theme.border
                 readonly property real step: preview.gridStep
                 readonly property int cols: preview.gridCols
                 readonly property int rows: preview.gridRows
+                onVisibleChanged: if (visible) requestPaint()
                 onWidthChanged: requestPaint()
                 onHeightChanged: requestPaint()
                 onLineColorChanged: requestPaint()
