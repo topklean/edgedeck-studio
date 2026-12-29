@@ -49,6 +49,8 @@ var ACTION_TYPES = [
     { id: "sd_brightness_down",group: "sd",      labelKey: "streamdeck.action.sdBrightnessDown", fallback: "Luminosité −",             descFallback: "Réduire la luminosité LCD",            defaultIcon: "studio/icons/pages/lights.svg" },
     { id: "sd_brightness_set", group: "sd",      labelKey: "streamdeck.action.sdBrightnessSet",  fallback: "Luminosité (palier)",      descFallback: "Fixer ou cycler la luminosité LCD",    defaultIcon: "studio/icons/pages/lights.svg" },
     { id: "sd_sleep",          group: "sd",      labelKey: "streamdeck.action.sdSleep",          fallback: "Veille écran",             descFallback: "Éteindre les LCD (appui = réveil)",    defaultIcon: "studio/icons/actions/eye.svg" },
+    { id: "macro_run",         group: "sd",      labelKey: "streamdeck.action.macroRun",         fallback: "Macro",                    descFallback: "Exécuter une macro partagée du profil", defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "macro_switch",      group: "sd",      labelKey: "streamdeck.action.macroSwitch",      fallback: "Macro bascule",            descFallback: "Alterner une macro A / B partagée",    defaultIcon: "studio/icons/actions/transfer.svg" },
     { id: "sd_multi_action",   group: "sd",      labelKey: "streamdeck.action.sdMultiAction",    fallback: "Multi-action",             descFallback: "Exécuter une séquence d'actions",      defaultIcon: "studio/icons/pages/shortcuts.svg" },
     { id: "sd_multi_switch",   group: "sd",      labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
     { id: "sd_timer",          group: "sd",      labelKey: "streamdeck.action.sdTimer",          fallback: "Minuterie",                descFallback: "Compte à rebours en direct",           defaultIcon: "studio/icons/pages/clock.svg" },
@@ -88,6 +90,8 @@ var NATIVE_PARAM_ACTIONS = {
     sd_brightness_down: true,
     sd_brightness_set: true,
     sd_sleep: true,
+    macro_run: true,
+    macro_switch: true,
     sd_timer: true,
     sd_clock: true,
     sd_multi_action: true,
@@ -115,6 +119,8 @@ var DECK_EXPOSED_NATIVE_ACTIONS = [
     { id: "deck_studio",       deckGroup: "Utilitaires" },
     { id: "sd_profile",        deckGroup: "Utilitaires" },
     { id: "sd_sleep",          deckGroup: "Utilitaires" },
+    { id: "macro_run",         deckGroup: "Utilitaires" },
+    { id: "macro_switch",      deckGroup: "Utilitaires" },
     { id: "sd_timer",          deckGroup: "Utilitaires" },
     { id: "sys_hotkey",        deckGroup: "Utilitaires" },
     { id: "sys_hotkey_switch", deckGroup: "Utilitaires" },
@@ -204,6 +210,27 @@ function deckActionParams(actionDef) {
     if (!actionDef || !actionDef.id || actionDef.id === "none") return []
     if (actionDef.isPlugin) return Array.isArray(actionDef.params) ? actionDef.params : []
     return Array.isArray(DECK_NATIVE_PARAM_SCHEMAS[actionDef.id]) ? DECK_NATIVE_PARAM_SCHEMAS[actionDef.id] : []
+}
+
+var EXTRA_STEP_PARAM_SCHEMAS = {
+    obs_scene: [
+        { key: "sceneName", type: "string", i18nLabelKey: "streamdeck.param.obsScene", label: "Scène OBS", source: "obs_scenes", i18nPlaceholderKey: "streamdeck.param.scenePlaceholder", placeholder: "Nom exact de la scène OBS…" }
+    ],
+    obs_source_toggle: [
+        { key: "sceneName", type: "string", i18nLabelKey: "streamdeck.param.obsScene", label: "Scène OBS", source: "obs_scenes", i18nPlaceholderKey: "streamdeck.param.scenePlaceholder", placeholder: "Nom exact de la scène OBS…" },
+        { key: "sourceName", type: "string", i18nLabelKey: "streamdeck.param.obsSource", label: "Source OBS", source: "obs_sources", i18nPlaceholderKey: "streamdeck.param.sourcePlaceholder", placeholder: "Nom de la source OBS…" }
+    ],
+    obs_filter_toggle: [
+        { key: "sourceName", type: "string", i18nLabelKey: "streamdeck.param.obsSource", label: "Source OBS", source: "obs_sources", i18nPlaceholderKey: "streamdeck.param.sourcePlaceholder", placeholder: "Nom de la source OBS…" },
+        { key: "filterName", type: "string", i18nLabelKey: "streamdeck.param.obsFilter", label: "Filtre OBS", source: "obs_filters", i18nPlaceholderKey: "streamdeck.param.filterPlaceholder", placeholder: "Nom du filtre OBS…" }
+    ]
+}
+
+function stepActionParams(actionDef) {
+    if (!actionDef || !actionDef.id || actionDef.id === "none") return []
+    if (actionDef.isPlugin) return Array.isArray(actionDef.params) ? actionDef.params : []
+    if (Array.isArray(EXTRA_STEP_PARAM_SCHEMAS[actionDef.id])) return EXTRA_STEP_PARAM_SCHEMAS[actionDef.id]
+    return deckActionParams(actionDef)
 }
 
 function categoryLabelForAction(actionDef, i18n) {
@@ -1186,6 +1213,22 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
             ? _tr(i18n, "streamdeck.tile.sdSleepAll", null, "Veille tous")
             : _tr(i18n, "streamdeck.tile.sdSleep", null, "Veille")
         if (isAll ? st.sdAllSleeping : st.sdSleeping) { active = true; badge = "ZZZ"; bg = "#0b0d14"; state = "active" }
+    } else if (k.actionType === "macro_run") {
+        const mid = String(k.params.macroId || "")
+        const m = (live.macrosById && mid && live.macrosById[mid]) ? live.macrosById[mid] : null
+        const stepsCount = m && Array.isArray(m.steps) ? m.steps.length : 0
+        if (!label) label = (m && m.name) ? m.name : String(k.params.macroName || _tr(i18n, "streamdeck.action.macroRun", null, "Macro"))
+        sublabel = stepsCount > 0 ? (stepsCount + (stepsCount > 1 ? " étapes" : " étape")) : ""
+    } else if (k.actionType === "macro_switch") {
+        const mid = String(k.params.macroId || "")
+        const m = (live.macrosById && mid && live.macrosById[mid]) ? live.macrosById[mid] : null
+        const isB = !!(slotKey && live.switchStates && live.switchStates[slotKey])
+        active = isB
+        badge = isB ? "ON" : "OFF"
+        if (!label) {
+            const stateLbl = isB ? (m && m.labelB ? m.labelB : "") : (m && m.labelA ? m.labelA : "")
+            label = stateLbl || (m && m.name) || String(k.params.macroName || _tr(i18n, "streamdeck.action.macroSwitch", null, "Macro bascule"))
+        }
     } else if (k.actionType === "sd_multi_action") {
         const steps = parseMultiSteps(k.params.stepsJson)
         if (!label) label = _tr(i18n, "streamdeck.tile.multiAction", null, "Multi")

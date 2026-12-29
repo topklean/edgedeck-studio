@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import "../StreamDeck.js" as SD
 import "../../../widgets/ObsMacro.js" as ObsMacro
+import "../../../core/MacroRegistry.js" as MacroReg
 
 // Shell lifetime M05 service bridge + persistent M06 HID worker manager.
 // Never duplicates OBS, PipeWire, MusicService or DashboardStore instances.
@@ -21,6 +22,11 @@ Singleton {
     property bool configLoaded: false
     property bool configDirty: false
     property int liveRevision: 0
+
+    property var macrosConfig: MacroReg.defaultStore()
+    property int macrosRevision: 0
+    property bool macrosLoaded: false
+    property bool macrosDirty: false
 
     property var _undoStack: []
     property var _redoStack: []
@@ -80,17 +86,66 @@ Singleton {
     function reloadForProfile() {
         if (lab) return
         saveTimer.stop()
+        macrosSaveTimer.stop()
         configDirty = false
+        macrosDirty = false
         _undoStack = []
         _redoStack = []
         configLoader.running = false
         configLoader.running = true
+        macrosLoader.running = false
+        macrosLoader.running = true
     }
 
     function flushConfig() {
-        if (!configDirty || lab) return
-        saveTimer.stop()
-        _runSave()
+        if (lab) return
+        if (configDirty) {
+            saveTimer.stop()
+            _runSave()
+        }
+        if (macrosDirty) {
+            macrosSaveTimer.stop()
+            _runSaveMacros()
+        }
+    }
+
+    function _commitMacros(nextStore) {
+        macrosConfig = MacroReg.normalizeStore(nextStore)
+        macrosRevision += 1
+        macrosDirty = true
+        if (!lab) macrosSaveTimer.restart()
+        scheduleSyncKeys()
+    }
+
+    function _runSaveMacros() {
+        if (!macrosDirty || lab) return
+        macrosDirty = false
+        macrosSaver.payload = JSON.stringify(macrosConfig) + "\n"
+        macrosSaver.running = false
+        macrosSaver.running = true
+    }
+
+    function macrosList() {
+        void macrosRevision
+        return macrosConfig && Array.isArray(macrosConfig.macros) ? macrosConfig.macros : []
+    }
+
+    function createMacro(name, mode) {
+        const res = MacroReg.createMacro(macrosConfig, name, mode)
+        _commitMacros(res.store)
+        return res.macro
+    }
+
+    function updateMacro(macroObj) {
+        if (!macroObj || !macroObj.id) return false
+        _commitMacros(MacroReg.upsertMacro(macrosConfig, macroObj))
+        return true
+    }
+
+    function deleteMacro(macroId) {
+        if (!macroId) return false
+        _commitMacros(MacroReg.removeMacro(macrosConfig, macroId))
+        return true
     }
 
     function rescan() {
@@ -394,6 +449,7 @@ Singleton {
         return {
             obs: h && h.obs ? h.obs : ({}),
             obsMacro: h && h.obsMacro ? h.obsMacro : ({}),
+            macrosById: MacroReg.macrosMap(macrosConfig),
             audioMutedByKey: audioMutedByKey,
             audioVolumeByKey: audioVolumeByKey,
             musicPlaying: !!(music && music.isPlaying),
@@ -786,6 +842,33 @@ Singleton {
             scheduleSyncKeys()
             return true
         }
+        if (t === "macro_run") {
+            const m = MacroReg.findMacro(macrosConfig, p.macroId)
+            if (!m || !Array.isArray(m.steps) || m.steps.length === 0) return false
+            _enqueueMultiSteps(m.steps, ctx)
+            return true
+        }
+        if (t === "macro_switch") {
+            const m = MacroReg.findMacro(macrosConfig, p.macroId)
+            if (!m) return false
+            const slotKey = _slotKey(ctx)
+            const map = Object.assign({}, _switchStateByKey)
+            const nextB = !map[slotKey]
+            map[slotKey] = nextB
+            _switchStateByKey = map
+            const steps = nextB ? m.stepsB : m.steps
+            if (Array.isArray(steps) && steps.length > 0) _enqueueMultiSteps(steps, ctx)
+            scheduleSyncKeys()
+            return true
+        }
+        if (t === "macro_delay") {
+            return true
+        }
+        if (t === "obs_source_pulse") {
+            if (!h || typeof h.runObsMacro !== "function" || !p.sceneName || !p.sourceName) return false
+            const ms = MacroReg.clampDelayMs(p.ms, 2000)
+            return !!h.runObsMacro("pulse:" + Date.now(), [{ type: "source_pulse", scene: String(p.sceneName), source: String(p.sourceName), ms: ms }])
+        }
         if (t === "sd_multi_action") {
             const steps = SD.parseMultiSteps(p.stepsJson)
             if (steps.length === 0) return false
@@ -877,6 +960,15 @@ Singleton {
             const item = q.shift()
             _multiQueue = q
             if (item && item.step) {
+                if (item.step.actionType === "macro_delay") {
+                    const waitMs = MacroReg.clampDelayMs(item.step.params && item.step.params.ms, 1000)
+                    if (_multiQueue.length > 0) {
+                        multiActionTimer.interval = waitMs
+                        multiActionTimer.restart()
+                        return
+                    }
+                    continue
+                }
                 triggerAction(item.step.actionType, item.step.params, item.ctx)
                 if (item.step.delayMs > 0 && _multiQueue.length > 0) {
                     multiActionTimer.interval = item.step.delayMs
@@ -1191,6 +1283,56 @@ Singleton {
         interval: 250
         repeat: false
         onTriggered: runtime._runSave()
+    }
+
+    Timer {
+        id: macrosSaveTimer
+        interval: 250
+        repeat: false
+        onTriggered: runtime._runSaveMacros()
+    }
+
+    // One-shot profile macros loader / saver (profiles/<id>/macros.json)
+    Process {
+        id: macrosLoader
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "load-macros"]
+        property string lastLine: ""
+        function _consume(line) {
+            if (!line || !line.trim()) return
+            try {
+                const msg = JSON.parse(line)
+                if (msg && msg.ok && msg.macros) {
+                    runtime.macrosConfig = MacroReg.normalizeStore(msg.macros)
+                    runtime.macrosLoaded = true
+                    runtime.macrosRevision += 1
+                    runtime.scheduleSyncKeys()
+                }
+            } catch (_) {}
+        }
+        stdout: SplitParser {
+            onRead: line => { macrosLoader.lastLine = line; macrosLoader._consume(line) }
+        }
+        onExited: (code, status) => {
+            Qt.callLater(() => {
+                if (!runtime.macrosLoaded && macrosLoader.lastLine) macrosLoader._consume(macrosLoader.lastLine)
+                macrosLoader.lastLine = ""
+            })
+        }
+    }
+
+    Process {
+        id: macrosSaver
+        property string payload: ""
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "save-macros", "--stdin"]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running && payload) {
+                write(payload)
+                payload = ""
+            }
+        }
+        stdout: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => {} }
     }
 
     Timer {

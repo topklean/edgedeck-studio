@@ -210,7 +210,7 @@ check(pgCfg.devices["v-pg"].pages[0].id === p3Id, "moveDevicePageTo(0) moves pag
 
 // 10. buildCategoryPills & describeAction
 const pills = SD.buildCategoryPills(SD.allActions([]), "", null);
-check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 36, "buildCategoryPills computes counts");
+check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 38, "buildCategoryPills computes counts");
 const pillsSearch = SD.buildCategoryPills(SD.allActions([]), "obs", null);
 check(pillsSearch[0].matchCount === 4, "buildCategoryPills computes search matchCount");
 const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
@@ -357,7 +357,7 @@ check(SD.categoryLabelForAction(samplePluginActions[0], null) === "OBS", "catego
 
 // 15. Deck parity: exposed native actions catalog & declarative params
 const deckEntries = SD.deckCatalogEntries(null);
-check(deckEntries.length === 15, "deckCatalogEntries exposes 15 native actions to Deck");
+check(deckEntries.length === 17, "deckCatalogEntries exposes 17 native actions to Deck");
 const audioMuteEntry = deckEntries.find(e => e.kind === "plugin_action::audio_mute");
 check(audioMuteEntry && audioMuteEntry.group === "Audio", "audio_mute exposed under Audio group on Deck");
 const sysHotkeyEntry = deckEntries.find(e => e.kind === "plugin_action::sys_hotkey");
@@ -408,5 +408,41 @@ check(paPrefs.iconPath === "/tmp/icon-idle.svg" && paPrefs.activeIconPath === "/
 check(paPrefs.bgImagePath === "/tmp/bg-idle.webp" && paPrefs.activeBgImagePath === "/tmp/bg-active.jpg", "PluginAction normalizes idle/active bgImage paths");
 check(PA.contract.rules.bgImagePath("relative/bad.png") === undefined, "PluginAction rejects relative bgImagePath");
 check(PA.contract.rules.bgImagePath("/tmp/bad.exe") === undefined, "PluginAction rejects non-image bgImagePath");
+
+// 18. Lot 3: MacroRegistry.js shared profile macros + anti-recursion + live visuals
+const MR = {};
+vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, "..", "core", "MacroRegistry.js"), "utf8").replace(/^\.pragma.*\n/gm, ""),
+    MR
+);
+let mStore = MR.defaultStore();
+const createdSeq = MR.createMacro(mStore, "Intro Live", "sequence");
+mStore = createdSeq.store;
+check(createdSeq.macro.id === "macro-1" && createdSeq.macro.name === "Intro Live", "MacroRegistry creates sequence macro");
+mStore = MR.upsertMacro(mStore, Object.assign({}, createdSeq.macro, {
+    steps: [
+        { actionType: "obs_scene", params: { sceneName: "Intro" }, delayMs: 0 },
+        { actionType: "macro_delay", params: { ms: 1500 }, delayMs: 0 },
+        { actionType: "macro_run", params: { macroId: "macro-1" }, delayMs: 0 }, // blocked recursion
+        { actionType: "obs_source_pulse", params: { sceneName: "Main", sourceName: "Alert", ms: 2500 }, delayMs: 0 }
+    ]
+}));
+const savedSeq = MR.findMacro(mStore, "macro-1");
+check(savedSeq && savedSeq.steps.length === 3, "MacroRegistry filters recursive macro_run step");
+check(savedSeq.steps[1].actionType === "macro_delay" && savedSeq.steps[1].params.ms === 1500, "MacroRegistry keeps macro_delay ms");
+const createdSw = MR.createMacro(mStore, "Live Mode", "switch");
+mStore = MR.upsertMacro(createdSw.store, Object.assign({}, createdSw.macro, { labelA: "OFF", labelB: "LIVE" }));
+const macroRunVis = SD.resolveKeyVisual(
+    { actionType: "macro_run", params: { macroId: "macro-1" } },
+    { macrosById: MR.macrosMap(mStore) }, null, null
+);
+check(macroRunVis.label === "Intro Live" && macroRunVis.sublabel === "3 étapes", "macro_run visual shows shared macro name and step count");
+const macroSwVis = SD.resolveKeyVisual(
+    { actionType: "macro_switch", params: { macroId: createdSw.macro.id } },
+    { macrosById: MR.macrosMap(mStore), switchStates: { "widget:w1": true } }, null, null, null, "widget:w1"
+);
+check(macroSwVis.active === true && macroSwVis.label === "LIVE" && macroSwVis.badge === "ON", "macro_switch visual reflects active B state");
+mStore = MR.removeMacro(mStore, "macro-1");
+check(MR.findMacro(mStore, "macro-1") === null, "MacroRegistry removes macro");
 
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

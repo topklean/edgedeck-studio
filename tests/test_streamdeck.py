@@ -457,6 +457,52 @@ class StreamDeckTests(unittest.TestCase):
             self.assertGreater(g2, 170)
             self.assertLess(r2, 40)
 
+    def test_macros_store_roundtrip_and_antirecursion(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, EDGE_STUDIO_CONFIG=tmp)
+            env.pop("EDGE_PROFILE_DIR", None)
+            sample = {
+                "schemaVersion": 1,
+                "macros": [
+                    {
+                        "id": "macro-1",
+                        "name": "Intro Live",
+                        "mode": "sequence",
+                        "steps": [
+                            {"actionType": "obs_scene", "params": {"sceneName": "Intro"}, "delayMs": 0},
+                            {"actionType": "macro_run", "params": {"macroId": "macro-1"}, "delayMs": 0},
+                            {"actionType": "macro_delay", "params": {"ms": 1200}, "delayMs": 0},
+                        ],
+                    }
+                ],
+            }
+            save_res = subprocess.run(
+                [sys.executable, str(CONFIG_SCRIPT), "save-macros", "--stdin", "--root", tmp],
+                input=json.dumps(sample) + "\n",
+                text=True,
+                capture_output=True,
+                env=env,
+                check=True,
+            )
+            saved_msg = json.loads(save_res.stdout.strip().splitlines()[-1])
+            self.assertTrue(saved_msg["ok"])
+            self.assertTrue(Path(saved_msg["path"]).is_file())
+            self.assertEqual(Path(saved_msg["path"]).name, "macros.json")
+            self.assertEqual(len(saved_msg["macros"]["macros"]), 1)
+            self.assertEqual(len(saved_msg["macros"]["macros"][0]["steps"]), 2)
+
+            load_res = subprocess.run(
+                [sys.executable, str(CONFIG_SCRIPT), "load-macros", "--root", tmp],
+                text=True,
+                capture_output=True,
+                env=env,
+                check=True,
+            )
+            loaded_msg = json.loads(load_res.stdout.strip().splitlines()[-1])
+            self.assertTrue(loaded_msg["ok"])
+            self.assertEqual(loaded_msg["macros"]["macros"][0]["name"], "Intro Live")
+            self.assertEqual(loaded_msg["macros"]["macros"][0]["steps"][1]["actionType"], "macro_delay")
+
 
 if __name__ == "__main__":
     unittest.main()

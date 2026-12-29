@@ -47,6 +47,10 @@ SplitView {
     property var obsSceneSourcesProvider: null
     property var obsSourceFiltersProvider: null
     property var obsMacrosList: []
+    property var sharedMacrosList: []
+    property var createMacroReal: null
+    property var updateMacroReal: null
+    property var deleteMacroReal: null
     property var audioNodesList: []
     property var deckPagesList: []
     property var profilesList: []
@@ -811,6 +815,22 @@ SplitView {
         interval: 240
         repeat: false
         onTriggered: editor.justDroppedIndex = -1
+    }
+
+    function optionsForMacroStepSource(source, stepParams) {
+        const sp = stepParams && typeof stepParams === "object" ? stepParams : ({})
+        const wrap = arr => (Array.isArray(arr) ? arr : []).map(v => ({ value: String(v), label: String(v) }))
+        if (source === "obs_scenes") return wrap(obsScenesList)
+        if (source === "obs_inputs") return wrap(obsInputsList)
+        if (source === "obs_collections") return wrap(obsCollectionsList)
+        if (source === "obs_profiles") return wrap(obsProfilesList)
+        if (source === "obs_sources") return wrap(typeof obsSceneSourcesProvider === "function" ? obsSceneSourcesProvider(String(sp.sceneName || "")) : [])
+        if (source === "obs_filters") return sp.sourceName && typeof obsSourceFiltersProvider === "function" ? wrap(obsSourceFiltersProvider(String(sp.sourceName))) : []
+        if (source === "audio_nodes") return (Array.isArray(audioNodesList) ? audioNodesList : []).map(n => ({ value: n.key, label: n.label }))
+        if (source === "deck_pages") return (Array.isArray(deckPagesList) ? deckPagesList : []).map(p => ({ value: p.pid, label: p.name }))
+        if (source === "profiles") return [{ value: "", label: tr("streamdeck.param.profileNext", null, "Profil suivant (cycle)") }]
+            .concat((Array.isArray(profilesList) ? profilesList : []).map(p => ({ value: p.id, label: p.name })))
+        return []
     }
 
     function optionsForParamSource(source) {
@@ -3915,6 +3935,31 @@ SplitView {
                                     text: editor.tr("streamdeck.param.showDate", null, "Afficher la date")
                                     checked: !!editor.activeKeyCfg.params.showDate
                                     onToggled: editor.updateSelectedKey({ params: { showDate: checked } })
+                                }
+                            }
+
+                            // Shared profile Macro / Macro Switch (Lot 3 unified editor)
+                            Studio.StudioMacroEditor {
+                                objectName: "sdSharedMacroEditor"
+                                visible: editor.activeKeyCfg.actionType === "macro_run" || editor.activeKeyCfg.actionType === "macro_switch"
+                                macrosList: editor.sharedMacrosList
+                                pluginActions: editor.pluginActions
+                                selectedMacroId: String(editor.activeKeyCfg.params.macroId || "")
+                                isSwitch: editor.activeKeyCfg.actionType === "macro_switch"
+                                i18n: editor.i18n
+                                popupZoom: editor.zoom
+                                optionsProvider: (source, sp) => editor.optionsForMacroStepSource(source, sp)
+                                onSelectMacroRequested: (mid, mname) => editor.updateSelectedKey({ params: { macroId: mid, macroName: mname } })
+                                onCreateMacroRequested: mode => {
+                                    if (typeof editor.createMacroReal !== "function") return
+                                    const created = editor.createMacroReal("", mode)
+                                    if (created && created.id) editor.updateSelectedKey({ params: { macroId: created.id, macroName: created.name } })
+                                }
+                                onUpdateMacroRequested: macroObj => {
+                                    if (typeof editor.updateMacroReal === "function") editor.updateMacroReal(macroObj)
+                                }
+                                onDeleteMacroRequested: mid => {
+                                    if (typeof editor.deleteMacroReal === "function") editor.deleteMacroReal(mid)
                                 }
                             }
 

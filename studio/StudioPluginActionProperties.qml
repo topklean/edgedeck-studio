@@ -36,8 +36,10 @@ ColumnLayout {
     readonly property var curParams: PluginAction.parseParams(prefs.paramsJson)
     readonly property var activeDef: SD.findActionDef(prefs.actionId || "none", pluginActions)
     readonly property bool hasConfiguredAction: !!(prefs.actionId && prefs.actionId !== "none")
+    readonly property bool isSharedMacro: prefs.actionId === "macro_run" || prefs.actionId === "macro_switch"
     readonly property var declaredParams: SD.deckActionParams(activeDef)
-    readonly property bool hasParams: declaredParams.length > 0
+    readonly property bool hasParams: declaredParams.length > 0 || isSharedMacro
+    readonly property var sharedMacrosList: sdRuntime ? (sdRuntime.macrosRevision, sdRuntime.macrosList()) : []
 
     function setPref(key, value) {
         if (!editable || prefs[key] === value) return
@@ -75,12 +77,13 @@ ColumnLayout {
         })
     }
 
-    function optionsForSource(source) {
+    function optionsForSource(source, stepParams) {
         if (!sdRuntime) return []
+        const srcParams = stepParams && typeof stepParams === "object" ? stepParams : curParams
         const wrap = arr => arr.map(v => ({ value: String(v), label: String(v) }))
         if (source === "obs_scenes") return wrap(sdRuntime.obsScenes())
-        if (source === "obs_sources") return wrap(sdRuntime.obsSceneSources(String(curParams.sceneName || "")))
-        if (source === "obs_filters") return curParams.sourceName ? wrap(sdRuntime.obsSourceFilters(String(curParams.sourceName))) : []
+        if (source === "obs_sources") return wrap(sdRuntime.obsSceneSources(String(srcParams.sceneName || "")))
+        if (source === "obs_filters") return srcParams.sourceName ? wrap(sdRuntime.obsSourceFilters(String(srcParams.sourceName))) : []
         if (source === "obs_macros") return sdRuntime.obsMacros().map(m => ({ value: m.wid, label: m.title }))
         if (source === "obs_inputs") return wrap(sdRuntime.obsInputs())
         if (source === "obs_collections") return wrap(sdRuntime.obsCollections())
@@ -115,6 +118,31 @@ ColumnLayout {
             onActivated: idx => {
                 if (idx >= 0 && idx < panel.allActions.length)
                     panel.setPref("actionId", panel.allActions[idx].id)
+            }
+        }
+
+        StudioMacroEditor {
+            visible: panel.isSharedMacro
+            macrosList: panel.sharedMacrosList
+            pluginActions: panel.pluginActions
+            selectedMacroId: String(panel.curParams.macroId || "")
+            isSwitch: panel.prefs.actionId === "macro_switch"
+            i18n: panel.i18n
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            optionsProvider: (source, sp) => panel.optionsForSource(source, sp)
+            onSelectMacroRequested: (mid, mname) => panel.setParam("macroId", mid, "macroName", mname)
+            onCreateMacroRequested: mode => {
+                if (!panel.sdRuntime || typeof panel.sdRuntime.createMacro !== "function") return
+                const created = panel.sdRuntime.createMacro("", mode)
+                if (created && created.id) panel.setParam("macroId", created.id, "macroName", created.name)
+            }
+            onUpdateMacroRequested: macroObj => {
+                if (panel.sdRuntime && typeof panel.sdRuntime.updateMacro === "function")
+                    panel.sdRuntime.updateMacro(macroObj)
+            }
+            onDeleteMacroRequested: mid => {
+                if (panel.sdRuntime && typeof panel.sdRuntime.deleteMacro === "function")
+                    panel.sdRuntime.deleteMacro(mid)
             }
         }
 
