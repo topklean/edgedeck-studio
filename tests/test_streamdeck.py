@@ -314,6 +314,52 @@ class StreamDeckTests(unittest.TestCase):
                 if s is not None:
                     s.close()
 
+    def test_empty_keys_and_touchstrip_slots_render_black(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("streamdeck_worker", WORKER_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        worker = mod.StreamDeckWorker(mock_mode=True, mock_model="plus")
+        worker.scan()
+        serial = next(iter(worker.decks.keys()))
+        deck = worker.decks[serial]
+
+        # Blank unconfigured key sends None (pure black on hardware)
+        worker._apply_key(serial, 0, {"actionType": "none", "label": "", "badge": "", "iconPath": "", "bg": "#121520"})
+        self.assertNotIn(0, deck.images)
+
+        # Configured key renders an image
+        worker._apply_key(serial, 0, {"actionType": "obs_scene", "label": "Cam", "bg": "#181b29"})
+        self.assertIn(0, deck.images)
+
+        # Clearing back to unconfigured sends None again
+        worker._apply_key(serial, 0, {"actionType": "none", "label": "", "badge": "", "iconPath": "", "bg": "#121520"})
+        self.assertNotIn(0, deck.images)
+
+        # Custom background color on an empty key is still respected
+        worker._apply_key(serial, 1, {"actionType": "none", "label": "", "badge": "", "iconPath": "", "bg": "#ff0000"})
+        self.assertIn(1, deck.images)
+
+        # Touchstrip: unconfigured slots stay pure black (0, 0, 0) when Pillow is available
+        try:
+            from PIL import Image, ImageDraw, ImageFont
+            import io
+        except Exception:
+            return
+        renderer = mod.TileRenderer(Image, ImageDraw, ImageFont, None)
+        jpeg_bytes = renderer.render_touchstrip(deck, [
+            {"actionType": "sd_brightness", "title": "Lum", "valueText": "75%", "fraction": 0.75},
+            {"actionType": "none"},
+            {"actionType": "none"},
+            {"actionType": "none"},
+        ])
+        img = Image.open(io.BytesIO(jpeg_bytes)).convert("RGB")
+        # Slot 0 (configured) is dark indigo, not black
+        self.assertGreater(sum(img.getpixel((100, 50))), 20)
+        # Slot 2 (unconfigured) is pure black
+        self.assertLessEqual(sum(img.getpixel((500, 50))), 3)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -84,6 +84,24 @@ def _hex_to_rgb(color: str, fallback: tuple[int, int, int]) -> tuple[int, int, i
     return fallback
 
 
+def _is_blank_key_spec(spec: dict) -> bool:
+    if not isinstance(spec, dict):
+        return True
+    action = str(spec.get("actionType") or "none").strip()
+    if action != "none":
+        return False
+    if str(spec.get("label") or "").strip():
+        return False
+    if str(spec.get("badge") or "").strip():
+        return False
+    if str(spec.get("iconPath") or "").strip():
+        return False
+    bg = str(spec.get("bg") or "").strip().lower()
+    if bg and bg not in ("#121520", "#000000"):
+        return False
+    return True
+
+
 def _map_model_id(deck_type: str, cols: int, rows: int) -> tuple[str, bool]:
     low = (deck_type or "").lower()
     if "pedal" in low:
@@ -362,12 +380,17 @@ class TileRenderer:
         if self.Image is None or self.ImageDraw is None:
             return json.dumps(slots, sort_keys=True).encode("utf-8")
 
-        canvas = self.Image.new("RGB", (w, h), (15, 18, 29))
+        canvas = self.Image.new("RGB", (w, h), (0, 0, 0))
         draw = self.ImageDraw.Draw(canvas)
         count = 4
         seg_w = w // count
         title_font = self._load_font(16)
         val_font = self._load_font(14)
+
+        active_slots = []
+        for idx in range(count):
+            s = slots[idx] if idx < len(slots) and isinstance(slots[idx], dict) else {}
+            active_slots.append(str(s.get("actionType") or "none") != "none")
 
         for idx in range(count):
             x0 = idx * seg_w
@@ -381,10 +404,13 @@ class TileRenderer:
             badge = str(spec.get("badge") or "").strip()[:10]
             frac = spec.get("fraction", -1)
 
-            if idx > 0:
+            if action_type == "none":
+                continue
+
+            draw.rectangle([x0, 0, x1, h - 1], fill=(15, 18, 29))
+            if idx > 0 and active_slots[idx - 1]:
                 draw.line([(x0, 8), (x0, h - 8)], fill=(37, 43, 61), width=1)
-            if action_type != "none":
-                draw.rectangle([x0 + 8, 4, x1 - 8, 7], fill=accent)
+            draw.rectangle([x0 + 8, 4, x1 - 8, 7], fill=accent)
 
             if title:
                 draw.text((x0 + 12, 18), title, fill=fg, font=title_font)
@@ -659,8 +685,11 @@ class StreamDeckWorker:
         if self.key_hashes.get(cache_key) == digest:
             return
         try:
-            img_bytes = self.renderer.render(deck, spec)
-            deck.set_key_image(key, img_bytes)
+            if _is_blank_key_spec(spec):
+                deck.set_key_image(key, None)
+            else:
+                img_bytes = self.renderer.render(deck, spec)
+                deck.set_key_image(key, img_bytes)
             self.key_hashes[cache_key] = digest
         except Exception as exc:
             self.last_error = str(exc)
