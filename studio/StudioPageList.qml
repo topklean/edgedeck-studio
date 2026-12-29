@@ -4,6 +4,7 @@ import "StudioPalette.js" as StudioPalette
 import "PageReorder.js" as PageReorder
 import QtQuick.Controls
 import QtQuick.Layouts
+import "../design" as Design
 
 StudioSection {
     id: listPanel
@@ -248,23 +249,13 @@ StudioSection {
                 }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: listPanel.editorColors
+            uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
             id: actionTip
             visible: actionBtn.hovered && actionBtn.tip.length > 0
             delay: 350
             text: actionBtn.tip
-            background: Rectangle {
-                color: listPanel.editorColors.panel
-                border.width: 1
-                border.color: listPanel.editorColors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: actionTip.text
-                color: listPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -308,23 +299,13 @@ StudioSection {
                 }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: listPanel.editorColors
+            uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
             id: overlayTip
             visible: overlayBtn.hovered && overlayBtn.tip.length > 0
             delay: 300
             text: overlayBtn.tip
-            background: Rectangle {
-                color: listPanel.editorColors.panel
-                border.width: 1
-                border.color: listPanel.editorColors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: overlayTip.text
-                color: listPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -395,31 +376,15 @@ StudioSection {
             }
         }
 
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: listPanel.editorColors
+            uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
             id: pageRailTip
             visible: pageRailBtn.hovered
             delay: 120
             x: pageRailBtn.width + 6
             y: Math.round((pageRailBtn.height - height) / 2)
-            padding: 0
             text: pageRailBtn.pageName + "  ·  " + listPanel.trn("studio.pages.widgetCount", pageRailBtn.widgetCount, null, "{count} widget", "{count} widgets")
-            background: Rectangle {
-                color: listPanel.editorColors.surface
-                border.width: 2
-                border.color: listPanel.editorColors.accent
-                radius: 6
-            }
-            contentItem: Text {
-                leftPadding: 10
-                rightPadding: 10
-                topPadding: 6
-                bottomPadding: 6
-                text: pageRailTip.text
-                color: listPanel.editorColors.text
-                font.pixelSize: 12
-                font.bold: true
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -470,31 +435,15 @@ StudioSection {
                         }
                     }
                 }
-                ToolTip {
+                Design.EdgeToolTip {
+                    palette: listPanel.editorColors
+                    uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
                     id: expandTip
                     visible: expandPagesBtn.hovered
                     delay: 120
                     x: expandPagesBtn.width + 6
                     y: Math.round((expandPagesBtn.height - height) / 2)
-                    padding: 0
                     text: listPanel.tr("studio.pages.expandColumn", null, "Afficher la colonne des pages")
-                    background: Rectangle {
-                        color: listPanel.editorColors.surface
-                        border.width: 2
-                        border.color: listPanel.editorColors.accent
-                        radius: 6
-                    }
-                    contentItem: Text {
-                        leftPadding: 10
-                        rightPadding: 10
-                        topPadding: 6
-                        bottomPadding: 6
-                        text: expandTip.text
-                        color: listPanel.editorColors.text
-                        font.pixelSize: 12
-                        font.bold: true
-                        textFormat: Text.PlainText
-                    }
                 }
             }
 
@@ -525,31 +474,15 @@ StudioSection {
                     verticalAlignment: Text.AlignVCenter
                     textFormat: Text.PlainText
                 }
-                ToolTip {
+                Design.EdgeToolTip {
+                    palette: listPanel.editorColors
+                    uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
                     id: collapsedDeckTip
                     visible: collapsedDeckDisplayBtn.hovered
                     delay: 120
                     x: collapsedDeckDisplayBtn.width + 6
                     y: Math.round((collapsedDeckDisplayBtn.height - height) / 2)
-                    padding: 0
                     text: listPanel.tr("studio.pages.deckSwitchTooltip", { name: listPanel.editedDeckDisplayLabel, count: listPanel.deckDisplays.length }, "Écran Deck : " + listPanel.editedDeckDisplayLabel + " (" + listPanel.deckDisplays.length + " actifs) · cliquer pour basculer")
-                    background: Rectangle {
-                        color: listPanel.editorColors.surface
-                        border.width: 2
-                        border.color: listPanel.editorColors.accent
-                        radius: 6
-                    }
-                    contentItem: Text {
-                        leftPadding: 10
-                        rightPadding: 10
-                        topPadding: 6
-                        bottomPadding: 6
-                        text: collapsedDeckTip.text
-                        color: listPanel.editorColors.text
-                        font.pixelSize: 12
-                        font.bold: true
-                        textFormat: Text.PlainText
-                    }
                 }
             }
 
@@ -704,7 +637,9 @@ StudioSection {
                         text: modelData.label || modelData.name
                         highlighted: modelData.name === listPanel.editedDeckDisplay
                         onClicked: listPanel.selectDeckDisplay(modelData)
-                        ToolTip {
+                        Design.EdgeToolTip {
+                            palette: listPanel.editorColors
+                            uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
                             id: deckBtnTip
                             visible: deckBtn.hovered
                             delay: 250
@@ -715,18 +650,6 @@ StudioSection {
                                   + " · " + (deckBtn.modelData.fullscreen === false
                                       ? listPanel.tr("deck.overview.windowedButton", null, "Fenêtre").toLowerCase()
                                       : listPanel.tr("deck.overview.fullscreenButton", null, "Plein écran").toLowerCase()) + ")"
-                            background: Rectangle {
-                                color: listPanel.editorColors.panel
-                                border.width: 1
-                                border.color: listPanel.editorColors.accent
-                                radius: 5
-                            }
-                            contentItem: Text {
-                                text: deckBtnTip.text
-                                color: listPanel.editorColors.text
-                                font.pixelSize: Math.round(11 * (listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1))
-                                textFormat: Text.PlainText
-                            }
                         }
                     }
                 }
@@ -798,25 +721,15 @@ StudioSection {
                         }
                     }
                 }
-                ToolTip {
+                Design.EdgeToolTip {
+                    palette: listPanel.editorColors
+                    uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
                     id: collapseTip
                     visible: collapsePagesBtn.hovered
                     delay: 300
                     text: listPanel.overlayMode
                         ? listPanel.tr("studio.pages.pinColumn", null, "Épingler la colonne des pages")
                         : listPanel.tr("studio.pages.collapseColumn", null, "Rétracter la colonne des pages")
-                    background: Rectangle {
-                        color: listPanel.editorColors.panel
-                        border.width: 1
-                        border.color: listPanel.editorColors.border
-                        radius: 5
-                    }
-                    contentItem: Text {
-                        text: collapseTip.text
-                        color: listPanel.editorColors.text
-                        font.pixelSize: 11
-                        textFormat: Text.PlainText
-                    }
                 }
             }
         }
@@ -1611,23 +1524,13 @@ StudioSection {
                                     }
                                 }
                             }
-                            ToolTip {
+                            Design.EdgeToolTip {
+                                palette: listPanel.editorColors
+                                uiScale: listPanel.win && listPanel.win.uiScale ? listPanel.win.uiScale : 1
                                 id: editTip
                                 visible: editBtn.hovered
                                 delay: 350
                                 text: listPanel.tr("studio.pages.renameTip", null, "Renommer la page")
-                                background: Rectangle {
-                                    color: listPanel.editorColors.panel
-                                    border.width: 1
-                                    border.color: listPanel.editorColors.border
-                                    radius: 5
-                                }
-                                contentItem: Text {
-                                    text: editTip.text
-                                    color: listPanel.editorColors.text
-                                    font.pixelSize: 11
-                                    textFormat: Text.PlainText
-                                }
                             }
                         }
 

@@ -209,23 +209,13 @@ StudioSection {
                 }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: propertiesPanel.editorColors
+            uiScale: propertiesPanel.win && propertiesPanel.win.uiScale ? propertiesPanel.win.uiScale : 1
             id: actionTip
             visible: actionBtn.hovered && actionBtn.tip.length > 0
             delay: 300
             text: actionBtn.tip
-            background: Rectangle {
-                color: propertiesPanel.editorColors.panel
-                border.width: 1
-                border.color: propertiesPanel.editorColors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: actionTip.text
-                color: propertiesPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
     component TextAlignButton: Button {
@@ -268,23 +258,13 @@ StudioSection {
                 }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: propertiesPanel.editorColors
+            uiScale: propertiesPanel.win && propertiesPanel.win.uiScale ? propertiesPanel.win.uiScale : 1
             id: alignTip
             visible: alignBtn.hovered
             delay: 300
             text: alignBtn.tip
-            background: Rectangle {
-                color: propertiesPanel.editorColors.panel
-                border.width: 1
-                border.color: propertiesPanel.editorColors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: alignTip.text
-                color: propertiesPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
     theme: propertiesPanel.editorColors
@@ -346,25 +326,15 @@ StudioSection {
                         }
                     }
                 }
-                ToolTip {
+                Design.EdgeToolTip {
+                    palette: propertiesPanel.editorColors
+                    uiScale: propertiesPanel.win && propertiesPanel.win.uiScale ? propertiesPanel.win.uiScale : 1
                     id: sideTip
                     visible: toggleSideBtn.hovered
                     delay: 300
                     text: propertiesPanel.inspectorOnLeft
                         ? propertiesPanel.tr("studio.inspector.dockRight", null, "Déplacer l’inspecteur à droite")
                         : propertiesPanel.tr("studio.inspector.dockLeft", null, "Déplacer l’inspecteur à gauche")
-                    background: Rectangle {
-                        color: propertiesPanel.editorColors.panel
-                        border.width: 1
-                        border.color: propertiesPanel.editorColors.border
-                        radius: 5
-                    }
-                    contentItem: Text {
-                        text: sideTip.text
-                        color: propertiesPanel.editorColors.text
-                        font.pixelSize: 11
-                        textFormat: Text.PlainText
-                    }
                 }
             }
         }

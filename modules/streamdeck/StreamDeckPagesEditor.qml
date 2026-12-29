@@ -1007,23 +1007,13 @@ SplitView {
                 }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: editor.colors
+            uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
             id: toolTip
             visible: toolBtn.hovered && toolBtn.tip.length > 0
             delay: 300
             text: toolBtn.tip
-            background: Rectangle {
-                color: editor.colors.panel
-                border.width: 1
-                border.color: editor.colors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: toolTip.text
-                color: editor.colors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -1056,13 +1046,13 @@ SplitView {
                 layer.effect: MultiEffect { colorization: 1; colorizationColor: overlayBtn.glyphColor; autoPaddingEnabled: false }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: editor.colors
+            uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
             id: overlayTip
             visible: overlayBtn.hovered && overlayBtn.tip.length > 0
             delay: 300
             text: overlayBtn.tip
-            background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-            contentItem: Text { text: overlayTip.text; color: editor.colors.text; font.pixelSize: 11; textFormat: Text.PlainText }
         }
     }
 
@@ -1113,12 +1103,12 @@ SplitView {
                         horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
                         textFormat: Text.PlainText
                     }
-                    ToolTip {
+                    Design.EdgeToolTip {
+                        palette: editor.colors
+                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                         id: collapsedDevTip
                         visible: collapsedDevBtn.hovered; delay: 120
                         text: editor.editedDeckDisplayLabel + " · " + editor.tr("streamdeck.pages.switchDevice", null, "cliquer pour basculer")
-                        background: Rectangle { color: editor.colors.surface; border.width: 2; border.color: editor.colors.accent; radius: 6 }
-                        contentItem: Text { leftPadding: 8; rightPadding: 8; topPadding: 4; bottomPadding: 4; text: collapsedDevTip.text; color: editor.colors.text; font.pixelSize: 12; font.bold: true }
                     }
                 }
 
@@ -1152,13 +1142,13 @@ SplitView {
                                         }
                                     }
                                 }
-                                ToolTip {
+                                Design.EdgeToolTip {
+                                    palette: editor.colors
+                                    uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                                     id: railBtnTip
                                     visible: railBtn.hovered; delay: 120
                                     x: railBtn.width + 6; y: Math.round((railBtn.height - height) / 2)
                                     text: railBtn.modelData.name + " · " + Object.keys(railBtn.modelData.keys || {}).length + "/" + (editor.device ? editor.device.keys : 0)
-                                    background: Rectangle { color: editor.colors.surface; border.width: 2; border.color: editor.colors.accent; radius: 6 }
-                                    contentItem: Text { leftPadding: 8; rightPadding: 8; topPadding: 4; bottomPadding: 4; text: railBtnTip.text; color: editor.colors.text; font.pixelSize: 12; font.bold: true }
                                 }
                             }
                         }
@@ -1252,12 +1242,12 @@ SplitView {
                             layer.effect: MultiEffect { colorization: 1; colorizationColor: collapsePagesBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
                         }
                     }
-                    ToolTip {
+                    Design.EdgeToolTip {
+                        palette: editor.colors
+                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                         id: collapsePagesTip
                         visible: collapsePagesBtn.hovered; delay: 300
                         text: editor.tr("studio.pages.collapseColumn", null, "Rétracter la colonne des pages")
-                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-                        contentItem: Text { text: collapsePagesTip.text; color: editor.colors.text; font.pixelSize: 11 }
                     }
                 }
             }
@@ -1863,12 +1853,12 @@ SplitView {
                                             layer.effect: MultiEffect { colorization: 1; colorizationColor: sdEditPageBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
                                         }
                                     }
-                                    ToolTip {
+                                    Design.EdgeToolTip {
+                                        palette: editor.colors
+                                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                                         id: sdEditPageTip
                                         visible: sdEditPageBtn.hovered; delay: 350
                                         text: editor.tr("studio.pages.renameTip", null, "Renommer la page")
-                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-                                        contentItem: Text { text: sdEditPageTip.text; color: editor.colors.text; font.pixelSize: 11 }
                                     }
                                 }
 
@@ -2074,12 +2064,12 @@ SplitView {
                                             layer.effect: MultiEffect { colorization: 1; colorizationColor: titleRenameBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
                                         }
                                     }
-                                    ToolTip {
+                                    Design.EdgeToolTip {
+                                        palette: editor.colors
+                                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                                         id: titleRenameTip
                                         visible: titleRenameBtn.hovered; delay: 300
                                         text: editor.tr("studio.catalog.renamePage", null, "Renommer la page")
-                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 6 }
-                                        contentItem: Text { text: titleRenameTip.text; color: editor.colors.text; font.pixelSize: 11 }
                                     }
                                 }
                                 TextField {
@@ -2884,12 +2874,12 @@ SplitView {
                                             Repeater { model: 4; Rectangle { width: 5; height: 5; radius: 1; color: parent.parent.ink } }
                                         }
                                     }
-                                    ToolTip {
+                                    Design.EdgeToolTip {
+                                        palette: editor.colors
+                                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                                         id: sdCardsTip
                                         visible: sdCardsModeBtn.hovered; delay: 300
                                         text: editor.tr("studio.catalog.cardsViewTip", null, "Affichage en cartes")
-                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-                                        contentItem: Text { text: sdCardsTip.text; color: editor.colors.text; font.pixelSize: 11 }
                                     }
                                 }
                                 Button {
@@ -2905,12 +2895,12 @@ SplitView {
                                             Repeater { model: 3; Rectangle { width: 12; height: 2; radius: 1; color: parent.parent.ink } }
                                         }
                                     }
-                                    ToolTip {
+                                    Design.EdgeToolTip {
+                                        palette: editor.colors
+                                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                                         id: sdCompactTip
                                         visible: sdCompactModeBtn.hovered; delay: 300
                                         text: editor.tr("studio.catalog.compactViewTip", null, "Affichage en liste dense")
-                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-                                        contentItem: Text { text: sdCompactTip.text; color: editor.colors.text; font.pixelSize: 11 }
                                     }
                                 }
                             }
@@ -3343,12 +3333,12 @@ SplitView {
                                                             onCanceled: editor.cancelDrag()
                                                         }
 
-                                                        ToolTip {
+                                                        Design.EdgeToolTip {
+                                                            palette: editor.colors
+                                                            uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                                                             id: actCardTip
                                                             visible: cardArea.containsMouse && !editor.dragActive && actCard.meta.tooltip.length > 0
                                                             delay: 500; text: actCard.meta.tooltip
-                                                            background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 6 }
-                                                            contentItem: Text { text: actCardTip.text; color: editor.colors.text; font.pixelSize: 11; textFormat: Text.PlainText }
                                                         }
                                                     }
                                                 }
@@ -3476,14 +3466,14 @@ SplitView {
                             layer.effect: MultiEffect { colorization: 1; colorizationColor: toggleSideBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
                         }
                     }
-                    ToolTip {
+                    Design.EdgeToolTip {
+                        palette: editor.colors
+                        uiScale: editor.win && editor.win.uiScale ? editor.win.uiScale : 1
                         id: toggleSideTip
                         visible: toggleSideBtn.hovered; delay: 300
                         text: editor.inspectorOnLeft
                             ? editor.tr("studio.inspector.dockRight", null, "Déplacer l’inspecteur à droite")
                             : editor.tr("studio.inspector.dockLeft", null, "Déplacer l’inspecteur à gauche")
-                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 5 }
-                        contentItem: Text { text: toggleSideTip.text; color: editor.colors.text; font.pixelSize: 11 }
                     }
                 }
             }

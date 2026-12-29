@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../design" as Design
 
 // Modern circular/ghost media transport button for the music player.
 Button {
@@ -9,6 +10,8 @@ Button {
     property string variant: "ghost" // "primary" | "subtle" | "ghost"
     property bool activeState: false
     property int btnSize: 32
+    property string tip: ""
+    readonly property string effectiveTip: tip.length > 0 ? tip : (Accessible.name || "")
     readonly property color accentCol: theme.accent
     readonly property color surfaceCol: theme.surface
     readonly property color borderCol: theme.border
@@ -56,5 +59,12 @@ Button {
             width: 4; height: 4; radius: 2
             color: mbtn.theme.accent
         }
+    }
+    Design.EdgeToolTip {
+        palette: mbtn.theme
+        uiScale: 1.05
+        visible: mbtn.hovered && mbtn.enabled && mbtn.effectiveTip.length > 0
+        delay: 300
+        text: mbtn.effectiveTip
     }
 }

@@ -303,23 +303,13 @@ ColumnLayout {
                 }
             }
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: canvasPanel.editorColors
+            uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
             id: toolTip
             visible: toolBtn.hovered && toolBtn.tip.length > 0
             delay: 300
             text: toolBtn.tip
-            background: Rectangle {
-                color: canvasPanel.editorColors.panel
-                border.width: 1
-                border.color: canvasPanel.editorColors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: toolTip.text
-                color: canvasPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -353,23 +343,13 @@ ColumnLayout {
             verticalAlignment: Text.AlignVCenter
             textFormat: Text.PlainText
         }
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: canvasPanel.editorColors
+            uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
             id: chipTip
             visible: sizeChip.hovered && sizeChip.tip.length > 0
             delay: 300
             text: sizeChip.tip
-            background: Rectangle {
-                color: canvasPanel.editorColors.panel
-                border.width: 1
-                border.color: canvasPanel.editorColors.border
-                radius: 5
-            }
-            contentItem: Text {
-                text: chipTip.text
-                color: canvasPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -485,31 +465,15 @@ ColumnLayout {
             }
         }
 
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: canvasPanel.editorColors
+            uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
             id: railTip
             visible: railBtn.hovered && railBtn.iconOnly
             delay: 120
             x: railBtn.width + 6
             y: Math.round((railBtn.height - height) / 2)
-            padding: 0
             text: railBtn.entry.label + "  ·  " + railBtn.displayCount
-            background: Rectangle {
-                color: canvasPanel.editorColors.surface
-                border.width: 2
-                border.color: canvasPanel.editorColors.accent
-                radius: 6
-            }
-            contentItem: Text {
-                leftPadding: 10
-                rightPadding: 10
-                topPadding: 6
-                bottomPadding: 6
-                text: railTip.text
-                color: canvasPanel.editorColors.text
-                font.pixelSize: 12
-                font.bold: true
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -726,23 +690,13 @@ ColumnLayout {
             }
         }
 
-        ToolTip {
+        Design.EdgeToolTip {
+            palette: canvasPanel.editorColors
+            uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
             id: cardTip
             visible: catalogCard.hovered && catalogCard.meta.tooltip.length > 0
             delay: 500
             text: catalogCard.meta.tooltip
-            background: Rectangle {
-                color: canvasPanel.editorColors.panel
-                border.width: 1
-                border.color: canvasPanel.editorColors.border
-                radius: 6
-            }
-            contentItem: Text {
-                text: cardTip.text
-                color: canvasPanel.editorColors.text
-                font.pixelSize: 11
-                textFormat: Text.PlainText
-            }
         }
     }
 
@@ -938,23 +892,13 @@ ColumnLayout {
                                     }
                                 }
                             }
-                            ToolTip {
+                            Design.EdgeToolTip {
+                                palette: canvasPanel.editorColors
+                                uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
                                 id: canvasRenameTip
                                 visible: canvasRenameBtn.hovered
                                 delay: 300
                                 text: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
-                                background: Rectangle {
-                                    color: canvasPanel.editorColors.panel
-                                    border.width: 1
-                                    border.color: canvasPanel.editorColors.border
-                                    radius: 6
-                                }
-                                contentItem: Text {
-                                    text: canvasRenameTip.text
-                                    color: canvasPanel.editorColors.text
-                                    font.pixelSize: 11
-                                    textFormat: Text.PlainText
-                                }
                             }
                         }
                         TextField {
@@ -2593,23 +2537,13 @@ ColumnLayout {
                                     }
                                 }
                             }
-                            ToolTip {
+                            Design.EdgeToolTip {
+                                palette: canvasPanel.editorColors
+                                uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
                                 id: cardsModeTip
                                 visible: cardsModeBtn.hovered
                                 delay: 300
                                 text: canvasPanel.tr("studio.catalog.cardsViewTip", null, "Affichage en cartes")
-                                background: Rectangle {
-                                    color: canvasPanel.editorColors.panel
-                                    border.width: 1
-                                    border.color: canvasPanel.editorColors.border
-                                    radius: 5
-                                }
-                                contentItem: Text {
-                                    text: cardsModeTip.text
-                                    color: canvasPanel.editorColors.text
-                                    font.pixelSize: 11
-                                    textFormat: Text.PlainText
-                                }
                             }
                         }
 
@@ -2649,23 +2583,13 @@ ColumnLayout {
                                     }
                                 }
                             }
-                            ToolTip {
+                            Design.EdgeToolTip {
+                                palette: canvasPanel.editorColors
+                                uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
                                 id: compactModeTip
                                 visible: compactModeBtn.hovered
                                 delay: 300
                                 text: canvasPanel.tr("studio.catalog.compactViewTip", null, "Affichage en liste dense")
-                                background: Rectangle {
-                                    color: canvasPanel.editorColors.panel
-                                    border.width: 1
-                                    border.color: canvasPanel.editorColors.border
-                                    radius: 5
-                                }
-                                contentItem: Text {
-                                    text: compactModeTip.text
-                                    color: canvasPanel.editorColors.text
-                                    font.pixelSize: 11
-                                    textFormat: Text.PlainText
-                                }
                             }
                         }
                     }
@@ -2706,25 +2630,15 @@ ColumnLayout {
                                 }
                             }
                         }
-                        ToolTip {
+                        Design.EdgeToolTip {
+                            palette: canvasPanel.editorColors
+                            uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
                             id: collapseCatTip
                             visible: catalogCollapseBtn.hovered
                             delay: 300
                             text: canvasPanel.catalogCollapsed
                                 ? canvasPanel.tr("studio.catalog.showCatalog", null, "Afficher le catalogue de widgets")
                                 : canvasPanel.tr("studio.catalog.collapseCatalogTip", null, "Replier le catalogue pour agrandir le canvas")
-                            background: Rectangle {
-                                color: canvasPanel.editorColors.panel
-                                border.width: 1
-                                border.color: canvasPanel.editorColors.border
-                                radius: 5
-                            }
-                            contentItem: Text {
-                                text: collapseCatTip.text
-                                color: canvasPanel.editorColors.text
-                                font.pixelSize: 11
-                                textFormat: Text.PlainText
-                            }
                         }
                     }
                 }
@@ -3036,23 +2950,13 @@ ColumnLayout {
                                                 }
                                             }
                                         }
-                                        ToolTip {
+                                        Design.EdgeToolTip {
+                                            palette: canvasPanel.editorColors
+                                            uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
                                             id: collapseRailTip
                                             visible: collapseRailBtn.hovered
                                             delay: 300
                                             text: canvasPanel.tr("studio.catalog.collapseRail", null, "Rétracter le rail des catégories")
-                                            background: Rectangle {
-                                                color: canvasPanel.editorColors.panel
-                                                border.width: 1
-                                                border.color: canvasPanel.editorColors.border
-                                                radius: 5
-                                            }
-                                            contentItem: Text {
-                                                text: collapseRailTip.text
-                                                color: canvasPanel.editorColors.text
-                                                font.pixelSize: 11
-                                                textFormat: Text.PlainText
-                                            }
                                         }
                                     }
                                 }
@@ -3091,31 +2995,15 @@ ColumnLayout {
                                             }
                                         }
                                     }
-                                    ToolTip {
+                                    Design.EdgeToolTip {
+                                        palette: canvasPanel.editorColors
+                                        uiScale: canvasPanel.win && canvasPanel.win.uiScale ? canvasPanel.win.uiScale : 1
                                         id: expandRailTip
                                         visible: expandRailBtn.hovered
                                         delay: 120
                                         x: expandRailBtn.width + 6
                                         y: Math.round((expandRailBtn.height - height) / 2)
-                                        padding: 0
                                         text: canvasPanel.tr("studio.catalog.expandRail", null, "Déplier le rail des catégories")
-                                        background: Rectangle {
-                                            color: canvasPanel.editorColors.surface
-                                            border.width: 2
-                                            border.color: canvasPanel.editorColors.accent
-                                            radius: 6
-                                        }
-                                        contentItem: Text {
-                                            leftPadding: 10
-                                            rightPadding: 10
-                                            topPadding: 6
-                                            bottomPadding: 6
-                                            text: expandRailTip.text
-                                            color: canvasPanel.editorColors.text
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            textFormat: Text.PlainText
-                                        }
                                     }
                                 }
 

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Effects
 import QtQuick.Layouts
+import "../design" as Design
 import "StudioPalette.js" as StudioPalette
 import "PageReorder.js" as PageReorder
 
@@ -625,12 +626,12 @@ Rectangle {
                                             }
                                         }
                                     }
-                                    ToolTip {
+                                    Design.EdgeToolTip {
+                                        palette: bar.colors
+                                        uiScale: bar.win && bar.win.uiScale ? bar.win.uiScale : 1
                                         id: editArtTip
                                         visible: editArtBtn.hovered; delay: 250
                                         text: bar.tr("studio.deviceBar.editArtworkTip", null, "Changer / télécharger le visuel du périphérique")
-                                        background: Rectangle { color: bar.colors.panel; border.width: 1; border.color: bar.colors.border; radius: 5 }
-                                        contentItem: Text { text: editArtTip.text; color: bar.colors.text; font.pixelSize: 11 }
                                     }
                                 }
                             }
@@ -780,14 +781,14 @@ Rectangle {
                     }
                 }
             }
-            ToolTip {
+            Design.EdgeToolTip {
+                palette: bar.colors
+                uiScale: bar.win && bar.win.uiScale ? bar.win.uiScale : 1
                 id: collapseTip
                 visible: collapseBtn.hovered; delay: 300
                 text: bar.collapsed
                     ? bar.tr("studio.deviceBar.expandTip", null, "Afficher les aperçus des périphériques")
                     : bar.tr("studio.deviceBar.collapseTip", null, "Réduire le bandeau des périphériques")
-                background: Rectangle { color: bar.colors.panel; border.width: 1; border.color: bar.colors.border; radius: 5 }
-                contentItem: Text { text: collapseTip.text; color: bar.colors.text; font.pixelSize: 11 }
             }
         }
     }

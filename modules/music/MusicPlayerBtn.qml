@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import "../../design" as Design
 
 // Unified minimalist ghost/pill button for the music player.
 Button {
@@ -93,22 +94,12 @@ Button {
                 ? Qt.rgba(pbtn.accentCol.r, pbtn.accentCol.g, pbtn.accentCol.b, pbtn.primary ? 1 : 0.55)
                 : Qt.rgba(pbtn.borderCol.r, pbtn.borderCol.g, pbtn.borderCol.b, 0.6)
     }
-    ToolTip {
+    Design.EdgeToolTip {
         id: pbtnTip
+        palette: pbtn.theme
+        uiScale: 1.05
         visible: pbtn.hovered && pbtn.tip.length > 0 && !pbtn.preview
-        delay: 350
+        delay: 300
         text: pbtn.tip
-        background: Rectangle {
-            color: pbtn.theme.panel
-            border.width: 1
-            border.color: pbtn.theme.border
-            radius: 5
-        }
-        contentItem: Text {
-            text: pbtnTip.text
-            color: pbtn.theme.text
-            font.pixelSize: 10
-            textFormat: Text.PlainText
-        }
     }
 }
