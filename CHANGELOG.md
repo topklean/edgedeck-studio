@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.12` (2026-12-29)
+
+### Studio — Barre du haut refondue, cartes d'aperçu unifiées, grille en pointillés & barre d'actions harmonisée
+- **Refonte complète de la barre du haut (`studio/StudioHeader.qml`)** :
+  - Icône du programme (`assets/tray.svg`) + libellé **EdgeDeck Studio** à gauche suivi du sélecteur de profils, anciens onglets transformés en **boutons centrés** (sans fond au repos, apparition du fond/bordure en fondu au survol), statut **Sauvegardé** + **Masquer dans le tray** à droite, et hauteur/rayon/police harmonisés (`controlHeight × uiScale`) sur tous les contrôles.
+- **En-tête et aperçu unifiés en un seul cadre & espacements agrandis** (`studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `studio/StudioPages.qml`) :
+  - L'en-tête (titre de page + outils) et la zone d'aperçu (sur fond sombre `colors.bg`) sont regroupés dans une seule carte `StudioSection` en parité Deck/Stream Deck (symétrique avec la *Bibliothèque de widgets*).
+  - Espacement uniforme de `12 px` entre toutes les sections principales (*Pages* | *Aperçu/Widgets* | *Inspecteur*) et suppression du trait indicateur entre Aperçu et Widgets côté Deck.
+- **Grille Deck en pointillés activable/désactivable & padding augmenté** (`studio/StudioCanvasCatalog.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`, `i18n/fr.js`, `i18n/en.js`) :
+  - Grille en pointillés fins (`1 px`, espacement `5 px`) avec points de sommets légèrement plus lumineux, marge de `20 px` détachant l'écran Deck de son conteneur, et bouton d'icône grille activable/désactivable (visibilité seule, persistée par profil) sans modifier la logique d'aimant/pas.
+- **Groupe Copier / Coller / Transférer déplacé dans la barre d'aperçu** (`studio/StudioCanvasCatalog.qml`, `studio/StudioWidgetProperties.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`) :
+  - Les boutons *Copier*, *Coller* et *Copier / déplacer vers un autre profil* sont regroupés dans leur propre groupe de la barre d'icônes d'aperçu (Deck & Stream Deck) et retirés des inspecteurs.
+
 ## `0.8.11` (2026-12-29)
 
 ### Studio — Mise en avant au survol, réorganisation du bandeau périphériques & verbosité `launch.sh`

@@ -1,19 +1,19 @@
-# État de développement — v0.8.11
+# État de développement — v0.8.12
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.11` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.11` — mise en avant douce au survol (Deck + Stream Deck), réorganisation drag & drop animée du bandeau des périphériques avec persistance, et niveau de logs configurable dans `launch.sh`.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.12` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.12` — barre du haut refondue en boutons centrés + logo, cartes d'aperçu unifiées (Deck & Stream Deck), espacements `12 px`, grille Deck en pointillés activable/désactivable, et groupe Copier/Coller/Transférer déplacé dans la barre d'aperçu.
 
-## Dernier lot livré — Survol aperçus, réorganisation bandeau & logs `launch.sh` (`0.8.11`)
-- **Studio (`feat/preview-hover-highlight` + `feat/device-bar-reorder` → `main`)** :
-  - `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml` : mise en avant douce au survol (bordure d’accent atténuée + léger voile) sur widgets Deck, touches LCD, bande tactile et molettes Stream Deck+.
-  - `studio/StudioDeviceBar.qml`, `studio/StudioPages.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml` : drag & drop horizontal animé (`scale 1.0 → 0.90 → 1.0`, désaturation légère, décalage fluide des autres cartes, persistance `deviceBarOrderJson`).
-  - `launch.sh` : niveau de logs par défaut `error` + `-l|--log-level <quiet|error|warn|info|debug>` (`-q`, `-v`, `-vv`, `EDGE_LOG_LEVEL`).
-  - Validation : `tst_StreamDeckView.qml` (`11/11`), `test_studio_catalog.js` (`431`), `test_streamdeck.js` (`139`), `test_i18n.js`, `bash -n launch.sh`, `qmllint` **PASS**.
+## Dernier lot livré — Refonte barre du haut, cartes d'aperçu & grille Deck (`0.8.12`)
+- **Studio (`feat/studio-header-buttons` → `main`)** :
+  - `studio/StudioHeader.qml` : logo + nom à gauche, sélecteur de profils, boutons de navigation centrés (transparents au repos, fade au survol), taille/rayon harmonisés sur tous les contrôles du haut.
+  - `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `studio/StudioPages.qml`, `studio/StudioWidgetProperties.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`, `i18n/fr.js`, `i18n/en.js` : cartes d'aperçu unifiées (Option 2), espacements `12 px`, grille en pointillés avec sommets lumineux et bouton visibilité `canvasGridVisible`, groupe Copier/Coller/Transférer dans la barre d'aperçu.
+  - Validation : `tst_StudioTabs.qml` (`5/5`), `tst_StreamDeckView.qml` (`11/11`), `test_studio_catalog.js` (`431`), `test_profiles_ui.js` (`104`), `test_i18n.js` (`2 599` clés), `test_studio_page_reorder.py` (`3/3`), `qmllint` **PASS**.
 
-## Lots précédents — `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.11`** : mise en avant douce au survol (Deck + Stream Deck), réorganisation drag & drop animée du bandeau haut des périphériques (`scale 1.0 → 0.90 → 1.0`, persistance `deviceBarOrderJson`), et niveau de logs configurable dans `launch.sh` (`error` par défaut, `-l|--log-level`).
 - **`0.8.10`** : regroupement visuel des widgets OBS en 5 sous-catégories (Deck & Stream Deck, sans bouton supplémentaire dans la barre des catégories).
 - **`0.8.9`** : respect de la confirmation de suppression globale (`confirmDeletion`) sur les pages et touches Stream Deck (`DeletionDialog.requestCustom`).
 - **`0.8.8`** : fenêtre d’import de visuel périphérique agrandie (`860×640`, grille 3 colonnes) et respect du zoom global `win.uiScale` sur toutes les boîtes de dialogue Studio (`StudioDeviceArtworkDialog`, `StudioPageIconDialog`, confirmations).
