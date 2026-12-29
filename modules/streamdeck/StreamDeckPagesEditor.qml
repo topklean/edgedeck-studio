@@ -858,12 +858,8 @@ SplitView {
         return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash.toLowerCase() : null
     }
 
-    readonly property var colorSwatches: [
-        "", "#181b29", "#1f2937", "#251c45", "#3d1620", "#133022", "#332611", "#162d47"
-    ]
-    readonly property var accentSwatches: [
-        "", "#8552f5", "#e5484d", "#30a46c", "#3b82f6", "#f59e0b", "#ec4899", "#06b6d4"
-    ]
+    readonly property var colorSwatches: SD.COLOR_SWATCHES
+    readonly property var accentSwatches: SD.ACCENT_SWATCHES
 
     handle: Rectangle {
         readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8

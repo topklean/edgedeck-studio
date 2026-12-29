@@ -392,4 +392,21 @@ check(SD.paramLabel(SD.deckActionParams(SD.actionInfo("sys_hotkey"))[0], enI18n)
 check(SD.paramLabel(enPlugin.params[0], enI18n) === "OBS scene", "plugin param label uses i18n");
 check(SD.iconPresetLabel(SD.ICON_PRESETS.find(p => p.id === "headphones"), enI18n) === "Headphones", "iconPresetLabel uses i18n");
 
+// 17. PluginAction.js contract parity (hideLabel, activeIconPath, bgImagePath, activeBgImagePath)
+const paPrefs = JSON.parse(PA.preferences({
+    actionId: "obs_actions.stream_toggle",
+    hideLabel: true,
+    iconPath: "/tmp/icon-idle.svg",
+    activeIconPath: "/tmp/icon-active.png",
+    bgColor: "#112233",
+    activeColor: "#ffaa00",
+    bgImagePath: "file:///tmp/bg-idle.webp",
+    activeBgImagePath: "/tmp/bg-active.jpg"
+}));
+check(paPrefs.hideLabel === true, "PluginAction stores hideLabel");
+check(paPrefs.iconPath === "/tmp/icon-idle.svg" && paPrefs.activeIconPath === "/tmp/icon-active.png", "PluginAction stores idle/active icon paths");
+check(paPrefs.bgImagePath === "/tmp/bg-idle.webp" && paPrefs.activeBgImagePath === "/tmp/bg-active.jpg", "PluginAction normalizes idle/active bgImage paths");
+check(PA.contract.rules.bgImagePath("relative/bad.png") === undefined, "PluginAction rejects relative bgImagePath");
+check(PA.contract.rules.bgImagePath("/tmp/bad.exe") === undefined, "PluginAction rejects non-image bgImagePath");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

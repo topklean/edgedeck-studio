@@ -1123,10 +1123,25 @@ Singleton {
         if (!serial || !pageId || keyIndex < 0 || imagePickerProc.running) return false
         const allowed = ["iconPath", "activeIconPath", "bgImagePath", "activeBgImagePath"]
         if (allowed.indexOf(fieldName) < 0) return false
+        imagePickerProc.customCallback = null
         imagePickerProc.targetSerial = serial
         imagePickerProc.targetPageId = pageId
         imagePickerProc.targetKeyIndex = keyIndex
         imagePickerProc.targetField = fieldName
+        return _startImagePicker(currentPath)
+    }
+
+    function pickImageWithCallback(currentPath, callback) {
+        if (typeof callback !== "function" || imagePickerProc.running) return false
+        imagePickerProc.targetSerial = ""
+        imagePickerProc.targetPageId = ""
+        imagePickerProc.targetKeyIndex = -1
+        imagePickerProc.targetField = ""
+        imagePickerProc.customCallback = callback
+        return _startImagePicker(currentPath)
+    }
+
+    function _startImagePicker(currentPath) {
         const cur = typeof currentPath === "string" ? currentPath : ""
         const slash = cur.startsWith("/") ? cur.lastIndexOf("/") : -1
         const startDir = slash > 0 ? cur.slice(0, slash) : ""
@@ -1144,12 +1159,19 @@ Singleton {
         property string targetPageId: ""
         property int targetKeyIndex: -1
         property string targetField: ""
+        property var customCallback: null
         command: ["python3", Quickshell.shellDir + "/backend/pick_image.py", "--allow-svg"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const res = JSON.parse(text)
                     if (res && res.ok && typeof res.path === "string" && res.path.length > 0) {
+                        if (typeof imagePickerProc.customCallback === "function") {
+                            const cb = imagePickerProc.customCallback
+                            imagePickerProc.customCallback = null
+                            cb(res.path)
+                            return
+                        }
                         const dev = runtime.config && runtime.config.devices ? runtime.config.devices[imagePickerProc.targetSerial] : null
                         if (dev) {
                             const existing = SD.getKeyConfig(dev, imagePickerProc.targetPageId, imagePickerProc.targetKeyIndex)
@@ -1159,6 +1181,7 @@ Singleton {
                         }
                     }
                 } catch (e) {}
+                imagePickerProc.customCallback = null
             }
         }
     }

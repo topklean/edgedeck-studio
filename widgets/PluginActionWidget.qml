@@ -32,16 +32,25 @@ Button {
     readonly property var vis: SD.resolveKeyVisual({
         actionType: prefs.actionId || "none",
         label: title || "",
+        hideLabel: !!prefs.hideLabel,
         iconPath: prefs.iconPath || "",
+        activeIconPath: prefs.activeIconPath || "",
         bgColor: prefs.bgColor || "",
         activeColor: prefs.activeColor || "",
+        bgImagePath: prefs.bgImagePath || "",
+        activeBgImagePath: prefs.activeBgImagePath || "",
         params: actionParams
     }, liveState, theme, i18n, pluginActions, widgetId ? ("widget:" + widgetId) : "")
 
     function iconUrlFor(relPath) {
-        if (!relPath) return ""
+        if (!relPath || relPath === "none") return ""
         if (relPath.indexOf("://") >= 0) return relPath
+        if (relPath.indexOf("/") === 0) return "file://" + relPath
         return Qt.resolvedUrl("../" + relPath)
+    }
+
+    function isSvgPath(relPath) {
+        return typeof relPath === "string" && relPath.toLowerCase().endsWith(".svg")
     }
 
     hoverEnabled: !preview
@@ -70,15 +79,19 @@ Button {
         anchors.fill: parent
         clip: true
 
-        // Top accent bar
-        Rectangle {
-            visible: control.vis.actionType !== "none"
-            anchors.top: parent.top
-            anchors.left: parent.left
-            anchors.right: parent.right
-            height: 3
-            radius: 2
-            color: control.vis.accent
+        // Full-bleed background image (idle/active) clipped to button radius
+        Design.EdgeRoundedClip {
+            visible: !!control.vis.bgImagePath
+            anchors.fill: parent
+            anchors.margins: 1
+            radius: Math.max(2, Tokens.cardRadius - 1)
+            Image {
+                anchors.fill: parent
+                source: control.vis.bgImagePath ? control.iconUrlFor(control.vis.bgImagePath) : ""
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                smooth: true
+            }
         }
 
         // Live state badge
@@ -103,23 +116,26 @@ Button {
             }
         }
 
-        // Centered tinted icon
+        // Centered icon (auto-hidden when bgImagePath is set unless explicit iconPath)
         Item {
             visible: !!control.vis.iconPath
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.verticalCenter: parent.verticalCenter
-            anchors.verticalCenterOffset: control.vis.label ? -10 : 0
+            anchors.verticalCenterOffset: (!control.vis.hideLabel && control.vis.label) ? -10 : 0
             width: Math.max(20, Math.min(44, Math.round(Math.min(parent.width, parent.height) * 0.36)))
             height: width
+            readonly property bool tintSvg: control.isSvgPath(control.vis.iconPath) && control.vis.iconPath.indexOf("/") !== 0
             Image {
                 id: btnIcon
                 anchors.fill: parent
                 source: control.iconUrlFor(control.vis.iconPath)
                 sourceSize: Qt.size(width * 2, height * 2)
                 fillMode: Image.PreserveAspectFit
-                visible: false
+                smooth: true
+                visible: !parent.tintSvg
             }
             MultiEffect {
+                visible: parent.tintSvg
                 anchors.fill: btnIcon
                 source: btnIcon
                 colorization: 1.0
@@ -127,8 +143,9 @@ Button {
             }
         }
 
-        // Label
+        // Label (hidden when hideLabel is true)
         Text {
+            visible: !control.vis.hideLabel
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
@@ -138,7 +155,7 @@ Button {
             font.pixelSize: Math.max(11, Math.min(15, Math.round(Math.min(parent.width, parent.height) * 0.14)))
             font.weight: Font.Medium
             color: control.vis.fg
-            text: control.vis.label || (control.i18n ? control.i18n.t("widget.pluginAction.unconfigured", null, "Choisir une action") : "Choisir une action")
+            text: control.vis.label || (control.i18n ? control.i18n.t("widget.pluginAction.unconfigured", null, "Choisir un widget") : "Choisir un widget")
             textFormat: Text.PlainText
         }
     }

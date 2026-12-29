@@ -318,6 +318,14 @@ function groupActionsByCategory(actions, i18n) {
     return sections
 }
 
+var COLOR_SWATCHES = [
+    "", "#181b29", "#1f2937", "#251c45", "#3d1620", "#133022", "#332611", "#162d47"
+]
+
+var ACCENT_SWATCHES = [
+    "", "#8552f5", "#e5484d", "#30a46c", "#3b82f6", "#f59e0b", "#ec4899", "#06b6d4"
+]
+
 var ICON_PRESETS = [
     { id: "",           label: "Auto",       path: "" },
     { id: "none",       label: "Aucune",     path: "none" },
