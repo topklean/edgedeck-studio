@@ -7,7 +7,7 @@ import "../modules/camera/Camera.js" as Cam
 import "CameraImage.js" as CamImg
 
 // Native Deck widget `camera_image`:
-// Touch-friendly equivalent of Devices -> Camera -> "Image, Focus & White Balance (V4L2)".
+// Compact touch-friendly equivalent of Devices -> Camera -> "Image, Focus & White Balance (V4L2)".
 // Strictly passive when preview === true (Studio canvas never triggers live V4L2 writes).
 Design.EdgeSurface {
     id: root
@@ -54,11 +54,11 @@ Design.EdgeSurface {
         property bool activeState: false
         hoverEnabled: !root.preview
         focusPolicy: Qt.NoFocus
-        padding: 4
-        implicitHeight: 32
+        padding: 3
+        implicitHeight: 26
         background: Design.EdgeButtonFace {
             appearance: root.theme
-            baseRadius: 7
+            baseRadius: 6
             normalColor: ibtn.activeState ? "#133022" : root.theme.surface
             filledColor: ibtn.activeState ? "#133022" : root.theme.surface
             pressedColor: root.theme.border
@@ -69,7 +69,7 @@ Design.EdgeSurface {
         }
         contentItem: Text {
             text: ibtn.text
-            font.pixelSize: 12
+            font.pixelSize: 11
             font.bold: ibtn.activeState
             color: ibtn.enabled ? root.theme.text : root.theme.muted
             horizontalAlignment: Text.AlignHCenter
@@ -81,35 +81,26 @@ Design.EdgeSurface {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
-        spacing: 6
+        anchors.margins: 6
+        spacing: 4
 
-        // Header: title + Reset button
-        RowLayout {
+        // Optional title bar (hideable via Studio inspector to save vertical height)
+        Text {
             Layout.fillWidth: true
-            spacing: 6
-            Text {
-                Layout.fillWidth: true
-                text: root.title || root.tr("widget.cameraImage.title", null, "Image & Focus caméra")
-                font.pixelSize: 13
-                font.bold: true
-                color: root.theme.text
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
-            }
-            ImgBtn {
-                objectName: "cameraImageResetBtn"
-                enabled: !root.preview && root.isOnline
-                text: root.tr("camera.image.reset", null, "Réinitialiser")
-                onClicked: if (root.camService && root.cam) root.camService.resetImageControls(root.cam.id)
-            }
+            visible: root.prefs.showTitle !== false
+            text: root.title || root.tr("widget.cameraImage.title", null, "Image & Focus caméra")
+            font.pixelSize: 12
+            font.bold: true
+            color: root.theme.text
+            elide: Text.ElideRight
+            textFormat: Text.PlainText
         }
 
-        // Auto toggles row (AF / AWB / AE / Exposure priority)
+        // Single-row top controls: AF / AWB / AE / FPS Auto / Reset
         RowLayout {
             Layout.fillWidth: true
-            spacing: 5
-            visible: root.isOnline && !!(root.camCtrls.focus_auto || root.camCtrls.wb_auto || root.camCtrls.exposure_auto || root.camCtrls.exposure_auto_priority)
+            spacing: 4
+            visible: root.isOnline
 
             ImgBtn {
                 Layout.fillWidth: true
@@ -143,14 +134,21 @@ Design.EdgeSurface {
                 text: root.tr("widget.cameraImage.fpsShort", null, "FPS Auto")
                 onClicked: if (root.camService && root.cam) root.camService.setControl(root.cam.id, "exposure_auto_priority", !root.camState.exposure_auto_priority)
             }
+            ImgBtn {
+                objectName: "cameraImageResetBtn"
+                Layout.fillWidth: true
+                enabled: !root.preview && root.isOnline
+                text: root.tr("camera.image.reset", null, "Réinitialiser")
+                onClicked: if (root.camService && root.cam) root.camService.resetImageControls(root.cam.id)
+            }
         }
 
-        // Scrollable V4L2 sliders + anti-flicker selector
+        // Ultra-compact single-line V4L2 sliders (label | slider | value) + anti-flicker
         Flickable {
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: width
-            contentHeight: slidersCol.implicitHeight + 4
+            contentHeight: slidersCol.implicitHeight + 2
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             visible: root.isOnline
@@ -158,52 +156,42 @@ Design.EdgeSurface {
             ColumnLayout {
                 id: slidersCol
                 width: parent.width
-                spacing: 6
+                spacing: 3
 
                 Repeater {
                     model: [
-                        { key: "focus",                  labelKey: "camera.image.focus",      fallback: "Focus manuel",            unit: "" },
-                        { key: "wb_temp",                labelKey: "camera.image.wbTemp",     fallback: "Température (K)",         unit: "K" },
-                        { key: "brightness",             labelKey: "camera.image.brightness", fallback: "Luminosité",              unit: "" },
-                        { key: "contrast",               labelKey: "camera.image.contrast",   fallback: "Contraste",               unit: "" },
-                        { key: "saturation",             labelKey: "camera.image.saturation", fallback: "Saturation",              unit: "" },
-                        { key: "exposure",               labelKey: "camera.image.exposure",   fallback: "Temps d’exposition",      unit: "" },
-                        { key: "gain",                   labelKey: "camera.image.gain",       fallback: "Gain (ISO)",              unit: "" },
-                        { key: "sharpness",              labelKey: "camera.image.sharpness",  fallback: "Netteté",                 unit: "" },
-                        { key: "backlight_compensation", labelKey: "camera.image.backlight",  fallback: "Compensation contre-jour", unit: "" }
+                        { key: "focus",                  labelKey: "camera.image.focus",      fallback: "Focus",            unit: "" },
+                        { key: "wb_temp",                labelKey: "camera.image.wbTemp",     fallback: "Température (K)",  unit: "K" },
+                        { key: "brightness",             labelKey: "camera.image.brightness", fallback: "Luminosité",       unit: "" },
+                        { key: "contrast",               labelKey: "camera.image.contrast",   fallback: "Contraste",        unit: "" },
+                        { key: "saturation",             labelKey: "camera.image.saturation", fallback: "Saturation",       unit: "" },
+                        { key: "exposure",               labelKey: "camera.image.exposure",   fallback: "Exposition",       unit: "" },
+                        { key: "gain",                   labelKey: "camera.image.gain",       fallback: "Gain (ISO)",       unit: "" },
+                        { key: "sharpness",              labelKey: "camera.image.sharpness",  fallback: "Netteté",          unit: "" },
+                        { key: "backlight_compensation", labelKey: "camera.image.backlight",  fallback: "Contre-jour",      unit: "" }
                     ]
-                    delegate: ColumnLayout {
+                    delegate: RowLayout {
                         id: sRow
                         required property var modelData
                         readonly property var cinfo: root.camCtrls ? root.camCtrls[modelData.key] : null
                         visible: !!cinfo
                         Layout.fillWidth: true
-                        spacing: 2
+                        implicitHeight: 20
+                        spacing: 6
 
-                        RowLayout {
-                            Layout.fillWidth: true
-                            Text {
-                                Layout.fillWidth: true
-                                text: root.tr(sRow.modelData.labelKey, null, sRow.modelData.fallback)
-                                font.pixelSize: 11
-                                color: root.theme.muted
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
-                            }
-                            Text {
-                                text: String(Math.round(root.camState[sRow.modelData.key] !== undefined ? root.camState[sRow.modelData.key] : 0))
-                                    + (sRow.modelData.unit ? (" " + sRow.modelData.unit) : "")
-                                font.pixelSize: 11
-                                font.bold: true
-                                color: root.theme.text
-                                textFormat: Text.PlainText
-                            }
+                        Text {
+                            Layout.preferredWidth: Math.min(110, Math.round(slidersCol.width * 0.34))
+                            text: root.tr(sRow.modelData.labelKey, null, sRow.modelData.fallback)
+                            font.pixelSize: 11
+                            color: root.theme.muted
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
                         }
 
                         Slider {
                             id: vSlider
                             Layout.fillWidth: true
-                            implicitHeight: 22
+                            implicitHeight: 20
                             enabled: !root.preview && root.isOnline
                             from: sRow.cinfo ? sRow.cinfo.min : 0
                             to: sRow.cinfo ? sRow.cinfo.max : 100
@@ -217,7 +205,7 @@ Design.EdgeSurface {
                                 x: vSlider.leftPadding
                                 y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
                                 width: vSlider.availableWidth
-                                height: 6
+                                height: 5
                                 color: root.theme.surface
                                 border.color: root.theme.border
                                 fillColor: root.theme.accent
@@ -226,22 +214,33 @@ Design.EdgeSurface {
                             handle: Rectangle {
                                 x: vSlider.leftPadding + vSlider.visualPosition * (vSlider.availableWidth - width)
                                 y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
-                                width: 16
-                                height: 16
-                                radius: 8
+                                width: 14
+                                height: 14
+                                radius: 7
                                 color: vSlider.pressed ? root.theme.accent : root.theme.text
                                 border.width: 1
                                 border.color: root.theme.accent
                             }
                         }
+
+                        Text {
+                            Layout.preferredWidth: 44
+                            horizontalAlignment: Text.AlignRight
+                            text: String(Math.round(root.camState[sRow.modelData.key] !== undefined ? root.camState[sRow.modelData.key] : 0))
+                                + (sRow.modelData.unit ? (" " + sRow.modelData.unit) : "")
+                            font.pixelSize: 11
+                            font.bold: true
+                            color: root.theme.text
+                            textFormat: Text.PlainText
+                        }
                     }
                 }
 
-                // Anti-flicker segmented buttons (Off / 50 Hz / 60 Hz)
+                // Compact anti-flicker row (Off / 50 Hz / 60 Hz)
                 RowLayout {
                     Layout.fillWidth: true
                     visible: !!root.camCtrls.power_line_frequency
-                    spacing: 5
+                    spacing: 4
                     Text {
                         text: root.tr("camera.image.antiFlicker", null, "Anti-scintillement")
                         font.pixelSize: 11
@@ -258,8 +257,8 @@ Design.EdgeSurface {
                         ]
                         delegate: ImgBtn {
                             required property var modelData
-                            implicitHeight: 28
-                            implicitWidth: Math.max(48, implicitContentWidth + 12)
+                            implicitHeight: 24
+                            implicitWidth: Math.max(44, implicitContentWidth + 10)
                             activeState: Number(root.camState.power_line_frequency) === modelData.val
                             enabled: !root.preview && root.isOnline
                             text: modelData.label

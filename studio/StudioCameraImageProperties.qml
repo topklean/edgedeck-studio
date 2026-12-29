@@ -61,5 +61,12 @@ ColumnLayout {
                 if (idx >= 0 && idx < opts.length) panel.setPref("cameraId", opts[idx].id)
             }
         }
+
+        StudioSwitch {
+            Layout.fillWidth: true
+            text: panel.tr("studio.cameraImage.showTitle", null, "Afficher le titre du widget")
+            checked: panel.prefs.showTitle !== false
+            onToggled: panel.setPref("showTitle", checked)
+        }
     }
 }

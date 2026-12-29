@@ -2830,5 +2830,6 @@ var data = {
   "catalog.style.cameraImage": "Image V4L2",
   "studio.cameraImage.fold": "Image & Focus caméra",
   "widget.cameraImage.title": "Image & Focus caméra",
-  "widget.cameraImage.fpsShort": "FPS Auto"
+  "widget.cameraImage.fpsShort": "FPS Auto",
+  "studio.cameraImage.showTitle": "Afficher le titre du widget"
 }

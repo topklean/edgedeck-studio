@@ -4,10 +4,12 @@ var contract = {
     pluginId: "camera_image",
     schemaVersion: 1,
     defaults: {
-        cameraId: ""
+        cameraId: "",
+        showTitle: true
     },
     rules: {
-        cameraId: { type: "string", maxLength: 96 }
+        cameraId: { type: "string", maxLength: 96 },
+        showTitle: { type: "bool" }
     }
 }
 
