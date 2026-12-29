@@ -54,11 +54,11 @@ Design.EdgeSurface {
         property bool activeState: false
         hoverEnabled: !root.preview
         focusPolicy: Qt.NoFocus
-        padding: 3
-        implicitHeight: 26
+        padding: 4
+        implicitHeight: 30
         background: Design.EdgeButtonFace {
             appearance: root.theme
-            baseRadius: 6
+            baseRadius: 7
             normalColor: ibtn.activeState ? "#133022" : root.theme.surface
             filledColor: ibtn.activeState ? "#133022" : root.theme.surface
             pressedColor: root.theme.border
@@ -69,7 +69,7 @@ Design.EdgeSurface {
         }
         contentItem: Text {
             text: ibtn.text
-            font.pixelSize: 11
+            font.pixelSize: 12
             font.bold: ibtn.activeState
             color: ibtn.enabled ? root.theme.text : root.theme.muted
             horizontalAlignment: Text.AlignHCenter
@@ -81,15 +81,15 @@ Design.EdgeSurface {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 6
-        spacing: 4
+        anchors.margins: 10
+        spacing: 8
 
         // Optional title bar (hideable via Studio inspector to save vertical height)
         Text {
             Layout.fillWidth: true
             visible: root.prefs.showTitle !== false
             text: root.title || root.tr("widget.cameraImage.title", null, "Image & Focus caméra")
-            font.pixelSize: 12
+            font.pixelSize: 13
             font.bold: true
             color: root.theme.text
             elide: Text.ElideRight
@@ -99,7 +99,7 @@ Design.EdgeSurface {
         // Single-row top controls: AF / AWB / AE / FPS Auto / Reset
         RowLayout {
             Layout.fillWidth: true
-            spacing: 4
+            spacing: 6
             visible: root.isOnline
 
             ImgBtn {
@@ -156,7 +156,7 @@ Design.EdgeSurface {
             ColumnLayout {
                 id: slidersCol
                 width: parent.width
-                spacing: 3
+                spacing: 7
 
                 Repeater {
                     model: [
@@ -176,13 +176,13 @@ Design.EdgeSurface {
                         readonly property var cinfo: root.camCtrls ? root.camCtrls[modelData.key] : null
                         visible: !!cinfo
                         Layout.fillWidth: true
-                        implicitHeight: 20
-                        spacing: 6
+                        implicitHeight: 26
+                        spacing: 8
 
                         Text {
-                            Layout.preferredWidth: Math.min(110, Math.round(slidersCol.width * 0.34))
+                            Layout.preferredWidth: Math.min(126, Math.round(slidersCol.width * 0.34))
                             text: root.tr(sRow.modelData.labelKey, null, sRow.modelData.fallback)
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             color: root.theme.muted
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
@@ -191,7 +191,7 @@ Design.EdgeSurface {
                         Slider {
                             id: vSlider
                             Layout.fillWidth: true
-                            implicitHeight: 20
+                            implicitHeight: 24
                             enabled: !root.preview && root.isOnline
                             from: sRow.cinfo ? sRow.cinfo.min : 0
                             to: sRow.cinfo ? sRow.cinfo.max : 100
@@ -205,7 +205,7 @@ Design.EdgeSurface {
                                 x: vSlider.leftPadding
                                 y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
                                 width: vSlider.availableWidth
-                                height: 5
+                                height: 6
                                 color: root.theme.surface
                                 border.color: root.theme.border
                                 fillColor: root.theme.accent
@@ -214,9 +214,9 @@ Design.EdgeSurface {
                             handle: Rectangle {
                                 x: vSlider.leftPadding + vSlider.visualPosition * (vSlider.availableWidth - width)
                                 y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
-                                width: 14
-                                height: 14
-                                radius: 7
+                                width: 16
+                                height: 16
+                                radius: 8
                                 color: vSlider.pressed ? root.theme.accent : root.theme.text
                                 border.width: 1
                                 border.color: root.theme.accent
@@ -224,11 +224,11 @@ Design.EdgeSurface {
                         }
 
                         Text {
-                            Layout.preferredWidth: 44
+                            Layout.preferredWidth: 48
                             horizontalAlignment: Text.AlignRight
                             text: String(Math.round(root.camState[sRow.modelData.key] !== undefined ? root.camState[sRow.modelData.key] : 0))
                                 + (sRow.modelData.unit ? (" " + sRow.modelData.unit) : "")
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: true
                             color: root.theme.text
                             textFormat: Text.PlainText
@@ -240,10 +240,10 @@ Design.EdgeSurface {
                 RowLayout {
                     Layout.fillWidth: true
                     visible: !!root.camCtrls.power_line_frequency
-                    spacing: 4
+                    spacing: 6
                     Text {
                         text: root.tr("camera.image.antiFlicker", null, "Anti-scintillement")
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         color: root.theme.muted
                         Layout.fillWidth: true
                         elide: Text.ElideRight
@@ -257,8 +257,8 @@ Design.EdgeSurface {
                         ]
                         delegate: ImgBtn {
                             required property var modelData
-                            implicitHeight: 24
-                            implicitWidth: Math.max(44, implicitContentWidth + 10)
+                            implicitHeight: 28
+                            implicitWidth: Math.max(50, implicitContentWidth + 12)
                             activeState: Number(root.camState.power_line_frequency) === modelData.val
                             enabled: !root.preview && root.isOnline
                             text: modelData.label
