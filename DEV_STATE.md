@@ -1,19 +1,18 @@
-# État de développement — v0.8.7
+# État de développement — v0.8.8
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.7` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.7` — bandeau horizontal visuel des périphériques façon iCUE dans *Pages et widgets* (rendus réalistes par défaut des 5 Stream Deck, ratio réel des écrans Deck, recherche en ligne + URL + fichier local + détourage automatique du fond uni via `backend/device_artwork.py`, **`2 592` clés** EN/FR en parité stricte).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.8` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.8` — fenêtre d’import de visuel périphérique agrandie (`860×640`, grille 3 colonnes) et respect du zoom global `win.uiScale` sur toutes les boîtes de dialogue Studio (`StudioDeviceArtworkDialog`, `StudioPageIconDialog`, confirmations).
 
-## Dernier lot livré — Bandeau visuel périphériques & détourage auto (`0.8.7`)
-- **Studio & Backend (`feat/studio-visual-device-bar` → `main`)** :
-  - `studio/StudioDeviceBar.qml` + `studio/icons/devices/streamdeck-{xl,plus,mk2,mini,neo}.jpg` + `shell.qml` (`pixelWidth`/`pixelHeight`) : cartes illustrées repliables, ratio réel pour les écrans Deck, retrait du sélecteur `ÉCRANS DECK` de la colonne gauche.
-  - `backend/device_artwork.py` + `studio/StudioDeviceArtworkDialog.qml` + `StreamDeckRuntime.qml` : recherche hybride opt-in (Web + Wikimedia + Openverse), URL directe, fichier local, détourage auto par flood-fill bord (`--remove-bg`, `Pillow`, fallback sans crash si absent) et noms de fichiers horodatés.
-  - Docs : `docs/INSTALLATION.md` actualisé (`python-pillow`, `wtype`/`xdotool`, Stream Deck+).
-  - Validation : `test_streamdeck.js` (`135`), `test_i18n.js` (`2 592` clés), `test_streamdeck.py` (`9/9`), `tst_StreamDeckView.qml` (`9/9`), `qmllint` **PASS**.
+## Dernier lot livré — Zoom global boîtes de dialogue & lisibilité (`0.8.8`)
+- **Studio (`fix/dialogs-zoom-and-artwork-size` → `main`)** :
+  - `studio/StudioDeviceArtworkDialog.qml`, `studio/StudioPageIconDialog.qml`, `studio/StudioWindow.qml`, `studio/GlobalSettings.qml`, `studio/AccountSettings.qml`, `studio/StudioPages.qml` : mise à l’échelle par `uiScale` et agrandissement des vignettes/polices.
+  - Validation : `tst_StreamDeckView.qml` (`9/9`), `qmllint` **PASS**.
 
-## Lots précédents — `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.7`** : bandeau horizontal visuel des périphériques façon iCUE (`StudioDeviceBar.qml`), rendus produit réalistes des 5 Stream Deck, ratio réel des écrans Deck (`pixelWidth`/`pixelHeight`), recherche en ligne + URL + fichier local + détourage auto (`backend/device_artwork.py`), `docs/INSTALLATION.md` actualisé (`python-pillow`, `wtype`/`xdotool`, Stream Deck+), **`2 592` clés** EN/FR.
 - **`0.8.6`** : unification complète Deck ↔ Stream Deck (vocabulaire *Widgets*, noms/catégories harmonisés, inspecteur simplifié + parité Apparence & rendu `PluginActionWidget`, traduction intégrale EN/FR, macros unifiées par profil `profiles/<id>/macros.json` + `StudioMacroEditor` + suivi live `STOP` & annulation).
 - **`0.8.5`** : clic librairie Stream Deck non destructif (placement auto sur prochaine touche libre + toast discret centré en surimpression fade in/out), librairies Grille fixe `168 × 86 px` et Liste adaptative `240 px`/colonne.
 - **`0.8.4`** : refonte apparence touches Stream Deck (suppression barre supérieure, couleurs de fond complètes inactif/actif + contraste auto, images de fond & icônes inactif/actif `.png`/`.jpg`/`.webp`/`.svg` via `pick_image.py --allow-svg`, masquage auto de l’icône par défaut sur image de fond, bouton icône « Masquer le titre », drag & drop sans saut).

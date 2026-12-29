@@ -42,4 +42,4 @@
 - [ ] Périmètre/contrats respectés ; patch minimal et réversible.
 - [ ] Tests ciblés/globaux exécutés ; résultats réels (`PASS`/`FAIL`/`SKIP`) et limites consignés.
 - [ ] Docs/contextes/`DEV_STATE.md` actualisés ; `VERSION` cohérent (inchangé si partiel ou doc-only).
-- [ ] Si livraison : `docs/RELEASE.md` appliqué, push vérifié, SHA et retour arrière indiqués.
+- Si livraison : `docs/RELEASE.md` appliqué, push vérifié, SHA et retour arrière indiqués. Toute demande de fusion dans `main` implique automatiquement d'incrémenter le numéro de patch (`VERSION`) et de mettre à jour la documentation (`CHANGELOG.md`, `DEV_STATE.md`, docs/contextes concernés), sauf directive contraire.
