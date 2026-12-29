@@ -503,6 +503,43 @@ class StreamDeckTests(unittest.TestCase):
             self.assertEqual(loaded_msg["macros"]["macros"][0]["name"], "Intro Live")
             self.assertEqual(loaded_msg["macros"]["macros"][0]["steps"][1]["actionType"], "macro_delay")
 
+    def test_device_artwork_local_set_list_and_clear(self):
+        art_script = ROOT / "backend" / "device_artwork.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, EDGE_STUDIO_CONFIG=tmp)
+            # Minimal valid 1x1 PNG bytes
+            png_bytes = (
+                b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01"
+                b"\x08\x02\x00\x00\x00\x90wS\xde\x00\x00\x00\x0cIDATx\x9cc\xf8\xcf\xc0"
+                b"\x00\x00\x03\x01\x01\x00\x18\xdd\x8d\xb0\x00\x00\x00\x00IEND\xaeB`\x82"
+            )
+            src = Path(tmp) / "sample.png"
+            src.write_bytes(png_bytes)
+
+            res_set = subprocess.run(
+                [sys.executable, str(art_script), "set-file", "--device", "sd:XL-1", "--path", str(src), "--root", tmp],
+                text=True, capture_output=True, env=env, check=True,
+            )
+            msg_set = json.loads(res_set.stdout.strip().splitlines()[-1])
+            self.assertTrue(msg_set["ok"])
+            self.assertTrue(Path(msg_set["path"]).is_file())
+            self.assertIn("sd:XL-1", msg_set["artworks"])
+
+            res_list = subprocess.run(
+                [sys.executable, str(art_script), "list", "--root", tmp],
+                text=True, capture_output=True, env=env, check=True,
+            )
+            msg_list = json.loads(res_list.stdout.strip().splitlines()[-1])
+            self.assertEqual(msg_list["artworks"]["sd:XL-1"], msg_set["path"])
+
+            res_clr = subprocess.run(
+                [sys.executable, str(art_script), "clear", "--device", "sd:XL-1", "--root", tmp],
+                text=True, capture_output=True, env=env, check=True,
+            )
+            msg_clr = json.loads(res_clr.stdout.strip().splitlines()[-1])
+            self.assertTrue(msg_clr["ok"])
+            self.assertNotIn("sd:XL-1", msg_clr["artworks"])
+
 
 if __name__ == "__main__":
     unittest.main()

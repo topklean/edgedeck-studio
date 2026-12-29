@@ -145,13 +145,21 @@ ColumnLayout {
         visible: !editorPage.canvasMaximized && editorPage.unifiedDeckDisplays.length > 1
         devices: editorPage.unifiedDeckDisplays
         activeDeviceName: editorPage.activeUnifiedDeviceName
+        customArtworks: editorPage.sdRuntime ? (editorPage.sdRuntime.deviceArtworksRevision, editorPage.sdRuntime.deviceArtworks) : ({})
         i18n: editorPage.win ? editorPage.win.i18n : null
         collapsed: editorPage.deviceBarCollapsed
         onToggleCollapsedRequested: editorPage.deviceBarCollapsed = !editorPage.deviceBarCollapsed
+        onEditArtworkRequested: entry => { if (entry) deviceArtworkDialog.openForDevice(entry) }
         onSelectDeviceRequested: entry => {
             if (entry && editorPage.win && editorPage.win.service && typeof editorPage.win.service.editDisplayInStudio === "function")
                 editorPage.win.service.editDisplayInStudio(entry.name, entry.canvasCols || 64, entry.canvasRows || 18)
         }
+    }
+
+    StudioDeviceArtworkDialog {
+        id: deviceArtworkDialog
+        sdRuntime: editorPage.sdRuntime
+        i18n: editorPage.win ? editorPage.win.i18n : null
     }
 
     Item {

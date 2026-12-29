@@ -106,7 +106,7 @@ Item {
         id: deviceBar
         x: 0; y: 660; width: 900; height: 82
         devices: [
-            { name: "HDMI-A-1", label: "Deck Principal", canvasCols: 64, canvasRows: 18 },
+            { name: "HDMI-A-1", label: "Deck Principal", pixelWidth: 2560, pixelHeight: 720, canvasCols: 64, canvasRows: 18 },
             { name: "sd:XL-1", serial: "XL-1", deviceKind: "streamdeck", sdModel: "xl", keys: 32, dials: 0, connected: true, virtual: false, label: "Stream Deck XL" },
             { name: "sd:PLUS-1", serial: "PLUS-1", deviceKind: "streamdeck", sdModel: "plus", keys: 8, dials: 4, connected: true, virtual: false, label: "Stream Deck+" }
         ]
@@ -307,9 +307,22 @@ Item {
 
         function test_visual_device_bar_artwork_selection_and_collapse() {
             compare(deviceBar.artworkFileFor(deviceBar.devices[0]), "deck-screen.svg")
-            compare(deviceBar.artworkFileFor(deviceBar.devices[1]), "streamdeck-xl.svg")
-            compare(deviceBar.artworkFileFor(deviceBar.devices[2]), "streamdeck-plus.svg")
+            compare(deviceBar.artworkFileFor(deviceBar.devices[1]), "streamdeck-xl.jpg")
+            compare(deviceBar.artworkFileFor(deviceBar.devices[2]), "streamdeck-plus.jpg")
             compare(deviceBar.artworkFileFor({ artworkPath: "/tmp/custom-plus.png" }), "/tmp/custom-plus.png")
+
+            // True aspect-ratio calculation for Deck screens (ultrawide vs 16:9 vs vertical)
+            const ultra = deviceBar.fittedScreenSize({ pixelWidth: 2560, pixelHeight: 720 }, 68, 42)
+            const fhd = deviceBar.fittedScreenSize({ pixelWidth: 1920, pixelHeight: 1080 }, 68, 42)
+            const vert = deviceBar.fittedScreenSize({ pixelWidth: 1080, pixelHeight: 1920 }, 68, 42)
+            verify(ultra.width > fhd.height && ultra.height < fhd.height)
+            verify(vert.height > vert.width)
+            compare(deviceBar.subtitleFor(deviceBar.devices[0]), "2560×720")
+
+            // Custom artwork override takes precedence over default fallback
+            deviceBar.customArtworks = { "sd:XL-1": "/tmp/user-xl.png" }
+            compare(deviceBar.artworkFileFor(deviceBar.devices[1]), "/tmp/user-xl.png")
+            deviceBar.customArtworks = ({})
 
             scene.selectedDeviceNames = []
             const plusCard = findChild(deviceBar, "deviceBarCard_sd:PLUS-1")

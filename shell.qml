@@ -247,6 +247,8 @@ ShellRoot {
                 model: screenObj && screenObj.model ? String(screenObj.model) : "",
                 primary: primary,
                 fullscreen: root.isDisplayFullscreen(name),
+                pixelWidth: screenObj && Number(screenObj.width) > 0 ? Math.round(Number(screenObj.width)) : 0,
+                pixelHeight: screenObj && Number(screenObj.height) > 0 ? Math.round(Number(screenObj.height)) : 0,
                 canvasCols: cfg && Number.isInteger(cfg.canvasCols) ? cfg.canvasCols : rec.cols,
                 canvasRows: cfg && Number.isInteger(cfg.canvasRows) ? cfg.canvasRows : rec.rows
             })
