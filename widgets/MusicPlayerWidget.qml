@@ -794,15 +794,11 @@ Design.EdgeSurface {
             readonly property int dockHeight: root.compactHeight ? 36 : 40
             readonly property int dockReserved: dockHeight + dockMargin * 2
 
-            // PRIMARY VIEW: Clean Full-Frame Now Playing (Cover left + Metadata & Waveform right)
+            // PRIMARY VIEW: Clean Full-Frame Now Playing (Vertically centered Cover left + Full-height Waveform right)
             MusicMod.MusicNowPlayingView {
                 id: nowPlayingView
                 host: root
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: splitHost.dockReserved - 4
+                anchors.fill: parent
                 z: 2
                 visible: opacity > 0.01
                 opacity: root.libraryOpen ? 0.0 : 1.0

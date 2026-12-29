@@ -16,12 +16,13 @@ Item {
     }
 
     readonly property bool narrowLayout: width < 460
-    readonly property int padH: narrowLayout ? 10 : (host.compactHeight ? 14 : 20)
-    readonly property int padV: host.compactHeight ? 6 : 12
+    readonly property int padH: narrowLayout ? 12 : (host.compactHeight ? 16 : 22)
+    readonly property int padV: host.compactHeight ? 8 : 16
+    readonly property int colGap: narrowLayout ? 14 : 24
     readonly property int coverTargetSize: {
         const availH = Math.max(96, height - padV * 2)
         const availW = narrowLayout ? Math.max(96, width * 0.42) : Math.max(130, width * 0.46)
-        return Math.round(Math.max(96, Math.min(availH, availW, 460)))
+        return Math.round(Math.max(96, Math.min(availH, availW, 480)))
     }
     readonly property real chromeTargetOpacity: host.chromeActive ? 1.0 : 0.0
 
@@ -72,289 +73,289 @@ Item {
         onTriggered: if (!coverFlipAnim.running) coverFlipAnim.start()
     }
 
-    RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: nowPlayingRoot.padH
+    // FULL-HEIGHT FRAMELESS WAVEFORM LAYER (z: 1 — underneath cover, text and dock, above backdrop only)
+    Item {
+        id: waveformZone
+        anchors.left: coverFlipStage.right
+        anchors.leftMargin: nowPlayingRoot.colGap
+        anchors.right: parent.right
         anchors.rightMargin: nowPlayingRoot.padH
-        anchors.topMargin: nowPlayingRoot.padV
-        anchors.bottomMargin: nowPlayingRoot.padV
-        spacing: nowPlayingRoot.narrowLayout ? 14 : 24
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        z: 1
 
-        // LEFT COLUMN: Large square album art (always visible) + info pills & Up Next below (auto-fade)
-        ColumnLayout {
-            Layout.preferredWidth: nowPlayingRoot.coverTargetSize
-            Layout.alignment: Qt.AlignVCenter
-            spacing: host.compactHeight ? 6 : 10
+        MusicWaveformView {
+            id: waveView
+            host: nowPlayingRoot.host
+            anchors.fill: parent
+            anchors.topMargin: host.compactHeight ? 6 : 14
+            anchors.bottomMargin: host.compactHeight ? 6 : 14
+        }
+    }
 
-            // Large rounded square album artwork with soft elevation shadow + 30s 3D flip
+    // LEFT: Perfectly vertically centered large rounded square album artwork + 30s 3D flip (z: 4)
+    Item {
+        id: coverFlipStage
+        anchors.left: parent.left
+        anchors.leftMargin: nowPlayingRoot.padH
+        anchors.verticalCenter: parent.verticalCenter
+        width: nowPlayingRoot.coverTargetSize
+        height: nowPlayingRoot.coverTargetSize
+        z: 4
+        scale: nowPlayingRoot.coverFlipScale
+        transform: Rotation {
+            origin.x: coverFlipStage.width / 2
+            origin.y: coverFlipStage.height / 2
+            axis { x: 0; y: 1; z: 0 }
+            angle: nowPlayingRoot.coverFlipAngle
+        }
+
+        Rectangle {
+            id: coverShadowSource
+            anchors.fill: parent
+            radius: nowPlayingRoot.coverTargetSize >= 170 ? 20 : 12
+            color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.72)
+            border.width: 1
+            border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.16)
+            clip: true
+
+            // Un-mirror content when showing the back face (90..270 deg) so cover/icon stays upright
             Item {
-                id: coverFlipStage
-                Layout.preferredWidth: nowPlayingRoot.coverTargetSize
-                Layout.preferredHeight: nowPlayingRoot.coverTargetSize
-                Layout.alignment: Qt.AlignHCenter
-                scale: nowPlayingRoot.coverFlipScale
-                transform: Rotation {
-                    origin.x: coverFlipStage.width / 2
-                    origin.y: coverFlipStage.height / 2
-                    axis { x: 0; y: 1; z: 0 }
-                    angle: nowPlayingRoot.coverFlipAngle
+                anchors.fill: parent
+                transform: Scale {
+                    origin.x: coverShadowSource.width / 2
+                    xScale: nowPlayingRoot.showingBackFace ? -1 : 1
                 }
 
-                Rectangle {
-                    id: coverShadowSource
+                Image {
+                    id: coverArtImage
                     anchors.fill: parent
-                    radius: nowPlayingRoot.coverTargetSize >= 170 ? 20 : 12
-                    color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.72)
-                    border.width: 1
-                    border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.16)
-                    clip: true
+                    source: host.currentCoverUrl
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(512, 512)
+                    mipmap: true
+                    smooth: true
+                    asynchronous: true
+                    cache: true
+                    visible: status === Image.Ready
+                }
 
-                    // Un-mirror content when showing the back face (90..270 deg) so cover/icon stays upright
-                    Item {
-                        anchors.fill: parent
-                        transform: Scale {
-                            origin.x: coverShadowSource.width / 2
-                            xScale: nowPlayingRoot.showingBackFace ? -1 : 1
-                        }
-
-                        Image {
-                            id: coverArtImage
-                            anchors.fill: parent
-                            source: host.currentCoverUrl
-                            fillMode: Image.PreserveAspectCrop
-                            sourceSize: Qt.size(512, 512)
-                            mipmap: true
-                            smooth: true
-                            asynchronous: true
-                            cache: true
-                            visible: status === Image.Ready
-                        }
-
-                        // Clean glass fallback with musical note icon when no cover art is available
-                        Item {
-                            anchors.fill: parent
-                            visible: coverArtImage.status !== Image.Ready
-                            Rectangle {
-                                anchors.fill: parent
-                                gradient: Gradient {
-                                    GradientStop { position: 0.0; color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.24) }
-                                    GradientStop { position: 1.0; color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.88) }
-                                }
-                            }
-                            Canvas {
-                                id: fallbackMusicNote
-                                anchors.centerIn: parent
-                                width: Math.round(parent.width * 0.42)
-                                height: width
-                                property color inkCol: host.theme.accent
-                                onInkColChanged: requestPaint()
-                                onWidthChanged: requestPaint()
-                                onPaint: {
-                                    const ctx = getContext("2d")
-                                    ctx.clearRect(0, 0, width, height)
-                                    ctx.save()
-                                    ctx.scale(width / 48, height / 48)
-                                    ctx.strokeStyle = inkCol
-                                    ctx.fillStyle = inkCol
-                                    ctx.lineWidth = 2.6
-                                    ctx.lineCap = "round"
-                                    ctx.lineJoin = "round"
-                                    ctx.beginPath()
-                                    ctx.moveTo(19, 34); ctx.lineTo(19, 13); ctx.lineTo(35, 9.5); ctx.lineTo(35, 30)
-                                    ctx.stroke()
-                                    ctx.beginPath(); ctx.arc(14.5, 34.5, 4.6, 0, Math.PI * 2); ctx.fill()
-                                    ctx.beginPath(); ctx.arc(30.5, 30.5, 4.6, 0, Math.PI * 2); ctx.fill()
-                                    ctx.restore()
-                                }
-                                Component.onCompleted: requestPaint()
-                            }
-                        }
-                    }
-
-                    // Subtle hover veil
+                // Clean glass fallback with musical note icon when no cover art is available
+                Item {
+                    anchors.fill: parent
+                    visible: coverArtImage.status !== Image.Ready
                     Rectangle {
                         anchors.fill: parent
-                        color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, coverClickArea.containsMouse ? 0.08 : 0.0)
-                        Behavior on color { ColorAnimation { duration: 140 } }
-                    }
-
-                    MouseArea {
-                        id: coverClickArea
-                        anchors.fill: parent
-                        enabled: !host.preview && !!host.currentTrack
-                        hoverEnabled: true
-                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                        onClicked: {
-                            host.wakeChrome()
-                            host.locateCurrentTrackInLibrary()
+                        gradient: Gradient {
+                            GradientStop { position: 0.0; color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.24) }
+                            GradientStop { position: 1.0; color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.88) }
                         }
                     }
+                    Canvas {
+                        id: fallbackMusicNote
+                        anchors.centerIn: parent
+                        width: Math.round(parent.width * 0.42)
+                        height: width
+                        property color inkCol: host.theme.accent
+                        onInkColChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            ctx.save()
+                            ctx.scale(width / 48, height / 48)
+                            ctx.strokeStyle = inkCol
+                            ctx.fillStyle = inkCol
+                            ctx.lineWidth = 2.6
+                            ctx.lineCap = "round"
+                            ctx.lineJoin = "round"
+                            ctx.beginPath()
+                            ctx.moveTo(19, 34); ctx.lineTo(19, 13); ctx.lineTo(35, 9.5); ctx.lineTo(35, 30)
+                            ctx.stroke()
+                            ctx.beginPath(); ctx.arc(14.5, 34.5, 4.6, 0, Math.PI * 2); ctx.fill()
+                            ctx.beginPath(); ctx.arc(30.5, 30.5, 4.6, 0, Math.PI * 2); ctx.fill()
+                            ctx.restore()
+                        }
+                        Component.onCompleted: requestPaint()
+                    }
                 }
+            }
 
-                // Soft drop shadow around cover art
-                MultiEffect {
-                    source: coverShadowSource
-                    anchors.fill: coverShadowSource
-                    shadowEnabled: true
-                    shadowColor: Qt.rgba(0, 0, 0, 0.48)
-                    shadowBlur: 0.75
-                    shadowVerticalOffset: 8
-                    shadowHorizontalOffset: 0
-                    autoPaddingEnabled: true
-                    z: -1
+            // Subtle hover veil
+            Rectangle {
+                anchors.fill: parent
+                color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, coverClickArea.containsMouse ? 0.08 : 0.0)
+                Behavior on color { ColorAnimation { duration: 140 } }
+            }
+
+            MouseArea {
+                id: coverClickArea
+                anchors.fill: parent
+                enabled: !host.preview && !!host.currentTrack
+                hoverEnabled: true
+                cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                onClicked: {
+                    host.wakeChrome()
+                    host.locateCurrentTrackInLibrary()
                 }
             }
         }
 
-        // RIGHT COLUMN: Title/Artist (auto-fade) + Tall frameless Waveform (always visible) + Times (auto-fade)
+        // Soft drop shadow around cover art
+        MultiEffect {
+            source: coverShadowSource
+            anchors.fill: coverShadowSource
+            shadowEnabled: true
+            shadowColor: Qt.rgba(0, 0, 0, 0.48)
+            shadowBlur: 0.75
+            shadowVerticalOffset: 8
+            shadowHorizontalOffset: 0
+            autoPaddingEnabled: true
+            z: -1
+        }
+    }
+
+    // FLOATING TEXT OVERLAY OVER WAVEFORM (z: 3 — auto-fades on idle so only Cover + Waveform remain)
+    Item {
+        anchors.left: waveformZone.left
+        anchors.right: waveformZone.right
+        anchors.top: parent.top
+        anchors.bottom: parent.bottom
+        z: 3
+
+        // Top: Track title & Artist/Album
         ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            Layout.alignment: Qt.AlignVCenter
-            spacing: host.compactHeight ? 4 : 8
-
-            Item { Layout.fillHeight: true; Layout.maximumHeight: 10 }
-
-            // Track title & Artist/Album (auto-fades on idle so only Cover + Waveform remain)
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 3
-                opacity: nowPlayingRoot.chromeTargetOpacity
-                enabled: host.chromeActive
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: host.chromeActive ? 180 : 480
-                        easing.type: Easing.InOutCubic
-                    }
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: host.currentTitle
-                    color: host.theme.text
-                    font.pixelSize: nowPlayingRoot.narrowLayout ? 16 : (host.compactHeight ? 18 : 24)
-                    font.bold: true
-                    maximumLineCount: 2
-                    wrapMode: Text.WordWrap
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-                    Item {
-                        Layout.fillWidth: true
-                        implicitHeight: artistAlbumTxt.implicitHeight
-                        Text {
-                            id: artistAlbumTxt
-                            anchors.left: parent.left
-                            anchors.right: parent.right
-                            text: host.currentSubtitle
-                            color: artistAlbumClickArea.containsMouse ? host.theme.accent : host.theme.muted
-                            font.pixelSize: nowPlayingRoot.narrowLayout ? 12 : (host.compactHeight ? 13 : 15)
-                            elide: Text.ElideRight
-                            textFormat: Text.PlainText
-                        }
-                        MouseArea {
-                            id: artistAlbumClickArea
-                            anchors.fill: parent
-                            enabled: !host.preview && host.chromeActive && !!host.currentTrack
-                            hoverEnabled: true
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: host.locateCurrentTrackInLibrary()
-                        }
-                    }
-                    Text {
-                        id: nowPlayingFormatPill
-                        visible: host.prefs.showFormatBadge && host.currentFormatLabel.length > 0
-                        text: host.currentFormatLabel
-                        color: host.currentTrackLossless ? host.theme.accent : host.theme.muted
-                        font.pixelSize: 10
-                        font.bold: host.currentTrackLossless
-                        opacity: 0.85
-                        textFormat: Text.PlainText
-                    }
-                    MusicPlayerBtn {
-                        id: nowPlayingLocateBtn
-                        theme: nowPlayingRoot.host.theme
-                        preview: nowPlayingRoot.host.preview
-                        visible: !host.preview && !!host.currentTrack
-                        btnSize: 22
-                        glyph: "grid"
-                        glyphSize: 11
-                        tip: host.tr("music.locateCurrentTip", null, "Afficher cet album dans la bibliothèque")
-                        onClicked: host.locateCurrentTrackInLibrary()
-                    }
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.top: parent.top
+            anchors.topMargin: host.compactHeight ? 8 : 16
+            spacing: 3
+            opacity: nowPlayingRoot.chromeTargetOpacity
+            enabled: host.chromeActive
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: host.chromeActive ? 180 : 480
+                    easing.type: Easing.InOutCubic
                 }
             }
 
-            // Wide tall frameless scrubbable waveform (ALWAYS visible at full opacity)
-            MusicWaveformView {
-                id: waveView
-                host: nowPlayingRoot.host
+            Text {
                 Layout.fillWidth: true
-                Layout.fillHeight: true
-                Layout.minimumHeight: host.compactHeight ? 72 : 130
-                Layout.maximumHeight: 300
+                text: host.currentTitle
+                color: host.theme.text
+                font.pixelSize: nowPlayingRoot.narrowLayout ? 16 : (host.compactHeight ? 18 : 24)
+                font.bold: true
+                maximumLineCount: 2
+                wrapMode: Text.WordWrap
+                elide: Text.ElideRight
+                textFormat: Text.PlainText
             }
 
-            // Elapsed / Up Next / Duration row (auto-fades on idle)
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
-                opacity: nowPlayingRoot.chromeTargetOpacity
-                Behavior on opacity {
-                    NumberAnimation {
-                        duration: host.chromeActive ? 180 : 480
-                        easing.type: Easing.InOutCubic
-                    }
-                }
-                Text {
-                    text: MusicLogic.formatTime(host.positionMs)
-                    color: host.theme.muted
-                    font.pixelSize: 11
-                    textFormat: Text.PlainText
-                }
-                RowLayout {
-                    id: upNextRow
-                    visible: !host.compactHeight && host.upNextText.length > 0
-                    Layout.fillWidth: true
-                    spacing: 4
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        Layout.maximumWidth: Math.max(80, nowPlayingRoot.width * 0.32)
-                        text: host.upNextText
-                        color: (host.upNextInfo && host.upNextInfo.source === "queue") ? host.theme.accent : host.theme.muted
-                        font.pixelSize: 10
-                        elide: Text.ElideRight
-                        opacity: 0.78
-                        textFormat: Text.PlainText
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !host.preview && host.chromeActive
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                host.backdropMenuOpen = false
-                                host.queuePanelOpen = !host.queuePanelOpen
-                            }
-                        }
-                    }
-                    Item { Layout.fillWidth: true }
-                }
                 Item {
-                    visible: !upNextRow.visible
                     Layout.fillWidth: true
+                    implicitHeight: artistAlbumTxt.implicitHeight
+                    Text {
+                        id: artistAlbumTxt
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        text: host.currentSubtitle
+                        color: artistAlbumClickArea.containsMouse ? host.theme.accent : host.theme.muted
+                        font.pixelSize: nowPlayingRoot.narrowLayout ? 12 : (host.compactHeight ? 13 : 15)
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    MouseArea {
+                        id: artistAlbumClickArea
+                        anchors.fill: parent
+                        enabled: !host.preview && host.chromeActive && !!host.currentTrack
+                        hoverEnabled: true
+                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        onClicked: host.locateCurrentTrackInLibrary()
+                    }
                 }
                 Text {
-                    text: MusicLogic.formatTime(host.durationMs)
-                    color: host.theme.muted
-                    font.pixelSize: 11
+                    id: nowPlayingFormatPill
+                    visible: host.prefs.showFormatBadge && host.currentFormatLabel.length > 0
+                    text: host.currentFormatLabel
+                    color: host.currentTrackLossless ? host.theme.accent : host.theme.muted
+                    font.pixelSize: 10
+                    font.bold: host.currentTrackLossless
+                    opacity: 0.85
                     textFormat: Text.PlainText
+                }
+                MusicPlayerBtn {
+                    id: nowPlayingLocateBtn
+                    theme: nowPlayingRoot.host.theme
+                    preview: nowPlayingRoot.host.preview
+                    visible: !host.preview && !!host.currentTrack
+                    btnSize: 22
+                    glyph: "grid"
+                    glyphSize: 11
+                    tip: host.tr("music.locateCurrentTip", null, "Afficher cet album dans la bibliothèque")
+                    onClicked: host.locateCurrentTrackInLibrary()
                 }
             }
+        }
 
-            Item { Layout.fillHeight: true; Layout.maximumHeight: 10 }
+        // Bottom: Elapsed / Up Next / Duration row (above floating dock, auto-fades on idle)
+        RowLayout {
+            anchors.left: parent.left
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: host.compactHeight ? 46 : 54
+            spacing: 8
+            opacity: nowPlayingRoot.chromeTargetOpacity
+            Behavior on opacity {
+                NumberAnimation {
+                    duration: host.chromeActive ? 180 : 480
+                    easing.type: Easing.InOutCubic
+                }
+            }
+            Text {
+                text: MusicLogic.formatTime(host.positionMs)
+                color: host.theme.muted
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
+            RowLayout {
+                id: upNextRow
+                visible: !host.compactHeight && host.upNextText.length > 0
+                Layout.fillWidth: true
+                spacing: 4
+                Item { Layout.fillWidth: true }
+                Text {
+                    Layout.maximumWidth: Math.max(80, nowPlayingRoot.width * 0.32)
+                    text: host.upNextText
+                    color: (host.upNextInfo && host.upNextInfo.source === "queue") ? host.theme.accent : host.theme.muted
+                    font.pixelSize: 10
+                    elide: Text.ElideRight
+                    opacity: 0.78
+                    textFormat: Text.PlainText
+                    MouseArea {
+                        anchors.fill: parent
+                        enabled: !host.preview && host.chromeActive
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            host.backdropMenuOpen = false
+                            host.queuePanelOpen = !host.queuePanelOpen
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+            Item {
+                visible: !upNextRow.visible
+                Layout.fillWidth: true
+            }
+            Text {
+                text: MusicLogic.formatTime(host.durationMs)
+                color: host.theme.muted
+                font.pixelSize: 11
+                textFormat: Text.PlainText
+            }
         }
     }
 }
