@@ -1589,20 +1589,16 @@ ColumnLayout {
                     }
                     ctx.stroke()
 
-                    // Larger, brighter "+" crosses at major grid vertices
+                    // Brighter vertex dots at major grid intersections (no crosses)
                     ctx.setLineDash([])
-                    ctx.strokeStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.72)
-                    const arm = 4
-                    ctx.beginPath()
+                    ctx.fillStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.78)
                     for (let c = inc; c < cols; c += inc) {
-                        const x = Math.round(c * dx) + 0.5
+                        const x = Math.round(c * dx)
                         for (let r = inc; r < rows; r += inc) {
-                            const y = Math.round(r * dy) + 0.5
-                            ctx.moveTo(x - arm, y); ctx.lineTo(x + arm, y)
-                            ctx.moveTo(x, y - arm); ctx.lineTo(x, y + arm)
+                            const y = Math.round(r * dy)
+                            ctx.fillRect(x - 0.5, y - 0.5, 2, 2)
                         }
                     }
-                    ctx.stroke()
                 }
             }
             // Primary target drop shadow: borderless shaded footprint.
