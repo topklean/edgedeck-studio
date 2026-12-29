@@ -27,11 +27,15 @@ Item {
         readonly property real renderProg: host.progressRatio
         readonly property string renderStyle: host.activeWaveformStyle
         readonly property string renderMode: host.prefs.waveformMode
+        readonly property string renderPlayheadStyle: host.prefs.playheadStyle || "needle"
+        readonly property bool renderPlayheadEngaged: host.scrubbing || scrubArea.containsMouse
         readonly property var renderTheme: host.theme
         onRenderBarsChanged: requestPaint()
         onRenderProgChanged: requestPaint()
         onRenderStyleChanged: requestPaint()
         onRenderModeChanged: requestPaint()
+        onRenderPlayheadStyleChanged: requestPaint()
+        onRenderPlayheadEngagedChanged: requestPaint()
         onRenderThemeChanged: requestPaint()
         onWidthChanged: requestPaint()
         onHeightChanged: requestPaint()
@@ -40,7 +44,9 @@ Item {
             getContext("2d"), width, height,
             renderBars, renderProg, renderStyle, renderMode,
             renderTheme, host.isPlaying, host.liveLevel, host.livePhase,
-            waveContainer.playheadOpacity
+            waveContainer.playheadOpacity,
+            renderPlayheadStyle,
+            renderPlayheadEngaged
         )
     }
 

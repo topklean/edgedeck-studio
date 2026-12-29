@@ -444,6 +444,14 @@ eq(M.contract.rules.dockPosX(0.35), 0.35);
 eq(M.contract.rules.dockPosY(1.8), 1);
 ok(musicUiQml.includes('id: dockDragGrip') && musicUiQml.includes('id: playheadHandle'), 'Draggable dock grip handle and localized vertical playhead scrub zone wired');
 ok(widgetQml.includes('MusicMod.MusicPlaylistsSidebar') && widgetQml.includes('id: viewModeSegmentedBar'), 'Glassmorphic Playlists sidebar and segmented view-mode switcher wired in Library view');
+eq(M.PLAYHEAD_STYLES.length, 5);
+eq(M.contract.rules.playheadStyle('needle'), 'needle');
+eq(M.contract.rules.playheadStyle('wave_fit'), 'wave_fit');
+eq(M.contract.rules.playheadStyle('capsule'), 'capsule');
+eq(M.contract.rules.playheadStyle('orb'), 'orb');
+eq(M.contract.rules.playheadStyle('full'), 'full');
+eq(M.contract.rules.playheadStyle('invalid'), undefined);
+ok(propsQml.includes('id: playheadStyleCombo'), 'Studio exposes playheadStyle selector');
 ok(widgetQml.includes('id: hdFilterPill') && widgetQml.includes('id: genreFilterPill') && serviceQml.includes('"list-genres"') && musicUiQml.includes('music.ctxViewArtist'), 'HD lossless filter, Genre picker overlay and Artists view wired across UI and MusicService');
 ok(M.VIEW_MODES.some(m => m.id === 'artists') && M.normalizeViewMode('artists') === 'artists', 'VIEW_MODES includes artists mode');
 const artistGroups = M.groupTracksByArtist([

@@ -977,6 +977,22 @@ ColumnLayout {
             onActivated: panel.setSetting("waveformStyle", ids[currentIndex])
         }
 
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.playheadStyle", null, "Style du repère de lecture") }
+        StudioComboBox {
+            id: playheadStyleCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: { void panel.activeLocale; return MusicLogic.PLAYHEAD_STYLES.map(s => MusicLogic.playheadStyleLabel(s.id, panel.i18n)) }
+            readonly property var ids: MusicLogic.PLAYHEAD_STYLES.map(s => s.id)
+            Binding {
+                target: playheadStyleCombo
+                property: "currentIndex"
+                value: Math.max(0, playheadStyleCombo.ids.indexOf(panel.prefs.playheadStyle))
+            }
+            onActivated: panel.setSetting("playheadStyle", ids[currentIndex])
+        }
+
         StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.defaultView", null, "Affichage par défaut") }
         StudioComboBox {
             id: viewModeCombo

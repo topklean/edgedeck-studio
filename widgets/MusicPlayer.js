@@ -31,6 +31,23 @@ var WAVEFORM_STYLES = [
     { id: "line", label: "Courbe oscilloscope", shortLabel: "Oscillo" }
 ];
 
+var PLAYHEAD_STYLES = [
+    { id: "needle", label: "Aiguille centrale fondue" },
+    { id: "wave_fit", label: "Aiguille collée à l’onde" },
+    { id: "capsule", label: "Capsule courte minimaliste" },
+    { id: "orb", label: "Orbe lumineux centré" },
+    { id: "full", label: "Barre complète (classique)" }
+];
+
+function playheadStyleLabel(id, t) {
+    const found = PLAYHEAD_STYLES.find(s => s.id === id);
+    return found ? _tr(t, "music.playheadStyle." + found.id, null, found.label) : String(id || "");
+}
+
+function normalizePlayheadStyle(v) {
+    return ["needle", "wave_fit", "capsule", "orb", "full"].indexOf(v) >= 0 ? v : undefined;
+}
+
 function waveformStyleLabel(id, t) {
     const found = WAVEFORM_STYLES.find(s => s.id === id);
     return found ? _tr(t, "music.waveformStyle." + found.id, null, found.label) : String(id || "");
@@ -313,6 +330,7 @@ function preferences(value) {
         showFormatBadge: typeof p.showFormatBadge === "boolean" ? p.showFormatBadge : true,
         waveformMode: normalizeWaveformMode(p.waveformMode) || "both",
         waveformStyle: normalizeWaveformStyle(p.waveformStyle) || "capsule",
+        playheadStyle: normalizePlayheadStyle(p.playheadStyle) || "needle",
         repeatMode: normalizeRepeatMode(p.repeatMode) || "all",
         shuffle: typeof p.shuffle === "boolean" ? p.shuffle : false,
         volume: normalizeVolume(p.volume) !== undefined ? normalizeVolume(p.volume) : 75,
@@ -350,6 +368,7 @@ var contract = {
         showFormatBadge: v => typeof v === "boolean" ? v : undefined,
         waveformMode: v => normalizeWaveformMode(v),
         waveformStyle: v => normalizeWaveformStyle(v),
+        playheadStyle: v => normalizePlayheadStyle(v),
         repeatMode: v => normalizeRepeatMode(v),
         shuffle: v => typeof v === "boolean" ? v : undefined,
         volume: v => normalizeVolume(v),
@@ -1071,32 +1090,158 @@ function drawRoundBar(ctx, x, y, w, h, r) {
     ctx.fill();
 }
 
-function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha) {
+function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha, playheadStyle, localAmp, activeInteraction) {
     const alpha = (typeof playheadAlpha === "number" && Number.isFinite(playheadAlpha))
         ? Math.max(0, Math.min(1, playheadAlpha))
         : 1.0;
     if (alpha <= 0.01) return;
-    if (playing) {
+    const style = normalizePlayheadStyle(playheadStyle) || "needle";
+    const midY = h * 0.5;
+    const innerH = Math.max(12, h - 2 * padY);
+    const amp = (typeof localAmp === "number" && Number.isFinite(localAmp)) ? Math.max(0.08, Math.min(1, localAmp)) : 0.45;
+    const engaged = !!activeInteraction;
+
+    if (style === "full") {
+        if (playing) {
+            ctx.beginPath();
+            ctx.moveTo(splitX, padY);
+            ctx.lineTo(splitX, h - padY);
+            ctx.strokeStyle = accent;
+            ctx.globalAlpha = 0.28 * alpha;
+            ctx.lineWidth = 5;
+            ctx.stroke();
+        }
         ctx.beginPath();
         ctx.moveTo(splitX, padY);
         ctx.lineTo(splitX, h - padY);
-        ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.28 * alpha;
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = 0.92 * alpha;
+        ctx.lineWidth = 1.6;
+        ctx.stroke();
+        if (typeof ctx.arc === "function") {
+            ctx.beginPath();
+            ctx.arc(splitX, padY + 1.5, 2.2, 0, Math.PI * 2);
+            ctx.fillStyle = playing ? accent : ink;
+            ctx.globalAlpha = 0.95 * alpha;
+            ctx.fill();
+        }
+        return;
+    }
+
+    if (style === "capsule") {
+        const capH = Math.min(innerH * 0.72, engaged ? 46 : 32);
+        const capW = engaged ? 5.5 : 4.2;
+        if (playing || engaged) {
+            ctx.fillStyle = accent;
+            ctx.globalAlpha = (engaged ? 0.34 : 0.24) * alpha;
+            fillRoundedRect(ctx, splitX - (capW + 5) * 0.5, midY - capH * 0.5 - 2, capW + 5, capH + 4, (capW + 5) * 0.5);
+        }
+        ctx.fillStyle = engaged ? accent : ink;
+        ctx.globalAlpha = 0.94 * alpha;
+        fillRoundedRect(ctx, splitX - capW * 0.5, midY - capH * 0.5, capW, capH, capW * 0.5);
+        return;
+    }
+
+    if (style === "orb") {
+        if (engaged) {
+            const halfH = Math.min(innerH * 0.42, 64);
+            const g = ctx.createLinearGradient(0, midY - halfH, 0, midY + halfH);
+            g.addColorStop(0, "transparent");
+            g.addColorStop(0.5, accent);
+            g.addColorStop(1, "transparent");
+            ctx.beginPath();
+            ctx.moveTo(splitX, midY - halfH);
+            ctx.lineTo(splitX, midY + halfH);
+            ctx.strokeStyle = g;
+            ctx.globalAlpha = 0.55 * alpha;
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+        }
+        if (typeof ctx.arc === "function") {
+            const rOuter = engaged ? 11 : (playing ? 9.5 : 7.5);
+            const rCore = engaged ? 4.4 : 3.6;
+            ctx.beginPath();
+            ctx.arc(splitX, midY, rOuter, 0, Math.PI * 2);
+            ctx.fillStyle = accent;
+            ctx.globalAlpha = (engaged ? 0.30 : 0.22) * alpha;
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(splitX, midY, rCore, 0, Math.PI * 2);
+            ctx.fillStyle = ink;
+            ctx.globalAlpha = 0.96 * alpha;
+            ctx.fill();
+        }
+        return;
+    }
+
+    if (style === "wave_fit") {
+        const halfH = Math.max(12, Math.min(innerH * 0.48, innerH * (0.14 + amp * 0.36) + (engaged ? 10 : 0)));
+        const y0 = midY - halfH;
+        const y1 = midY + halfH;
+        if (playing || engaged) {
+            ctx.beginPath();
+            ctx.moveTo(splitX, y0);
+            ctx.lineTo(splitX, y1);
+            ctx.strokeStyle = accent;
+            ctx.globalAlpha = 0.28 * alpha;
+            ctx.lineWidth = 5;
+            ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.moveTo(splitX, y0);
+        ctx.lineTo(splitX, y1);
+        ctx.strokeStyle = ink;
+        ctx.globalAlpha = 0.92 * alpha;
+        ctx.lineWidth = 1.8;
+        ctx.stroke();
+        if (typeof ctx.arc === "function") {
+            ctx.fillStyle = playing ? accent : ink;
+            ctx.globalAlpha = 0.95 * alpha;
+            ctx.beginPath();
+            ctx.arc(splitX, y0, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(splitX, y1, 2.1, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        return;
+    }
+
+    // Default: "needle" — centered proportional faded needle (~48% height) + subtle center dot
+    const halfH = Math.max(16, Math.min(innerH * 0.26, 78)) + (engaged ? 10 : 0);
+    const y0 = midY - halfH;
+    const y1 = midY + halfH;
+    if (playing || engaged) {
+        const glowGrad = ctx.createLinearGradient(0, y0, 0, y1);
+        glowGrad.addColorStop(0, "transparent");
+        glowGrad.addColorStop(0.5, accent);
+        glowGrad.addColorStop(1, "transparent");
+        ctx.beginPath();
+        ctx.moveTo(splitX, y0);
+        ctx.lineTo(splitX, y1);
+        ctx.strokeStyle = glowGrad;
+        ctx.globalAlpha = (engaged ? 0.36 : 0.28) * alpha;
         ctx.lineWidth = 5;
         ctx.stroke();
     }
+    const lineGrad = ctx.createLinearGradient(0, y0, 0, y1);
+    lineGrad.addColorStop(0, "transparent");
+    lineGrad.addColorStop(0.28, ink);
+    lineGrad.addColorStop(0.72, ink);
+    lineGrad.addColorStop(1, "transparent");
     ctx.beginPath();
-    ctx.moveTo(splitX, padY);
-    ctx.lineTo(splitX, h - padY);
-    ctx.strokeStyle = ink;
+    ctx.moveTo(splitX, y0);
+    ctx.lineTo(splitX, y1);
+    ctx.strokeStyle = lineGrad;
     ctx.globalAlpha = 0.92 * alpha;
-    ctx.lineWidth = 1.6;
+    ctx.lineWidth = engaged ? 2.0 : 1.6;
     ctx.stroke();
     if (typeof ctx.arc === "function") {
         ctx.beginPath();
-        ctx.arc(splitX, padY + 1.5, 2.2, 0, Math.PI * 2);
-        ctx.fillStyle = playing ? accent : ink;
-        ctx.globalAlpha = 0.95 * alpha;
+        ctx.arc(splitX, midY, engaged ? 3.2 : 2.5, 0, Math.PI * 2);
+        ctx.fillStyle = playing || engaged ? accent : ink;
+        ctx.globalAlpha = 0.96 * alpha;
         ctx.fill();
     }
 }
@@ -1132,7 +1277,7 @@ function buildSampledAmplitudes(srcBars, targetBars, effMode, prog, playing, lev
     return sampled;
 }
 
-function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, liveLevel, livePhase, playheadAlpha) {
+function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, liveLevel, livePhase, playheadAlpha, playheadStyle, activeInteraction) {
     if (!ctx || !Number.isFinite(w) || !Number.isFinite(h) || w <= 2 || h <= 2) return;
     ctx.clearRect(0, 0, w, h);
 
@@ -1464,7 +1609,9 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
         ctx.fillRect(splitX - glowW, padY, glowW * 2, innerH);
     }
 
-    drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha);
+    const localIdx = Math.max(0, Math.min(sampled.length - 1, Math.round(prog * (sampled.length - 1))));
+    const localAmp = sampled.length > 0 ? sampled[localIdx] : 0.45;
+    drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha, playheadStyle, localAmp, activeInteraction);
 
     ctx.restore();
 }
