@@ -276,10 +276,11 @@ Design.EdgeSurface {
                 border.color: root.isPreviewOwner ? root.theme.accent : root.theme.border
                 clip: true
 
-                // Mode A: Lazy-loaded direct QtMultimedia stream
+                // Mode A: Lazy-loaded direct QtMultimedia stream (padded inside frame so GPU VideoOutput never bleeds over borders)
                 Loader {
                     id: directLoader
                     anchors.fill: parent
+                    anchors.margins: 6
                     active: root.directPreviewActive && !root.preview
                     source: "../modules/camera/ui/CameraDirectPreview.qml"
                     onLoaded: {
@@ -301,6 +302,7 @@ Design.EdgeSurface {
                 // Mode B: OBS WebSocket mirror screenshot (5 FPS)
                 Image {
                     anchors.fill: parent
+                    anchors.margins: 6
                     visible: root.obsPreviewActive && !root.preview && !!source
                     source: root.obsPreviewActive && root.camService ? (root.camService.obsPreviewRevision, root.camService.obsPreviewImageData) : ""
                     fillMode: Image.PreserveAspectFit

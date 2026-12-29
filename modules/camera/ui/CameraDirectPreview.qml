@@ -6,6 +6,7 @@ import QtMultimedia
 // and immediately destroyed on "Release", page change, Overview, or timeout.
 Item {
     id: directRoot
+    clip: true
     property string devicePath: ""
     property string productName: ""
     signal streamError(string message)
