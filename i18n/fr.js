@@ -1266,6 +1266,7 @@ var data = {
   "studio.music.srcMusicBrainz": "MusicBrainz + Cover Art Archive (1 req/s, open source)",
   "studio.music.srcDeezer": "Deezer (jaquettes & genres, 50 req/5 s)",
   "studio.music.srcItunes": "iTunes Search (jaquettes HD & genre, ~20 req/min)",
+  "studio.music.srcWikimedia": "Wikipedia / Wikimedia (jaquettes d’albums & BO en repli)",
   "studio.music.advancedSourcesHeading": "Sources avancées (clés optionnelles en chmod 0600)",
   "studio.music.srcDiscogs": "Discogs (styles très précis : Synthwave, Post-Rock…)",
   "studio.music.discogsSavedPlaceholder": "Token Discogs configuré (0600) — saisir pour remplacer",

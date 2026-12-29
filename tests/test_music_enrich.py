@@ -343,6 +343,137 @@ class MusicEnrichTests(unittest.TestCase):
             self.assertTrue(r_ok['coverAdded'])
             self.assertTrue(r_ok['coverUrl'].startswith('file://'))
 
+    def test_clean_album_and_generic_artist_helpers(self):
+        self.assertEqual(music_enrich._clean_album_term('Random Access Memories - Deluxe Edition CD1'), 'Random Access Memories')
+        self.assertEqual(music_enrich._clean_album_term('Blade Runner (1982) - Original Motion Picture Soundtrack'), 'Blade Runner')
+        self.assertEqual(music_enrich._clean_album_term('Discovery [FLAC 24bit]'), 'Discovery')
+        self.assertEqual(music_enrich._clean_artist_term('Daft Punk feat. Pharrell Williams'), 'Daft Punk')
+        self.assertTrue(music_enrich._is_generic_artist('Various Artists'))
+        self.assertTrue(music_enrich._is_generic_artist('Multi-Artistes'))
+        self.assertFalse(music_enrich._is_generic_artist('Daft Punk'))
+        self.assertTrue(music_enrich._artist_matches('Various Artists', 'Kavinsky'))
+        self.assertTrue(music_enrich._artist_matches('Daft Punk & Pharrell Williams', 'Daft Punk'))
+
+    def test_track_title_fallback_when_album_lookup_misses(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            music_dir = root / 'Music'
+            cache_root = root / 'cache'
+            pl_dir = root / 'pl'
+            pl_dir.mkdir()
+
+            _write_wav(music_dir / 'Kavinsky' / 'My Custom Rip Folder' / '01 - Nightcall.wav')
+            self._index_dir(music_dir, cache_root)
+            music_enrich.save_config(
+                {'enabled': True, 'useMusicBrainz': False, 'useDeezer': True, 'useItunes': False, 'useWikimedia': False},
+                pl_dir=pl_dir,
+            )
+
+            # Album search returns empty, track search returns the album cover!
+            fake_http = FakeHttp(
+                json_map={
+                    'api.deezer.com/search/album': {'data': []},
+                    'api.deezer.com/search?': {
+                        'data': [{
+                            'title': 'Nightcall',
+                            'artist': {'name': 'Kavinsky'},
+                            'album': {
+                                'title': 'OutRun',
+                                'cover_xl': 'https://cdn.example/outrun.png',
+                            },
+                        }],
+                    },
+                },
+                bytes_map={'cdn.example/outrun.png': TINY_PNG},
+            )
+
+            res = music_enrich.enrich_batch(pl_dir=pl_dir, cache_root=cache_root, http_client=fake_http)
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['enrichedAlbums'], 1)
+            self.assertEqual(res['coversAdded'], 1)
+            q = music_index.query_tracks(cache_root=cache_root)
+            self.assertEqual(q['tracks'][0]['coverSource'], 'online')
+            self.assertTrue(os.path.isfile(q['tracks'][0]['coverPath']))
+
+    def test_wikimedia_fallback_and_config_toggle(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            music_dir = root / 'Music'
+            cache_root = root / 'cache'
+            pl_dir = root / 'pl'
+            pl_dir.mkdir()
+
+            # Default config enables Wikimedia
+            cfg = music_enrich.load_config(pl_dir=pl_dir)
+            self.assertTrue(cfg['useWikimedia'])
+
+            _write_wav(music_dir / 'Various Artists' / 'Drive (Original Motion Picture Soundtrack)' / '01 - Nightcall.wav')
+            self._index_dir(music_dir, cache_root)
+            music_enrich.save_config(
+                {'enabled': True, 'useMusicBrainz': False, 'useDeezer': False, 'useItunes': False, 'useWikimedia': True},
+                pl_dir=pl_dir,
+            )
+
+            fake_http = FakeHttp(
+                json_map={
+                    'list=search': {
+                        'query': {
+                            'search': [{
+                                'title': 'Drive (soundtrack)',
+                                'snippet': 'Drive is the soundtrack album to the 2011 film.',
+                            }],
+                        },
+                    },
+                    'prop=pageimages': {
+                        'query': {
+                            'pages': {
+                                '12345': {
+                                    'title': 'Drive (soundtrack)',
+                                    'thumbnail': {
+                                        'source': 'https://upload.wikimedia.org/wikipedia/en/drive_ost.png',
+                                        'width': 500,
+                                        'height': 500,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                bytes_map={'upload.wikimedia.org/wikipedia/en/drive_ost.png': TINY_PNG},
+            )
+
+            res = music_enrich.enrich_batch(pl_dir=pl_dir, cache_root=cache_root, http_client=fake_http)
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['enrichedAlbums'], 1)
+            self.assertEqual(res['coversAdded'], 1)
+            q = music_index.query_tracks(cache_root=cache_root)
+            self.assertEqual(q['tracks'][0]['coverSource'], 'online')
+
+            # Reject non-square banner images from Wikimedia
+            banner_http = FakeHttp(
+                json_map={
+                    'list=search': {'query': {'search': [{'title': 'Banner Album', 'snippet': 'studio album'}]}},
+                    'prop=pageimages': {
+                        'query': {
+                            'pages': {
+                                '1': {
+                                    'thumbnail': {
+                                        'source': 'https://upload.wikimedia.org/wikipedia/en/wide_banner.png',
+                                        'width': 1000,
+                                        'height': 300,
+                                    },
+                                },
+                            },
+                        },
+                    },
+                },
+                bytes_map={'wide_banner.png': TINY_PNG},
+            )
+            self.assertEqual(
+                music_enrich.lookup_wikimedia(banner_http, artist='Test', album='Banner Album', cache_root=cache_root),
+                {},
+            )
+
 
 if __name__ == '__main__':
     unittest.main()

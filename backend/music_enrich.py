@@ -44,6 +44,9 @@ DOMAIN_MIN_INTERVAL = {
     'itunes.apple.com': 3.10,
     'api.discogs.com': 1.05,
     'api.acoustid.org': 0.35,
+    'en.wikipedia.org': 0.25,
+    'fr.wikipedia.org': 0.25,
+    'upload.wikimedia.org': 0.15,
 }
 
 _STOP_REQUESTED = False
@@ -65,6 +68,7 @@ def _default_config() -> dict:
         'useMusicBrainz': True,
         'useDeezer': True,
         'useItunes': True,
+        'useWikimedia': True,
         'useDiscogs': False,
         'useAcoustid': False,
     }
@@ -155,7 +159,7 @@ def load_config(pl_dir=None) -> dict:
                 for key in (
                     'enabled', 'fetchCovers', 'fetchGenre', 'fetchMetadata',
                     'onlyMissing', 'useMusicBrainz', 'useDeezer', 'useItunes',
-                    'useDiscogs', 'useAcoustid',
+                    'useWikimedia', 'useDiscogs', 'useAcoustid',
                 ):
                     if isinstance(data.get(key), bool):
                         cfg[key] = data[key]
@@ -176,7 +180,7 @@ def save_config(payload: dict, pl_dir=None) -> dict:
     for key in (
         'enabled', 'fetchCovers', 'fetchGenre', 'fetchMetadata',
         'onlyMissing', 'useMusicBrainz', 'useDeezer', 'useItunes',
-        'useDiscogs', 'useAcoustid',
+        'useWikimedia', 'useDiscogs', 'useAcoustid',
     ):
         if isinstance(payload.get(key), bool):
             persisted[key] = payload[key]
@@ -247,10 +251,56 @@ class RateLimitedHttp:
             return None
 
 
+_GENERIC_ARTISTS = frozenset({
+    'va', 'v a', 'various', 'various artists', 'various artist',
+    'multi artistes', 'multi-artistes', 'artistes divers', 'divers',
+    'compilation', 'soundtrack', 'ost', 'original soundtrack',
+    'unknown', 'unknown artist', 'artiste inconnu', 'inconnu',
+})
+
+_ALBUM_NOISE_RE = re.compile(
+    r'(?i)(?:\s*[-–—:,/]\s*|\s+)(?:'
+    r'(?:cd|disc|disk|disque|vol(?:ume)?|part|pt)\.?\s*\d+'
+    r'|(?:deluxe|special|collector\'?s?|anniversary|expanded|limited|bonus|super\s+deluxe|reissue|remastered?)\s*(?:edition|version|remaster|disc|tracks?)?'
+    r'|original\s+(?:motion\s+picture\s+|video\s+game\s+|game\s+)?soundtrack'
+    r'|\bost\b'
+    r'|\b(?:flac|mp3|alac|wav|24\s*bit|16\s*bit|web|vinyl|lp|ep)\b'
+    r')+\s*$'
+)
+
+_FEAT_RE = re.compile(r'(?i)\s+(?:feat\.?|ft\.?|featuring|with|avec)\s+.*$')
+
+
 def _clean_query_term(value: str) -> str:
     s = re.sub(r'[\(\[\{].*?[\)\]\}]', ' ', str(value or ''))
     s = re.sub(r'["\\]+', ' ', s)
     return ' '.join(s.split()).strip()
+
+
+def _clean_album_term(value: str) -> str:
+    base = _clean_query_term(value)
+    if not base:
+        return ''
+    cleaned = base
+    for _ in range(3):
+        nxt = _ALBUM_NOISE_RE.sub('', cleaned).strip(' -–—:,/')
+        if nxt == cleaned:
+            break
+        cleaned = nxt
+    return cleaned if len(cleaned) >= 2 else base
+
+
+def _clean_artist_term(value: str) -> str:
+    base = _clean_query_term(value)
+    if not base:
+        return ''
+    cleaned = _FEAT_RE.sub('', base).strip(' -–—:,/')
+    return cleaned if len(cleaned) >= 2 else base
+
+
+def _is_generic_artist(value: str) -> bool:
+    norm = music_index.normalize_search_text(_clean_query_term(value))
+    return (not norm) or (norm in _GENERIC_ARTISTS)
 
 
 def _norm_compare(value: str) -> str:
@@ -272,6 +322,18 @@ def _name_matches(expected: str, candidate: str) -> bool:
     return overlap >= 0.6
 
 
+def _artist_matches(expected: str, candidate: str) -> bool:
+    if _is_generic_artist(expected) or _is_generic_artist(candidate):
+        return True
+    if _name_matches(expected, candidate):
+        return True
+    for part in re.split(r'\s*(?:&|,|/|;|\band\b|\bet\b|\bfeat\.?\b|\bft\.?\b|\bx\b)\s*', str(expected or ''), flags=re.IGNORECASE):
+        p = part.strip()
+        if len(p) >= 2 and _name_matches(p, candidate):
+            return True
+    return False
+
+
 def _extract_year(raw: str) -> str:
     m = re.search(r'((?:19|20)\d{2})', str(raw or ''))
     return m.group(1) if m else ''
@@ -290,8 +352,8 @@ def _save_online_cover(http, image_url: str, cache_root=None) -> str:
 
 def lookup_musicbrainz(http, artist: str, album: str = '', title: str = '', fetch_cover: bool = True, cache_root=None) -> dict:
     """Query MusicBrainz (no key) + Cover Art Archive (no key) for album or recording."""
-    c_artist = _clean_query_term(artist)
-    c_album = _clean_query_term(album)
+    c_artist = '' if _is_generic_artist(artist) else _clean_artist_term(artist)
+    c_album = _clean_album_term(album)
     c_title = _clean_query_term(title)
     if not c_album and not c_title:
         return {}
@@ -300,53 +362,69 @@ def lookup_musicbrainz(http, artist: str, album: str = '', title: str = '', fetc
     release_id = ''
     rg_id = ''
 
+    def _pick_release(releases):
+        nonlocal release_id, rg_id
+        if not isinstance(releases, list):
+            return False
+        for rel in releases:
+            if not isinstance(rel, dict):
+                continue
+            score = int(rel.get('score') or 0)
+            if score < 70:
+                continue
+            rel_title = str(rel.get('title') or '').strip()
+            ac = rel.get('artist-credit') or []
+            rel_artist = ''
+            if isinstance(ac, list) and ac and isinstance(ac[0], dict):
+                rel_artist = str(ac[0].get('name') or (ac[0].get('artist') or {}).get('name') or '').strip()
+            if not _name_matches(c_album, rel_title):
+                continue
+            if c_artist and rel_artist and not _artist_matches(c_artist, rel_artist):
+                continue
+            release_id = str(rel.get('id') or '').strip()
+            rg = rel.get('release-group') or {}
+            if isinstance(rg, dict):
+                rg_id = str(rg.get('id') or '').strip()
+            result['album'] = rel_title
+            if rel_artist:
+                result['artist'] = rel_artist
+            yr = _extract_year(rel.get('date') or '')
+            if yr:
+                result['year'] = yr
+            tags = rel.get('tags') or (rg.get('tags') if isinstance(rg, dict) else None) or []
+            if isinstance(tags, list) and tags:
+                sorted_tags = sorted(
+                    (t for t in tags if isinstance(t, dict) and t.get('name')),
+                    key=lambda t: -int(t.get('count') or 0),
+                )
+                if sorted_tags:
+                    result['genre'] = ', '.join(str(t['name']).strip().title() for t in sorted_tags[:2])
+            if release_id:
+                result['mbid'] = release_id
+            result['source'] = 'musicbrainz'
+            return True
+        return False
+
     if c_album:
+        # Pass 1: exact quoted query
         parts = [f'release:"{c_album}"']
         if c_artist:
             parts.append(f'artist:"{c_artist}"')
         q = urllib.parse.quote(' AND '.join(parts))
-        url = f'https://musicbrainz.org/ws/2/release/?query={q}&fmt=json&limit=5'
-        data = http.get_json(url)
-        releases = data.get('releases') if isinstance(data, dict) else None
-        if isinstance(releases, list):
-            for rel in releases:
-                if not isinstance(rel, dict):
-                    continue
-                score = int(rel.get('score') or 0)
-                if score < 70:
-                    continue
-                rel_title = str(rel.get('title') or '').strip()
-                ac = rel.get('artist-credit') or []
-                rel_artist = ''
-                if isinstance(ac, list) and ac and isinstance(ac[0], dict):
-                    rel_artist = str(ac[0].get('name') or (ac[0].get('artist') or {}).get('name') or '').strip()
-                if not _name_matches(c_album, rel_title):
-                    continue
-                if c_artist and rel_artist and not _name_matches(c_artist, rel_artist):
-                    continue
-                release_id = str(rel.get('id') or '').strip()
-                rg = rel.get('release-group') or {}
-                if isinstance(rg, dict):
-                    rg_id = str(rg.get('id') or '').strip()
-                result['album'] = rel_title
-                if rel_artist:
-                    result['artist'] = rel_artist
-                yr = _extract_year(rel.get('date') or '')
-                if yr:
-                    result['year'] = yr
-                tags = rel.get('tags') or (rg.get('tags') if isinstance(rg, dict) else None) or []
-                if isinstance(tags, list) and tags:
-                    sorted_tags = sorted(
-                        (t for t in tags if isinstance(t, dict) and t.get('name')),
-                        key=lambda t: -int(t.get('count') or 0),
-                    )
-                    if sorted_tags:
-                        result['genre'] = ', '.join(str(t['name']).strip().title() for t in sorted_tags[:2])
-                if release_id:
-                    result['mbid'] = release_id
-                result['source'] = 'musicbrainz'
-                break
-    elif c_title:
+        data = http.get_json(f'https://musicbrainz.org/ws/2/release/?query={q}&fmt=json&limit=5')
+        found = _pick_release(data.get('releases') if isinstance(data, dict) else None)
+
+        # Pass 2: relaxed unquoted query (handles punctuation, remasters, accents)
+        if not found:
+            relaxed_parts = [f'release:({c_album})']
+            if c_artist:
+                relaxed_parts.append(f'artist:({c_artist})')
+            q2 = urllib.parse.quote(' AND '.join(relaxed_parts))
+            data2 = http.get_json(f'https://musicbrainz.org/ws/2/release/?query={q2}&fmt=json&limit=8')
+            _pick_release(data2.get('releases') if isinstance(data2, dict) else None)
+
+    # Pass 3: track-title fallback (when no album or album lookup failed)
+    if not release_id and not rg_id and c_title:
         parts = [f'recording:"{c_title}"']
         if c_artist:
             parts.append(f'artist:"{c_artist}"')
@@ -365,7 +443,7 @@ def lookup_musicbrainz(http, artist: str, album: str = '', title: str = '', fetc
                     rec_artist = str(ac[0].get('name') or (ac[0].get('artist') or {}).get('name') or '').strip()
                 if not _name_matches(c_title, rec_title):
                     continue
-                if c_artist and rec_artist and not _name_matches(c_artist, rec_artist):
+                if c_artist and rec_artist and not _artist_matches(c_artist, rec_artist):
                     continue
                 result['title'] = rec_title
                 if rec_artist:
@@ -429,53 +507,66 @@ def lookup_musicbrainz(http, artist: str, album: str = '', title: str = '', fetc
 
 def lookup_deezer(http, artist: str, album: str = '', title: str = '', fetch_cover: bool = True, cache_root=None) -> dict:
     """Query Deezer public API (no key) for album cover, release year & genre."""
-    c_artist = _clean_query_term(artist)
-    c_album = _clean_query_term(album)
+    c_artist = '' if _is_generic_artist(artist) else _clean_artist_term(artist)
+    c_album = _clean_album_term(album)
     c_title = _clean_query_term(title)
     if not c_album and not c_title:
         return {}
 
     result = {}
+
+    def _pick_album(items):
+        if not isinstance(items, list):
+            return False
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            it_album = str(it.get('title') or '').strip()
+            it_artist = str((it.get('artist') or {}).get('name') or '').strip()
+            if not _name_matches(c_album, it_album):
+                continue
+            if c_artist and it_artist and not _artist_matches(c_artist, it_artist):
+                continue
+            result['album'] = it_album
+            if it_artist:
+                result['artist'] = it_artist
+            result['source'] = 'deezer'
+            alb_id = it.get('id')
+            if alb_id:
+                det = http.get_json(f'https://api.deezer.com/album/{alb_id}')
+                if isinstance(det, dict):
+                    yr = _extract_year(det.get('release_date') or '')
+                    if yr:
+                        result['year'] = yr
+                    gdata = (det.get('genres') or {}).get('data') or []
+                    if isinstance(gdata, list) and gdata:
+                        names = [str(g.get('name') or '').strip() for g in gdata if isinstance(g, dict) and g.get('name')]
+                        if names:
+                            result['genre'] = ', '.join(names[:2])
+            if fetch_cover:
+                cov_url = str(it.get('cover_xl') or it.get('cover_big') or it.get('cover_medium') or '').strip()
+                cp = _save_online_cover(http, cov_url, cache_root=cache_root)
+                if cp:
+                    result['coverPath'] = cp
+            return True
+        return False
+
     if c_album:
+        # Pass 1: strict field query
         q_str = f'artist:"{c_artist}" album:"{c_album}"' if c_artist else c_album
-        url = 'https://api.deezer.com/search/album?limit=5&q=' + urllib.parse.quote(q_str)
-        data = http.get_json(url)
-        items = data.get('data') if isinstance(data, dict) else None
-        if isinstance(items, list):
-            for it in items:
-                if not isinstance(it, dict):
-                    continue
-                it_album = str(it.get('title') or '').strip()
-                it_artist = str((it.get('artist') or {}).get('name') or '').strip()
-                if not _name_matches(c_album, it_album):
-                    continue
-                if c_artist and it_artist and not _name_matches(c_artist, it_artist):
-                    continue
-                result['album'] = it_album
-                if it_artist:
-                    result['artist'] = it_artist
-                result['source'] = 'deezer'
-                alb_id = it.get('id')
-                if alb_id:
-                    det = http.get_json(f'https://api.deezer.com/album/{alb_id}')
-                    if isinstance(det, dict):
-                        yr = _extract_year(det.get('release_date') or '')
-                        if yr:
-                            result['year'] = yr
-                        gdata = (det.get('genres') or {}).get('data') or []
-                        if isinstance(gdata, list) and gdata:
-                            names = [str(g.get('name') or '').strip() for g in gdata if isinstance(g, dict) and g.get('name')]
-                            if names:
-                                result['genre'] = ', '.join(names[:2])
-                if fetch_cover:
-                    cov_url = str(it.get('cover_xl') or it.get('cover_big') or it.get('cover_medium') or '').strip()
-                    cp = _save_online_cover(http, cov_url, cache_root=cache_root)
-                    if cp:
-                        result['coverPath'] = cp
-                break
-    elif c_title:
-        q_str = f'artist:"{c_artist}" track:"{c_title}"' if c_artist else c_title
-        url = 'https://api.deezer.com/search?limit=5&q=' + urllib.parse.quote(q_str)
+        data = http.get_json('https://api.deezer.com/search/album?limit=5&q=' + urllib.parse.quote(q_str))
+        found = _pick_album(data.get('data') if isinstance(data, dict) else None)
+
+        # Pass 2: relaxed unquoted query
+        if not found and c_artist:
+            relaxed = f'{c_artist} {c_album}'
+            data2 = http.get_json('https://api.deezer.com/search/album?limit=8&q=' + urllib.parse.quote(relaxed))
+            _pick_album(data2.get('data') if isinstance(data2, dict) else None)
+
+    # Pass 3: track-title fallback when no album or album lookup found nothing/no cover
+    if c_title and (not result or (fetch_cover and not result.get('coverPath'))):
+        q_str = f'{c_artist} {c_title}'.strip() if c_artist else c_title
+        url = 'https://api.deezer.com/search?limit=8&q=' + urllib.parse.quote(q_str)
         data = http.get_json(url)
         items = data.get('data') if isinstance(data, dict) else None
         if isinstance(items, list):
@@ -486,21 +577,22 @@ def lookup_deezer(http, artist: str, album: str = '', title: str = '', fetch_cov
                 it_artist = str((it.get('artist') or {}).get('name') or '').strip()
                 if not _name_matches(c_title, it_title):
                     continue
-                if c_artist and it_artist and not _name_matches(c_artist, it_artist):
+                if c_artist and it_artist and not _artist_matches(c_artist, it_artist):
                     continue
-                result['title'] = it_title
-                if it_artist:
+                if not result.get('title'):
+                    result['title'] = it_title
+                if it_artist and not result.get('artist'):
                     result['artist'] = it_artist
                 alb = it.get('album') or {}
                 if isinstance(alb, dict):
-                    if alb.get('title'):
+                    if alb.get('title') and not result.get('album'):
                         result['album'] = str(alb['title']).strip()
-                    if fetch_cover:
+                    if fetch_cover and not result.get('coverPath'):
                         cov_url = str(alb.get('cover_xl') or alb.get('cover_big') or alb.get('cover_medium') or '').strip()
                         cp = _save_online_cover(http, cov_url, cache_root=cache_root)
                         if cp:
                             result['coverPath'] = cp
-                result['source'] = 'deezer'
+                result.setdefault('source', 'deezer')
                 break
 
     return result
@@ -508,54 +600,152 @@ def lookup_deezer(http, artist: str, album: str = '', title: str = '', fetch_cov
 
 def lookup_itunes(http, artist: str, album: str = '', title: str = '', fetch_cover: bool = True, cache_root=None) -> dict:
     """Query Apple iTunes Search API (no key) for HD cover, genre & year."""
-    c_artist = _clean_query_term(artist)
-    c_album = _clean_query_term(album)
+    c_artist = '' if _is_generic_artist(artist) else _clean_artist_term(artist)
+    c_album = _clean_album_term(album)
     c_title = _clean_query_term(title)
     if not c_album and not c_title:
         return {}
 
-    entity = 'album' if c_album else 'song'
-    term = ' '.join(p for p in (c_artist, c_album or c_title) if p)
-    url = 'https://itunes.apple.com/search?media=music&limit=5&entity=' + entity + '&term=' + urllib.parse.quote(term)
-    data = http.get_json(url)
-    items = data.get('results') if isinstance(data, dict) else None
-    if not isinstance(items, list):
+    def _query(entity: str, term: str, match_album: bool) -> dict:
+        url = 'https://itunes.apple.com/search?media=music&limit=8&entity=' + entity + '&term=' + urllib.parse.quote(term)
+        data = http.get_json(url)
+        items = data.get('results') if isinstance(data, dict) else None
+        if not isinstance(items, list):
+            return {}
+        for it in items:
+            if not isinstance(it, dict):
+                continue
+            it_artist = str(it.get('artistName') or '').strip()
+            it_album = str(it.get('collectionName') or '').strip()
+            it_title = str(it.get('trackName') or '').strip()
+            if match_album and not _name_matches(c_album, it_album):
+                continue
+            if not match_album and c_title and not _name_matches(c_title, it_title):
+                continue
+            if c_artist and it_artist and not _artist_matches(c_artist, it_artist):
+                continue
+            result = {'source': 'itunes'}
+            if it_title:
+                result['title'] = it_title
+            if it_artist:
+                result['artist'] = it_artist
+            if it_album:
+                result['album'] = it_album
+            genre = str(it.get('primaryGenreName') or '').strip()
+            if genre:
+                result['genre'] = genre
+            yr = _extract_year(it.get('releaseDate') or '')
+            if yr:
+                result['year'] = yr
+            if fetch_cover:
+                art_url = str(it.get('artworkUrl100') or it.get('artworkUrl60') or '').strip()
+                if art_url:
+                    hd_url = re.sub(r'/\d+x\d+bb\.', '/1000x1000bb.', art_url)
+                    fb_url = re.sub(r'/\d+x\d+bb\.', '/600x600bb.', art_url)
+                    cp = _save_online_cover(http, hd_url, cache_root=cache_root) or _save_online_cover(http, fb_url, cache_root=cache_root)
+                    if cp:
+                        result['coverPath'] = cp
+            return result
         return {}
 
-    for it in items:
-        if not isinstance(it, dict):
+    if c_album:
+        term = ' '.join(p for p in (c_artist, c_album) if p)
+        res = _query('album', term, match_album=True)
+        if res:
+            return res
+    if c_title:
+        term = ' '.join(p for p in (c_artist, c_title) if p)
+        return _query('song', term, match_album=False)
+    return {}
+
+
+def lookup_wikimedia(http, artist: str, album: str = '', title: str = '', fetch_cover: bool = True, cache_root=None) -> dict:
+    """Query Wikipedia MediaWiki API (en + fr fallback, no key) for album cover art."""
+    if not fetch_cover:
+        return {}
+    c_artist = '' if _is_generic_artist(artist) else _clean_artist_term(artist)
+    c_album = _clean_album_term(album)
+    if not c_album:
+        return {}
+
+    query_str = ' '.join(p for p in (c_album, c_artist, 'album') if p)
+    for lang in ('en', 'fr'):
+        search_url = (
+            f'https://{lang}.wikipedia.org/w/api.php?'
+            + urllib.parse.urlencode({
+                'action': 'query',
+                'list': 'search',
+                'srsearch': query_str,
+                'srlimit': 4,
+                'format': 'json',
+            })
+        )
+        sdata = http.get_json(search_url)
+        hits = ((sdata.get('query') or {}).get('search')) if isinstance(sdata, dict) else None
+        if not isinstance(hits, list):
             continue
-        it_artist = str(it.get('artistName') or '').strip()
-        it_album = str(it.get('collectionName') or '').strip()
-        it_title = str(it.get('trackName') or '').strip()
-        if c_album and not _name_matches(c_album, it_album):
+
+        matched_title = ''
+        for hit in hits:
+            if not isinstance(hit, dict):
+                continue
+            ptitle = str(hit.get('title') or '').strip()
+            snippet = str(hit.get('snippet') or '')
+            if not ptitle:
+                continue
+            clean_ptitle = _clean_query_term(ptitle)
+            if not _name_matches(c_album, clean_ptitle):
+                continue
+            # Ensure the article is actually about the album/artist (avoid unrelated Wikipedia articles)
+            combined = f'{ptitle} {snippet}'
+            has_music_hint = bool(re.search(r'(?i)\b(album|soundtrack|bande\s+originale|ep|disque|record|studio|lp)\b', combined))
+            has_artist_hint = (not c_artist) or _artist_matches(c_artist, combined)
+            if has_music_hint or has_artist_hint:
+                matched_title = ptitle
+                break
+
+        if not matched_title:
             continue
-        if not c_album and c_title and not _name_matches(c_title, it_title):
+
+        img_url = (
+            f'https://{lang}.wikipedia.org/w/api.php?'
+            + urllib.parse.urlencode({
+                'action': 'query',
+                'prop': 'pageimages',
+                'piprop': 'original|thumbnail',
+                'pithumbsize': 1000,
+                'titles': matched_title,
+                'format': 'json',
+            })
+        )
+        idata = http.get_json(img_url)
+        pages = ((idata.get('query') or {}).get('pages')) if isinstance(idata, dict) else None
+        if not isinstance(pages, dict):
             continue
-        if c_artist and it_artist and not _name_matches(c_artist, it_artist):
-            continue
-        result = {'source': 'itunes'}
-        if it_title:
-            result['title'] = it_title
-        if it_artist:
-            result['artist'] = it_artist
-        if it_album:
-            result['album'] = it_album
-        genre = str(it.get('primaryGenreName') or '').strip()
-        if genre:
-            result['genre'] = genre
-        yr = _extract_year(it.get('releaseDate') or '')
-        if yr:
-            result['year'] = yr
-        if fetch_cover:
-            art_url = str(it.get('artworkUrl100') or it.get('artworkUrl60') or '').strip()
-            if art_url:
-                hd_url = re.sub(r'/\d+x\d+bb\.', '/1000x1000bb.', art_url)
-                fb_url = re.sub(r'/\d+x\d+bb\.', '/600x600bb.', art_url)
-                cp = _save_online_cover(http, hd_url, cache_root=cache_root) or _save_online_cover(http, fb_url, cache_root=cache_root)
+        for page in pages.values():
+            if not isinstance(page, dict):
+                continue
+            for key in ('thumbnail', 'original'):
+                img_info = page.get(key)
+                if not isinstance(img_info, dict):
+                    continue
+                src = str(img_info.get('source') or '').strip()
+                if not src or src.lower().endswith('.svg') or '.svg/' in src.lower():
+                    continue
+                w = int(img_info.get('width') or 0)
+                h = int(img_info.get('height') or 0)
+                if w > 0 and h > 0:
+                    if min(w, h) < 200:
+                        continue
+                    ratio = w / float(h)
+                    if ratio < 0.72 or ratio > 1.38:
+                        continue
+                cp = _save_online_cover(http, src, cache_root=cache_root)
                 if cp:
-                    result['coverPath'] = cp
-        return result
+                    return {
+                        'coverPath': cp,
+                        'source': f'wikipedia-{lang}',
+                    }
     return {}
 
 
@@ -812,6 +1002,14 @@ def _run_metadata_providers(
             cache_root=cache_root,
         )
         _merge_provider_results(merged, it)
+
+    if cfg.get('useWikimedia', True) and need_cover and not merged.get('coverPath'):
+        wm = lookup_wikimedia(
+            http, artist=artist, album=album, title=title,
+            fetch_cover=True,
+            cache_root=cache_root,
+        )
+        _merge_provider_results(merged, wm)
 
     return merged
 
@@ -1229,7 +1427,7 @@ def enrich_batch(
                 http, cfg, secrets,
                 artist=sample_artist,
                 album=album_title,
-                title='' if album_title else sample_title,
+                title=sample_title,
                 need_cover=need_cov,
                 need_genre=need_gen,
                 cache_root=cache_root,
