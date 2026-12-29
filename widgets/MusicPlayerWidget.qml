@@ -698,17 +698,26 @@ Design.EdgeSurface {
     function clearQueue() { if (liveBound) musicService.clearQueue() }
     function playQueuedTrack(track, startImmediately) { if (liveBound) musicService.playQueuedTrack(track, startImmediately) }
     function playQueueAtIndex(idx) { if (liveBound) musicService.playQueueAtIndex(idx) }
-    function playGroupTracks(groupTracks, startIndex) { if (liveBound) musicService.playGroupTracks(groupTracks, startIndex) }
+    function playGroupTracks(groupTracks, startIndex) {
+        if (!liveBound) return
+        musicService.playGroupTracks(groupTracks, startIndex)
+        if (!addingTracksMode) libraryOpen = false
+    }
     function playGroupCard(groupObj) {
         if (!liveBound || !groupObj) return
         if (Array.isArray(groupObj.tracks) && groupObj.tracks.length > 0)
             musicService.playGroupTracks(groupObj.tracks, 0)
         else if (groupObj.key)
             musicService.playGroupByKey(groupObj.key)
+        if (!addingTracksMode) libraryOpen = false
     }
     function enqueueGroupTracks(groupTracks) { if (liveBound) musicService.enqueueGroupTracks(groupTracks) }
 
-    function playIndex(idx, startImmediately) { if (liveBound) musicService.playIndex(idx, startImmediately) }
+    function playIndex(idx, startImmediately) {
+        if (!liveBound) return
+        musicService.playIndex(idx, startImmediately)
+        if (startImmediately && !addingTracksMode) libraryOpen = false
+    }
     function togglePlayPause() { if (liveBound) musicService.togglePlayPause() }
     function playNext(autoEnd) { if (liveBound) musicService.playNext(autoEnd) }
     function playPrevious() { if (liveBound) musicService.playPrevious() }
@@ -832,14 +841,10 @@ Design.EdgeSurface {
                 Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
 
-            // LIBRARY OVERLAY PANEL (Spotify/Apple Music glass sidebar + airy content pane over dimmed backdrop)
+            // LIBRARY OVERLAY PANEL (full-height Spotify/Apple Music glass sidebar + airy content pane)
             Rectangle {
                 id: playlistPane
-                anchors.left: parent.left
-                anchors.right: parent.right
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: splitHost.dockReserved - 2
+                anchors.fill: parent
                 z: 4
                 visible: opacity > 0.01
                 opacity: root.libraryOpen ? 1.0 : 0.0
@@ -1848,12 +1853,12 @@ Design.EdgeSurface {
                     ? Math.round(splitHost.dockMargin + effDockY * maxY)
                     : Math.round(splitHost.height - height - splitHost.dockMargin)
                 z: 12
-                opacity: root.dockDragging ? 0.42 : (root.chromeActive ? 1.0 : 0.0)
+                opacity: root.libraryOpen ? 0.0 : (root.dockDragging ? 0.42 : (root.chromeActive ? 1.0 : 0.0))
                 visible: opacity > 0.01
-                enabled: root.chromeActive
+                enabled: !root.libraryOpen && root.chromeActive
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: root.dockDragging ? 120 : (root.chromeActive ? 180 : 480)
+                        duration: root.dockDragging ? 120 : (root.chromeActive && !root.libraryOpen ? 180 : 320)
                         easing.type: Easing.InOutCubic
                     }
                 }

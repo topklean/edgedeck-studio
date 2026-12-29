@@ -350,5 +350,90 @@ Rectangle {
                 }
             }
         }
+
+        // Mini Now Playing card at bottom of sidebar: 1-tap return to Now Playing + quick Play/Pause
+        Rectangle {
+            id: sidebarNowPlayingCard
+            visible: !!host.currentTrack
+            Layout.fillWidth: true
+            Layout.preferredHeight: 46
+            radius: 10
+            color: sbNowArea.containsMouse
+                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22)
+                : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.52)
+            border.width: 1
+            border.color: sbNowArea.containsMouse
+                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.60)
+                : Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.12)
+            Behavior on color { ColorAnimation { duration: 120 } }
+
+            MouseArea {
+                id: sbNowArea
+                anchors.fill: parent
+                enabled: !host.preview
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: host.libraryOpen = false
+            }
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.margins: 6
+                spacing: 8
+
+                Rectangle {
+                    Layout.preferredWidth: 34; Layout.preferredHeight: 34
+                    radius: 7
+                    color: host.theme.panel
+                    clip: true
+                    Image {
+                        anchors.fill: parent
+                        source: host.currentCoverUrl
+                        fillMode: Image.PreserveAspectCrop
+                        sourceSize: Qt.size(96, 96)
+                        visible: status === Image.Ready
+                    }
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 14; height: 14
+                        name: "playlist"
+                        ink: host.theme.accent
+                        visible: !host.currentCoverUrl
+                    }
+                }
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 1
+                    Text {
+                        Layout.fillWidth: true
+                        text: host.currentTitle
+                        color: host.theme.text
+                        font.pixelSize: 11
+                        font.bold: true
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: host.currentSubtitle
+                        color: host.theme.muted
+                        font.pixelSize: 9
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                MusicPlayerBtn {
+                    theme: host.theme
+                    preview: host.preview
+                    btnSize: 26
+                    primary: host.isPlaying
+                    glyph: host.isPlaying ? "pause" : "play"
+                    glyphSize: 12
+                    onClicked: host.togglePlayPause()
+                }
+            }
+        }
     }
 }
