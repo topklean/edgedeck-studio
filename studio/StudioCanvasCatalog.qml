@@ -1556,11 +1556,12 @@ ColumnLayout {
                     const dy = preview.cellY * step
                     if (dx <= 1 || dy <= 1) return
                     const majorOnly = step >= 1
+                    const inc = majorOnly ? 1 : 2
                     ctx.lineWidth = 1
-                    ctx.setLineDash([2, 3])
-                    // Minor dashed lines (when gridStep < 1)
+                    ctx.setLineDash([1, 5])
+                    // Minor sparse dotted lines (when gridStep < 1)
                     if (!majorOnly) {
-                        ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.14)
+                        ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.08)
                         ctx.beginPath()
                         for (let c = 1; c < cols; c += 2) {
                             const x = Math.round(c * dx) + 0.5
@@ -1572,10 +1573,9 @@ ColumnLayout {
                         }
                         ctx.stroke()
                     }
-                    // Major dashed lines
-                    ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.28)
+                    // Major sparse dotted lines
+                    ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.18)
                     ctx.beginPath()
-                    const inc = majorOnly ? 1 : 2
                     for (let c = inc; c < cols; c += inc) {
                         const x = Math.round(c * dx) + 0.5
                         ctx.moveTo(x, 0); ctx.lineTo(x, height)
@@ -1583,6 +1583,24 @@ ColumnLayout {
                     for (let r = inc; r < rows; r += inc) {
                         const y = Math.round(r * dy) + 0.5
                         ctx.moveTo(0, y); ctx.lineTo(width, y)
+                    }
+                    ctx.stroke()
+
+                    // Brighter small "+" crosses at major grid vertices
+                    ctx.setLineDash([])
+                    const vertexColor = StudioPalette.luminance(win.store.theme.bg) > 0.45
+                        ? Qt.darker(lineColor, 1.25)
+                        : Qt.lighter(lineColor, 1.45)
+                    ctx.strokeStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.52)
+                    const arm = 2
+                    ctx.beginPath()
+                    for (let c = inc; c < cols; c += inc) {
+                        const x = Math.round(c * dx) + 0.5
+                        for (let r = inc; r < rows; r += inc) {
+                            const y = Math.round(r * dy) + 0.5
+                            ctx.moveTo(x - arm, y); ctx.lineTo(x + arm, y)
+                            ctx.moveTo(x, y - arm); ctx.lineTo(x, y + arm)
+                        }
                     }
                     ctx.stroke()
                 }
