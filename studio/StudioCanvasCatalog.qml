@@ -1285,13 +1285,18 @@ ColumnLayout {
                     border.color: canvasPanel.editorColors.border
                     clip: true
 
-                    Item {
+                    Rectangle {
                         id: previewFrame
-                        readonly property real innerW: Math.max(1, Math.min(previewStage.width - 16, (previewStage.height - 16) * previewSlot.canvasCols / previewSlot.canvasRows))
+                        readonly property int stagePadding: 20
+                        readonly property real innerW: Math.max(1, Math.min(previewStage.width - stagePadding * 2 - 16, (previewStage.height - stagePadding * 2 - 16) * previewSlot.canvasCols / previewSlot.canvasRows))
                         readonly property real innerH: innerW * previewSlot.canvasRows / previewSlot.canvasCols
                         width: innerW + 16
                         height: innerH + 16
                         anchors.centerIn: parent
+                        radius: 8
+                        color: canvasPanel.editorColors.panel
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.border
 
                 Rectangle {
                     id:preview; anchors.centerIn:parent; width:previewFrame.innerW; height:previewFrame.innerH; color:win.store.theme.bg; clip:true
@@ -1529,26 +1534,57 @@ ColumnLayout {
                 }
                 return null
             }
-            Repeater {
-                model: preview.gridCols + 1
-                Rectangle {
-                    required property int index
-                    x: index * preview.cell * preview.gridStep
-                    width: 1
-                    height: preview.height
-                    color: win.store.theme.border
-                    opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
-                }
-            }
-            Repeater {
-                model: preview.gridRows + 1
-                Rectangle {
-                    required property int index
-                    y: index * preview.cellY * preview.gridStep
-                    height: 1
-                    width: preview.width
-                    color: win.store.theme.border
-                    opacity: preview.gridStep < 1 ? (index % 2 === 0 ? 0.24 : 0.11) : 0.22
+            Canvas {
+                id: dottedGridCanvas
+                objectName: "canvasDottedGrid"
+                anchors.fill: parent
+                readonly property color lineColor: win.store.theme.border
+                readonly property real step: preview.gridStep
+                readonly property int cols: preview.gridCols
+                readonly property int rows: preview.gridRows
+                onWidthChanged: requestPaint()
+                onHeightChanged: requestPaint()
+                onLineColorChanged: requestPaint()
+                onStepChanged: requestPaint()
+                onColsChanged: requestPaint()
+                onRowsChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.clearRect(0, 0, width, height)
+                    if (width <= 0 || height <= 0 || cols <= 0 || rows <= 0) return
+                    const dx = preview.cell * step
+                    const dy = preview.cellY * step
+                    if (dx <= 1 || dy <= 1) return
+                    const majorOnly = step >= 1
+                    ctx.lineWidth = 1
+                    ctx.setLineDash([2, 3])
+                    // Minor dashed lines (when gridStep < 1)
+                    if (!majorOnly) {
+                        ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.14)
+                        ctx.beginPath()
+                        for (let c = 1; c < cols; c += 2) {
+                            const x = Math.round(c * dx) + 0.5
+                            ctx.moveTo(x, 0); ctx.lineTo(x, height)
+                        }
+                        for (let r = 1; r < rows; r += 2) {
+                            const y = Math.round(r * dy) + 0.5
+                            ctx.moveTo(0, y); ctx.lineTo(width, y)
+                        }
+                        ctx.stroke()
+                    }
+                    // Major dashed lines
+                    ctx.strokeStyle = Qt.rgba(lineColor.r, lineColor.g, lineColor.b, 0.28)
+                    ctx.beginPath()
+                    const inc = majorOnly ? 1 : 2
+                    for (let c = inc; c < cols; c += inc) {
+                        const x = Math.round(c * dx) + 0.5
+                        ctx.moveTo(x, 0); ctx.lineTo(x, height)
+                    }
+                    for (let r = inc; r < rows; r += inc) {
+                        const y = Math.round(r * dy) + 0.5
+                        ctx.moveTo(0, y); ctx.lineTo(width, y)
+                    }
+                    ctx.stroke()
                 }
             }
             // Primary target drop shadow: borderless shaded footprint.
