@@ -35,6 +35,7 @@ Flickable {
     signal stepPtzRequested(string cameraId, string axis, int delta)
     signal savePresetRequested(string cameraId, string presetName)
     signal recallPresetRequested(string cameraId, string presetId)
+    signal renamePresetRequested(string cameraId, string presetId, string newName)
     signal overwritePresetRequested(string cameraId, string presetId)
     signal deletePresetRequested(string cameraId, string presetId)
     signal removeOfflineRequested(string cameraId)
@@ -521,13 +522,22 @@ Flickable {
                             ColumnLayout {
                                 Layout.fillWidth: true
                                 spacing: 2
-                                Text {
-                                    text: presetRow.modelData.name
+                                TextField {
+                                    id: presetNameEdit
+                                    Layout.fillWidth: true
+                                    implicitHeight: 28
                                     font.pixelSize: 13
                                     font.bold: true
                                     color: scroller.colors.text
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
+                                    selectionColor: scroller.colors.accent
+                                    selectedTextColor: scroller.colors.onAccent
+                                    selectByMouse: true
+                                    text: presetRow.modelData.name
+                                    background: Studio.StudioControlBackground { owner: presetNameEdit; ink: scroller.colors; down: false; focused: presetNameEdit.activeFocus; radius: 6 }
+                                    onEditingFinished: {
+                                        if (panel.cam && text.trim() && text.trim() !== presetRow.modelData.name)
+                                            scroller.renamePresetRequested(panel.cam.id, presetRow.modelData.id, text.trim())
+                                    }
                                 }
                                 Text {
                                     text: "Pan " + presetRow.modelData.pan

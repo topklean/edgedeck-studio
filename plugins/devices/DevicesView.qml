@@ -52,6 +52,7 @@ Item {
     property var camStepPtzReal: null
     property var camSavePresetReal: null
     property var camRecallPresetReal: null
+    property var camRenamePresetReal: null
     property var camOverwritePresetReal: null
     property var camDeletePresetReal: null
     property var camRemoveOfflineReal: null
@@ -1139,6 +1140,7 @@ Item {
             onStepPtzRequested: (cid, axis, delta) => { if (typeof page.camStepPtzReal === "function") page.camStepPtzReal(cid, axis, delta) }
             onSavePresetRequested: (cid, name) => { if (typeof page.camSavePresetReal === "function") page.camSavePresetReal(cid, name) }
             onRecallPresetRequested: (cid, pid) => { if (typeof page.camRecallPresetReal === "function") page.camRecallPresetReal(cid, pid) }
+            onRenamePresetRequested: (cid, pid, name) => { if (typeof page.camRenamePresetReal === "function") page.camRenamePresetReal(cid, pid, name) }
             onOverwritePresetRequested: (cid, pid) => { if (typeof page.camOverwritePresetReal === "function") page.camOverwritePresetReal(cid, pid) }
             onDeletePresetRequested: (cid, pid) => { if (typeof page.camDeletePresetReal === "function") page.camDeletePresetReal(cid, pid) }
             onRemoveOfflineRequested: cid => {

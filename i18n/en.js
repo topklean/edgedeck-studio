@@ -2761,5 +2761,11 @@ var data = {
   "widget.cameraControl.previewHint": "Tap \"Preview\" to frame without locking /dev/videoX.",
   "widget.cameraControl.zoom": "Zoom",
   "widget.cameraControl.trackingOn": "AI Track ON",
-  "widget.cameraControl.trackingOff": "AI Track"
+  "widget.cameraControl.trackingOff": "AI Track",
+  "widget.cameraControl.addPreset": "+ Preset",
+  "widget.cameraControl.presetSaved": "Preset saved",
+  "widget.cameraControl.presetUpdated": "\"{name}\" updated",
+  "widget.cameraControl.presetsHint": "Tap = recall · Press & hold = update",
+  "streamdeck.pluginAction.camera_actions.preset_save": "Save camera preset",
+  "streamdeck.pluginActionDesc.camera_actions.preset_save": "Save current camera position (creates or updates preset)"
 }

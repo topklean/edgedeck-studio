@@ -46,6 +46,19 @@
       ]
     },
     {
+      "id": "camera_actions.preset_save",
+      "name": "Enregistrer un preset caméra",
+      "description": "Sauvegarder la position actuelle (crée ou met à jour le preset)",
+      "category": "Caméra",
+      "icon": "studio/icons/pages/storage.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.save_preset",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" },
+        { "key": "presetId", "type": "string", "label": "Preset", "source": "camera_presets", "placeholder": "Vide = nouveau preset, ou nom/ID à écraser…" }
+      ]
+    },
+    {
       "id": "camera_actions.ptz_step",
       "name": "Déplacer PTZ / Centrer",
       "description": "Effectuer un pas Pan, Tilt, Zoom ou recentrer la caméra",

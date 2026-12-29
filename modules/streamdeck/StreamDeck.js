@@ -1482,11 +1482,12 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
                         if (!k.label) label = modeTitle(targetMode)
                         if (curMode === targetMode) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
                     }
-                } else if (cmd === "camera.recall_preset") {
+                } else if (cmd === "camera.recall_preset" || cmd === "camera.save_preset") {
                     const pid = String(k.params.presetId || "")
                     const ps = Array.isArray(cam.presets) ? cam.presets : []
                     const foundP = ps.find(x => x && (x.id === pid || x.name === pid))
                     if (!k.label && foundP) label = foundP.name
+                    if (cmd === "camera.save_preset") badge = "SAVE"
                 } else if (cmd === "camera.release_preview") {
                     if (cam.status === "preview") { active = true; badge = "LIVE"; accent = "#f59e0b"; bg = "#332611"; state = "active" }
                     else { badge = cam.status === "busy" ? "OBS" : "OK" }

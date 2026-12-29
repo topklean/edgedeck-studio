@@ -64,6 +64,7 @@ DevicesView {
     camStepPtzReal: camReady ? ((cid, axis, delta) => camService.stepPtz(cid, axis, delta)) : null
     camSavePresetReal: camReady ? ((cid, name) => camService.saveCurrentAsPreset(cid, name)) : null
     camRecallPresetReal: camReady ? ((cid, pid) => camService.recallPreset(cid, pid)) : null
+    camRenamePresetReal: camReady ? ((cid, pid, name) => camService.updatePresetName(cid, pid, name)) : null
     camOverwritePresetReal: camReady ? ((cid, pid) => camService.overwritePresetWithCurrent(cid, pid)) : null
     camDeletePresetReal: camReady ? ((cid, pid) => camService.deletePreset(cid, pid)) : null
     camRemoveOfflineReal: camReady ? (cid => camService.removeOfflineCamera(cid)) : null

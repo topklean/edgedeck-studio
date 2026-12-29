@@ -398,12 +398,28 @@ QtObject {
     // -----------------------------------------------------------------------
     // M07 unified command entry point (Deck, Stream Deck, Stream Deck+)
     // -----------------------------------------------------------------------
+    function saveOrUpdatePreset(cameraId, presetIdOrName) {
+        const cam = cameraById(cameraId)
+        if (!cam) return false
+        const target = String(presetIdOrName || "").trim()
+        if (target) {
+            const ps = Array.isArray(cam.presets) ? cam.presets : []
+            for (let i = 0; i < ps.length; ++i) {
+                if (ps[i] && (ps[i].id === target || ps[i].name.toLowerCase() === target.toLowerCase())) {
+                    return overwritePresetWithCurrent(cam.id, ps[i].id)
+                }
+            }
+        }
+        return !!saveCurrentAsPreset(cam.id, target)
+    }
+
     function executeCommand(command, params) {
         const p = params && typeof params === "object" ? params : {}
         const cid = String(p.cameraId || "").trim()
         if (command === "camera.toggle_tracking") return toggleTracking(cid)
         if (command === "camera.toggle_privacy") return togglePrivacy(cid)
         if (command === "camera.recall_preset") return recallPreset(cid, String(p.presetId || ""))
+        if (command === "camera.save_preset") return saveOrUpdatePreset(cid, String(p.presetId || p.presetName || ""))
         if (command === "camera.ptz_step") {
             const spec = Cam.directionSpec(String(p.direction || "center"))
             if (!spec) return false

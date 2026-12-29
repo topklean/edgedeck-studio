@@ -2761,5 +2761,11 @@ var data = {
   "widget.cameraControl.previewHint": "Clique sur « Aperçu » pour cadrer sans bloquer /dev/videoX.",
   "widget.cameraControl.zoom": "Zoom",
   "widget.cameraControl.trackingOn": "Suivi IA ON",
-  "widget.cameraControl.trackingOff": "Suivi IA"
+  "widget.cameraControl.trackingOff": "Suivi IA",
+  "widget.cameraControl.addPreset": "+ Preset",
+  "widget.cameraControl.presetSaved": "Preset enregistré",
+  "widget.cameraControl.presetUpdated": "« {name} » mis à jour",
+  "widget.cameraControl.presetsHint": "Tap = rappeler · Appui long = mettre à jour",
+  "streamdeck.pluginAction.camera_actions.preset_save": "Enregistrer un preset caméra",
+  "streamdeck.pluginActionDesc.camera_actions.preset_save": "Sauvegarder la position actuelle (crée ou met à jour le preset)"
 }

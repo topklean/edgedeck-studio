@@ -67,6 +67,19 @@ Design.EdgeSurface {
     property string _holdAxis: ""
     property int _holdDelta: 0
     property string _streamErr: ""
+    property string _presetFeedback: ""
+
+    function _flashPresetFeedback(msg) {
+        _presetFeedback = msg
+        presetFeedbackTimer.restart()
+    }
+
+    Timer {
+        id: presetFeedbackTimer
+        interval: 2200
+        repeat: false
+        onTriggered: root._presetFeedback = ""
+    }
 
     onActivePageChanged: {
         if (!activePage && isPreviewOwner && camService) {
@@ -457,33 +470,83 @@ Design.EdgeSurface {
             }
         }
 
-        // 3. Presets 1-tap strip
-        Flickable {
-            visible: root.prefs.showPresets !== false && root.cam && Array.isArray(root.cam.presets) && root.cam.presets.length > 0
+        // 3. Presets 1-tap strip (+ quick save & press-and-hold overwrite)
+        RowLayout {
+            visible: root.prefs.showPresets !== false
             Layout.fillWidth: true
-            implicitHeight: 30
-            contentWidth: presetsRow.implicitWidth
-            contentHeight: 30
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
+            spacing: 6
 
-            RowLayout {
-                id: presetsRow
-                spacing: 6
-                Repeater {
-                    model: root.cam && Array.isArray(root.cam.presets) ? root.cam.presets : []
-                    delegate: CamBtn {
-                        required property var modelData
-                        implicitHeight: 28
-                        implicitWidth: Math.max(64, implicitContentWidth + 16)
-                        enabled: !root.preview && root.isOnline
-                        text: modelData.name || "Preset"
-                        onClicked: {
-                            root._touchActivity()
-                            if (root.camService && root.cam) root.camService.recallPreset(root.cam.id, modelData.id)
-                        }
+            CamBtn {
+                objectName: "cameraQuickSavePresetBtn"
+                implicitHeight: 28
+                implicitWidth: Math.max(66, implicitContentWidth + 14)
+                enabled: !root.preview && root.isOnline
+                text: root.tr("widget.cameraControl.addPreset", null, "+ Preset")
+                onClicked: {
+                    root._touchActivity()
+                    if (root.camService && root.cam) {
+                        const createdId = root.camService.saveCurrentAsPreset(root.cam.id, "")
+                        if (createdId) root._flashPresetFeedback(root.tr("widget.cameraControl.presetSaved", null, "Preset enregistré"))
                     }
                 }
+            }
+
+            Flickable {
+                Layout.fillWidth: true
+                implicitHeight: 30
+                contentWidth: presetsRow.implicitWidth
+                contentHeight: 30
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                RowLayout {
+                    id: presetsRow
+                    spacing: 6
+                    Repeater {
+                        model: root.cam && Array.isArray(root.cam.presets) ? root.cam.presets : []
+                        delegate: CamBtn {
+                            id: pBtn
+                            required property var modelData
+                            implicitHeight: 28
+                            implicitWidth: Math.max(60, implicitContentWidth + 16)
+                            enabled: !root.preview && root.isOnline
+                            text: modelData.name || "Preset"
+                            property bool _held: false
+                            onPressed: _held = false
+                            onPressAndHold: {
+                                if (root.preview || !root.camService || !root.cam) return
+                                _held = true
+                                root._touchActivity()
+                                if (root.camService.overwritePresetWithCurrent(root.cam.id, modelData.id)) {
+                                    root._flashPresetFeedback(root.tr("widget.cameraControl.presetUpdated", { name: modelData.name || "Preset" }, "« " + (modelData.name || "Preset") + " » mis à jour"))
+                                }
+                            }
+                            onClicked: {
+                                if (_held) { _held = false; return }
+                                root._touchActivity()
+                                if (root.camService && root.cam) root.camService.recallPreset(root.cam.id, modelData.id)
+                            }
+                        }
+                    }
+
+                    Text {
+                        visible: !root.cam || !Array.isArray(root.cam.presets) || root.cam.presets.length === 0
+                        text: root.tr("widget.cameraControl.presetsHint", null, "Tap = rappeler · Appui long = mettre à jour")
+                        font.pixelSize: 10
+                        color: root.theme.muted
+                        Layout.alignment: Qt.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+
+            Text {
+                visible: !!root._presetFeedback
+                text: root._presetFeedback
+                font.pixelSize: 10
+                font.bold: true
+                color: root.theme.accent
+                textFormat: Text.PlainText
             }
         }
     }
