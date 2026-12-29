@@ -1,17 +1,18 @@
-# État de développement — v0.8.8
+# État de développement — v0.8.9
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.8` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.8` — fenêtre d’import de visuel périphérique agrandie (`860×640`, grille 3 colonnes) et respect du zoom global `win.uiScale` sur toutes les boîtes de dialogue Studio (`StudioDeviceArtworkDialog`, `StudioPageIconDialog`, confirmations).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.9` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.9` — respect de la confirmation de suppression globale (`confirmDeletion`) sur les pages et touches Stream Deck.
 
-## Dernier lot livré — Zoom global boîtes de dialogue & lisibilité (`0.8.8`)
-- **Studio (`fix/dialogs-zoom-and-artwork-size` → `main`)** :
-  - `studio/StudioDeviceArtworkDialog.qml`, `studio/StudioPageIconDialog.qml`, `studio/StudioWindow.qml`, `studio/GlobalSettings.qml`, `studio/AccountSettings.qml`, `studio/StudioPages.qml` : mise à l’échelle par `uiScale` et agrandissement des vignettes/polices.
-  - Validation : `tst_StreamDeckView.qml` (`9/9`), `qmllint` **PASS**.
+## Dernier lot livré — Confirmation de suppression Stream Deck (`0.8.9`)
+- **Stream Deck & Studio (`fix/streamdeck-delete-confirmation` → `main`)** :
+  - `core/DeletionDialog.qml`, `studio/StudioWindow.qml`, `studio/StudioPages.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `tests/qml/tst_StreamDeckView.qml` : `requestCustom(...)` partagé, branché sur la suppression de pages et de touches (simple ou multi-sélection) Stream Deck.
+  - Validation : `tst_StreamDeckView.qml` (`10/10`), `qmllint` **PASS**.
 
-## Lots précédents — `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.8`** : fenêtre d’import de visuel périphérique agrandie (`860×640`, grille 3 colonnes) et respect du zoom global `win.uiScale` sur toutes les boîtes de dialogue Studio (`StudioDeviceArtworkDialog`, `StudioPageIconDialog`, confirmations).
 - **`0.8.7`** : bandeau horizontal visuel des périphériques façon iCUE (`StudioDeviceBar.qml`), rendus produit réalistes des 5 Stream Deck, ratio réel des écrans Deck (`pixelWidth`/`pixelHeight`), recherche en ligne + URL + fichier local + détourage auto (`backend/device_artwork.py`), `docs/INSTALLATION.md` actualisé (`python-pillow`, `wtype`/`xdotool`, Stream Deck+), **`2 592` clés** EN/FR.
 - **`0.8.6`** : unification complète Deck ↔ Stream Deck (vocabulaire *Widgets*, noms/catégories harmonisés, inspecteur simplifié + parité Apparence & rendu `PluginActionWidget`, traduction intégrale EN/FR, macros unifiées par profil `profiles/<id>/macros.json` + `StudioMacroEditor` + suivi live `STOP` & annulation).
 - **`0.8.5`** : clic librairie Stream Deck non destructif (placement auto sur prochaine touche libre + toast discret centré en surimpression fade in/out), librairies Grille fixe `168 × 86 px` et Liste adaptative `240 px`/colonne.
