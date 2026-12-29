@@ -9,10 +9,11 @@ const read = f => fs.readFileSync(path.join(root, f), 'utf8');
 let count = 0;
 function ok(v, m) { assert.ok(v, m); count++; }
 
-// 1. Header profile selector (H2) replaces hardcoded "EdgeDeck Studio" brand.
+// 1. Header brand + profile selector (left), centered nav buttons, harmonized controlHeight.
 const header = read('studio/StudioHeader.qml');
-ok(!header.includes('text:"EdgeDeck Studio"'), 'hardcoded EdgeDeck Studio label replaced by active profile');
 for (const token of [
+    'objectName: "studioHeaderBrand"',
+    'source: Qt.resolvedUrl("../assets/tray.svg")',
     'objectName: "studioProfileSelector"',
     'objectName: "studioProfileMenu"',
     'readonly property bool compactProfileSelector: studioHeader.width < 1050 || win.uiScale > 1.5',
@@ -21,7 +22,8 @@ for (const token of [
     'objectName: "profileMenuCloneAction"',
     'objectName: "profileMenuManageAction"',
     'studioHeader.profileManager.switchProfile(profRowBtn.modelData.id)',
-    'left: profileSelector.right; topMargin: 2; bottomMargin: 1; leftMargin: 4'
+    'readonly property int controlHeight:',
+    'Math.round((studioHeader.width - desiredW) / 2)'
 ]) ok(header.includes(token), 'StudioHeader wiring: ' + token);
 
 // 2. Profile management dialog (create, selective clone, rename, delete).
