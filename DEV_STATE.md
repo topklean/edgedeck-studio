@@ -1,17 +1,20 @@
-# État de développement — v0.8.10
+# État de développement — v0.8.11
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.10` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.10` — regroupement visuel des widgets OBS en 5 sous-catégories (Deck & Stream Deck, sans bouton supplémentaire dans la barre des catégories).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.11` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.11` — mise en avant douce au survol (Deck + Stream Deck), réorganisation drag & drop animée du bandeau des périphériques avec persistance, et niveau de logs configurable dans `launch.sh`.
 
-## Dernier lot livré — Sous-catégories visuelles OBS (`0.8.10`)
-- **Deck & Stream Deck (`feat/obs-catalog-subgroups` → `main`)** :
-  - `studio/StudioCatalog.js`, `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeck.js`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `i18n/fr.js`, `i18n/en.js` : 5 sous-sections visuelles (*Scènes & Mode Studio*, *Sources & Filtres*, *Direct, Capture & Replay*, *Audio & Média*, *Configuration & Outils*) lorsqu'OBS est sélectionné, et tri logique dans la vue *Tout*.
-  - Validation : `test_studio_catalog.js` (`431`), `test_streamdeck.js` (`139`), `test_i18n.js` (`2 597` clés), `tst_StreamDeckView.qml` (`10/10`), `qmllint` **PASS**.
+## Dernier lot livré — Survol aperçus, réorganisation bandeau & logs `launch.sh` (`0.8.11`)
+- **Studio (`feat/preview-hover-highlight` + `feat/device-bar-reorder` → `main`)** :
+  - `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml` : mise en avant douce au survol (bordure d’accent atténuée + léger voile) sur widgets Deck, touches LCD, bande tactile et molettes Stream Deck+.
+  - `studio/StudioDeviceBar.qml`, `studio/StudioPages.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml` : drag & drop horizontal animé (`scale 1.0 → 0.90 → 1.0`, désaturation légère, décalage fluide des autres cartes, persistance `deviceBarOrderJson`).
+  - `launch.sh` : niveau de logs par défaut `error` + `-l|--log-level <quiet|error|warn|info|debug>` (`-q`, `-v`, `-vv`, `EDGE_LOG_LEVEL`).
+  - Validation : `tst_StreamDeckView.qml` (`11/11`), `test_studio_catalog.js` (`431`), `test_streamdeck.js` (`139`), `test_i18n.js`, `bash -n launch.sh`, `qmllint` **PASS**.
 
-## Lots précédents — `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.10`** : regroupement visuel des widgets OBS en 5 sous-catégories (Deck & Stream Deck, sans bouton supplémentaire dans la barre des catégories).
 - **`0.8.9`** : respect de la confirmation de suppression globale (`confirmDeletion`) sur les pages et touches Stream Deck (`DeletionDialog.requestCustom`).
 - **`0.8.8`** : fenêtre d’import de visuel périphérique agrandie (`860×640`, grille 3 colonnes) et respect du zoom global `win.uiScale` sur toutes les boîtes de dialogue Studio (`StudioDeviceArtworkDialog`, `StudioPageIconDialog`, confirmations).
 - **`0.8.7`** : bandeau horizontal visuel des périphériques façon iCUE (`StudioDeviceBar.qml`), rendus produit réalistes des 5 Stream Deck, ratio réel des écrans Deck (`pixelWidth`/`pixelHeight`), recherche en ligne + URL + fichier local + détourage auto (`backend/device_artwork.py`), `docs/INSTALLATION.md` actualisé (`python-pillow`, `wtype`/`xdotool`, Stream Deck+), **`2 592` clés** EN/FR.

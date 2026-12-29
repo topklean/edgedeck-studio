@@ -2,6 +2,16 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.11` (2026-12-29)
+
+### Studio — Mise en avant au survol, réorganisation du bandeau périphériques & verbosité `launch.sh`
+- **Mise en avant douce au survol sur les aperçus Deck et Stream Deck** (`studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`) :
+  - Bordure d’accent atténuée (`1.5 px`) + léger voile lumineux en fondu (`110 ms`) au passage de la souris sur les widgets du canevas Deck, les touches LCD Stream Deck, les zones de bande tactile et les molettes rotatives Stream Deck+ (hors drag/redimensionnement, compatible thèmes sombres et *Arctic Light*).
+- **Drag & drop animé sur le bandeau haut des périphériques** (`studio/StudioDeviceBar.qml`, `studio/StudioPages.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`, `tests/qml/tst_StreamDeckView.qml`) :
+  - Réorganisation libre des périphériques par glisser-déposer horizontal avec **scale-in animé (`1.0 → 0.90 → 1.0`, `OutBack`)**, légère désaturation (`-0.28`), emplacement d’origine grisé, glissement fluide des autres cartes autour de l’emplacement cible, auto-défilement horizontal et persistance par profil (`deviceBarOrderJson` dans `studio.ini`).
+- **Paramètre de verbosité des logs dans `launch.sh`** (`launch.sh`) :
+  - Niveau par défaut abaissé à `error` (erreurs critiques uniquement) ; options `-l|--log-level <quiet|error|warn|info|debug>`, `-q|--quiet`, `-v|--verbose`, `-vv|--debug`, `-h|--help` et variable `EDGE_LOG_LEVEL`.
+
 ## `0.8.10` (2026-12-29)
 
 ### Deck & Stream Deck — Sous-catégories visuelles dans la catégorie OBS
