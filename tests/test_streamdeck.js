@@ -452,4 +452,27 @@ check(macroSwVis.active === true && macroSwVis.label === "LIVE" && macroSwVis.ba
 mStore = MR.removeMacro(mStore, "macro-1");
 check(MR.findMacro(mStore, "macro-1") === null, "MacroRegistry removes macro");
 
+// OBS visual subgroups on Stream Deck (5 subgroups when OBS category is active, 1 ordered section in All).
+const repoRoot = path.join(__dirname, "..");
+const obsPluginDefs = JSON.parse(fs.readFileSync(path.join(repoRoot, "plugins/obs_actions/plugin.json"), "utf8")).actions
+    .map(a => Object.assign({}, a, { isPlugin: true }));
+const sdCatalogWithObs = SD.allActions(obsPluginDefs).filter(a => a && a.id !== "none" && !a.legacy);
+const sdObsOnly = sdCatalogWithObs.filter(a => SD.categoryIdForAction(a) === "obs");
+const sdObsSubSections = SD.groupActionsByCategory(sdObsOnly, null, "obs");
+check(
+    JSON.stringify(sdObsSubSections.map(s => s.id)) === JSON.stringify(["obs_scenes", "obs_sources", "obs_broadcast", "obs_audio", "obs_tools"]),
+    "Stream Deck OBS category splits into 5 visual subgroups"
+);
+check(
+    JSON.stringify(sdObsSubSections.map(s => s.items.length)) === JSON.stringify([4, 6, 7, 3, 4]),
+    "Stream Deck OBS subgroup counts match 4/6/7/3/4 (24 total)"
+);
+check(
+    sdObsSubSections.every(s => s.isSubgroup === true && fs.existsSync(path.join(repoRoot, s.icon))),
+    "Stream Deck OBS subgroup icons exist on disk"
+);
+const sdAllSections = SD.groupActionsByCategory(sdCatalogWithObs, null, "all");
+const sdObsInAll = sdAllSections.find(s => s.id === "obs");
+check(sdObsInAll && sdObsInAll.items.length === 24 && !sdObsInAll.isSubgroup, "In All view Stream Deck OBS stays 1 ordered section");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

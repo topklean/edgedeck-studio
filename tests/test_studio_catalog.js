@@ -56,8 +56,24 @@ eq(summarySections[0].items.length, 4, 'summary has 4 widgets');
 eq(summarySections[0].items[0].kind, 'system', 'Monitoring complet appears first in Synthèse');
 
 const obsSections = StudioCatalog.buildSections(catalog, 'OBS', '');
-eq(obsSections.length, 1, 'OBS yields 1 section');
-eq(obsSections[0].items.length, 9, 'OBS has 9 widgets');
+eq(obsSections.map(s => s.id), ['obs_scenes', 'obs_sources', 'obs_tools'], 'OBS splits native widgets into subgroups');
+eq(obsSections.reduce((sum, s) => sum + s.items.length, 0), 9, 'OBS subgroups cover all 9 native widgets');
+ok(obsSections.every(s => s.isSubgroup === true && fs.existsSync(path.join(root, 'studio', s.icon))), 'OBS subgroup icons exist on disk');
+
+// Full Deck OBS catalog (native + obs_actions plugin) splits into all 5 subgroups in exact order.
+const obsPluginJson = JSON.parse(read('plugins/obs_actions/plugin.json'));
+const deckCatalogWithObs = catalog.filter(s => s.kind !== 'obs_macro').concat(
+    obsPluginJson.actions
+        .filter(a => Array.isArray(a.targets) && a.targets.indexOf('deck') >= 0)
+        .map(a => ({ kind: 'plugin_action::' + a.id, name: a.name, group: 'OBS', w: 10, h: 6, mw: 5, mh: 4 }))
+);
+const fullObsSections = StudioCatalog.buildSections(deckCatalogWithObs, 'OBS', '');
+eq(fullObsSections.map(s => s.id), ['obs_scenes', 'obs_sources', 'obs_broadcast', 'obs_audio', 'obs_tools'], 'OBS displays all 5 subgroups in logical order');
+eq(fullObsSections.map(s => s.count), [5, 6, 7, 3, 4], 'OBS subgroup counts match 5/6/7/3/4 (25 total)');
+const allWithObs = StudioCatalog.buildSections(deckCatalogWithObs, '', '');
+const obsInAll = allWithObs.find(s => s.id === 'OBS');
+ok(obsInAll && obsInAll.items.length === 25 && !obsInAll.isSubgroup, 'In Tout view OBS stays 1 ordered section');
+eq(obsInAll.items[0].kind, 'obs_scene', 'OBS in Tout view starts with Scenes subgroup');
 
 // 4. Accent-insensitive and multi-term search (name, group, style, unit).
 const tempRail = StudioCatalog.buildRailEntries(catalog, 'temperature');

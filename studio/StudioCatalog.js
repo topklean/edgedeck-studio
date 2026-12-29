@@ -32,6 +32,66 @@ var STYLE_LABELS = {
     status: "État"
 };
 
+var OBS_SUBGROUPS = [
+    { id: "obs_scenes",    labelKey: "catalog.obsSub.scenes",    label: "Scènes & Mode Studio",     icon: "icons/pages/obs.svg" },
+    { id: "obs_sources",   labelKey: "catalog.obsSub.sources",   label: "Sources & Filtres",        icon: "icons/actions/sliders.svg" },
+    { id: "obs_broadcast", labelKey: "catalog.obsSub.broadcast", label: "Direct, Capture & Replay", icon: "icons/pages/stream.svg" },
+    { id: "obs_audio",     labelKey: "catalog.obsSub.audio",     label: "Audio & Média",            icon: "icons/pages/audio.svg" },
+    { id: "obs_tools",     labelKey: "catalog.obsSub.tools",     label: "Configuration & Outils",   icon: "icons/pages/settings.svg" }
+];
+
+var OBS_SUBGROUP_BY_ID = {
+    obs_scene: "obs_scenes",
+    obs_scene_grid: "obs_scenes",
+    "obs_actions.preview_scene": "obs_scenes",
+    "obs_actions.studio_mode_toggle": "obs_scenes",
+    "obs_actions.transition_trigger": "obs_scenes",
+    obs_source_show: "obs_sources",
+    obs_source_hide: "obs_sources",
+    obs_source: "obs_sources",
+    obs_source_toggle: "obs_sources",
+    "obs_actions.source_show": "obs_sources",
+    "obs_actions.source_hide": "obs_sources",
+    obs_filter_show: "obs_sources",
+    obs_filter_hide: "obs_sources",
+    obs_filter_toggle: "obs_sources",
+    "obs_actions.filter_enable": "obs_sources",
+    "obs_actions.filter_disable": "obs_sources",
+    "obs_actions.stream_toggle": "obs_broadcast",
+    "obs_actions.record_toggle": "obs_broadcast",
+    "obs_actions.record_pause": "obs_broadcast",
+    "obs_actions.record_chapter": "obs_broadcast",
+    "obs_actions.replay_toggle": "obs_broadcast",
+    "obs_actions.replay_save": "obs_broadcast",
+    "obs_actions.virtualcam_toggle": "obs_broadcast",
+    "obs_actions.input_mute_toggle": "obs_audio",
+    "obs_actions.input_volume": "obs_audio",
+    "obs_actions.media_control": "obs_audio",
+    "obs_actions.scene_collection": "obs_tools",
+    "obs_actions.profile_set": "obs_tools",
+    "obs_actions.screenshot": "obs_tools",
+    "obs_actions.reconnect": "obs_tools"
+};
+
+function obsSubgroupId(kind) {
+    if (!kind) return "obs_tools";
+    const raw = String(kind);
+    const key = raw.indexOf("plugin_action::") === 0 ? raw.slice("plugin_action::".length) : raw;
+    return OBS_SUBGROUP_BY_ID[key] || "obs_tools";
+}
+
+function obsSubgroupDef(subId) {
+    for (let i = 0; i < OBS_SUBGROUPS.length; ++i) {
+        if (OBS_SUBGROUPS[i].id === subId) return OBS_SUBGROUPS[i];
+    }
+    return OBS_SUBGROUPS[OBS_SUBGROUPS.length - 1];
+}
+
+function obsSubgroupLabel(kind, t) {
+    const def = obsSubgroupDef(obsSubgroupId(kind));
+    return _tr(t, def.labelKey, null, def.label);
+}
+
 function normalizeSearch(value) {
     if (!value) return "";
     let s = String(value).trim().toLowerCase();
@@ -306,6 +366,48 @@ function buildSections(catalog, selectedCategoryId, searchQuery, t) {
             }
         }
         if (items.length > 0) {
+            if (def.id === "OBS") {
+                const buckets = Object.create(null);
+                for (let b = 0; b < OBS_SUBGROUPS.length; ++b) buckets[OBS_SUBGROUPS[b].id] = [];
+                for (let k = 0; k < items.length; ++k) {
+                    const subId = obsSubgroupId(items[k].kind);
+                    buckets[subId].push(items[k]);
+                }
+                if (selected === "OBS") {
+                    for (let b = 0; b < OBS_SUBGROUPS.length; ++b) {
+                        const sub = OBS_SUBGROUPS[b];
+                        const subItems = buckets[sub.id];
+                        if (!subItems || subItems.length === 0) continue;
+                        sections.push({
+                            id: sub.id,
+                            title: _tr(t, sub.labelKey, null, sub.label),
+                            block: def.block,
+                            icon: sub.icon,
+                            brand: false,
+                            isSubgroup: true,
+                            count: subItems.length,
+                            items: subItems
+                        });
+                    }
+                    continue;
+                }
+                const orderedObs = [];
+                for (let b = 0; b < OBS_SUBGROUPS.length; ++b) {
+                    const subItems = buckets[OBS_SUBGROUPS[b].id];
+                    for (let k = 0; k < subItems.length; ++k) orderedObs.push(subItems[k]);
+                }
+                const info = categoryIconInfo(def.id);
+                sections.push({
+                    id: def.id,
+                    title: categoryLabel(def.id, def.label, t),
+                    block: def.block,
+                    icon: info.path,
+                    brand: info.brand,
+                    count: orderedObs.length,
+                    items: orderedObs
+                });
+                continue;
+            }
             const info = categoryIconInfo(def.id);
             sections.push({
                 id: def.id,

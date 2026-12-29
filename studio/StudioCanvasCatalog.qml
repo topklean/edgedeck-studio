@@ -3184,9 +3184,9 @@ ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 5
 
-                                        // Section divider shown when browsing "Tout" or multi-category search results.
+                                        // Section divider shown when browsing "Tout", multi-category search results, or OBS subgroups.
                                         RowLayout {
-                                            visible: canvasPanel.catalogSections.length > 1
+                                            visible: canvasPanel.catalogSections.length > 1 || !!sectionBlock.modelData.isSubgroup
                                             Layout.fillWidth: true
                                             spacing: 6
 
