@@ -1,19 +1,20 @@
-# État de développement — v0.8.13
+# État de développement — v0.8.14
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.13` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.13` — refactorisation modulaire complète du lecteur de musique dans `modules/music/`, worker Python persistant (`music_worker.py` + `MusicBackendClient.qml` + `MusicJobsController.qml`), overlays chargés à la demande (`Loader`), découpage backend en 6 modules dédiés et synchronisation temps réel Deck ↔ Studio.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.14` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.14` — optimisations de performance du lecteur de musique (connexions SQLite chaudes, cache miniatures pochettes `320 px`, icônes SVG, cache/pré-chargement waveform), nouvelle vue **Artistes**, filtres rapides **HD** (Lossless) & **Genre** (`MusicGenrePicker.qml` + `list-genres`), et correctif de l’ajout de dossier via le sélecteur système Studio.
 
-## Dernier lot livré — Architecture modulaire du lecteur de musique (`0.8.13`)
-- **Musique (`refactor/music-player-architecture` → `main`)** :
-  - **Transport & jobs** : `backend/music_worker.py` (worker JSON-lines persistant) + `modules/music/MusicBackendClient.qml` + `modules/music/MusicJobsController.qml` ; `core/MusicService.qml` (`2 499 → 1 975` L, `0` `Process` direct) et `studio/StudioMusicPlayerProperties.qml` (`1 282 → 886` L, `1` `pickerProc` isolé pour les sélecteurs natifs OS).
-  - **UI & `Loader`** : 16 fichiers isolés dans `modules/music/` (`MusicIconGlyph`, `MusicPlayerBtn`, `MusicMediaCtrlBtn`, `MusicTransportBar`, `MusicWaveformView`, `MusicTrackListView`, `MusicGroupsGridView`, `MusicGroupsListView`, `MusicGroupDetailView`, `MusicAzRail`, `MusicTrackContextMenu`, `MusicQueuePanel`, `MusicTargetPlaylistPicker`, `MusicPlaylistDrawer`, `StudioMusicEnrichSection`, `MODULE_CONTEXT.md`), `widgets/MusicPlayerWidget.qml` réduit de `4 498 → 1 920` L (−57 %), synchronisation temps réel des réglages Studio et aperçu live lecture seule.
-  - **Backend découpé** : `music_config.py`, `music_session.py`, `music_playlist_formats.py`, `music_waveform.py`, `music_pickers.py` (`music_library.py` : `2 721 → 1 727` L, façade rétrocompatible).
-  - Validation : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`31/31`), `test_music_player.js` (`308`), `test_media.js` (`68`), `test_i18n.js` **PASS** ; recette runtime machine cible validée avant fusion.
+## Dernier lot livré — Performances, vue Artistes & filtres HD/Genre (`0.8.14`)
+- **Musique (`perf/music-player-optimizations` + `feat/music-artists-and-filters` → `main`)** :
+  - **Performances** : pool persistant de connexions SQLite en lecture (`backend/music_index.py`), cache disque miniatures `320 px` (`backend/music_thumbs.py`), `MusicIconGlyph.qml` migré de `Canvas` vers `Image` SVG, cache mémoire 64 waveforms + `prefetchNextWaveform()` (`core/MusicService.qml`).
+  - **Vue Artistes & filtres** : mode `artists` (SQLite + JS + rail A–Z + menu contextuel *Voir l’artiste* + Studio), filtres combinables `HD` (`--hd`) & `Genre` (`--genre`, RPC `list-genres`, overlay paresseux `modules/music/MusicGenrePicker.qml`).
+  - **Correctif Studio** : découplage `_rpcBusy` / `pickerProc.running` dans `studio/StudioMusicPlayerProperties.qml` pour que *« + Ajouter un dossier… »* enregistre systématiquement le dossier choisi.
+  - Validation : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`34 PASS, 1 SKIP` Pillow), `test_music_player.js` (`319`), `test_media.js` (`68`), `test_i18n.js` **PASS**.
 
-## Lots précédents — `0.8.12`, `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.13`, `0.8.12`, `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.13`** : refactorisation modulaire complète du lecteur de musique dans `modules/music/` (`16` composants, `Loader` paresseux), worker Python persistant (`music_worker.py` + `MusicBackendClient.qml` + `MusicJobsController.qml`), découpage backend en 6 modules et synchronisation temps réel Deck ↔ Studio.
 - **`0.8.12`** : barre du haut Studio refondue (`StudioHeader.qml`, logo + profils à gauche, navigation centrée transparente au repos avec fade au survol), cartes d’aperçu unifiées Deck & Stream Deck, espacements `12 px`, grille Deck en pointillés activable/désactivable (`canvasGridVisible`) et groupe Copier/Coller/Transférer déplacé dans la barre d’aperçu.
 - **`0.8.11`** : mise en avant douce au survol (Deck + Stream Deck), réorganisation drag & drop animée du bandeau haut des périphériques (`scale 1.0 → 0.90 → 1.0`, persistance `deviceBarOrderJson`), et niveau de logs configurable dans `launch.sh` (`error` par défaut, `-l|--log-level`).
 - **`0.8.10`** : regroupement visuel des widgets OBS en 5 sous-catégories (Deck & Stream Deck, sans bouton supplémentaire dans la barre des catégories).

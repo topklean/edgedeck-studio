@@ -2,6 +2,21 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.14` (2026-12-29)
+
+### Lecteur de musique (`music_player`) — Optimisations de performance, vue Artistes & filtres rapides HD/Genre
+- **Optimisations de performance (`backend/music_index.py`, `backend/music_thumbs.py`, `modules/music/MusicIconGlyph.qml`, `core/MusicService.qml`)** :
+  - Pool persistant de connexions SQLite en lecture chaude (`cache_size=-16000`, `mmap_size=64 Mo`) dans le worker persistant `music_worker.py`.
+  - Cache disque de miniatures de pochettes `320 px` WebP/JPEG via Pillow (`music_thumbs.py`, repli transparent si Pillow absent ou fichier léger).
+  - Remplacement du rendu 2D `Canvas` de `MusicIconGlyph.qml` par des `Image` SVG mises en cache (`data:image/svg+xml`) encapsulées dans un `Item`.
+  - Cache mémoire des waveforms (64 pistes) et pré-chargement silencieux du waveform de la piste suivante (`prefetchNextWaveform()`).
+- **Nouvelle vue « Artistes » & filtres rapides `HD` / `Genre` (`backend/music_index.py`, `backend/music_worker.py`, `widgets/MusicPlayer.js`, `widgets/MusicPlayerWidget.qml`, `modules/music/MusicGenrePicker.qml`, `modules/music/MusicTrackContextMenu.qml`, `i18n/fr.js`, `i18n/en.js`)** :
+  - Mode **Artistes** intégré au cycle **Pistes → Albums → Artistes → Dossiers** (regroupement SQLite par `album_artist`/`artist`, compteur d’albums, pagination, rail A–Z, vue détail, icône SVG `"artist"`, action contextuelle *« Voir l’artiste »* et choix Studio).
+  - Pilule **HD** (filtrage Lossless / Hi-Res) et pilule **Genre** (sélecteur tactile paresseux `MusicGenrePicker.qml` alimenté par la commande RPC `list-genres`), combinables avec la recherche texte et réinitialisables en un tap.
+- **Correctif Studio (`studio/StudioMusicPlayerProperties.qml`)** :
+  - Découplage de `_rpcBusy` et `pickerProc.running` pour ne plus ignorer silencieusement l’ajout d’un dossier via *« + Ajouter un dossier… »* (ou le masquage d’un sous-dossier) lorsque le résultat arrive avant la sortie du processus sélecteur.
+- **Validation** : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`34 PASS, 1 SKIP` Pillow), `test_music_player.js` (`319`), `test_media.js` (`68`), `test_i18n.js` **PASS**.
+
 ## `0.8.13` (2026-12-29)
 
 ### Lecteur de musique (`music_player`) — Architecture modulaire `modules/music/`, worker RPC persistant & synchronisation temps réel
