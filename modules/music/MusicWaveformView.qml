@@ -77,10 +77,17 @@ Item {
         }
     }
 
-    // Quick waveform style switcher pill in top-right corner
+    // Quick waveform style switcher pill in top-right corner (auto-fades with chrome)
     Rectangle {
         id: waveStyleChip
-        visible: !host.preview && waveContainer.height >= 40
+        opacity: host.chromeActive ? 1.0 : 0.0
+        visible: !host.preview && waveContainer.height >= 40 && opacity > 0.01
+        Behavior on opacity {
+            NumberAnimation {
+                duration: host.chromeActive ? 180 : 480
+                easing.type: Easing.InOutCubic
+            }
+        }
         anchors.right: parent.right
         anchors.top: parent.top
         anchors.margins: 4

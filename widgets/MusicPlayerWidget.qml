@@ -59,6 +59,21 @@ Design.EdgeSurface {
     property real splitRatio: 0.56
     property bool libraryOpen: false
     property bool backdropMenuOpen: false
+    property bool chromeAwake: true
+    readonly property bool chromeActive: preview || libraryOpen || queuePanelOpen || backdropMenuOpen || scrubbing || playlistDrawerItem.opened || chromeAwake
+    function wakeChrome() {
+        chromeAwake = true
+        if (!preview) chromeIdleTimer.restart()
+    }
+    Timer {
+        id: chromeIdleTimer
+        interval: 4000
+        repeat: false
+        running: !root.preview && !root.libraryOpen && !root.queuePanelOpen && !root.backdropMenuOpen && !root.scrubbing && !playlistDrawerItem.opened && root.chromeAwake
+        onTriggered: root.chromeAwake = false
+    }
+    onCurrentTrackChanged: wakeChrome()
+    onLibraryOpenChanged: wakeChrome()
     property bool playlistOpen: false
     property bool userToggledPlaylist: false
     readonly property bool showSidePlaylist: false
@@ -713,6 +728,17 @@ Design.EdgeSurface {
         Item {
             id: splitHost
             anchors.fill: parent
+
+            // Non-blocking pointer/touch wake handler for auto-hiding chrome
+            HoverHandler {
+                id: chromeWakeHover
+                onPointChanged: root.wakeChrome()
+            }
+            TapHandler {
+                gesturePolicy: TapHandler.ReleaseWithinBounds
+                grabPermissions: PointerHandler.CanTakeOverFromAnything
+                onTapped: root.wakeChrome()
+            }
 
             // D3 top hairline progress bar (visible even when playlist column is hidden)
             Item {
@@ -1700,16 +1726,26 @@ Design.EdgeSurface {
                 }
             }
 
-            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (compact, centered under cover & waveform)
+            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (aligned left under cover art, auto-fades when idle)
             MusicMod.MusicTransportBar {
                 id: transportBar
                 host: root
-                anchors.horizontalCenter: parent.horizontalCenter
+                anchors.left: parent.left
+                anchors.leftMargin: nowPlayingView.padH
                 anchors.bottom: parent.bottom
                 anchors.bottomMargin: splitHost.dockMargin
-                width: Math.min(parent.width - splitHost.dockMargin * 2, transportBar.implicitWidth)
+                width: Math.min(parent.width - nowPlayingView.padH * 2, transportBar.implicitWidth)
                 height: splitHost.dockHeight
                 z: 12
+                opacity: root.chromeActive ? 1.0 : 0.0
+                visible: opacity > 0.01
+                enabled: root.chromeActive
+                Behavior on opacity {
+                    NumberAnimation {
+                        duration: root.chromeActive ? 180 : 480
+                        easing.type: Easing.InOutCubic
+                    }
+                }
             }
         }
     }

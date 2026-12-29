@@ -16,9 +16,9 @@ Item {
 
     Rectangle {
         id: card
-        anchors.right: parent.right
+        anchors.left: parent.left
         anchors.bottom: parent.bottom
-        anchors.rightMargin: 12
+        anchors.leftMargin: Math.max(12, Math.min(parent.width - width - 12, 24))
         anchors.bottomMargin: host.compactHeight ? 58 : 68
         width: Math.min(parent.width - 24, 300)
         height: contentCol.implicitHeight + 22
