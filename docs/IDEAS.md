@@ -4,5 +4,6 @@
 
 | Idée | Statut | Lot / référence | Fiche détaillée |
 |---|---|---|---|
-| **Intégration Elgato Stream Deck** | Analyse exploratoire | Lot 17 ([ROADMAP.md](ROADMAP.md)) | [ideas/stream-deck.md](ideas/stream-deck.md) |
+| **Intégration Elgato Stream Deck** | Livré (`v0.8.0–v0.8.2`) | `modules/streamdeck/` | [ideas/stream-deck.md](ideas/stream-deck.md) |
+| **Éclairages Wi-Fi (Elgato Key Light & Philips Hue)** | Analyse exploratoire | Hors lot actif | [ideas/wifi-lights.md](ideas/wifi-lights.md) |
 | **Tablettes / mobiles Android comme Deck** | Analyse exploratoire | Lot 17 ([ROADMAP.md](ROADMAP.md)) | [ideas/android-deck.md](ideas/android-deck.md) |
