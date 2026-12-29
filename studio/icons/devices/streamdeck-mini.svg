@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64" fill="none">
+  <defs>
+    <linearGradient id="body" x1="28" y1="9" x2="92" y2="55" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#252b3b"/>
+      <stop offset="1" stop-color="#12151f"/>
+    </linearGradient>
+  </defs>
+  <rect x="28" y="9" width="64" height="46" rx="8" fill="url(#body)" stroke="#4c5770" stroke-width="1.5"/>
+  <!-- 3x2 Mini keys -->
+  <g fill="#1c2233" stroke="#364059" stroke-width="1.1">
+    <rect x="36" y="16" width="13" height="13" rx="2.6" fill="#8552f5" stroke="#a78bfa"/>
+    <rect x="53.5" y="16" width="13" height="13" rx="2.6" fill="#3b82f6" stroke="#60a5fa"/>
+    <rect x="71" y="16" width="13" height="13" rx="2.6"/>
+    <rect x="36" y="34" width="13" height="13" rx="2.6"/>
+    <rect x="53.5" y="34" width="13" height="13" rx="2.6" fill="#30a46c" stroke="#4ade80"/>
+    <rect x="71" y="34" width="13" height="13" rx="2.6" fill="#e5484d" stroke="#f87171"/>
+  </g>
+</svg>

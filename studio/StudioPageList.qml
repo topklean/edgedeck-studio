@@ -99,7 +99,8 @@ StudioSection {
         const entry = deckDisplays.find(d => d.name === editedDeckDisplay)
         return entry && entry.label ? String(entry.label) : editedDeckDisplay
     }
-    readonly property bool showDeckDisplaySelector: deckDisplays.length > 1
+    property bool hideDeviceSelector: false
+    readonly property bool showDeckDisplaySelector: !hideDeviceSelector && deckDisplays.length > 1
     readonly property bool useDeckDisplayCombo: {
         if (deckDisplays.length <= 1) return false
         const avail = Math.max(120, listPanel.width - 18)

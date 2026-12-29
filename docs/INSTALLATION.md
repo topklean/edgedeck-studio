@@ -46,14 +46,17 @@ Adapter les noms de sorties aux écrans réels. Une configuration neuve contient
 Première installation Arch uniquement (commande héritée de la version précédente, à vérifier selon les paquets disponibles sur le poste) :
 
 ```bash
-sudo pacman -Syu --needed quickshell qt6-multimedia qt6-svg pyside6 streamlink python-websockets
+sudo pacman -Syu --needed quickshell qt6-multimedia qt6-svg pyside6 streamlink python-websockets python-pillow
 ```
+
+- `python-pillow` (recommandé) : utilisé pour le redimensionnement et le **détourage automatique** (suppression du fond uni) des visuels de périphériques téléchargés dans le bandeau de *Pages et widgets*, ainsi que pour le rendu matériel Stream Deck.
+- `wtype` (optionnel sous Wayland : Niri/Hyprland/Sway) ou `xdotool` (X11) : requis uniquement pour les widgets système *Raccourci clavier* et *Saisie de texte*.
 
 Qt Multimedia 6.10+ requis pour les profils de latence. L'environnement cible rapporté utilise Quickshell 0.3.2 et Qt 6.12.1. Si Quickshell signale une divergence de version de Qt, traiter séparément ce problème de compatibilité des paquets ; ne pas rétrograder le système pour un bug QML. Sur le poste rapporté, paquet officiel `extra/quickshell` 0.3.2-1 compilé avec Qt 6.12.0, système Qt 6.12.1. Vérifier la disponibilité d’une reconstruction officielle et effectuer les mises à jour complètes Arch (`pacman -Syu`) lors d’une fenêtre adaptée. Si nécessaire, reconstruire le paquet officiel selon la procédure Arch, indépendamment du projet ; ne pas masquer l’avertissement. Noctalia partage potentiellement le même binaire. Aucune action système automatisée. Outils optionnels : smartmontools, iputils, bind, iw, iproute2, nvidia-smi, Docker/Podman/libvirt selon les métriques souhaitées. Ne pas exécuter EdgeDeck en root.
 
 ## Support Elgato Stream Deck (optionnel, Arch Linux)
 
-EdgeDeck Studio intègre nativement les **Elgato Stream Deck** à grille LCD standard (**Mini 3×2**, **Original / MK.2 5×3**, **XL 8×4**, **Neo 4×2**). Le **mode virtuel Studio** (onglet *Périphériques* → *Ajouter virtuel*) fonctionne immédiatement **sans aucune dépendance supplémentaire**.
+EdgeDeck Studio intègre nativement les **Elgato Stream Deck** (**Mini 3×2**, **Original / MK.2 5×3**, **XL 8×4**, **Neo 4×2**, **Stream Deck+ 4×2 + 4 molettes + bande tactile 800×100**). Le **mode virtuel Studio** (onglet *Périphériques* → *Ajouter virtuel*) fonctionne immédiatement **sans aucune dépendance supplémentaire**.
 
 Pour connecter un **boîtier USB physique** sous Arch Linux (aucune modification système n'est faite automatiquement par EdgeDeck) :
 

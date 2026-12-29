@@ -23,6 +23,7 @@ SplitView {
 
     // Unified device switcher props (same list as StudioPageList / StudioHeader)
     property var deckDisplays: []
+    property bool hideDeviceSelector: false
     property string editedDeckDisplay: ""
     signal selectDeviceRequested(var entry)
 
@@ -533,7 +534,7 @@ SplitView {
         return SD.groupActionsByCategory(filteredCatalogActions, i18n)
     }
 
-    readonly property bool showDeckDisplaySelector: Array.isArray(deckDisplays) && deckDisplays.length > 1
+    readonly property bool showDeckDisplaySelector: !hideDeviceSelector && Array.isArray(deckDisplays) && deckDisplays.length > 1
     readonly property bool useDeckDisplayCombo: {
         if (!showDeckDisplaySelector) return false
         const avail = Math.max(120, pagesPane.width - 18)

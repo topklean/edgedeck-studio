@@ -46,6 +46,15 @@ ColumnLayout {
     }
     property bool pagesAnimating: false
     property bool inspectorMovedToLeft: false
+    property bool deviceBarCollapsed: false
+    readonly property string activeUnifiedDeviceName: {
+        if (isEditingStreamDeck) return "sd:" + editingStreamDeckSerial
+        if (win && win.service && typeof win.service.editingDisplay === "function") {
+            if (win.service.profiles) win.service.profiles.revision
+            return String(win.service.editingDisplay() || "")
+        }
+        return unifiedDeckDisplays.length > 0 ? String(unifiedDeckDisplays[0].name || "") : ""
+    }
 
     Component.onCompleted: {
         animatedPagesWidth = pagesCollapsed ? collapsedPagesWidth : expandedPagesWidth
@@ -129,7 +138,30 @@ ColumnLayout {
         }
     }
 
-    spacing: 10
+    spacing: 8
+
+    StudioDeviceBar {
+        id: visualDeviceBar
+        visible: !editorPage.canvasMaximized && editorPage.unifiedDeckDisplays.length > 1
+        devices: editorPage.unifiedDeckDisplays
+        activeDeviceName: editorPage.activeUnifiedDeviceName
+        customArtworks: editorPage.sdRuntime ? (editorPage.sdRuntime.deviceArtworksRevision, editorPage.sdRuntime.deviceArtworks) : ({})
+        i18n: editorPage.win ? editorPage.win.i18n : null
+        collapsed: editorPage.deviceBarCollapsed
+        onToggleCollapsedRequested: editorPage.deviceBarCollapsed = !editorPage.deviceBarCollapsed
+        onEditArtworkRequested: entry => { if (entry) deviceArtworkDialog.openForDevice(entry) }
+        onSelectDeviceRequested: entry => {
+            if (entry && editorPage.win && editorPage.win.service && typeof editorPage.win.service.editDisplayInStudio === "function")
+                editorPage.win.service.editDisplayInStudio(entry.name, entry.canvasCols || 64, entry.canvasRows || 18)
+        }
+    }
+
+    StudioDeviceArtworkDialog {
+        id: deviceArtworkDialog
+        sdRuntime: editorPage.sdRuntime
+        i18n: editorPage.win ? editorPage.win.i18n : null
+    }
+
     Item {
         id: pagesWorkspace
         Layout.fillWidth: true
@@ -155,6 +187,7 @@ ColumnLayout {
             StudioPageList {
                 id: pagesPane
                 win: editorPage.win
+                hideDeviceSelector: true
                 visible: !editorPage.canvasMaximized
                 collapsed: editorPage.pagesCollapsed
                 onCollapseToggled: editorPage.togglePagesCollapsed()
@@ -188,6 +221,7 @@ ColumnLayout {
             i18n: editorPage.win ? editorPage.win.i18n : null
             win: editorPage.win
             zoom: editorPage.win ? editorPage.win.uiScale : 1
+            hideDeviceSelector: true
             deckDisplays: editorPage.unifiedDeckDisplays
             editedDeckDisplay: editorPage.isEditingStreamDeck ? ("sd:" + editorPage.editingStreamDeckSerial) : ""
             onSelectDeviceRequested: entry => {

@@ -27,6 +27,8 @@ Singleton {
     property int macrosRevision: 0
     property bool macrosLoaded: false
     property bool macrosDirty: false
+    property var deviceArtworks: ({})
+    property int deviceArtworksRevision: 0
     property string _runningMacroId: ""
     property int _runningMacroStep: 0
     property int _runningMacroTotal: 0
@@ -75,6 +77,7 @@ Singleton {
         if (!lab) {
             started = true
             pluginDiscovery.running = true
+            artworkListProc.running = true
             reloadForProfile()
             worker.running = true
         }
@@ -1322,6 +1325,107 @@ Singleton {
                     }
                 } catch (e) {}
                 imagePickerProc.customCallback = null
+            }
+        }
+    }
+
+    function searchDeviceArtwork(query, callback) {
+        if (!query || typeof callback !== "function" || artworkSearchProc.running) return false
+        artworkSearchProc.callback = callback
+        artworkSearchProc.command = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "search", "--query", String(query), "--limit", "8"]
+        artworkSearchProc.running = true
+        return true
+    }
+
+    function downloadDeviceArtwork(deviceKey, url, callback, removeBg) {
+        if (!deviceKey || !url || artworkActionProc.running) return false
+        artworkActionProc.callback = typeof callback === "function" ? callback : null
+        const cmd = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "download", "--device", String(deviceKey), "--url", String(url)]
+        if (removeBg !== false) cmd.push("--remove-bg")
+        artworkActionProc.command = cmd
+        artworkActionProc.running = true
+        return true
+    }
+
+    function setDeviceArtworkFile(deviceKey, filePath, callback, removeBg) {
+        if (!deviceKey || !filePath || artworkActionProc.running) return false
+        artworkActionProc.callback = typeof callback === "function" ? callback : null
+        const cmd = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "set-file", "--device", String(deviceKey), "--path", String(filePath)]
+        if (removeBg !== false) cmd.push("--remove-bg")
+        artworkActionProc.command = cmd
+        artworkActionProc.running = true
+        return true
+    }
+
+    function clearDeviceArtwork(deviceKey, callback) {
+        if (!deviceKey || artworkActionProc.running) return false
+        artworkActionProc.callback = typeof callback === "function" ? callback : null
+        artworkActionProc.command = ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "clear", "--device", String(deviceKey)]
+        artworkActionProc.running = true
+        return true
+    }
+
+    Process {
+        id: artworkListProc
+        command: ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const msg = JSON.parse(text)
+                    if (msg && msg.ok && msg.artworks && typeof msg.artworks === "object") {
+                        runtime.deviceArtworks = msg.artworks
+                        runtime.deviceArtworksRevision += 1
+                    }
+                } catch (_) {}
+            }
+        }
+    }
+
+    Process {
+        id: artworkSearchProc
+        property var callback: null
+        command: ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "search", "--query", ""]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const cb = artworkSearchProc.callback
+                artworkSearchProc.callback = null
+                if (typeof cb !== "function") return
+                try {
+                    const msg = JSON.parse(text)
+                    if (msg && msg.ok) cb(true, Array.isArray(msg.results) ? msg.results : [], "")
+                    else cb(false, [], msg && msg.error ? String(msg.error) : "search_failed")
+                } catch (e) {
+                    cb(false, [], "parse_error")
+                }
+            }
+        }
+    }
+
+    Process {
+        id: artworkActionProc
+        property var callback: null
+        command: ["python3", "-B", Quickshell.shellDir + "/backend/device_artwork.py", "list"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const cb = artworkActionProc.callback
+                artworkActionProc.callback = null
+                let ok = false
+                let err = ""
+                try {
+                    const msg = JSON.parse(text)
+                    if (msg && msg.ok) {
+                        ok = true
+                        if (msg.artworks && typeof msg.artworks === "object") {
+                            runtime.deviceArtworks = msg.artworks
+                            runtime.deviceArtworksRevision += 1
+                        }
+                    } else {
+                        err = msg && msg.error ? String(msg.error) : "action_failed"
+                    }
+                } catch (e) {
+                    err = "parse_error"
+                }
+                if (typeof cb === "function") cb(ok, err)
             }
         }
     }

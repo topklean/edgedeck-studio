@@ -2,6 +2,18 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.7` (2026-12-29)
+
+### Studio — Bandeau visuel des périphériques (façon iCUE), ratio réel des écrans & visuels en ligne détourés
+- **Bandeau horizontal visuel dans `Pages et widgets`** (`studio/StudioDeviceBar.qml`, `studio/StudioPages.qml`, `studio/StudioPageList.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `shell.qml`) :
+  - Sélecteur unifié en cartes illustrées (`84×56 px` avec marge intérieure `6 px`, pastille d’état USB/Actif/Virtuel/Hors ligne, repliable en barre fine `36 px`), remplaçant l’ancien bloc texte `ÉCRANS DECK` de la colonne gauche (désormais dédiée à `PAGES`).
+  - **Rendus produit réalistes par défaut** pour les 5 modèles Stream Deck (`studio/icons/devices/streamdeck-{xl,plus,mk2,mini,neo}.jpg`).
+  - **Ratio hauteur/largeur réel** des écrans Deck d’après leur résolution (`pixelWidth × pixelHeight` exposés par `shell.qml` : barre tactile `2560×720`, 16:9, portrait vertical).
+- **Recherche internet, téléchargement & détourage automatique des visuels** (`backend/device_artwork.py`, `studio/StudioDeviceArtworkDialog.qml`, `modules/streamdeck/runtime/StreamDeckRuntime.qml`) :
+  - Fenêtre dédiée (clic droit ou bouton crayon au survol d’une carte) : recherche en ligne opt-in hybride (Web + Wikimedia + Openverse), URL directe, fichier local et réinitialisation.
+  - **Suppression automatique du fond uni** (flood-fill depuis les bords + adoucissement des contours + auto-recadrage avec marge `6 %` via `Pillow`, activée par défaut via switch et sans perte des détails internes), noms de fichiers horodatés pour rechargement immédiat dans Qt Quick.
+- **Documentation & QA** : `docs/INSTALLATION.md` mis à jour (`python-pillow`, `wtype`/`xdotool`, Stream Deck+) ; **`2 592` clés** `en`/`fr` en parité stricte ; `test_streamdeck.js` (`135`), `test_streamdeck.py` (`9/9`), `tst_StreamDeckView.qml` (`9/9`), `qmllint` **PASS**.
+
 ## `0.8.6` (2026-12-29)
 
 ### Deck & Stream Deck — Unification Widgets, inspecteurs identiques, i18n intégral & Macros partagées
