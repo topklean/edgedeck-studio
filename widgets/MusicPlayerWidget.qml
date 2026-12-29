@@ -340,8 +340,8 @@ Design.EdgeSurface {
     }
 
     color: frameless ? theme.panel : Tokens.widgetFill(theme, theme.panel, false)
-    border.color: theme.border
-    border.width: Tokens.widgetBorder(theme, 1, frameless)
+    border.color: "transparent"
+    border.width: 0
     radius: frameless ? Tokens.widgetRadius : Tokens.familyRadius(theme, "widgetShape", Tokens.widgetRadius, width, height)
     clip: true
 
