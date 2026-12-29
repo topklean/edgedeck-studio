@@ -243,6 +243,7 @@ Item {
                 Layout.fillWidth: true
                 text: host.currentTitle
                 color: host.theme.text
+                opacity: 0.85
                 font.pixelSize: nowPlayingRoot.narrowLayout ? 16 : (host.compactHeight ? 18 : 24)
                 font.bold: true
                 maximumLineCount: 2

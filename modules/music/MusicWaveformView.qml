@@ -7,6 +7,14 @@ Item {
     required property var host
 
     clip: true
+    property real playheadOpacity: host.chromeActive ? 1.0 : 0.0
+    Behavior on playheadOpacity {
+        NumberAnimation {
+            duration: host.chromeActive ? 180 : 480
+            easing.type: Easing.InOutCubic
+        }
+    }
+    onPlayheadOpacityChanged: waveCanvas.requestPaint()
 
     function requestPaint() {
         waveCanvas.requestPaint()
@@ -31,7 +39,8 @@ Item {
         onPaint: MusicLogic.drawWaveform(
             getContext("2d"), width, height,
             renderBars, renderProg, renderStyle, renderMode,
-            renderTheme, host.isPlaying, host.liveLevel, host.livePhase
+            renderTheme, host.isPlaying, host.liveLevel, host.livePhase,
+            waveContainer.playheadOpacity
         )
     }
 

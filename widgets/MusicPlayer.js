@@ -1061,13 +1061,17 @@ function drawRoundBar(ctx, x, y, w, h, r) {
     ctx.fill();
 }
 
-function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing) {
+function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha) {
+    const alpha = (typeof playheadAlpha === "number" && Number.isFinite(playheadAlpha))
+        ? Math.max(0, Math.min(1, playheadAlpha))
+        : 1.0;
+    if (alpha <= 0.01) return;
     if (playing) {
         ctx.beginPath();
         ctx.moveTo(splitX, padY);
         ctx.lineTo(splitX, h - padY);
         ctx.strokeStyle = accent;
-        ctx.globalAlpha = 0.28;
+        ctx.globalAlpha = 0.28 * alpha;
         ctx.lineWidth = 5;
         ctx.stroke();
     }
@@ -1075,14 +1079,14 @@ function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing) {
     ctx.moveTo(splitX, padY);
     ctx.lineTo(splitX, h - padY);
     ctx.strokeStyle = ink;
-    ctx.globalAlpha = 0.92;
+    ctx.globalAlpha = 0.92 * alpha;
     ctx.lineWidth = 1.6;
     ctx.stroke();
     if (typeof ctx.arc === "function") {
         ctx.beginPath();
         ctx.arc(splitX, padY + 1.5, 2.2, 0, Math.PI * 2);
         ctx.fillStyle = playing ? accent : ink;
-        ctx.globalAlpha = 0.95;
+        ctx.globalAlpha = 0.95 * alpha;
         ctx.fill();
     }
 }
@@ -1118,7 +1122,7 @@ function buildSampledAmplitudes(srcBars, targetBars, effMode, prog, playing, lev
     return sampled;
 }
 
-function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, liveLevel, livePhase) {
+function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, liveLevel, livePhase, playheadAlpha) {
     if (!ctx || !Number.isFinite(w) || !Number.isFinite(h) || w <= 2 || h <= 2) return;
     ctx.clearRect(0, 0, w, h);
 
@@ -1450,7 +1454,7 @@ function drawWaveform(ctx, w, h, bars, progress, style, mode, theme, playing, li
         ctx.fillRect(splitX - glowW, padY, glowW * 2, innerH);
     }
 
-    drawPlayhead(ctx, splitX, padY, h, ink, accent, playing);
+    drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha);
 
     ctx.restore();
 }
