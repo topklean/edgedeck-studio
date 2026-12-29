@@ -332,4 +332,27 @@ check(hiddenLabelVis.label === "" && hiddenLabelVis.sublabel === "" && hiddenLab
 const noIconVis = SD.resolveKeyVisual({ actionType: "sd_home", iconPath: "none" }, {}, null, null);
 check(noIconVis.iconPath === "", "explicit iconPath='none' hides default icon");
 
+// 14. Simplified action metadata: actionHasParams, categoryLabelForAction, plugin description
+check(SD.actionHasParams(SD.actionInfo("obs_scene")) === true, "obs_scene has params");
+check(SD.actionHasParams(SD.actionInfo("music_play_pause")) === false, "music_play_pause has no params");
+check(SD.actionHasParams(SD.actionInfo("sd_home")) === false, "sd_home has no params");
+check(SD.actionHasParams(SD.actionInfo("none")) === false, "none has no params");
+const samplePluginActions = SD.mergePluginActions({
+    apiVersion: 1,
+    plugins: [{
+        id: "demo",
+        name: "Demo Plugin",
+        services: ["obs"],
+        actions: [
+            { id: "demo.no_params", name: "OBS · Direct", description: "Action sans paramètre", category: "OBS Studio", targets: ["streamdeck"], params: [] },
+            { id: "demo.with_params", name: "OBS · Param", category: "OBS Studio", targets: ["streamdeck"], params: [{ key: "x", type: "string" }] }
+        ]
+    }]
+}, "streamdeck");
+check(SD.actionHasParams(samplePluginActions[0]) === false, "plugin action without params reports actionHasParams=false");
+check(SD.actionHasParams(samplePluginActions[1]) === true, "plugin action with params reports actionHasParams=true");
+check(SD.describeAction(samplePluginActions[0], null).subtitle === "Action sans paramètre", "describeAction uses plugin action description");
+check(SD.describeAction(samplePluginActions[1], null).subtitle === "OBS Studio", "describeAction falls back to business category instead of 'Plugin'");
+check(SD.categoryLabelForAction(samplePluginActions[0], null) === "OBS Studio", "categoryLabelForAction returns business category label");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

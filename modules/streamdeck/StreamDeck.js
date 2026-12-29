@@ -70,14 +70,57 @@ var ACTION_CATEGORIES = [
     { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck",        icon: "studio/icons/pages/dashboard.svg" },
     { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck", icon: "studio/icons/pages/folder.svg" },
     { id: "system",  labelKey: "streamdeck.cat.system",  fallback: "Système",     icon: "studio/icons/categories/system.svg" },
-    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins",     icon: "studio/icons/pages/shortcuts.svg" }
+    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Utilitaires", icon: "studio/icons/pages/shortcuts.svg" }
 ]
+
+var NATIVE_PARAM_ACTIONS = {
+    obs_scene: true,
+    obs_source_toggle: true,
+    obs_filter_toggle: true,
+    obs_macro: true,
+    audio_mute: true,
+    deck_page: true,
+    sd_page: true,
+    sd_folder: true,
+    sd_page_indicator: true,
+    sd_profile: true,
+    sd_brightness_up: true,
+    sd_brightness_down: true,
+    sd_brightness_set: true,
+    sd_sleep: true,
+    sd_timer: true,
+    sd_clock: true,
+    sd_multi_action: true,
+    sd_multi_switch: true,
+    sys_hotkey: true,
+    sys_hotkey_switch: true,
+    sys_text: true,
+    sys_open: true,
+    sys_url: true,
+    sys_command: true
+}
+
+function actionHasParams(actionDef) {
+    if (!actionDef || !actionDef.id || actionDef.id === "none") return false
+    if (actionDef.isPlugin) return Array.isArray(actionDef.params) && actionDef.params.length > 0
+    return !!NATIVE_PARAM_ACTIONS[actionDef.id]
+}
+
+function categoryLabelForAction(actionDef, i18n) {
+    const catId = categoryIdForAction(actionDef)
+    for (let i = 0; i < ACTION_CATEGORIES.length; ++i) {
+        if (ACTION_CATEGORIES[i].id === catId) {
+            return _tr(i18n, ACTION_CATEGORIES[i].labelKey, null, ACTION_CATEGORIES[i].fallback)
+        }
+    }
+    return _tr(i18n, "streamdeck.cat.plugin", null, "Utilitaires")
+}
 
 function describeAction(actionDef, i18n) {
     if (!actionDef) return { title: "", subtitle: "", tooltip: "", iconPath: "", brand: false }
     const title = actionDef.labelKey ? _tr(i18n, actionDef.labelKey, null, actionDef.fallback) : String(actionDef.fallback || actionDef.id || "")
     const subtitle = actionDef.isPlugin
-        ? String(actionDef.pluginName || actionDef.category || "Plugin")
+        ? (actionDef.description ? String(actionDef.description) : categoryLabelForAction(actionDef, i18n))
         : (actionDef.descKey ? _tr(i18n, actionDef.descKey, null, actionDef.descFallback || "") : String(actionDef.descFallback || ""))
     const tooltip = subtitle ? (title + " — " + subtitle) : title
     return {
@@ -117,7 +160,7 @@ function buildCategoryPills(allActionsList, query, i18n) {
         if (q) {
             const lbl = (a.labelKey ? _tr(i18n, a.labelKey, null, a.fallback) : String(a.fallback || "")).toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()
-            const desc = String(a.descFallback || "").toLowerCase()
+            const desc = String(a.description || a.descFallback || "").toLowerCase()
             ok = lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || String(a.id || "").toLowerCase().indexOf(q) >= 0
         }
         if (ok) {
@@ -254,6 +297,7 @@ function mergePluginActions(registry, targetFilter) {
                 group: "plugin",
                 labelKey: "",
                 fallback: act.name || act.id,
+                description: typeof act.description === "string" ? act.description.trim() : "",
                 category: act.category || plugin.name || plugin.id,
                 targets: targets,
                 defaultIcon: iconRel,

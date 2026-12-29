@@ -478,6 +478,23 @@ SplitView {
     }
     readonly property var unifiedActions: SD.allActions(pluginActions)
     readonly property var activeActionDef: SD.findActionDef(activeKeyCfg.actionType, pluginActions)
+    readonly property string selectedCommonActionType: {
+        void configRevision
+        if (!hasSelection || !deviceCfg || !activePageObj) return ""
+        if (!multiSelected) return activeKeyCfg.actionType || "none"
+        let first = ""
+        for (let i = 0; i < selectedKeyIndices.length; ++i) {
+            const k = SD.getKeyConfig(deviceCfg, activePageObj.id, selectedKeyIndices[i])
+            const t = (k && k.actionType) ? k.actionType : "none"
+            if (i === 0) first = t
+            else if (t !== first) return "__mixed__"
+        }
+        return first || "none"
+    }
+    readonly property bool selectedActionHasParams: selectedCommonActionType !== ""
+        && selectedCommonActionType !== "none"
+        && selectedCommonActionType !== "__mixed__"
+        && SD.actionHasParams(activeActionDef)
     readonly property var currentLiveState: {
         void liveRevision
         void configRevision
@@ -502,7 +519,7 @@ SplitView {
             if (!q) return true
             const lbl = (a.labelKey ? tr(a.labelKey, null, a.fallback) : a.fallback).toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()
-            const desc = String(a.descFallback || "").toLowerCase()
+            const desc = String(a.description || a.descFallback || "").toLowerCase()
             return lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || a.id.toLowerCase().indexOf(q) >= 0
         })
     }
@@ -3031,20 +3048,18 @@ SplitView {
                                                                 }
                                                                 Item { Layout.fillWidth: true }
                                                                 Rectangle {
+                                                                    visible: actCard.onPage
                                                                     Layout.alignment: Qt.AlignTop
-                                                                    implicitWidth: Math.max(30, cardBadgeTxt.implicitWidth + 10)
+                                                                    implicitWidth: Math.max(26, cardBadgeTxt.implicitWidth + 10)
                                                                     implicitHeight: 20; radius: 6
-                                                                    color: actCard.onPage ? editor.colors.accent
-                                                                        : (actCard.modelData.isPlugin ? editor.colors.selected : editor.colors.bg)
+                                                                    color: editor.colors.accent
                                                                     border.width: 1
-                                                                    border.color: (actCard.onPage || actCard.modelData.isPlugin) ? editor.colors.accent : editor.colors.border
+                                                                    border.color: editor.colors.accent
                                                                     Text {
                                                                         id: cardBadgeTxt; anchors.centerIn: parent
-                                                                        text: actCard.onPage ? ("×" + actCard.onPageCount)
-                                                                            : (actCard.modelData.isPlugin ? "Plugin" : String(actCard.modelData.group || "").toUpperCase())
+                                                                        text: "×" + actCard.onPageCount
                                                                         font.pixelSize: 10; font.bold: true
-                                                                        color: actCard.onPage ? editor.colors.onAccent
-                                                                            : (actCard.modelData.isPlugin ? editor.colors.accentText : editor.colors.muted)
+                                                                        color: editor.colors.onAccent
                                                                         textFormat: Text.PlainText
                                                                     }
                                                                 }
@@ -3094,14 +3109,15 @@ SplitView {
                                                                 text: actCard.meta.subtitle; font.pixelSize: 11; color: editor.colors.muted; elide: Text.ElideRight; textFormat: Text.PlainText
                                                             }
                                                             Rectangle {
-                                                                implicitWidth: Math.max(26, compBadgeTxt.implicitWidth + 8); implicitHeight: 18; radius: 5
-                                                                color: actCard.onPage ? editor.colors.accent : editor.colors.bg
-                                                                border.width: 1; border.color: actCard.onPage ? editor.colors.accent : editor.colors.border
+                                                                visible: actCard.onPage
+                                                                implicitWidth: Math.max(24, compBadgeTxt.implicitWidth + 8); implicitHeight: 18; radius: 5
+                                                                color: editor.colors.accent
+                                                                border.width: 1; border.color: editor.colors.accent
                                                                 Text {
                                                                     id: compBadgeTxt; anchors.centerIn: parent
-                                                                    text: actCard.onPage ? ("×" + actCard.onPageCount) : (actCard.modelData.isPlugin ? "Plugin" : String(actCard.modelData.group || "").toUpperCase())
-                                                                    font.pixelSize: 10; font.bold: actCard.onPage
-                                                                    color: actCard.onPage ? editor.colors.onAccent : editor.colors.muted; textFormat: Text.PlainText
+                                                                    text: "×" + actCard.onPageCount
+                                                                    font.pixelSize: 10; font.bold: true
+                                                                    color: editor.colors.onAccent; textFormat: Text.PlainText
                                                                 }
                                                             }
                                                             Text {
@@ -3548,33 +3564,96 @@ SplitView {
                     width: Math.max(0, sdInspectorScroll.availableWidth - (sdInspScrollBar.canScroll ? editor.scrollGutter : 0))
                     spacing: 8
 
+                    // Selected action identity card (matches StudioWidgetProperties.selectedWidgetCard)
+                    Rectangle {
+                        id: selectedActionCard
+                        objectName: "sdInspectorActionCard"
+                        readonly property bool isMixed: editor.selectedCommonActionType === "__mixed__"
+                        readonly property bool isEmpty: !isMixed && (editor.selectedCommonActionType === "" || editor.selectedCommonActionType === "none")
+                        readonly property var actionMeta: {
+                            void editor.activeLocale
+                            return (!isMixed && !isEmpty) ? SD.describeAction(editor.activeActionDef, editor.i18n) : null
+                        }
+                        readonly property string cardIcon: isMixed
+                            ? "studio/icons/actions/grid.svg"
+                            : isEmpty
+                                ? "studio/icons/pages/shortcuts.svg"
+                                : (actionMeta && actionMeta.iconPath ? actionMeta.iconPath : "studio/icons/pages/shortcuts.svg")
+                        readonly property string cardTitle: isMixed
+                            ? editor.tr("streamdeck.inspector.mixedActions", null, "Actions multiples")
+                            : isEmpty
+                                ? editor.tr("streamdeck.inspector.emptyKey", null, "Touche vide")
+                                : (actionMeta ? actionMeta.title : "")
+                        readonly property string cardSubtitle: isMixed
+                            ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedCount }, editor.selectedCount + " touches sélectionnées")
+                            : isEmpty
+                                ? editor.tr("streamdeck.inspector.emptyKeyHint", null, "Cliquez ou glissez une action depuis la bibliothèque")
+                                : SD.categoryLabelForAction(editor.activeActionDef, editor.i18n)
+
+                        Layout.fillWidth: true
+                        implicitHeight: 54
+                        radius: 10
+                        color: editor.colors.bg
+                        border.width: 1
+                        border.color: editor.colors.border
+
+                        RowLayout {
+                            anchors { fill: parent; leftMargin: 10; rightMargin: 10 }
+                            spacing: 10
+
+                            Rectangle {
+                                Layout.preferredWidth: 34; Layout.preferredHeight: 34; radius: 8
+                                color: editor.colors.surface
+                                border.width: 1; border.color: editor.colors.border
+                                Image {
+                                    anchors.centerIn: parent; width: 18; height: 18
+                                    source: editor.iconUrlFor(selectedActionCard.cardIcon)
+                                    sourceSize: Qt.size(36, 36); fillMode: Image.PreserveAspectFit; smooth: true
+                                    opacity: selectedActionCard.isEmpty ? 0.55 : 1.0
+                                    layer.enabled: selectedActionCard.visible
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: selectedActionCard.isEmpty ? editor.colors.muted : editor.colors.accentText
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true; Layout.minimumWidth: 0; spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: selectedActionCard.cardTitle
+                                    font.pixelSize: 14; font.bold: true
+                                    color: selectedActionCard.isEmpty ? editor.colors.muted : editor.colors.text
+                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: selectedActionCard.cardSubtitle
+                                    font.pixelSize: 11
+                                    color: editor.colors.muted
+                                    elide: Text.ElideRight; textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                    }
+
                     Studio.StudioSmallText {
                         visible: editor.multiSelected
                         theme: editor.colors
                         text: editor.tr("streamdeck.inspector.multiHint", null, "Les modifications ci-dessous s'appliquent à toutes les touches sélectionnées.")
                     }
 
-                    // Fold 1: Action & Parameters
+                    // Fold 1: Action parameters (shown only when the configured action has parameters)
                     Studio.StudioFold {
-                        title: editor.tr("streamdeck.inspector.action", null, "Action")
+                        objectName: "sdActionParamsFold"
+                        visible: editor.selectedActionHasParams
+                        title: editor.tr("streamdeck.inspector.params", null, "Paramètres")
                         expanded: true
 
                         ColumnLayout {
                             Layout.fillWidth: true; spacing: 8
-
-                            Studio.StudioComboBox {
-                                objectName: "sdActionCombo"
-                                Layout.fillWidth: true; popupZoom: editor.zoom
-                                model: editor.unifiedActions.map(a => a.labelKey ? editor.tr(a.labelKey, null, a.fallback) : a.fallback)
-                                currentIndex: {
-                                    const idx = editor.unifiedActions.findIndex(a => a.id === editor.activeKeyCfg.actionType)
-                                    return idx >= 0 ? idx : 0
-                                }
-                                onActivated: idx => {
-                                    if (idx >= 0 && idx < editor.unifiedActions.length)
-                                        editor.updateSelectedKey({ actionType: editor.unifiedActions[idx].id })
-                                }
-                            }
 
                             // OBS Scene
                             ColumnLayout {
