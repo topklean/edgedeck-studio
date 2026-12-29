@@ -577,15 +577,24 @@ Design.EdgeSurface {
                                         root.camService.setControl(root.cam.id, imgSliderRow.modelData.key, Math.round(value))
                                 }
                                 background: Design.EdgeSliderTrack {
-                                    appearance: root.theme
-                                    fill: vSlider.visualPosition
-                                    active: vSlider.pressed
+                                    x: vSlider.leftPadding
+                                    y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
+                                    width: vSlider.availableWidth
+                                    height: 6
+                                    color: root.theme.surface
+                                    border.color: root.theme.border
+                                    fillColor: root.theme.accent
+                                    fraction: vSlider.visualPosition
                                 }
-                                handle: Design.EdgeSliderHandle {
+                                handle: Rectangle {
                                     x: vSlider.leftPadding + vSlider.visualPosition * (vSlider.availableWidth - width)
                                     y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
-                                    appearance: root.theme
-                                    pressed: vSlider.pressed
+                                    width: 14
+                                    height: 14
+                                    radius: 7
+                                    color: vSlider.pressed ? root.theme.accent : root.theme.text
+                                    border.width: 1
+                                    border.color: root.theme.accent
                                 }
                             }
                         }
