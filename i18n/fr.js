@@ -2780,5 +2780,7 @@ var data = {
   "widget.cameraControl.imageTab": "Image",
   "widget.cameraControl.ptzTab": "PTZ",
   "widget.cameraControl.afShort": "AF",
-  "widget.cameraControl.awbShort": "AWB"
+  "widget.cameraControl.awbShort": "AWB",
+  "camera.settings.ptzTapStep": "Pas Pan/Tilt (clic)",
+  "camera.settings.ptzHoldStep": "Pas Pan/Tilt (maintenu)"
 }

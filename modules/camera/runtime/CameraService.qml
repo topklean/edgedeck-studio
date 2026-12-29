@@ -165,6 +165,22 @@ QtObject {
         return true
     }
 
+    function setPtzTapStepPct(cameraId, pct) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry) return false
+        entry.ptzTapStepPct = Cam.clampStepPct(pct, 0.25, 5.0, Cam.DEFAULT_PTZ_TAP_STEP_PCT)
+        _markConfigDirty()
+        return true
+    }
+
+    function setPtzHoldStepPct(cameraId, pct) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry) return false
+        entry.ptzHoldStepPct = Cam.clampStepPct(pct, 0.25, 3.0, Cam.DEFAULT_PTZ_HOLD_STEP_PCT)
+        _markConfigDirty()
+        return true
+    }
+
     function saveCurrentAsPreset(cameraId, presetName) {
         const cam = cameraById(cameraId)
         if (!cam) return ""
@@ -262,7 +278,14 @@ QtObject {
         if (!cid) return false
         if (axis === "center") return centerPtz(cid)
         const msg = { type: "step_ptz", cameraId: cid, axis: String(axis || ""), delta: Number(delta) || 0, fine: !!fine }
-        if (step !== undefined && Number(step) > 0) msg.step = Math.round(Number(step))
+        if (step !== undefined && Number(step) > 0) {
+            msg.step = Math.round(Number(step))
+        } else if (axis === "pan" || axis === "tilt") {
+            const cam = cameraById(cid)
+            if (cam) {
+                msg.stepPct = fine ? (cam.ptzHoldStepPct || Cam.DEFAULT_PTZ_HOLD_STEP_PCT) : (cam.ptzTapStepPct || Cam.DEFAULT_PTZ_TAP_STEP_PCT)
+            }
+        }
         return _sendWorker(msg)
     }
 

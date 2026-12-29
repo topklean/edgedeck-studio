@@ -669,17 +669,20 @@ class CameraController:
             clamped = max(lo, min(hi, clamped))
         return int(clamped)
 
-    def _default_step(self, dev: dict, name: str, fine: bool = False) -> int:
+    def _default_step(self, dev: dict, name: str, fine: bool = False, step_pct: float | None = None) -> int:
         info = (dev.get("controls") or {}).get(name)
         if not info:
             base = 3600 if name in ("pan", "tilt") else 5
             return max(1, base // 2) if fine else base
         span = max(1, int(info["max"]) - int(info["min"]))
         step = max(1, int(info.get("step", 1)))
-        # Pan/Tilt: 0.75% of full range on single tap, 0.5% micro-steps during continuous hold.
+        # Pan/Tilt: configurable percentage (default 0.75% tap, 0.5% continuous hold).
         # Zoom: ~3% on single tap, ~1.5% continuous.
         if name in ("pan", "tilt"):
-            ratio = 0.005 if fine else 0.0075
+            if step_pct is not None and step_pct > 0:
+                ratio = max(0.001, min(0.25, float(step_pct) / 100.0))
+            else:
+                ratio = 0.005 if fine else 0.0075
             raw = max(step, int(round(span * ratio)))
         else:
             divisor = 60 if fine else 30
@@ -850,7 +853,14 @@ class CameraController:
                     return {"ok": True, "cameraId": cid}
                 raw_step = msg.get("step")
                 fine = bool(msg.get("fine", False))
-                step = int(raw_step) if raw_step is not None and int(raw_step) > 0 else self._default_step(dev, axis, fine=fine)
+                raw_pct = msg.get("stepPct")
+                step_pct = None
+                if raw_pct is not None:
+                    try:
+                        step_pct = float(raw_pct)
+                    except (TypeError, ValueError):
+                        step_pct = None
+                step = int(raw_step) if raw_step is not None and int(raw_step) > 0 else self._default_step(dev, axis, fine=fine, step_pct=step_pct)
                 pending_val = self._pending_ptz.get(cid, {}).get(axis)
                 base_val = int(pending_val if pending_val is not None else st.get(axis, 0))
                 target = self._clamp_ctrl(dev, axis, base_val + delta * step)

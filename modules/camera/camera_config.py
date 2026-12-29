@@ -22,7 +22,19 @@ SCHEMA_VERSION = 1
 DEFAULT_AUTO_RELEASE_SEC = 60
 MIN_AUTO_RELEASE_SEC = 10
 MAX_AUTO_RELEASE_SEC = 600
+DEFAULT_PTZ_TAP_STEP_PCT = 0.75
+DEFAULT_PTZ_HOLD_STEP_PCT = 0.50
 MAX_PRESETS = 24
+
+
+def _clamp_float(val, lo: float, hi: float, default: float) -> float:
+    try:
+        n = float(val)
+    except (TypeError, ValueError):
+        return default
+    if n != n:  # NaN
+        return default
+    return round(max(lo, min(hi, n)), 2)
 
 
 def config_path() -> Path:
@@ -74,6 +86,8 @@ def sanitize_camera_entry(cam_id: str, raw: dict) -> dict:
         MAX_AUTO_RELEASE_SEC,
         DEFAULT_AUTO_RELEASE_SEC,
     )
+    ptz_tap_pct = _clamp_float(data.get("ptzTapStepPct"), 0.25, 5.0, DEFAULT_PTZ_TAP_STEP_PCT)
+    ptz_hold_pct = _clamp_float(data.get("ptzHoldStepPct"), 0.25, 3.0, DEFAULT_PTZ_HOLD_STEP_PCT)
     raw_presets = data.get("presets")
     presets = []
     seen_ids = set()
@@ -89,6 +103,8 @@ def sanitize_camera_entry(cam_id: str, raw: dict) -> dict:
         "model": model,
         "obsSource": obs_source,
         "autoReleaseSec": auto_release,
+        "ptzTapStepPct": ptz_tap_pct,
+        "ptzHoldStepPct": ptz_hold_pct,
         "presets": presets,
     }
 

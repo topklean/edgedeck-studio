@@ -56,6 +56,8 @@ DevicesView {
     camRenameReal: camReady ? ((cid, lbl) => camService.setCameraLabel(cid, lbl)) : null
     camSetObsSourceReal: camReady ? ((cid, src) => camService.setObsSource(cid, src)) : null
     camSetAutoReleaseReal: camReady ? ((cid, sec) => camService.setAutoReleaseSec(cid, sec)) : null
+    camSetPtzTapStepReal: camReady ? ((cid, pct) => camService.setPtzTapStepPct(cid, pct)) : null
+    camSetPtzHoldStepReal: camReady ? ((cid, pct) => camService.setPtzHoldStepPct(cid, pct)) : null
     camToggleTrackingReal: camReady ? (cid => camService.toggleTracking(cid)) : null
     camSetFramingReal: camReady ? ((cid, fr) => camService.setFraming(cid, fr)) : null
     camSetModeReal: camReady ? ((cid, m) => camService.setMode(cid, m)) : null

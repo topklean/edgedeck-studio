@@ -26,6 +26,8 @@ Flickable {
     signal renameRequested(string cameraId, string label)
     signal obsSourceChanged(string cameraId, string sourceName)
     signal autoReleaseChanged(string cameraId, int seconds)
+    signal ptzTapStepChanged(string cameraId, real pct)
+    signal ptzHoldStepChanged(string cameraId, real pct)
     signal rescanRequested()
     signal toggleTrackingRequested(string cameraId)
     signal framingChanged(string cameraId, string framing)
@@ -259,6 +261,66 @@ Flickable {
                         font.bold: true
                         color: scroller.colors.text
                         Layout.preferredWidth: 44
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // PTZ tap step (%)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.settings.ptzTapStep", null, "Pas Pan/Tilt (clic)")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: 0.25
+                        to: 5.0
+                        stepSize: 0.25
+                        value: panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75
+                        onMoved: if (panel.cam) scroller.ptzTapStepChanged(panel.cam.id, Math.round(value * 100) / 100)
+                    }
+                    Text {
+                        text: (panel.cam && panel.cam.ptzTapStepPct !== undefined ? panel.cam.ptzTapStepPct : 0.75).toFixed(2) + " %"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // PTZ continuous hold step (%)
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.settings.ptzHoldStep", null, "Pas Pan/Tilt (maintenu)")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: 0.25
+                        to: 3.0
+                        stepSize: 0.25
+                        value: panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50
+                        onMoved: if (panel.cam) scroller.ptzHoldStepChanged(panel.cam.id, Math.round(value * 100) / 100)
+                    }
+                    Text {
+                        text: (panel.cam && panel.cam.ptzHoldStepPct !== undefined ? panel.cam.ptzHoldStepPct : 0.50).toFixed(2) + " %"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
                         horizontalAlignment: Text.AlignRight
                         textFormat: Text.PlainText
                     }

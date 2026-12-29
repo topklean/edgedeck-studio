@@ -2,6 +2,8 @@
 
 var SCHEMA_VERSION = 1
 var DEFAULT_AUTO_RELEASE_SEC = 60
+var DEFAULT_PTZ_TAP_STEP_PCT = 0.75
+var DEFAULT_PTZ_HOLD_STEP_PCT = 0.50
 
 var MODES = [
     { id: "normal",     labelKey: "camera.mode.normal",     fallback: "Normal" },
@@ -36,6 +38,12 @@ function clampAutoRelease(sec) {
     return Math.max(10, Math.min(600, n))
 }
 
+function clampStepPct(val, lo, hi, fallback) {
+    const n = Number(val)
+    if (!Number.isFinite(n)) return fallback
+    return Math.round(Math.max(lo, Math.min(hi, n)) * 100) / 100
+}
+
 function normalizeCameraConfig(id, raw, fallbackModel, fallbackLabel) {
     const src = raw && typeof raw === "object" ? raw : {}
     const presets = Array.isArray(src.presets) ? src.presets.map((p, idx) => ({
@@ -53,6 +61,8 @@ function normalizeCameraConfig(id, raw, fallbackModel, fallbackLabel) {
         model: String(src.model || fallbackModel || "insta360_generic"),
         obsSource: typeof src.obsSource === "string" ? src.obsSource : "",
         autoReleaseSec: clampAutoRelease(src.autoReleaseSec !== undefined ? src.autoReleaseSec : DEFAULT_AUTO_RELEASE_SEC),
+        ptzTapStepPct: clampStepPct(src.ptzTapStepPct, 0.25, 5.0, DEFAULT_PTZ_TAP_STEP_PCT),
+        ptzHoldStepPct: clampStepPct(src.ptzHoldStepPct, 0.25, 3.0, DEFAULT_PTZ_HOLD_STEP_PCT),
         presets: presets
     }
 }
@@ -88,6 +98,8 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
             status: status,
             obsSource: c.obsSource,
             autoReleaseSec: c.autoReleaseSec,
+            ptzTapStepPct: c.ptzTapStepPct,
+            ptzHoldStepPct: c.ptzHoldStepPct,
             presets: c.presets,
             controls: p.controls || {},
             xuUnits: Array.isArray(p.xuUnits) ? p.xuUnits : [],
@@ -135,6 +147,8 @@ function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
             status: "offline",
             obsSource: c.obsSource,
             autoReleaseSec: c.autoReleaseSec,
+            ptzTapStepPct: c.ptzTapStepPct,
+            ptzHoldStepPct: c.ptzHoldStepPct,
             presets: c.presets,
             controls: {},
             xuUnits: [],

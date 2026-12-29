@@ -291,6 +291,13 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertLessEqual(fine_step, 5220)
         self.assertLess(fine_step, tap_step)
 
+        # Custom stepPct from profile config (e.g. 2.5%)
+        ctrl.handle_command({"type": "center"})
+        ctrl.handle_command({"type": "step_ptz", "axis": "pan", "delta": 1, "stepPct": 2.5, "immediate": True})
+        custom_step = ctrl.snapshot()[0]["state"]["pan"]
+        self.assertGreater(custom_step, tap_step)
+        self.assertLessEqual(custom_step, 26100)
+
 
 class CameraConfigTests(unittest.TestCase):
     def test_atomic_save_and_load_presets(self):

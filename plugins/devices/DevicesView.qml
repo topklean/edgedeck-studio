@@ -44,6 +44,8 @@ Item {
     property var camRenameReal: null
     property var camSetObsSourceReal: null
     property var camSetAutoReleaseReal: null
+    property var camSetPtzTapStepReal: null
+    property var camSetPtzHoldStepReal: null
     property var camToggleTrackingReal: null
     property var camSetFramingReal: null
     property var camSetModeReal: null
@@ -1133,6 +1135,8 @@ Item {
             onRenameRequested: (cid, lbl) => { if (typeof page.camRenameReal === "function") page.camRenameReal(cid, lbl) }
             onObsSourceChanged: (cid, src) => { if (typeof page.camSetObsSourceReal === "function") page.camSetObsSourceReal(cid, src) }
             onAutoReleaseChanged: (cid, sec) => { if (typeof page.camSetAutoReleaseReal === "function") page.camSetAutoReleaseReal(cid, sec) }
+            onPtzTapStepChanged: (cid, pct) => { if (typeof page.camSetPtzTapStepReal === "function") page.camSetPtzTapStepReal(cid, pct) }
+            onPtzHoldStepChanged: (cid, pct) => { if (typeof page.camSetPtzHoldStepReal === "function") page.camSetPtzHoldStepReal(cid, pct) }
             onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
             onToggleTrackingRequested: cid => { if (typeof page.camToggleTrackingReal === "function") page.camToggleTrackingReal(cid) }
             onFramingChanged: (cid, fr) => { if (typeof page.camSetFramingReal === "function") page.camSetFramingReal(cid, fr) }
