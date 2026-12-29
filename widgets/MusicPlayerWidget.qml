@@ -814,8 +814,8 @@ Design.EdgeSurface {
                 libraryOpen: root.libraryOpen
             }
 
-            readonly property int dockMargin: root.compactHeight ? 6 : 8
-            readonly property int dockHeight: root.compactHeight ? 36 : 40
+            readonly property int dockMargin: root.compactHeight ? 6 : 10
+            readonly property int dockHeight: root.compactHeight ? 42 : 48
             readonly property int dockReserved: dockHeight + dockMargin * 2
 
             // PRIMARY VIEW: Clean Full-Frame Now Playing (Vertically centered Cover left + Full-height Waveform right)
@@ -1763,12 +1763,12 @@ Design.EdgeSurface {
                     ? Math.round(splitHost.dockMargin + effDockY * maxY)
                     : Math.round(splitHost.height - height - splitHost.dockMargin)
                 z: 12
-                opacity: root.chromeActive ? 1.0 : 0.0
+                opacity: root.dockDragging ? 0.42 : (root.chromeActive ? 1.0 : 0.0)
                 visible: opacity > 0.01
                 enabled: root.chromeActive
                 Behavior on opacity {
                     NumberAnimation {
-                        duration: root.chromeActive ? 180 : 480
+                        duration: root.dockDragging ? 120 : (root.chromeActive ? 180 : 480)
                         easing.type: Easing.InOutCubic
                     }
                 }

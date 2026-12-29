@@ -301,12 +301,12 @@ Item {
             }
         }
 
-        // Bottom: Elapsed / Up Next / Duration row (above floating dock, auto-fades on idle)
+        // Bottom: Elapsed / Duration row (above floating dock, auto-fades on idle)
         RowLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: host.compactHeight ? 46 : 54
+            anchors.bottomMargin: host.compactHeight ? 50 : 60
             spacing: 8
             opacity: nowPlayingRoot.chromeTargetOpacity
             Behavior on opacity {
@@ -321,36 +321,7 @@ Item {
                 font.pixelSize: 11
                 textFormat: Text.PlainText
             }
-            RowLayout {
-                id: upNextRow
-                visible: !host.compactHeight && host.upNextText.length > 0
-                Layout.fillWidth: true
-                spacing: 4
-                Item { Layout.fillWidth: true }
-                Text {
-                    Layout.maximumWidth: Math.max(80, nowPlayingRoot.width * 0.32)
-                    text: host.upNextText
-                    color: (host.upNextInfo && host.upNextInfo.source === "queue") ? host.theme.accent : host.theme.muted
-                    font.pixelSize: 10
-                    elide: Text.ElideRight
-                    opacity: 0.78
-                    textFormat: Text.PlainText
-                    MouseArea {
-                        anchors.fill: parent
-                        enabled: !host.preview && host.chromeActive
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            host.backdropMenuOpen = false
-                            host.queuePanelOpen = !host.queuePanelOpen
-                        }
-                    }
-                }
-                Item { Layout.fillWidth: true }
-            }
-            Item {
-                visible: !upNextRow.visible
-                Layout.fillWidth: true
-            }
+            Item { Layout.fillWidth: true }
             Text {
                 text: MusicLogic.formatTime(host.durationMs)
                 color: host.theme.muted

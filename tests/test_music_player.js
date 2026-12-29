@@ -394,7 +394,7 @@ ok(musicUiQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: ba
 ok(musicUiQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
 ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
 ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && !widgetQml.includes('openImportPlaylistPicker') && !widgetQml.includes('openExportPlaylistPicker') && !serviceQml.includes('id: pickerProc'), 'Drawer rename & duplicate present; dead OS file-picker buttons/process cleaned from Deck');
-ok(musicUiQml.includes('id: queuePanel') && musicUiQml.includes('id: queueToggleBtn') && musicUiQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
+ok(musicUiQml.includes('id: queuePanel') && musicUiQml.includes('id: queueToggleBtn'), 'Wave 3 play queue overlay and toggle present');
 ok(serviceQml.includes('"save-state"') && serviceQml.includes('"record-play"') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
 ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');
 ok(musicUiQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && musicUiQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
