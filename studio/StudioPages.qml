@@ -211,9 +211,13 @@ ColumnLayout {
             obsProfilesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsProfiles()) : []
             obsSceneSourcesProvider: editorPage.sdRuntime ? (sc => editorPage.sdRuntime.obsSceneSources(sc)) : null
             obsSourceFiltersProvider: editorPage.sdRuntime ? (sr => editorPage.sdRuntime.obsSourceFilters(sr)) : null
-            obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsMacros()) : []
+            obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.win && editorPage.win.store ? editorPage.win.store.revision : 0, editorPage.sdRuntime.obsMacros()) : []
+            sharedMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.macrosRevision, editorPage.sdRuntime.macrosList()) : []
+            createMacroReal: editorPage.sdRuntime ? ((n, m) => editorPage.sdRuntime.createMacro(n, m)) : null
+            updateMacroReal: editorPage.sdRuntime ? (obj => editorPage.sdRuntime.updateMacro(obj)) : null
+            deleteMacroReal: editorPage.sdRuntime ? (id => editorPage.sdRuntime.deleteMacro(id)) : null
             audioNodesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.audioNodesList()) : []
-            deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.deckPagesList()) : []
+            deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.win && editorPage.win.store ? editorPage.win.store.revision : 0, editorPage.sdRuntime.deckPagesList()) : []
             profilesList: editorPage.sdRuntime ? (editorPage.win && editorPage.win.service && editorPage.win.service.profiles ? editorPage.win.service.profiles.revision : 0, editorPage.sdRuntime.profilesList()) : []
             setDevicePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.setDevicePage(s, pid)) : null
             addPageReal: editorPage.sdRuntime ? ((s, n) => editorPage.sdRuntime.addPage(s, n)) : null

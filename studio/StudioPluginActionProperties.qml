@@ -3,12 +3,19 @@ import QtQuick.Controls
 import QtQuick.Layouts
 import "../modules/streamdeck/StreamDeck.js" as SD
 import "../widgets/PluginAction.js" as PluginAction
+import "StudioPalette.js" as StudioPalette
 
-// M04 Studio inspector for plugin_action Deck widgets (reuses M07 declarative params).
-StudioFold {
+// M04 Studio inspector for plugin_action Deck widgets (aligned with Stream Deck inspector:
+// Fold 1 = Parameters shown only when needed, Fold 2 = Full Appearance parity).
+ColumnLayout {
     id: panel
+    Layout.fillWidth: true
+    spacing: 8
+
     required property var win
+    readonly property var editorColors: StudioPalette.forItem(panel)
     readonly property var i18n: (win && win.i18n) ? win.i18n : ((win && win.service && win.service.i18n) ? win.service.i18n : null)
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
         if (i18n && typeof i18n.t === "function") return i18n.t(key, params, fallbackText)
         let text = typeof fallbackText === "string" ? fallbackText : key
@@ -29,135 +36,371 @@ StudioFold {
     readonly property var curParams: PluginAction.parseParams(prefs.paramsJson)
     readonly property var activeDef: SD.findActionDef(prefs.actionId || "none", pluginActions)
     readonly property bool hasConfiguredAction: !!(prefs.actionId && prefs.actionId !== "none")
-
-    title: hasConfiguredAction && activeDef && activeDef.fallback
-        ? activeDef.fallback
-        : panel.tr("studio.pluginAction.fold", null, "Action du bouton (Plugin / M07)")
-    enabled: editable
+    readonly property bool isSharedMacro: prefs.actionId === "macro_run" || prefs.actionId === "macro_switch"
+    readonly property var declaredParams: SD.deckActionParams(activeDef)
+    readonly property bool hasParams: declaredParams.length > 0 || isSharedMacro
+    readonly property var sharedMacrosList: sdRuntime ? (sdRuntime.macrosRevision, sdRuntime.macrosList()) : []
 
     function setPref(key, value) {
         if (!editable || prefs[key] === value) return
         win.store.setPluginSetting(win.selected.wid, PluginAction.contract, key, value)
     }
 
-    function setParam(key, value) {
+    function setParam(key, value, labelKey, labelVal) {
         if (!editable) return
         const next = Object.assign({}, curParams)
         next[key] = value
+        if (labelKey) next[labelKey] = labelVal !== undefined ? labelVal : ""
         setPref("paramsJson", JSON.stringify(next))
     }
 
-    function optionsForSource(source) {
+    function normalizeHexInput(raw) {
+        const s = String(raw || "").trim()
+        if (s === "") return ""
+        const withHash = s.indexOf("#") === 0 ? s : ("#" + s)
+        return /^#[0-9a-fA-F]{6}$/.test(withHash) ? withHash.toLowerCase() : null
+    }
+
+    function baseFileName(path) {
+        const s = String(path || "")
+        if (!s) return ""
+        const idx = s.lastIndexOf("/")
+        return idx >= 0 ? s.slice(idx + 1) : s
+    }
+
+    function pickImage(fieldName, currentPath) {
+        if (!editable || !sdRuntime || typeof sdRuntime.pickImageWithCallback !== "function") return
+        const wid = win.selected.wid
+        sdRuntime.pickImageWithCallback(currentPath || "", function(chosenPath) {
+            if (wid && win && win.store)
+                win.store.setPluginSetting(wid, PluginAction.contract, fieldName, chosenPath)
+        })
+    }
+
+    function optionsForSource(source, stepParams) {
         if (!sdRuntime) return []
-        if (source === "obs_scenes") return sdRuntime.obsScenes()
-        if (source === "obs_sources") return curParams.sceneName ? sdRuntime.obsSceneSources(String(curParams.sceneName)) : []
-        if (source === "obs_filters") return curParams.sourceName ? sdRuntime.obsSourceFilters(String(curParams.sourceName)) : []
-        if (source === "obs_macros") return sdRuntime.obsMacros().map(m => m.wid)
-        if (source === "obs_inputs") return sdRuntime.obsInputs()
-        if (source === "obs_collections") return sdRuntime.obsCollections()
-        if (source === "obs_profiles") return sdRuntime.obsProfiles()
-        if (source === "audio_nodes") return sdRuntime.audioNodesList().map(n => n.key)
-        if (source === "deck_pages") return sdRuntime.deckPagesList().map(p => p.pid)
+        const srcParams = stepParams && typeof stepParams === "object" ? stepParams : curParams
+        const wrap = arr => arr.map(v => ({ value: String(v), label: String(v) }))
+        if (source === "obs_scenes") return wrap(sdRuntime.obsScenes())
+        if (source === "obs_sources") return wrap(sdRuntime.obsSceneSources(String(srcParams.sceneName || "")))
+        if (source === "obs_filters") return srcParams.sourceName ? wrap(sdRuntime.obsSourceFilters(String(srcParams.sourceName))) : []
+        if (source === "obs_macros") return sdRuntime.obsMacros().map(m => ({ value: m.wid, label: m.title }))
+        if (source === "obs_inputs") return wrap(sdRuntime.obsInputs())
+        if (source === "obs_collections") return wrap(sdRuntime.obsCollections())
+        if (source === "obs_profiles") return wrap(sdRuntime.obsProfiles())
+        if (source === "audio_nodes") return sdRuntime.audioNodesList().map(n => ({ value: n.key, label: n.label }))
+        if (source === "deck_pages") return sdRuntime.deckPagesList().map(p => ({ value: p.pid, label: p.name }))
+        if (source === "profiles") return [{ value: "", label: panel.tr("streamdeck.param.profileNext", null, "Profil suivant (cycle)") }]
+            .concat(sdRuntime.profilesList().map(p => ({ value: p.id, label: p.name })))
         return []
     }
 
-    StudioFieldLabel { visible: !panel.hasConfiguredAction; theme: panel.editorColors; text: panel.tr("streamdeck.inspector.action", null, "Action") }
-    StudioComboBox {
-        objectName: "pluginActionCombo"
-        visible: !panel.hasConfiguredAction
+    // Fold 1: Action parameters (hidden when widget has no parameters)
+    StudioFold {
+        objectName: "deckPluginActionParamsFold"
         Layout.fillWidth: true
-        popupZoom: panel.win ? panel.win.uiScale : 1
-        model: panel.allActions.map(a => a.labelKey ? panel.tr(a.labelKey, null, a.fallback) : a.fallback)
-        currentIndex: {
-            const idx = panel.allActions.findIndex(a => a.id === (panel.prefs.actionId || "none"))
-            return idx >= 0 ? idx : 0
-        }
-        onActivated: idx => {
-            if (idx >= 0 && idx < panel.allActions.length)
-                panel.setPref("actionId", panel.allActions[idx].id)
-        }
-    }
+        visible: panel.hasParams || !panel.hasConfiguredAction
+        expanded: true
+        enabled: panel.editable
+        title: panel.tr("streamdeck.inspector.params", null, "Paramètres")
 
-    // Declarative parameters for M07 plugin actions
-    Repeater {
-        model: (panel.activeDef && panel.activeDef.isPlugin && Array.isArray(panel.activeDef.params))
-            ? panel.activeDef.params : []
-        delegate: ColumnLayout {
-            id: pRow
-            required property var modelData
+        StudioFieldLabel { visible: !panel.hasConfiguredAction; theme: panel.editorColors; text: panel.tr("streamdeck.inspector.action", null, "Action") }
+        StudioComboBox {
+            objectName: "pluginActionCombo"
+            visible: !panel.hasConfiguredAction
             Layout.fillWidth: true
-            spacing: 4
-            readonly property string pKey: String(modelData.key || "")
-            readonly property string pType: String(modelData.type || "string")
-            readonly property var srcOpts: modelData.source ? panel.optionsForSource(modelData.source) : []
-            readonly property var curVal: panel.curParams[pKey] !== undefined
-                ? panel.curParams[pKey]
-                : (modelData.default !== undefined ? modelData.default : (pType === "bool" ? false : (pType === "int" ? 0 : "")))
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            model: panel.allActions.map(a => SD.describeAction(a, panel.i18n).title)
+            currentIndex: {
+                const idx = panel.allActions.findIndex(a => a.id === (panel.prefs.actionId || "none"))
+                return idx >= 0 ? idx : 0
+            }
+            onActivated: idx => {
+                if (idx >= 0 && idx < panel.allActions.length)
+                    panel.setPref("actionId", panel.allActions[idx].id)
+            }
+        }
 
-            StudioFieldLabel { theme: panel.editorColors; text: String(pRow.modelData.label || pRow.pKey) }
+        StudioMacroEditor {
+            visible: panel.isSharedMacro
+            macrosList: panel.sharedMacrosList
+            pluginActions: panel.pluginActions
+            selectedMacroId: String(panel.curParams.macroId || "")
+            isSwitch: panel.prefs.actionId === "macro_switch"
+            i18n: panel.i18n
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            optionsProvider: (source, sp) => panel.optionsForSource(source, sp)
+            onSelectMacroRequested: (mid, mname) => panel.setParam("macroId", mid, "macroName", mname)
+            onCreateMacroRequested: mode => {
+                if (!panel.sdRuntime || typeof panel.sdRuntime.createMacro !== "function") return
+                const created = panel.sdRuntime.createMacro("", mode)
+                if (created && created.id) panel.setParam("macroId", created.id, "macroName", created.name)
+            }
+            onUpdateMacroRequested: macroObj => {
+                if (panel.sdRuntime && typeof panel.sdRuntime.updateMacro === "function")
+                    panel.sdRuntime.updateMacro(macroObj)
+            }
+            onDeleteMacroRequested: mid => {
+                if (panel.sdRuntime && typeof panel.sdRuntime.deleteMacro === "function")
+                    panel.sdRuntime.deleteMacro(mid)
+            }
+        }
 
-            StudioComboBox {
-                visible: pRow.pType === "string" && pRow.srcOpts.length > 0
+        Repeater {
+            model: panel.declaredParams
+            delegate: ColumnLayout {
+                id: pRow
+                required property var modelData
                 Layout.fillWidth: true
-                popupZoom: panel.win ? panel.win.uiScale : 1
-                model: pRow.srcOpts
-                currentIndex: Math.max(0, pRow.srcOpts.indexOf(String(pRow.curVal || "")))
-                onActivated: idx => {
-                    if (idx >= 0 && idx < pRow.srcOpts.length) panel.setParam(pRow.pKey, pRow.srcOpts[idx])
+                spacing: 4
+                readonly property string pKey: String(modelData.key || "")
+                readonly property string pLabelKey: String(modelData.labelKey || "")
+                readonly property string pType: String(modelData.type || "string")
+                readonly property var srcOpts: modelData.source ? panel.optionsForSource(modelData.source) : []
+                readonly property var curVal: panel.curParams[pKey] !== undefined
+                    ? panel.curParams[pKey]
+                    : (modelData.default !== undefined ? modelData.default : (pType === "bool" ? false : (pType === "int" ? 0 : "")))
+
+                StudioFieldLabel { theme: panel.editorColors; text: SD.paramLabel(pRow.modelData, panel.i18n) }
+
+                StudioComboBox {
+                    visible: pRow.pType === "string" && pRow.srcOpts.length > 0
+                    Layout.fillWidth: true
+                    popupZoom: panel.win ? panel.win.uiScale : 1
+                    model: pRow.srcOpts.map(o => o.label)
+                    currentIndex: Math.max(0, pRow.srcOpts.findIndex(o => o.value === String(pRow.curVal || "")))
+                    onActivated: idx => {
+                        if (idx >= 0 && idx < pRow.srcOpts.length)
+                            panel.setParam(pRow.pKey, pRow.srcOpts[idx].value, pRow.pLabelKey, pRow.srcOpts[idx].value ? pRow.srcOpts[idx].label : "")
+                    }
                 }
-            }
 
-            TextField {
-                visible: pRow.pType === "string" || pRow.pType === "color"
-                Layout.fillWidth: true
-                implicitHeight: 34
-                font.pixelSize: 13
-                color: panel.editorColors.text
-                placeholderTextColor: panel.editorColors.muted
-                placeholderText: String(pRow.modelData.placeholder || "")
-                text: String(pRow.curVal || "")
-                background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 8 }
-                onEditingFinished: panel.setParam(pRow.pKey, text.trim())
-            }
-
-            StudioComboBox {
-                visible: pRow.pType === "select" && Array.isArray(pRow.modelData.options)
-                Layout.fillWidth: true
-                popupZoom: panel.win ? panel.win.uiScale : 1
-                model: Array.isArray(pRow.modelData.options) ? pRow.modelData.options : []
-                currentIndex: Math.max(0, model.indexOf(String(pRow.curVal || "")))
-                onActivated: idx => {
-                    if (idx >= 0 && idx < model.length) panel.setParam(pRow.pKey, model[idx])
+                TextField {
+                    visible: (pRow.pType === "string" && !pRow.pLabelKey) || pRow.pType === "color"
+                    Layout.fillWidth: true
+                    implicitHeight: 34
+                    font.pixelSize: 13
+                    color: panel.editorColors.text
+                    placeholderTextColor: panel.editorColors.muted
+                    placeholderText: SD.paramPlaceholder(pRow.modelData, panel.i18n)
+                    text: String(pRow.curVal || "")
+                    background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 8 }
+                    onEditingFinished: panel.setParam(pRow.pKey, text.trim())
                 }
-            }
 
-            StudioSwitch {
-                visible: pRow.pType === "bool"
-                checked: !!pRow.curVal
-                onToggled: panel.setParam(pRow.pKey, checked)
-            }
+                StudioComboBox {
+                    visible: pRow.pType === "select" && Array.isArray(pRow.modelData.options)
+                    Layout.fillWidth: true
+                    popupZoom: panel.win ? panel.win.uiScale : 1
+                    model: Array.isArray(pRow.modelData.options) ? pRow.modelData.options : []
+                    currentIndex: Math.max(0, model.indexOf(String(pRow.curVal || "")))
+                    onActivated: idx => {
+                        if (idx >= 0 && idx < model.length) panel.setParam(pRow.pKey, model[idx])
+                    }
+                }
 
-            StudioSlider {
-                visible: pRow.pType === "int"
-                Layout.fillWidth: true
-                from: Number.isFinite(pRow.modelData.min) ? pRow.modelData.min : 0
-                to: Number.isFinite(pRow.modelData.max) ? pRow.modelData.max : 100
-                stepSize: 1
-                value: Number(pRow.curVal) || 0
-                onMoved: panel.setParam(pRow.pKey, Math.round(value))
+                StudioSwitch {
+                    visible: pRow.pType === "bool"
+                    checked: !!pRow.curVal
+                    onToggled: panel.setParam(pRow.pKey, checked)
+                }
+
+                StudioSlider {
+                    visible: pRow.pType === "int"
+                    Layout.fillWidth: true
+                    from: Number.isFinite(pRow.modelData.min) ? pRow.modelData.min : 0
+                    to: Number.isFinite(pRow.modelData.max) ? pRow.modelData.max : 100
+                    stepSize: 1
+                    value: Number(pRow.curVal) || 0
+                    onMoved: panel.setParam(pRow.pKey, Math.round(value))
+                }
             }
         }
     }
 
-    StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.icon", null, "Icône") }
-    StudioComboBox {
+    // Fold 2: Appearance (strict parity with Stream Deck key appearance fold)
+    StudioFold {
+        objectName: "deckPluginActionAppearanceFold"
         Layout.fillWidth: true
-        popupZoom: panel.win ? panel.win.uiScale : 1
-        model: SD.ICON_PRESETS.map(p => p.label)
-        currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (panel.prefs.iconPath || "")))
-        onActivated: idx => {
-            if (idx >= 0 && idx < SD.ICON_PRESETS.length)
-                panel.setPref("iconPath", SD.ICON_PRESETS[idx].path)
+        expanded: true
+        enabled: panel.editable
+        title: panel.tr("streamdeck.inspector.appearance", null, "Apparence")
+
+        StudioSwitch {
+            Layout.fillWidth: true
+            text: panel.tr("streamdeck.inspector.hideLabelTooltip", null, "Masquer le titre sur le bouton")
+            checked: !!panel.prefs.hideLabel
+            onToggled: panel.setPref("hideLabel", checked)
+        }
+
+        // Idle background color
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.bgColor", null, "Couleur de fond (inactif)") }
+            RowLayout {
+                spacing: 6
+                Repeater {
+                    model: SD.COLOR_SWATCHES
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: 24; height: 24; radius: 6
+                        color: modelData || panel.editorColors.surface
+                        border.width: (panel.prefs.bgColor || "") === modelData ? 2 : 1
+                        border.color: (panel.prefs.bgColor || "") === modelData ? panel.editorColors.accent : panel.editorColors.border
+                        Text { anchors.centerIn: parent; visible: modelData === ""; text: "A"; font.pixelSize: 10; color: panel.editorColors.muted }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.setPref("bgColor", modelData) }
+                    }
+                }
+            }
+            TextField {
+                Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                placeholderText: "#181b29"
+                text: panel.prefs.bgColor || ""
+                background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 7 }
+                onEditingFinished: {
+                    const hex = panel.normalizeHexInput(text)
+                    if (hex !== null) panel.setPref("bgColor", hex)
+                    else text = panel.prefs.bgColor || ""
+                }
+            }
+        }
+
+        // Active background color
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.activeBgColor", null, "Couleur de fond (actif)") }
+            RowLayout {
+                spacing: 6
+                Repeater {
+                    model: SD.ACCENT_SWATCHES
+                    delegate: Rectangle {
+                        required property string modelData
+                        width: 24; height: 24; radius: 6
+                        color: modelData || panel.editorColors.accent
+                        border.width: (panel.prefs.activeColor || "") === modelData ? 2 : 1
+                        border.color: (panel.prefs.activeColor || "") === modelData ? panel.editorColors.text : panel.editorColors.border
+                        Text { anchors.centerIn: parent; visible: modelData === ""; text: "A"; font.pixelSize: 10; color: "#ffffff" }
+                        MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: panel.setPref("activeColor", modelData) }
+                    }
+                }
+            }
+            TextField {
+                Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12; color: panel.editorColors.text; placeholderTextColor: panel.editorColors.muted
+                placeholderText: "#8552f5"
+                text: panel.prefs.activeColor || ""
+                background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 7 }
+                onEditingFinished: {
+                    const hex = panel.normalizeHexInput(text)
+                    if (hex !== null) panel.setPref("activeColor", hex)
+                    else text = panel.prefs.activeColor || ""
+                }
+            }
+        }
+
+        // Idle background image
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.bgImageIdle", null, "Image de fond (inactif)") }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Text {
+                    Layout.fillWidth: true; font.pixelSize: 12
+                    color: panel.prefs.bgImagePath ? panel.editorColors.text : panel.editorColors.muted
+                    elide: Text.ElideMiddle; textFormat: Text.PlainText
+                    text: panel.prefs.bgImagePath
+                        ? panel.baseFileName(panel.prefs.bgImagePath)
+                        : panel.tr("streamdeck.inspector.noImage", null, "Aucune")
+                }
+                StudioButton {
+                    implicitHeight: 28; font.pixelSize: 11
+                    text: panel.tr("streamdeck.inspector.chooseImage", null, "Choisir…")
+                    onClicked: panel.pickImage("bgImagePath", panel.prefs.bgImagePath || "")
+                }
+                StudioButton {
+                    visible: !!panel.prefs.bgImagePath
+                    implicitWidth: 28; implicitHeight: 28; text: "×"; font.pixelSize: 12
+                    onClicked: panel.setPref("bgImagePath", "")
+                }
+            }
+        }
+
+        // Active background image
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.bgImageActive", null, "Image de fond (actif)") }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                Text {
+                    Layout.fillWidth: true; font.pixelSize: 12
+                    color: panel.prefs.activeBgImagePath ? panel.editorColors.text : panel.editorColors.muted
+                    elide: Text.ElideMiddle; textFormat: Text.PlainText
+                    text: panel.prefs.activeBgImagePath
+                        ? panel.baseFileName(panel.prefs.activeBgImagePath)
+                        : panel.tr("streamdeck.inspector.sameAsIdle", null, "Identique")
+                }
+                StudioButton {
+                    implicitHeight: 28; font.pixelSize: 11
+                    text: panel.tr("streamdeck.inspector.chooseImage", null, "Choisir…")
+                    onClicked: panel.pickImage("activeBgImagePath", panel.prefs.activeBgImagePath || panel.prefs.bgImagePath || "")
+                }
+                StudioButton {
+                    visible: !!panel.prefs.activeBgImagePath
+                    implicitWidth: 28; implicitHeight: 28; text: "×"; font.pixelSize: 12
+                    onClicked: panel.setPref("activeBgImagePath", "")
+                }
+            }
+        }
+
+        // Idle icon
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.iconIdle", null, "Icône (inactif)") }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                StudioComboBox {
+                    Layout.fillWidth: true; popupZoom: panel.win ? panel.win.uiScale : 1
+                    model: { void panel.activeLocale; return SD.ICON_PRESETS.map(p => SD.iconPresetLabel(p, panel.i18n)) }
+                    currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (panel.prefs.iconPath || "")))
+                    onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) panel.setPref("iconPath", SD.ICON_PRESETS[idx].path) }
+                }
+                StudioButton {
+                    implicitHeight: 34; font.pixelSize: 11
+                    text: panel.tr("streamdeck.inspector.chooseFile", null, "Fichier…")
+                    onClicked: panel.pickImage("iconPath", panel.prefs.iconPath || "")
+                }
+            }
+            Text {
+                visible: !!panel.prefs.iconPath && panel.prefs.iconPath.indexOf("/") === 0
+                Layout.fillWidth: true; font.pixelSize: 11; color: panel.editorColors.muted
+                elide: Text.ElideMiddle; textFormat: Text.PlainText
+                text: panel.baseFileName(panel.prefs.iconPath)
+            }
+        }
+
+        // Active icon
+        ColumnLayout {
+            Layout.fillWidth: true; spacing: 4
+            StudioFieldLabel { theme: panel.editorColors; text: panel.tr("streamdeck.inspector.iconActive", null, "Icône (actif)") }
+            RowLayout {
+                Layout.fillWidth: true; spacing: 6
+                StudioComboBox {
+                    Layout.fillWidth: true; popupZoom: panel.win ? panel.win.uiScale : 1
+                    model: { void panel.activeLocale; return SD.ICON_PRESETS.map((p, i) => i === 0 ? panel.tr("streamdeck.inspector.sameAsIdle", null, "Identique") : SD.iconPresetLabel(p, panel.i18n)) }
+                    currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (panel.prefs.activeIconPath || "")))
+                    onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) panel.setPref("activeIconPath", SD.ICON_PRESETS[idx].path) }
+                }
+                StudioButton {
+                    implicitHeight: 34; font.pixelSize: 11
+                    text: panel.tr("streamdeck.inspector.chooseFile", null, "Fichier…")
+                    onClicked: panel.pickImage("activeIconPath", panel.prefs.activeIconPath || panel.prefs.iconPath || "")
+                }
+            }
+            Text {
+                visible: !!panel.prefs.activeIconPath && panel.prefs.activeIconPath.indexOf("/") === 0
+                Layout.fillWidth: true; font.pixelSize: 11; color: panel.editorColors.muted
+                elide: Text.ElideMiddle; textFormat: Text.PlainText
+                text: panel.baseFileName(panel.prefs.activeIconPath)
+            }
         }
     }
 }

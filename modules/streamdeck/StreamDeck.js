@@ -23,62 +23,237 @@ var DIAL_ACTION_TYPES = [
 ]
 
 var ACTION_TYPES = [
-    { id: "none",              group: "general", labelKey: "streamdeck.action.none",             fallback: "Aucune action",            descFallback: "Touche vide",                          defaultIcon: "" },
-    { id: "obs_scene",         group: "obs",     labelKey: "streamdeck.action.obsScene",         fallback: "OBS · Changer de scène",   descFallback: "Active une scène OBS (PGM/PRV)",       defaultIcon: "studio/icons/pages/obs.svg" },
-    { id: "obs_source_toggle", group: "obs",     labelKey: "streamdeck.action.obsSourceToggle",  fallback: "OBS · Basculer source",    descFallback: "Afficher ou masquer une source",       defaultIcon: "studio/icons/pages/video.svg" },
-    { id: "obs_filter_toggle", group: "obs",     labelKey: "streamdeck.action.obsFilterToggle",  fallback: "OBS · Basculer filtre",    descFallback: "Activer ou couper un filtre",          defaultIcon: "studio/icons/actions/sliders.svg" },
-    { id: "obs_macro",         group: "obs",     labelKey: "streamdeck.action.obsMacro",         fallback: "OBS · Lancer macro",       descFallback: "Exécuter une séquence OBS",            defaultIcon: "studio/icons/pages/shortcuts.svg" },
-    { id: "audio_mute",        group: "audio",   labelKey: "streamdeck.action.audioMute",        fallback: "Audio · Mute / Unmute",    descFallback: "Couper/réactiver un nœud PipeWire",    defaultIcon: "studio/icons/pages/mic.svg" },
-    { id: "music_play_pause",  group: "music",   labelKey: "streamdeck.action.musicPlayPause",   fallback: "Musique · Lecture/Pause",  descFallback: "Basculer la lecture en cours",         defaultIcon: "studio/icons/pages/music.svg" },
-    { id: "music_next",        group: "music",   labelKey: "streamdeck.action.musicNext",        fallback: "Musique · Piste suivante", descFallback: "Passer au morceau suivant",            defaultIcon: "studio/icons/categories/media.svg" },
-    { id: "music_prev",        group: "music",   labelKey: "streamdeck.action.musicPrev",        fallback: "Musique · Piste préc.",    descFallback: "Revenir au morceau précédent",         defaultIcon: "studio/icons/categories/media.svg" },
-    { id: "deck_page",         group: "deck",    labelKey: "streamdeck.action.deckPage",         fallback: "Deck · Aller à une page",  descFallback: "Afficher une page du Deck",            defaultIcon: "studio/icons/pages/dashboard.svg" },
-    { id: "deck_prev_page",    group: "deck",    labelKey: "streamdeck.action.deckPrevPage",     fallback: "Deck · Page précédente",   descFallback: "Page précédente sur le Deck",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
-    { id: "deck_next_page",    group: "deck",    labelKey: "streamdeck.action.deckNextPage",     fallback: "Deck · Page suivante",     descFallback: "Page suivante sur le Deck",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
-    { id: "deck_overview",     group: "deck",    labelKey: "streamdeck.action.deckOverview",     fallback: "Deck · Vue d'ensemble",    descFallback: "Ouvrir/fermer la vue globale",         defaultIcon: "studio/icons/actions/grid.svg" },
-    { id: "deck_studio",       group: "deck",    labelKey: "streamdeck.action.deckStudio",       fallback: "Deck · Ouvrir Studio",     descFallback: "Afficher/masquer EdgeDeck Studio",     defaultIcon: "studio/icons/pages/settings.svg" },
-    { id: "sd_page",           group: "sd",      labelKey: "streamdeck.action.sdPage",           fallback: "Stream Deck · Page",       descFallback: "Aller à une page Stream Deck",         defaultIcon: "studio/icons/actions/page.svg" },
-    { id: "sd_prev_page",      group: "sd",      labelKey: "streamdeck.action.sdPrevPage",       fallback: "Stream Deck · Page préc.", descFallback: "Page Stream Deck précédente",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
-    { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Stream Deck · Page suiv.", descFallback: "Page Stream Deck suivante",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
-    { id: "sd_home",           group: "sd",      labelKey: "streamdeck.action.sdHome",           fallback: "Stream Deck · Accueil",    descFallback: "Revenir à la première page",           defaultIcon: "studio/icons/pages/home.svg" },
-    { id: "sd_back",           group: "sd",      labelKey: "streamdeck.action.sdBack",           fallback: "Stream Deck · Retour",     descFallback: "Revenir à la page précédente",         defaultIcon: "studio/icons/actions/undo.svg" },
-    { id: "sd_folder",         group: "sd",      labelKey: "streamdeck.action.sdFolder",         fallback: "Stream Deck · Dossier",    descFallback: "Ouvrir une sous-page avec Retour",     defaultIcon: "studio/icons/pages/folder.svg" },
-    { id: "sd_page_indicator", group: "sd",      labelKey: "streamdeck.action.sdPageIndicator",  fallback: "Stream Deck · N° de page", descFallback: "Affiche la page courante (X / N)",     defaultIcon: "studio/icons/actions/grid.svg" },
-    { id: "sd_profile",        group: "sd",      labelKey: "streamdeck.action.sdProfile",        fallback: "Stream Deck · Profil",     descFallback: "Changer de profil EdgeDeck",           defaultIcon: "studio/icons/actions/profile.svg" },
+    { id: "none",              group: "general", labelKey: "streamdeck.action.none",             fallback: "Aucun widget",             descFallback: "Touche vide",                          defaultIcon: "" },
+    { id: "obs_scene",         group: "obs",     labelKey: "streamdeck.action.obsScene",         fallback: "Scène",                    descFallback: "Active une scène OBS (PGM/PRV)",       defaultIcon: "studio/icons/pages/obs.svg" },
+    { id: "obs_source_toggle", group: "obs",     labelKey: "streamdeck.action.obsSourceToggle",  fallback: "Basculer une source",      descFallback: "Afficher ou masquer une source",       defaultIcon: "studio/icons/pages/video.svg" },
+    { id: "obs_filter_toggle", group: "obs",     labelKey: "streamdeck.action.obsFilterToggle",  fallback: "Basculer un filtre",       descFallback: "Activer ou couper un filtre",          defaultIcon: "studio/icons/actions/sliders.svg" },
+    { id: "obs_macro",         group: "obs",     legacy: true, labelKey: "streamdeck.action.obsMacro",         fallback: "Macro OBS",                descFallback: "Exécuter une séquence OBS",            defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "audio_mute",        group: "audio",   labelKey: "streamdeck.action.audioMute",        fallback: "Mute / Unmute",            descFallback: "Couper/réactiver un nœud PipeWire",    defaultIcon: "studio/icons/pages/mic.svg" },
+    { id: "music_play_pause",  group: "music",   labelKey: "streamdeck.action.musicPlayPause",   fallback: "Lecture / Pause",          descFallback: "Basculer la lecture en cours",         defaultIcon: "studio/icons/pages/music.svg" },
+    { id: "music_next",        group: "music",   labelKey: "streamdeck.action.musicNext",        fallback: "Piste suivante",           descFallback: "Passer au morceau suivant",            defaultIcon: "studio/icons/categories/media.svg" },
+    { id: "music_prev",        group: "music",   labelKey: "streamdeck.action.musicPrev",        fallback: "Piste précédente",         descFallback: "Revenir au morceau précédent",         defaultIcon: "studio/icons/categories/media.svg" },
+    { id: "deck_page",         group: "deck",    labelKey: "streamdeck.action.deckPage",         fallback: "Aller à une page",         descFallback: "Afficher une page du Deck",            defaultIcon: "studio/icons/pages/dashboard.svg" },
+    { id: "deck_prev_page",    group: "deck",    labelKey: "streamdeck.action.deckPrevPage",     fallback: "Page précédente",          descFallback: "Page précédente sur le Deck",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
+    { id: "deck_next_page",    group: "deck",    labelKey: "streamdeck.action.deckNextPage",     fallback: "Page suivante",            descFallback: "Page suivante sur le Deck",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
+    { id: "deck_overview",     group: "deck",    labelKey: "streamdeck.action.deckOverview",     fallback: "Vue d'ensemble",           descFallback: "Ouvrir/fermer la vue globale",         defaultIcon: "studio/icons/actions/grid.svg" },
+    { id: "deck_studio",       group: "deck",    labelKey: "streamdeck.action.deckStudio",       fallback: "Ouvrir / Fermer Studio",   descFallback: "Afficher/masquer EdgeDeck Studio",     defaultIcon: "studio/icons/pages/settings.svg" },
+    { id: "sd_page",           group: "sd",      labelKey: "streamdeck.action.sdPage",           fallback: "Aller à une page SD",      descFallback: "Aller à une page Stream Deck",         defaultIcon: "studio/icons/actions/page.svg" },
+    { id: "sd_prev_page",      group: "sd",      labelKey: "streamdeck.action.sdPrevPage",       fallback: "Page SD précédente",       descFallback: "Page Stream Deck précédente",          defaultIcon: "studio/icons/actions/arrow-up.svg" },
+    { id: "sd_next_page",      group: "sd",      labelKey: "streamdeck.action.sdNextPage",       fallback: "Page SD suivante",         descFallback: "Page Stream Deck suivante",            defaultIcon: "studio/icons/actions/arrow-down.svg" },
+    { id: "sd_home",           group: "sd",      labelKey: "streamdeck.action.sdHome",           fallback: "Accueil",                  descFallback: "Revenir à la première page",           defaultIcon: "studio/icons/pages/home.svg" },
+    { id: "sd_back",           group: "sd",      labelKey: "streamdeck.action.sdBack",           fallback: "Retour",                   descFallback: "Revenir à la page précédente",         defaultIcon: "studio/icons/actions/undo.svg" },
+    { id: "sd_folder",         group: "sd",      labelKey: "streamdeck.action.sdFolder",         fallback: "Dossier",                  descFallback: "Ouvrir une sous-page avec Retour",     defaultIcon: "studio/icons/pages/folder.svg" },
+    { id: "sd_page_indicator", group: "sd",      labelKey: "streamdeck.action.sdPageIndicator",  fallback: "Numéro de page",           descFallback: "Affiche la page courante (X / N)",     defaultIcon: "studio/icons/actions/grid.svg" },
+    { id: "sd_profile",        group: "sd",      labelKey: "streamdeck.action.sdProfile",        fallback: "Changer de profil",        descFallback: "Changer de profil EdgeDeck",           defaultIcon: "studio/icons/actions/profile.svg" },
     { id: "sd_brightness_up",  group: "sd",      labelKey: "streamdeck.action.sdBrightnessUp",   fallback: "Luminosité +",             descFallback: "Augmenter la luminosité LCD",          defaultIcon: "studio/icons/pages/lights.svg" },
     { id: "sd_brightness_down",group: "sd",      labelKey: "streamdeck.action.sdBrightnessDown", fallback: "Luminosité −",             descFallback: "Réduire la luminosité LCD",            defaultIcon: "studio/icons/pages/lights.svg" },
     { id: "sd_brightness_set", group: "sd",      labelKey: "streamdeck.action.sdBrightnessSet",  fallback: "Luminosité (palier)",      descFallback: "Fixer ou cycler la luminosité LCD",    defaultIcon: "studio/icons/pages/lights.svg" },
     { id: "sd_sleep",          group: "sd",      labelKey: "streamdeck.action.sdSleep",          fallback: "Veille écran",             descFallback: "Éteindre les LCD (appui = réveil)",    defaultIcon: "studio/icons/actions/eye.svg" },
-    { id: "sd_multi_action",   group: "sd",      labelKey: "streamdeck.action.sdMultiAction",    fallback: "Multi-action",             descFallback: "Exécuter une séquence d'actions",      defaultIcon: "studio/icons/pages/shortcuts.svg" },
-    { id: "sd_multi_switch",   group: "sd",      labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
+    { id: "macro_run",         group: "sd",      labelKey: "streamdeck.action.macroRun",         fallback: "Macro",                    descFallback: "Exécuter une macro partagée du profil", defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "macro_switch",      group: "sd",      labelKey: "streamdeck.action.macroSwitch",      fallback: "Macro bascule",            descFallback: "Alterner une macro A / B partagée",    defaultIcon: "studio/icons/actions/transfer.svg" },
+    { id: "sd_multi_action",   group: "sd",      legacy: true, labelKey: "streamdeck.action.sdMultiAction",    fallback: "Multi-action",             descFallback: "Exécuter une séquence d'actions",      defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "sd_multi_switch",   group: "sd",      legacy: true, labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
     { id: "sd_timer",          group: "sd",      labelKey: "streamdeck.action.sdTimer",          fallback: "Minuterie",                descFallback: "Compte à rebours en direct",           defaultIcon: "studio/icons/pages/clock.svg" },
     { id: "sd_clock",          group: "sd",      labelKey: "streamdeck.action.sdClock",          fallback: "Horloge / Date",           descFallback: "Heure et date en direct sur LCD",      defaultIcon: "studio/icons/pages/clock.svg" },
     { id: "sd_separator",      group: "sd",      labelKey: "streamdeck.action.sdSeparator",      fallback: "Séparateur / Étiquette",   descFallback: "Touche visuelle passive",              defaultIcon: "studio/icons/pages/star.svg" },
-    { id: "sys_hotkey",        group: "system",  labelKey: "streamdeck.action.sysHotkey",        fallback: "Système · Raccourci",      descFallback: "Envoyer un raccourci clavier",         defaultIcon: "studio/icons/pages/shortcuts.svg" },
-    { id: "sys_hotkey_switch", group: "system",  labelKey: "streamdeck.action.sysHotkeySwitch",  fallback: "Système · Bascule racc.",  descFallback: "Alterner entre deux raccourcis",       defaultIcon: "studio/icons/actions/transfer.svg" },
-    { id: "sys_text",          group: "system",  labelKey: "streamdeck.action.sysText",          fallback: "Système · Saisie texte",   descFallback: "Taper un texte prédéfini",             defaultIcon: "studio/icons/actions/edit.svg" },
-    { id: "sys_open",          group: "system",  labelKey: "streamdeck.action.sysOpen",          fallback: "Système · Ouvrir app",     descFallback: "Ouvrir une application ou fichier",    defaultIcon: "studio/icons/pages/apps.svg" },
-    { id: "sys_url",           group: "system",  labelKey: "streamdeck.action.sysUrl",           fallback: "Système · Site web",       descFallback: "Ouvrir une URL dans le navigateur",    defaultIcon: "studio/icons/pages/web.svg" },
-    { id: "sys_command",       group: "system",  labelKey: "streamdeck.action.sysCommand",       fallback: "Système · Commande",       descFallback: "Exécuter une commande ou script",      defaultIcon: "studio/icons/categories/system.svg" }
+    { id: "sys_hotkey",        group: "system",  labelKey: "streamdeck.action.sysHotkey",        fallback: "Raccourci clavier",        descFallback: "Envoyer un raccourci clavier",         defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "sys_hotkey_switch", group: "system",  labelKey: "streamdeck.action.sysHotkeySwitch",  fallback: "Bascule raccourci",        descFallback: "Alterner entre deux raccourcis",       defaultIcon: "studio/icons/actions/transfer.svg" },
+    { id: "sys_text",          group: "system",  labelKey: "streamdeck.action.sysText",          fallback: "Saisie de texte",          descFallback: "Taper un texte prédéfini",             defaultIcon: "studio/icons/actions/edit.svg" },
+    { id: "sys_open",          group: "system",  labelKey: "streamdeck.action.sysOpen",          fallback: "Ouvrir app / fichier",     descFallback: "Ouvrir une application ou fichier",    defaultIcon: "studio/icons/pages/apps.svg" },
+    { id: "sys_url",           group: "system",  labelKey: "streamdeck.action.sysUrl",           fallback: "Ouvrir site web",          descFallback: "Ouvrir une URL dans le navigateur",    defaultIcon: "studio/icons/pages/web.svg" },
+    { id: "sys_command",       group: "system",  labelKey: "streamdeck.action.sysCommand",       fallback: "Commande / script",        descFallback: "Exécuter une commande ou script",      defaultIcon: "studio/icons/categories/system.svg" }
 ]
 
 var ACTION_CATEGORIES = [
     { id: "all",     labelKey: "streamdeck.cat.all",     fallback: "Tout",        icon: "studio/icons/categories/all.svg" },
-    { id: "obs",     labelKey: "streamdeck.cat.obs",     fallback: "OBS Studio",  icon: "studio/icons/brands/obs.svg", brand: true },
+    { id: "obs",     labelKey: "streamdeck.cat.obs",     fallback: "OBS",         icon: "studio/icons/brands/obs.svg", brand: true },
     { id: "audio",   labelKey: "streamdeck.cat.audio",   fallback: "Audio",       icon: "studio/icons/categories/audio.svg" },
-    { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Musique",     icon: "studio/icons/pages/music.svg" },
+    { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Multimédia",  icon: "studio/icons/pages/music.svg" },
     { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck",        icon: "studio/icons/pages/dashboard.svg" },
     { id: "sd",      labelKey: "streamdeck.cat.sd",      fallback: "Stream Deck", icon: "studio/icons/pages/folder.svg" },
     { id: "system",  labelKey: "streamdeck.cat.system",  fallback: "Système",     icon: "studio/icons/categories/system.svg" },
-    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Plugins",     icon: "studio/icons/pages/shortcuts.svg" }
+    { id: "plugin",  labelKey: "streamdeck.cat.plugin",  fallback: "Utilitaires", icon: "studio/icons/pages/shortcuts.svg" }
 ]
+
+var NATIVE_PARAM_ACTIONS = {
+    obs_scene: true,
+    obs_source_toggle: true,
+    obs_filter_toggle: true,
+    obs_macro: true,
+    audio_mute: true,
+    deck_page: true,
+    sd_page: true,
+    sd_folder: true,
+    sd_page_indicator: true,
+    sd_profile: true,
+    sd_brightness_up: true,
+    sd_brightness_down: true,
+    sd_brightness_set: true,
+    sd_sleep: true,
+    macro_run: true,
+    macro_switch: true,
+    sd_timer: true,
+    sd_clock: true,
+    sd_multi_action: true,
+    sd_multi_switch: true,
+    sys_hotkey: true,
+    sys_hotkey_switch: true,
+    sys_text: true,
+    sys_open: true,
+    sys_url: true,
+    sys_command: true
+}
+
+function actionHasParams(actionDef) {
+    if (!actionDef || !actionDef.id || actionDef.id === "none") return false
+    if (actionDef.isPlugin) return Array.isArray(actionDef.params) && actionDef.params.length > 0
+    return !!NATIVE_PARAM_ACTIONS[actionDef.id]
+}
+
+var DECK_EXPOSED_NATIVE_ACTIONS = [
+    { id: "audio_mute",        deckGroup: "Audio" },
+    { id: "deck_page",         deckGroup: "Utilitaires" },
+    { id: "deck_prev_page",    deckGroup: "Utilitaires" },
+    { id: "deck_next_page",    deckGroup: "Utilitaires" },
+    { id: "deck_overview",     deckGroup: "Utilitaires" },
+    { id: "deck_studio",       deckGroup: "Utilitaires" },
+    { id: "sd_profile",        deckGroup: "Utilitaires" },
+    { id: "sd_sleep",          deckGroup: "Utilitaires" },
+    { id: "macro_run",         deckGroup: "Utilitaires" },
+    { id: "macro_switch",      deckGroup: "Utilitaires" },
+    { id: "sd_timer",          deckGroup: "Utilitaires" },
+    { id: "sys_hotkey",        deckGroup: "Utilitaires" },
+    { id: "sys_hotkey_switch", deckGroup: "Utilitaires" },
+    { id: "sys_text",          deckGroup: "Utilitaires" },
+    { id: "sys_open",          deckGroup: "Utilitaires" },
+    { id: "sys_url",           deckGroup: "Utilitaires" },
+    { id: "sys_command",       deckGroup: "Utilitaires" }
+]
+
+var DECK_NATIVE_PARAM_SCHEMAS = {
+    audio_mute: [
+        { key: "nodeKey", labelKey: "nodeLabel", type: "string", i18nLabelKey: "streamdeck.param.audioNode", label: "Périphérique / source PipeWire", source: "audio_nodes", placeholder: "Clé du nœud audio…" }
+    ],
+    deck_page: [
+        { key: "pageId", labelKey: "pageName", type: "string", i18nLabelKey: "streamdeck.param.deckPage", label: "Page EdgeDeck cible", source: "deck_pages", placeholder: "ID de la page…" }
+    ],
+    sd_profile: [
+        { key: "profileId", labelKey: "profileName", type: "string", i18nLabelKey: "streamdeck.param.profile", label: "Profil EdgeDeck cible", source: "profiles", i18nPlaceholderKey: "streamdeck.param.profileNext", placeholder: "Profil suivant (cycle)" }
+    ],
+    sd_timer: [
+        { key: "durationSec", type: "int", i18nLabelKey: "streamdeck.param.timerDuration", label: "Durée (secondes)", default: 60, min: 1, max: 3600 }
+    ],
+    sys_hotkey: [
+        { key: "keys", type: "string", i18nLabelKey: "streamdeck.param.hotkey", label: "Raccourci clavier", placeholder: "ctrl+shift+m" }
+    ],
+    sys_hotkey_switch: [
+        { key: "keysA", type: "string", i18nLabelKey: "streamdeck.param.hotkeyA", label: "Raccourci A", placeholder: "ctrl+shift+1" },
+        { key: "keysB", type: "string", i18nLabelKey: "streamdeck.param.hotkeyB", label: "Raccourci B", placeholder: "ctrl+shift+2" }
+    ],
+    sys_text: [
+        { key: "text", type: "string", i18nLabelKey: "streamdeck.param.text", label: "Texte à saisir", i18nPlaceholderKey: "streamdeck.param.textPlaceholder", placeholder: "Texte prédéfini…" },
+        { key: "pressEnter", type: "bool", i18nLabelKey: "streamdeck.param.pressEnter", label: "Appuyer sur Entrée après saisie", default: false }
+    ],
+    sys_open: [
+        { key: "target", type: "string", i18nLabelKey: "streamdeck.param.openTarget", label: "Application ou fichier", placeholder: "firefox / ~/Documents/notes.md" }
+    ],
+    sys_url: [
+        { key: "url", type: "string", i18nLabelKey: "streamdeck.param.url", label: "Adresse web (URL)", placeholder: "https://..." }
+    ],
+    sys_command: [
+        { key: "command", type: "string", i18nLabelKey: "streamdeck.param.command", label: "Commande / script", placeholder: "notify-send 'Hello'" }
+    ]
+}
+
+function paramLabel(paramDef, i18n) {
+    if (!paramDef) return ""
+    const fb = String(paramDef.label || paramDef.key || "")
+    const k = paramDef.i18nLabelKey || (paramDef.key ? ("streamdeck.pluginParam." + paramDef.key) : "")
+    return k ? _tr(i18n, k, null, fb) : fb
+}
+
+function paramPlaceholder(paramDef, i18n) {
+    if (!paramDef) return ""
+    const fb = String(paramDef.placeholder || "")
+    if (!fb && !paramDef.i18nPlaceholderKey) return ""
+    const k = paramDef.i18nPlaceholderKey || (paramDef.key ? ("streamdeck.pluginParamPlaceholder." + paramDef.key) : "")
+    return k ? _tr(i18n, k, null, fb) : fb
+}
+
+function iconPresetLabel(preset, i18n) {
+    if (!preset) return ""
+    const key = "streamdeck.icon." + (preset.id ? preset.id : "auto")
+    return _tr(i18n, key, null, preset.label || "")
+}
+
+function deckCatalogEntries(i18n) {
+    const out = []
+    for (let i = 0; i < DECK_EXPOSED_NATIVE_ACTIONS.length; ++i) {
+        const entry = DECK_EXPOSED_NATIVE_ACTIONS[i]
+        const info = actionInfo(entry.id)
+        if (!info || info.id === "none") continue
+        const label = info.labelKey ? _tr(i18n, info.labelKey, null, info.fallback) : info.fallback
+        out.push({
+            kind: "plugin_action::" + info.id,
+            name: label,
+            group: entry.deckGroup,
+            w: 10,
+            h: 6,
+            mw: 5,
+            mh: 4
+        })
+    }
+    return out
+}
+
+function deckActionParams(actionDef) {
+    if (!actionDef || !actionDef.id || actionDef.id === "none") return []
+    if (actionDef.isPlugin) return Array.isArray(actionDef.params) ? actionDef.params : []
+    return Array.isArray(DECK_NATIVE_PARAM_SCHEMAS[actionDef.id]) ? DECK_NATIVE_PARAM_SCHEMAS[actionDef.id] : []
+}
+
+var EXTRA_STEP_PARAM_SCHEMAS = {
+    obs_scene: [
+        { key: "sceneName", type: "string", i18nLabelKey: "streamdeck.param.obsScene", label: "Scène OBS", source: "obs_scenes", i18nPlaceholderKey: "streamdeck.param.scenePlaceholder", placeholder: "Nom exact de la scène OBS…" }
+    ],
+    obs_source_toggle: [
+        { key: "sceneName", type: "string", i18nLabelKey: "streamdeck.param.obsScene", label: "Scène OBS", source: "obs_scenes", i18nPlaceholderKey: "streamdeck.param.scenePlaceholder", placeholder: "Nom exact de la scène OBS…" },
+        { key: "sourceName", type: "string", i18nLabelKey: "streamdeck.param.obsSource", label: "Source OBS", source: "obs_sources", i18nPlaceholderKey: "streamdeck.param.sourcePlaceholder", placeholder: "Nom de la source OBS…" }
+    ],
+    obs_filter_toggle: [
+        { key: "sourceName", type: "string", i18nLabelKey: "streamdeck.param.obsSource", label: "Source OBS", source: "obs_sources", i18nPlaceholderKey: "streamdeck.param.sourcePlaceholder", placeholder: "Nom de la source OBS…" },
+        { key: "filterName", type: "string", i18nLabelKey: "streamdeck.param.obsFilter", label: "Filtre OBS", source: "obs_filters", i18nPlaceholderKey: "streamdeck.param.filterPlaceholder", placeholder: "Nom du filtre OBS…" }
+    ]
+}
+
+function stepActionParams(actionDef) {
+    if (!actionDef || !actionDef.id || actionDef.id === "none") return []
+    if (actionDef.isPlugin) return Array.isArray(actionDef.params) ? actionDef.params : []
+    if (Array.isArray(EXTRA_STEP_PARAM_SCHEMAS[actionDef.id])) return EXTRA_STEP_PARAM_SCHEMAS[actionDef.id]
+    return deckActionParams(actionDef)
+}
+
+function categoryLabelForAction(actionDef, i18n) {
+    const catId = categoryIdForAction(actionDef)
+    for (let i = 0; i < ACTION_CATEGORIES.length; ++i) {
+        if (ACTION_CATEGORIES[i].id === catId) {
+            return _tr(i18n, ACTION_CATEGORIES[i].labelKey, null, ACTION_CATEGORIES[i].fallback)
+        }
+    }
+    return _tr(i18n, "streamdeck.cat.plugin", null, "Utilitaires")
+}
 
 function describeAction(actionDef, i18n) {
     if (!actionDef) return { title: "", subtitle: "", tooltip: "", iconPath: "", brand: false }
     const title = actionDef.labelKey ? _tr(i18n, actionDef.labelKey, null, actionDef.fallback) : String(actionDef.fallback || actionDef.id || "")
-    const subtitle = actionDef.isPlugin
-        ? String(actionDef.pluginName || actionDef.category || "Plugin")
-        : (actionDef.descKey ? _tr(i18n, actionDef.descKey, null, actionDef.descFallback || "") : String(actionDef.descFallback || ""))
+    let subtitle = ""
+    if (actionDef.isPlugin) {
+        const fb = actionDef.description ? String(actionDef.description) : categoryLabelForAction(actionDef, i18n)
+        subtitle = actionDef.descKey ? _tr(i18n, actionDef.descKey, null, fb) : fb
+    } else {
+        const dk = actionDef.descKey || (actionDef.id ? ("streamdeck.actionDesc." + actionDef.id) : "")
+        subtitle = dk ? _tr(i18n, dk, null, actionDef.descFallback || "") : String(actionDef.descFallback || "")
+    }
     const tooltip = subtitle ? (title + " — " + subtitle) : title
     return {
         title: title,
@@ -104,7 +279,7 @@ function categoryIdForAction(actionDef) {
 }
 
 function buildCategoryPills(allActionsList, query, i18n) {
-    const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none") : []
+    const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none" && !a.legacy) : []
     const q = typeof query === "string" ? query.trim().toLowerCase() : ""
     const totals = { all: 0 }
     const matches = { all: 0 }
@@ -115,9 +290,10 @@ function buildCategoryPills(allActionsList, query, i18n) {
         totals[catId] = (totals[catId] || 0) + 1
         let ok = true
         if (q) {
-            const lbl = (a.labelKey ? _tr(i18n, a.labelKey, null, a.fallback) : String(a.fallback || "")).toLowerCase()
+            const meta = describeAction(a, i18n)
+            const lbl = meta.title.toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()
-            const desc = String(a.descFallback || "").toLowerCase()
+            const desc = meta.subtitle.toLowerCase()
             ok = lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || String(a.id || "").toLowerCase().indexOf(q) >= 0
         }
         if (ok) {
@@ -168,6 +344,14 @@ function groupActionsByCategory(actions, i18n) {
     }
     return sections
 }
+
+var COLOR_SWATCHES = [
+    "", "#181b29", "#1f2937", "#251c45", "#3d1620", "#133022", "#332611", "#162d47"
+]
+
+var ACCENT_SWATCHES = [
+    "", "#8552f5", "#e5484d", "#30a46c", "#3b82f6", "#f59e0b", "#ec4899", "#06b6d4"
+]
 
 var ICON_PRESETS = [
     { id: "",           label: "Auto",       path: "" },
@@ -252,8 +436,10 @@ function mergePluginActions(registry, targetFilter) {
                 pluginName: plugin.name || plugin.id,
                 source: plugin.source === "user" ? "user" : "builtin",
                 group: "plugin",
-                labelKey: "",
+                labelKey: "streamdeck.pluginAction." + act.id,
+                descKey: "streamdeck.pluginActionDesc." + act.id,
                 fallback: act.name || act.id,
+                description: typeof act.description === "string" ? act.description.trim() : "",
                 category: act.category || plugin.name || plugin.id,
                 targets: targets,
                 defaultIcon: iconRel,
@@ -1027,6 +1213,36 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
             ? _tr(i18n, "streamdeck.tile.sdSleepAll", null, "Veille tous")
             : _tr(i18n, "streamdeck.tile.sdSleep", null, "Veille")
         if (isAll ? st.sdAllSleeping : st.sdSleeping) { active = true; badge = "ZZZ"; bg = "#0b0d14"; state = "active" }
+    } else if (k.actionType === "macro_run") {
+        const mid = String(k.params.macroId || "")
+        const m = (live.macrosById && mid && live.macrosById[mid]) ? live.macrosById[mid] : null
+        const stepsCount = m && Array.isArray(m.steps) ? m.steps.length : 0
+        if (!label) label = (m && m.name) ? m.name : String(k.params.macroName || _tr(i18n, "streamdeck.action.macroRun", null, "Macro"))
+        if (mid && live.runningMacroId === mid) {
+            active = true
+            badge = "STOP"
+            const cur = Math.max(1, Number(live.runningMacroStep) || 1)
+            const tot = Math.max(cur, Number(live.runningMacroTotal) || stepsCount || 1)
+            const remMs = Number(live.runningMacroRemainingMs) || 0
+            if (remMs > 0) {
+                const sec = (remMs / 1000).toFixed(1).replace(".", ",") + " s"
+                sublabel = sec + " · " + cur + "/" + tot
+            } else {
+                sublabel = cur + "/" + tot
+            }
+        } else {
+            sublabel = stepsCount > 0 ? (stepsCount + (stepsCount > 1 ? " étapes" : " étape")) : ""
+        }
+    } else if (k.actionType === "macro_switch") {
+        const mid = String(k.params.macroId || "")
+        const m = (live.macrosById && mid && live.macrosById[mid]) ? live.macrosById[mid] : null
+        const isB = !!(slotKey && live.switchStates && live.switchStates[slotKey])
+        active = isB
+        badge = isB ? "ON" : "OFF"
+        if (!label) {
+            const stateLbl = isB ? (m && m.labelB ? m.labelB : "") : (m && m.labelA ? m.labelA : "")
+            label = stateLbl || (m && m.name) || String(k.params.macroName || _tr(i18n, "streamdeck.action.macroSwitch", null, "Macro bascule"))
+        }
     } else if (k.actionType === "sd_multi_action") {
         const steps = parseMultiSteps(k.params.stepsJson)
         if (!label) label = _tr(i18n, "streamdeck.tile.multiAction", null, "Multi")

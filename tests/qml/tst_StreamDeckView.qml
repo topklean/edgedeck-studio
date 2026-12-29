@@ -262,5 +262,32 @@ Item {
             pagesEditor.deviceCfg = origCfg
             pagesEditor.configRevision += 1
         }
+
+        function test_simplified_inspector_hides_action_combo_and_shows_params_only_when_needed() {
+            // No legacy action selector combo in inspector
+            compare(findChild(pagesEditor, "sdActionCombo"), null)
+            verify(findChild(pagesEditor, "sdInspectorActionCard") !== null)
+            const paramsFold = findChild(pagesEditor, "sdActionParamsFold")
+            verify(paramsFold !== null)
+
+            // Key 0 is obs_scene (has params) -> params fold visible
+            pagesEditor.selectKey(0, 0)
+            compare(pagesEditor.selectedCommonActionType, "obs_scene")
+            verify(pagesEditor.selectedActionHasParams)
+            verify(paramsFold.visible)
+
+            // Key 2 is empty (none) -> params fold hidden
+            pagesEditor.selectKey(2, 0)
+            compare(pagesEditor.selectedCommonActionType, "none")
+            verify(!pagesEditor.selectedActionHasParams)
+            verify(!paramsFold.visible)
+
+            // Mixed multi-selection (key 0 obs_scene + key 1 audio_mute) -> params fold hidden
+            pagesEditor.selectKey(0, 0)
+            pagesEditor.selectKey(1, Qt.ControlModifier)
+            compare(pagesEditor.selectedCommonActionType, "__mixed__")
+            verify(!pagesEditor.selectedActionHasParams)
+            verify(!paramsFold.visible)
+        }
     }
 }

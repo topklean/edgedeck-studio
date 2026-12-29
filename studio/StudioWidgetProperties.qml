@@ -694,12 +694,14 @@ StudioSection {
                         const rt = win.service ? win.service.streamDeckRuntime : null
                         const def = SD.findActionDef(eff.actionId, rt ? rt.pluginActions : [])
                         if (!def || def.id === "none") return base
-                        const catLow = String(def.category || "").toLowerCase()
+                        const catLow = String(def.category || def.group || "").toLowerCase()
                         const svcs = Array.isArray(def.services) ? def.services : []
-                        const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS" : base.group
+                        const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS"
+                            : (catLow.indexOf("audio") >= 0 ? "Audio" : base.group)
+                        const displayName = SD.describeAction(def, propertiesPanel.i18n).title
                         return Object.assign({}, base, {
                             kind: "plugin_action::" + def.id,
-                            name: def.fallback || def.id,
+                            name: displayName,
                             group: grp
                         })
                     }

@@ -1,18 +1,20 @@
-# État de développement — v0.8.5
+# État de développement — v0.8.6
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.5` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.5` — clic librairie Stream Deck non destructif (placement auto sur prochaine touche libre + toast discret centré en surimpression avec fade in/out), librairies Widgets & Actions harmonisées (grille fixe `168 × 86 px`, liste adaptative `240 px`/colonne) et **`2 430` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.6` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.6` — unification complète Deck ↔ Stream Deck (vocabulaire *Widgets*, noms/catégories harmonisés, inspecteur simplifié + parité Apparence & rendu `PluginActionWidget`, traduction intégrale EN/FR **`2 570` clés**, macros unifiées par profil `profiles/<id>/macros.json` avec éditeur partagé `StudioMacroEditor`, suivi live & annulation).
 
-## Dernier lot livré — Clic librairie sécurisé & grilles/listes harmonisées (`0.8.5`)
-- **Stream Deck & Studio (`feat/streamdeck-safe-library-click` → `main`)** :
-  - `modules/streamdeck/StreamDeckPagesEditor.qml` : `assignActionFromLibrary()` + `findFirstEmptyKeyIndex()` (préservation des touches occupées en sélection simple et multi-sélection, remplacement volontaire par drag & drop/inspecteur) ; toast `sdOverlayToast` centré en surimpression (fade in/out + timeout).
-  - `studio/StudioCanvasCatalog.qml` & `modules/streamdeck/StreamDeckPagesEditor.qml` : mode Grille fixe `168 × 86 px` sans étirement, mode Liste à colonnes adaptatives `240 px`/colonne alignées.
-  - Validation : `test_streamdeck.js` (`99`), `test_i18n.js` (`2 430` clés), `test_streamdeck.py` (`7/7`), `tst_StreamDeckView.qml` (`7/7`), `qmllint` **PASS**.
+## Dernier lot livré — Unification Deck ↔ Stream Deck & Macros partagées (`0.8.6`)
+- **UI, parité & i18n (`feat/streamdeck-simplified-actions-ui` → `main`)** :
+  - Vocabulaire *Widgets* unifié, retrait des préfixes redondants et des 4 doublons OBS Deck ; carte d’identité `sdInspectorActionCard` et retrait de `sdActionCombo` ; `obsMacros()` et `obsAllSources()` corrigés ; 17 actions partagées exposées sur le Deck.
+  - Rendu et inspecteur `PluginActionWidget` / `StudioPluginActionProperties` alignés sur le Stream Deck (fonds/images/icônes inactif & actif, « Masquer le titre », picker natif partagé `pickImageWithCallback`).
+  - Registre partagé `core/MacroRegistry.js` (`profiles/<id>/macros.json`, `load-macros`/`save-macros`), éditeur unique `studio/StudioMacroEditor.qml`, suivi live (`STOP` + chrono) et masquage des anciens doublons (`obs_macro`, `sd_multi_action`, `sd_multi_switch`) des catalogues (rétrocompatibilité maintenue).
+  - Traduction intégrale EN/FR (`2 570` clés en parité stricte) ; validation : `test_streamdeck.js` (`135`), `test_i18n.js`, `test_plugin_registry.py` + `test_plugin_commands.py` + `test_streamdeck.py` (`27/27`), `tst_StreamDeckView.qml` (`8/8`), `qmllint` **PASS**.
 
-## Lots précédents — `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.5`** : clic librairie Stream Deck non destructif (placement auto sur prochaine touche libre + toast discret centré en surimpression fade in/out), librairies Grille fixe `168 × 86 px` et Liste adaptative `240 px`/colonne.
 - **`0.8.4`** : refonte apparence touches Stream Deck (suppression barre supérieure, couleurs de fond complètes inactif/actif + contraste auto, images de fond & icônes inactif/actif `.png`/`.jpg`/`.webp`/`.svg` via `pick_image.py --allow-svg`, masquage auto de l’icône par défaut sur image de fond, bouton icône « Masquer le titre », drag & drop sans saut).
 - **`0.8.3`** : rendu **noir pur `#000000`** sur matériel physique des touches et zones de bande tactile non configurées (`set_key_image(key, None)` + canvas `(0, 0, 0)`) ; fiches exploratoires [wifi-lights.md](docs/ideas/wifi-lights.md), [camera-insta360.md](docs/ideas/camera-insta360.md) et [camera-canon-r6m2.md](docs/ideas/camera-canon-r6m2.md).
 - **Elgato Stream Deck+ (`feat/streamdeck-plus-full` → `main` `2ba1439`)** :

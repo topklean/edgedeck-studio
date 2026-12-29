@@ -60,6 +60,8 @@ VALID_ACTIONS = frozenset({
     "sd_brightness_down",
     "sd_brightness_set",
     "sd_sleep",
+    "macro_run",
+    "macro_switch",
     "sd_multi_action",
     "sd_multi_switch",
     "sd_timer",
@@ -269,6 +271,73 @@ def save_config(data: object, root_override: str | Path | None = None) -> tuple[
     return path, norm
 
 
+def macros_path(root_override: str | Path | None = None) -> Path:
+    return config_path(root_override).parent / "macros.json"
+
+
+def _normalize_macro_steps(raw_steps: object) -> list[dict]:
+    if not isinstance(raw_steps, list):
+        return []
+    blocked = {"none", "macro_run", "macro_switch", "sd_multi_action", "sd_multi_switch"}
+    out = []
+    for item in raw_steps[:32]:
+        if not isinstance(item, dict):
+            continue
+        act = str(item.get("actionType") or "").strip()[:64]
+        if not act or act in blocked:
+            continue
+        params = item.get("params") if isinstance(item.get("params"), dict) else {}
+        try:
+            delay_ms = max(0, min(60000, int(round(float(item.get("delayMs", 0))))))
+        except (TypeError, ValueError):
+            delay_ms = 0
+        out.append({"actionType": act, "params": params, "delayMs": delay_ms})
+    return out
+
+
+def normalize_macros(data: object) -> dict:
+    src = data if isinstance(data, dict) else {}
+    raw_list = src.get("macros") if isinstance(src.get("macros"), list) else []
+    out = []
+    seen = set()
+    for idx, m in enumerate(raw_list[:128], start=1):
+        if not isinstance(m, dict):
+            continue
+        mid = str(m.get("id") or f"macro-{idx}").strip()[:48]
+        if not mid or mid in seen:
+            continue
+        seen.add(mid)
+        mode = "switch" if m.get("mode") == "switch" else "sequence"
+        out.append({
+            "id": mid,
+            "name": (str(m.get("name") or f"Macro {idx}").strip()[:64]) or f"Macro {idx}",
+            "mode": mode,
+            "labelA": str(m.get("labelA") or "").strip()[:32],
+            "labelB": str(m.get("labelB") or "").strip()[:32],
+            "steps": _normalize_macro_steps(m.get("steps")),
+            "stepsB": _normalize_macro_steps(m.get("stepsB")) if mode == "switch" else [],
+        })
+    return {"schemaVersion": SCHEMA_VERSION, "macros": out}
+
+
+def load_macros(root_override: str | Path | None = None) -> tuple[Path, dict]:
+    path = macros_path(root_override)
+    if not path.is_file():
+        return path, normalize_macros({})
+    try:
+        raw = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raw = {}
+    return path, normalize_macros(raw)
+
+
+def save_macros(data: object, root_override: str | Path | None = None) -> tuple[Path, dict]:
+    path = macros_path(root_override)
+    norm = normalize_macros(data)
+    _write_json_atomic(path, norm)
+    return path, norm
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="EdgeDeck Stream Deck config store")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -277,12 +346,37 @@ def main(argv: list[str] | None = None) -> int:
     p_save = sub.add_parser("save")
     p_save.add_argument("--root", default="")
     p_save.add_argument("--stdin", action="store_true")
+    p_mload = sub.add_parser("load-macros")
+    p_mload.add_argument("--root", default="")
+    p_msave = sub.add_parser("save-macros")
+    p_msave.add_argument("--root", default="")
+    p_msave.add_argument("--stdin", action="store_true")
     args = parser.parse_args(argv)
     root = args.root or None
 
     if args.cmd == "load":
         path, cfg = load_config(root)
         emit({"ok": True, "path": str(path), "config": cfg})
+        return 0
+
+    if args.cmd == "load-macros":
+        path, cfg = load_macros(root)
+        emit({"ok": True, "path": str(path), "macros": cfg})
+        return 0
+
+    if args.cmd == "save-macros":
+        raw_line = sys.stdin.readline() if args.stdin else sys.stdin.read()
+        try:
+            payload = json.loads(raw_line) if raw_line.strip() else {}
+        except ValueError as exc:
+            emit({"ok": False, "error": f"invalid_json: {exc}"})
+            return 1
+        try:
+            path, cfg = save_macros(payload, root)
+        except OSError as exc:
+            emit({"ok": False, "error": str(exc)})
+            return 1
+        emit({"ok": True, "path": str(path), "macros": cfg})
         return 0
 
     if args.cmd == "save":

@@ -45,15 +45,17 @@ sudo udevadm trigger
 ## 4. Persistance & Profils
 
 La configuration des appareils, touches et molettes est stockée par profil dans :
-`~/.config/edge-deck-studio/profiles/<id>/streamdecks.json`
+- `~/.config/edge-deck-studio/profiles/<id>/streamdecks.json` (touches, pages, molettes)
+- `~/.config/edge-deck-studio/profiles/<id>/macros.json` (macros partagées Deck ↔ Stream Deck)
 
 Elle est automatiquement clonée avec les profils et ne modifie pas le schéma 1 de `dashboard.json`.
 
-## 5. Actions & apparence intégrées (v0.8.5)
+## 5. Widgets, macros & apparence intégrés (v0.8.6)
 
-- **Rendu matériel & édition Studio** : les touches et zones de bande tactile non configurées sont affichées en **noir pur `#000000`** sur le matériel physique (`set_key_image(key, None)`). Chaque touche supporte une couleur de fond complète inactif/actif (contraste automatique), une image de fond et/ou une icône personnalisée inactif/actif (`.png`/`.jpg`/`.webp`/`.svg`, masquage automatique de l’icône par défaut sur image de fond) et un bouton « Masquer le titre ». Dans la librairie d’actions, un clic place automatiquement l’action sur la prochaine touche libre sans écraser une touche occupée (toast centré en surimpression ; remplacement volontaire par drag & drop ou inspecteur).
+- **Rendu matériel & édition Studio** : les touches et zones de bande tactile non configurées sont affichées en **noir pur `#000000`** sur le matériel physique (`set_key_image(key, None)`). Chaque widget (Deck comme Stream Deck) partage la même bibliothèque sans préfixe redondant, la même carte d’identité dans l’inspecteur, les mêmes réglages d’apparence (couleur de fond complète inactif/actif, image de fond & icône inactif/actif `.png`/`.jpg`/`.webp`/`.svg`, « Masquer le titre ») et le clic librairie non destructif (toast centré en surimpression ; remplacement par drag & drop).
 
-- **Stream Deck (touches)** : navigation (`Page`, `Précédente`, `Suivante`, `Accueil`, `Retour`, `Dossier` avec bouton Retour auto, `N° de page`), changement de profil EdgeDeck, luminosité (`+` / `−` / palier ou cycle), veille écran LCD (cet appareil ou **tous les Stream Deck** avec **réveil groupé** au premier appui sur n’importe quel appareil), `Multi-action`, `Multi-action bascule` (A/B), `Minuterie` live, `Horloge / Date` live, `Séparateur`.
+- **Macros partagées (`Macro` & `Macro bascule`)** : stockées par profil dans `macros.json` et éditables à l’identique depuis le Deck ou le Stream Deck (`+ Action`, `+ Pause`, `Aller-retour source OBS`, presets durée, suivi live `STOP` + chrono et annulation au 2e clic).
+- **Stream Deck (touches)** : navigation (`Page`, `Précédente`, `Suivante`, `Accueil`, `Retour`, `Dossier` avec bouton Retour auto, `Numéro de page`), changement de profil EdgeDeck, luminosité (`+` / `−` / palier ou cycle), veille écran LCD (cet appareil ou **tous les Stream Deck** avec **réveil groupé** au premier appui sur n’importe quel appareil), `Minuterie` live, `Horloge / Date` live, `Séparateur`.
 - **Stream Deck+ (4 molettes & bande tactile `800×100`)** : Volume audio PipeWire (`audio_volume`), Volume source OBS (`obs_input_volume`), Luminosité Stream Deck (`sd_brightness`), Pages Stream Deck (`sd_page_step`), Pages EdgeDeck (`deck_page_step`), Volume / piste musique (`music_volume_track`) — avec appui molette, tap sur la bande tactile et glissement gauche/droite pour changer de page.
 - **OBS Studio** (`plugins/obs_actions/plugin.json`, partagées Stream Deck & Deck) : scènes, sources, filtres, macros, Stream ON/OFF, Enregistrement ON/OFF & Pause, Replay Buffer ON/OFF & Sauvegarde, Caméra virtuelle, Mode Studio & Transition, Scène d’aperçu, Collection de scènes, Profil OBS, Mute & Volume audio OBS, Contrôle média, Capture d’écran, Chapitre d’enregistrement et Reconnexion WebSocket.
 - **Système (OS)** (`modules/streamdeck/streamdeck_sysaction.py`) : raccourcis clavier, bascule de raccourci, saisie de texte, ouverture d’application/fichier, ouverture d’URL, commande shell.  

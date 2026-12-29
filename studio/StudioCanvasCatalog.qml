@@ -6,6 +6,7 @@ import QtQuick.Window
 import "../core/Layout.js" as LayoutLogic
 import "../core/CanvasDrag.js" as CanvasDrag
 import "../widgets/PluginAction.js" as PluginAction
+import "../modules/streamdeck/StreamDeck.js" as SD
 import "../design" as Design
 import "../design/Tokens.js" as Tokens
 import "../pages"
@@ -103,8 +104,9 @@ ColumnLayout {
     readonly property string catalogSearchText: catalogSearchField ? catalogSearchField.text : ""
     readonly property bool catalogSearchActive: catalogSearchText.trim().length > 0
     readonly property var effectiveCatalog: {
+        void(localeTag)
         const raw = win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : []
-        const base = raw.filter(s => s && s.kind !== "plugin_action")
+        const base = raw.filter(s => s && s.kind !== "plugin_action" && s.kind !== "obs_macro")
         const rt = win && win.service ? win.service.streamDeckRuntime : null
         const acts = rt && Array.isArray(rt.pluginActions) ? rt.pluginActions : []
         for (let i = 0; i < acts.length; ++i) {
@@ -117,7 +119,7 @@ ColumnLayout {
             const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS" : "Utilitaires"
             base.push({
                 kind: "plugin_action::" + act.id,
-                name: act.fallback || act.id,
+                name: SD.describeAction(act, i18n).title,
                 group: grp,
                 w: 10,
                 h: 6,
@@ -125,6 +127,8 @@ ColumnLayout {
                 mh: 4
             })
         }
+        const nativeDeckActs = SD.deckCatalogEntries(i18n)
+        for (let j = 0; j < nativeDeckActs.length; ++j) base.push(nativeDeckActs[j])
         return base
     }
     readonly property var railModel: {
@@ -219,6 +223,8 @@ ColumnLayout {
             win.store.addWidget("plugin_action")
             if (win.store.selectedWidget && win.store.selectedWidget !== before) {
                 win.store.setPluginSetting(win.store.selectedWidget, PluginAction.contract, "actionId", actionId)
+                if (actionId === "sd_sleep")
+                    win.store.setPluginSetting(win.store.selectedWidget, PluginAction.contract, "paramsJson", JSON.stringify({ allDevices: true }))
                 win.restoreSelectionFocus()
             }
             return

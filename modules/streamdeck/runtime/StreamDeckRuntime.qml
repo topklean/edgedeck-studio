@@ -3,6 +3,8 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../StreamDeck.js" as SD
+import "../../../widgets/ObsMacro.js" as ObsMacro
+import "../../../core/MacroRegistry.js" as MacroReg
 
 // Shell lifetime M05 service bridge + persistent M06 HID worker manager.
 // Never duplicates OBS, PipeWire, MusicService or DashboardStore instances.
@@ -20,6 +22,15 @@ Singleton {
     property bool configLoaded: false
     property bool configDirty: false
     property int liveRevision: 0
+
+    property var macrosConfig: MacroReg.defaultStore()
+    property int macrosRevision: 0
+    property bool macrosLoaded: false
+    property bool macrosDirty: false
+    property string _runningMacroId: ""
+    property int _runningMacroStep: 0
+    property int _runningMacroTotal: 0
+    property double _runningMacroWaitUntilMs: 0
 
     property var _undoStack: []
     property var _redoStack: []
@@ -79,17 +90,66 @@ Singleton {
     function reloadForProfile() {
         if (lab) return
         saveTimer.stop()
+        macrosSaveTimer.stop()
         configDirty = false
+        macrosDirty = false
         _undoStack = []
         _redoStack = []
         configLoader.running = false
         configLoader.running = true
+        macrosLoader.running = false
+        macrosLoader.running = true
     }
 
     function flushConfig() {
-        if (!configDirty || lab) return
-        saveTimer.stop()
-        _runSave()
+        if (lab) return
+        if (configDirty) {
+            saveTimer.stop()
+            _runSave()
+        }
+        if (macrosDirty) {
+            macrosSaveTimer.stop()
+            _runSaveMacros()
+        }
+    }
+
+    function _commitMacros(nextStore) {
+        macrosConfig = MacroReg.normalizeStore(nextStore)
+        macrosRevision += 1
+        macrosDirty = true
+        if (!lab) macrosSaveTimer.restart()
+        scheduleSyncKeys()
+    }
+
+    function _runSaveMacros() {
+        if (!macrosDirty || lab) return
+        macrosDirty = false
+        macrosSaver.payload = JSON.stringify(macrosConfig) + "\n"
+        macrosSaver.running = false
+        macrosSaver.running = true
+    }
+
+    function macrosList() {
+        void macrosRevision
+        return macrosConfig && Array.isArray(macrosConfig.macros) ? macrosConfig.macros : []
+    }
+
+    function createMacro(name, mode) {
+        const res = MacroReg.createMacro(macrosConfig, name, mode)
+        _commitMacros(res.store)
+        return res.macro
+    }
+
+    function updateMacro(macroObj) {
+        if (!macroObj || !macroObj.id) return false
+        _commitMacros(MacroReg.upsertMacro(macrosConfig, macroObj))
+        return true
+    }
+
+    function deleteMacro(macroId) {
+        if (!macroId) return false
+        _commitMacros(MacroReg.removeMacro(macrosConfig, macroId))
+        return true
     }
 
     function rescan() {
@@ -390,9 +450,16 @@ Singleton {
         const music = h && h.musicService ? h.musicService : null
         const track = music && music.currentTrack ? music.currentTrack : null
         const dash = h && typeof h.profileGlobalStore === "function" ? h.profileGlobalStore() : null
+        const macroRemMs = (_runningMacroId && _runningMacroWaitUntilMs > 0)
+            ? Math.max(0, Math.round(_runningMacroWaitUntilMs - Date.now())) : 0
         return {
             obs: h && h.obs ? h.obs : ({}),
             obsMacro: h && h.obsMacro ? h.obsMacro : ({}),
+            macrosById: MacroReg.macrosMap(macrosConfig),
+            runningMacroId: _runningMacroId,
+            runningMacroStep: _runningMacroStep,
+            runningMacroTotal: _runningMacroTotal,
+            runningMacroRemainingMs: macroRemMs,
             audioMutedByKey: audioMutedByKey,
             audioVolumeByKey: audioVolumeByKey,
             musicPlaying: !!(music && music.isPlaying),
@@ -441,9 +508,37 @@ Singleton {
         return o && Array.isArray(o.profiles) ? o.profiles : []
     }
 
+    function obsAllSources() {
+        const o = host && host.obs ? host.obs : null
+        if (!o) return []
+        const seen = Object.create(null)
+        const out = []
+        if (o.scene_items && typeof o.scene_items === "object") {
+            const sceneNames = Object.keys(o.scene_items)
+            for (let i = 0; i < sceneNames.length; ++i) {
+                const arr = o.scene_items[sceneNames[i]]
+                if (!Array.isArray(arr)) continue
+                for (let j = 0; j < arr.length; ++j) {
+                    const name = arr[j] && arr[j].name ? String(arr[j].name).trim() : ""
+                    if (name && !seen[name]) { seen[name] = true; out.push(name) }
+                }
+            }
+        }
+        if (Array.isArray(o.inputs)) {
+            for (let k = 0; k < o.inputs.length; ++k) {
+                const name = String(o.inputs[k] || "").trim()
+                if (name && !seen[name]) { seen[name] = true; out.push(name) }
+            }
+        }
+        out.sort((a, b) => a.localeCompare(b))
+        return out
+    }
+
     function obsSceneSources(sceneName) {
         const o = host && host.obs ? host.obs : null
-        if (!o || !o.scene_items || !sceneName) return []
+        if (!o) return []
+        if (!sceneName) return obsAllSources()
+        if (!o.scene_items) return []
         const arr = o.scene_items[sceneName]
         return Array.isArray(arr) ? arr.map(it => it && it.name ? String(it.name) : "").filter(s => s.length > 0) : []
     }
@@ -458,16 +553,35 @@ Singleton {
     function obsMacros() {
         const dash = host && typeof host.profileGlobalStore === "function" ? host.profileGlobalStore() : null
         if (!dash || !dash.widgets) return []
+        const pageNames = Object.create(null)
+        if (dash.pages) {
+            for (let p = 0; p < dash.pages.count; ++p) {
+                const pg = dash.pages.get(p)
+                if (pg && pg.pid) pageNames[String(pg.pid)] = String(pg.name || "")
+            }
+        }
         const out = []
+        let fallbackIdx = 0
         for (let i = 0; i < dash.widgets.count; ++i) {
             const w = dash.widgets.get(i)
             if (!w || w.kind !== "obs_macro") continue
+            fallbackIdx += 1
             let steps = []
             try {
-                const parsed = JSON.parse(w.macroStepsJson || "[]")
-                if (Array.isArray(parsed)) steps = parsed
+                const eff = JSON.parse(ObsMacro.effective(dash, w.wid))
+                if (eff && Array.isArray(eff.steps)) steps = eff.steps
             } catch (_) {}
-            out.push({ wid: String(w.wid || ""), title: String(w.title || w.wid || "Macro"), steps: steps })
+            const rawLabel = String(w.label || "").trim()
+            const baseName = rawLabel || ("Macro OBS #" + fallbackIdx)
+            const pgName = w.pid && pageNames[String(w.pid)] ? pageNames[String(w.pid)] : ""
+            const i18n = host && host.i18n ? host.i18n : null
+            const stepTag = i18n && typeof i18n.t === "function"
+                ? (steps.length > 1
+                    ? i18n.t("streamdeck.macro.stepsPlural", { count: steps.length }, steps.length + " étapes")
+                    : i18n.t("streamdeck.macro.stepsSingle", { count: steps.length }, steps.length + " étape"))
+                : (steps.length + (steps.length > 1 ? " étapes" : " étape"))
+            const detail = pgName ? (pgName + " · " + stepTag) : stepTag
+            out.push({ wid: String(w.wid || ""), title: baseName + " (" + detail + ")", label: baseName, steps: steps })
         }
         return out
     }
@@ -483,7 +597,11 @@ Singleton {
             const k = h.audioKey(n)
             if (seen[k]) continue
             seen[k] = true
-            const kindLabel = n.isStream ? (n.isSink ? "Capture" : "App") : (n.isSink ? "Sortie" : "Entrée")
+            const i18n = h.i18n || null
+            const trNode = (k, fb) => (i18n && typeof i18n.t === "function") ? i18n.t(k, null, fb) : fb
+            const kindLabel = n.isStream
+                ? (n.isSink ? trNode("streamdeck.audio.capture", "Capture") : trNode("streamdeck.audio.app", "App"))
+                : (n.isSink ? trNode("streamdeck.audio.output", "Sortie") : trNode("streamdeck.audio.input", "Entrée"))
             out.push({ key: k, label: kindLabel + " · " + (n.description || n.nickname || n.name || k) })
         }
         return out
@@ -498,6 +616,11 @@ Singleton {
             if (p) out.push({ pid: String(p.pid || ""), name: String(p.name || p.pid || "Page") })
         }
         return out
+    }
+
+    function _slotKey(ctx) {
+        if (ctx && ctx.widgetId) return "widget:" + String(ctx.widgetId)
+        return (ctx && ctx.serial ? ctx.serial : "") + ":" + (ctx && ctx.pageId ? ctx.pageId : "") + ":" + (ctx && ctx.key !== undefined ? ctx.key : -1)
     }
 
     // --- M05/M06 Action dispatcher (shared by Stream Deck keys AND Deck plugin_action widgets) ---
@@ -682,7 +805,7 @@ Singleton {
             return setDeviceBrightness(ctx.serial, SD.nextBrightnessLevel(devCfg.brightness, p))
         }
         if (t === "sd_sleep") {
-            if (p.allDevices === true) {
+            if (p.allDevices === true || !ctx.serial) {
                 if (_allDevicesSleeping()) {
                     _wakeAllSleeping()
                     return true
@@ -714,7 +837,7 @@ Singleton {
             return true
         }
         if (t === "sd_timer") {
-            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const slotKey = _slotKey(ctx)
             const defSec = Math.max(1, Math.round(Number(p.durationSec) || 60))
             const map = Object.assign({}, _timersByKey)
             const cur = map[slotKey]
@@ -729,6 +852,37 @@ Singleton {
             scheduleSyncKeys()
             return true
         }
+        if (t === "macro_run") {
+            const m = MacroReg.findMacro(macrosConfig, p.macroId)
+            if (!m || !Array.isArray(m.steps) || m.steps.length === 0) return false
+            if (_runningMacroId === m.id) {
+                _cancelRunningMacro()
+                return true
+            }
+            _enqueueMultiSteps(m.steps, ctx, m.id)
+            return true
+        }
+        if (t === "macro_switch") {
+            const m = MacroReg.findMacro(macrosConfig, p.macroId)
+            if (!m) return false
+            const slotKey = _slotKey(ctx)
+            const map = Object.assign({}, _switchStateByKey)
+            const nextB = !map[slotKey]
+            map[slotKey] = nextB
+            _switchStateByKey = map
+            const steps = nextB ? m.stepsB : m.steps
+            if (Array.isArray(steps) && steps.length > 0) _enqueueMultiSteps(steps, ctx)
+            scheduleSyncKeys()
+            return true
+        }
+        if (t === "macro_delay") {
+            return true
+        }
+        if (t === "obs_source_pulse") {
+            if (!h || typeof h.runObsMacro !== "function" || !p.sceneName || !p.sourceName) return false
+            const ms = MacroReg.clampDelayMs(p.ms, 2000)
+            return !!h.runObsMacro("pulse:" + Date.now(), [{ type: "source_pulse", scene: String(p.sceneName), source: String(p.sourceName), ms: ms }])
+        }
         if (t === "sd_multi_action") {
             const steps = SD.parseMultiSteps(p.stepsJson)
             if (steps.length === 0) return false
@@ -736,7 +890,7 @@ Singleton {
             return true
         }
         if (t === "sd_multi_switch") {
-            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const slotKey = _slotKey(ctx)
             const map = Object.assign({}, _switchStateByKey)
             const nextB = !map[slotKey]
             map[slotKey] = nextB
@@ -750,7 +904,7 @@ Singleton {
             return _enqueueSysAction("hotkey", { keys: String(p.keys || "") })
         }
         if (t === "sys_hotkey_switch") {
-            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const slotKey = _slotKey(ctx)
             const map = Object.assign({}, _switchStateByKey)
             const nextB = !map[slotKey]
             map[slotKey] = nextB
@@ -807,26 +961,69 @@ Singleton {
         return false
     }
 
-    function _enqueueMultiSteps(steps, ctx) {
+    function _cancelRunningMacro() {
+        multiActionTimer.stop()
+        _multiQueue = []
+        _runningMacroId = ""
+        _runningMacroStep = 0
+        _runningMacroTotal = 0
+        _runningMacroWaitUntilMs = 0
+        liveRevision += 1
+        scheduleSyncKeys()
+    }
+
+    function _enqueueMultiSteps(steps, ctx, macroId) {
         const q = _multiQueue.slice()
-        for (let i = 0; i < steps.length; ++i) q.push({ step: steps[i], ctx: ctx })
+        const mid = macroId ? String(macroId) : ""
+        for (let i = 0; i < steps.length; ++i)
+            q.push({ step: steps[i], ctx: ctx, macroId: mid, stepIndex: i + 1, totalSteps: steps.length })
         _multiQueue = q
         if (!multiActionTimer.running) _drainMultiQueue()
     }
 
     function _drainMultiQueue() {
+        _runningMacroWaitUntilMs = 0
         while (_multiQueue.length > 0) {
             const q = _multiQueue.slice()
             const item = q.shift()
             _multiQueue = q
             if (item && item.step) {
+                if (item.macroId) {
+                    _runningMacroId = item.macroId
+                    _runningMacroStep = item.stepIndex || 1
+                    _runningMacroTotal = item.totalSteps || 1
+                    liveRevision += 1
+                }
+                if (item.step.actionType === "macro_delay") {
+                    const waitMs = MacroReg.clampDelayMs(item.step.params && item.step.params.ms, 1000)
+                    if (_multiQueue.length > 0) {
+                        _runningMacroWaitUntilMs = Date.now() + waitMs
+                        liveRevision += 1
+                        scheduleSyncKeys()
+                        multiActionTimer.interval = waitMs
+                        multiActionTimer.restart()
+                        return
+                    }
+                    continue
+                }
                 triggerAction(item.step.actionType, item.step.params, item.ctx)
                 if (item.step.delayMs > 0 && _multiQueue.length > 0) {
+                    _runningMacroWaitUntilMs = Date.now() + item.step.delayMs
+                    liveRevision += 1
+                    scheduleSyncKeys()
                     multiActionTimer.interval = item.step.delayMs
                     multiActionTimer.restart()
                     return
                 }
             }
+        }
+        if (_runningMacroId) {
+            _runningMacroId = ""
+            _runningMacroStep = 0
+            _runningMacroTotal = 0
+            _runningMacroWaitUntilMs = 0
+            liveRevision += 1
+            scheduleSyncKeys()
         }
     }
 
@@ -1066,10 +1263,25 @@ Singleton {
         if (!serial || !pageId || keyIndex < 0 || imagePickerProc.running) return false
         const allowed = ["iconPath", "activeIconPath", "bgImagePath", "activeBgImagePath"]
         if (allowed.indexOf(fieldName) < 0) return false
+        imagePickerProc.customCallback = null
         imagePickerProc.targetSerial = serial
         imagePickerProc.targetPageId = pageId
         imagePickerProc.targetKeyIndex = keyIndex
         imagePickerProc.targetField = fieldName
+        return _startImagePicker(currentPath)
+    }
+
+    function pickImageWithCallback(currentPath, callback) {
+        if (typeof callback !== "function" || imagePickerProc.running) return false
+        imagePickerProc.targetSerial = ""
+        imagePickerProc.targetPageId = ""
+        imagePickerProc.targetKeyIndex = -1
+        imagePickerProc.targetField = ""
+        imagePickerProc.customCallback = callback
+        return _startImagePicker(currentPath)
+    }
+
+    function _startImagePicker(currentPath) {
         const cur = typeof currentPath === "string" ? currentPath : ""
         const slash = cur.startsWith("/") ? cur.lastIndexOf("/") : -1
         const startDir = slash > 0 ? cur.slice(0, slash) : ""
@@ -1087,12 +1299,19 @@ Singleton {
         property string targetPageId: ""
         property int targetKeyIndex: -1
         property string targetField: ""
+        property var customCallback: null
         command: ["python3", Quickshell.shellDir + "/backend/pick_image.py", "--allow-svg"]
         stdout: StdioCollector {
             onStreamFinished: {
                 try {
                     const res = JSON.parse(text)
                     if (res && res.ok && typeof res.path === "string" && res.path.length > 0) {
+                        if (typeof imagePickerProc.customCallback === "function") {
+                            const cb = imagePickerProc.customCallback
+                            imagePickerProc.customCallback = null
+                            cb(res.path)
+                            return
+                        }
                         const dev = runtime.config && runtime.config.devices ? runtime.config.devices[imagePickerProc.targetSerial] : null
                         if (dev) {
                             const existing = SD.getKeyConfig(dev, imagePickerProc.targetPageId, imagePickerProc.targetKeyIndex)
@@ -1102,6 +1321,7 @@ Singleton {
                         }
                     }
                 } catch (e) {}
+                imagePickerProc.customCallback = null
             }
         }
     }
@@ -1111,6 +1331,56 @@ Singleton {
         interval: 250
         repeat: false
         onTriggered: runtime._runSave()
+    }
+
+    Timer {
+        id: macrosSaveTimer
+        interval: 250
+        repeat: false
+        onTriggered: runtime._runSaveMacros()
+    }
+
+    // One-shot profile macros loader / saver (profiles/<id>/macros.json)
+    Process {
+        id: macrosLoader
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "load-macros"]
+        property string lastLine: ""
+        function _consume(line) {
+            if (!line || !line.trim()) return
+            try {
+                const msg = JSON.parse(line)
+                if (msg && msg.ok && msg.macros) {
+                    runtime.macrosConfig = MacroReg.normalizeStore(msg.macros)
+                    runtime.macrosLoaded = true
+                    runtime.macrosRevision += 1
+                    runtime.scheduleSyncKeys()
+                }
+            } catch (_) {}
+        }
+        stdout: SplitParser {
+            onRead: line => { macrosLoader.lastLine = line; macrosLoader._consume(line) }
+        }
+        onExited: (code, status) => {
+            Qt.callLater(() => {
+                if (!runtime.macrosLoaded && macrosLoader.lastLine) macrosLoader._consume(macrosLoader.lastLine)
+                macrosLoader.lastLine = ""
+            })
+        }
+    }
+
+    Process {
+        id: macrosSaver
+        property string payload: ""
+        command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "save-macros", "--stdin"]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running && payload) {
+                write(payload)
+                payload = ""
+            }
+        }
+        stdout: SplitParser { onRead: line => {} }
+        stderr: SplitParser { onRead: line => {} }
     }
 
     Timer {

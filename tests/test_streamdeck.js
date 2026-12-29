@@ -149,7 +149,7 @@ check(SD.categoryIdForAction(extMerged[0]) === "obs", "obs_actions routes to obs
 const obsPills = SD.buildCategoryPills(SD.allActions(extMerged), "", null);
 check(!obsPills.some(p => p.id === "plugin"), "no plugin category pill when all plugin actions match native categories");
 const obsPill = obsPills.find(p => p.id === "obs");
-check(obsPill && obsPill.count === 25, "obs pill aggregates 4 native + 21 obs_actions");
+check(obsPill && obsPill.count === 24, "obs pill aggregates 3 native + 21 obs_actions (legacy obs_macro hidden)");
 
 // 7. Lot B: PluginAction.js M04 contract & user plugin rootPath resolution
 const PA = loadQmlJs("widgets/PluginAction.js");
@@ -210,9 +210,9 @@ check(pgCfg.devices["v-pg"].pages[0].id === p3Id, "moveDevicePageTo(0) moves pag
 
 // 10. buildCategoryPills & describeAction
 const pills = SD.buildCategoryPills(SD.allActions([]), "", null);
-check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 36, "buildCategoryPills computes counts");
+check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 35, "buildCategoryPills computes counts excluding legacy macro duplicates");
 const pillsSearch = SD.buildCategoryPills(SD.allActions([]), "obs", null);
-check(pillsSearch[0].matchCount === 4, "buildCategoryPills computes search matchCount");
+check(pillsSearch[0].matchCount === 3, "buildCategoryPills computes search matchCount");
 const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
 check(desc.title.length > 0 && desc.subtitle.length > 0 && desc.tooltip.indexOf("—") >= 0, "describeAction provides title, subtitle, tooltip");
 
@@ -331,5 +331,125 @@ check(hiddenLabelVis.label === "" && hiddenLabelVis.sublabel === "" && hiddenLab
 
 const noIconVis = SD.resolveKeyVisual({ actionType: "sd_home", iconPath: "none" }, {}, null, null);
 check(noIconVis.iconPath === "", "explicit iconPath='none' hides default icon");
+
+// 14. Simplified action metadata: actionHasParams, categoryLabelForAction, plugin description
+check(SD.actionHasParams(SD.actionInfo("obs_scene")) === true, "obs_scene has params");
+check(SD.actionHasParams(SD.actionInfo("music_play_pause")) === false, "music_play_pause has no params");
+check(SD.actionHasParams(SD.actionInfo("sd_home")) === false, "sd_home has no params");
+check(SD.actionHasParams(SD.actionInfo("none")) === false, "none has no params");
+const samplePluginActions = SD.mergePluginActions({
+    apiVersion: 1,
+    plugins: [{
+        id: "demo",
+        name: "Demo Plugin",
+        services: ["obs"],
+        actions: [
+            { id: "demo.no_params", name: "OBS · Direct", description: "Action sans paramètre", category: "OBS Studio", targets: ["streamdeck"], params: [] },
+            { id: "demo.with_params", name: "OBS · Param", category: "OBS Studio", targets: ["streamdeck"], params: [{ key: "x", type: "string" }] }
+        ]
+    }]
+}, "streamdeck");
+check(SD.actionHasParams(samplePluginActions[0]) === false, "plugin action without params reports actionHasParams=false");
+check(SD.actionHasParams(samplePluginActions[1]) === true, "plugin action with params reports actionHasParams=true");
+check(SD.describeAction(samplePluginActions[0], null).subtitle === "Action sans paramètre", "describeAction uses plugin action description");
+check(SD.describeAction(samplePluginActions[1], null).subtitle === "OBS", "describeAction falls back to unified business category instead of 'Plugin'");
+check(SD.categoryLabelForAction(samplePluginActions[0], null) === "OBS", "categoryLabelForAction returns unified business category label");
+
+// 15. Deck parity: exposed native actions catalog & declarative params
+const deckEntries = SD.deckCatalogEntries(null);
+check(deckEntries.length === 17, "deckCatalogEntries exposes 17 native actions to Deck");
+const audioMuteEntry = deckEntries.find(e => e.kind === "plugin_action::audio_mute");
+check(audioMuteEntry && audioMuteEntry.group === "Audio", "audio_mute exposed under Audio group on Deck");
+const sysHotkeyEntry = deckEntries.find(e => e.kind === "plugin_action::sys_hotkey");
+check(sysHotkeyEntry && sysHotkeyEntry.group === "Utilitaires", "sys_hotkey exposed under Utilitaires group on Deck");
+const sleepEntry = deckEntries.find(e => e.kind === "plugin_action::sd_sleep");
+check(sleepEntry && sleepEntry.group === "Utilitaires", "sd_sleep exposed under Utilitaires group on Deck");
+check(SD.deckActionParams(SD.actionInfo("sys_hotkey")).length === 1, "sys_hotkey exposes declarative params on Deck");
+check(SD.deckActionParams(SD.actionInfo("audio_mute"))[0].source === "audio_nodes", "audio_mute uses audio_nodes source on Deck");
+check(SD.deckActionParams(SD.actionInfo("sd_profile"))[0].source === "profiles", "sd_profile uses profiles source on Deck");
+check(SD.deckActionParams(SD.actionInfo("sd_sleep")).length === 0, "sd_sleep requires no extra params on Deck");
+
+// 16. i18n translation resolution for native actions, plugin actions, params and icons
+const enDict = {
+    "streamdeck.action.obsScene": "Scene",
+    "streamdeck.actionDesc.obs_scene": "Switch active OBS scene (PGM/PRV)",
+    "streamdeck.pluginAction.obs_actions.record_toggle": "Recording ON/OFF",
+    "streamdeck.pluginActionDesc.obs_actions.record_toggle": "Start or stop recording",
+    "streamdeck.param.hotkey": "Keyboard shortcut",
+    "streamdeck.pluginParam.sceneName": "OBS scene",
+    "streamdeck.icon.headphones": "Headphones"
+};
+const enI18n = { t: (k, _p, fb) => (Object.prototype.hasOwnProperty.call(enDict, k) ? enDict[k] : fb) };
+const enScene = SD.describeAction(SD.actionInfo("obs_scene"), enI18n);
+check(enScene.title === "Scene" && enScene.subtitle === "Switch active OBS scene (PGM/PRV)", "native action title and description use i18n");
+const enPlugin = SD.mergePluginActions({
+    apiVersion: 1,
+    plugins: [{ id: "obs_actions", name: "OBS", services: ["obs"], actions: [{ id: "obs_actions.record_toggle", name: "Enregistrement ON/OFF", description: "FR", category: "OBS Studio", targets: ["streamdeck", "deck"], params: [{ key: "sceneName", type: "string", label: "Scène OBS" }] }] }]
+}, "streamdeck")[0];
+const enPluginDesc = SD.describeAction(enPlugin, enI18n);
+check(enPluginDesc.title === "Recording ON/OFF" && enPluginDesc.subtitle === "Start or stop recording", "plugin action title and description use i18n");
+check(SD.paramLabel(SD.deckActionParams(SD.actionInfo("sys_hotkey"))[0], enI18n) === "Keyboard shortcut", "native Deck param label uses i18n");
+check(SD.paramLabel(enPlugin.params[0], enI18n) === "OBS scene", "plugin param label uses i18n");
+check(SD.iconPresetLabel(SD.ICON_PRESETS.find(p => p.id === "headphones"), enI18n) === "Headphones", "iconPresetLabel uses i18n");
+
+// 17. PluginAction.js contract parity (hideLabel, activeIconPath, bgImagePath, activeBgImagePath)
+const paPrefs = JSON.parse(PA.preferences({
+    actionId: "obs_actions.stream_toggle",
+    hideLabel: true,
+    iconPath: "/tmp/icon-idle.svg",
+    activeIconPath: "/tmp/icon-active.png",
+    bgColor: "#112233",
+    activeColor: "#ffaa00",
+    bgImagePath: "file:///tmp/bg-idle.webp",
+    activeBgImagePath: "/tmp/bg-active.jpg"
+}));
+check(paPrefs.hideLabel === true, "PluginAction stores hideLabel");
+check(paPrefs.iconPath === "/tmp/icon-idle.svg" && paPrefs.activeIconPath === "/tmp/icon-active.png", "PluginAction stores idle/active icon paths");
+check(paPrefs.bgImagePath === "/tmp/bg-idle.webp" && paPrefs.activeBgImagePath === "/tmp/bg-active.jpg", "PluginAction normalizes idle/active bgImage paths");
+check(PA.contract.rules.bgImagePath("relative/bad.png") === undefined, "PluginAction rejects relative bgImagePath");
+check(PA.contract.rules.bgImagePath("/tmp/bad.exe") === undefined, "PluginAction rejects non-image bgImagePath");
+
+// 18. Lot 3: MacroRegistry.js shared profile macros + anti-recursion + live visuals
+const MR = {};
+vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, "..", "core", "MacroRegistry.js"), "utf8").replace(/^\.pragma.*\n/gm, ""),
+    MR
+);
+let mStore = MR.defaultStore();
+const createdSeq = MR.createMacro(mStore, "Intro Live", "sequence");
+mStore = createdSeq.store;
+check(createdSeq.macro.id === "macro-1" && createdSeq.macro.name === "Intro Live", "MacroRegistry creates sequence macro");
+mStore = MR.upsertMacro(mStore, Object.assign({}, createdSeq.macro, {
+    steps: [
+        { actionType: "obs_scene", params: { sceneName: "Intro" }, delayMs: 0 },
+        { actionType: "macro_delay", params: { ms: 1500 }, delayMs: 0 },
+        { actionType: "macro_run", params: { macroId: "macro-1" }, delayMs: 0 }, // blocked recursion
+        { actionType: "obs_source_pulse", params: { sceneName: "Main", sourceName: "Alert", ms: 2500 }, delayMs: 0 }
+    ]
+}));
+const savedSeq = MR.findMacro(mStore, "macro-1");
+check(savedSeq && savedSeq.steps.length === 3, "MacroRegistry filters recursive macro_run step");
+check(savedSeq.steps[1].actionType === "macro_delay" && savedSeq.steps[1].params.ms === 1500, "MacroRegistry keeps macro_delay ms");
+const createdSw = MR.createMacro(mStore, "Live Mode", "switch");
+mStore = MR.upsertMacro(createdSw.store, Object.assign({}, createdSw.macro, { labelA: "OFF", labelB: "LIVE" }));
+const macroRunVis = SD.resolveKeyVisual(
+    { actionType: "macro_run", params: { macroId: "macro-1" } },
+    { macrosById: MR.macrosMap(mStore) }, null, null
+);
+check(macroRunVis.label === "Intro Live" && macroRunVis.sublabel === "3 étapes", "macro_run visual shows shared macro name and step count");
+const macroRunningVis = SD.resolveKeyVisual(
+    { actionType: "macro_run", params: { macroId: "macro-1" } },
+    { macrosById: MR.macrosMap(mStore), runningMacroId: "macro-1", runningMacroStep: 2, runningMacroTotal: 3, runningMacroRemainingMs: 1500 }, null, null
+);
+check(macroRunningVis.active === true && macroRunningVis.badge === "STOP" && macroRunningVis.sublabel === "1,5 s · 2/3", "macro_run shows live countdown and STOP badge while running");
+check(MR.totalDelayMs(savedSeq.steps) === 4000, "MacroRegistry computes totalDelayMs across delay and source_pulse");
+check(MR.stepSummary(savedSeq.steps[1], [], null).indexOf("1,5 s") >= 0, "MacroRegistry formats stepSummary for delay");
+const macroSwVis = SD.resolveKeyVisual(
+    { actionType: "macro_switch", params: { macroId: createdSw.macro.id } },
+    { macrosById: MR.macrosMap(mStore), switchStates: { "widget:w1": true } }, null, null, null, "widget:w1"
+);
+check(macroSwVis.active === true && macroSwVis.label === "LIVE" && macroSwVis.badge === "ON", "macro_switch visual reflects active B state");
+mStore = MR.removeMacro(mStore, "macro-1");
+check(MR.findMacro(mStore, "macro-1") === null, "MacroRegistry removes macro");
 
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

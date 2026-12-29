@@ -2,6 +2,23 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.6` (2026-12-29)
+
+### Deck & Stream Deck — Unification Widgets, inspecteurs identiques, i18n intégral & Macros partagées
+- **Simplification & vocabulaire unifié « Widgets »** (`modules/streamdeck/StreamDeck.js`, `StreamDeckPagesEditor.qml`, `core/LayoutCatalog.js`, `plugins/obs_actions/plugin.json`, `core/plugin_registry.py`) :
+  - Suppression des mentions techniques « Plugin » et des préfixes redondants (`OBS · `, `Système · `, `Deck · `, `Stream Deck · `) ; noms courts et catégories alignés entre Deck et Stream Deck (`OBS`, `Audio`, `Multimédia`, `Utilitaires`), badge `×N` uniquement si présent sur la page.
+  - Inspecteur Stream Deck simplifié avec carte d’identité (`sdInspectorActionCard`), suppression de `sdActionCombo` et masquage automatique du fold *Paramètres* lorsqu’un widget n’en a aucun.
+  - Suppression des 4 doublons OBS côté Deck (`source_show`, `source_hide`, `filter_enable`, `filter_disable` ciblés `["streamdeck"]`) et support du champ optionnel `description` dans `core/plugin_registry.py`.
+- **Correctifs OBS & parité fonctionnelle Deck** (`StreamDeckRuntime.qml`, `StudioCanvasCatalog.qml`, `StudioPages.qml`, `StudioWidgetProperties.qml`, `StudioPluginActionProperties.qml`, `PluginAction.js`, `PluginActionWidget.qml`) :
+  - Correction de `obsMacros()` (`w.label` + `ObsMacro.effective` + nom de page + rafraîchissement sur `store.revision`) et de `obsAllSources()` pour la liste des sources sur les filtres OBS sans `sceneName`.
+  - Exposition des actions partagées sur le Deck (`Audio Mute`, `Navigation Deck`, `Profil`, `Veille écran`, `Minuterie`, 6 actions `Système`, `Macro`, `Macro bascule`) avec `slotKey` indépendant par widget (`widget:<wid>`).
+  - Parité complète du rendu et de l’inspecteur **Apparence** sur les widgets bouton du Deck (retrait barre supérieure, fonds complets & images inactif/actif, icônes inactif/actif + picker natif `pickImageWithCallback`, « Masquer le titre »).
+- **Macros unifiées par profil** (`core/MacroRegistry.js`, `studio/StudioMacroEditor.qml`, `streamdeck_config.py`, `StreamDeckRuntime.qml`) :
+  - Registre partagé `profiles/<id>/macros.json` (`load-macros` / `save-macros` atomiques) avec protection anti-récursion, étapes multi-actions paramétrables + `Pause` + `Aller-retour source OBS`.
+  - Éditeur unique `StudioMacroEditor` partagé Deck/Stream Deck (`+ Action`, `+ Pause`, résumé & durée totale, étapes numérotées, presets `0,5 s / 1 s / 2 s / 5 s`), suivi live d’exécution (`STOP` + chrono) et annulation au 2e clic.
+  - Masquage des anciens doublons (`obs_macro`, `sd_multi_action`, `sd_multi_switch`) des bibliothèques de création (rétrocompatibilité préservée).
+- **i18n intégral & QA** : traduction EN/FR complète des actions plugins, descriptions, paramètres, icônes et libellés runtime (**`2 570` clés** en parité stricte) ; `test_streamdeck.js` (`135`), `test_plugin_registry.py` + `test_plugin_commands.py` + `test_streamdeck.py` (`27/27`), `tst_StreamDeckView.qml` (`8/8`), `qmllint` **PASS**.
+
 ## `0.8.5` (2026-12-29)
 
 ### Stream Deck & Studio — Clic librairie non destructif, toast en surimpression & grilles/listes harmonisées
