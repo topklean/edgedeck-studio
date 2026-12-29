@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../widgets/MusicPlayer.js" as MusicLogic
+import "../modules/music" as MusicMod
 
 // Single shared music player service per EdgeDeck profile.
 // Guarantees one audio engine, one PipeWire stream, synchronized playback & playlists
@@ -385,210 +386,165 @@ Item {
         }
     }
 
-    // Backend process: list playlists + profile libraryConfig + session state
-    Process {
-        id: listProc
-        property string buffer: ""
-        property bool handled: false
-        property bool pendingRefresh: false
-        stdout: SplitParser {
-            onRead: line => {
-                listProc.buffer += line + "\n"
-                listProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            if (data.ok && Array.isArray(data.playlists)) {
-                svc.playlists = data.playlists
-                if (Array.isArray(data.favoritesPaths))
-                    svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                let sessionPlId = ""
-                const hasSavedSession = !!(data.session && typeof data.session === "object" && Number(data.session.updatedAt || 0) > 0)
-                if (!svc._sessionRestored && svc.resumeSession && hasSavedSession) {
-                    svc._sessionRestored = true
-                    const st = MusicLogic.normalizeSessionState(data.session)
-                    if (st.playlistId) sessionPlId = st.playlistId
-                    if (st.trackPath) {
-                        svc._pendingResumeTrackPath = st.trackPath
-                        svc._pendingResumeTrackObj = (data.session.track && typeof data.session.track === "object") ? data.session.track : null
-                        svc._pendingResumePositionMs = st.positionMs
-                    }
-                    svc.viewMode = st.viewMode || "tracks"
-                    svc.selectedGroupKey = st.selectedGroupKey || ""
-                    svc.sortMode = st.sortMode || "custom"
-                    if (Array.isArray(st.queueTracks) && st.queueTracks.length > 0)
-                        svc.playQueue = st.queueTracks
-                    svc.shuffle = st.shuffle
-                    svc.repeatMode = st.repeatMode
-                    svc.muted = st.muted
-                    svc.volumeLevel = Math.max(0, Math.min(1, st.volume / 100.0))
-                    if (svc.engine) {
-                        svc.engine.volume = svc.volumeLevel
-                        svc.engine.userMuted = svc.muted
-                    }
-                } else if (!svc._sessionRestored) {
-                    svc._sessionRestored = true
-                    svc.shuffle = !!svc.defaultShuffle
-                    svc.repeatMode = svc.defaultRepeatMode || "all"
-                }
-                const preferred = svc.currentPlaylistId || sessionPlId
-                const found = data.playlists.find(p => p.id === preferred)
-                const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
-                if (data.needsIndexSync) {
-                    svc.startBackgroundIndexScan()
-                }
-                svc.loadPlaylistById(chosen, false)
-            } else {
-                svc.statusMessage = svc.tr("musicService.libraryReadError", null, "Impossible de lire la bibliothèque.")
-            }
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (!listProc.handled) {
-                try {
-                    const data = JSON.parse(listProc.buffer.trim() || "{}")
-                    listProc.handled = true
-                    listProc.applyResult(data)
-                } catch (e) {
-                    svc.statusMessage = svc.tr("musicService.audioLibraryError", null, "Erreur bibliothèque audio.")
-                }
-            }
-            if (listProc.pendingRefresh) {
-                listProc.pendingRefresh = false
-                svc.refreshLibrary()
-            }
-        })
+    // Persistent JSON-lines RPC worker for all fast queries, mutations, waveform & session I/O.
+    // Streaming long jobs (scan-index / enrich-batch) keep dedicated Processes below.
+    MusicMod.MusicBackendClient {
+        id: backendClient
+        autoStart: svc.enabled
     }
 
-    // Backend process: load playlist tracks
-    Process {
-        id: loadProc
-        property string buffer: ""
-        property bool handled: false
-        property bool autoPlayFirst: false
-        stdout: SplitParser {
-            onRead: line => {
-                loadProc.buffer += line + "\n"
-                loadProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            svc.loadingTracksView = running
-            if (running) { buffer = ""; handled = false }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            if (data.ok && Array.isArray(data.tracks)) {
-                const prevPath = svc.currentTrack ? svc.currentTrack.path : ""
-                svc.currentPlaylistId = data.playlistId || svc.currentPlaylistId
-                svc.currentPlaylistName = data.name || ""
-                svc.currentPlaylistEditable = !!data.editable
-                svc.currentPlaylistIsSmart = !!data.isSmart || MusicLogic.isSmartPlaylistId(svc.currentPlaylistId)
-                svc.currentPlaylistDuration = Number(data.totalDuration) || 0
-                if (Array.isArray(data.favoritesPaths))
-                    svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-                if (data.editable && svc.currentPlaylistId) svc.lastTargetPlaylistId = svc.currentPlaylistId
-                if (svc.currentPlaylistId === "__folder__") svc.libraryTracks = data.tracks
-                svc.tracks = data.tracks
-                svc._tracksPages = ({})
-                svc.loadedTracksCount = data.tracks.length
-                svc.tracksPagesRev++
-                svc.totalTracksCount = data.tracks.length
-                svc.tracksBaseOffset = 0
-                svc.tracksActiveLetter = ""
-                svc.hasMoreTracks = false
-                svc.loadingTracksView = false
-                svc.indexedGroups = []
-                svc._groupsPages = ({})
-                svc.loadedGroupsCount = 0
-                svc.groupsPagesRev++
-                svc.totalGroupsCount = 0
-                svc.groupsBaseOffset = 0
-                svc.groupsActiveLetter = ""
-                svc.hasMoreGroups = false
-                svc.indexedGroupTracks = []
-                svc.selectedGroupMeta = null
-                svc.statusMessage = ""
-                svc.tracksModelReset()
-                svc.groupsModelReset()
+    function callBackend(cmd, args, payload, callback) {
+        return backendClient.call(cmd, args, payload, callback)
+    }
 
-                // Session resume: position on last played track + album/folder group + timestamp (paused)
-                if (svc._pendingResumeTrackPath.length > 0) {
-                    const resumePath = svc._pendingResumeTrackPath
-                    const resumeObj = svc._pendingResumeTrackObj
-                    const resumePos = svc._pendingResumePositionMs
-                    svc._pendingResumeTrackPath = ""
-                    svc._pendingResumeTrackObj = null
-                    svc._pendingResumePositionMs = 0
-                    const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
-                    if (resumedIdx >= 0) {
-                        svc.currentIndex = resumedIdx
-                        svc.activeQueuedTrack = null
-                        svc._restoredPreviewPosMs = resumePos
-                        const tr = data.tracks[resumedIdx]
-                        if (svc.viewMode !== "tracks" && !svc.selectedGroupKey)
-                            svc.selectedGroupKey = MusicLogic.findGroupKeyForTrack(data.tracks, tr, svc.viewMode)
-                        svc.requestWaveformFor(tr)
-                        if (svc.engine && tr && tr.url)
-                            svc.engine.loadAtPosition(tr.url, resumePos, false)
-                        if (svc.shuffle) svc.rebuildShuffle()
-                        svc.waveformFrameTick()
-                        svc.trackFocusRequested()
-                        return
-                    } else if (resumeObj && resumeObj.url) {
-                        svc.activeQueuedTrack = resumeObj
-                        svc._restoredPreviewPosMs = resumePos
-                        svc.requestWaveformFor(resumeObj)
-                        if (svc.engine) svc.engine.loadAtPosition(resumeObj.url, resumePos, false)
-                        svc.waveformFrameTick()
-                        return
-                    }
-                }
+    function callBackendLatest(tag, cmd, args, payload, callback) {
+        return backendClient.callLatest(tag, cmd, args, payload, callback)
+    }
 
-                const kept = prevPath ? data.tracks.findIndex(t => t.path === prevPath) : -1
-                if (kept >= 0) {
-                    svc.currentIndex = kept
-                    svc.trackFocusRequested()
-                } else if (data.tracks.length > 0) {
-                    svc.currentIndex = 0
-                    if (loadProc.autoPlayFirst) svc.playIndex(0, true)
-                    else svc.requestWaveformFor(data.tracks[0])
-                } else {
-                    svc.currentIndex = -1
+    property bool _listBusy: false
+    property bool _listPendingRefresh: false
+    property bool _tracksBusy: false
+    property bool _tracksAppendBusy: false
+    property int _tracksRequestedPage: -1
+    property bool _groupsBusy: false
+    property bool _groupsAppendBusy: false
+    property int _groupsRequestedPage: -1
+    property bool _randomBusy: false
+    property bool _waveBusy: false
+    property bool _folderBrowseBusy: false
+    property bool _mutateBusy: false
+    property bool _sessionSaveBusy: false
+    property bool _sessionSaveDirty: false
+
+    function _applyListResult(data) {
+        if (data && data.ok && Array.isArray(data.playlists)) {
+            svc.playlists = data.playlists
+            if (Array.isArray(data.favoritesPaths))
+                svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+            let sessionPlId = ""
+            const hasSavedSession = !!(data.session && typeof data.session === "object" && Number(data.session.updatedAt || 0) > 0)
+            if (!svc._sessionRestored && svc.resumeSession && hasSavedSession) {
+                svc._sessionRestored = true
+                const st = MusicLogic.normalizeSessionState(data.session)
+                if (st.playlistId) sessionPlId = st.playlistId
+                if (st.trackPath) {
+                    svc._pendingResumeTrackPath = st.trackPath
+                    svc._pendingResumeTrackObj = (data.session.track && typeof data.session.track === "object") ? data.session.track : null
+                    svc._pendingResumePositionMs = st.positionMs
                 }
-                if (svc.shuffle) svc.rebuildShuffle()
+                svc.viewMode = st.viewMode || "tracks"
+                svc.selectedGroupKey = st.selectedGroupKey || ""
+                svc.sortMode = st.sortMode || "custom"
+                if (Array.isArray(st.queueTracks) && st.queueTracks.length > 0)
+                    svc.playQueue = st.queueTracks
+                svc.shuffle = st.shuffle
+                svc.repeatMode = st.repeatMode
+                svc.muted = st.muted
+                svc.volumeLevel = Math.max(0, Math.min(1, st.volume / 100.0))
+                if (svc.engine) {
+                    svc.engine.volume = svc.volumeLevel
+                    svc.engine.userMuted = svc.muted
+                }
+            } else if (!svc._sessionRestored) {
+                svc._sessionRestored = true
+                svc.shuffle = !!svc.defaultShuffle
+                svc.repeatMode = svc.defaultRepeatMode || "all"
             }
+            const preferred = svc.currentPlaylistId || sessionPlId
+            const found = data.playlists.find(p => p.id === preferred)
+            const chosen = found ? found.id : (data.playlists.length > 0 ? data.playlists[0].id : "__folder__")
+            if (data.needsIndexSync) {
+                svc.startBackgroundIndexScan()
+            }
+            svc.loadPlaylistById(chosen, false)
+        } else {
+            svc.statusMessage = svc.tr("musicService.libraryReadError", null, "Impossible de lire la bibliothèque.")
         }
-        onExited: (code) => Qt.callLater(() => {
+    }
+
+    function _applyLoadResult(data, autoPlayFirst) {
+        if (data && data.ok && Array.isArray(data.tracks)) {
+            const prevPath = svc.currentTrack ? svc.currentTrack.path : ""
+            svc.currentPlaylistId = data.playlistId || svc.currentPlaylistId
+            svc.currentPlaylistName = data.name || ""
+            svc.currentPlaylistEditable = !!data.editable
+            svc.currentPlaylistIsSmart = !!data.isSmart || MusicLogic.isSmartPlaylistId(svc.currentPlaylistId)
+            svc.currentPlaylistDuration = Number(data.totalDuration) || 0
+            if (Array.isArray(data.favoritesPaths))
+                svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+            if (data.editable && svc.currentPlaylistId) svc.lastTargetPlaylistId = svc.currentPlaylistId
+            if (svc.currentPlaylistId === "__folder__") svc.libraryTracks = data.tracks
+            svc.tracks = data.tracks
+            svc._tracksPages = ({})
+            svc.loadedTracksCount = data.tracks.length
+            svc.tracksPagesRev++
+            svc.totalTracksCount = data.tracks.length
+            svc.tracksBaseOffset = 0
+            svc.tracksActiveLetter = ""
+            svc.hasMoreTracks = false
             svc.loadingTracksView = false
-            if (loadProc.handled) return
-            try {
-                const data = JSON.parse(loadProc.buffer.trim() || "{}")
-                loadProc.handled = true
-                loadProc.applyResult(data)
-            } catch (e) {
-                svc.statusMessage = svc.tr("musicService.playlistLoadError", null, "Erreur chargement playlist.")
+            svc.indexedGroups = []
+            svc._groupsPages = ({})
+            svc.loadedGroupsCount = 0
+            svc.groupsPagesRev++
+            svc.totalGroupsCount = 0
+            svc.groupsBaseOffset = 0
+            svc.groupsActiveLetter = ""
+            svc.hasMoreGroups = false
+            svc.indexedGroupTracks = []
+            svc.selectedGroupMeta = null
+            svc.statusMessage = ""
+            svc.tracksModelReset()
+            svc.groupsModelReset()
+
+            // Session resume: position on last played track + album/folder group + timestamp (paused)
+            if (svc._pendingResumeTrackPath.length > 0) {
+                const resumePath = svc._pendingResumeTrackPath
+                const resumeObj = svc._pendingResumeTrackObj
+                const resumePos = svc._pendingResumePositionMs
+                svc._pendingResumeTrackPath = ""
+                svc._pendingResumeTrackObj = null
+                svc._pendingResumePositionMs = 0
+                const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
+                if (resumedIdx >= 0) {
+                    svc.currentIndex = resumedIdx
+                    svc.activeQueuedTrack = null
+                    svc._restoredPreviewPosMs = resumePos
+                    const tr = data.tracks[resumedIdx]
+                    if (svc.viewMode !== "tracks" && !svc.selectedGroupKey)
+                        svc.selectedGroupKey = MusicLogic.findGroupKeyForTrack(data.tracks, tr, svc.viewMode)
+                    svc.requestWaveformFor(tr)
+                    if (svc.engine && tr && tr.url)
+                        svc.engine.loadAtPosition(tr.url, resumePos, false)
+                    if (svc.shuffle) svc.rebuildShuffle()
+                    svc.waveformFrameTick()
+                    svc.trackFocusRequested()
+                    return
+                } else if (resumeObj && resumeObj.url) {
+                    svc.activeQueuedTrack = resumeObj
+                    svc._restoredPreviewPosMs = resumePos
+                    svc.requestWaveformFor(resumeObj)
+                    if (svc.engine) svc.engine.loadAtPosition(resumeObj.url, resumePos, false)
+                    svc.waveformFrameTick()
+                    return
+                }
             }
-        })
+
+            const kept = prevPath ? data.tracks.findIndex(t => t && t.path === prevPath) : -1
+            if (kept >= 0) {
+                svc.currentIndex = kept
+                svc.trackFocusRequested()
+            } else if (data.tracks.length > 0) {
+                svc.currentIndex = 0
+                if (autoPlayFirst) svc.playIndex(0, true)
+                else svc.requestWaveformFor(data.tracks[0])
+            } else {
+                svc.currentIndex = -1
+            }
+            if (svc.shuffle) svc.rebuildShuffle()
+        } else {
+            svc.statusMessage = svc.tr("musicService.playlistLoadError", null, "Erreur chargement playlist.")
+        }
     }
 
     // Backend process: background incremental SQLite index scan with streaming --progress (supports 50K+ tracks + Stop)
@@ -776,224 +732,139 @@ Item {
         })
     }
 
-    // Backend process: on-demand single-track enrichment or AcoustID fingerprint lookup
-    Process {
-        id: enrichTrackProc
-        property string buffer: ""
-        property bool handled: false
-        property bool usedFingerprint: false
-        stdout: SplitParser {
-            onRead: line => {
-                enrichTrackProc.buffer += line + "\n"
-                enrichTrackProc.tryConsume(line)
+    function _applyEnrichTrackResult(data, usedFingerprint) {
+        svc.enrichingSingleTrack = false
+        if (data && data.ok) {
+            if (data.matched) {
+                const src = data.source ? (" (" + data.source + ")") : ""
+                const label = [data.artist || "", data.title || ""].filter(Boolean).join(" — ")
+                svc.showFeedback(svc.tr("musicService.trackEnriched", { source: src, detail: label ? (" : " + label) : "" }, "Piste enrichie" + src + (label ? (" : " + label) : "")))
+                svc.refreshLibrary()
+                svc.notifySharedLibraryChanged()
+            } else {
+                svc.showFeedback(usedFingerprint
+                    ? svc.tr("musicService.fingerprintUnmatched", null, "Empreinte non reconnue sur AcoustID.")
+                    : svc.tr("musicService.noOnlineMatch", null, "Aucune correspondance en ligne."))
             }
+        } else if (data && data.error === "missing-acoustid-key") {
+            svc.showFeedback(svc.tr("musicService.missingAcoustidKey", null, "Clé API AcoustID requise (Studio → Enrichissement en ligne)."))
+        } else if (data && data.error === "fpcalc-unavailable") {
+            svc.showFeedback(svc.tr("musicService.fpcalcUnavailable", null, "Outil fpcalc absent (installer chromaprint)."))
+        } else if (data && data.error) {
+            svc.showFeedback(svc.tr("musicService.enrichmentFailed", { error: data.error }, "Enrichissement impossible : " + data.error))
         }
-        onRunningChanged: {
-            svc.enrichingSingleTrack = running
-            if (running) { buffer = ""; handled = false }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            svc.enrichingSingleTrack = false
-            if (data.ok) {
-                if (data.matched) {
-                    const src = data.source ? (" (" + data.source + ")") : ""
-                    const label = [data.artist || "", data.title || ""].filter(Boolean).join(" — ")
-                    svc.showFeedback(svc.tr("musicService.trackEnriched", { source: src, detail: label ? (" : " + label) : "" }, "Piste enrichie" + src + (label ? (" : " + label) : "")))
-                    svc.refreshLibrary()
-                    svc.notifySharedLibraryChanged()
-                } else {
-                    svc.showFeedback(enrichTrackProc.usedFingerprint
-                        ? svc.tr("musicService.fingerprintUnmatched", null, "Empreinte non reconnue sur AcoustID.")
-                        : svc.tr("musicService.noOnlineMatch", null, "Aucune correspondance en ligne."))
-                }
-            } else if (data.error === "missing-acoustid-key") {
-                svc.showFeedback(svc.tr("musicService.missingAcoustidKey", null, "Clé API AcoustID requise (Studio → Enrichissement en ligne)."))
-            } else if (data.error === "fpcalc-unavailable") {
-                svc.showFeedback(svc.tr("musicService.fpcalcUnavailable", null, "Outil fpcalc absent (installer chromaprint)."))
-            } else if (data.error) {
-                svc.showFeedback(svc.tr("musicService.enrichmentFailed", { error: data.error }, "Enrichissement impossible : " + data.error))
-            }
-            svc.enrichFinished()
-        }
-        onExited: (code) => Qt.callLater(() => {
-            svc.enrichingSingleTrack = false
-            if (enrichTrackProc.handled) return
-            try {
-                const data = JSON.parse(enrichTrackProc.buffer.trim() || "{}")
-                enrichTrackProc.handled = true
-                enrichTrackProc.applyResult(data)
-            } catch (e) {
-                svc.showFeedback(svc.tr("musicService.trackEnrichError", null, "Erreur enrichissement piste."))
-            }
-        })
+        svc.enrichFinished()
     }
 
-    // Backend process: sparse paginated SQLite track query (300 tracks per page, bidirectional)
-    Process {
-        id: queryTracksProc
-        property string buffer: ""
-        property bool handled: false
-        property bool appendMode: false
-        property bool jumpMode: false
-        property int requestedPage: 0
-        property bool autoPlayFirst: false
-        stdout: SplitParser {
-            onRead: line => {
-                queryTracksProc.buffer += line + "\n"
-                queryTracksProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            svc.loadingMoreTracks = running && appendMode
-            svc.loadingTracksView = running && !appendMode
-            if (running) { buffer = ""; handled = false }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            svc.loadingMoreTracks = false
-            svc.loadingTracksView = false
-            if (!data.ok || !Array.isArray(data.tracks)) return
-            const prevPath = svc.currentTrack ? svc.currentTrack.path : ""
-            svc.currentPlaylistId = data.playlistId || svc.currentPlaylistId
-            svc.currentPlaylistName = data.name || svc.currentPlaylistName
-            svc.currentPlaylistEditable = false
-            svc.currentPlaylistIsSmart = !!data.isSmart
-            svc.currentPlaylistDuration = Number(data.totalDuration) || 0
-            svc.totalTracksCount = Number(data.totalCount) || 0
-            svc.hasMoreTracks = !!data.hasMore
-            if (Array.isArray(data.favoritesPaths))
-                svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
-            svc.statusMessage = ""
+    function _applyQueryTracksResult(data, appendMode, jumpMode, autoPlayFirst) {
+        svc.loadingMoreTracks = false
+        svc.loadingTracksView = false
+        if (!data || !data.ok || !Array.isArray(data.tracks)) return
+        const prevPath = svc.currentTrack ? svc.currentTrack.path : ""
+        svc.currentPlaylistId = data.playlistId || svc.currentPlaylistId
+        svc.currentPlaylistName = data.name || svc.currentPlaylistName
+        svc.currentPlaylistEditable = false
+        svc.currentPlaylistIsSmart = !!data.isSmart
+        svc.currentPlaylistDuration = Number(data.totalDuration) || 0
+        svc.totalTracksCount = Number(data.totalCount) || 0
+        svc.hasMoreTracks = !!data.hasMore
+        if (Array.isArray(data.favoritesPaths))
+            svc.favoritesMap = MusicLogic.buildFavoritesMap(data.favoritesPaths)
+        svc.statusMessage = ""
 
-            const pageOff = Number(data.offset) || 0
-            const pageIdx = Math.floor(pageOff / svc.tracksPageSize)
+        const pageOff = Number(data.offset) || 0
+        const pageIdx = Math.floor(pageOff / svc.tracksPageSize)
 
-            if (queryTracksProc.appendMode) {
-                svc._storeTracksPage(pageIdx, data.tracks)
-                if (svc._pendingAutoPlayIndex >= 0) {
-                    const targetPlay = svc._pendingAutoPlayIndex
-                    const trReady = svc.trackAt(targetPlay)
-                    if (trReady) {
-                        svc._pendingAutoPlayIndex = -1
-                        svc.playIndex(targetPlay, true)
-                    }
-                }
-                return
-            }
-
-            if (queryTracksProc.jumpMode) {
-                const sortChanged = data.sortMode && data.sortMode !== svc.sortMode
-                if (sortChanged) {
-                    svc.sortMode = data.sortMode
-                    svc._tracksPages = ({})
-                    svc.loadedTracksCount = 0
-                }
-                svc.tracksBaseOffset = 0
-                svc.tracksActiveLetter = String(data.letter || "")
-                svc._storeTracksPage(pageIdx, data.tracks)
-                const jIdx = (typeof data.jumpIndex === "number" && data.jumpIndex >= 0) ? data.jumpIndex : pageOff
-                svc.jumpTracksToIndex(jIdx)
-                return
-            }
-
-            svc.tracksBaseOffset = 0
-            svc.tracksActiveLetter = ""
-            svc._tracksPages = ({})
-            svc.loadedTracksCount = 0
+        if (appendMode) {
             svc._storeTracksPage(pageIdx, data.tracks)
-            svc.tracks = data.tracks
-            if (svc.currentPlaylistId === "__folder__" && !svc.activeSearchQuery && pageIdx === 0)
-                svc.libraryTracks = data.tracks
-            svc.tracksModelReset()
-
-            // Session resume on 50K+ indexed library (even if resumed track is beyond page 0!)
-            if (svc._pendingResumeTrackPath.length > 0) {
-                const resumePath = svc._pendingResumeTrackPath
-                const resumeObj = svc._pendingResumeTrackObj
-                const resumePos = svc._pendingResumePositionMs
-                svc._pendingResumeTrackPath = ""
-                svc._pendingResumeTrackObj = null
-                svc._pendingResumePositionMs = 0
-                const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
-                if (resumedIdx >= 0) {
-                    svc.currentIndex = resumedIdx
-                    svc.activeQueuedTrack = null
-                    svc._restoredPreviewPosMs = resumePos
-                    const tr = data.tracks[resumedIdx]
-                    svc.requestWaveformFor(tr)
-                    if (svc.engine && tr && tr.url)
-                        svc.engine.loadAtPosition(tr.url, resumePos, false)
-                    if (svc.shuffle) svc.rebuildShuffle()
-                    svc.waveformFrameTick()
-                    svc.trackFocusRequested()
-                } else if (resumeObj && resumeObj.url) {
-                    svc.currentIndex = -1
-                    svc.activeQueuedTrack = resumeObj
-                    svc._restoredPreviewPosMs = resumePos
-                    svc.requestWaveformFor(resumeObj)
-                    if (svc.engine) svc.engine.loadAtPosition(resumeObj.url, resumePos, false)
-                    if (svc.shuffle) svc.rebuildShuffle()
-                    svc.waveformFrameTick()
+            if (svc._pendingAutoPlayIndex >= 0) {
+                const targetPlay = svc._pendingAutoPlayIndex
+                const trReady = svc.trackAt(targetPlay)
+                if (trReady) {
+                    svc._pendingAutoPlayIndex = -1
+                    svc.playIndex(targetPlay, true)
                 }
-                if (svc.viewMode !== "tracks") {
-                    svc.loadIndexedGroups(false)
-                    if (svc.selectedGroupKey) svc.loadIndexedGroupTracks(svc.selectedGroupKey)
-                }
-                return
             }
+            return
+        }
 
-            const kept = prevPath ? data.tracks.findIndex(t => t && t.path === prevPath) : -1
-            if (kept >= 0) {
-                svc.currentIndex = kept
+        if (jumpMode) {
+            const sortChanged = data.sortMode && data.sortMode !== svc.sortMode
+            if (sortChanged) {
+                svc.sortMode = data.sortMode
+                svc._tracksPages = ({})
+                svc.loadedTracksCount = 0
+            }
+            svc.tracksBaseOffset = 0
+            svc.tracksActiveLetter = String(data.letter || "")
+            svc._storeTracksPage(pageIdx, data.tracks)
+            const jIdx = (typeof data.jumpIndex === "number" && data.jumpIndex >= 0) ? data.jumpIndex : pageOff
+            svc.jumpTracksToIndex(jIdx)
+            return
+        }
+
+        svc.tracksBaseOffset = 0
+        svc.tracksActiveLetter = ""
+        svc._tracksPages = ({})
+        svc.loadedTracksCount = 0
+        svc._storeTracksPage(pageIdx, data.tracks)
+        svc.tracks = data.tracks
+        if (svc.currentPlaylistId === "__folder__" && !svc.activeSearchQuery && pageIdx === 0)
+            svc.libraryTracks = data.tracks
+        svc.tracksModelReset()
+
+        // Session resume on 50K+ indexed library (even if resumed track is beyond page 0!)
+        if (svc._pendingResumeTrackPath.length > 0) {
+            const resumePath = svc._pendingResumeTrackPath
+            const resumeObj = svc._pendingResumeTrackObj
+            const resumePos = svc._pendingResumePositionMs
+            svc._pendingResumeTrackPath = ""
+            svc._pendingResumeTrackObj = null
+            svc._pendingResumePositionMs = 0
+            const resumedIdx = data.tracks.findIndex(t => t && t.path === resumePath)
+            if (resumedIdx >= 0) {
+                svc.currentIndex = resumedIdx
+                svc.activeQueuedTrack = null
+                svc._restoredPreviewPosMs = resumePos
+                const tr = data.tracks[resumedIdx]
+                svc.requestWaveformFor(tr)
+                if (svc.engine && tr && tr.url)
+                    svc.engine.loadAtPosition(tr.url, resumePos, false)
+                if (svc.shuffle) svc.rebuildShuffle()
+                svc.waveformFrameTick()
                 svc.trackFocusRequested()
-            } else if (data.tracks.length > 0 && !svc.activeQueuedTrack) {
-                svc.currentIndex = 0
-                if (queryTracksProc.autoPlayFirst) svc.playIndex(0, true)
-                else svc.requestWaveformFor(data.tracks[0])
-            } else if (data.tracks.length === 0) {
+            } else if (resumeObj && resumeObj.url) {
                 svc.currentIndex = -1
+                svc.activeQueuedTrack = resumeObj
+                svc._restoredPreviewPosMs = resumePos
+                svc.requestWaveformFor(resumeObj)
+                if (svc.engine) svc.engine.loadAtPosition(resumeObj.url, resumePos, false)
+                if (svc.shuffle) svc.rebuildShuffle()
+                svc.waveformFrameTick()
             }
-            if (svc.shuffle) svc.rebuildShuffle()
             if (svc.viewMode !== "tracks") {
                 svc.loadIndexedGroups(false)
                 if (svc.selectedGroupKey) svc.loadIndexedGroupTracks(svc.selectedGroupKey)
             }
+            return
         }
-        onExited: (code) => Qt.callLater(() => {
-            svc.loadingMoreTracks = false
-            svc.loadingTracksView = false
-            if (!queryTracksProc.handled) {
-                try {
-                    const data = JSON.parse(queryTracksProc.buffer.trim() || "{}")
-                    queryTracksProc.handled = true
-                    queryTracksProc.applyResult(data)
-                } catch (e) {}
-            }
-            if (svc._wantedTrackPage >= 0 && !svc._tracksPages[svc._wantedTrackPage]) {
-                const nextP = svc._wantedTrackPage
-                svc._wantedTrackPage = -1
-                svc._fetchTracksPageNow(nextP)
-            }
-        })
+
+        const kept = prevPath ? data.tracks.findIndex(t => t && t.path === prevPath) : -1
+        if (kept >= 0) {
+            svc.currentIndex = kept
+            svc.trackFocusRequested()
+        } else if (data.tracks.length > 0 && !svc.activeQueuedTrack) {
+            svc.currentIndex = 0
+            if (autoPlayFirst) svc.playIndex(0, true)
+            else svc.requestWaveformFor(data.tracks[0])
+        } else if (data.tracks.length === 0) {
+            svc.currentIndex = -1
+        }
+        if (svc.shuffle) svc.rebuildShuffle()
+        if (svc.viewMode !== "tracks") {
+            svc.loadIndexedGroups(false)
+            if (svc.selectedGroupKey) svc.loadIndexedGroupTracks(svc.selectedGroupKey)
+        }
     }
 
     Timer {
@@ -1001,7 +872,7 @@ Item {
         interval: 35
         repeat: false
         onTriggered: {
-            if (svc._wantedTrackPage >= 0 && !queryTracksProc.running) {
+            if (svc._wantedTrackPage >= 0 && !svc._tracksBusy) {
                 const p = svc._wantedTrackPage
                 svc._wantedTrackPage = -1
                 if (!svc._tracksPages[p]) svc._fetchTracksPageNow(p)
@@ -1009,79 +880,33 @@ Item {
         }
     }
 
-    // Backend process: sparse SQLite aggregated Albums / Folders grid query (bidirectional)
-    Process {
-        id: queryGroupsProc
-        property string buffer: ""
-        property bool handled: false
-        property bool appendMode: false
-        property bool jumpMode: false
-        property int requestedPage: 0
-        stdout: SplitParser {
-            onRead: line => {
-                queryGroupsProc.buffer += line + "\n"
-                queryGroupsProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            svc.loadingMoreGroups = running && appendMode
-            svc.loadingGroupsView = running && !appendMode
-            if (running) { buffer = ""; handled = false }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            svc.loadingMoreGroups = false
-            svc.loadingGroupsView = false
-            if (!data.ok || !Array.isArray(data.groups)) return
-            svc.totalGroupsCount = Number(data.totalCount) || 0
-            svc.hasMoreGroups = !!data.hasMore
-            const pageOff = Number(data.offset) || 0
-            const pageIdx = Math.floor(pageOff / svc.groupsPageSize)
+    function _applyQueryGroupsResult(data, appendMode, jumpMode) {
+        svc.loadingMoreGroups = false
+        svc.loadingGroupsView = false
+        if (!data || !data.ok || !Array.isArray(data.groups)) return
+        svc.totalGroupsCount = Number(data.totalCount) || 0
+        svc.hasMoreGroups = !!data.hasMore
+        const pageOff = Number(data.offset) || 0
+        const pageIdx = Math.floor(pageOff / svc.groupsPageSize)
 
-            if (queryGroupsProc.appendMode) {
-                svc._storeGroupsPage(pageIdx, data.groups)
-            } else if (queryGroupsProc.jumpMode) {
-                svc.groupsBaseOffset = 0
-                svc.groupsActiveLetter = String(data.letter || "")
-                svc._storeGroupsPage(pageIdx, data.groups)
-                const jIdx = (typeof data.jumpIndex === "number" && data.jumpIndex >= 0) ? data.jumpIndex : pageOff
-                svc.jumpGroupsToIndex(jIdx)
-            } else {
-                svc.groupsBaseOffset = 0
-                svc.groupsActiveLetter = ""
-                svc._groupsPages = ({})
-                svc.loadedGroupsCount = 0
-                svc._storeGroupsPage(pageIdx, data.groups)
-                svc.indexedGroups = data.groups
-                svc.groupsModelReset()
-            }
-            svc._saveCurrentGroupsCache()
+        if (appendMode) {
+            svc._storeGroupsPage(pageIdx, data.groups)
+        } else if (jumpMode) {
+            svc.groupsBaseOffset = 0
+            svc.groupsActiveLetter = String(data.letter || "")
+            svc._storeGroupsPage(pageIdx, data.groups)
+            const jIdx = (typeof data.jumpIndex === "number" && data.jumpIndex >= 0) ? data.jumpIndex : pageOff
+            svc.jumpGroupsToIndex(jIdx)
+        } else {
+            svc.groupsBaseOffset = 0
+            svc.groupsActiveLetter = ""
+            svc._groupsPages = ({})
+            svc.loadedGroupsCount = 0
+            svc._storeGroupsPage(pageIdx, data.groups)
+            svc.indexedGroups = data.groups
+            svc.groupsModelReset()
         }
-        onExited: (code) => Qt.callLater(() => {
-            svc.loadingMoreGroups = false
-            svc.loadingGroupsView = false
-            if (!queryGroupsProc.handled) {
-                try {
-                    const data = JSON.parse(queryGroupsProc.buffer.trim() || "{}")
-                    queryGroupsProc.handled = true
-                    queryGroupsProc.applyResult(data)
-                } catch (e) {}
-            }
-            if (svc._wantedGroupPage >= 0 && !svc._groupsPages[svc._wantedGroupPage]) {
-                const nextP = svc._wantedGroupPage
-                svc._wantedGroupPage = -1
-                svc._fetchGroupsPageNow(nextP)
-            }
-        })
+        svc._saveCurrentGroupsCache()
     }
 
     Timer {
@@ -1089,7 +914,7 @@ Item {
         interval: 35
         repeat: false
         onTriggered: {
-            if (svc._wantedGroupPage >= 0 && !queryGroupsProc.running) {
+            if (svc._wantedGroupPage >= 0 && !svc._groupsBusy) {
                 const p = svc._wantedGroupPage
                 svc._wantedGroupPage = -1
                 if (!svc._groupsPages[p]) svc._fetchGroupsPageNow(p)
@@ -1097,64 +922,26 @@ Item {
         }
     }
 
-    // Backend process: SQLite tracks inside an opened Album / Folder card
-    Process {
-        id: queryGroupTracksProc
-        property string buffer: ""
-        property bool handled: false
-        property bool autoPlayOnLoad: false
-        stdout: SplitParser {
-            onRead: line => {
-                queryGroupTracksProc.buffer += line + "\n"
-                queryGroupTracksProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            svc.loadingGroupDetail = running
-            if (running) { buffer = ""; handled = false }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
+    function _applyQueryGroupTracksResult(data, autoPlayOnLoad) {
+        svc.loadingGroupDetail = false
+        if (!data || !data.ok || !Array.isArray(data.tracks)) return
+        svc.indexedGroupTracks = data.tracks
+        if (svc.selectedGroupMeta && svc.selectedGroupMeta.key === data.groupKey) {
+            let cov = svc.selectedGroupMeta.coverUrl || ""
+            if (!cov) {
+                for (let i = 0; i < data.tracks.length; i++) {
+                    if (data.tracks[i] && data.tracks[i].coverUrl) { cov = data.tracks[i].coverUrl; break }
                 }
-            } catch (e) {}
-        }
-        function applyResult(data) {
-            svc.loadingGroupDetail = false
-            if (!data.ok || !Array.isArray(data.tracks)) return
-            svc.indexedGroupTracks = data.tracks
-            if (svc.selectedGroupMeta && svc.selectedGroupMeta.key === data.groupKey) {
-                let cov = svc.selectedGroupMeta.coverUrl || ""
-                if (!cov) {
-                    for (let i = 0; i < data.tracks.length; i++) {
-                        if (data.tracks[i] && data.tracks[i].coverUrl) { cov = data.tracks[i].coverUrl; break }
-                    }
-                }
-                svc.selectedGroupMeta = Object.assign({}, svc.selectedGroupMeta, {
-                    count: Number(data.count) || data.tracks.length,
-                    totalDuration: Number(data.totalDuration) || 0,
-                    coverUrl: cov
-                })
             }
-            svc._saveCurrentGroupsCache()
-            const shouldPlay = queryGroupTracksProc.autoPlayOnLoad
-            queryGroupTracksProc.autoPlayOnLoad = false
-            if (shouldPlay && data.tracks.length > 0) svc.playGroupTracks(data.tracks, 0)
-            svc.trackFocusRequested()
+            svc.selectedGroupMeta = Object.assign({}, svc.selectedGroupMeta, {
+                count: Number(data.count) || data.tracks.length,
+                totalDuration: Number(data.totalDuration) || 0,
+                coverUrl: cov
+            })
         }
-        onExited: (code) => Qt.callLater(() => {
-            svc.loadingGroupDetail = false
-            if (queryGroupTracksProc.handled) return
-            try {
-                const data = JSON.parse(queryGroupTracksProc.buffer.trim() || "{}")
-                queryGroupTracksProc.handled = true
-                queryGroupTracksProc.applyResult(data)
-            } catch (e) {}
-        })
+        svc._saveCurrentGroupsCache()
+        if (autoPlayOnLoad && data.tracks.length > 0) svc.playGroupTracks(data.tracks, 0)
+        svc.trackFocusRequested()
     }
 
     Timer {
@@ -1168,209 +955,29 @@ Item {
         }
     }
 
-    // Backend process: true random batch across the entire SQLite library (50K+ safe)
-    Process {
-        id: randomProc
-        property string buffer: ""
-        property bool handled: false
-        stdout: SplitParser {
-            onRead: line => {
-                randomProc.buffer += line + "\n"
-                randomProc.tryConsume(line)
-            }
+    function _applyRandomResult(data) {
+        if (!data || !data.ok || !Array.isArray(data.tracks)) {
+            svc._pendingRandomPlay = false
+            return
         }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    applyResult(data)
-                }
-            } catch (e) {}
+        const curPath = svc.currentTrack ? svc.currentTrack.path : ""
+        const existing = {}
+        const nextBuf = Array.isArray(svc._randomBuffer) ? svc._randomBuffer.slice() : []
+        for (let i = 0; i < nextBuf.length; i++) {
+            if (nextBuf[i] && nextBuf[i].path) existing[nextBuf[i].path] = true
         }
-        function applyResult(data) {
-            if (!data.ok || !Array.isArray(data.tracks)) {
-                svc._pendingRandomPlay = false
-                return
-            }
-            const curPath = svc.currentTrack ? svc.currentTrack.path : ""
-            const existing = {}
-            const nextBuf = Array.isArray(svc._randomBuffer) ? svc._randomBuffer.slice() : []
-            for (let i = 0; i < nextBuf.length; i++) {
-                if (nextBuf[i] && nextBuf[i].path) existing[nextBuf[i].path] = true
-            }
-            for (let i = 0; i < data.tracks.length; i++) {
-                const tr = data.tracks[i]
-                if (!tr || !tr.path || !tr.url) continue
-                if (tr.path === curPath && data.tracks.length > 1) continue
-                if (existing[tr.path]) continue
-                existing[tr.path] = true
-                nextBuf.push(tr)
-            }
-            svc._randomBuffer = nextBuf
-            if (svc._pendingRandomPlay) {
-                svc._pendingRandomPlay = false
-                if (svc._randomBuffer.length > 0) svc._playNextFromRandomBuffer()
-            }
+        for (let i = 0; i < data.tracks.length; i++) {
+            const tr = data.tracks[i]
+            if (!tr || !tr.path || !tr.url) continue
+            if (tr.path === curPath && data.tracks.length > 1) continue
+            if (existing[tr.path]) continue
+            existing[tr.path] = true
+            nextBuf.push(tr)
         }
-        onExited: (code) => Qt.callLater(() => {
-            if (randomProc.handled) return
-            try {
-                const data = JSON.parse(randomProc.buffer.trim() || "{}")
-                randomProc.handled = true
-                randomProc.applyResult(data)
-            } catch (e) {
-                svc._pendingRandomPlay = false
-            }
-        })
-    }
-
-    // Backend process: waveform extraction
-    Process {
-        id: waveProc
-        property string buffer: ""
-        property string pendingPath: ""
-        stdout: SplitParser { onRead: line => waveProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            svc.waveformLoading = false
-            try {
-                const data = JSON.parse(waveProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.bars) && data.bars.length > 0) {
-                    svc.waveformBars = data.bars
-                    svc.waveformForPath = data.path || waveProc.pendingPath
-                    svc.waveformFrameTick()
-                }
-            } catch (e) {}
-            if (svc._queuedWavePath && svc._queuedWavePath !== svc.waveformForPath) {
-                const next = svc._queuedWavePath
-                svc._queuedWavePath = ""
-                svc.startWaveformExtraction(next)
-            }
-        }
-    }
-
-    // Backend process: load folder tracks for built-in track picker
-    Process {
-        id: folderBrowseProc
-        property string buffer: ""
-        stdout: SplitParser { onRead: line => folderBrowseProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => {
-            try {
-                const data = JSON.parse(folderBrowseProc.buffer.trim() || "{}")
-                if (data.ok && Array.isArray(data.tracks))
-                    svc.libraryTracks = data.tracks
-            } catch (e) {}
-        }
-    }
-
-    // Backend process: playlist & library config mutations
-    Process {
-        id: mutateProc
-        property string buffer: ""
-        property bool handled: false
-        property string actionKind: ""
-        stdout: SplitParser {
-            onRead: line => {
-                mutateProc.buffer += line + "\n"
-                mutateProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    svc.handleMutationResult(mutateProc.actionKind, data)
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (mutateProc.handled) return
-            try {
-                const data = JSON.parse(mutateProc.buffer.trim() || "{}")
-                mutateProc.handled = true
-                svc.handleMutationResult(mutateProc.actionKind, data)
-            } catch (e) {
-                if (mutateProc.actionKind === "delete" || mutateProc.actionKind === "toggle-favorite")
-                    svc.refreshLibrary()
-            }
-        })
-    }
-
-    // Backend process: batch add-tracks over stdin JSON
-    Process {
-        id: batchAddProc
-        stdinEnabled: true
-        property string buffer: ""
-        property bool handled: false
-        property string payloadLine: ""
-        stdout: SplitParser {
-            onRead: line => {
-                batchAddProc.buffer += line + "\n"
-                batchAddProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            if (running) {
-                buffer = ""
-                handled = false
-                if (payloadLine.length > 0) write(payloadLine)
-            }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    svc.handleMutationResult("add", data)
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (batchAddProc.handled) return
-            try {
-                const data = JSON.parse(batchAddProc.buffer.trim() || "{}")
-                batchAddProc.handled = true
-                svc.handleMutationResult("add", data)
-            } catch (e) {}
-        })
-    }
-
-    // Backend process: play history recorder
-    Process {
-        id: playRecordProc
-        property string pendingPath: ""
-        onExited: {
-            if (playRecordProc.pendingPath.length > 0) {
-                const next = playRecordProc.pendingPath
-                playRecordProc.pendingPath = ""
-                playRecordProc.command = ["python3", svc.backendScript, "record-play", next]
-                playRecordProc.running = true
-            }
-        }
-    }
-
-    // Backend process: throttled session state persistence per profile
-    Process {
-        id: sessionSaveProc
-        stdinEnabled: true
-        property string payloadLine: ""
-        property bool dirty: false
-        onRunningChanged: {
-            if (running && payloadLine.length > 0) write(payloadLine)
-        }
-        onExited: {
-            if (sessionSaveProc.dirty) {
-                sessionSaveProc.dirty = false
-                svc.flushSessionState()
-            }
+        svc._randomBuffer = nextBuf
+        if (svc._pendingRandomPlay) {
+            svc._pendingRandomPlay = false
+            if (svc._randomBuffer.length > 0) svc._playNextFromRandomBuffer()
         }
     }
 
@@ -1414,13 +1021,18 @@ Item {
             repeatMode: repeatMode || "all",
             queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean)
         }
-        if (sessionSaveProc.running) {
-            sessionSaveProc.dirty = true
+        if (_sessionSaveBusy) {
+            _sessionSaveDirty = true
             return
         }
-        sessionSaveProc.payloadLine = JSON.stringify(payload) + "\n"
-        sessionSaveProc.command = ["python3", backendScript, "save-state", "--stdin"]
-        sessionSaveProc.running = true
+        _sessionSaveBusy = true
+        backendClient.callLatest("save-state", "save-state", [], payload, function() {
+            svc._sessionSaveBusy = false
+            if (svc._sessionSaveDirty) {
+                svc._sessionSaveDirty = false
+                svc.flushSessionState()
+            }
+        })
     }
 
     function reloadForProfile() {
@@ -1512,13 +1124,15 @@ Item {
     }
 
     function enrichSingleTrack(trackPath, useFingerprint) {
-        if (!trackPath || enrichTrackProc.running) return
-        enrichTrackProc.usedFingerprint = !!useFingerprint
-        showFeedback(useFingerprint ? "Analyse empreinte audio (fpcalc / AcoustID)…" : "Recherche en ligne (jaquette & genre)…")
-        let cmd = ["python3", backendScript, "enrich-track", trackPath]
-        if (useFingerprint) cmd.push("--fingerprint")
-        enrichTrackProc.command = cmd
-        enrichTrackProc.running = true
+        if (!trackPath || enrichingSingleTrack) return
+        const fp = !!useFingerprint
+        enrichingSingleTrack = true
+        showFeedback(fp ? "Analyse empreinte audio (fpcalc / AcoustID)…" : "Recherche en ligne (jaquette & genre)…")
+        let args = [trackPath]
+        if (fp) args.push("--fingerprint")
+        backendClient.call("enrich-track", args, null, function(data) {
+            svc._applyEnrichTrackResult(data, fp)
+        })
     }
 
     // Sparse bidirectional page cache accessors (O(1) lookup, never resets ListView/GridView)
@@ -1592,47 +1206,62 @@ Item {
         if (!enabled || !isIndexedPlaylist || pageIdx < 0) return
         if (pageIdx * tracksPageSize >= totalTracksCount && totalTracksCount > 0) return
         if (_tracksPages[pageIdx]) return
-        if (queryTracksProc.running && queryTracksProc.appendMode && queryTracksProc.requestedPage === pageIdx) return
+        if (_tracksBusy && _tracksAppendBusy && _tracksRequestedPage === pageIdx) return
         _wantedTrackPage = pageIdx
-        if (!queryTracksProc.running && !trackPageFetchTimer.running) trackPageFetchTimer.start()
+        if (!_tracksBusy && !trackPageFetchTimer.running) trackPageFetchTimer.start()
     }
 
     function ensureGroupPage(pageIdx) {
         if (!enabled || !isIndexedPlaylist || viewMode === "tracks" || pageIdx < 0) return
         if (pageIdx * groupsPageSize >= totalGroupsCount && totalGroupsCount > 0) return
         if (_groupsPages[pageIdx]) return
-        if (queryGroupsProc.running && queryGroupsProc.appendMode && queryGroupsProc.requestedPage === pageIdx) return
+        if (_groupsBusy && _groupsAppendBusy && _groupsRequestedPage === pageIdx) return
         _wantedGroupPage = pageIdx
-        if (!queryGroupsProc.running && !groupPageFetchTimer.running) groupPageFetchTimer.start()
+        if (!_groupsBusy && !groupPageFetchTimer.running) groupPageFetchTimer.start()
     }
 
     function _fetchTracksPageNow(pageIdx) {
         if (!enabled || !isIndexedPlaylist || pageIdx < 0) return
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
         const off = pageIdx * tracksPageSize
-        queryTracksProc.appendMode = true
-        queryTracksProc.jumpMode = false
-        queryTracksProc.requestedPage = pageIdx
-        queryTracksProc.autoPlayFirst = false
-        queryTracksProc.command = [
-            "python3", backendScript, "query-tracks",
+        _tracksBusy = true
+        _tracksAppendBusy = true
+        _tracksRequestedPage = pageIdx
+        loadingMoreTracks = true
+        backendClient.call("query-tracks", [
             plId, String(off), String(tracksPageSize), sortMode || "custom", activeSearchQuery || "", effectiveFolder
-        ]
-        queryTracksProc.running = true
+        ], null, function(data) {
+            svc._tracksBusy = false
+            svc._tracksAppendBusy = false
+            svc._applyQueryTracksResult(data, true, false, false)
+            if (svc._wantedTrackPage >= 0 && !svc._tracksPages[svc._wantedTrackPage]) {
+                const nextP = svc._wantedTrackPage
+                svc._wantedTrackPage = -1
+                svc._fetchTracksPageNow(nextP)
+            }
+        })
     }
 
     function _fetchGroupsPageNow(pageIdx) {
         if (!enabled || !isIndexedPlaylist || viewMode === "tracks" || pageIdx < 0) return
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
         const off = pageIdx * groupsPageSize
-        queryGroupsProc.appendMode = true
-        queryGroupsProc.jumpMode = false
-        queryGroupsProc.requestedPage = pageIdx
-        queryGroupsProc.command = [
-            "python3", backendScript, "query-groups",
+        _groupsBusy = true
+        _groupsAppendBusy = true
+        _groupsRequestedPage = pageIdx
+        loadingMoreGroups = true
+        backendClient.call("query-groups", [
             plId, viewMode, String(off), String(groupsPageSize), activeSearchQuery || "", effectiveFolder
-        ]
-        queryGroupsProc.running = true
+        ], null, function(data) {
+            svc._groupsBusy = false
+            svc._groupsAppendBusy = false
+            svc._applyQueryGroupsResult(data, true, false)
+            if (svc._wantedGroupPage >= 0 && !svc._groupsPages[svc._wantedGroupPage]) {
+                const nextP = svc._wantedGroupPage
+                svc._wantedGroupPage = -1
+                svc._fetchGroupsPageNow(nextP)
+            }
+        })
     }
 
     // M1 view cache & scroll position memory across Albums <-> Folders <-> Tracks <-> Detail
@@ -1693,9 +1322,16 @@ Item {
         if (!enabled) return
         libraryLoaded = true
         _invalidateViewCache()
-        if (listProc.running) { listProc.pendingRefresh = true; return }
-        listProc.command = ["python3", backendScript, "list", effectiveFolder, "--fast"]
-        listProc.running = true
+        if (_listBusy) { _listPendingRefresh = true; return }
+        _listBusy = true
+        backendClient.callLatest("list", "list", [effectiveFolder, "--fast"], null, function(data) {
+            svc._listBusy = false
+            svc._applyListResult(data)
+            if (svc._listPendingRefresh) {
+                svc._listPendingRefresh = false
+                svc.refreshLibrary()
+            }
+        })
     }
 
     function rescanLibrary() {
@@ -1711,18 +1347,25 @@ Item {
             ensureTrackPage(nextPage)
             return
         }
-        if (queryTracksProc.running) queryTracksProc.running = false
-        queryTracksProc.appendMode = false
-        queryTracksProc.jumpMode = !!letter
-        queryTracksProc.requestedPage = 0
-        queryTracksProc.autoPlayFirst = !!autoPlay
-        let cmd = [
-            "python3", backendScript, "query-tracks",
+        const jumpMode = !!letter
+        const autoPlayFirst = !!autoPlay
+        _tracksBusy = true
+        _tracksAppendBusy = false
+        _tracksRequestedPage = 0
+        loadingTracksView = true
+        let args = [
             plId, "0", String(tracksPageSize), sortMode || "custom", activeSearchQuery || "", effectiveFolder
         ]
-        if (letter) cmd.push("--letter", String(letter))
-        queryTracksProc.command = cmd
-        queryTracksProc.running = true
+        if (letter) args.push("--letter", String(letter))
+        backendClient.callLatest("query-tracks-view", "query-tracks", args, null, function(data) {
+            svc._tracksBusy = false
+            svc._applyQueryTracksResult(data, false, jumpMode, autoPlayFirst)
+            if (svc._wantedTrackPage >= 0 && !svc._tracksPages[svc._wantedTrackPage]) {
+                const nextP = svc._wantedTrackPage
+                svc._wantedTrackPage = -1
+                svc._fetchTracksPageNow(nextP)
+            }
+        })
     }
 
     function loadMoreTracks() {
@@ -1739,17 +1382,24 @@ Item {
             ensureGroupPage(nextPage)
             return
         }
-        if (queryGroupsProc.running) queryGroupsProc.running = false
-        queryGroupsProc.appendMode = false
-        queryGroupsProc.jumpMode = !!letter
-        queryGroupsProc.requestedPage = 0
-        let cmd = [
-            "python3", backendScript, "query-groups",
+        const jumpMode = !!letter
+        _groupsBusy = true
+        _groupsAppendBusy = false
+        _groupsRequestedPage = 0
+        loadingGroupsView = true
+        let args = [
             plId, viewMode, "0", String(groupsPageSize), activeSearchQuery || "", effectiveFolder
         ]
-        if (letter) cmd.push("--letter", String(letter))
-        queryGroupsProc.command = cmd
-        queryGroupsProc.running = true
+        if (letter) args.push("--letter", String(letter))
+        backendClient.callLatest("query-groups-view", "query-groups", args, null, function(data) {
+            svc._groupsBusy = false
+            svc._applyQueryGroupsResult(data, false, jumpMode)
+            if (svc._wantedGroupPage >= 0 && !svc._groupsPages[svc._wantedGroupPage]) {
+                const nextP = svc._wantedGroupPage
+                svc._wantedGroupPage = -1
+                svc._fetchGroupsPageNow(nextP)
+            }
+        })
     }
 
     function loadMoreGroups() {
@@ -1793,13 +1443,13 @@ Item {
             return
         }
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
-        if (queryGroupTracksProc.running) queryGroupTracksProc.running = false
-        queryGroupTracksProc.autoPlayOnLoad = !!autoPlay
-        queryGroupTracksProc.command = [
-            "python3", backendScript, "query-group-tracks",
+        const playOnLoad = !!autoPlay
+        loadingGroupDetail = true
+        backendClient.callLatest("query-group-tracks", "query-group-tracks", [
             plId, viewMode, groupKey, effectiveFolder
-        ]
-        queryGroupTracksProc.running = true
+        ], null, function(data) {
+            svc._applyQueryGroupTracksResult(data, playOnLoad)
+        })
     }
 
     function playGroupByKey(groupKey) {
@@ -1819,9 +1469,15 @@ Item {
     }
 
     function ensureLibraryTracksLoaded() {
-        if (libraryTracks.length === 0 && !folderBrowseProc.running) {
-            folderBrowseProc.command = ["python3", backendScript, "query-tracks", "__folder__", "0", "300", "custom", "", effectiveFolder]
-            folderBrowseProc.running = true
+        if (libraryTracks.length === 0 && !_folderBrowseBusy) {
+            _folderBrowseBusy = true
+            backendClient.callLatest("folder-browse", "query-tracks", [
+                "__folder__", "0", "300", "custom", "", effectiveFolder
+            ], null, function(data) {
+                svc._folderBrowseBusy = false
+                if (data && data.ok && Array.isArray(data.tracks))
+                    svc.libraryTracks = data.tracks
+            })
         }
     }
 
@@ -1832,10 +1488,12 @@ Item {
             loadIndexedTracks(false, autoPlay)
             return
         }
-        if (loadProc.running) loadProc.running = false
-        loadProc.autoPlayFirst = !!autoPlay
-        loadProc.command = ["python3", backendScript, "load", plId, effectiveFolder]
-        loadProc.running = true
+        const autoPlayFirst = !!autoPlay
+        loadingTracksView = true
+        backendClient.callLatest("load-playlist", "load", [plId, effectiveFolder], null, function(data) {
+            svc.loadingTracksView = false
+            svc._applyLoadResult(data, autoPlayFirst)
+        })
     }
 
     function selectPlaylist(plId) {
@@ -1856,17 +1514,28 @@ Item {
     }
 
     function runMutation(kind, args) {
-        if (mutateProc.running) return
-        mutateProc.actionKind = kind
-        mutateProc.command = ["python3", backendScript].concat(args)
-        mutateProc.running = true
+        if (_mutateBusy || !Array.isArray(args) || args.length === 0) return
+        _mutateBusy = true
+        const cmd = String(args[0])
+        const rest = args.slice(1)
+        backendClient.call(cmd, rest, null, function(data) {
+            svc._mutateBusy = false
+            if (data && typeof data === "object" && "ok" in data) {
+                svc.handleMutationResult(kind, data)
+            } else if (kind === "delete" || kind === "toggle-favorite") {
+                svc.refreshLibrary()
+            }
+        })
     }
 
     function runBatchAdd(playlistId, paths) {
-        if (batchAddProc.running) return
-        batchAddProc.payloadLine = JSON.stringify({ paths: paths }) + "\n"
-        batchAddProc.command = ["python3", backendScript, "add-tracks", playlistId, "--stdin"]
-        batchAddProc.running = true
+        if (_mutateBusy) return
+        _mutateBusy = true
+        backendClient.call("add-tracks", [playlistId], { paths: paths }, function(data) {
+            svc._mutateBusy = false
+            if (data && typeof data === "object" && "ok" in data)
+                svc.handleMutationResult("add", data)
+        })
     }
 
     function handleMutationResult(kind, data) {
@@ -2173,14 +1842,16 @@ Item {
         if (playImmediately) _pendingRandomPlay = true
         if (!enabled) return
         if (_randomBuffer.length >= 15 && !playImmediately) return
-        if (randomProc.running) return
+        if (_randomBusy) return
+        _randomBusy = true
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
         const curPath = currentTrack ? (currentTrack.path || "") : ""
-        randomProc.command = [
-            "python3", backendScript, "query-random",
+        backendClient.call("query-random", [
             plId, "50", activeSearchQuery || "", curPath, effectiveFolder
-        ]
-        randomProc.running = true
+        ], null, function(data) {
+            svc._randomBusy = false
+            svc._applyRandomResult(data)
+        })
     }
 
     function _playNextFromRandomBuffer() {
@@ -2250,25 +1921,33 @@ Item {
     // --- Playback & Waveform ---
     function recordTrackPlay(trackPath) {
         if (!trackPath) return
-        if (playRecordProc.running) {
-            playRecordProc.pendingPath = trackPath
-            return
-        }
-        playRecordProc.command = ["python3", backendScript, "record-play", trackPath]
-        playRecordProc.running = true
+        backendClient.call("record-play", [trackPath], null, null)
     }
 
     function startWaveformExtraction(trackPath) {
         if (!trackPath) return
         if (trackPath === waveformForPath && waveformBars.length > 0) return
-        if (waveProc.running) {
+        if (_waveBusy) {
             _queuedWavePath = trackPath
             return
         }
+        _waveBusy = true
         waveformLoading = true
-        waveProc.pendingPath = trackPath
-        waveProc.command = ["python3", backendScript, "waveform", trackPath, "120"]
-        waveProc.running = true
+        const pendingPath = trackPath
+        backendClient.callLatest("waveform", "waveform", [trackPath, "120"], null, function(data) {
+            svc._waveBusy = false
+            svc.waveformLoading = false
+            if (data && data.ok && Array.isArray(data.bars) && data.bars.length > 0) {
+                svc.waveformBars = data.bars
+                svc.waveformForPath = data.path || pendingPath
+                svc.waveformFrameTick()
+            }
+            if (svc._queuedWavePath && svc._queuedWavePath !== svc.waveformForPath) {
+                const next = svc._queuedWavePath
+                svc._queuedWavePath = ""
+                svc.startWaveformExtraction(next)
+            }
+        })
     }
 
     function requestWaveformFor(track) {

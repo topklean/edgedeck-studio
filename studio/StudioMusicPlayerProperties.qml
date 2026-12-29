@@ -64,12 +64,24 @@ ColumnLayout {
     }
 
     function runLibraryConfigMutation(mode, args, successMsg) {
-        if (!editable || actionProc.running) return
+        if (!editable || busy || !musicSvc || !Array.isArray(args) || args.length === 0) return
         pickerMessage = ""
-        actionProc.mode = mode
-        actionProc.successMessage = successMsg || ""
-        actionProc.command = ["python3", backendScript].concat(args)
-        actionProc.running = true
+        busy = true
+        const cmd = String(args[0])
+        const rest = args.slice(1)
+        const msg = successMsg || ""
+        musicSvc.callBackend(cmd, rest, null, function(data) {
+            panel.busy = false
+            if (data && data.ok && data.config) {
+                panel.libraryConfig = data.config
+                if (msg) panel.pickerMessage = msg
+                panel.refreshPlaylists()
+                panel.notifyDeckLibraryChanged()
+            } else {
+                const err = (data && data.error) ? data.error : panel.tr("studio.music.genericError", null, "erreur")
+                panel.pickerMessage = panel.tr("studio.music.libConfigError", { error: err }, "Erreur configuration bibliothèque : " + err)
+            }
+        })
     }
 
     function addSourceFolder(rawPath) {
@@ -107,33 +119,127 @@ ColumnLayout {
     }
 
     function refreshPlaylists() {
-        if (!visible || !editable) return
-        if (plListProc.running) { plListProc.pendingRefresh = true; return }
-        plListProc.command = ["python3", backendScript, "list", primaryPath, "--fast"]
-        plListProc.running = true
+        if (!visible || !editable || !musicSvc) return
+        musicSvc.callBackendLatest("studio-list", "list", [primaryPath, "--fast"], null, function(data) {
+            if (data && data.ok && Array.isArray(data.playlists)) {
+                panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
+                if (data.libraryConfig && typeof data.libraryConfig === "object")
+                    panel.libraryConfig = data.libraryConfig
+            }
+        })
     }
 
     function refreshEnrichStatus() {
-        if (!visible || !editable) return
-        if (enrichStatusProc.running) { enrichStatusProc.pendingRefresh = true; return }
-        enrichStatusProc.command = ["python3", backendScript, "enrich-status"]
-        enrichStatusProc.running = true
+        if (!visible || !editable || !musicSvc) return
+        musicSvc.callBackendLatest("studio-enrich-status", "enrich-status", [], null, function(data) {
+            if (data && data.ok) {
+                if (data.config) panel.enrichConfig = data.config
+                if (data.stats) panel.enrichStats = data.stats
+            }
+        })
     }
 
     function saveEnrichConfigPatch(patch, feedbackText) {
-        if (!editable || enrichSaveProc.running) return
+        if (!editable || !musicSvc) return
         enrichMessage = ""
-        enrichSaveProc.successMessage = feedbackText || ""
-        enrichSaveProc.payloadLine = JSON.stringify(patch || {}) + "\n"
-        enrichSaveProc.command = ["python3", backendScript, "enrich-save-config", "--stdin"]
-        enrichSaveProc.running = true
+        const msg = feedbackText || ""
+        musicSvc.callBackend("enrich-save-config", [], patch || {}, function(data) {
+            if (data && data.ok && data.config) {
+                panel.enrichConfig = data.config
+                if (msg) panel.enrichMessage = msg
+            } else if (data && data.error) {
+                panel.enrichMessage = "Erreur enregistrement : " + data.error
+            }
+        })
     }
 
     function resetEnrichCacheAction() {
-        if (!editable || enrichResetProc.running) return
+        if (!editable || !musicSvc) return
         enrichMessage = ""
-        enrichResetProc.command = ["python3", backendScript, "enrich-reset-cache"]
-        enrichResetProc.running = true
+        musicSvc.callBackend("enrich-reset-cache", [], null, function(data) {
+            if (data && data.ok) {
+                panel.enrichMessage = panel.tr("studio.music.cacheCleared", { count: data.clearedCache || 0 }, "Cache d’échecs vidé (" + (data.clearedCache || 0) + " entrée(s)).")
+                panel.refreshEnrichStatus()
+            }
+        })
+    }
+
+    function _runImportPlaylist(filePath) {
+        if (!editable || !musicSvc || !filePath) return
+        busy = true
+        musicSvc.callBackend("import", [filePath], null, function(data) {
+            panel.busy = false
+            if (data && data.ok) {
+                panel.pickerMessage = panel.tr("studio.music.playlistImported", { name: data.name, count: data.count }, "Playlist importée : " + data.name + " (" + data.count + " pistes)")
+                if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
+                panel.refreshPlaylists()
+                panel.notifyDeckLibraryChanged()
+            } else {
+                const err = (data && data.error) ? data.error : panel.tr("studio.music.genericError", null, "erreur")
+                panel.pickerMessage = panel.tr("studio.music.importFailed", { error: err }, "Import impossible : " + err)
+            }
+        })
+    }
+
+    function _runCreatePlaylist(name) {
+        if (!editable || busy || !musicSvc || !name) return
+        busy = true
+        musicSvc.callBackend("create", [name], null, function(data) {
+            panel.busy = false
+            if (data && data.ok) {
+                panel.pickerMessage = panel.tr("studio.music.playlistCreated", { name: data.name }, "Playlist créée : " + data.name + " (.m3u8)")
+                if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
+                panel.refreshPlaylists()
+                panel.notifyDeckLibraryChanged()
+            } else {
+                const err = (data && data.error) ? data.error : panel.tr("studio.music.invalidName", null, "nom invalide")
+                panel.pickerMessage = panel.tr("studio.music.createFailed", { error: err }, "Création impossible : " + err)
+            }
+        })
+    }
+
+    function _runAddTracks(playlistId, paths) {
+        if (!editable || !musicSvc || !playlistId || !Array.isArray(paths) || paths.length === 0) return
+        busy = true
+        musicSvc.callBackend("add-tracks", [playlistId], { paths: paths }, function(data) {
+            panel.busy = false
+            if (data && data.ok) {
+                const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates, panel.i18n)
+                panel.pickerMessage = msg || panel.tr("studio.music.tracksAddedSummary", { added: data.added, total: data.count }, data.added + " piste(s) ajoutée(s) (" + data.count + " au total).")
+                panel.refreshPlaylists()
+                panel.notifyDeckLibraryChanged()
+            } else {
+                const err = (data && data.error) ? data.error : panel.tr("studio.music.genericError", null, "erreur")
+                panel.pickerMessage = panel.tr("studio.music.addFailed", { error: err }, "Ajout impossible : " + err)
+            }
+        })
+    }
+
+    function _runDeletePlaylist(playlistId) {
+        if (!editable || busy || !musicSvc || !playlistId) return
+        busy = true
+        musicSvc.callBackend("delete", [playlistId], null, function(data) {
+            panel.busy = false
+            if (data && data.ok) {
+                panel.pickerMessage = panel.tr("studio.music.playlistDeleted", null, "Playlist supprimée.")
+                panel.managedPlaylists = panel.managedPlaylists.filter(p => p.id !== data.playlistId)
+                if (panel.prefs.activePlaylist === data.playlistId)
+                    panel.setSetting("activePlaylist", "__folder__")
+                panel.refreshPlaylists()
+                panel.notifyDeckLibraryChanged()
+            } else if (data && data.error) {
+                panel.pickerMessage = panel.tr("studio.music.deleteFailed", { error: data.error }, "Suppression impossible : " + data.error)
+            }
+        })
+    }
+
+    function _launchPicker(mode, cmd, startDir, targetPlId) {
+        if (!editable || busy || pickerProc.running) return
+        pickerMessage = ""
+        pickerProc.mode = mode
+        pickerProc.targetPlaylistId = targetPlId || ""
+        pickerProc.command = ["python3", backendScript, cmd, startDir || ""]
+        pickerProc.running = true
     }
 
     Connections {
@@ -160,167 +266,18 @@ ColumnLayout {
     onVisibleChanged: if (visible) { refreshPlaylists(); refreshEnrichStatus() }
     onSelectedChanged: if (visible) { pickerMessage = ""; enrichMessage = ""; refreshPlaylists(); refreshEnrichStatus() }
 
+    // Dedicated short-lived Process ONLY for blocking native OS file/folder pickers.
+    // All library queries, config mutations, playlist CRUD and enrichment go through MusicService's persistent worker.
     Process {
-        id: enrichStatusProc
-        property string buffer: ""
-        property bool handled: false
-        property bool pendingRefresh: false
-        stdout: SplitParser {
-            onRead: line => {
-                enrichStatusProc.buffer += line + "\n"
-                enrichStatusProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && data.ok) {
-                    handled = true
-                    if (data.config) panel.enrichConfig = data.config
-                    if (data.stats) panel.enrichStats = data.stats
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (!enrichStatusProc.handled) {
-                try {
-                    const data = JSON.parse(enrichStatusProc.buffer.trim() || "{}")
-                    if (data && data.ok) {
-                        enrichStatusProc.handled = true
-                        if (data.config) panel.enrichConfig = data.config
-                        if (data.stats) panel.enrichStats = data.stats
-                    }
-                } catch (e) {}
-            }
-            if (enrichStatusProc.pendingRefresh) {
-                enrichStatusProc.pendingRefresh = false
-                panel.refreshEnrichStatus()
-            }
-        })
-    }
-
-    Process {
-        id: enrichSaveProc
-        stdinEnabled: true
-        property string buffer: ""
-        property bool handled: false
-        property string payloadLine: ""
-        property string successMessage: ""
-        stdout: SplitParser {
-            onRead: line => {
-                enrichSaveProc.buffer += line + "\n"
-                enrichSaveProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: {
-            if (running) {
-                buffer = ""
-                handled = false
-                if (payloadLine.length > 0) write(payloadLine)
-            }
-        }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && typeof data === "object" && "ok" in data) {
-                    handled = true
-                    if (data.ok && data.config) {
-                        panel.enrichConfig = data.config
-                        if (enrichSaveProc.successMessage) panel.enrichMessage = enrichSaveProc.successMessage
-                    } else if (data.error) {
-                        panel.enrichMessage = "Erreur enregistrement : " + data.error
-                    }
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (!enrichSaveProc.handled) {
-                try {
-                    const data = JSON.parse(enrichSaveProc.buffer.trim() || "{}")
-                    if (data && data.ok && data.config) {
-                        enrichSaveProc.handled = true
-                        panel.enrichConfig = data.config
-                        if (enrichSaveProc.successMessage) panel.enrichMessage = enrichSaveProc.successMessage
-                    }
-                } catch (e) {}
-            }
-        })
-    }
-
-    Process {
-        id: enrichResetProc
-        property string buffer: ""
-        stdout: SplitParser { onRead: line => enrichResetProc.buffer += line + "\n" }
-        onRunningChanged: if (running) buffer = ""
-        onExited: (code) => Qt.callLater(() => {
-            try {
-                const data = JSON.parse(enrichResetProc.buffer.trim() || "{}")
-                if (data && data.ok) {
-                    panel.enrichMessage = panel.tr("studio.music.cacheCleared", { count: data.clearedCache || 0 }, "Cache d’échecs vidé (" + (data.clearedCache || 0) + " entrée(s)).")
-                    panel.refreshEnrichStatus()
-                }
-            } catch (e) {}
-        })
-    }
-
-    Process {
-        id: plListProc
-        property string buffer: ""
-        property bool handled: false
-        property bool pendingRefresh: false
-        stdout: SplitParser {
-            onRead: line => {
-                plListProc.buffer += line + "\n"
-                plListProc.tryConsume(line)
-            }
-        }
-        onRunningChanged: if (running) { buffer = ""; handled = false }
-        function tryConsume(line) {
-            if (handled || !line || !line.trim().startsWith("{")) return
-            try {
-                const data = JSON.parse(line.trim())
-                if (data && data.ok && Array.isArray(data.playlists)) {
-                    handled = true
-                    panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
-                    if (data.libraryConfig && typeof data.libraryConfig === "object")
-                        panel.libraryConfig = data.libraryConfig
-                }
-            } catch (e) {}
-        }
-        onExited: (code) => Qt.callLater(() => {
-            if (!plListProc.handled) {
-                try {
-                    const data = JSON.parse(plListProc.buffer.trim() || "{}")
-                    if (data.ok && Array.isArray(data.playlists)) {
-                        plListProc.handled = true
-                        panel.managedPlaylists = data.playlists.filter(p => p.kind === "managed")
-                        if (data.libraryConfig && typeof data.libraryConfig === "object")
-                            panel.libraryConfig = data.libraryConfig
-                    }
-                } catch (e) {}
-            }
-            if (plListProc.pendingRefresh) {
-                plListProc.pendingRefresh = false
-                panel.refreshPlaylists()
-            }
-        })
-    }
-
-    Process {
-        id: actionProc
+        id: pickerProc
         property string buffer: ""
         property bool handled: false
         property string mode: ""
         property string targetPlaylistId: ""
-        property string successMessage: ""
-        property var queuedAction: null
         stdout: SplitParser {
             onRead: line => {
-                actionProc.buffer += line + "\n"
-                actionProc.tryConsume(line)
+                pickerProc.buffer += line + "\n"
+                pickerProc.tryConsume(line)
             }
         }
         onRunningChanged: {
@@ -333,112 +290,55 @@ ColumnLayout {
                 const data = JSON.parse(line.trim())
                 if (data && typeof data === "object" && ("ok" in data || "cancelled" in data)) {
                     handled = true
-                    applyResult(data)
+                    applyPickerResult(data)
                 }
             } catch (e) {}
         }
-        function applyResult(data) {
-            if (actionProc.mode === "lib-config") {
-                if (data.ok && data.config) {
-                    panel.libraryConfig = data.config
-                    if (actionProc.successMessage) panel.pickerMessage = actionProc.successMessage
-                    panel.refreshPlaylists()
-                    panel.notifyDeckLibraryChanged()
-                } else {
-                    panel.pickerMessage = panel.tr("studio.music.libConfigError", { error: data.error || panel.tr("studio.music.genericError", null, "erreur") }, "Erreur configuration bibliothèque : " + (data.error || "erreur"))
-                }
-            } else if (actionProc.mode === "pick-folder") {
+        function applyPickerResult(data) {
+            if (pickerProc.mode === "pick-folder") {
                 if (data.ok && data.path && panel.editable) {
-                    actionProc.queuedAction = {
-                        mode: "lib-config",
-                        args: ["add-folder", data.path, panel.primaryPath],
-                        msg: panel.tr("studio.music.folderAdded", { path: data.path }, "Dossier ajouté au profil : " + data.path)
-                    }
+                    panel.runLibraryConfigMutation(
+                        "lib-config",
+                        ["add-folder", data.path, panel.primaryPath],
+                        panel.tr("studio.music.folderAdded", { path: data.path }, "Dossier ajouté au profil : " + data.path)
+                    )
                 } else if (data.message) {
                     panel.pickerMessage = data.message
                 }
-            } else if (actionProc.mode === "pick-exclude-folder") {
+            } else if (pickerProc.mode === "pick-exclude-folder") {
                 if (data.ok && data.path && panel.editable) {
-                    actionProc.queuedAction = {
-                        mode: "lib-config",
-                        args: ["exclude-folder", data.path, panel.primaryPath],
-                        msg: panel.tr("studio.music.subfolderHidden", null, "Sous-dossier masqué pour ce profil (fichiers locaux conservés).")
-                    }
+                    panel.runLibraryConfigMutation(
+                        "lib-config",
+                        ["exclude-folder", data.path, panel.primaryPath],
+                        panel.tr("studio.music.subfolderHidden", null, "Sous-dossier masqué pour ce profil (fichiers locaux conservés).")
+                    )
                 } else if (data.message) {
                     panel.pickerMessage = data.message
                 }
-            } else if (actionProc.mode === "pick-playlist") {
+            } else if (pickerProc.mode === "pick-playlist") {
                 if (data.ok && data.path) {
-                    actionProc.mode = "import"
-                    actionProc.command = ["python3", panel.backendScript, "import", data.path]
-                    actionProc.running = true
-                    return
+                    panel._runImportPlaylist(data.path)
                 } else if (data.message) {
                     panel.pickerMessage = data.message
                 }
-            } else if (actionProc.mode === "import") {
-                if (data.ok) {
-                    panel.pickerMessage = panel.tr("studio.music.playlistImported", { name: data.name, count: data.count }, "Playlist importée : " + data.name + " (" + data.count + " pistes)")
-                    if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
-                    panel.refreshPlaylists()
-                    panel.notifyDeckLibraryChanged()
-                } else {
-                    panel.pickerMessage = panel.tr("studio.music.importFailed", { error: data.error || panel.tr("studio.music.genericError", null, "erreur") }, "Import impossible : " + (data.error || "erreur"))
-                }
-            } else if (actionProc.mode === "create") {
-                if (data.ok) {
-                    panel.pickerMessage = panel.tr("studio.music.playlistCreated", { name: data.name }, "Playlist créée : " + data.name + " (.m3u8)")
-                    if (data.playlistId) panel.setSetting("activePlaylist", data.playlistId)
-                    panel.refreshPlaylists()
-                    panel.notifyDeckLibraryChanged()
-                } else {
-                    panel.pickerMessage = panel.tr("studio.music.createFailed", { error: data.error || panel.tr("studio.music.invalidName", null, "nom invalide") }, "Création impossible : " + (data.error || "nom invalide"))
-                }
-            } else if (actionProc.mode === "pick-files") {
-                if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && actionProc.targetPlaylistId) {
-                    actionProc.mode = "add-tracks"
-                    actionProc.command = ["python3", panel.backendScript, "add-tracks", actionProc.targetPlaylistId].concat(data.paths)
-                    actionProc.running = true
-                    return
+            } else if (pickerProc.mode === "pick-files") {
+                if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && pickerProc.targetPlaylistId) {
+                    panel._runAddTracks(pickerProc.targetPlaylistId, data.paths)
                 } else if (data.message) {
                     panel.pickerMessage = data.message
-                }
-            } else if (actionProc.mode === "add-tracks") {
-                if (data.ok) {
-                    const msg = MusicLogic.formatAddFeedback(data.name || "", data.added, data.skippedDuplicates, panel.i18n)
-                    panel.pickerMessage = msg || panel.tr("studio.music.tracksAddedSummary", { added: data.added, total: data.count }, data.added + " piste(s) ajoutée(s) (" + data.count + " au total).")
-                    panel.refreshPlaylists()
-                    panel.notifyDeckLibraryChanged()
-                } else {
-                    panel.pickerMessage = panel.tr("studio.music.addFailed", { error: data.error || panel.tr("studio.music.genericError", null, "erreur") }, "Ajout impossible : " + (data.error || "erreur"))
-                }
-            } else if (actionProc.mode === "delete") {
-                if (data.ok) {
-                    panel.pickerMessage = panel.tr("studio.music.playlistDeleted", null, "Playlist supprimée.")
-                    panel.managedPlaylists = panel.managedPlaylists.filter(p => p.id !== data.playlistId)
-                    if (panel.prefs.activePlaylist === data.playlistId)
-                        panel.setSetting("activePlaylist", "__folder__")
-                    panel.refreshPlaylists()
-                    panel.notifyDeckLibraryChanged()
-                } else if (data.error) {
-                    panel.pickerMessage = panel.tr("studio.music.deleteFailed", { error: data.error }, "Suppression impossible : " + data.error)
                 }
             }
         }
         onExited: (code) => Qt.callLater(() => {
-            if (!actionProc.handled) {
+            panel.busy = false
+            if (!pickerProc.handled) {
                 try {
-                    const data = JSON.parse(actionProc.buffer.trim() || "{}")
-                    actionProc.handled = true
-                    actionProc.applyResult(data)
+                    const data = JSON.parse(pickerProc.buffer.trim() || "{}")
+                    pickerProc.handled = true
+                    pickerProc.applyPickerResult(data)
                 } catch (e) {
                     panel.pickerMessage = panel.tr("studio.music.libraryOpError", null, "Erreur opération bibliothèque.")
                 }
-            }
-            if (actionProc.queuedAction) {
-                const next = actionProc.queuedAction
-                actionProc.queuedAction = null
-                panel.runLibraryConfigMutation(next.mode, next.args, next.msg)
             }
         })
     }
@@ -677,23 +577,13 @@ ColumnLayout {
                 Layout.fillWidth: true
                 text: panel.tr("studio.music.addFolder", null, "+ Ajouter un dossier…")
                 enabled: panel.editable && !panel.busy
-                onClicked: {
-                    panel.pickerMessage = ""
-                    actionProc.mode = "pick-folder"
-                    actionProc.command = ["python3", panel.backendScript, "pick-folder", panel.pickerStartDir]
-                    actionProc.running = true
-                }
+                onClicked: panel._launchPicker("pick-folder", "pick-folder", panel.pickerStartDir, "")
             }
             StudioButton {
                 Layout.fillWidth: true
                 text: panel.tr("studio.music.importPlaylist", null, "Importer playlist…")
                 enabled: panel.editable && !panel.busy
-                onClicked: {
-                    panel.pickerMessage = ""
-                    actionProc.mode = "pick-playlist"
-                    actionProc.command = ["python3", panel.backendScript, "pick-playlist", panel.pickerStartDir]
-                    actionProc.running = true
-                }
+                onClicked: panel._launchPicker("pick-playlist", "pick-playlist", panel.pickerStartDir, "")
             }
         }
 
@@ -714,12 +604,7 @@ ColumnLayout {
                 StudioButton {
                     text: panel.tr("studio.music.hide", null, "Masquer…")
                     enabled: panel.editable && !panel.busy
-                    onClicked: {
-                        panel.pickerMessage = ""
-                        actionProc.mode = "pick-exclude-folder"
-                        actionProc.command = ["python3", panel.backendScript, "pick-folder", panel.pickerStartDir]
-                        actionProc.running = true
-                    }
+                    onClicked: panel._launchPicker("pick-exclude-folder", "pick-folder", panel.pickerStartDir, "")
                 }
                 StudioButton {
                     visible: panel.excludedFolders.length > 0
@@ -781,9 +666,7 @@ ColumnLayout {
                 onClicked: {
                     const n = createInput.text.trim()
                     if (!n) return
-                    actionProc.mode = "create"
-                    actionProc.command = ["python3", panel.backendScript, "create", n]
-                    actionProc.running = true
+                    panel._runCreatePlaylist(n)
                     createInput.text = ""
                 }
             }
@@ -819,22 +702,12 @@ ColumnLayout {
                     StudioButton {
                         text: panel.tr("studio.music.addTracks", null, "+ Pistes")
                         enabled: panel.editable && !panel.busy
-                        onClicked: {
-                            panel.pickerMessage = ""
-                            actionProc.targetPlaylistId = modelData.id
-                            actionProc.mode = "pick-files"
-                            actionProc.command = ["python3", panel.backendScript, "pick-files", panel.selected ? panel.selected.path : ""]
-                            actionProc.running = true
-                        }
+                        onClicked: panel._launchPicker("pick-files", "pick-files", panel.selected ? panel.selected.path : "", modelData.id)
                     }
                     StudioButton {
                         text: panel.tr("studio.music.deleteShort", null, "Suppr.")
                         enabled: panel.editable && !panel.busy
-                        onClicked: {
-                            actionProc.mode = "delete"
-                            actionProc.command = ["python3", panel.backendScript, "delete", modelData.id]
-                            actionProc.running = true
-                        }
+                        onClicked: panel._runDeletePlaylist(modelData.id)
                     }
                 }
             }

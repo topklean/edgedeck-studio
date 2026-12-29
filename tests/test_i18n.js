@@ -126,7 +126,7 @@ assert.ok(read('modules/twitch/TwitchSettings.qml').includes('toolbarDetails.tr(
 assert.ok(read('widgets/WidgetHost.qml').includes('i18n:host.i18n'));
 assert.ok(read('widgets/TwitchFavoritesWidget.qml').includes('root.tr("twitch.favorites.title"'));
 assert.ok(read('studio/StudioMusicPlayerProperties.qml').includes('panel.tr("studio.music.libraryFold"'));
-assert.ok(read('widgets/MusicPlayerWidget.qml').includes('root.tr("music.queueHeading"'));
+assert.ok(read('modules/music/MusicQueuePanel.qml').includes('host.tr("music.queueHeading"'));
 assert.ok(read('widgets/MusicPlayerWidget.qml').includes('root.trn("music.filteredTracksLabel"'));
 
 // Lot 4d Catalog categories, 131 widget names, descriptions, OBS/page icons & Monitor widgets

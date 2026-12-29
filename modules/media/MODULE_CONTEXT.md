@@ -4,7 +4,7 @@
 Lecteurs locaux, MPRIS et sorties audio.
 
 ## Points d’entrée
-`modules/audio/RoutedAudioOutput.qml`, `core/MediaService.qml`, `core/MusicService.qml`, `modules/audio/AudioRoutingService.qml`, `pages/VideoPage.qml`, `widgets/MusicPlayerWidget.qml`, `widgets/MusicPlayerEngine.qml`, `widgets/MusicPlayer.js`, `studio/StudioMusicPlayerProperties.qml`, `backend/music_library.py`, `backend/music_metadata.py`. Rechercher les symboles dans les sources si nécessaire.
+`modules/audio/RoutedAudioOutput.qml`, `core/MediaService.qml`, `core/MusicService.qml`, `modules/music/MODULE_CONTEXT.md`, `modules/audio/AudioRoutingService.qml`, `pages/VideoPage.qml`, `widgets/MusicPlayerWidget.qml`, `widgets/MusicPlayerEngine.qml`, `widgets/MusicPlayer.js`, `studio/StudioMusicPlayerProperties.qml`, `backend/music_worker.py`, `backend/music_library.py`, `backend/music_metadata.py`. Rechercher les symboles dans les sources si nécessaire.
 
 ## Invariants
 Vidéo locale en pause hors page ; lecteur de musique local (`music_player`) porté par un service partagé unique par profil (`core/MusicService.qml`, 1 seul moteur `QtMultimedia` isolé dans `MusicPlayerEngine.qml`, aperçu Studio passif) synchronisant toutes les instances (même lecture, même playlist/album, même file « À suivre »), bibliothèque partagée par profil (`music-library.json` conservée même si le widget est supprimé), reprise complète à l’ouverture (`music-state.json` : playlist/album/piste/position/vue/tri/file), vues intelligentes (`smart:recent|most_played|lossless`), Favoris 1-tap (`Favoris.m3u8`), menu contextuel piste, vue Albums/Dossiers par jaquettes et waveform scrubbable + live ; MPRIS externe ; routes par `wid`, mute de protection distinct.
