@@ -106,7 +106,7 @@ ColumnLayout {
     readonly property var effectiveCatalog: {
         void(localeTag)
         const raw = win && win.store && Array.isArray(win.store.catalog) ? win.store.catalog : []
-        const base = raw.filter(s => s && s.kind !== "plugin_action")
+        const base = raw.filter(s => s && s.kind !== "plugin_action" && s.kind !== "obs_macro")
         const rt = win && win.service ? win.service.streamDeckRuntime : null
         const acts = rt && Array.isArray(rt.pluginActions) ? rt.pluginActions : []
         for (let i = 0; i < acts.length; ++i) {

@@ -27,6 +27,10 @@ Singleton {
     property int macrosRevision: 0
     property bool macrosLoaded: false
     property bool macrosDirty: false
+    property string _runningMacroId: ""
+    property int _runningMacroStep: 0
+    property int _runningMacroTotal: 0
+    property double _runningMacroWaitUntilMs: 0
 
     property var _undoStack: []
     property var _redoStack: []
@@ -446,10 +450,16 @@ Singleton {
         const music = h && h.musicService ? h.musicService : null
         const track = music && music.currentTrack ? music.currentTrack : null
         const dash = h && typeof h.profileGlobalStore === "function" ? h.profileGlobalStore() : null
+        const macroRemMs = (_runningMacroId && _runningMacroWaitUntilMs > 0)
+            ? Math.max(0, Math.round(_runningMacroWaitUntilMs - Date.now())) : 0
         return {
             obs: h && h.obs ? h.obs : ({}),
             obsMacro: h && h.obsMacro ? h.obsMacro : ({}),
             macrosById: MacroReg.macrosMap(macrosConfig),
+            runningMacroId: _runningMacroId,
+            runningMacroStep: _runningMacroStep,
+            runningMacroTotal: _runningMacroTotal,
+            runningMacroRemainingMs: macroRemMs,
             audioMutedByKey: audioMutedByKey,
             audioVolumeByKey: audioVolumeByKey,
             musicPlaying: !!(music && music.isPlaying),
@@ -845,7 +855,11 @@ Singleton {
         if (t === "macro_run") {
             const m = MacroReg.findMacro(macrosConfig, p.macroId)
             if (!m || !Array.isArray(m.steps) || m.steps.length === 0) return false
-            _enqueueMultiSteps(m.steps, ctx)
+            if (_runningMacroId === m.id) {
+                _cancelRunningMacro()
+                return true
+            }
+            _enqueueMultiSteps(m.steps, ctx, m.id)
             return true
         }
         if (t === "macro_switch") {
@@ -947,22 +961,45 @@ Singleton {
         return false
     }
 
-    function _enqueueMultiSteps(steps, ctx) {
+    function _cancelRunningMacro() {
+        multiActionTimer.stop()
+        _multiQueue = []
+        _runningMacroId = ""
+        _runningMacroStep = 0
+        _runningMacroTotal = 0
+        _runningMacroWaitUntilMs = 0
+        liveRevision += 1
+        scheduleSyncKeys()
+    }
+
+    function _enqueueMultiSteps(steps, ctx, macroId) {
         const q = _multiQueue.slice()
-        for (let i = 0; i < steps.length; ++i) q.push({ step: steps[i], ctx: ctx })
+        const mid = macroId ? String(macroId) : ""
+        for (let i = 0; i < steps.length; ++i)
+            q.push({ step: steps[i], ctx: ctx, macroId: mid, stepIndex: i + 1, totalSteps: steps.length })
         _multiQueue = q
         if (!multiActionTimer.running) _drainMultiQueue()
     }
 
     function _drainMultiQueue() {
+        _runningMacroWaitUntilMs = 0
         while (_multiQueue.length > 0) {
             const q = _multiQueue.slice()
             const item = q.shift()
             _multiQueue = q
             if (item && item.step) {
+                if (item.macroId) {
+                    _runningMacroId = item.macroId
+                    _runningMacroStep = item.stepIndex || 1
+                    _runningMacroTotal = item.totalSteps || 1
+                    liveRevision += 1
+                }
                 if (item.step.actionType === "macro_delay") {
                     const waitMs = MacroReg.clampDelayMs(item.step.params && item.step.params.ms, 1000)
                     if (_multiQueue.length > 0) {
+                        _runningMacroWaitUntilMs = Date.now() + waitMs
+                        liveRevision += 1
+                        scheduleSyncKeys()
                         multiActionTimer.interval = waitMs
                         multiActionTimer.restart()
                         return
@@ -971,11 +1008,22 @@ Singleton {
                 }
                 triggerAction(item.step.actionType, item.step.params, item.ctx)
                 if (item.step.delayMs > 0 && _multiQueue.length > 0) {
+                    _runningMacroWaitUntilMs = Date.now() + item.step.delayMs
+                    liveRevision += 1
+                    scheduleSyncKeys()
                     multiActionTimer.interval = item.step.delayMs
                     multiActionTimer.restart()
                     return
                 }
             }
+        }
+        if (_runningMacroId) {
+            _runningMacroId = ""
+            _runningMacroStep = 0
+            _runningMacroTotal = 0
+            _runningMacroWaitUntilMs = 0
+            liveRevision += 1
+            scheduleSyncKeys()
         }
     }
 

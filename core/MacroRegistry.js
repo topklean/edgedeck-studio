@@ -187,6 +187,57 @@ function specialStepDef(actionType) {
     return null
 }
 
+var DELAY_PRESETS = [
+    { ms: 500,  label: "0,5 s" },
+    { ms: 1000, label: "1 s" },
+    { ms: 2000, label: "2 s" },
+    { ms: 5000, label: "5 s" }
+]
+
+function formatDuration(ms) {
+    const n = Math.max(0, Math.round(Number(ms) || 0))
+    if (n < 60000) {
+        const sec = n / 1000
+        return (n % 1000 === 0 ? String(sec) : sec.toFixed(1).replace(".", ",")) + " s"
+    }
+    const totalSec = Math.round(n / 1000)
+    const min = Math.floor(totalSec / 60)
+    const rem = totalSec % 60
+    return min + "m " + String(rem).padStart(2, "0") + "s"
+}
+
+function totalDelayMs(steps) {
+    if (!Array.isArray(steps)) return 0
+    let total = 0
+    for (let i = 0; i < steps.length; ++i) {
+        const s = steps[i]
+        if (!s) continue
+        if (s.actionType === "macro_delay" || s.actionType === "obs_source_pulse")
+            total += clampDelayMs(s.params && s.params.ms, 1000)
+        if (Number(s.delayMs) > 0) total += Math.round(Number(s.delayMs))
+    }
+    return total
+}
+
+function stepSummary(step, candidates, i18n) {
+    if (!step) return ""
+    const t = String(step.actionType || "")
+    const p = step.params && typeof step.params === "object" ? step.params : {}
+    if (t === "macro_delay")
+        return _tr(i18n, "streamdeck.macro.stepDelay", null, "Pause") + " " + formatDuration(clampDelayMs(p.ms, 1000))
+    if (t === "obs_source_pulse") {
+        const dur = formatDuration(clampDelayMs(p.ms, 2000))
+        return (p.sourceName ? String(p.sourceName) : _tr(i18n, "streamdeck.macro.stepSourcePulse", null, "Aller-retour source")) + " (" + dur + ")"
+    }
+    let title = t
+    if (Array.isArray(candidates)) {
+        const found = candidates.find(c => c && c.id === t)
+        if (found && found.title) title = found.title
+    }
+    const detail = p.sceneName || p.sourceName || p.filterName || p.inputName || p.nodeLabel || p.pageName || p.keys || p.target || p.url || ""
+    return detail ? (title + " : " + String(detail)) : title
+}
+
 function stepCandidates(allActionsList, i18n) {
     const out = []
     for (let i = 0; i < SPECIAL_STEP_ACTIONS.length; ++i) {

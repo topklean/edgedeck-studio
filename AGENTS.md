@@ -1,7 +1,7 @@
 # Règles permanentes — EdgeDeck Studio
 
 ## 1. Reprise & périmètre
-- Répondre en français, avec concision. Dépôt exclusif : `https://github.com/topklean/edgedeck-studio.git` (`topklean/edgedeck-studio`). Aucun autre dépôt, fork ou miroir. Ne jamais commiter, indexer ni supprimer `figma/`.
+- Répondre en français, avec concision et clarté : toujours expliquer concrètement le résultat visible pour l'utilisateur (où trouver ce qui a changé dans l'interface, ce qui est remplacé ou retiré, et comment l'utiliser), sans jargon inutile. Dépôt exclusif : `https://github.com/topklean/edgedeck-studio.git` (`topklean/edgedeck-studio`). Aucun autre dépôt, fork ou miroir. Ne jamais commiter, indexer ni supprimer `figma/`.
 - Avant modif : vérifier `origin`, branche, `git status --short`, diffs, `git fetch origin`, `VERSION`. Lire `AGENTS.md`, puis `DEV_STATE.md` et `docs/ROADMAP.md` (en reprise globale ; sections pertinentes en reprise ciblée § 2 bis).
 - Préserver les modifs utilisateur. Mise à jour propre par `git pull --ff-only` ; si divergence, intégrer sans réécriture ni fusion aveugle. Si accès bloqué, signaler sans prétendre avoir publié.
 - Périmètre = demande utilisateur. Signaler les divergences code/spec sans corriger implicitement ni anticiper un autre lot.

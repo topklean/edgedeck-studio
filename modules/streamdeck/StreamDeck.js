@@ -27,7 +27,7 @@ var ACTION_TYPES = [
     { id: "obs_scene",         group: "obs",     labelKey: "streamdeck.action.obsScene",         fallback: "Scène",                    descFallback: "Active une scène OBS (PGM/PRV)",       defaultIcon: "studio/icons/pages/obs.svg" },
     { id: "obs_source_toggle", group: "obs",     labelKey: "streamdeck.action.obsSourceToggle",  fallback: "Basculer une source",      descFallback: "Afficher ou masquer une source",       defaultIcon: "studio/icons/pages/video.svg" },
     { id: "obs_filter_toggle", group: "obs",     labelKey: "streamdeck.action.obsFilterToggle",  fallback: "Basculer un filtre",       descFallback: "Activer ou couper un filtre",          defaultIcon: "studio/icons/actions/sliders.svg" },
-    { id: "obs_macro",         group: "obs",     labelKey: "streamdeck.action.obsMacro",         fallback: "Macro OBS",                descFallback: "Exécuter une séquence OBS",            defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "obs_macro",         group: "obs",     legacy: true, labelKey: "streamdeck.action.obsMacro",         fallback: "Macro OBS",                descFallback: "Exécuter une séquence OBS",            defaultIcon: "studio/icons/pages/shortcuts.svg" },
     { id: "audio_mute",        group: "audio",   labelKey: "streamdeck.action.audioMute",        fallback: "Mute / Unmute",            descFallback: "Couper/réactiver un nœud PipeWire",    defaultIcon: "studio/icons/pages/mic.svg" },
     { id: "music_play_pause",  group: "music",   labelKey: "streamdeck.action.musicPlayPause",   fallback: "Lecture / Pause",          descFallback: "Basculer la lecture en cours",         defaultIcon: "studio/icons/pages/music.svg" },
     { id: "music_next",        group: "music",   labelKey: "streamdeck.action.musicNext",        fallback: "Piste suivante",           descFallback: "Passer au morceau suivant",            defaultIcon: "studio/icons/categories/media.svg" },
@@ -51,8 +51,8 @@ var ACTION_TYPES = [
     { id: "sd_sleep",          group: "sd",      labelKey: "streamdeck.action.sdSleep",          fallback: "Veille écran",             descFallback: "Éteindre les LCD (appui = réveil)",    defaultIcon: "studio/icons/actions/eye.svg" },
     { id: "macro_run",         group: "sd",      labelKey: "streamdeck.action.macroRun",         fallback: "Macro",                    descFallback: "Exécuter une macro partagée du profil", defaultIcon: "studio/icons/pages/shortcuts.svg" },
     { id: "macro_switch",      group: "sd",      labelKey: "streamdeck.action.macroSwitch",      fallback: "Macro bascule",            descFallback: "Alterner une macro A / B partagée",    defaultIcon: "studio/icons/actions/transfer.svg" },
-    { id: "sd_multi_action",   group: "sd",      labelKey: "streamdeck.action.sdMultiAction",    fallback: "Multi-action",             descFallback: "Exécuter une séquence d'actions",      defaultIcon: "studio/icons/pages/shortcuts.svg" },
-    { id: "sd_multi_switch",   group: "sd",      labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
+    { id: "sd_multi_action",   group: "sd",      legacy: true, labelKey: "streamdeck.action.sdMultiAction",    fallback: "Multi-action",             descFallback: "Exécuter une séquence d'actions",      defaultIcon: "studio/icons/pages/shortcuts.svg" },
+    { id: "sd_multi_switch",   group: "sd",      legacy: true, labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
     { id: "sd_timer",          group: "sd",      labelKey: "streamdeck.action.sdTimer",          fallback: "Minuterie",                descFallback: "Compte à rebours en direct",           defaultIcon: "studio/icons/pages/clock.svg" },
     { id: "sd_clock",          group: "sd",      labelKey: "streamdeck.action.sdClock",          fallback: "Horloge / Date",           descFallback: "Heure et date en direct sur LCD",      defaultIcon: "studio/icons/pages/clock.svg" },
     { id: "sd_separator",      group: "sd",      labelKey: "streamdeck.action.sdSeparator",      fallback: "Séparateur / Étiquette",   descFallback: "Touche visuelle passive",              defaultIcon: "studio/icons/pages/star.svg" },
@@ -279,7 +279,7 @@ function categoryIdForAction(actionDef) {
 }
 
 function buildCategoryPills(allActionsList, query, i18n) {
-    const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none") : []
+    const list = Array.isArray(allActionsList) ? allActionsList.filter(a => a && a.id !== "none" && !a.legacy) : []
     const q = typeof query === "string" ? query.trim().toLowerCase() : ""
     const totals = { all: 0 }
     const matches = { all: 0 }
@@ -1218,7 +1218,21 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
         const m = (live.macrosById && mid && live.macrosById[mid]) ? live.macrosById[mid] : null
         const stepsCount = m && Array.isArray(m.steps) ? m.steps.length : 0
         if (!label) label = (m && m.name) ? m.name : String(k.params.macroName || _tr(i18n, "streamdeck.action.macroRun", null, "Macro"))
-        sublabel = stepsCount > 0 ? (stepsCount + (stepsCount > 1 ? " étapes" : " étape")) : ""
+        if (mid && live.runningMacroId === mid) {
+            active = true
+            badge = "STOP"
+            const cur = Math.max(1, Number(live.runningMacroStep) || 1)
+            const tot = Math.max(cur, Number(live.runningMacroTotal) || stepsCount || 1)
+            const remMs = Number(live.runningMacroRemainingMs) || 0
+            if (remMs > 0) {
+                const sec = (remMs / 1000).toFixed(1).replace(".", ",") + " s"
+                sublabel = sec + " · " + cur + "/" + tot
+            } else {
+                sublabel = cur + "/" + tot
+            }
+        } else {
+            sublabel = stepsCount > 0 ? (stepsCount + (stepsCount > 1 ? " étapes" : " étape")) : ""
+        }
     } else if (k.actionType === "macro_switch") {
         const mid = String(k.params.macroId || "")
         const m = (live.macrosById && mid && live.macrosById[mid]) ? live.macrosById[mid] : null

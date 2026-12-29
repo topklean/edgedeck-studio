@@ -180,6 +180,47 @@ ColumnLayout {
             }
         }
 
+        // Quick add buttons (+ Action / + Pause) + live summary (matches ObsMacro ergonomics)
+        RowLayout {
+            Layout.fillWidth: true; spacing: 6
+            StudioButton {
+                objectName: "sharedMacroAddStepBtn"
+                Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12
+                highlighted: true
+                text: "+ " + root.tr("streamdeck.macro.addActionBtn", null, "Action")
+                enabled: root.currentSteps.length < MacroReg.MAX_STEPS
+                onClicked: {
+                    const next = root.currentSteps.slice()
+                    next.push({ actionType: "obs_scene", params: {}, delayMs: 0 })
+                    root.commitSteps(next)
+                }
+            }
+            StudioButton {
+                objectName: "sharedMacroAddDelayBtn"
+                Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12
+                text: "+ " + root.tr("streamdeck.macro.addDelayBtn", null, "Pause")
+                enabled: root.currentSteps.length < MacroReg.MAX_STEPS
+                onClicked: {
+                    const next = root.currentSteps.slice()
+                    next.push({ actionType: "macro_delay", params: { ms: 1000 }, delayMs: 0 })
+                    root.commitSteps(next)
+                }
+            }
+        }
+
+        StudioSmallText {
+            theme: root.colors
+            text: {
+                const n = root.currentSteps.length
+                if (n === 0) return root.tr("streamdeck.macro.emptyStepsHint", null, "Ajoute une ou plusieurs actions et des pauses pour construire ta séquence.")
+                const base = n > 1
+                    ? root.tr("streamdeck.macro.stepsPlural", { count: n }, n + " étapes")
+                    : root.tr("streamdeck.macro.stepsSingle", { count: n }, n + " étape")
+                const pauseMs = MacroReg.totalDelayMs(root.currentSteps)
+                return pauseMs > 0 ? (base + " · " + MacroReg.formatDuration(pauseMs)) : base
+            }
+        }
+
         // Steps list
         Repeater {
             model: root.currentSteps
@@ -215,19 +256,21 @@ ColumnLayout {
                     anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
                     spacing: 6
 
+                    // Numbered step summary header (#1 · Action : detail) + reorder/delete
                     RowLayout {
                         Layout.fillWidth: true; spacing: 4
-                        StudioComboBox {
-                            Layout.fillWidth: true; popupZoom: root.popupZoom
-                            model: root.candidates.map(c => c.title)
-                            currentIndex: Math.max(0, root.candidates.findIndex(c => c.id === stepCard.modelData.actionType))
-                            onActivated: idx => {
-                                if (idx < 0 || idx >= root.candidates.length) return
-                                stepCard.updateStep({ actionType: root.candidates[idx].id, params: {} })
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                void root.activeLocale
+                                return "#" + (stepCard.index + 1) + " · " + MacroReg.stepSummary(stepCard.modelData, root.candidates, root.i18n)
                             }
+                            color: root.colors.text
+                            font.pixelSize: 12; font.bold: true
+                            elide: Text.ElideRight; textFormat: Text.PlainText
                         }
                         StudioButton {
-                            implicitWidth: 26; implicitHeight: 30; text: "↑"; font.pixelSize: 11
+                            implicitWidth: 26; implicitHeight: 28; text: "↑"; font.pixelSize: 11
                             enabled: stepCard.index > 0
                             onClicked: {
                                 const next = root.currentSteps.slice()
@@ -238,7 +281,7 @@ ColumnLayout {
                             }
                         }
                         StudioButton {
-                            implicitWidth: 26; implicitHeight: 30; text: "↓"; font.pixelSize: 11
+                            implicitWidth: 26; implicitHeight: 28; text: "↓"; font.pixelSize: 11
                             enabled: stepCard.index < root.currentSteps.length - 1
                             onClicked: {
                                 const next = root.currentSteps.slice()
@@ -249,12 +292,22 @@ ColumnLayout {
                             }
                         }
                         StudioButton {
-                            implicitWidth: 26; implicitHeight: 30; text: "×"; font.pixelSize: 12
+                            implicitWidth: 26; implicitHeight: 28; text: "×"; font.pixelSize: 12
                             onClicked: {
                                 const next = root.currentSteps.slice()
                                 next.splice(stepCard.index, 1)
                                 root.commitSteps(next)
                             }
+                        }
+                    }
+
+                    StudioComboBox {
+                        Layout.fillWidth: true; popupZoom: root.popupZoom
+                        model: root.candidates.map(c => c.title)
+                        currentIndex: Math.max(0, root.candidates.findIndex(c => c.id === stepCard.modelData.actionType))
+                        onActivated: idx => {
+                            if (idx < 0 || idx >= root.candidates.length) return
+                            stepCard.updateStep({ actionType: root.candidates[idx].id, params: {} })
                         }
                     }
 
@@ -311,6 +364,20 @@ ColumnLayout {
                                 checked: !!spRow.curVal
                                 onToggled: stepCard.updateStepParam(spRow.pKey, checked)
                             }
+                            RowLayout {
+                                visible: spRow.pType === "int" && spRow.pKey === "ms"
+                                Layout.fillWidth: true; spacing: 4
+                                Repeater {
+                                    model: MacroReg.DELAY_PRESETS
+                                    delegate: StudioButton {
+                                        required property var modelData
+                                        Layout.fillWidth: true; implicitHeight: 26; font.pixelSize: 11
+                                        text: modelData.label
+                                        highlighted: Number(spRow.curVal) === modelData.ms
+                                        onClicked: stepCard.updateStepParam(spRow.pKey, modelData.ms)
+                                    }
+                                }
+                            }
                             TextField {
                                 visible: spRow.pType === "int"
                                 Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12
@@ -327,18 +394,6 @@ ColumnLayout {
                         }
                     }
                 }
-            }
-        }
-
-        StudioButton {
-            objectName: "sharedMacroAddStepBtn"
-            Layout.fillWidth: true; implicitHeight: 30; font.pixelSize: 12
-            text: "+ " + root.tr("streamdeck.param.addStep", null, "Ajouter une étape")
-            enabled: root.currentSteps.length < MacroReg.MAX_STEPS
-            onClicked: {
-                const next = root.currentSteps.slice()
-                next.push({ actionType: "obs_scene", params: {}, delayMs: 0 })
-                root.commitSteps(next)
             }
         }
     }

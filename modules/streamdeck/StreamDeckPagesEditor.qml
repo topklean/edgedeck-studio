@@ -518,7 +518,7 @@ SplitView {
         const q = catalogQuery.trim().toLowerCase()
         const cat = activeCategory
         return unifiedActions.filter(a => {
-            if (!a || a.id === "none") return false
+            if (!a || a.id === "none" || a.legacy) return false
             if (cat !== "all" && SD.categoryIdForAction(a) !== cat) return false
             if (!q) return true
             const meta = SD.describeAction(a, i18n)

@@ -149,7 +149,7 @@ check(SD.categoryIdForAction(extMerged[0]) === "obs", "obs_actions routes to obs
 const obsPills = SD.buildCategoryPills(SD.allActions(extMerged), "", null);
 check(!obsPills.some(p => p.id === "plugin"), "no plugin category pill when all plugin actions match native categories");
 const obsPill = obsPills.find(p => p.id === "obs");
-check(obsPill && obsPill.count === 25, "obs pill aggregates 4 native + 21 obs_actions");
+check(obsPill && obsPill.count === 24, "obs pill aggregates 3 native + 21 obs_actions (legacy obs_macro hidden)");
 
 // 7. Lot B: PluginAction.js M04 contract & user plugin rootPath resolution
 const PA = loadQmlJs("widgets/PluginAction.js");
@@ -210,9 +210,9 @@ check(pgCfg.devices["v-pg"].pages[0].id === p3Id, "moveDevicePageTo(0) moves pag
 
 // 10. buildCategoryPills & describeAction
 const pills = SD.buildCategoryPills(SD.allActions([]), "", null);
-check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 38, "buildCategoryPills computes counts");
+check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 35, "buildCategoryPills computes counts excluding legacy macro duplicates");
 const pillsSearch = SD.buildCategoryPills(SD.allActions([]), "obs", null);
-check(pillsSearch[0].matchCount === 4, "buildCategoryPills computes search matchCount");
+check(pillsSearch[0].matchCount === 3, "buildCategoryPills computes search matchCount");
 const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
 check(desc.title.length > 0 && desc.subtitle.length > 0 && desc.tooltip.indexOf("—") >= 0, "describeAction provides title, subtitle, tooltip");
 
@@ -437,6 +437,13 @@ const macroRunVis = SD.resolveKeyVisual(
     { macrosById: MR.macrosMap(mStore) }, null, null
 );
 check(macroRunVis.label === "Intro Live" && macroRunVis.sublabel === "3 étapes", "macro_run visual shows shared macro name and step count");
+const macroRunningVis = SD.resolveKeyVisual(
+    { actionType: "macro_run", params: { macroId: "macro-1" } },
+    { macrosById: MR.macrosMap(mStore), runningMacroId: "macro-1", runningMacroStep: 2, runningMacroTotal: 3, runningMacroRemainingMs: 1500 }, null, null
+);
+check(macroRunningVis.active === true && macroRunningVis.badge === "STOP" && macroRunningVis.sublabel === "1,5 s · 2/3", "macro_run shows live countdown and STOP badge while running");
+check(MR.totalDelayMs(savedSeq.steps) === 4000, "MacroRegistry computes totalDelayMs across delay and source_pulse");
+check(MR.stepSummary(savedSeq.steps[1], [], null).indexOf("1,5 s") >= 0, "MacroRegistry formats stepSummary for delay");
 const macroSwVis = SD.resolveKeyVisual(
     { actionType: "macro_switch", params: { macroId: createdSw.macro.id } },
     { macrosById: MR.macrosMap(mStore), switchStates: { "widget:w1": true } }, null, null, null, "widget:w1"
