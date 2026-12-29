@@ -9,25 +9,23 @@ Rectangle {
     id: transportBar
     required property var host
     readonly property real controlsImplicitWidth: transportControlsRow.implicitWidth
-    readonly property bool compactBar: width < 540
-    readonly property bool ultraCompact: width < 400
+    readonly property bool compactBar: parent ? parent.width < 560 : width < 560
+    readonly property bool ultraCompact: parent ? parent.width < 420 : width < 420
 
+    implicitWidth: barContentRow.implicitWidth + (ultraCompact ? 16 : 28)
     radius: Math.min(height / 2, 26)
     clip: true
-    color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.72)
+    color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.74)
     border.width: 1
     border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
 
     RowLayout {
-        anchors.fill: parent
-        anchors.leftMargin: transportBar.ultraCompact ? 8 : 14
-        anchors.rightMargin: transportBar.ultraCompact ? 8 : 14
+        id: barContentRow
+        anchors.centerIn: parent
         spacing: transportBar.ultraCompact ? 4 : 8
 
         // LEFT: Favorite heart + mini now-playing return pill when Library is open
         RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
             spacing: 6
 
             MusicMediaCtrlBtn {
@@ -110,7 +108,12 @@ Rectangle {
                 }
             }
 
-            Item { Layout.fillWidth: true }
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 20
+                color: host.theme.border
+                opacity: 0.35
+            }
         }
 
         // CENTER: Core transport controls
@@ -228,11 +231,14 @@ Rectangle {
 
         // RIGHT: Volume + Queue + Quick Backdrop + Library toggle
         RowLayout {
-            Layout.fillWidth: true
-            Layout.preferredWidth: 1
             spacing: transportBar.compactBar ? 4 : 6
 
-            Item { Layout.fillWidth: true }
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 20
+                color: host.theme.border
+                opacity: 0.35
+            }
 
             // Mute toggle
             MusicMediaCtrlBtn {

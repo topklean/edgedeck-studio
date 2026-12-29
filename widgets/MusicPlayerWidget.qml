@@ -1700,16 +1700,14 @@ Design.EdgeSurface {
                 }
             }
 
-            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (always visible full-width)
+            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (compact, centered under cover & waveform)
             MusicMod.MusicTransportBar {
                 id: transportBar
                 host: root
-                anchors.left: parent.left
-                anchors.right: parent.right
+                anchors.horizontalCenter: parent.horizontalCenter
                 anchors.bottom: parent.bottom
-                anchors.leftMargin: splitHost.dockMargin
-                anchors.rightMargin: splitHost.dockMargin
                 anchors.bottomMargin: splitHost.dockMargin
+                width: Math.min(parent.width - splitHost.dockMargin * 2, transportBar.implicitWidth)
                 height: splitHost.dockHeight
                 z: 12
             }

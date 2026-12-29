@@ -1,15 +1,11 @@
 import QtQuick
 import "../../widgets/MusicPlayer.js" as MusicLogic
 
-// Scrubbable waveform canvas + quick style switcher pill.
-Rectangle {
+// Scrubbable frameless waveform canvas + quick style switcher pill.
+Item {
     id: waveContainer
     required property var host
 
-    radius: 12
-    color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.34)
-    border.width: 1
-    border.color: host.scrubbing ? host.theme.accent : Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
     clip: true
 
     function requestPaint() {
@@ -19,7 +15,6 @@ Rectangle {
     Canvas {
         id: waveCanvas
         anchors.fill: parent
-        anchors.margins: 2
         readonly property var renderBars: host.demoPreview ? MusicLogic.demoWaveform(96) : host.waveformBars
         readonly property real renderProg: host.progressRatio
         readonly property string renderStyle: host.activeWaveformStyle

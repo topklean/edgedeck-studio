@@ -110,14 +110,14 @@ Item {
             }
         }
 
-        // RIGHT: Track metadata + wide scrubbable waveform + times + Up Next
+        // RIGHT: Track metadata + wide tall frameless waveform + times + Up Next
         ColumnLayout {
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.alignment: Qt.AlignVCenter
-            spacing: host.compactHeight ? 6 : 10
+            spacing: host.compactHeight ? 4 : 8
 
-            Item { Layout.fillHeight: true; Layout.maximumHeight: 24 }
+            Item { Layout.fillHeight: true; Layout.maximumHeight: 8 }
 
             // Subtle top row: active playlist pill + format/HD pill + locate button
             RowLayout {
@@ -248,14 +248,14 @@ Item {
                 }
             }
 
-            // Wide scrubbable waveform
+            // Wide tall frameless scrubbable waveform
             MusicWaveformView {
                 id: waveView
                 host: nowPlayingRoot.host
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                Layout.minimumHeight: host.compactHeight ? 46 : 72
-                Layout.maximumHeight: 150
+                Layout.minimumHeight: host.compactHeight ? 68 : 120
+                Layout.maximumHeight: 280
             }
 
             // Time & track counter row
@@ -316,7 +316,7 @@ Item {
                 }
             }
 
-            Item { Layout.fillHeight: true; Layout.maximumHeight: 24 }
+            Item { Layout.fillHeight: true; Layout.maximumHeight: 8 }
         }
     }
 }
