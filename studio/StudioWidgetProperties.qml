@@ -698,7 +698,7 @@ StudioSection {
                         const svcs = Array.isArray(def.services) ? def.services : []
                         const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS"
                             : (catLow.indexOf("audio") >= 0 ? "Audio" : base.group)
-                        const displayName = def.labelKey ? propertiesPanel.tr(def.labelKey, null, def.fallback) : (def.fallback || def.id)
+                        const displayName = SD.describeAction(def, propertiesPanel.i18n).title
                         return Object.assign({}, base, {
                             kind: "plugin_action::" + def.id,
                             name: displayName,

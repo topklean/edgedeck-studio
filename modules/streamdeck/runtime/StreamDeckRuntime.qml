@@ -508,7 +508,12 @@ Singleton {
             const rawLabel = String(w.label || "").trim()
             const baseName = rawLabel || ("Macro OBS #" + fallbackIdx)
             const pgName = w.pid && pageNames[String(w.pid)] ? pageNames[String(w.pid)] : ""
-            const stepTag = steps.length + (steps.length > 1 ? " étapes" : " étape")
+            const i18n = host && host.i18n ? host.i18n : null
+            const stepTag = i18n && typeof i18n.t === "function"
+                ? (steps.length > 1
+                    ? i18n.t("streamdeck.macro.stepsPlural", { count: steps.length }, steps.length + " étapes")
+                    : i18n.t("streamdeck.macro.stepsSingle", { count: steps.length }, steps.length + " étape"))
+                : (steps.length + (steps.length > 1 ? " étapes" : " étape"))
             const detail = pgName ? (pgName + " · " + stepTag) : stepTag
             out.push({ wid: String(w.wid || ""), title: baseName + " (" + detail + ")", label: baseName, steps: steps })
         }
@@ -526,7 +531,11 @@ Singleton {
             const k = h.audioKey(n)
             if (seen[k]) continue
             seen[k] = true
-            const kindLabel = n.isStream ? (n.isSink ? "Capture" : "App") : (n.isSink ? "Sortie" : "Entrée")
+            const i18n = h.i18n || null
+            const trNode = (k, fb) => (i18n && typeof i18n.t === "function") ? i18n.t(k, null, fb) : fb
+            const kindLabel = n.isStream
+                ? (n.isSink ? trNode("streamdeck.audio.capture", "Capture") : trNode("streamdeck.audio.app", "App"))
+                : (n.isSink ? trNode("streamdeck.audio.output", "Sortie") : trNode("streamdeck.audio.input", "Entrée"))
             out.push({ key: k, label: kindLabel + " · " + (n.description || n.nickname || n.name || k) })
         }
         return out

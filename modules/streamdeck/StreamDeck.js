@@ -126,37 +126,58 @@ var DECK_EXPOSED_NATIVE_ACTIONS = [
 
 var DECK_NATIVE_PARAM_SCHEMAS = {
     audio_mute: [
-        { key: "nodeKey", labelKey: "nodeLabel", type: "string", label: "Périphérique / source PipeWire", source: "audio_nodes", placeholder: "Clé du nœud audio…" }
+        { key: "nodeKey", labelKey: "nodeLabel", type: "string", i18nLabelKey: "streamdeck.param.audioNode", label: "Périphérique / source PipeWire", source: "audio_nodes", placeholder: "Clé du nœud audio…" }
     ],
     deck_page: [
-        { key: "pageId", labelKey: "pageName", type: "string", label: "Page EdgeDeck cible", source: "deck_pages", placeholder: "ID de la page…" }
+        { key: "pageId", labelKey: "pageName", type: "string", i18nLabelKey: "streamdeck.param.deckPage", label: "Page EdgeDeck cible", source: "deck_pages", placeholder: "ID de la page…" }
     ],
     sd_profile: [
-        { key: "profileId", labelKey: "profileName", type: "string", label: "Profil EdgeDeck cible", source: "profiles", placeholder: "Vide = profil suivant (cycle)" }
+        { key: "profileId", labelKey: "profileName", type: "string", i18nLabelKey: "streamdeck.param.profile", label: "Profil EdgeDeck cible", source: "profiles", i18nPlaceholderKey: "streamdeck.param.profileNext", placeholder: "Profil suivant (cycle)" }
     ],
     sd_timer: [
-        { key: "durationSec", type: "int", label: "Durée (secondes)", default: 60, min: 1, max: 3600 }
+        { key: "durationSec", type: "int", i18nLabelKey: "streamdeck.param.timerDuration", label: "Durée (secondes)", default: 60, min: 1, max: 3600 }
     ],
     sys_hotkey: [
-        { key: "keys", type: "string", label: "Raccourci clavier", placeholder: "ctrl+shift+m" }
+        { key: "keys", type: "string", i18nLabelKey: "streamdeck.param.hotkey", label: "Raccourci clavier", placeholder: "ctrl+shift+m" }
     ],
     sys_hotkey_switch: [
-        { key: "keysA", type: "string", label: "Raccourci A", placeholder: "ctrl+shift+1" },
-        { key: "keysB", type: "string", label: "Raccourci B", placeholder: "ctrl+shift+2" }
+        { key: "keysA", type: "string", i18nLabelKey: "streamdeck.param.hotkeyA", label: "Raccourci A", placeholder: "ctrl+shift+1" },
+        { key: "keysB", type: "string", i18nLabelKey: "streamdeck.param.hotkeyB", label: "Raccourci B", placeholder: "ctrl+shift+2" }
     ],
     sys_text: [
-        { key: "text", type: "string", label: "Texte à saisir", placeholder: "Texte prédéfini…" },
-        { key: "pressEnter", type: "bool", label: "Appuyer sur Entrée après saisie", default: false }
+        { key: "text", type: "string", i18nLabelKey: "streamdeck.param.text", label: "Texte à saisir", i18nPlaceholderKey: "streamdeck.param.textPlaceholder", placeholder: "Texte prédéfini…" },
+        { key: "pressEnter", type: "bool", i18nLabelKey: "streamdeck.param.pressEnter", label: "Appuyer sur Entrée après saisie", default: false }
     ],
     sys_open: [
-        { key: "target", type: "string", label: "Application ou fichier", placeholder: "firefox / ~/Documents/notes.md" }
+        { key: "target", type: "string", i18nLabelKey: "streamdeck.param.openTarget", label: "Application ou fichier", placeholder: "firefox / ~/Documents/notes.md" }
     ],
     sys_url: [
-        { key: "url", type: "string", label: "Adresse web (URL)", placeholder: "https://..." }
+        { key: "url", type: "string", i18nLabelKey: "streamdeck.param.url", label: "Adresse web (URL)", placeholder: "https://..." }
     ],
     sys_command: [
-        { key: "command", type: "string", label: "Commande / script", placeholder: "notify-send 'Hello'" }
+        { key: "command", type: "string", i18nLabelKey: "streamdeck.param.command", label: "Commande / script", placeholder: "notify-send 'Hello'" }
     ]
+}
+
+function paramLabel(paramDef, i18n) {
+    if (!paramDef) return ""
+    const fb = String(paramDef.label || paramDef.key || "")
+    const k = paramDef.i18nLabelKey || (paramDef.key ? ("streamdeck.pluginParam." + paramDef.key) : "")
+    return k ? _tr(i18n, k, null, fb) : fb
+}
+
+function paramPlaceholder(paramDef, i18n) {
+    if (!paramDef) return ""
+    const fb = String(paramDef.placeholder || "")
+    if (!fb && !paramDef.i18nPlaceholderKey) return ""
+    const k = paramDef.i18nPlaceholderKey || (paramDef.key ? ("streamdeck.pluginParamPlaceholder." + paramDef.key) : "")
+    return k ? _tr(i18n, k, null, fb) : fb
+}
+
+function iconPresetLabel(preset, i18n) {
+    if (!preset) return ""
+    const key = "streamdeck.icon." + (preset.id ? preset.id : "auto")
+    return _tr(i18n, key, null, preset.label || "")
 }
 
 function deckCatalogEntries(i18n) {
@@ -198,9 +219,14 @@ function categoryLabelForAction(actionDef, i18n) {
 function describeAction(actionDef, i18n) {
     if (!actionDef) return { title: "", subtitle: "", tooltip: "", iconPath: "", brand: false }
     const title = actionDef.labelKey ? _tr(i18n, actionDef.labelKey, null, actionDef.fallback) : String(actionDef.fallback || actionDef.id || "")
-    const subtitle = actionDef.isPlugin
-        ? (actionDef.description ? String(actionDef.description) : categoryLabelForAction(actionDef, i18n))
-        : (actionDef.descKey ? _tr(i18n, actionDef.descKey, null, actionDef.descFallback || "") : String(actionDef.descFallback || ""))
+    let subtitle = ""
+    if (actionDef.isPlugin) {
+        const fb = actionDef.description ? String(actionDef.description) : categoryLabelForAction(actionDef, i18n)
+        subtitle = actionDef.descKey ? _tr(i18n, actionDef.descKey, null, fb) : fb
+    } else {
+        const dk = actionDef.descKey || (actionDef.id ? ("streamdeck.actionDesc." + actionDef.id) : "")
+        subtitle = dk ? _tr(i18n, dk, null, actionDef.descFallback || "") : String(actionDef.descFallback || "")
+    }
     const tooltip = subtitle ? (title + " — " + subtitle) : title
     return {
         title: title,
@@ -237,9 +263,10 @@ function buildCategoryPills(allActionsList, query, i18n) {
         totals[catId] = (totals[catId] || 0) + 1
         let ok = true
         if (q) {
-            const lbl = (a.labelKey ? _tr(i18n, a.labelKey, null, a.fallback) : String(a.fallback || "")).toLowerCase()
+            const meta = describeAction(a, i18n)
+            const lbl = meta.title.toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()
-            const desc = String(a.description || a.descFallback || "").toLowerCase()
+            const desc = meta.subtitle.toLowerCase()
             ok = lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || String(a.id || "").toLowerCase().indexOf(q) >= 0
         }
         if (ok) {
@@ -374,7 +401,8 @@ function mergePluginActions(registry, targetFilter) {
                 pluginName: plugin.name || plugin.id,
                 source: plugin.source === "user" ? "user" : "builtin",
                 group: "plugin",
-                labelKey: "",
+                labelKey: "streamdeck.pluginAction." + act.id,
+                descKey: "streamdeck.pluginActionDesc." + act.id,
                 fallback: act.name || act.id,
                 description: typeof act.description === "string" ? act.description.trim() : "",
                 category: act.category || plugin.name || plugin.id,

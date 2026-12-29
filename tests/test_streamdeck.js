@@ -369,4 +369,27 @@ check(SD.deckActionParams(SD.actionInfo("audio_mute"))[0].source === "audio_node
 check(SD.deckActionParams(SD.actionInfo("sd_profile"))[0].source === "profiles", "sd_profile uses profiles source on Deck");
 check(SD.deckActionParams(SD.actionInfo("sd_sleep")).length === 0, "sd_sleep requires no extra params on Deck");
 
+// 16. i18n translation resolution for native actions, plugin actions, params and icons
+const enDict = {
+    "streamdeck.action.obsScene": "Scene",
+    "streamdeck.actionDesc.obs_scene": "Switch active OBS scene (PGM/PRV)",
+    "streamdeck.pluginAction.obs_actions.record_toggle": "Recording ON/OFF",
+    "streamdeck.pluginActionDesc.obs_actions.record_toggle": "Start or stop recording",
+    "streamdeck.param.hotkey": "Keyboard shortcut",
+    "streamdeck.pluginParam.sceneName": "OBS scene",
+    "streamdeck.icon.headphones": "Headphones"
+};
+const enI18n = { t: (k, _p, fb) => (Object.prototype.hasOwnProperty.call(enDict, k) ? enDict[k] : fb) };
+const enScene = SD.describeAction(SD.actionInfo("obs_scene"), enI18n);
+check(enScene.title === "Scene" && enScene.subtitle === "Switch active OBS scene (PGM/PRV)", "native action title and description use i18n");
+const enPlugin = SD.mergePluginActions({
+    apiVersion: 1,
+    plugins: [{ id: "obs_actions", name: "OBS", services: ["obs"], actions: [{ id: "obs_actions.record_toggle", name: "Enregistrement ON/OFF", description: "FR", category: "OBS Studio", targets: ["streamdeck", "deck"], params: [{ key: "sceneName", type: "string", label: "Scène OBS" }] }] }]
+}, "streamdeck")[0];
+const enPluginDesc = SD.describeAction(enPlugin, enI18n);
+check(enPluginDesc.title === "Recording ON/OFF" && enPluginDesc.subtitle === "Start or stop recording", "plugin action title and description use i18n");
+check(SD.paramLabel(SD.deckActionParams(SD.actionInfo("sys_hotkey"))[0], enI18n) === "Keyboard shortcut", "native Deck param label uses i18n");
+check(SD.paramLabel(enPlugin.params[0], enI18n) === "OBS scene", "plugin param label uses i18n");
+check(SD.iconPresetLabel(SD.ICON_PRESETS.find(p => p.id === "headphones"), enI18n) === "Headphones", "iconPresetLabel uses i18n");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

@@ -119,7 +119,7 @@ ColumnLayout {
             const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS" : "Utilitaires"
             base.push({
                 kind: "plugin_action::" + act.id,
-                name: act.fallback || act.id,
+                name: SD.describeAction(act, i18n).title,
                 group: grp,
                 w: 10,
                 h: 6,

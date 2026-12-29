@@ -31,7 +31,7 @@ StudioFold {
     readonly property bool hasConfiguredAction: !!(prefs.actionId && prefs.actionId !== "none")
 
     title: hasConfiguredAction && activeDef
-        ? (activeDef.labelKey ? panel.tr(activeDef.labelKey, null, activeDef.fallback) : (activeDef.fallback || activeDef.id))
+        ? SD.describeAction(activeDef, panel.i18n).title
         : panel.tr("studio.pluginAction.fold", null, "Action du bouton (Plugin / M07)")
     enabled: editable
 
@@ -98,7 +98,7 @@ StudioFold {
                 ? panel.curParams[pKey]
                 : (modelData.default !== undefined ? modelData.default : (pType === "bool" ? false : (pType === "int" ? 0 : "")))
 
-            StudioFieldLabel { theme: panel.editorColors; text: String(pRow.modelData.label || pRow.pKey) }
+            StudioFieldLabel { theme: panel.editorColors; text: SD.paramLabel(pRow.modelData, panel.i18n) }
 
             StudioComboBox {
                 visible: pRow.pType === "string" && pRow.srcOpts.length > 0
@@ -119,7 +119,7 @@ StudioFold {
                 font.pixelSize: 13
                 color: panel.editorColors.text
                 placeholderTextColor: panel.editorColors.muted
-                placeholderText: String(pRow.modelData.placeholder || "")
+                placeholderText: SD.paramPlaceholder(pRow.modelData, panel.i18n)
                 text: String(pRow.curVal || "")
                 background: StudioControlBackground { owner: parent; ink: panel.editorColors; down: false; focused: parent.activeFocus; radius: 8 }
                 onEditingFinished: panel.setParam(pRow.pKey, text.trim())
@@ -158,7 +158,7 @@ StudioFold {
     StudioComboBox {
         Layout.fillWidth: true
         popupZoom: panel.win ? panel.win.uiScale : 1
-        model: SD.ICON_PRESETS.map(p => p.label)
+        model: SD.ICON_PRESETS.map(p => SD.iconPresetLabel(p, panel.i18n))
         currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (panel.prefs.iconPath || "")))
         onActivated: idx => {
             if (idx >= 0 && idx < SD.ICON_PRESETS.length)

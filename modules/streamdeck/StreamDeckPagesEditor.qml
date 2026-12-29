@@ -517,9 +517,10 @@ SplitView {
             if (!a || a.id === "none") return false
             if (cat !== "all" && SD.categoryIdForAction(a) !== cat) return false
             if (!q) return true
-            const lbl = (a.labelKey ? tr(a.labelKey, null, a.fallback) : a.fallback).toLowerCase()
+            const meta = SD.describeAction(a, i18n)
+            const lbl = meta.title.toLowerCase()
             const catName = String(a.category || a.group || "").toLowerCase()
-            const desc = String(a.description || a.descFallback || "").toLowerCase()
+            const desc = meta.subtitle.toLowerCase()
             return lbl.indexOf(q) >= 0 || catName.indexOf(q) >= 0 || desc.indexOf(q) >= 0 || a.id.toLowerCase().indexOf(q) >= 0
         })
     }
@@ -4134,7 +4135,7 @@ SplitView {
                                         ? editor.activeKeyCfg.params[pKey]
                                         : (modelData.default !== undefined ? modelData.default : (pType === "bool" ? false : (pType === "int" ? 0 : "")))
                                     function commitParam(val) { const patch = {}; patch[pKey] = val; editor.updateSelectedKey({ params: patch }) }
-                                    Text { text: String(dynParam.modelData.label || dynParam.pKey); font.pixelSize: 12; color: editor.colors.muted; textFormat: Text.PlainText }
+                                    Text { text: SD.paramLabel(dynParam.modelData, editor.i18n); font.pixelSize: 12; color: editor.colors.muted; textFormat: Text.PlainText }
                                     Studio.StudioComboBox {
                                         visible: dynParam.pType === "string" && dynParam.sourceOpts.length > 0
                                         Layout.fillWidth: true; popupZoom: editor.zoom; model: dynParam.sourceOpts
@@ -4144,7 +4145,7 @@ SplitView {
                                     TextField {
                                         visible: dynParam.pType === "string" || dynParam.pType === "color"
                                         Layout.fillWidth: true; implicitHeight: 34; font.pixelSize: 13; color: editor.colors.text; placeholderTextColor: editor.colors.muted
-                                        placeholderText: String(dynParam.modelData.placeholder || ""); text: String(dynParam.curVal || "")
+                                        placeholderText: SD.paramPlaceholder(dynParam.modelData, editor.i18n); text: String(dynParam.curVal || "")
                                         background: Studio.StudioControlBackground { owner: parent; ink: editor.colors; down: false; focused: parent.activeFocus; radius: 8 }
                                         onEditingFinished: dynParam.commitParam(text.trim())
                                     }
@@ -4376,7 +4377,7 @@ SplitView {
                                     Layout.fillWidth: true; spacing: 6
                                     Studio.StudioComboBox {
                                         Layout.fillWidth: true; popupZoom: editor.zoom
-                                        model: SD.ICON_PRESETS.map(p => p.label)
+                                        model: { void editor.activeLocale; return SD.ICON_PRESETS.map(p => SD.iconPresetLabel(p, editor.i18n)) }
                                         currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (editor.activeKeyCfg.iconPath || "")))
                                         onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) editor.updateSelectedKey({ iconPath: SD.ICON_PRESETS[idx].path }) }
                                     }
@@ -4408,7 +4409,7 @@ SplitView {
                                     Layout.fillWidth: true; spacing: 6
                                     Studio.StudioComboBox {
                                         Layout.fillWidth: true; popupZoom: editor.zoom
-                                        model: SD.ICON_PRESETS.map((p, i) => i === 0 ? editor.tr("streamdeck.inspector.sameAsIdle", null, "Identique") : p.label)
+                                        model: { void editor.activeLocale; return SD.ICON_PRESETS.map((p, i) => i === 0 ? editor.tr("streamdeck.inspector.sameAsIdle", null, "Identique") : SD.iconPresetLabel(p, editor.i18n)) }
                                         currentIndex: Math.max(0, SD.ICON_PRESETS.findIndex(p => p.path === (editor.activeKeyCfg.activeIconPath || "")))
                                         onActivated: idx => { if (idx >= 0 && idx < SD.ICON_PRESETS.length) editor.updateSelectedKey({ activeIconPath: SD.ICON_PRESETS[idx].path }) }
                                     }
