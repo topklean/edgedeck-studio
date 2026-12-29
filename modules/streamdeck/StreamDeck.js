@@ -106,6 +106,85 @@ function actionHasParams(actionDef) {
     return !!NATIVE_PARAM_ACTIONS[actionDef.id]
 }
 
+var DECK_EXPOSED_NATIVE_ACTIONS = [
+    { id: "audio_mute",        deckGroup: "Audio" },
+    { id: "deck_page",         deckGroup: "Utilitaires" },
+    { id: "deck_prev_page",    deckGroup: "Utilitaires" },
+    { id: "deck_next_page",    deckGroup: "Utilitaires" },
+    { id: "deck_overview",     deckGroup: "Utilitaires" },
+    { id: "deck_studio",       deckGroup: "Utilitaires" },
+    { id: "sd_profile",        deckGroup: "Utilitaires" },
+    { id: "sd_sleep",          deckGroup: "Utilitaires" },
+    { id: "sd_timer",          deckGroup: "Utilitaires" },
+    { id: "sys_hotkey",        deckGroup: "Utilitaires" },
+    { id: "sys_hotkey_switch", deckGroup: "Utilitaires" },
+    { id: "sys_text",          deckGroup: "Utilitaires" },
+    { id: "sys_open",          deckGroup: "Utilitaires" },
+    { id: "sys_url",           deckGroup: "Utilitaires" },
+    { id: "sys_command",       deckGroup: "Utilitaires" }
+]
+
+var DECK_NATIVE_PARAM_SCHEMAS = {
+    audio_mute: [
+        { key: "nodeKey", labelKey: "nodeLabel", type: "string", label: "Périphérique / source PipeWire", source: "audio_nodes", placeholder: "Clé du nœud audio…" }
+    ],
+    deck_page: [
+        { key: "pageId", labelKey: "pageName", type: "string", label: "Page EdgeDeck cible", source: "deck_pages", placeholder: "ID de la page…" }
+    ],
+    sd_profile: [
+        { key: "profileId", labelKey: "profileName", type: "string", label: "Profil EdgeDeck cible", source: "profiles", placeholder: "Vide = profil suivant (cycle)" }
+    ],
+    sd_timer: [
+        { key: "durationSec", type: "int", label: "Durée (secondes)", default: 60, min: 1, max: 3600 }
+    ],
+    sys_hotkey: [
+        { key: "keys", type: "string", label: "Raccourci clavier", placeholder: "ctrl+shift+m" }
+    ],
+    sys_hotkey_switch: [
+        { key: "keysA", type: "string", label: "Raccourci A", placeholder: "ctrl+shift+1" },
+        { key: "keysB", type: "string", label: "Raccourci B", placeholder: "ctrl+shift+2" }
+    ],
+    sys_text: [
+        { key: "text", type: "string", label: "Texte à saisir", placeholder: "Texte prédéfini…" },
+        { key: "pressEnter", type: "bool", label: "Appuyer sur Entrée après saisie", default: false }
+    ],
+    sys_open: [
+        { key: "target", type: "string", label: "Application ou fichier", placeholder: "firefox / ~/Documents/notes.md" }
+    ],
+    sys_url: [
+        { key: "url", type: "string", label: "Adresse web (URL)", placeholder: "https://..." }
+    ],
+    sys_command: [
+        { key: "command", type: "string", label: "Commande / script", placeholder: "notify-send 'Hello'" }
+    ]
+}
+
+function deckCatalogEntries(i18n) {
+    const out = []
+    for (let i = 0; i < DECK_EXPOSED_NATIVE_ACTIONS.length; ++i) {
+        const entry = DECK_EXPOSED_NATIVE_ACTIONS[i]
+        const info = actionInfo(entry.id)
+        if (!info || info.id === "none") continue
+        const label = info.labelKey ? _tr(i18n, info.labelKey, null, info.fallback) : info.fallback
+        out.push({
+            kind: "plugin_action::" + info.id,
+            name: label,
+            group: entry.deckGroup,
+            w: 10,
+            h: 6,
+            mw: 5,
+            mh: 4
+        })
+    }
+    return out
+}
+
+function deckActionParams(actionDef) {
+    if (!actionDef || !actionDef.id || actionDef.id === "none") return []
+    if (actionDef.isPlugin) return Array.isArray(actionDef.params) ? actionDef.params : []
+    return Array.isArray(DECK_NATIVE_PARAM_SCHEMAS[actionDef.id]) ? DECK_NATIVE_PARAM_SCHEMAS[actionDef.id] : []
+}
+
 function categoryLabelForAction(actionDef, i18n) {
     const catId = categoryIdForAction(actionDef)
     for (let i = 0; i < ACTION_CATEGORIES.length; ++i) {

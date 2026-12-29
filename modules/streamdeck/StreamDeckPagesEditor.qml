@@ -819,7 +819,7 @@ SplitView {
         if (source === "obs_profiles") return Array.isArray(obsProfilesList) ? obsProfilesList : []
         if (source === "obs_sources") {
             const sc = String(activeKeyCfg.params.sceneName || "")
-            return (typeof obsSceneSourcesProvider === "function" && sc) ? obsSceneSourcesProvider(sc) : []
+            return typeof obsSceneSourcesProvider === "function" ? obsSceneSourcesProvider(sc) : []
         }
         if (source === "obs_filters") {
             const sr = String(activeKeyCfg.params.sourceName || "")
@@ -3680,8 +3680,10 @@ SplitView {
                                 visible: editor.activeKeyCfg.actionType === "obs_source_toggle" || editor.activeKeyCfg.actionType === "obs_filter_toggle"
                                 Layout.fillWidth: true; spacing: 4
                                 readonly property var sourcesForScene: {
-                                    const s = String(editor.activeKeyCfg.params.sceneName || "")
-                                    return (typeof editor.obsSceneSourcesProvider === "function" && s) ? editor.obsSceneSourcesProvider(s) : []
+                                    const s = editor.activeKeyCfg.actionType === "obs_filter_toggle"
+                                        ? ""
+                                        : String(editor.activeKeyCfg.params.sceneName || "")
+                                    return typeof editor.obsSceneSourcesProvider === "function" ? editor.obsSceneSourcesProvider(s) : []
                                 }
                                 Text { text: editor.tr("streamdeck.param.obsSource", null, "Source OBS"); font.pixelSize: 12; color: editor.colors.muted }
                                 Studio.StudioComboBox {

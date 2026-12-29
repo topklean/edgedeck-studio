@@ -211,9 +211,9 @@ ColumnLayout {
             obsProfilesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsProfiles()) : []
             obsSceneSourcesProvider: editorPage.sdRuntime ? (sc => editorPage.sdRuntime.obsSceneSources(sc)) : null
             obsSourceFiltersProvider: editorPage.sdRuntime ? (sr => editorPage.sdRuntime.obsSourceFilters(sr)) : null
-            obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsMacros()) : []
+            obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.win && editorPage.win.store ? editorPage.win.store.revision : 0, editorPage.sdRuntime.obsMacros()) : []
             audioNodesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.audioNodesList()) : []
-            deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.deckPagesList()) : []
+            deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.win && editorPage.win.store ? editorPage.win.store.revision : 0, editorPage.sdRuntime.deckPagesList()) : []
             profilesList: editorPage.sdRuntime ? (editorPage.win && editorPage.win.service && editorPage.win.service.profiles ? editorPage.win.service.profiles.revision : 0, editorPage.sdRuntime.profilesList()) : []
             setDevicePageReal: editorPage.sdRuntime ? ((s, pid) => editorPage.sdRuntime.setDevicePage(s, pid)) : null
             addPageReal: editorPage.sdRuntime ? ((s, n) => editorPage.sdRuntime.addPage(s, n)) : null

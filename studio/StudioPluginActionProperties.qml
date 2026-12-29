@@ -30,8 +30,8 @@ StudioFold {
     readonly property var activeDef: SD.findActionDef(prefs.actionId || "none", pluginActions)
     readonly property bool hasConfiguredAction: !!(prefs.actionId && prefs.actionId !== "none")
 
-    title: hasConfiguredAction && activeDef && activeDef.fallback
-        ? activeDef.fallback
+    title: hasConfiguredAction && activeDef
+        ? (activeDef.labelKey ? panel.tr(activeDef.labelKey, null, activeDef.fallback) : (activeDef.fallback || activeDef.id))
         : panel.tr("studio.pluginAction.fold", null, "Action du bouton (Plugin / M07)")
     enabled: editable
 
@@ -40,24 +40,28 @@ StudioFold {
         win.store.setPluginSetting(win.selected.wid, PluginAction.contract, key, value)
     }
 
-    function setParam(key, value) {
+    function setParam(key, value, labelKey, labelVal) {
         if (!editable) return
         const next = Object.assign({}, curParams)
         next[key] = value
+        if (labelKey) next[labelKey] = labelVal !== undefined ? labelVal : ""
         setPref("paramsJson", JSON.stringify(next))
     }
 
     function optionsForSource(source) {
         if (!sdRuntime) return []
-        if (source === "obs_scenes") return sdRuntime.obsScenes()
-        if (source === "obs_sources") return curParams.sceneName ? sdRuntime.obsSceneSources(String(curParams.sceneName)) : []
-        if (source === "obs_filters") return curParams.sourceName ? sdRuntime.obsSourceFilters(String(curParams.sourceName)) : []
-        if (source === "obs_macros") return sdRuntime.obsMacros().map(m => m.wid)
-        if (source === "obs_inputs") return sdRuntime.obsInputs()
-        if (source === "obs_collections") return sdRuntime.obsCollections()
-        if (source === "obs_profiles") return sdRuntime.obsProfiles()
-        if (source === "audio_nodes") return sdRuntime.audioNodesList().map(n => n.key)
-        if (source === "deck_pages") return sdRuntime.deckPagesList().map(p => p.pid)
+        const wrap = arr => arr.map(v => ({ value: String(v), label: String(v) }))
+        if (source === "obs_scenes") return wrap(sdRuntime.obsScenes())
+        if (source === "obs_sources") return wrap(sdRuntime.obsSceneSources(String(curParams.sceneName || "")))
+        if (source === "obs_filters") return curParams.sourceName ? wrap(sdRuntime.obsSourceFilters(String(curParams.sourceName))) : []
+        if (source === "obs_macros") return sdRuntime.obsMacros().map(m => ({ value: m.wid, label: m.title }))
+        if (source === "obs_inputs") return wrap(sdRuntime.obsInputs())
+        if (source === "obs_collections") return wrap(sdRuntime.obsCollections())
+        if (source === "obs_profiles") return wrap(sdRuntime.obsProfiles())
+        if (source === "audio_nodes") return sdRuntime.audioNodesList().map(n => ({ value: n.key, label: n.label }))
+        if (source === "deck_pages") return sdRuntime.deckPagesList().map(p => ({ value: p.pid, label: p.name }))
+        if (source === "profiles") return [{ value: "", label: panel.tr("streamdeck.param.profileNext", null, "Profil suivant (cycle)") }]
+            .concat(sdRuntime.profilesList().map(p => ({ value: p.id, label: p.name })))
         return []
     }
 
@@ -78,16 +82,16 @@ StudioFold {
         }
     }
 
-    // Declarative parameters for M07 plugin actions
+    // Declarative parameters for M07 plugin and native Deck actions
     Repeater {
-        model: (panel.activeDef && panel.activeDef.isPlugin && Array.isArray(panel.activeDef.params))
-            ? panel.activeDef.params : []
+        model: SD.deckActionParams(panel.activeDef)
         delegate: ColumnLayout {
             id: pRow
             required property var modelData
             Layout.fillWidth: true
             spacing: 4
             readonly property string pKey: String(modelData.key || "")
+            readonly property string pLabelKey: String(modelData.labelKey || "")
             readonly property string pType: String(modelData.type || "string")
             readonly property var srcOpts: modelData.source ? panel.optionsForSource(modelData.source) : []
             readonly property var curVal: panel.curParams[pKey] !== undefined
@@ -100,15 +104,16 @@ StudioFold {
                 visible: pRow.pType === "string" && pRow.srcOpts.length > 0
                 Layout.fillWidth: true
                 popupZoom: panel.win ? panel.win.uiScale : 1
-                model: pRow.srcOpts
-                currentIndex: Math.max(0, pRow.srcOpts.indexOf(String(pRow.curVal || "")))
+                model: pRow.srcOpts.map(o => o.label)
+                currentIndex: Math.max(0, pRow.srcOpts.findIndex(o => o.value === String(pRow.curVal || "")))
                 onActivated: idx => {
-                    if (idx >= 0 && idx < pRow.srcOpts.length) panel.setParam(pRow.pKey, pRow.srcOpts[idx])
+                    if (idx >= 0 && idx < pRow.srcOpts.length)
+                        panel.setParam(pRow.pKey, pRow.srcOpts[idx].value, pRow.pLabelKey, pRow.srcOpts[idx].value ? pRow.srcOpts[idx].label : "")
                 }
             }
 
             TextField {
-                visible: pRow.pType === "string" || pRow.pType === "color"
+                visible: (pRow.pType === "string" && !pRow.pLabelKey) || pRow.pType === "color"
                 Layout.fillWidth: true
                 implicitHeight: 34
                 font.pixelSize: 13

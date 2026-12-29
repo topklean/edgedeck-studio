@@ -355,4 +355,18 @@ check(SD.describeAction(samplePluginActions[0], null).subtitle === "Action sans 
 check(SD.describeAction(samplePluginActions[1], null).subtitle === "OBS Studio", "describeAction falls back to business category instead of 'Plugin'");
 check(SD.categoryLabelForAction(samplePluginActions[0], null) === "OBS Studio", "categoryLabelForAction returns business category label");
 
+// 15. Deck parity: exposed native actions catalog & declarative params
+const deckEntries = SD.deckCatalogEntries(null);
+check(deckEntries.length === 15, "deckCatalogEntries exposes 15 native actions to Deck");
+const audioMuteEntry = deckEntries.find(e => e.kind === "plugin_action::audio_mute");
+check(audioMuteEntry && audioMuteEntry.group === "Audio", "audio_mute exposed under Audio group on Deck");
+const sysHotkeyEntry = deckEntries.find(e => e.kind === "plugin_action::sys_hotkey");
+check(sysHotkeyEntry && sysHotkeyEntry.group === "Utilitaires", "sys_hotkey exposed under Utilitaires group on Deck");
+const sleepEntry = deckEntries.find(e => e.kind === "plugin_action::sd_sleep");
+check(sleepEntry && sleepEntry.group === "Utilitaires", "sd_sleep exposed under Utilitaires group on Deck");
+check(SD.deckActionParams(SD.actionInfo("sys_hotkey")).length === 1, "sys_hotkey exposes declarative params on Deck");
+check(SD.deckActionParams(SD.actionInfo("audio_mute"))[0].source === "audio_nodes", "audio_mute uses audio_nodes source on Deck");
+check(SD.deckActionParams(SD.actionInfo("sd_profile"))[0].source === "profiles", "sd_profile uses profiles source on Deck");
+check(SD.deckActionParams(SD.actionInfo("sd_sleep")).length === 0, "sd_sleep requires no extra params on Deck");
+
 console.log(`PASS test_streamdeck.js (${passed} assertions)`);

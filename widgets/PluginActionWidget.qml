@@ -36,7 +36,7 @@ Button {
         bgColor: prefs.bgColor || "",
         activeColor: prefs.activeColor || "",
         params: actionParams
-    }, liveState, theme, i18n, pluginActions)
+    }, liveState, theme, i18n, pluginActions, widgetId ? ("widget:" + widgetId) : "")
 
     function iconUrlFor(relPath) {
         if (!relPath) return ""

@@ -3,6 +3,7 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 import "../StreamDeck.js" as SD
+import "../../../widgets/ObsMacro.js" as ObsMacro
 
 // Shell lifetime M05 service bridge + persistent M06 HID worker manager.
 // Never duplicates OBS, PipeWire, MusicService or DashboardStore instances.
@@ -441,9 +442,37 @@ Singleton {
         return o && Array.isArray(o.profiles) ? o.profiles : []
     }
 
+    function obsAllSources() {
+        const o = host && host.obs ? host.obs : null
+        if (!o) return []
+        const seen = Object.create(null)
+        const out = []
+        if (o.scene_items && typeof o.scene_items === "object") {
+            const sceneNames = Object.keys(o.scene_items)
+            for (let i = 0; i < sceneNames.length; ++i) {
+                const arr = o.scene_items[sceneNames[i]]
+                if (!Array.isArray(arr)) continue
+                for (let j = 0; j < arr.length; ++j) {
+                    const name = arr[j] && arr[j].name ? String(arr[j].name).trim() : ""
+                    if (name && !seen[name]) { seen[name] = true; out.push(name) }
+                }
+            }
+        }
+        if (Array.isArray(o.inputs)) {
+            for (let k = 0; k < o.inputs.length; ++k) {
+                const name = String(o.inputs[k] || "").trim()
+                if (name && !seen[name]) { seen[name] = true; out.push(name) }
+            }
+        }
+        out.sort((a, b) => a.localeCompare(b))
+        return out
+    }
+
     function obsSceneSources(sceneName) {
         const o = host && host.obs ? host.obs : null
-        if (!o || !o.scene_items || !sceneName) return []
+        if (!o) return []
+        if (!sceneName) return obsAllSources()
+        if (!o.scene_items) return []
         const arr = o.scene_items[sceneName]
         return Array.isArray(arr) ? arr.map(it => it && it.name ? String(it.name) : "").filter(s => s.length > 0) : []
     }
@@ -458,16 +487,30 @@ Singleton {
     function obsMacros() {
         const dash = host && typeof host.profileGlobalStore === "function" ? host.profileGlobalStore() : null
         if (!dash || !dash.widgets) return []
+        const pageNames = Object.create(null)
+        if (dash.pages) {
+            for (let p = 0; p < dash.pages.count; ++p) {
+                const pg = dash.pages.get(p)
+                if (pg && pg.pid) pageNames[String(pg.pid)] = String(pg.name || "")
+            }
+        }
         const out = []
+        let fallbackIdx = 0
         for (let i = 0; i < dash.widgets.count; ++i) {
             const w = dash.widgets.get(i)
             if (!w || w.kind !== "obs_macro") continue
+            fallbackIdx += 1
             let steps = []
             try {
-                const parsed = JSON.parse(w.macroStepsJson || "[]")
-                if (Array.isArray(parsed)) steps = parsed
+                const eff = JSON.parse(ObsMacro.effective(dash, w.wid))
+                if (eff && Array.isArray(eff.steps)) steps = eff.steps
             } catch (_) {}
-            out.push({ wid: String(w.wid || ""), title: String(w.title || w.wid || "Macro"), steps: steps })
+            const rawLabel = String(w.label || "").trim()
+            const baseName = rawLabel || ("Macro OBS #" + fallbackIdx)
+            const pgName = w.pid && pageNames[String(w.pid)] ? pageNames[String(w.pid)] : ""
+            const stepTag = steps.length + (steps.length > 1 ? " étapes" : " étape")
+            const detail = pgName ? (pgName + " · " + stepTag) : stepTag
+            out.push({ wid: String(w.wid || ""), title: baseName + " (" + detail + ")", label: baseName, steps: steps })
         }
         return out
     }
@@ -498,6 +541,11 @@ Singleton {
             if (p) out.push({ pid: String(p.pid || ""), name: String(p.name || p.pid || "Page") })
         }
         return out
+    }
+
+    function _slotKey(ctx) {
+        if (ctx && ctx.widgetId) return "widget:" + String(ctx.widgetId)
+        return (ctx && ctx.serial ? ctx.serial : "") + ":" + (ctx && ctx.pageId ? ctx.pageId : "") + ":" + (ctx && ctx.key !== undefined ? ctx.key : -1)
     }
 
     // --- M05/M06 Action dispatcher (shared by Stream Deck keys AND Deck plugin_action widgets) ---
@@ -682,7 +730,7 @@ Singleton {
             return setDeviceBrightness(ctx.serial, SD.nextBrightnessLevel(devCfg.brightness, p))
         }
         if (t === "sd_sleep") {
-            if (p.allDevices === true) {
+            if (p.allDevices === true || !ctx.serial) {
                 if (_allDevicesSleeping()) {
                     _wakeAllSleeping()
                     return true
@@ -714,7 +762,7 @@ Singleton {
             return true
         }
         if (t === "sd_timer") {
-            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const slotKey = _slotKey(ctx)
             const defSec = Math.max(1, Math.round(Number(p.durationSec) || 60))
             const map = Object.assign({}, _timersByKey)
             const cur = map[slotKey]
@@ -736,7 +784,7 @@ Singleton {
             return true
         }
         if (t === "sd_multi_switch") {
-            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const slotKey = _slotKey(ctx)
             const map = Object.assign({}, _switchStateByKey)
             const nextB = !map[slotKey]
             map[slotKey] = nextB
@@ -750,7 +798,7 @@ Singleton {
             return _enqueueSysAction("hotkey", { keys: String(p.keys || "") })
         }
         if (t === "sys_hotkey_switch") {
-            const slotKey = (ctx.serial || "") + ":" + (ctx.pageId || "") + ":" + (ctx.key !== undefined ? ctx.key : -1)
+            const slotKey = _slotKey(ctx)
             const map = Object.assign({}, _switchStateByKey)
             const nextB = !map[slotKey]
             map[slotKey] = nextB
