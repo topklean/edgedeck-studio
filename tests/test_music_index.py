@@ -245,6 +245,37 @@ class TestMusicIndex(unittest.TestCase):
         self.assertEqual(rnd_filtered['totalCount'], 1)
         self.assertEqual(rnd_filtered['tracks'][0]['title'], 'Zelda')
 
+    def test_manual_cover_refresh_and_back_cover_detection(self):
+        alb = self.music / 'Daft Punk' / 'Homework'
+        alb.mkdir(parents=True, exist_ok=True)
+        _write_wav(alb / '01 - Daftendirekt.wav')
+
+        # Initial scan: no covers yet
+        ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
+        tr = mi.query_tracks(cache_root=self.cache)['tracks'][0]
+        self.assertEqual(tr['coverPath'], '')
+        self.assertEqual(tr['backCoverPath'], '')
+
+        # User drops back.jpg first -> must NOT be used as front cover, only as backCoverPath!
+        back_file = alb / 'back.jpg'
+        back_file.write_bytes(b'\xff\xd8\xff\xe0FAKEBACK')
+        ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
+        tr2 = mi.query_tracks(cache_root=self.cache)['tracks'][0]
+        self.assertEqual(tr2['coverPath'], '')
+        self.assertEqual(tr2['backCoverPath'], str(back_file))
+        self.assertTrue(tr2['backCoverUrl'].startswith('file://'))
+
+        # User drops cover.jpg manually (without touching audio file) -> Re-index detects it immediately
+        front_file = alb / 'cover.jpg'
+        front_file.write_bytes(b'\xff\xd8\xff\xe0FAKEFRONT')
+        res = ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
+        self.assertEqual(res['updated'], 1)
+        tr3 = mi.query_tracks(cache_root=self.cache)['tracks'][0]
+        self.assertEqual(tr3['coverPath'], str(front_file))
+        self.assertEqual(tr3['coverSource'], 'folder')
+        self.assertTrue(tr3['coverFullUrl'].startswith('file://'))
+        self.assertEqual(tr3['backCoverPath'], str(back_file))
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -242,6 +242,7 @@ Design.EdgeSurface {
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: demoPreview ? "" : (liveServiceBound ? musicService.currentCoverUrl : "")
     readonly property string currentFullCoverUrl: demoPreview ? "" : (liveServiceBound ? (musicService.currentFullCoverUrl || musicService.currentCoverUrl) : "")
+    readonly property string currentBackCoverUrl: demoPreview ? "" : (liveServiceBound ? (musicService.currentBackCoverUrl || "") : "")
     readonly property bool currentTrackIsFavorite: !preview && liveBound && musicService.currentTrackIsFavorite
     readonly property var upNextInfo: {
         if (demoPreview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])

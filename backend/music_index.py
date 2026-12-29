@@ -125,6 +125,7 @@ def open_db(db_path):
             channels INTEGER NOT NULL DEFAULT 0,
             cover_path TEXT NOT NULL DEFAULT '',
             cover_source TEXT NOT NULL DEFAULT '',
+            back_cover_path TEXT NOT NULL DEFAULT '',
             search_blob TEXT NOT NULL DEFAULT ''
         );
         CREATE INDEX IF NOT EXISTS idx_tracks_source ON tracks(source_root);
@@ -156,6 +157,9 @@ def open_db(db_path):
             attempted_at INTEGER NOT NULL DEFAULT 0
         );
     ''')
+    cols = {r['name'] for r in conn.execute('PRAGMA table_info(tracks)')}
+    if 'back_cover_path' not in cols:
+        conn.execute("ALTER TABLE tracks ADD COLUMN back_cover_path TEXT NOT NULL DEFAULT ''")
     return conn
 
 
@@ -309,6 +313,25 @@ def infer_path_metadata(track_path, source_root, raw_meta):
     }
 
 
+BACK_COVER_STEMS = (
+    'back', 'rear', 'verso', 'backcover', 'coverback', 'albumback',
+    'inlay', 'tray', 'traycard',
+)
+
+
+def _is_back_cover_compact(compact):
+    if not compact or 'front' in compact:
+        return False
+    if compact in BACK_COVER_STEMS:
+        return True
+    return (
+        compact.endswith('back')
+        or compact.startswith('back')
+        or compact.endswith('rear')
+        or compact.endswith('verso')
+    )
+
+
 def _scan_dir_images(dir_path, is_cover_fn, cover_priority_stems, cover_keywords, dir_img_cache):
     if dir_path in dir_img_cache:
         return dir_img_cache[dir_path]
@@ -328,7 +351,10 @@ def _scan_dir_images(dir_path, is_cover_fn, cover_priority_stems, cover_keywords
                     continue
                 stem = os.path.splitext(name)[0].lower()
                 compact = re.sub(r'[\s_\-\.]+', '', stem)
-                if compact in cover_priority_stems:
+                if _is_back_cover_compact(compact):
+                    back_idx = BACK_COVER_STEMS.index(compact) if compact in BACK_COVER_STEMS else len(BACK_COVER_STEMS)
+                    rank = (4, back_idx, name.lower())
+                elif compact in cover_priority_stems:
                     rank = (1, cover_priority_stems.index(compact), name.lower())
                 elif any(k in compact for k in cover_keywords):
                     rank = (2, 0, name.lower())
@@ -342,10 +368,24 @@ def _scan_dir_images(dir_path, is_cover_fn, cover_priority_stems, cover_keywords
     return entries
 
 
+def _first_front_image(entries):
+    for rank, _stem, full in entries:
+        if rank[0] < 4:
+            return full
+    return ''
+
+
+def _first_back_image(entries):
+    for rank, _stem, full in entries:
+        if rank[0] == 4:
+            return full
+    return ''
+
+
 def find_cover_with_parents(track_path, source_root, is_cover_fn, cover_priority_stems, cover_keywords, dir_img_cache=None, max_parent_levels=2):
-    """Find best local cover art for a track:
+    """Find best local front cover art for a track:
     1) Track-named image in same folder
-    2) Best cover image in same folder
+    2) Best front cover image in same folder (excludes back/rear/verso)
     3) Dedicated artwork subfolder (Covers/, Scans/, Artwork/...) in same or parent folder
     4) Cover image in parent folder(s) up to max_parent_levels, strictly below source_root.
     """
@@ -355,11 +395,12 @@ def find_cover_with_parents(track_path, source_root, is_cover_fn, cover_priority
 
     # 1 & 2: Immediate directory
     local_imgs = _scan_dir_images(folder, is_cover_fn, cover_priority_stems, cover_keywords, cache)
-    for _rank, stem, full in local_imgs:
-        if stem == track_stem:
+    for rank, stem, full in local_imgs:
+        if rank[0] < 4 and stem == track_stem:
             return full, 'folder'
-    if local_imgs:
-        return local_imgs[0][2], 'folder'
+    front = _first_front_image(local_imgs)
+    if front:
+        return front, 'folder'
 
     # 3: Artwork subfolder directly inside current folder (e.g. Album/Scans/cover.jpg)
     def _check_art_subdirs(base_dir):
@@ -377,8 +418,9 @@ def find_cover_with_parents(track_path, source_root, is_cover_fn, cover_priority
             subdirs = []
         for sd in subdirs:
             imgs = _scan_dir_images(sd, is_cover_fn, cover_priority_stems, cover_keywords, cache)
-            if imgs:
-                best = imgs[0][2]
+            cand = _first_front_image(imgs)
+            if cand:
+                best = cand
                 break
         cache[sub_key] = best
         return best
@@ -396,14 +438,70 @@ def find_cover_with_parents(track_path, source_root, is_cover_fn, cover_priority
         if source_root and not _strictly_below_root(parent, source_root):
             break
         p_imgs = _scan_dir_images(parent, is_cover_fn, cover_priority_stems, cover_keywords, cache)
-        if p_imgs:
-            return p_imgs[0][2], 'parent'
+        p_front = _first_front_image(p_imgs)
+        if p_front:
+            return p_front, 'parent'
         p_sub = _check_art_subdirs(parent)
         if p_sub:
             return p_sub, 'parent'
         cur = parent
 
     return '', ''
+
+
+def find_back_cover_with_parents(track_path, source_root, is_cover_fn, cover_priority_stems, cover_keywords, dir_img_cache=None, max_parent_levels=2):
+    """Find best local back/rear cover art (back.jpg, rear.jpg, verso.jpg, etc.) reusing dir_img_cache."""
+    cache = dir_img_cache if dir_img_cache is not None else {}
+    folder = os.path.normpath(os.path.dirname(track_path))
+
+    local_imgs = _scan_dir_images(folder, is_cover_fn, cover_priority_stems, cover_keywords, cache)
+    back = _first_back_image(local_imgs)
+    if back:
+        return back
+
+    def _check_back_subdirs(base_dir):
+        sub_key = ('__backsub__', base_dir)
+        if sub_key in cache:
+            return cache[sub_key]
+        best = ''
+        try:
+            with os.scandir(base_dir) as it:
+                subdirs = sorted(
+                    (de.path for de in it if not de.name.startswith('.') and de.name.lower() in COVER_SUBDIR_NAMES and de.is_dir()),
+                    key=lambda p: p.lower(),
+                )
+        except OSError:
+            subdirs = []
+        for sd in subdirs:
+            imgs = _scan_dir_images(sd, is_cover_fn, cover_priority_stems, cover_keywords, cache)
+            cand = _first_back_image(imgs)
+            if cand:
+                best = cand
+                break
+        cache[sub_key] = best
+        return best
+
+    art_sub = _check_back_subdirs(folder)
+    if art_sub:
+        return art_sub
+
+    cur = folder
+    for _ in range(max_parent_levels):
+        parent = os.path.normpath(os.path.dirname(cur))
+        if not parent or parent == cur:
+            break
+        if source_root and not _strictly_below_root(parent, source_root):
+            break
+        p_imgs = _scan_dir_images(parent, is_cover_fn, cover_priority_stems, cover_keywords, cache)
+        p_back = _first_back_image(p_imgs)
+        if p_back:
+            return p_back
+        p_sub = _check_back_subdirs(parent)
+        if p_sub:
+            return p_sub
+        cur = parent
+
+    return ''
 
 
 def _walk_audio_files(source_folders, excluded_set, is_audio_fn, max_depth=MAX_INDEX_DEPTH, max_tracks=MAX_INDEX_TRACKS, progress_cb=None):
@@ -549,8 +647,11 @@ def sync_index(
     )
 
     existing = {}
-    for row in conn.execute('SELECT path, mtime_ns, size, source_root, cover_path FROM tracks'):
-        existing[row['path']] = (row['mtime_ns'], row['size'], row['source_root'], row['cover_path'])
+    for row in conn.execute('SELECT path, mtime_ns, size, source_root, cover_path, cover_source, back_cover_path FROM tracks'):
+        existing[row['path']] = (
+            row['mtime_ns'], row['size'], row['source_root'],
+            row['cover_path'] or '', row['cover_source'] or '', row['back_cover_path'] or '',
+        )
 
     overrides = {}
     for row in conn.execute('SELECT * FROM enrich_overrides'):
@@ -573,6 +674,7 @@ def sync_index(
 
     seen_paths = set()
     to_upsert = []
+    cover_updates = []
     added = 0
     updated = 0
     unchanged = 0
@@ -586,9 +688,9 @@ def sync_index(
             mtime_ns, size, title, artist, album_artist, album, album_key,
             disc_number, track_number, year, genre, duration, format, codec,
             lossless, sample_rate, bit_depth, bitrate_kbps, channels,
-            cover_path, cover_source, search_blob
+            cover_path, cover_source, back_cover_path, search_blob
         ) VALUES (
-            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+            ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
         )
     '''
 
@@ -597,9 +699,35 @@ def sync_index(
         processed += 1
         prev = existing.get(fpath)
         if prev is not None and prev[0] == mtime_ns and prev[1] == size and prev[2] == src_root:
-            # Also confirm cached cover file still exists if one was recorded
-            if not prev[3] or os.path.isfile(prev[3]):
-                unchanged += 1
+            prev_cov, prev_src, prev_back = prev[3], prev[4], prev[5]
+            # Confirm cached cover file still exists if one was recorded (embedded/online)
+            if not prev_cov or os.path.isfile(prev_cov):
+                new_cov, new_src = prev_cov, prev_src
+                # Lightweight folder cover refresh (cached per-directory in dir_img_cache):
+                # lets manually dropped cover.jpg / folder.jpg be picked up on Re-index without re-reading audio tags.
+                if prev_src in ('', 'folder', 'parent', 'online'):
+                    f_cov, f_src = find_cover_with_parents(
+                        fpath, src_root, is_cover_fn, cover_priority_stems, cover_keywords,
+                        dir_img_cache=dir_img_cache,
+                    )
+                    if f_cov:
+                        new_cov, new_src = f_cov, f_src
+                    elif prev_src in ('folder', 'parent'):
+                        ov = overrides.get(fpath)
+                        ov_cov = (ov.get('cover_path') or '') if ov else ''
+                        if ov_cov and os.path.isfile(ov_cov):
+                            new_cov, new_src = ov_cov, 'online'
+                        else:
+                            new_cov, new_src = '', ''
+                new_back = find_back_cover_with_parents(
+                    fpath, src_root, is_cover_fn, cover_priority_stems, cover_keywords,
+                    dir_img_cache=dir_img_cache,
+                )
+                if new_cov != prev_cov or new_src != prev_src or new_back != prev_back:
+                    cover_updates.append((new_cov, new_src, new_back, fpath))
+                    updated += 1
+                else:
+                    unchanged += 1
                 if progress_cb is not None:
                     now = time.monotonic()
                     if (now - last_emit) >= 0.22:
@@ -647,6 +775,11 @@ def sync_index(
                 fpath, src_root, is_cover_fn, cover_priority_stems, cover_keywords,
                 dir_img_cache=dir_img_cache,
             )
+
+        back_cover_path = find_back_cover_with_parents(
+            fpath, src_root, is_cover_fn, cover_priority_stems, cover_keywords,
+            dir_img_cache=dir_img_cache,
+        )
 
         file_name = os.path.basename(fpath)
         genre = (raw_meta.get('genre') or '').strip()
@@ -718,6 +851,7 @@ def sync_index(
             int(raw_meta.get('channels') or 0),
             cover_path,
             cover_source,
+            back_cover_path,
             search_blob,
         ))
 
@@ -751,6 +885,11 @@ def sync_index(
     with conn:
         if to_upsert:
             conn.executemany(upsert_sql, to_upsert)
+        if cover_updates:
+            conn.executemany(
+                'UPDATE tracks SET cover_path = ?, cover_source = ?, back_cover_path = ? WHERE path = ?',
+                cover_updates,
+            )
         if to_delete:
             conn.executemany('DELETE FROM tracks WHERE path = ?', [(p,) for p in to_delete])
         sig = _sources_signature(source_folders, excluded_folders)
@@ -776,9 +915,11 @@ def sync_index(
 def _row_to_track(row, original_index=None, cache_root=None):
     path_str = row['path']
     cover_path = row['cover_path'] or ''
+    back_cover_path = row['back_cover_path'] if 'back_cover_path' in row.keys() and row['back_cover_path'] else ''
     url = Path(path_str).as_uri() if path_str else ''
     cover_url = music_thumbs.thumbnail_url(cover_path, cache_root=cache_root) if cover_path else ''
     cover_full_url = Path(cover_path).as_uri() if cover_path else ''
+    back_cover_url = Path(back_cover_path).as_uri() if back_cover_path else ''
     out = {
         'path': path_str,
         'url': url,
@@ -805,6 +946,8 @@ def _row_to_track(row, original_index=None, cache_root=None):
         'coverUrl': cover_url,
         'coverFullUrl': cover_full_url,
         'coverSource': row['cover_source'],
+        'backCoverPath': back_cover_path,
+        'backCoverUrl': back_cover_url,
         'exists': True,
         'empty': False,
     }

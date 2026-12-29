@@ -157,13 +157,27 @@ Item {
                     smooth: true
                     asynchronous: true
                     cache: true
-                    visible: status === Image.Ready
+                    visible: status === Image.Ready && !(nowPlayingRoot.showingBackFace && backCoverArtImage.status === Image.Ready)
+                }
+
+                // Optional real back/rear album cover (back.jpg / rear.jpg / verso.jpg) shown on the 3D flip back face
+                Image {
+                    id: backCoverArtImage
+                    anchors.fill: parent
+                    source: host.currentBackCoverUrl || ""
+                    fillMode: Image.PreserveAspectCrop
+                    sourceSize: Qt.size(768, 768)
+                    mipmap: true
+                    smooth: true
+                    asynchronous: true
+                    cache: true
+                    visible: nowPlayingRoot.showingBackFace && status === Image.Ready
                 }
 
                 // Clean glass fallback with musical note icon when no cover art is available
                 Item {
                     anchors.fill: parent
-                    visible: coverArtImage.status !== Image.Ready
+                    visible: coverArtImage.status !== Image.Ready && !(nowPlayingRoot.showingBackFace && backCoverArtImage.status === Image.Ready)
                     Rectangle {
                         anchors.fill: parent
                         gradient: Gradient {
