@@ -171,6 +171,7 @@ function groupActionsByCategory(actions, i18n) {
 
 var ICON_PRESETS = [
     { id: "",           label: "Auto",       path: "" },
+    { id: "none",       label: "Aucune",     path: "none" },
     { id: "obs",        label: "OBS",        path: "studio/icons/pages/obs.svg" },
     { id: "video",      label: "Vidéo",      path: "studio/icons/pages/video.svg" },
     { id: "sliders",    label: "Filtre",     path: "studio/icons/actions/sliders.svg" },
@@ -290,11 +291,28 @@ function defaultKey() {
     return {
         actionType: "none",
         label: "",
+        hideLabel: false,
         iconPath: "",
+        activeIconPath: "",
         bgColor: "",
         activeColor: "",
+        bgImagePath: "",
+        activeBgImagePath: "",
         params: {}
     }
+}
+
+function isKeyEmpty(k) {
+    if (!k) return true
+    return k.actionType === "none"
+        && !k.label
+        && !k.hideLabel
+        && !k.iconPath
+        && !k.activeIconPath
+        && !k.bgColor
+        && !k.activeColor
+        && !k.bgImagePath
+        && !k.activeBgImagePath
 }
 
 function normalizeKey(raw) {
@@ -313,9 +331,13 @@ function normalizeKey(raw) {
     return {
         actionType: info.id,
         label: typeof raw.label === "string" ? raw.label.slice(0, 32) : "",
-        iconPath: typeof raw.iconPath === "string" ? raw.iconPath.slice(0, 240) : "",
+        hideLabel: !!raw.hideLabel,
+        iconPath: typeof raw.iconPath === "string" ? raw.iconPath.slice(0, 512) : "",
+        activeIconPath: typeof raw.activeIconPath === "string" ? raw.activeIconPath.slice(0, 512) : "",
         bgColor: typeof raw.bgColor === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.bgColor) ? raw.bgColor : "",
         activeColor: typeof raw.activeColor === "string" && /^#[0-9a-fA-F]{6}$/.test(raw.activeColor) ? raw.activeColor : "",
+        bgImagePath: typeof raw.bgImagePath === "string" ? raw.bgImagePath.slice(0, 512) : "",
+        activeBgImagePath: typeof raw.activeBgImagePath === "string" ? raw.activeBgImagePath.slice(0, 512) : "",
         params: params
     }
 }
@@ -380,7 +402,7 @@ function normalizePage(raw, fallbackIndex) {
             const slot = String(slots[i])
             if (!/^\d+$/.test(slot)) continue
             const k = normalizeKey(raw.keys[slot])
-            if (k.actionType !== "none" || k.label || k.iconPath || k.bgColor || k.activeColor)
+            if (!isKeyEmpty(k))
                 keys[slot] = k
         }
     }
@@ -520,7 +542,7 @@ function setKeyConfig(cfg, serial, pageId, keyIndex, keyPatch) {
     const page = getDevicePage(dev, pageId)
     const slot = String(keyIndex)
     const merged = normalizeKey(keyPatch)
-    if (merged.actionType === "none" && !merged.label && !merged.iconPath && !merged.bgColor && !merged.activeColor)
+    if (isKeyEmpty(merged))
         delete page.keys[slot]
     else
         page.keys[slot] = merged
@@ -537,7 +559,7 @@ function setKeysBatch(cfg, serial, pageId, updates) {
         if (!entry || entry.index === undefined || entry.index === null) continue
         const slot = String(entry.index)
         const merged = normalizeKey(entry.key)
-        if (merged.actionType === "none" && !merged.label && !merged.iconPath && !merged.bgColor && !merged.activeColor)
+        if (isKeyEmpty(merged))
             delete page.keys[slot]
         else
             page.keys[slot] = merged
@@ -791,6 +813,15 @@ function formatShortDate(nowMs) {
     return pad(d.getDate()) + "/" + pad(d.getMonth() + 1)
 }
 
+function contrastForeground(hex, fallbackFg) {
+    if (typeof hex !== "string" || !/^#[0-9a-fA-F]{6}$/.test(hex)) return fallbackFg || "#f3f5ff"
+    const r = parseInt(hex.slice(1, 3), 16)
+    const g = parseInt(hex.slice(3, 5), 16)
+    const b = parseInt(hex.slice(5, 7), 16)
+    const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255
+    return lum > 0.58 ? "#0f121b" : "#f3f5ff"
+}
+
 function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
     const k = normalizeKey(keyCfg)
     const pal = palette || {}
@@ -799,18 +830,22 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
     const baseAccent = k.activeColor || pal.accent || "#8552f5"
     const mutedFg = pal.muted || "#98a2bd"
     const info = findActionDef(k.actionType, pluginActions)
-    const iconPath = k.iconPath || info.defaultIcon || ""
     const st = live || {}
 
     if (k.actionType === "none") {
+        const emptyBg = k.bgColor || "#121520"
+        const emptyBgImg = k.bgImagePath || ""
+        const emptyIcon = k.iconPath === "none" ? "" : (k.iconPath || (emptyBgImg ? "" : (info.defaultIcon || "")))
         return {
             actionType: "none",
-            label: k.label,
+            label: k.hideLabel ? "" : k.label,
             sublabel: "",
             badge: "",
-            iconPath: iconPath,
-            bg: k.bgColor || "#121520",
-            fg: mutedFg,
+            iconPath: emptyIcon,
+            bgImagePath: emptyBgImg,
+            hideLabel: !!k.hideLabel,
+            bg: emptyBg,
+            fg: emptyBgImg ? "#f3f5ff" : (k.bgColor ? contrastForeground(emptyBg, mutedFg) : mutedFg),
             accent: baseAccent,
             state: "empty",
             active: false
@@ -1123,12 +1158,45 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
         }
     }
 
+    // Apply user active background color to the entire key when active
+    if (active && k.activeColor) {
+        bg = k.activeColor
+    }
+
+    // Resolve background image (active falls back to idle)
+    const resolvedBgImage = active ? (k.activeBgImagePath || k.bgImagePath) : k.bgImagePath
+
+    // Resolve icon: explicit choice wins; "none" hides; default action icon auto-hidden when bgImage is set
+    const explicitIcon = active ? (k.activeIconPath || k.iconPath) : k.iconPath
+    let resolvedIcon = ""
+    if (explicitIcon === "none") {
+        resolvedIcon = ""
+    } else if (explicitIcon) {
+        resolvedIcon = explicitIcon
+    } else if (!resolvedBgImage) {
+        resolvedIcon = info.defaultIcon || ""
+    }
+
+    // Contrast foreground against solid background (or light text over dark bottom scrim on images)
+    if (resolvedBgImage) {
+        fg = "#f3f5ff"
+    } else if (k.bgColor || (active && k.activeColor)) {
+        fg = contrastForeground(bg, baseFg)
+    }
+
+    if (k.hideLabel) {
+        label = ""
+        sublabel = ""
+    }
+
     return {
         actionType: k.actionType,
         label: label,
         sublabel: sublabel,
         badge: badge,
-        iconPath: iconPath,
+        iconPath: resolvedIcon,
+        bgImagePath: resolvedBgImage,
+        hideLabel: !!k.hideLabel,
         bg: bg,
         fg: fg,
         accent: accent,

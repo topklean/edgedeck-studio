@@ -234,6 +234,18 @@ ColumnLayout {
             triggerDialPressReal: editorPage.sdRuntime ? ((s, idx) => editorPage.sdRuntime.triggerDialPress(s, idx)) : null
             undoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.undo()) : null
             redoReal: editorPage.sdRuntime ? (() => editorPage.sdRuntime.redo()) : null
+            pickingImage: !!(editorPage.sdRuntime && editorPage.sdRuntime.pickingImage)
+            onPickImageRequested: (fieldName, currentPath) => {
+                if (editorPage.sdRuntime && streamDeckPagesEditor.activePageObj && streamDeckPagesEditor.selectedKeyIndex >= 0) {
+                    editorPage.sdRuntime.pickImageForKey(
+                        editorPage.editingStreamDeckSerial,
+                        streamDeckPagesEditor.activePageObj.id,
+                        streamDeckPagesEditor.selectedKeyIndex,
+                        fieldName,
+                        currentPath
+                    )
+                }
+            }
         }
     }
 }

@@ -360,6 +360,103 @@ class StreamDeckTests(unittest.TestCase):
         # Slot 2 (unconfigured) is pure black
         self.assertLessEqual(sum(img.getpixel((500, 50))), 3)
 
+    def test_key_appearance_no_topbar_bg_image_and_config_roundtrip(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("streamdeck_worker", WORKER_SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+        # Config roundtrip for new appearance fields
+        with tempfile.TemporaryDirectory() as tmp:
+            env = dict(os.environ, EDGE_STUDIO_CONFIG=tmp)
+            env.pop("EDGE_PROFILE_DIR", None)
+            payload = {
+                "schemaVersion": 1,
+                "devices": {
+                    "virtual-app": {
+                        "model": "mk2",
+                        "virtual": True,
+                        "pages": [{
+                            "id": "page-1",
+                            "name": "P1",
+                            "keys": {
+                                "0": {
+                                    "actionType": "music_play_pause",
+                                    "hideLabel": True,
+                                    "bgColor": "#204060",
+                                    "activeColor": "#ffaa00",
+                                    "bgImagePath": "/tmp/idle.png",
+                                    "activeBgImagePath": "/tmp/active.png",
+                                    "activeIconPath": "/tmp/icon.svg",
+                                }
+                            },
+                        }],
+                    }
+                },
+            }
+            save = subprocess.run(
+                [sys.executable, str(CONFIG_SCRIPT), "save", "--stdin"],
+                input=json.dumps(payload) + "\n",
+                text=True,
+                capture_output=True,
+                env=env,
+                check=True,
+            )
+            saved_key = json.loads(save.stdout.strip().splitlines()[-1])["config"]["devices"]["virtual-app"]["pages"][0]["keys"]["0"]
+            self.assertTrue(saved_key["hideLabel"])
+            self.assertEqual(saved_key["bgImagePath"], "/tmp/idle.png")
+            self.assertEqual(saved_key["activeBgImagePath"], "/tmp/active.png")
+            self.assertEqual(saved_key["activeIconPath"], "/tmp/icon.svg")
+
+            # pick_image extended formats (--allow-svg)
+            import pick_image
+            self.assertFalse(pick_image.valid_image_path("/tmp/icon.svg"))
+            self.assertTrue(pick_image.valid_image_path("/tmp/icon.svg", allow_svg=True))
+            self.assertTrue(pick_image.valid_image_path("/tmp/bg.webp", allow_svg=True))
+
+            # Blank check respects bgImagePath
+            self.assertFalse(mod._is_blank_key_spec({"actionType": "none", "bgImagePath": "/tmp/bg.png"}))
+
+            try:
+                from PIL import Image, ImageDraw, ImageFont
+                import io
+            except Exception:
+                return
+
+            worker = mod.StreamDeckWorker(mock_mode=True, mock_model="mk2")
+            worker.scan()
+            deck = next(iter(worker.decks.values()))
+            renderer = mod.TileRenderer(Image, ImageDraw, ImageFont, None)
+
+            # 1) No top accent bar: top-center pixel must match full bg color, not accent
+            jpeg_solid = renderer.render(deck, {
+                "actionType": "music_play_pause",
+                "label": "",
+                "iconPath": "",
+                "bg": "#104080",
+                "accent": "#ff0000",
+                "active": True,
+            })
+            img_solid = Image.open(io.BytesIO(jpeg_solid)).convert("RGB")
+            r, g, b = img_solid.getpixel((img_solid.width // 2, 1))
+            self.assertLess(r, 40)
+            self.assertGreater(b, 100)
+
+            # 2) Full-bleed background image fills the key
+            bg_file = Path(tmp) / "green_bg.png"
+            Image.new("RGB", (120, 120), (10, 200, 30)).save(bg_file)
+            jpeg_bg = renderer.render(deck, {
+                "actionType": "music_play_pause",
+                "label": "",
+                "iconPath": "",
+                "bg": "#101010",
+                "bgImagePath": str(bg_file),
+            })
+            img_bg = Image.open(io.BytesIO(jpeg_bg)).convert("RGB")
+            r2, g2, b2 = img_bg.getpixel((img_bg.width // 2, img_bg.height // 2))
+            self.assertGreater(g2, 170)
+            self.assertLess(r2, 40)
+
 
 if __name__ == "__main__":
     unittest.main()
