@@ -1,18 +1,20 @@
-# État de développement — v0.8.12
+# État de développement — v0.8.13
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.12` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.12` — barre du haut refondue en boutons centrés + logo, cartes d'aperçu unifiées (Deck & Stream Deck), espacements `12 px`, grille Deck en pointillés activable/désactivable, et groupe Copier/Coller/Transférer déplacé dans la barre d'aperçu.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.13` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.13` — refactorisation modulaire complète du lecteur de musique dans `modules/music/`, worker Python persistant (`music_worker.py` + `MusicBackendClient.qml` + `MusicJobsController.qml`), overlays chargés à la demande (`Loader`), découpage backend en 6 modules dédiés et synchronisation temps réel Deck ↔ Studio.
 
-## Dernier lot livré — Refonte barre du haut, cartes d'aperçu & grille Deck (`0.8.12`)
-- **Studio (`feat/studio-header-buttons` → `main`)** :
-  - `studio/StudioHeader.qml` : logo + nom à gauche, sélecteur de profils, boutons de navigation centrés (transparents au repos, fade au survol), taille/rayon harmonisés sur tous les contrôles du haut.
-  - `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `studio/StudioPages.qml`, `studio/StudioWidgetProperties.qml`, `studio/StudioPreferences.qml`, `studio/StudioWindow.qml`, `i18n/fr.js`, `i18n/en.js` : cartes d'aperçu unifiées (Option 2), espacements `12 px`, grille en pointillés avec sommets lumineux et bouton visibilité `canvasGridVisible`, groupe Copier/Coller/Transférer dans la barre d'aperçu.
-  - Validation : `tst_StudioTabs.qml` (`5/5`), `tst_StreamDeckView.qml` (`11/11`), `test_studio_catalog.js` (`431`), `test_profiles_ui.js` (`104`), `test_i18n.js` (`2 599` clés), `test_studio_page_reorder.py` (`3/3`), `qmllint` **PASS**.
+## Dernier lot livré — Architecture modulaire du lecteur de musique (`0.8.13`)
+- **Musique (`refactor/music-player-architecture` → `main`)** :
+  - **Transport & jobs** : `backend/music_worker.py` (worker JSON-lines persistant) + `modules/music/MusicBackendClient.qml` + `modules/music/MusicJobsController.qml` ; `core/MusicService.qml` (`2 499 → 1 975` L, `0` `Process` direct) et `studio/StudioMusicPlayerProperties.qml` (`1 282 → 886` L, `1` `pickerProc` isolé pour les sélecteurs natifs OS).
+  - **UI & `Loader`** : 16 fichiers isolés dans `modules/music/` (`MusicIconGlyph`, `MusicPlayerBtn`, `MusicMediaCtrlBtn`, `MusicTransportBar`, `MusicWaveformView`, `MusicTrackListView`, `MusicGroupsGridView`, `MusicGroupsListView`, `MusicGroupDetailView`, `MusicAzRail`, `MusicTrackContextMenu`, `MusicQueuePanel`, `MusicTargetPlaylistPicker`, `MusicPlaylistDrawer`, `StudioMusicEnrichSection`, `MODULE_CONTEXT.md`), `widgets/MusicPlayerWidget.qml` réduit de `4 498 → 1 920` L (−57 %), synchronisation temps réel des réglages Studio et aperçu live lecture seule.
+  - **Backend découpé** : `music_config.py`, `music_session.py`, `music_playlist_formats.py`, `music_waveform.py`, `music_pickers.py` (`music_library.py` : `2 721 → 1 727` L, façade rétrocompatible).
+  - Validation : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`31/31`), `test_music_player.js` (`308`), `test_media.js` (`68`), `test_i18n.js` **PASS** ; recette runtime machine cible validée avant fusion.
 
-## Lots précédents — `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.12`, `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.12`** : barre du haut Studio refondue (`StudioHeader.qml`, logo + profils à gauche, navigation centrée transparente au repos avec fade au survol), cartes d’aperçu unifiées Deck & Stream Deck, espacements `12 px`, grille Deck en pointillés activable/désactivable (`canvasGridVisible`) et groupe Copier/Coller/Transférer déplacé dans la barre d’aperçu.
 - **`0.8.11`** : mise en avant douce au survol (Deck + Stream Deck), réorganisation drag & drop animée du bandeau haut des périphériques (`scale 1.0 → 0.90 → 1.0`, persistance `deviceBarOrderJson`), et niveau de logs configurable dans `launch.sh` (`error` par défaut, `-l|--log-level`).
 - **`0.8.10`** : regroupement visuel des widgets OBS en 5 sous-catégories (Deck & Stream Deck, sans bouton supplémentaire dans la barre des catégories).
 - **`0.8.9`** : respect de la confirmation de suppression globale (`confirmDeletion`) sur les pages et touches Stream Deck (`DeletionDialog.requestCustom`).

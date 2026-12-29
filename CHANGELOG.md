@@ -2,6 +2,20 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.13` (2026-12-29)
+
+### Lecteur de musique (`music_player`) — Architecture modulaire `modules/music/`, worker RPC persistant & synchronisation temps réel
+- **Worker Python persistant & découpage backend par domaine** (`backend/music_worker.py`, `backend/music_config.py`, `backend/music_session.py`, `backend/music_playlist_formats.py`, `backend/music_waveform.py`, `backend/music_pickers.py`, `backend/music_library.py`) :
+  - Remplacement des `17` sous-processus Python courts (`13` dans `core/MusicService.qml` + `4` dans `studio/StudioMusicPlayerProperties.qml`) par un unique worker JSON-lines persistant (`music_worker.py`) piloté par `modules/music/MusicBackendClient.qml` (corrélation par `id` et filtrage `callLatest(tag)`).
+  - Découpage des jobs longs streamés (`scan-index --progress`, `enrich-batch --progress`) dans `modules/music/MusicJobsController.qml` (`core/MusicService.qml` n’a plus aucun `Process` direct : `2 499 → 1 975` lignes).
+  - `backend/music_library.py` réduit de `2 721 → 1 727` lignes (−37 %) en conservant toutes ses fonctions publiques comme façade rétrocompatible ; tests dédiés `tests/test_music_worker.py` ajoutés.
+- **Découpage complet de l’interface & `Loader` paresseux** (`modules/music/*`, `widgets/MusicPlayerWidget.qml`, `studio/StudioMusicPlayerProperties.qml`) :
+  - Extraction de 16 composants dédiés dans `modules/music/` : primitives (`MusicIconGlyph`, `MusicPlayerBtn`, `MusicMediaCtrlBtn`), barre de transport (`MusicTransportBar`), waveform (`MusicWaveformView`), vues listes/albums/détail (`MusicTrackListView`, `MusicGroupsGridView`, `MusicGroupsListView`, `MusicGroupDetailView`, `MusicAzRail`), overlays chargés à la demande via `Loader` (`MusicTrackContextMenu`, `MusicQueuePanel`, `MusicTargetPlaylistPicker`, `MusicPlaylistDrawer`) et section Studio (`StudioMusicEnrichSection`).
+  - `widgets/MusicPlayerWidget.qml` réduit de `4 498 → 1 920` lignes (−57 %) et `studio/StudioMusicPlayerProperties.qml` de `1 282 → 886` lignes (−31 %).
+- **Aperçu Studio en direct lecture seule & synchronisation temps réel** (`widgets/MusicPlayerWidget.qml`, `studio/StudioMusicPlayerProperties.qml`, `modules/music/*`) :
+  - Propagation temps réel des réglages Studio (*Vue par défaut*, *Tri*, *largeur du séparateur*, *panneau playlist*, *style/mode waveform*) sur le Deck et l’aperçu Studio, animation live du waveform et miroir lecture seule des pistes/jaquettes/progression sans déclenchement d’actions.
+- **Validation** : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`31/31`), `test_music_player.js` (`308`), `test_media.js` (`68`), `test_i18n.js` **PASS**.
+
 ## `0.8.12` (2026-12-29)
 
 ### Studio — Barre du haut refondue, cartes d'aperçu unifiées, grille en pointillés & barre d'actions harmonisée

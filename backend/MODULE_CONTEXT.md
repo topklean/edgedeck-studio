@@ -1,7 +1,7 @@
 # Module `backend`
 
 ## Points d’entrée
-`profile_paths.py`, `profiles.py`, `profile_transfer.py`, `icon_themes.py`, `icon_theme_catalog.json`, `music_library.py`, `music_metadata.py`, `music_index.py`, `music_enrich.py`, `backend_protocol.py`, `monitoring.py`, `collector.py`, `system_io.py`, `twitch_transport.py`, `chat_auth.py`, `twitch_account.py`, `chat.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `favorite_profiles.py`, `obs_config.py`, `obs_stream.py`, `pick_image.py`, `export_dashboard.py`, `tray.py`.
+`profile_paths.py`, `profiles.py`, `profile_transfer.py`, `icon_themes.py`, `icon_theme_catalog.json`, `music_worker.py`, `music_library.py`, `music_config.py`, `music_session.py`, `music_playlist_formats.py`, `music_waveform.py`, `music_pickers.py`, `music_metadata.py`, `music_index.py`, `music_enrich.py`, `backend_protocol.py`, `monitoring.py`, `collector.py`, `system_io.py`, `twitch_transport.py`, `chat_auth.py`, `twitch_account.py`, `chat.py`, `chat_send.py`, `favorites.py`, `native_favorites.py`, `followed_channels.py`, `favorite_profiles.py`, `obs_config.py`, `obs_stream.py`, `pick_image.py`, `export_dashboard.py`, `tray.py`.
 
 ## État & invariants
 - **Protocole & isolation** : CLI JSON-lines strict (`backend_protocol.emit`), aucun import croisé entre workers, écritures atomiques, fichiers privés `0600` (`accounts/` `0700`), zéro secret dans stdout/logs/`dashboard.json`.

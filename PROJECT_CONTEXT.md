@@ -11,7 +11,7 @@ Dashboard tactile Arch Linux / Niri / Wayland / Quickshell (`2560×720`, canvas 
 - [studio](studio/MODULE_CONTEXT.md) — Fenêtre config, profils H2/T1, icônes de pages, catalogue A+C, inspecteur Option B, aperçus passifs.
 - [design](design/MODULE_CONTEXT.md) — Tokens, `EdgeRoundedClip`, composants tactiles et thèmes.
 - [audio](modules/audio/MODULE_CONTEXT.md) — PipeWire, mixeur, routage, [Waveform](modules/audio/waveform/MODULE_CONTEXT.md).
-- [drawer](modules/drawer/MODULE_CONTEXT.md) · [monitoring](modules/monitoring/MODULE_CONTEXT.md) · [system](modules/system/MODULE_CONTEXT.md) · [media](modules/media/MODULE_CONTEXT.md) · [navigation](modules/navigation/MODULE_CONTEXT.md).
+- [drawer](modules/drawer/MODULE_CONTEXT.md) · [monitoring](modules/monitoring/MODULE_CONTEXT.md) · [system](modules/system/MODULE_CONTEXT.md) · [media](modules/media/MODULE_CONTEXT.md) · [music](modules/music/MODULE_CONTEXT.md) · [navigation](modules/navigation/MODULE_CONTEXT.md).
 - [twitch](modules/twitch/MODULE_CONTEXT.md) — Multi-comptes, favoris affiliés, lecteur unique, chat.
 - [devices](plugins/devices/MODULE_CONTEXT.md) — Extension M03, EDID/DDC/CI, commandes réversibles 20 s.
 

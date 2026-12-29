@@ -352,6 +352,11 @@ eq(M.liveEnvelopeAt(demoBars, 0.5, 1.0, false, 1.0), 0);
 
 // 5. Static wiring & Qt 6.12 int pixelSize guard
 const widgetQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerWidget.qml'), 'utf8');
+const musicModuleDir = path.join(root, 'modules/music');
+const musicModuleFiles = fs.readdirSync(musicModuleDir).filter(f => f.endsWith('.qml')).sort();
+const musicUiQml = widgetQml + '\n' + musicModuleFiles.map(f => fs.readFileSync(path.join(musicModuleDir, f), 'utf8')).join('\n');
+const backendClientQml = fs.readFileSync(path.join(musicModuleDir, 'MusicBackendClient.qml'), 'utf8');
+const jobsControllerQml = fs.readFileSync(path.join(musicModuleDir, 'MusicJobsController.qml'), 'utf8');
 const serviceQml = fs.readFileSync(path.join(root, 'core/MusicService.qml'), 'utf8');
 const engineQml = fs.readFileSync(path.join(root, 'widgets/MusicPlayerEngine.qml'), 'utf8');
 const propsQml = fs.readFileSync(path.join(root, 'studio/StudioMusicPlayerProperties.qml'), 'utf8');
@@ -360,58 +365,62 @@ const shellQml = fs.readFileSync(path.join(root, 'shell.qml'), 'utf8');
 const catalogQml = fs.readFileSync(path.join(root, 'studio/StudioCanvasCatalog.qml'), 'utf8');
 const wpQml = fs.readFileSync(path.join(root, 'studio/StudioWidgetProperties.qml'), 'utf8');
 
-ok(!widgetQml.includes('import QtMultimedia'), 'MusicPlayerWidget isolates QtMultimedia into MusicPlayerEngine');
+ok(!musicUiQml.includes('import QtMultimedia'), 'MusicPlayerWidget & modules/music isolate QtMultimedia into MusicPlayerEngine');
 ok(!serviceQml.includes('import QtMultimedia'), 'MusicService isolates QtMultimedia behind Loader');
-ok(!widgetQml.includes('id: engineLoader'), 'MusicPlayerWidget never instantiates duplicate playback engines');
+ok(!musicUiQml.includes('id: engineLoader'), 'MusicPlayerWidget never instantiates duplicate playback engines');
 ok(serviceQml.includes('active: svc.enabled && !!svc.audioRouting'), 'Single MusicService engine stays inactive unless enabled');
 ok(serviceQml.includes('setSource(Qt.resolvedUrl("../widgets/MusicPlayerEngine.qml")'), 'MusicService Loader passes initial properties via setSource');
 ok(serviceQml.includes('if (status === Loader.Ready && item) return'), 'MusicService prevents duplicate MusicPlayerEngine instantiation');
 ok(!engineQml.includes('required property'), 'MusicPlayerEngine avoids required properties incompatible with Loader.source');
 ok(engineQml.includes('function loadAndPlay('), 'MusicPlayerEngine exposes synchronous loadAndPlay');
 ok(engineQml.includes('function reopenOnRouteChange(') && engineQml.includes('Component.onDestruction:'), 'MusicPlayerEngine cleanly closes old stream on route switch and destruction');
-ok(widgetQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
+ok(musicUiQml.includes('Audio.RoutedAudioOutput') === false, 'MusicPlayerWidget delegates RoutedAudioOutput to engine');
 ok(widgetQml.includes('property var musicService: null') && widgetQml.includes('function scrollToActiveTrack(') && widgetQml.includes('positionViewAtIndex('), 'MusicPlayerWidget binds shared MusicService and auto-scrolls to active track');
 ok(shellQml.includes('MusicService {') && shellQml.includes('musicPlayerService.reloadForProfile()') && hostQml.includes('musicService:host.service.musicService'), 'shell.qml mounts single profile MusicService and injects it into every MusicPlayerWidget');
 ok(widgetQml.includes('id: coverArtImage') && widgetQml.includes('root.currentCoverUrl'), 'MusicPlayerWidget renders folder cover art with fallback');
 ok(!widgetQml.includes('LECTEUR MUSIQUE'), 'Default LECTEUR MUSIQUE header label removed');
-ok(widgetQml.includes('id: transportBar') && widgetQml.includes('id: transportControlsRow') && widgetQml.includes('minTransportBarWidth: transportControlsRow.implicitWidth'), 'Split slider strictly clamps left pane width to fit all transport + volume controls');
-ok(widgetQml.includes('component MediaCtrlBtn') && widgetQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
+ok(widgetQml.includes('id: transportBar') && musicUiQml.includes('id: transportControlsRow') && widgetQml.includes('minTransportBarWidth: transportBar.controlsImplicitWidth'), 'Split slider strictly clamps left pane width to fit all transport + volume controls');
+ok(widgetQml.includes('component MediaCtrlBtn') && musicUiQml.includes('id: waveStyleChip'), 'Modern circular media controls and quick waveform style switcher present');
 ok(widgetQml.includes('id: builtInPickerBar') && widgetQml.includes('openBuiltInTrackPickerFor'), 'Built-in Deck track picker present without requiring external OS dialog');
-ok(widgetQml.includes('component IconGlyph') && !widgetQml.includes('♪+') && !widgetQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
-ok(widgetQml.includes('id: dragHandle') && widgetQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
-ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && widgetQml.includes('height: root.trackRowHeight'), 'Flush square playlist column and zoomable enlarged playlist track rows');
-ok(widgetQml.includes('id: playlistDrawerItem') && widgetQml.includes('id: playlistPull') && widgetQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
-ok(widgetQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('id: batchAddProc'), 'Wave 2 explicit playlist picker and batch add present');
+ok(widgetQml.includes('component IconGlyph') && !musicUiQml.includes('♪+') && !musicUiQml.includes('⤓'), 'Unified minimalist vector IconGlyph replaces Unicode button characters');
+ok(musicUiQml.includes('id: dragHandle') && musicUiQml.includes('id: dragGhost') && widgetQml.includes('commitTrackReorder'), 'Track drag-and-drop reorder wired with persistence');
+ok(widgetQml.includes('id: playlistPane') && widgetQml.includes('radius: 0') && musicUiQml.includes('height: host.trackRowHeight'), 'Flush square playlist column and zoomable enlarged playlist track rows');
+ok(widgetQml.includes('id: playlistDrawerItem') && musicUiQml.includes('id: playlistPull') && musicUiQml.includes('objectName: "musicPlaylistSheet"'), 'Top-down playlist management drawer present over track list');
+ok(musicUiQml.includes('id: targetPlaylistPicker') && widgetQml.includes('id: batchAddFilteredBtn') && serviceQml.includes('function runBatchAdd('), 'Wave 2 explicit playlist picker and batch add present');
 ok(widgetQml.includes('id: nowPlayingFavBtn') && widgetQml.includes('function toggleFavoriteTrack('), 'Wave 2 1-tap favorites heart toggle present');
 ok(widgetQml.includes('id: sortModePill') && widgetQml.includes('cycleSortModeAction') && propsQml.includes('id: sortModeCombo'), 'Wave 2 reversible track sort pill and Studio combo present');
 ok(widgetQml.includes('function commitRenamePlaylist(') && widgetQml.includes('function duplicatePlaylistAction(') && !widgetQml.includes('openImportPlaylistPicker') && !widgetQml.includes('openExportPlaylistPicker') && !serviceQml.includes('id: pickerProc'), 'Drawer rename & duplicate present; dead OS file-picker buttons/process cleaned from Deck');
-ok(widgetQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
-ok(serviceQml.includes('id: sessionSaveProc') && serviceQml.includes('id: playRecordProc') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
+ok(musicUiQml.includes('id: queuePanel') && widgetQml.includes('id: queueToggleBtn') && widgetQml.includes('id: upNextRow'), 'Wave 3 play queue overlay and Up Next indicator present');
+ok(serviceQml.includes('"save-state"') && serviceQml.includes('"record-play"') && engineQml.includes('function loadAtPosition('), 'Wave 3 session persistence, play history recording and engine seek-resume present');
 ok(propsQml.includes('id: resumeSessionSwitch'), 'Wave 3 Studio exposes resumeSession switch');
-ok(widgetQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && widgetQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
+ok(musicUiQml.includes('id: trackContextMenu') && widgetQml.includes('function openTrackMenu(') && musicUiQml.includes('onPressAndHold:'), 'Wave 4 per-track context menu wired on button, right-click and long-press');
 ok(widgetQml.includes('id: albumFolderGrid') && widgetQml.includes('id: groupDetailView') && widgetQml.includes('id: viewModePill'), 'Wave 4 Albums/Folders cover-art GridView and detail view present');
 ok(propsQml.includes('id: viewModeCombo'), 'Wave 4 Studio exposes default viewMode combo');
 ok(propsQml.includes('id: sourceFoldersList') && propsQml.includes('id: excludedFoldersSection') && propsQml.includes('removeDefaultMusicDir') && propsQml.includes('runLibraryConfigMutation'), 'Studio manages profile-shared multi-folder sources, 1-click remove and excluded subfolders');
-ok(widgetQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && serviceQml.includes('"exclude-folder"') && widgetQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
-ok(widgetQml.includes('horizontalAlignment: Text.AlignHCenter') && widgetQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
-ok(serviceQml.includes('id: scanIndexProc') && serviceQml.includes('id: queryTracksProc') && serviceQml.includes('id: queryGroupsProc') && serviceQml.includes('id: queryGroupTracksProc'), 'SQLite 50K+ background scan and paginated track/group queries wired in MusicService');
+ok(musicUiQml.includes('id: hideGroupFolderBtn') && widgetQml.includes('function excludeFolderAction(') && serviceQml.includes('"exclude-folder"') && musicUiQml.includes('name === "eyeOff"'), 'Deck exposes non-destructive profile-shared folder exclusion');
+ok(musicUiQml.includes('horizontalAlignment: Text.AlignHCenter') && musicUiQml.includes('verticalAlignment: Text.AlignVCenter'), 'PlayerBtn text labels are centered horizontally and vertically');
+ok(jobsControllerQml.includes('id: scanIndexProc') && serviceQml.includes('id: jobsController') && serviceQml.includes('id: backendClient') && !serviceQml.includes('Process {') && backendClientQml.includes('backend/music_worker.py') && serviceQml.includes('"query-tracks"') && serviceQml.includes('"query-groups"') && serviceQml.includes('"query-group-tracks"'), 'SQLite 50K+ background scan (MusicJobsController) and persistent RPC worker (MusicBackendClient) wired in MusicService with zero direct Process in MusicService');
 ok(widgetQml.includes('function loadMoreTracks(') && widgetQml.includes('function loadMoreGroups(') && widgetQml.includes('function playGroupCard('), 'MusicPlayerWidget supports paginated loading and SQLite album card quick-play');
-ok(serviceQml.includes('function cancelIndexScan(') && serviceQml.includes('"--progress"') && serviceQml.includes('indexStatusText'), 'MusicService streams --progress and exposes cancelIndexScan');
+ok(serviceQml.includes('function cancelIndexScan(') && jobsControllerQml.includes('"--progress"') && serviceQml.includes('indexStatusText'), 'MusicJobsController streams --progress and MusicService exposes cancelIndexScan');
 ok(widgetQml.includes('id: headerIndexBar') && widgetQml.includes('id: indexBadgePill') && widgetQml.includes('id: deckStopIndexBtn'), 'Deck implements D3 minimal progress bar, percentage badge and Stop');
 ok(propsQml.includes('id: studioIndexProgressCard') && propsQml.includes('id: studioStopIndexBtn') && propsQml.includes('id: studioReindexBtn'), 'Studio inspector implements S1 indexing progress card with Re-index and Stop');
 const studioWinQml = fs.readFileSync(path.join(root, 'studio/StudioWindow.qml'), 'utf8');
 ok(studioWinQml.includes('objectName: "statusMusicIndex"') && studioWinQml.includes('cancelBackgroundWork()'), 'Studio global status bar exposes live indexing/enrichment indicator and Stop');
-ok(serviceQml.includes('id: enrichProc') && serviceQml.includes('id: enrichTrackProc') && serviceQml.includes('function startBatchEnrich(') && serviceQml.includes('function cancelEnrich(') && serviceQml.includes('function enrichSingleTrack('), 'MusicService wires batch online enrichment, Stop and on-demand AcoustID single-track lookup');
-ok(propsQml.includes('id: enrichFold') && propsQml.includes('id: studioEnrichCard') && propsQml.includes('id: enrichEnabledSwitch') && propsQml.includes('echoMode: TextInput.Password') && propsQml.includes('enrich-save-config'), 'Studio inspector exposes opt-in online enrichment, sources, 0600 secret inputs and progress card');
-ok(widgetQml.includes('function enrichTrackAction(') && widgetQml.includes('Identifier par empreinte audio (AcoustID)'), 'Deck track context menu exposes online lookup and AcoustID fingerprint identification');
-ok(widgetQml.includes('model: root.tracksListCount') && widgetQml.includes('model: root.groupsGridCount') && widgetQml.includes('function onJumpGroupsToIndex('), 'MusicPlayerWidget uses virtual sparse models so A-Z jumps scroll in-place without filtering and paging never jumps to top');
-ok(widgetQml.includes('id: loadingMorePill') && widgetQml.includes('id: viewLoadingVeil') && widgetQml.includes('id: azIndexRail') && widgetQml.includes('id: azLoupeBubble'), 'L3 hybrid loading feedback and P3 A-Z jump rail with loupe present');
+ok(jobsControllerQml.includes('id: enrichProc') && serviceQml.includes('"enrich-track"') && serviceQml.includes('function startBatchEnrich(') && serviceQml.includes('function cancelEnrich(') && serviceQml.includes('function enrichSingleTrack('), 'MusicService + MusicJobsController wire batch online enrichment, Stop and on-demand AcoustID single-track lookup');
+ok(musicUiQml.includes('id: enrichFold') && musicUiQml.includes('id: studioEnrichCard') && musicUiQml.includes('id: enrichEnabledSwitch') && musicUiQml.includes('echoMode: TextInput.Password') && propsQml.includes('enrich-save-config') && propsQml.includes('MusicMod.StudioMusicEnrichSection'), 'Studio inspector exposes opt-in online enrichment via StudioMusicEnrichSection, sources, 0600 secret inputs and progress card');
+ok(widgetQml.includes('readonly property bool liveServiceBound:') && widgetQml.includes('readonly property bool demoPreview:'), 'MusicPlayerWidget preview supports live read-only sync with MusicService and graceful demo fallback');
+ok(widgetQml.includes('function enrichTrackAction(') && musicUiQml.includes('Identifier par empreinte audio (AcoustID)'), 'Deck track context menu exposes online lookup and AcoustID fingerprint identification');
+ok(musicUiQml.includes('model: host.tracksListCount') && musicUiQml.includes('model: host.groupsGridCount') && widgetQml.includes('function onJumpGroupsToIndex('), 'MusicPlayerWidget uses virtual sparse models so A-Z jumps scroll in-place without filtering and paging never jumps to top');
+ok(widgetQml.includes('id: loadingMorePill') && widgetQml.includes('id: viewLoadingVeil') && musicUiQml.includes('id: azIndexRail') && musicUiQml.includes('id: azLoupeBubble'), 'L3 hybrid loading feedback and P3 A-Z jump rail with loupe present');
 ok(widgetQml.includes('id: trackFilterBar') && !widgetQml.includes('root.tracks.length > 3') && widgetQml.includes('id: searchEmptyState'), 'Search bar stays visible even when search returns 0 results, with clear-search empty state');
 ok(serviceQml.includes('function _restoreGroupsCache(') && serviceQml.includes('function saveScrollPosition(') && serviceQml.includes('function ensureGroupPage(') && serviceQml.includes('function jumpToLetter('), 'M1 per-view cache/scroll memory, bidirectional sparse paging and P3 SQLite A-Z jump wired in MusicService');
-ok(serviceQml.includes('id: randomProc') && serviceQml.includes('"query-random"') && serviceQml.includes('_groupContextTracks') && serviceQml.includes('_groupShuffleOrder') && serviceQml.includes('property bool defaultShuffle'), 'Shuffle works across 50K+ SQLite via query-random, inside albums/folders via group context, and wires defaultShuffle');
+ok(serviceQml.includes('"query-random"') && serviceQml.includes('_groupContextTracks') && serviceQml.includes('_groupShuffleOrder') && serviceQml.includes('property bool defaultShuffle'), 'Shuffle works across 50K+ SQLite via query-random, inside albums/folders via group context, and wires defaultShuffle');
 ok(shellQml.includes('defaultShuffle: _activePrefs.shuffle') && shellQml.includes('defaultRepeatMode: _activePrefs.repeatMode'), 'shell.qml wires Studio defaultShuffle and defaultRepeatMode into MusicService');
-ok(widgetQml.includes('id: nowPlayingFormatPill') && widgetQml.includes('id: nowPlayingLocateBtn') && widgetQml.includes('id: artistAlbumClickArea') && widgetQml.includes('mipmap: true') && widgetQml.includes('sourceSize: Qt.size(512, 512)') && widgetQml.includes('function isGroupCurrent(') && widgetQml.includes('id: cardPlayBadge') && widgetQml.includes('id: detailPlayPauseBtn') && widgetQml.includes('inGroupBackMode'), 'Inline format pill right after artist/album, locate-current-album/folder controls, HD mipmapped covers, synchronized Play/Pause badges and R2 top-bar back pill present');
+ok(widgetQml.includes('id: nowPlayingFormatPill') && widgetQml.includes('id: nowPlayingLocateBtn') && widgetQml.includes('id: artistAlbumClickArea') && musicUiQml.includes('mipmap: true') && musicUiQml.includes('sourceSize: Qt.size(512, 512)') && widgetQml.includes('function isGroupCurrent(') && musicUiQml.includes('id: cardPlayBadge') && musicUiQml.includes('id: detailPlayPauseBtn') && widgetQml.includes('inGroupBackMode'), 'Inline format pill right after artist/album, locate-current-album/folder controls, HD mipmapped covers, synchronized Play/Pause badges and R2 top-bar back pill present');
 ok(widgetQml.includes('id: albumFolderListView') && widgetQml.includes('id: groupsLayoutToggleBtn') && widgetQml.includes('id: zoomControlPill') && widgetQml.includes('function zFont(') && propsQml.includes('id: groupsLayoutCombo') && propsQml.includes('id: contentZoomSlider'), 'Grid/List toggle for Albums/Folders and cover/text zoom controls wired on Deck and Studio');
+ok(widgetQml.includes('MusicMod.MusicTransportBar') && widgetQml.includes('MusicMod.MusicTrackListView') && widgetQml.includes('MusicMod.MusicGroupsGridView') && widgetQml.includes('MusicMod.MusicGroupsListView') && widgetQml.includes('MusicMod.MusicGroupDetailView'), 'Transport bar and list/grid/detail views extracted under modules/music/');
+ok(widgetQml.includes('MusicMod.MusicTrackContextMenu') && widgetQml.includes('MusicMod.MusicQueuePanel') && widgetQml.includes('MusicMod.MusicTargetPlaylistPicker') && widgetQml.includes('MusicMod.MusicPlaylistDrawer'), 'Modular overlays and playlist drawer extracted under modules/music/ and lazy-loaded via Loader');
+ok(propsQml.includes('musicSvc.callBackend(') && propsQml.includes('musicSvc.callBackendLatest(') && !propsQml.includes('id: plListProc') && !propsQml.includes('id: enrichStatusProc'), 'StudioMusicPlayerProperties routes library & enrichment calls through MusicService persistent worker');
 eq(M.contract.rules.groupsLayout('list'), 'list');
 eq(M.contract.rules.groupsLayout('grid'), 'grid');
 eq(M.contract.rules.groupsLayout('bad'), undefined);
@@ -421,7 +430,7 @@ eq(M.contract.rules.contentZoom(40), 85);
 eq(M.stepContentZoom(100, 15), 115);
 eq(M.stepContentZoom(160, 15), 160);
 eq(M.stepContentZoom(85, -15), 85);
-ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('tryConsume(line)') && propsQml.includes('tryConsume(line)'), 'Playlist delete uses immediate SplitParser consumption + Qt.callLater');
+ok(serviceQml.includes('function deleteManagedPlaylist(') && serviceQml.includes('function callBackend(') && propsQml.includes('id: pickerProc'), 'Playlist delete uses persistent RPC worker and Studio keeps isolated pickerProc only for native file dialogs');
 const storeQml = fs.readFileSync(path.join(root, 'core/DashboardStore.qml'), 'utf8');
 ok(storeQml.includes('musicLibraryRevision') && storeQml.includes('notifyMusicLibraryChanged'), 'DashboardStore exposes reactive musicLibraryRevision sync signal');
 const deckCanvasQml = fs.readFileSync(path.join(root, 'core/DeckCanvas.qml'), 'utf8');
@@ -435,7 +444,13 @@ ok(deckCanvasQml.includes('musicPlayerPrefs') && deckCanvasQml.includes('onMusic
 ok(catalogQml.includes('musicPlayerPreview') && catalogQml.includes('preview:true'), 'StudioCanvasCatalog mounts passive musicPlayerPreview');
 ok(wpQml.includes('StudioMusicPlayerProperties') && wpQml.includes('"music_player"'), 'StudioWidgetProperties exposes inspector & audio route');
 
-for (const [name, content] of [['MusicPlayerWidget.qml', widgetQml], ['MusicPlayerEngine.qml', engineQml], ['StudioMusicPlayerProperties.qml', propsQml]]) {
+const fontCheckFiles = [
+    ['MusicPlayerWidget.qml', widgetQml],
+    ['MusicPlayerEngine.qml', engineQml],
+    ['StudioMusicPlayerProperties.qml', propsQml],
+    ...musicModuleFiles.map(f => [`modules/music/${f}`, fs.readFileSync(path.join(musicModuleDir, f), 'utf8')])
+];
+for (const [name, content] of fontCheckFiles) {
     const decimalFont = content.match(/font\.pixelSize\s*:\s*\d+\.\d+/g);
     eq(decimalFont, null, `${name} must use integer font.pixelSize`);
 }
