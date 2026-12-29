@@ -1,0 +1,561 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../../../design" as Design
+import "../../../design/Tokens.js" as Tokens
+import "../../../studio" as Studio
+import "../../../studio/StudioPalette.js" as StudioPalette
+import "../Camera.js" as Cam
+
+// Contextual right-hand hardware panel shown in DevicesView when an Insta360 camera is selected.
+Flickable {
+    id: scroller
+    contentWidth: width
+    contentHeight: panel.implicitHeight + 16
+    clip: true
+    boundsBehavior: Flickable.StopAtBounds
+
+    property var colors: StudioPalette.fallback
+    readonly property var studioThemeScope: ({ colors: colors })
+    property var i18n: null
+    property real zoom: 1
+    property var camera: null
+    property var obsSources: []
+
+    signal renameRequested(string cameraId, string label)
+    signal obsSourceChanged(string cameraId, string sourceName)
+    signal autoReleaseChanged(string cameraId, int seconds)
+    signal rescanRequested()
+    signal toggleTrackingRequested(string cameraId)
+    signal framingChanged(string cameraId, string framing)
+    signal modeChanged(string cameraId, string mode)
+    signal togglePrivacyRequested(string cameraId)
+    signal centerPtzRequested(string cameraId)
+    signal stepPtzRequested(string cameraId, string axis, int delta)
+    signal savePresetRequested(string cameraId, string presetName)
+    signal recallPresetRequested(string cameraId, string presetId)
+    signal overwritePresetRequested(string cameraId, string presetId)
+    signal deletePresetRequested(string cameraId, string presetId)
+    signal removeOfflineRequested(string cameraId)
+
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, params, fallback) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params || null, fallback)
+        let text = fallback !== undefined ? String(fallback) : String(key)
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+
+    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+    ColumnLayout {
+        id: panel
+        width: scroller.width
+        spacing: 12
+
+        readonly property var cam: scroller.camera
+        readonly property bool isOnline: !!(cam && cam.online)
+        readonly property var st: cam && cam.state ? cam.state : ({})
+        readonly property var caps: cam && cam.capabilities ? cam.capabilities : ({})
+        readonly property var ctrls: cam && cam.controls ? cam.controls : ({})
+
+        // 1. Contextual header
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            implicitHeight: hdrRow.implicitHeight + 22
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+
+            RowLayout {
+                id: hdrRow
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 12
+
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: 4
+                    Text {
+                        objectName: "selectedCameraTitle"
+                        Layout.fillWidth: true
+                        text: panel.cam ? (panel.cam.label || panel.cam.modelName) : "Insta360"
+                        font.pixelSize: 18
+                        font.bold: true
+                        color: scroller.colors.text
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: panel.cam
+                            ? ((panel.cam.modelName || "Insta360")
+                                + (panel.cam.devicePath ? (" · " + panel.cam.devicePath) : "")
+                                + (panel.cam.productId ? (" · USB " + panel.cam.vendorId + ":" + panel.cam.productId) : ""))
+                            : ""
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Rectangle {
+                    radius: 8
+                    implicitHeight: 26
+                    implicitWidth: hdrBadgeTxt.implicitWidth + 16
+                    readonly property string stCode: panel.cam ? String(panel.cam.status || "offline") : "offline"
+                    color: stCode === "free" ? "#1f3d2b"
+                        : stCode === "preview" ? scroller.colors.selected
+                        : stCode === "busy" ? "#4a3316"
+                        : scroller.colors.surface
+                    border.width: 1
+                    border.color: stCode === "free" ? "#34d399"
+                        : stCode === "preview" ? scroller.colors.accent
+                        : stCode === "busy" ? "#f59e0b"
+                        : scroller.colors.border
+                    Text {
+                        id: hdrBadgeTxt
+                        anchors.centerIn: parent
+                        text: Cam.statusLabel(parent.stCode, (k, p, fb) => scroller.tr(k, p, fb))
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: parent.stCode === "free" ? "#6ee7b7"
+                            : parent.stCode === "preview" ? scroller.colors.accentText
+                            : parent.stCode === "busy" ? "#fcd34d"
+                            : scroller.colors.muted
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Studio.StudioButton {
+                    text: scroller.tr("camera.rescan", null, "Scanner")
+                    onClicked: scroller.rescanRequested()
+                }
+            }
+        }
+
+        // 2. Profile settings (name, OBS mirror source, auto-release delay)
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            implicitHeight: settingsCol.implicitHeight + 24
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+
+            ColumnLayout {
+                id: settingsCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                Text {
+                    text: scroller.tr("camera.settings.title", null, "Configuration du profil")
+                    font.pixelSize: 14
+                    font.bold: true
+                    color: scroller.colors.text
+                    textFormat: Text.PlainText
+                }
+
+                // Custom label
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.settings.label", null, "Nom affiché")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioPropertyInput {
+                        id: labelInput
+                        Layout.fillWidth: true
+                        text: panel.cam ? (panel.cam.customLabel || panel.cam.label || "") : ""
+                        placeholderText: panel.cam ? (panel.cam.modelName || "Insta360 Link") : ""
+                        onEditingFinished: if (panel.cam) scroller.renameRequested(panel.cam.id, text)
+                    }
+                }
+
+                // Optional OBS source for mirror preview fallback
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.settings.obsSource", null, "Source OBS (miroir)")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioPropertyInput {
+                        id: obsSourceInput
+                        Layout.fillWidth: true
+                        text: panel.cam ? (panel.cam.obsSource || "") : ""
+                        placeholderText: scroller.tr("camera.settings.obsSourcePlaceholder", null, "Ex. Webcam Insta360 (optionnel)")
+                        onEditingFinished: if (panel.cam) scroller.obsSourceChanged(panel.cam.id, text)
+                    }
+                    Studio.StudioComboBox {
+                        visible: Array.isArray(scroller.obsSources) && scroller.obsSources.length > 0
+                        Layout.preferredWidth: 170
+                        popupZoom: scroller.zoom
+                        model: [scroller.tr("camera.settings.pickObs", null, "Choisir OBS…")].concat(scroller.obsSources || [])
+                        currentIndex: 0
+                        onActivated: idx => {
+                            if (idx > 0 && panel.cam) {
+                                const chosen = String(scroller.obsSources[idx - 1] || "")
+                                obsSourceInput.text = chosen
+                                scroller.obsSourceChanged(panel.cam.id, chosen)
+                            }
+                        }
+                    }
+                }
+
+                // Auto-release timeout
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.settings.autoRelease", null, "Auto-libération aperçu")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: 15
+                        to: 300
+                        stepSize: 15
+                        value: panel.cam ? (panel.cam.autoReleaseSec || 60) : 60
+                        onMoved: if (panel.cam) scroller.autoReleaseChanged(panel.cam.id, Math.round(value))
+                    }
+                    Text {
+                        text: (panel.cam ? (panel.cam.autoReleaseSec || 60) : 60) + " s"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 44
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: panel.cam && !panel.isOnline
+                    Item { Layout.fillWidth: true }
+                    Studio.StudioButton {
+                        text: scroller.tr("camera.removeOffline", null, "Oublier cette caméra hors ligne")
+                        onClicked: if (panel.cam) scroller.removeOfflineRequested(panel.cam.id)
+                    }
+                }
+            }
+        }
+
+        // 3. Quick live controls (no video stream opened)
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            visible: panel.isOnline
+            implicitHeight: controlsCol.implicitHeight + 24
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+
+            ColumnLayout {
+                id: controlsCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: scroller.tr("camera.controls.title", null, "Contrôles rapides (sans ouvrir le flux vidéo)")
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioButton {
+                        text: scroller.tr("camera.ptz.center", null, "Centrer")
+                        onClicked: if (panel.cam) scroller.centerPtzRequested(panel.cam.id)
+                    }
+                }
+
+                // Toggles row: AI Tracking + Privacy
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    Studio.StudioButton {
+                        Layout.fillWidth: true
+                        text: panel.st.tracking
+                            ? scroller.tr("camera.tracking.active", null, "Suivi IA : ACTIF")
+                            : scroller.tr("camera.tracking.inactive", null, "Suivi IA : Inactif")
+                        highlighted: !!panel.st.tracking
+                        enabled: !!panel.caps.xuAvailable
+                        onClicked: if (panel.cam) scroller.toggleTrackingRequested(panel.cam.id)
+                    }
+                    Studio.StudioButton {
+                        Layout.fillWidth: true
+                        text: panel.st.privacy
+                            ? scroller.tr("camera.privacy.active", null, "Mode Privacy : ACTIF")
+                            : scroller.tr("camera.privacy.inactive", null, "Mode Privacy : Inactif")
+                        highlighted: !!panel.st.privacy
+                        enabled: !!panel.caps.xuAvailable
+                        onClicked: if (panel.cam) scroller.togglePrivacyRequested(panel.cam.id)
+                    }
+                }
+
+                // Framing & Smart Mode selectors
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 10
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Text {
+                            text: scroller.tr("camera.framing.label", null, "Cadrage Suivi IA")
+                            font.pixelSize: 11
+                            color: scroller.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioComboBox {
+                            Layout.fillWidth: true
+                            popupZoom: scroller.zoom
+                            enabled: !!panel.caps.xuAvailable
+                            model: Cam.FRAMINGS.map(f => scroller.tr(f.labelKey, null, f.fallback))
+                            currentIndex: {
+                                const idx = Cam.FRAMINGS.findIndex(f => f.id === (panel.st.framing || "half_body"))
+                                return idx >= 0 ? idx : 1
+                            }
+                            onActivated: idx => {
+                                if (panel.cam && idx >= 0 && idx < Cam.FRAMINGS.length)
+                                    scroller.framingChanged(panel.cam.id, Cam.FRAMINGS[idx].id)
+                            }
+                        }
+                    }
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        Text {
+                            text: scroller.tr("camera.mode.label", null, "Mode intelligent")
+                            font.pixelSize: 11
+                            color: scroller.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                        Studio.StudioComboBox {
+                            Layout.fillWidth: true
+                            popupZoom: scroller.zoom
+                            enabled: !!panel.caps.xuAvailable
+                            model: Cam.MODES.map(m => scroller.tr(m.labelKey, null, m.fallback))
+                            currentIndex: {
+                                const cur = panel.st.mode === "tracking" ? "normal" : (panel.st.mode || "normal")
+                                const idx = Cam.MODES.findIndex(m => m.id === cur)
+                                return idx >= 0 ? idx : 0
+                            }
+                            onActivated: idx => {
+                                if (panel.cam && idx >= 0 && idx < Cam.MODES.length)
+                                    scroller.modeChanged(panel.cam.id, Cam.MODES[idx].id)
+                            }
+                        }
+                    }
+                }
+
+                // Quick PTZ step buttons + readout
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Studio.StudioButton {
+                        text: "◀ Pan −"
+                        enabled: !!panel.caps.pan
+                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
+                    }
+                    Studio.StudioButton {
+                        text: "Pan + ▶"
+                        enabled: !!panel.caps.pan
+                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
+                    }
+                    Studio.StudioButton {
+                        text: "▲ Tilt +"
+                        enabled: !!panel.caps.tilt
+                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
+                    }
+                    Studio.StudioButton {
+                        text: "▼ Tilt −"
+                        enabled: !!panel.caps.tilt
+                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
+                    }
+                    Studio.StudioButton {
+                        text: "Zoom −"
+                        enabled: !!panel.caps.zoom
+                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
+                    }
+                    Studio.StudioButton {
+                        text: "Zoom +"
+                        enabled: !!panel.caps.zoom
+                        onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
+                        + "  ·  Tilt : " + Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt)
+                        + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                    font.pixelSize: 11
+                    color: scroller.colors.muted
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
+        // 4. Named Presets card
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            implicitHeight: presetsCol.implicitHeight + 24
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+
+            ColumnLayout {
+                id: presetsCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                Text {
+                    text: scroller.tr("camera.presets.title", null, "Presets de position (stockés dans le profil)")
+                    font.pixelSize: 14
+                    font.bold: true
+                    color: scroller.colors.text
+                    textFormat: Text.PlainText
+                }
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 8
+                    Studio.StudioPropertyInput {
+                        id: newPresetName
+                        Layout.fillWidth: true
+                        placeholderText: scroller.tr("camera.presets.namePlaceholder", null, "Nom du preset (ex. Face, Bureau, Plan large)…")
+                    }
+                    Studio.StudioButton {
+                        objectName: "cameraSavePresetBtn"
+                        text: scroller.tr("camera.presets.saveCurrent", null, "+ Enregistrer la position")
+                        enabled: !!panel.cam
+                        onClicked: {
+                            if (!panel.cam) return
+                            scroller.savePresetRequested(panel.cam.id, newPresetName.text)
+                            newPresetName.text = ""
+                        }
+                    }
+                }
+
+                Repeater {
+                    model: panel.cam && Array.isArray(panel.cam.presets) ? panel.cam.presets : []
+                    delegate: Rectangle {
+                        id: presetRow
+                        required property var modelData
+                        Layout.fillWidth: true
+                        implicitHeight: presetInner.implicitHeight + 14
+                        radius: 8
+                        color: scroller.colors.surface
+                        border.width: 1
+                        border.color: scroller.colors.border
+
+                        RowLayout {
+                            id: presetInner
+                            anchors.fill: parent
+                            anchors.margins: 8
+                            spacing: 8
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 2
+                                Text {
+                                    text: presetRow.modelData.name
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                    color: scroller.colors.text
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    text: "Pan " + presetRow.modelData.pan
+                                        + " · Tilt " + presetRow.modelData.tilt
+                                        + " · Zoom " + presetRow.modelData.zoom
+                                        + (presetRow.modelData.tracking ? (" · " + scroller.tr("camera.badge.trackingOn", null, "Suivi IA")) : "")
+                                    font.pixelSize: 11
+                                    color: scroller.colors.muted
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            Studio.StudioButton {
+                                text: scroller.tr("camera.presets.recall", null, "Rappeler")
+                                enabled: panel.isOnline
+                                onClicked: if (panel.cam) scroller.recallPresetRequested(panel.cam.id, presetRow.modelData.id)
+                            }
+                            Studio.StudioButton {
+                                text: scroller.tr("camera.presets.update", null, "Maj")
+                                enabled: panel.isOnline
+                                onClicked: if (panel.cam) scroller.overwritePresetRequested(panel.cam.id, presetRow.modelData.id)
+                            }
+                            Studio.StudioButton {
+                                text: "✕"
+                                onClicked: if (panel.cam) scroller.deletePresetRequested(panel.cam.id, presetRow.modelData.id)
+                            }
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !panel.cam || !Array.isArray(panel.cam.presets) || panel.cam.presets.length === 0
+                    text: scroller.tr("camera.presets.empty", null, "Aucun preset enregistré. Cadre la caméra puis clique sur « + Enregistrer la position ».")
+                    font.pixelSize: 11
+                    color: scroller.colors.muted
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+
+        // 5. Collapsible dynamic hardware diagnostics (V4L2 controls & UVC XU GUIDs)
+        Studio.StudioFold {
+            Layout.fillWidth: true
+            visible: panel.isOnline
+            expanded: false
+            title: scroller.tr("camera.diag.title", null, "Capacités & diagnostic V4L2 / UVC XU")
+
+            Text {
+                Layout.fillWidth: true
+                text: {
+                    if (!panel.cam) return ""
+                    const ctrlNames = Object.keys(panel.ctrls)
+                    const ctrlLines = ctrlNames.map(k => {
+                        const c = panel.ctrls[k]
+                        return "• " + k + " : " + c.value + " [" + c.min + " .. " + c.max + ", pas " + c.step + "]"
+                    })
+                    const xuLines = (panel.cam.xuUnits || []).map(u =>
+                        "• Unit " + u.unitId + " : " + u.guid + " (" + u.numControls + " ctrl, bm=" + (u.bmControls || "-") + ")"
+                    )
+                    return "V4L2 (" + ctrlNames.length + ") :\n"
+                        + (ctrlLines.length > 0 ? ctrlLines.join("\n") : "  Aucun contrôle exposé")
+                        + "\n\nUVC Extension Units (" + xuLines.length + ", actif = unit " + (panel.cam.xuUnitId || 0) + ") :\n"
+                        + (xuLines.length > 0 ? xuLines.join("\n") : "  Aucune Extension Unit détectée")
+                }
+                font.pixelSize: 11
+                color: scroller.colors.muted
+                wrapMode: Text.Wrap
+                textFormat: Text.PlainText
+            }
+        }
+    }
+}

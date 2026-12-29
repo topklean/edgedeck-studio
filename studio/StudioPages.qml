@@ -293,6 +293,8 @@ ColumnLayout {
             obsInputsList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsInputs()) : []
             obsCollectionsList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsCollections()) : []
             obsProfilesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.obsProfiles()) : []
+            cameraDevicesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.cameraDevicesList()) : []
+            cameraPresetsProvider: editorPage.sdRuntime ? (cid => editorPage.sdRuntime.cameraPresetsList(cid)) : null
             obsSceneSourcesProvider: editorPage.sdRuntime ? (sc => editorPage.sdRuntime.obsSceneSources(sc)) : null
             obsSourceFiltersProvider: editorPage.sdRuntime ? (sr => editorPage.sdRuntime.obsSourceFilters(sr)) : null
             obsMacrosList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.win && editorPage.win.store ? editorPage.win.store.revision : 0, editorPage.sdRuntime.obsMacros()) : []

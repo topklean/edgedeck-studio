@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 API = 1
 TABS = {"pages", "global", "drawer", "accounts"}
 SERVICES = {"metrics", "stream", "chat", "audio", "audioRouting", "media",
-            "twitchAccount", "twitchFavorites", "obs", "music"}
+            "twitchAccount", "twitchFavorites", "obs", "music", "camera"}
 NATIVE_ACTIONS = {
     "none", "obs_scene", "obs_source_toggle", "obs_filter_toggle", "obs_macro",
     "audio_mute", "music_play_pause", "music_next", "music_prev",
@@ -24,6 +24,7 @@ PARAM_SOURCES = {
     "obs_scenes", "obs_sources", "obs_filters", "obs_macros",
     "obs_inputs", "obs_collections", "obs_profiles",
     "audio_nodes", "deck_pages", "sd_pages",
+    "camera_devices", "camera_presets",
 }
 SERVICE_COMMANDS = {
     "obs.switch_scene", "obs.show_source", "obs.hide_source",
@@ -34,6 +35,8 @@ SERVICE_COMMANDS = {
     "obs.set_scene_collection", "obs.set_profile", "obs.toggle_input_mute",
     "obs.set_input_volume", "obs.media_action", "obs.save_screenshot",
     "obs.create_record_chapter",
+    "camera.toggle_tracking", "camera.toggle_privacy", "camera.recall_preset",
+    "camera.ptz_step", "camera.set_mode", "camera.release_preview",
 }
 ID = re.compile(r"[a-z][a-z0-9_-]{0,63}")
 ACTION_ID = re.compile(r"[a-z][a-z0-9_-]{0,31}\.[a-z][a-z0-9_-]{0,31}")

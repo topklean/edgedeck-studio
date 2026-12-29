@@ -2,6 +2,7 @@ import QtQuick
 import Quickshell
 import qs.plugins.devices.runtime as DevicePlugin
 import qs.modules.streamdeck.runtime as StreamDeckPlugin
+import qs.modules.camera.runtime as CameraPlugin
 
 // Use the same named module as the shell, regardless of the Loader URL.
 DevicesView {
@@ -44,4 +45,25 @@ DevicesView {
     sdSetBrightnessReal: sdReady ? ((serial, b) => sdRuntime.setDeviceBrightness(serial, b)) : null
     sdSetEnabledReal: sdReady ? ((serial, en) => sdRuntime.setDeviceEnabled(serial, en)) : null
     sdOpenEditorReal: studioContext && typeof studioContext.openStreamDeckEditor === "function" ? studioContext.openStreamDeckEditor : null
+
+    readonly property var camService: CameraPlugin.CameraService.instance
+    readonly property bool camReady: !!camService && typeof camService.allCameras === "function"
+    camerasList: camReady ? (camService.configRevision, camService.liveRevision, camService.allCameras()) : []
+    cameraWorkerStatus: camReady ? camService.workerStatus : ({ available: false, ready: false, error: "" })
+    cameraObsSources: sdReady && typeof sdRuntime.obsInputs === "function" ? sdRuntime.obsInputs() : []
+    camRescanReal: camReady ? (() => camService.rescan()) : null
+    camRenameReal: camReady ? ((cid, lbl) => camService.setCameraLabel(cid, lbl)) : null
+    camSetObsSourceReal: camReady ? ((cid, src) => camService.setObsSource(cid, src)) : null
+    camSetAutoReleaseReal: camReady ? ((cid, sec) => camService.setAutoReleaseSec(cid, sec)) : null
+    camToggleTrackingReal: camReady ? (cid => camService.toggleTracking(cid)) : null
+    camSetFramingReal: camReady ? ((cid, fr) => camService.setFraming(cid, fr)) : null
+    camSetModeReal: camReady ? ((cid, m) => camService.setMode(cid, m)) : null
+    camTogglePrivacyReal: camReady ? (cid => camService.togglePrivacy(cid)) : null
+    camCenterPtzReal: camReady ? (cid => camService.centerPtz(cid)) : null
+    camStepPtzReal: camReady ? ((cid, axis, delta) => camService.stepPtz(cid, axis, delta)) : null
+    camSavePresetReal: camReady ? ((cid, name) => camService.saveCurrentAsPreset(cid, name)) : null
+    camRecallPresetReal: camReady ? ((cid, pid) => camService.recallPreset(cid, pid)) : null
+    camOverwritePresetReal: camReady ? ((cid, pid) => camService.overwritePresetWithCurrent(cid, pid)) : null
+    camDeletePresetReal: camReady ? ((cid, pid) => camService.deletePreset(cid, pid)) : null
+    camRemoveOfflineReal: camReady ? (cid => camService.removeOfflineCamera(cid)) : null
 }

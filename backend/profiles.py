@@ -824,6 +824,8 @@ def action_clone(
         _copy_displays_dir(src_dir, dest_dir)
         if (src_dir / "streamdecks.json").is_file():
             _copy_file_atomic(src_dir / "streamdecks.json", dest_dir / "streamdecks.json")
+        if (src_dir / "cameras.json").is_file():
+            _copy_file_atomic(src_dir / "cameras.json", dest_dir / "cameras.json")
         for fname in OPTIONAL_STUDIO_FILES:
             _copy_file_atomic(src_dir / fname, dest_dir / fname)
     if include_twitch:

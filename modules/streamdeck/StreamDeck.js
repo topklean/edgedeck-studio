@@ -19,7 +19,10 @@ var DIAL_ACTION_TYPES = [
     { id: "sd_brightness",      labelKey: "streamdeck.dial.brightness",      fallback: "Stream Deck · Luminosité",     defaultIcon: "studio/icons/pages/lights.svg" },
     { id: "sd_page_step",       labelKey: "streamdeck.dial.sdPage",          fallback: "Stream Deck · Pages",          defaultIcon: "studio/icons/actions/page.svg" },
     { id: "deck_page_step",     labelKey: "streamdeck.dial.deckPage",        fallback: "Deck · Pages",                 defaultIcon: "studio/icons/pages/dashboard.svg" },
-    { id: "music_volume_track", labelKey: "streamdeck.dial.musicTrack",      fallback: "Musique · Piste & Lecture",    defaultIcon: "studio/icons/pages/music.svg" }
+    { id: "music_volume_track", labelKey: "streamdeck.dial.musicTrack",      fallback: "Musique · Piste & Lecture",    defaultIcon: "studio/icons/pages/music.svg" },
+    { id: "camera_pan",         labelKey: "streamdeck.dial.cameraPan",       fallback: "Caméra · Pan (G/D)",           defaultIcon: "studio/icons/pages/video.svg" },
+    { id: "camera_tilt",        labelKey: "streamdeck.dial.cameraTilt",      fallback: "Caméra · Tilt (H/B)",          defaultIcon: "studio/icons/pages/video.svg" },
+    { id: "camera_zoom",        labelKey: "streamdeck.dial.cameraZoom",      fallback: "Caméra · Zoom",                defaultIcon: "studio/icons/pages/video.svg" }
 ]
 
 var ACTION_TYPES = [
@@ -1443,6 +1446,39 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
         } else if (cmd === "obs.toggle_virtualcam") {
             if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
             else if (obs.virtualcam_active) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+        } else if (cmd.indexOf("camera.") === 0) {
+            const cams = Array.isArray(st.cameras) ? st.cameras : []
+            const reqCid = String(k.params.cameraId || "")
+            let cam = null
+            for (let ci = 0; ci < cams.length; ++ci) {
+                if (cams[ci] && (reqCid ? cams[ci].id === reqCid : cams[ci].online)) { cam = cams[ci]; break }
+            }
+            if (!cam && cams.length > 0 && !reqCid) cam = cams[0]
+            if (!cam || !cam.online) {
+                badge = "OFF"
+                state = "disconnected"
+            } else {
+                const cst = cam.state || {}
+                if (cmd === "camera.toggle_tracking") {
+                    if (cst.tracking) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                    else { badge = "OFF" }
+                } else if (cmd === "camera.toggle_privacy") {
+                    if (cst.privacy) { active = true; badge = "PRIV"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
+                    else { badge = "OFF" }
+                } else if (cmd === "camera.set_mode") {
+                    const targetMode = String(k.params.mode || "normal")
+                    if (!k.label && targetMode) label = targetMode.charAt(0).toUpperCase() + targetMode.slice(1)
+                    if (cst.mode === targetMode) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                } else if (cmd === "camera.recall_preset") {
+                    const pid = String(k.params.presetId || "")
+                    const ps = Array.isArray(cam.presets) ? cam.presets : []
+                    const foundP = ps.find(x => x && (x.id === pid || x.name === pid))
+                    if (!k.label && foundP) label = foundP.name
+                } else if (cmd === "camera.release_preview") {
+                    if (cam.status === "preview") { active = true; badge = "LIVE"; accent = "#f59e0b"; bg = "#332611"; state = "active" }
+                    else { badge = cam.status === "busy" ? "OBS" : "OK" }
+                }
+            }
         } else if (cmd === "obs.toggle_studio_mode") {
             if (!obs.obs_connected) { badge = "OFF"; state = "disconnected" }
             else if (obs.studio_mode) { active = true; badge = "ON"; accent = k.activeColor || "#8552f5"; bg = "#251c45"; state = "active" }
@@ -1570,6 +1606,37 @@ function resolveDialVisual(dialCfg, live, palette, i18n) {
         if (!title) title = st.musicTrackTitle ? String(st.musicTrackTitle).slice(0, 16) : _tr(i18n, "streamdeck.cat.music", null, "Musique")
         badge = st.musicPlaying ? "PLAY" : "PAUSE"
         active = !!st.musicPlaying
+    } else if (d.actionType === "camera_pan" || d.actionType === "camera_tilt" || d.actionType === "camera_zoom") {
+        const axis = d.actionType.slice(7) // "pan" | "tilt" | "zoom"
+        const cams = Array.isArray(st.cameras) ? st.cameras : []
+        const reqCid = String(d.params.cameraId || "")
+        let cam = null
+        for (let ci = 0; ci < cams.length; ++ci) {
+            if (cams[ci] && (reqCid ? cams[ci].id === reqCid : cams[ci].online)) { cam = cams[ci]; break }
+        }
+        if (!title) title = axis === "pan" ? "Pan" : (axis === "tilt" ? "Tilt" : "Zoom")
+        if (!cam || !cam.online) {
+            badge = "OFF"
+        } else {
+            const cst = cam.state || {}
+            const cinfo = cam.controls && cam.controls[axis] ? cam.controls[axis] : null
+            const rawVal = Number(cst[axis] || 0)
+            if (cinfo && Number(cinfo.max) > Number(cinfo.min)) {
+                const lo = Number(cinfo.min)
+                const hi = Number(cinfo.max)
+                fraction = Math.max(0, Math.min(1, (rawVal - lo) / (hi - lo)))
+                if (lo < 0 && hi > 0) {
+                    const pct = Math.round((rawVal / Math.max(Math.abs(lo), Math.abs(hi))) * 100)
+                    valueText = (pct > 0 ? "+" : "") + pct + "%"
+                } else {
+                    valueText = Math.round(fraction * 100) + "%"
+                }
+            } else {
+                valueText = String(Math.round(rawVal))
+            }
+            if (cst.tracking) { badge = "AI"; active = true }
+            else if (cst.privacy) { badge = "PRIV"; barAccent = "#e5484d"; active = true }
+        }
     }
 
     return {

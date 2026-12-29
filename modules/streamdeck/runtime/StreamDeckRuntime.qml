@@ -478,6 +478,7 @@ Singleton {
             sdBrightness: devCfg ? devCfg.brightness : 75,
             sdSleeping: !!(serial && _sleepingBySerial[serial]),
             sdAllSleeping: _allDevicesSleeping(),
+            cameras: h && h.cameraService && typeof h.cameraService.allCameras === "function" ? h.cameraService.allCameras() : [],
             activeProfileId: h && h.profiles ? String(h.profiles.activeId || "") : "",
             switchStates: _switchStateByKey,
             timers: _timersByKey,
@@ -509,6 +510,19 @@ Singleton {
     function obsProfiles() {
         const o = host && host.obs ? host.obs : null
         return o && Array.isArray(o.profiles) ? o.profiles : []
+    }
+    function cameraDevicesList() {
+        const cs = host && host.cameraService ? host.cameraService : null
+        if (!cs || typeof cs.allCameras !== "function") return []
+        return cs.allCameras().map(c => ({ id: c.id, label: c.label || c.modelName || c.id }))
+    }
+    function cameraPresetsList(cameraId) {
+        const cs = host && host.cameraService ? host.cameraService : null
+        if (!cs || typeof cs.allPresetsList !== "function") return []
+        return cs.allPresetsList(cameraId || "").map(p => ({
+            id: p.id,
+            label: p.cameraLabel ? (p.name + " (" + p.cameraLabel + ")") : p.name
+        }))
     }
 
     function obsAllSources() {
@@ -947,6 +961,9 @@ Singleton {
                 const actionName = cmd.slice(4)
                 return !!h.sendObsAction(actionName, p)
             }
+            if (cmd.indexOf("camera.") === 0 && h && h.cameraService && typeof h.cameraService.executeCommand === "function") {
+                return !!h.cameraService.executeCommand(cmd, p)
+            }
             if (def.handler) {
                 pluginActionRunner.scriptPath = def.handler.indexOf("/") === 0 ? def.handler : (Quickshell.shellDir + "/" + def.handler)
                 pluginActionRunner.payload = JSON.stringify({
@@ -1182,6 +1199,12 @@ Singleton {
         if (t === "music_volume_track") {
             return triggerAction(dir > 0 ? "music_next" : "music_prev", {}, { serial: serial })
         }
+        if (t === "camera_pan" || t === "camera_tilt" || t === "camera_zoom") {
+            const cs = h && h.cameraService ? h.cameraService : null
+            if (!cs || typeof cs.stepPtz !== "function") return false
+            const axis = t.slice(7)
+            return !!cs.stepPtz(String(p.cameraId || ""), axis, delta, p.step)
+        }
         return false
     }
 
@@ -1200,6 +1223,13 @@ Singleton {
         if (t === "sd_page_step") return triggerAction("sd_home", {}, { serial: serial })
         if (t === "deck_page_step") return triggerAction("deck_overview", {}, { serial: serial })
         if (t === "music_volume_track") return triggerAction("music_play_pause", {}, { serial: serial })
+        if (t === "camera_pan" || t === "camera_tilt" || t === "camera_zoom") {
+            const cs = host && host.cameraService ? host.cameraService : null
+            if (!cs) return false
+            const pressMode = String(p.pressAction || "center")
+            if (pressMode === "tracking") return !!cs.toggleTracking(String(p.cameraId || ""))
+            return !!cs.centerPtz(String(p.cameraId || ""))
+        }
         return false
     }
 

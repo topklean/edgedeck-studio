@@ -45,6 +45,8 @@ SplitView {
     property var obsInputsList: []
     property var obsCollectionsList: []
     property var obsProfilesList: []
+    property var cameraDevicesList: []
+    property var cameraPresetsProvider: null
     property var obsSceneSourcesProvider: null
     property var obsSourceFiltersProvider: null
     property var obsMacrosList: []
@@ -880,6 +882,12 @@ SplitView {
         if (source === "deck_pages") return (Array.isArray(deckPagesList) ? deckPagesList : []).map(p => ({ value: p.pid, label: p.name }))
         if (source === "profiles") return [{ value: "", label: tr("streamdeck.param.profileNext", null, "Profil suivant (cycle)") }]
             .concat((Array.isArray(profilesList) ? profilesList : []).map(p => ({ value: p.id, label: p.name })))
+        if (source === "camera_devices") return [{ value: "", label: tr("camera.param.autoCamera", null, "Caméra active (auto)") }]
+            .concat((Array.isArray(cameraDevicesList) ? cameraDevicesList : []).map(c => ({ value: c.id, label: c.label })))
+        if (source === "camera_presets") {
+            const list = typeof cameraPresetsProvider === "function" ? cameraPresetsProvider(String(sp.cameraId || "")) : []
+            return (Array.isArray(list) ? list : []).map(p => ({ value: p.id, label: p.label }))
+        }
         return []
     }
 
@@ -900,6 +908,12 @@ SplitView {
         if (source === "audio_nodes") return Array.isArray(audioNodesList) ? audioNodesList.map(n => n.key) : []
         if (source === "deck_pages") return Array.isArray(deckPagesList) ? deckPagesList.map(p => p.pid) : []
         if (source === "sd_pages") return pagesList.map(p => p.id)
+        if (source === "camera_devices") return Array.isArray(cameraDevicesList) ? cameraDevicesList.map(c => c.id) : []
+        if (source === "camera_presets") {
+            const cid = String(activeKeyCfg.params.cameraId || "")
+            const list = typeof cameraPresetsProvider === "function" ? cameraPresetsProvider(cid) : []
+            return Array.isArray(list) ? list.map(p => p.id) : []
+        }
         return []
     }
 
@@ -3620,6 +3634,22 @@ SplitView {
                                     Layout.fillWidth: true; from: 1; to: parent.maxStep; stepSize: 1
                                     value: Math.max(1, Math.min(parent.maxStep, Math.round(Number(editor.activeDialCfg.params.step) || parent.defStep)))
                                     onMoved: editor.updateSelectedDial({ params: { step: Math.round(value) } })
+                                }
+                            }
+
+                            // Camera dial options (camera selector + press action)
+                            ColumnLayout {
+                                visible: editor.activeDialCfg.actionType === "camera_pan" || editor.activeDialCfg.actionType === "camera_tilt" || editor.activeDialCfg.actionType === "camera_zoom"
+                                Layout.fillWidth: true; spacing: 6
+                                Text { text: editor.tr("camera.dial.pressAction", null, "Action à l’appui"); font.pixelSize: 12; color: editor.colors.muted }
+                                Studio.StudioComboBox {
+                                    Layout.fillWidth: true; implicitHeight: 34; popupZoom: editor.zoom
+                                    model: [
+                                        editor.tr("camera.ptz.center", null, "Centrer"),
+                                        editor.tr("camera.dial.pressTracking", null, "Basculer Suivi IA")
+                                    ]
+                                    currentIndex: String(editor.activeDialCfg.params.pressAction || "center") === "tracking" ? 1 : 0
+                                    onActivated: idx => editor.updateSelectedDial({ params: { pressAction: idx === 1 ? "tracking" : "center" } })
                                 }
                             }
 

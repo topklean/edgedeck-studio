@@ -1,0 +1,552 @@
+pragma Singleton
+import QtQuick
+import Quickshell
+import Quickshell.Io
+import "../Camera.js" as Cam
+
+// M05 singleton service for Insta360 Link / Link 2 / Link 2C cameras.
+// Owns the persistent M06 Python worker, per-profile cameras.json config,
+// single-consumer preview lock + auto-release timer, and M07 action dispatch.
+QtObject {
+    id: service
+    readonly property var instance: service
+
+    property var host: null
+    property bool started: false
+    property var config: Cam.defaultConfig()
+    property var physicalCameras: []
+    property int configRevision: 0
+    property int liveRevision: 0
+    property var workerStatus: ({ available: false, ready: false, error: "" })
+    property string lastError: ""
+
+    // Single-consumer preview lock (used by Lot 2 widget & camera.release_preview)
+    property string previewCameraId: ""
+    property string previewOwnerId: ""
+    property string previewMode: "none" // "none" | "direct" | "obs"
+    property int previewRemainingSec: 0
+
+    property bool _configDirty: false
+    property bool _configSaving: false
+    property bool _pendingReload: false
+
+    function startup(shellHost) {
+        host = shellHost || host
+        if (started) return
+        started = true
+        loadConfig()
+        startWorker()
+    }
+
+    function shutdown() {
+        autoReleaseTimer.stop()
+        busyPollTimer.stop()
+        saveDebounce.stop()
+        releasePreview()
+        flushConfig()
+        if (worker.running) {
+            _sendWorker({ type: "quit" })
+            worker.running = false
+        }
+        started = false
+    }
+
+    function reloadForProfile() {
+        releasePreview()
+        if (_configSaving) {
+            _pendingReload = true
+            return
+        }
+        loadConfig()
+    }
+
+    function flushConfig() {
+        saveDebounce.stop()
+        if (_configDirty) _saveConfigNow()
+    }
+
+    function allCameras() {
+        void configRevision
+        void liveRevision
+        void physicalCameras
+        void previewCameraId
+        return Cam.mergeDevicesAndConfig(physicalCameras, config, previewCameraId)
+    }
+
+    function cameraById(cameraId) {
+        const list = allCameras()
+        if (cameraId) {
+            for (let i = 0; i < list.length; ++i)
+                if (list[i].id === cameraId) return list[i]
+            return null
+        }
+        for (let j = 0; j < list.length; ++j)
+            if (list[j].online) return list[j]
+        return list.length > 0 ? list[0] : null
+    }
+
+    function defaultCameraId() {
+        const c = cameraById("")
+        return c ? c.id : ""
+    }
+
+    function presetsForCamera(cameraId) {
+        const c = cameraById(cameraId)
+        return c && Array.isArray(c.presets) ? c.presets : []
+    }
+
+    function allPresetsList(cameraId) {
+        if (cameraId) return presetsForCamera(cameraId)
+        const list = allCameras()
+        const out = []
+        for (let i = 0; i < list.length; ++i) {
+            const cam = list[i]
+            const ps = Array.isArray(cam.presets) ? cam.presets : []
+            for (let j = 0; j < ps.length; ++j) {
+                out.push({
+                    id: ps[j].id,
+                    name: ps[j].name,
+                    cameraId: cam.id,
+                    cameraLabel: cam.label
+                })
+            }
+        }
+        return out
+    }
+
+    // -----------------------------------------------------------------------
+    // Per-profile config mutations (profiles/<id>/cameras.json)
+    // -----------------------------------------------------------------------
+    function _ensureConfigEntry(cameraId) {
+        const cid = String(cameraId || "").trim()
+        if (!cid) return null
+        const next = Object.assign({}, config || Cam.defaultConfig())
+        const cams = Object.assign({}, next.cameras || {})
+        let phys = null
+        for (let i = 0; i < physicalCameras.length; ++i) {
+            if (physicalCameras[i] && physicalCameras[i].id === cid) { phys = physicalCameras[i]; break }
+        }
+        cams[cid] = Cam.normalizeCameraConfig(cid, cams[cid], phys ? phys.model : "insta360_generic", "")
+        next.cameras = cams
+        config = next
+        return cams[cid]
+    }
+
+    function _markConfigDirty() {
+        configRevision += 1
+        _configDirty = true
+        saveDebounce.restart()
+    }
+
+    function setCameraLabel(cameraId, label) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry) return false
+        entry.label = String(label || "").trim().slice(0, 64)
+        _markConfigDirty()
+        return true
+    }
+
+    function setObsSource(cameraId, sourceName) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry) return false
+        entry.obsSource = String(sourceName || "").trim().slice(0, 128)
+        _markConfigDirty()
+        return true
+    }
+
+    function setAutoReleaseSec(cameraId, seconds) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry) return false
+        entry.autoReleaseSec = Cam.clampAutoRelease(seconds)
+        _markConfigDirty()
+        return true
+    }
+
+    function saveCurrentAsPreset(cameraId, presetName) {
+        const cam = cameraById(cameraId)
+        if (!cam) return ""
+        const entry = _ensureConfigEntry(cam.id)
+        if (!entry) return ""
+        const pid = Cam.uniquePresetId(entry.presets)
+        const cleanName = String(presetName || "").trim().slice(0, 48) || ("Preset " + (entry.presets.length + 1))
+        const st = cam.state || {}
+        const nextPresets = entry.presets.slice()
+        nextPresets.push({
+            id: pid,
+            name: cleanName,
+            pan: Math.round(Number(st.pan) || 0),
+            tilt: Math.round(Number(st.tilt) || 0),
+            zoom: Math.round(Number(st.zoom) || 100),
+            tracking: !!st.tracking,
+            mode: String(st.mode || "normal")
+        })
+        entry.presets = nextPresets
+        _markConfigDirty()
+        return pid
+    }
+
+    function updatePresetName(cameraId, presetId, newName) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry || !presetId) return false
+        const clean = String(newName || "").trim().slice(0, 48)
+        if (!clean) return false
+        const next = entry.presets.map(p => p.id === presetId ? Object.assign({}, p, { name: clean }) : p)
+        entry.presets = next
+        _markConfigDirty()
+        return true
+    }
+
+    function overwritePresetWithCurrent(cameraId, presetId) {
+        const cam = cameraById(cameraId)
+        if (!cam || !presetId) return false
+        const entry = _ensureConfigEntry(cam.id)
+        if (!entry) return false
+        const st = cam.state || {}
+        entry.presets = entry.presets.map(p => p.id === presetId ? Object.assign({}, p, {
+            pan: Math.round(Number(st.pan) || 0),
+            tilt: Math.round(Number(st.tilt) || 0),
+            zoom: Math.round(Number(st.zoom) || 100),
+            tracking: !!st.tracking,
+            mode: String(st.mode || "normal")
+        }) : p)
+        _markConfigDirty()
+        return true
+    }
+
+    function deletePreset(cameraId, presetId) {
+        const entry = _ensureConfigEntry(cameraId)
+        if (!entry || !presetId) return false
+        entry.presets = entry.presets.filter(p => p.id !== presetId)
+        _markConfigDirty()
+        return true
+    }
+
+    function removeOfflineCamera(cameraId) {
+        const cid = String(cameraId || "").trim()
+        if (!cid || !config || !config.cameras || !config.cameras[cid]) return false
+        const next = Object.assign({}, config)
+        const cams = Object.assign({}, next.cameras)
+        delete cams[cid]
+        next.cameras = cams
+        config = next
+        _markConfigDirty()
+        return true
+    }
+
+    // -----------------------------------------------------------------------
+    // Hardware commands (M06 worker dispatch)
+    // -----------------------------------------------------------------------
+    function rescan() {
+        if (!worker.running) {
+            startWorker()
+            return true
+        }
+        return _sendWorker({ type: "rescan" })
+    }
+
+    function setPtz(cameraId, pan, tilt, zoom, immediate) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        const msg = { type: "set_ptz", cameraId: cid, immediate: !!immediate }
+        if (pan !== undefined && pan !== null) msg.pan = Math.round(Number(pan))
+        if (tilt !== undefined && tilt !== null) msg.tilt = Math.round(Number(tilt))
+        if (zoom !== undefined && zoom !== null) msg.zoom = Math.round(Number(zoom))
+        return _sendWorker(msg)
+    }
+
+    function stepPtz(cameraId, axis, delta, step) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        if (axis === "center") return centerPtz(cid)
+        const msg = { type: "step_ptz", cameraId: cid, axis: String(axis || ""), delta: Number(delta) || 0 }
+        if (step !== undefined && Number(step) > 0) msg.step = Math.round(Number(step))
+        return _sendWorker(msg)
+    }
+
+    function centerPtz(cameraId) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "center", cameraId: cid })
+    }
+
+    function setTracking(cameraId, enabled) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "set_tracking", cameraId: cid, enabled: !!enabled })
+    }
+
+    function toggleTracking(cameraId) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "toggle_tracking", cameraId: cid })
+    }
+
+    function setFraming(cameraId, framing) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "set_framing", cameraId: cid, framing: String(framing || "half_body") })
+    }
+
+    function setMode(cameraId, mode) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "set_mode", cameraId: cid, mode: String(mode || "normal") })
+    }
+
+    function setPrivacy(cameraId, enabled) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "set_privacy", cameraId: cid, enabled: !!enabled })
+    }
+
+    function togglePrivacy(cameraId) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "toggle_privacy", cameraId: cid })
+    }
+
+    function recallPreset(cameraId, presetId) {
+        const cam = cameraById(cameraId)
+        if (!cam || !presetId) return false
+        const ps = Array.isArray(cam.presets) ? cam.presets : []
+        for (let i = 0; i < ps.length; ++i) {
+            if (ps[i].id === presetId || ps[i].name === presetId) {
+                return _sendWorker({ type: "recall_preset", cameraId: cam.id, preset: ps[i] })
+            }
+        }
+        return false
+    }
+
+    // -----------------------------------------------------------------------
+    // Single-consumer preview lock & auto-release (ready for Lot 2)
+    // -----------------------------------------------------------------------
+    function acquirePreview(cameraId, ownerId, mode) {
+        const cam = cameraById(cameraId)
+        if (!cam || !cam.online) return false
+        previewCameraId = cam.id
+        previewOwnerId = String(ownerId || "default")
+        previewMode = String(mode || "direct")
+        previewRemainingSec = cam.autoReleaseSec || Cam.DEFAULT_AUTO_RELEASE_SEC
+        if (previewMode === "direct") autoReleaseTimer.restart()
+        else autoReleaseTimer.stop()
+        liveRevision += 1
+        return true
+    }
+
+    function touchPreviewActivity() {
+        if (!previewCameraId || previewMode !== "direct") return
+        const cam = cameraById(previewCameraId)
+        previewRemainingSec = cam ? (cam.autoReleaseSec || Cam.DEFAULT_AUTO_RELEASE_SEC) : Cam.DEFAULT_AUTO_RELEASE_SEC
+    }
+
+    function releasePreview(cameraId) {
+        if (cameraId && previewCameraId && cameraId !== previewCameraId) return false
+        if (!previewCameraId && previewMode === "none") return false
+        autoReleaseTimer.stop()
+        previewCameraId = ""
+        previewOwnerId = ""
+        previewMode = "none"
+        previewRemainingSec = 0
+        liveRevision += 1
+        if (worker.running) _sendWorker({ type: "check_busy" })
+        return true
+    }
+
+    // -----------------------------------------------------------------------
+    // M07 unified command entry point (Deck, Stream Deck, Stream Deck+)
+    // -----------------------------------------------------------------------
+    function executeCommand(command, params) {
+        const p = params && typeof params === "object" ? params : {}
+        const cid = String(p.cameraId || "").trim()
+        if (command === "camera.toggle_tracking") return toggleTracking(cid)
+        if (command === "camera.toggle_privacy") return togglePrivacy(cid)
+        if (command === "camera.recall_preset") return recallPreset(cid, String(p.presetId || ""))
+        if (command === "camera.ptz_step") {
+            const spec = Cam.directionSpec(String(p.direction || "center"))
+            if (!spec) return false
+            if (spec.axis === "center") return centerPtz(cid)
+            return stepPtz(cid, spec.axis, spec.delta, p.step)
+        }
+        if (command === "camera.set_mode") return setMode(cid, String(p.mode || "normal"))
+        if (command === "camera.release_preview") return releasePreview(cid)
+        if (command === "camera.step_axis") return stepPtz(cid, String(p.axis || ""), Number(p.delta) || 0, p.step)
+        if (command === "camera.center") return centerPtz(cid)
+        return false
+    }
+
+    // -----------------------------------------------------------------------
+    // Worker & config I/O
+    // -----------------------------------------------------------------------
+    function startWorker() {
+        if (worker.running) return
+        worker.running = true
+    }
+
+    function _sendWorker(obj) {
+        if (!worker.running) return false
+        try {
+            worker.write(JSON.stringify(obj) + "\n")
+            return true
+        } catch (_) {
+            return false
+        }
+    }
+
+    function _applyCameraUpdate(cam) {
+        if (!cam || !cam.id) return
+        const list = physicalCameras.slice()
+        let replaced = false
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i] && list[i].id === cam.id) {
+                list[i] = cam
+                replaced = true
+                break
+            }
+        }
+        if (!replaced) list.push(cam)
+        physicalCameras = list
+        liveRevision += 1
+        if (host && host.streamDeckRuntime && typeof host.streamDeckRuntime.scheduleSyncKeys === "function")
+            host.streamDeckRuntime.scheduleSyncKeys()
+    }
+
+    function loadConfig() {
+        if (configLoader.running) return
+        configLoader._buf = ""
+        configLoader.running = true
+    }
+
+    function _saveConfigNow() {
+        if (_configSaving) return
+        _configSaving = true
+        _configDirty = false
+        configSaver.payload = JSON.stringify(config || Cam.defaultConfig()) + "\n"
+        configSaver._buf = ""
+        configSaver.running = false
+        configSaver.running = true
+    }
+
+    property var _saveTimer: Timer {
+        id: saveDebounce
+        interval: 350
+        repeat: false
+        onTriggered: service._saveConfigNow()
+    }
+
+    property var _busyTimer: Timer {
+        id: busyPollTimer
+        interval: 5000
+        repeat: true
+        running: service.started && service.physicalCameras.length > 0 && service.previewMode !== "direct"
+        onTriggered: service._sendWorker({ type: "check_busy" })
+    }
+
+    property var _autoRelTimer: Timer {
+        id: autoReleaseTimer
+        interval: 1000
+        repeat: true
+        onTriggered: {
+            if (!service.previewCameraId || service.previewMode !== "direct") {
+                stop()
+                return
+            }
+            if (service.previewRemainingSec <= 1) {
+                service.releasePreview()
+            } else {
+                service.previewRemainingSec -= 1
+                service.liveRevision += 1
+            }
+        }
+    }
+
+    property var _workerProc: Process {
+        id: worker
+        command: ["python3", Quickshell.shellDir + "/modules/camera/camera_worker.py"]
+        stdinEnabled: true
+        stdout: SplitParser {
+            onRead: line => {
+                if (!line || !line.trim()) return
+                let msg = null
+                try { msg = JSON.parse(line) } catch (_) { return }
+                if (!msg || typeof msg !== "object") return
+                if (msg.type === "worker_ready") {
+                    service.workerStatus = { available: true, ready: true, error: "" }
+                    service.physicalCameras = Array.isArray(msg.cameras) ? msg.cameras : []
+                    service.liveRevision += 1
+                    if (service.host && service.host.streamDeckRuntime && typeof service.host.streamDeckRuntime.scheduleSyncKeys === "function")
+                        service.host.streamDeckRuntime.scheduleSyncKeys()
+                } else if (msg.type === "cameras_state") {
+                    service.physicalCameras = Array.isArray(msg.cameras) ? msg.cameras : []
+                    service.liveRevision += 1
+                    if (service.host && service.host.streamDeckRuntime && typeof service.host.streamDeckRuntime.scheduleSyncKeys === "function")
+                        service.host.streamDeckRuntime.scheduleSyncKeys()
+                } else if (msg.type === "camera_update") {
+                    service._applyCameraUpdate(msg.camera)
+                } else if (msg.type === "command_result" && msg.ok === false && msg.error) {
+                    service.lastError = String(msg.error)
+                } else if (msg.type === "error" && msg.error) {
+                    service.lastError = String(msg.error)
+                }
+            }
+        }
+        onExited: (code, status) => {
+            if (service.started) {
+                service.workerStatus = { available: false, ready: false, error: "worker_exited:" + code }
+            }
+        }
+    }
+
+    property var _cfgLoader: Process {
+        id: configLoader
+        property string _buf: ""
+        command: ["python3", Quickshell.shellDir + "/modules/camera/camera_config.py", "load"]
+        stdout: SplitParser {
+            onRead: line => {
+                if (!line || !line.trim()) return
+                configLoader._buf = line
+                configLoader._consume(line)
+            }
+        }
+        function _consume(raw) {
+            if (!raw) return
+            let msg = null
+            try { msg = JSON.parse(raw) } catch (_) { return }
+            if (msg && msg.type === "camera_config" && msg.ok && msg.config) {
+                service.config = msg.config
+                service.configRevision += 1
+            }
+        }
+        onExited: () => {
+            if (configLoader._buf) {
+                const raw = configLoader._buf
+                configLoader._buf = ""
+                Qt.callLater(() => configLoader._consume(raw))
+            }
+        }
+    }
+
+    property var _cfgSaver: Process {
+        id: configSaver
+        property string payload: ""
+        property string _buf: ""
+        command: ["python3", Quickshell.shellDir + "/modules/camera/camera_config.py", "save"]
+        stdinEnabled: true
+        onStarted: {
+            if (payload) write(payload)
+        }
+        stdout: SplitParser {
+            onRead: line => {
+                if (line && line.trim()) configSaver._buf = line
+            }
+        }
+        onExited: () => {
+            service._configSaving = false
+            if (service._pendingReload) {
+                service._pendingReload = false
+                service.loadConfig()
+            } else if (service._configDirty) {
+                service._saveConfigNow()
+            }
+        }
+    }
+}

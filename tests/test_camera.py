@@ -1,0 +1,196 @@
+import json
+import struct
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from modules.camera import camera_config as cam_cfg
+from modules.camera import camera_worker as cam_w
+
+
+def _build_uvc_xu_descriptor(unit_id: int, guid_str: str, num_controls: int = 8, bm_controls: bytes = b"\xff\x03") -> bytes:
+    parts = guid_str.split("-")
+    d1 = int(parts[0], 16)
+    d2 = int(parts[1], 16)
+    d3 = int(parts[2], 16)
+    d4 = bytes.fromhex(parts[3])
+    d5 = bytes.fromhex(parts[4])
+    guid_bytes = struct.pack("<IHH", d1, d2, d3) + d4 + d5
+    nr_in_pins = 1
+    in_pins = bytes([0x01])
+    body = bytes([0x24, 0x06, unit_id]) + guid_bytes + bytes([num_controls, nr_in_pins]) + in_pins + bytes([len(bm_controls)]) + bm_controls + bytes([0x00])
+    return bytes([len(body) + 1]) + body
+
+
+class MockCameraBackend:
+    def __init__(self, busy: bool = False):
+        self.busy = busy
+        self.controls = {
+            "pan": {"id": cam_w.V4L2_CONTROLS["pan"], "min": -522000, "max": 522000, "step": 3600, "default": 0, "value": 0},
+            "tilt": {"id": cam_w.V4L2_CONTROLS["tilt"], "min": -324000, "max": 360000, "step": 3600, "default": 0, "value": 0},
+            "zoom": {"id": cam_w.V4L2_CONTROLS["zoom"], "min": 100, "max": 400, "step": 1, "default": 100, "value": 100},
+        }
+        self.set_calls = []
+        self.xu_calls = []
+
+    def discover(self):
+        return [{
+            "id": "insta360_4c04_TEST001",
+            "devicePath": "/dev/video2",
+            "usbPath": "1-2",
+            "vendorId": "2e1a",
+            "productId": "4c04",
+            "serial": "TEST001",
+            "productName": "Insta360 Link 2",
+            "model": "link2",
+            "modelName": "Insta360 Link 2",
+            "busInfo": "usb-0000:00:14.0-2",
+            "controls": {k: dict(v) for k, v in self.controls.items()},
+            "xuUnits": [{"unitId": 9, "guid": cam_w.KNOWN_XU_GUIDS[0], "numControls": 8, "bmControls": "ff03"}],
+            "xuUnitId": 9,
+            "capabilities": {
+                **cam_w.model_spec_for_pid("4c04")["capabilities"],
+                "pan": True, "tilt": True, "zoom": True, "xuAvailable": True,
+            },
+        }]
+
+    def set_control(self, dev_path, ctrl_name, value):
+        self.set_calls.append((dev_path, ctrl_name, int(value)))
+        if ctrl_name in self.controls:
+            self.controls[ctrl_name]["value"] = int(value)
+        return True, ""
+
+    def send_xu(self, dev_path, unit_id, selector, payload):
+        self.xu_calls.append((dev_path, unit_id, selector, bytes(payload)))
+        return True, ""
+
+    def is_video_busy(self, dev_path):
+        return self.busy
+
+
+class CameraWorkerTests(unittest.TestCase):
+    def test_uvc_xu_descriptor_parsing_and_selection(self):
+        other_guid = "11223344-5566-7788-99aa-bbccddeeff00"
+        known_guid = cam_w.KNOWN_XU_GUIDS[0]
+        raw = (
+            bytes([4, 0x02, 0x00, 0x00])  # unrelated descriptor
+            + _build_uvc_xu_descriptor(4, other_guid, 2, b"\x03")
+            + _build_uvc_xu_descriptor(9, known_guid, 8, b"\xff\x03")
+        )
+        units = cam_w.parse_uvc_extension_units(raw)
+        self.assertEqual(len(units), 2)
+        self.assertEqual(units[0]["unitId"], 4)
+        self.assertEqual(units[0]["guid"], other_guid)
+        self.assertEqual(units[1]["unitId"], 9)
+        self.assertEqual(units[1]["guid"], known_guid)
+        self.assertEqual(cam_w.select_best_xu_unit(units), 9)
+
+    def test_model_matrix_capabilities(self):
+        self.assertTrue(cam_w.model_spec_for_pid("4c01")["capabilities"]["overhead"])
+        self.assertTrue(cam_w.model_spec_for_pid("4c04")["capabilities"]["gimbal"])
+        self.assertFalse(cam_w.model_spec_for_pid("4c05")["capabilities"]["gimbal"])
+        self.assertTrue(cam_w.model_spec_for_pid("4c05")["capabilities"]["eptz"])
+
+    def test_tracking_arbitration_on_manual_ptz(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        res = ctrl.handle_command({"type": "set_tracking", "enabled": True})
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["tracking"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["mode"], cam_w.MODE_PAYLOADS["tracking"]))
+
+        # Manual pan must disable AI tracking first, then send V4L2 pan
+        res2 = ctrl.handle_command({"type": "step_ptz", "axis": "pan", "delta": 1, "immediate": True})
+        self.assertTrue(res2["ok"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["mode"], cam_w.MODE_PAYLOADS["normal"]))
+        self.assertEqual(backend.set_calls[-1][1], "pan")
+        self.assertGreater(backend.set_calls[-1][2], 0)
+        snap = ctrl.snapshot()[0]["state"]
+        self.assertFalse(snap["tracking"])
+
+    def test_coalescing_batches_rapid_ptz_steps(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.05, emit_fn=events.append)
+        ctrl.rescan()
+        try:
+            for _ in range(5):
+                ctrl.handle_command({"type": "step_ptz", "axis": "zoom", "delta": 1, "step": 10})
+            # Not flushed yet synchronously
+            self.assertEqual(len(backend.set_calls), 0)
+            time.sleep(0.12)
+            # Single consolidated ioctl with +50 zoom (100 -> 150)
+            self.assertEqual(len(backend.set_calls), 1)
+            self.assertEqual(backend.set_calls[0], ("/dev/video2", "zoom", 150))
+        finally:
+            ctrl.shutdown()
+
+    def test_privacy_mode_and_preset_recall(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        res = ctrl.handle_command({"type": "toggle_privacy"})
+        self.assertTrue(res["ok"])
+        self.assertTrue(res["privacy"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["privacy"], cam_w.PRIVACY_PAYLOADS[True]))
+
+        res_preset = ctrl.handle_command({
+            "type": "recall_preset",
+            "preset": {"pan": 36000, "tilt": -18000, "zoom": 180, "tracking": True, "mode": "normal"},
+        })
+        self.assertTrue(res_preset["ok"])
+        snap = ctrl.snapshot()[0]["state"]
+        self.assertEqual(snap["pan"], 36000)
+        self.assertEqual(snap["tilt"], -18000)
+        self.assertEqual(snap["zoom"], 180)
+        self.assertTrue(snap["tracking"])
+
+    def test_busy_status_detection(self):
+        events = []
+        backend = MockCameraBackend(busy=False)
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+        self.assertFalse(ctrl.snapshot()[0]["state"]["busy"])
+
+        backend.busy = True
+        ctrl.handle_command({"type": "check_busy"})
+        self.assertTrue(ctrl.snapshot()[0]["state"]["busy"])
+
+
+class CameraConfigTests(unittest.TestCase):
+    def test_atomic_save_and_load_presets(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "cameras.json"
+            cfg = {
+                "version": 1,
+                "cameras": {
+                    "insta360_4c04_TEST": {
+                        "label": "Cam Bureau",
+                        "model": "link2",
+                        "obsSource": "Webcam Insta360",
+                        "autoReleaseSec": 90,
+                        "presets": [
+                            {"id": "p1", "name": "Face", "pan": 0, "tilt": 0, "zoom": 120, "tracking": True},
+                            {"id": "p2", "name": "Bureau", "pan": 7200, "tilt": -36000, "zoom": 100, "tracking": False, "mode": "deskview"},
+                        ],
+                    }
+                },
+            }
+            saved = cam_cfg.save_config(cfg, path=path)
+            loaded = cam_cfg.load_config(path=path)
+            self.assertEqual(saved, loaded)
+            self.assertEqual(loaded["cameras"]["insta360_4c04_TEST"]["obsSource"], "Webcam Insta360")
+            self.assertEqual(len(loaded["cameras"]["insta360_4c04_TEST"]["presets"]), 2)
+            # Clamp autoReleaseSec out of bounds
+            bad = cam_cfg.sanitize_config({"cameras": {"c1": {"autoReleaseSec": 9999}}})
+            self.assertEqual(bad["cameras"]["c1"]["autoReleaseSec"], cam_cfg.MAX_AUTO_RELEASE_SEC)
+
+
+if __name__ == "__main__":
+    unittest.main()

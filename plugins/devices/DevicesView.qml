@@ -7,6 +7,7 @@ import "../../design" as Design
 import "../../design/Tokens.js" as Tokens
 import "../../studio" as Studio
 import "../../modules/streamdeck" as StreamDeckUI
+import "../../modules/camera/ui" as CameraUI
 import "Devices.js" as Devices
 
 Item {
@@ -34,6 +35,33 @@ Item {
     property var sdSetBrightnessReal: null
     property var sdSetEnabledReal: null
     property var sdOpenEditorReal: null
+    property var camerasList: []
+    property var cameraWorkerStatus: ({ available: false, ready: false, error: "" })
+    property var cameraObsSources: []
+    property string selectedCameraId: ""
+    property var camRescanReal: null
+    property var camRenameReal: null
+    property var camSetObsSourceReal: null
+    property var camSetAutoReleaseReal: null
+    property var camToggleTrackingReal: null
+    property var camSetFramingReal: null
+    property var camSetModeReal: null
+    property var camTogglePrivacyReal: null
+    property var camCenterPtzReal: null
+    property var camStepPtzReal: null
+    property var camSavePresetReal: null
+    property var camRecallPresetReal: null
+    property var camOverwritePresetReal: null
+    property var camDeletePresetReal: null
+    property var camRemoveOfflineReal: null
+    readonly property var selectedCameraDevice: {
+        if (!selectedCameraId || !Array.isArray(camerasList)) return null
+        for (let i = 0; i < camerasList.length; ++i) {
+            if (camerasList[i] && camerasList[i].id === selectedCameraId)
+                return camerasList[i]
+        }
+        return null
+    }
     readonly property var selectedStreamDeckDevice: {
         if (!selectedStreamDeckSerial || !Array.isArray(streamDeckDevices)) return null
         for (let i = 0; i < streamDeckDevices.length; ++i) {
@@ -306,6 +334,7 @@ Item {
         const deck = Targets.resolveDeck("primary", name, screens)
         if (!deck || deck.status !== "resolved") return false
         selectedStreamDeckSerial = ""
+        selectedCameraId = ""
         requestedOutput = name
         return true
     }
@@ -964,6 +993,7 @@ Item {
                             workerStatus: page.streamDeckWorkerStatus
                             onDeviceSelected: serial => {
                                 page.renamingOutput = ""
+                                page.selectedCameraId = ""
                                 page.selectedStreamDeckSerial = serial
                             }
                             onRescanRequested: if (typeof page.sdRescanReal === "function") page.sdRescanReal()
@@ -982,6 +1012,22 @@ Item {
                             onToggleEnabledRequested: (serial, en) => {
                                 if (typeof page.sdSetEnabledReal === "function") page.sdSetEnabledReal(serial, en)
                             }
+                        }
+
+                        CameraUI.CameraDevicesSection {
+                            Layout.fillWidth: true
+                            colors: page.colors
+                            i18n: page.i18n
+                            zoom: page.studioZoom
+                            cameras: page.camerasList
+                            selectedCameraId: page.selectedCameraId
+                            workerStatus: page.cameraWorkerStatus
+                            onCameraSelected: cid => {
+                                page.renamingOutput = ""
+                                page.selectedStreamDeckSerial = ""
+                                page.selectedCameraId = cid
+                            }
+                            onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
                         }
                     }
                 }
@@ -1068,9 +1114,42 @@ Item {
             onRescanRequested: if (typeof page.sdRescanReal === "function") page.sdRescanReal()
         }
 
+        // Column 2: Contextual configuration for the selected Camera
+        CameraUI.CameraHardwarePanel {
+            visible: !!page.selectedCameraDevice && !page.selectedStreamDeckDevice
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            Layout.minimumWidth: 0
+            colors: page.colors
+            i18n: page.i18n
+            zoom: page.studioZoom
+            camera: page.selectedCameraDevice
+            obsSources: page.cameraObsSources
+            onRenameRequested: (cid, lbl) => { if (typeof page.camRenameReal === "function") page.camRenameReal(cid, lbl) }
+            onObsSourceChanged: (cid, src) => { if (typeof page.camSetObsSourceReal === "function") page.camSetObsSourceReal(cid, src) }
+            onAutoReleaseChanged: (cid, sec) => { if (typeof page.camSetAutoReleaseReal === "function") page.camSetAutoReleaseReal(cid, sec) }
+            onRescanRequested: if (typeof page.camRescanReal === "function") page.camRescanReal()
+            onToggleTrackingRequested: cid => { if (typeof page.camToggleTrackingReal === "function") page.camToggleTrackingReal(cid) }
+            onFramingChanged: (cid, fr) => { if (typeof page.camSetFramingReal === "function") page.camSetFramingReal(cid, fr) }
+            onModeChanged: (cid, m) => { if (typeof page.camSetModeReal === "function") page.camSetModeReal(cid, m) }
+            onTogglePrivacyRequested: cid => { if (typeof page.camTogglePrivacyReal === "function") page.camTogglePrivacyReal(cid) }
+            onCenterPtzRequested: cid => { if (typeof page.camCenterPtzReal === "function") page.camCenterPtzReal(cid) }
+            onStepPtzRequested: (cid, axis, delta) => { if (typeof page.camStepPtzReal === "function") page.camStepPtzReal(cid, axis, delta) }
+            onSavePresetRequested: (cid, name) => { if (typeof page.camSavePresetReal === "function") page.camSavePresetReal(cid, name) }
+            onRecallPresetRequested: (cid, pid) => { if (typeof page.camRecallPresetReal === "function") page.camRecallPresetReal(cid, pid) }
+            onOverwritePresetRequested: (cid, pid) => { if (typeof page.camOverwritePresetReal === "function") page.camOverwritePresetReal(cid, pid) }
+            onDeletePresetRequested: (cid, pid) => { if (typeof page.camDeletePresetReal === "function") page.camDeletePresetReal(cid, pid) }
+            onRemoveOfflineRequested: cid => {
+                if (typeof page.camRemoveOfflineReal === "function") {
+                    page.camRemoveOfflineReal(cid)
+                    if (page.selectedCameraId === cid) page.selectedCameraId = ""
+                }
+            }
+        }
+
         // Column 2: Contextual configuration for the selected display
         ColumnLayout {
-            visible: !page.selectedStreamDeckDevice
+            visible: !page.selectedStreamDeckDevice && !page.selectedCameraDevice
             Layout.fillWidth: true
             Layout.fillHeight: true
             Layout.minimumWidth: 0

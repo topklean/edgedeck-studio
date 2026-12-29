@@ -1,0 +1,172 @@
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "../../../studio" as Studio
+import "../../../studio/StudioPalette.js" as StudioPalette
+import "../Camera.js" as Cam
+
+// Embedded in DevicesView left rail below Stream Deck section.
+ColumnLayout {
+    id: section
+    property var colors: StudioPalette.fallback
+    readonly property var studioThemeScope: ({ colors: colors })
+    property var i18n: null
+    property real zoom: 1
+    property var cameras: []
+    property string selectedCameraId: ""
+    property var workerStatus: ({ available: false, ready: false, error: "" })
+
+    signal cameraSelected(string cameraId)
+    signal rescanRequested()
+
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    function tr(key, params, fallback) {
+        void activeLocale
+        if (i18n && typeof i18n.t === "function") return i18n.t(key, params || null, fallback)
+        let text = fallback !== undefined ? String(fallback) : String(key)
+        if (params && typeof params === "object") {
+            for (const k in params) text = text.split("{" + k + "}").join(String(params[k]))
+        }
+        return text
+    }
+
+    spacing: 8
+
+    Rectangle {
+        Layout.fillWidth: true
+        Layout.topMargin: 6
+        height: 1
+        color: section.colors.border
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 6
+        Text {
+            text: section.tr("camera.sectionTitle", null, "CAMÉRAS")
+            font.pixelSize: 11
+            font.bold: true
+            color: section.colors.muted
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+        }
+        Studio.StudioButton {
+            objectName: "cameraDevicesRescanBtn"
+            text: section.tr("camera.rescan", null, "Scanner")
+            implicitHeight: 28
+            onClicked: section.rescanRequested()
+        }
+    }
+
+    Repeater {
+        model: Array.isArray(section.cameras) ? section.cameras : []
+        delegate: Rectangle {
+            id: camCard
+            required property var modelData
+            objectName: "cameraDeviceCard_" + modelData.id
+            Layout.fillWidth: true
+            implicitHeight: Math.max(76, camCardContent.implicitHeight + 22)
+            radius: 10
+            readonly property bool isSelected: modelData.id === section.selectedCameraId
+            readonly property string st: String(modelData.status || "offline")
+            color: camCardBtn.down ? section.colors.pressed
+                : isSelected ? section.colors.selected
+                : camCardBtn.hovered ? section.colors.hover : section.colors.surface
+            border.width: isSelected ? 2 : 1
+            border.color: isSelected ? section.colors.accent : section.colors.border
+
+            MouseArea {
+                id: camCardBtn
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: section.cameraSelected(camCard.modelData.id)
+            }
+
+            ColumnLayout {
+                id: camCardContent
+                anchors.fill: parent
+                anchors.margins: 11
+                spacing: 4
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: 6
+                    Text {
+                        Layout.fillWidth: true
+                        text: camCard.modelData.label || camCard.modelData.modelName || "Insta360"
+                        font.pixelSize: 13
+                        font.bold: true
+                        color: section.colors.text
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                    Rectangle {
+                        radius: 6
+                        implicitHeight: 20
+                        implicitWidth: statusLbl.implicitWidth + 12
+                        color: camCard.st === "free" ? "#1f3d2b"
+                            : camCard.st === "preview" ? section.colors.selected
+                            : camCard.st === "busy" ? "#4a3316"
+                            : section.colors.panel
+                        border.width: 1
+                        border.color: camCard.st === "free" ? "#34d399"
+                            : camCard.st === "preview" ? section.colors.accent
+                            : camCard.st === "busy" ? "#f59e0b"
+                            : section.colors.border
+                        Text {
+                            id: statusLbl
+                            anchors.centerIn: parent
+                            text: Cam.statusLabel(camCard.st, (k, p, fb) => section.tr(k, p, fb))
+                            font.pixelSize: 10
+                            font.bold: true
+                            color: camCard.st === "free" ? "#6ee7b7"
+                                : camCard.st === "preview" ? section.colors.accentText
+                                : camCard.st === "busy" ? "#fcd34d"
+                                : section.colors.muted
+                            textFormat: Text.PlainText
+                        }
+                    }
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: (camCard.modelData.modelName || "Insta360")
+                        + (camCard.modelData.devicePath ? (" · " + camCard.modelData.devicePath) : "")
+                    font.pixelSize: 11
+                    color: section.colors.muted
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: camCard.modelData.online
+                    text: {
+                        const s = camCard.modelData.state || {}
+                        const parts = []
+                        if (s.tracking) parts.push(section.tr("camera.badge.trackingOn", null, "Suivi IA actif"))
+                        if (s.privacy) parts.push(section.tr("camera.badge.privacyOn", null, "Privacy"))
+                        const ps = Array.isArray(camCard.modelData.presets) ? camCard.modelData.presets.length : 0
+                        if (ps > 0) parts.push(section.tr("camera.presetsCount", { count: ps }, ps + " preset(s)"))
+                        return parts.length > 0 ? parts.join(" · ") : section.tr("camera.readyHint", null, "Prête (V4L2 + UVC XU)")
+                    }
+                    font.pixelSize: 11
+                    color: section.colors.muted
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+            }
+        }
+    }
+
+    Text {
+        Layout.fillWidth: true
+        visible: !Array.isArray(section.cameras) || section.cameras.length === 0
+        text: section.tr("camera.noneDetected", null, "Aucune caméra Insta360 détectée (USB 0x2e1a).")
+        font.pixelSize: 11
+        color: section.colors.muted
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+    }
+}

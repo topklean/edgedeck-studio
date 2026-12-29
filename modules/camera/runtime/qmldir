@@ -1,0 +1,2 @@
+module qs.modules.camera.runtime
+singleton CameraService CameraService.qml

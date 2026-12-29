@@ -92,6 +92,9 @@ ColumnLayout {
         if (source === "deck_pages") return sdRuntime.deckPagesList().map(p => ({ value: p.pid, label: p.name }))
         if (source === "profiles") return [{ value: "", label: panel.tr("streamdeck.param.profileNext", null, "Profil suivant (cycle)") }]
             .concat(sdRuntime.profilesList().map(p => ({ value: p.id, label: p.name })))
+        if (source === "camera_devices") return [{ value: "", label: panel.tr("camera.param.autoCamera", null, "Caméra active (auto)") }]
+            .concat(sdRuntime.cameraDevicesList().map(c => ({ value: c.id, label: c.label })))
+        if (source === "camera_presets") return sdRuntime.cameraPresetsList(String(srcParams.cameraId || "")).map(p => ({ value: p.id, label: p.label }))
         return []
     }
 

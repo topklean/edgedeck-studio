@@ -1,0 +1,87 @@
+{
+  "id": "camera_actions",
+  "name": "Caméra Insta360 Actions",
+  "version": "1.0.0",
+  "apiVersion": 1,
+  "dependencies": [],
+  "services": ["camera"],
+  "widgets": [],
+  "studioTabs": [],
+  "actions": [
+    {
+      "id": "camera_actions.tracking_toggle",
+      "name": "Suivi IA ON/OFF",
+      "description": "Activer ou couper le suivi IA de la caméra",
+      "category": "Caméra",
+      "icon": "studio/icons/pages/video.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.toggle_tracking",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" }
+      ]
+    },
+    {
+      "id": "camera_actions.privacy_toggle",
+      "name": "Mode Privacy ON/OFF",
+      "description": "Mettre la caméra en veille / masquer l’objectif",
+      "category": "Caméra",
+      "icon": "studio/icons/actions/eye.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.toggle_privacy",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" }
+      ]
+    },
+    {
+      "id": "camera_actions.preset_recall",
+      "name": "Rappeler un preset caméra",
+      "description": "Rappeler une position Pan/Tilt/Zoom sauvegardée",
+      "category": "Caméra",
+      "icon": "studio/icons/pages/star.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.recall_preset",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" },
+        { "key": "presetId", "type": "string", "label": "Preset", "required": true, "source": "camera_presets", "placeholder": "Nom ou ID du preset…" }
+      ]
+    },
+    {
+      "id": "camera_actions.ptz_step",
+      "name": "Déplacer PTZ / Centrer",
+      "description": "Effectuer un pas Pan, Tilt, Zoom ou recentrer la caméra",
+      "category": "Caméra",
+      "icon": "studio/icons/actions/sliders.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.ptz_step",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" },
+        { "key": "direction", "type": "select", "label": "Direction", "required": true, "default": "center", "options": ["center", "left", "right", "up", "down", "zoom_in", "zoom_out"] }
+      ]
+    },
+    {
+      "id": "camera_actions.mode_set",
+      "name": "Changer de mode caméra",
+      "description": "Basculer vers Normal, DeskView, Whiteboard ou Overhead",
+      "category": "Caméra",
+      "icon": "studio/icons/pages/dashboard.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.set_mode",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" },
+        { "key": "mode", "type": "select", "label": "Mode", "required": true, "default": "normal", "options": ["normal", "deskview", "whiteboard", "overhead"] }
+      ]
+    },
+    {
+      "id": "camera_actions.preview_release",
+      "name": "Libérer l’aperçu caméra",
+      "description": "Fermer immédiatement l’aperçu direct pour rendre /dev/videoX",
+      "category": "Caméra",
+      "icon": "studio/icons/actions/undo.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.release_preview",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Toutes / caméra active" }
+      ]
+    }
+  ]
+}

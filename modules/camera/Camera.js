@@ -1,0 +1,191 @@
+.pragma library
+
+var SCHEMA_VERSION = 1
+var DEFAULT_AUTO_RELEASE_SEC = 60
+
+var MODES = [
+    { id: "normal",     labelKey: "camera.mode.normal",     fallback: "Normal" },
+    { id: "deskview",   labelKey: "camera.mode.deskview",   fallback: "DeskView" },
+    { id: "whiteboard", labelKey: "camera.mode.whiteboard", fallback: "Whiteboard" },
+    { id: "overhead",   labelKey: "camera.mode.overhead",   fallback: "Overhead" }
+]
+
+var FRAMINGS = [
+    { id: "head",      labelKey: "camera.framing.head",     fallback: "Tête" },
+    { id: "half_body", labelKey: "camera.framing.halfBody", fallback: "Buste" },
+    { id: "full_body", labelKey: "camera.framing.fullBody", fallback: "Corps entier" }
+]
+
+var PTZ_DIRECTIONS = [
+    { id: "left",     axis: "pan",  delta: -1, labelKey: "camera.ptz.left",     fallback: "Gauche (Pan −)" },
+    { id: "right",    axis: "pan",  delta:  1, labelKey: "camera.ptz.right",    fallback: "Droite (Pan +)" },
+    { id: "up",       axis: "tilt", delta:  1, labelKey: "camera.ptz.up",       fallback: "Haut (Tilt +)" },
+    { id: "down",     axis: "tilt", delta: -1, labelKey: "camera.ptz.down",     fallback: "Bas (Tilt −)" },
+    { id: "zoom_in",  axis: "zoom", delta:  1, labelKey: "camera.ptz.zoomIn",   fallback: "Zoom +" },
+    { id: "zoom_out", axis: "zoom", delta: -1, labelKey: "camera.ptz.zoomOut",  fallback: "Zoom −" },
+    { id: "center",   axis: "center", delta: 0, labelKey: "camera.ptz.center",  fallback: "Centrer" }
+]
+
+function defaultConfig() {
+    return { version: SCHEMA_VERSION, cameras: {} }
+}
+
+function clampAutoRelease(sec) {
+    const n = Math.round(Number(sec))
+    if (!Number.isFinite(n)) return DEFAULT_AUTO_RELEASE_SEC
+    return Math.max(10, Math.min(600, n))
+}
+
+function normalizeCameraConfig(id, raw, fallbackModel, fallbackLabel) {
+    const src = raw && typeof raw === "object" ? raw : {}
+    const presets = Array.isArray(src.presets) ? src.presets.map((p, idx) => ({
+        id: String((p && p.id) || ("preset_" + (idx + 1))),
+        name: String((p && p.name) || ("Preset " + (idx + 1))),
+        pan: Number.isFinite(Number(p && p.pan)) ? Math.round(Number(p.pan)) : 0,
+        tilt: Number.isFinite(Number(p && p.tilt)) ? Math.round(Number(p.tilt)) : 0,
+        zoom: Number.isFinite(Number(p && p.zoom)) ? Math.round(Number(p.zoom)) : 100,
+        tracking: !!(p && p.tracking),
+        mode: String((p && p.mode) || "normal")
+    })) : []
+    return {
+        id: String(id || src.id || ""),
+        label: typeof src.label === "string" ? src.label : (fallbackLabel || ""),
+        model: String(src.model || fallbackModel || "insta360_generic"),
+        obsSource: typeof src.obsSource === "string" ? src.obsSource : "",
+        autoReleaseSec: clampAutoRelease(src.autoReleaseSec !== undefined ? src.autoReleaseSec : DEFAULT_AUTO_RELEASE_SEC),
+        presets: presets
+    }
+}
+
+function mergeDevicesAndConfig(physicalList, cfg, previewCameraId) {
+    const phys = Array.isArray(physicalList) ? physicalList : []
+    const cfgCams = (cfg && cfg.cameras && typeof cfg.cameras === "object") ? cfg.cameras : {}
+    const out = []
+    const seen = {}
+
+    for (let i = 0; i < phys.length; ++i) {
+        const p = phys[i]
+        if (!p || !p.id) continue
+        seen[p.id] = true
+        const c = normalizeCameraConfig(p.id, cfgCams[p.id], p.model, "")
+        const st = p.state && typeof p.state === "object" ? p.state : {}
+        const status = (previewCameraId && previewCameraId === p.id)
+            ? "preview"
+            : (st.busy ? "busy" : "free")
+        out.push({
+            id: p.id,
+            label: c.label || p.productName || p.modelName || "Insta360",
+            customLabel: c.label,
+            productName: p.productName || p.modelName || "Insta360",
+            model: p.model || c.model,
+            modelName: p.modelName || p.productName || "Insta360",
+            devicePath: p.devicePath || "",
+            vendorId: p.vendorId || "2e1a",
+            productId: p.productId || "",
+            serial: p.serial || "",
+            busInfo: p.busInfo || "",
+            online: true,
+            status: status,
+            obsSource: c.obsSource,
+            autoReleaseSec: c.autoReleaseSec,
+            presets: c.presets,
+            controls: p.controls || {},
+            xuUnits: Array.isArray(p.xuUnits) ? p.xuUnits : [],
+            xuUnitId: Number(p.xuUnitId) || 0,
+            capabilities: p.capabilities || {},
+            state: {
+                pan: Number(st.pan) || 0,
+                tilt: Number(st.tilt) || 0,
+                zoom: Number(st.zoom) || 100,
+                tracking: !!st.tracking,
+                framing: String(st.framing || "half_body"),
+                mode: String(st.mode || "normal"),
+                privacy: !!st.privacy,
+                busy: !!st.busy
+            }
+        })
+    }
+
+    // Keep saved offline cameras so users can still inspect/edit presets or OBS link
+    const keys = Object.keys(cfgCams)
+    for (let j = 0; j < keys.length; ++j) {
+        const cid = keys[j]
+        if (seen[cid]) continue
+        const c = normalizeCameraConfig(cid, cfgCams[cid], "insta360_generic", "")
+        out.push({
+            id: cid,
+            label: c.label || cid,
+            customLabel: c.label,
+            productName: c.label || cid,
+            model: c.model,
+            modelName: c.model,
+            devicePath: "",
+            vendorId: "2e1a",
+            productId: "",
+            serial: "",
+            busInfo: "",
+            online: false,
+            status: "offline",
+            obsSource: c.obsSource,
+            autoReleaseSec: c.autoReleaseSec,
+            presets: c.presets,
+            controls: {},
+            xuUnits: [],
+            xuUnitId: 0,
+            capabilities: {},
+            state: { pan: 0, tilt: 0, zoom: 100, tracking: false, framing: "half_body", mode: "normal", privacy: false, busy: false }
+        })
+    }
+    return out
+}
+
+function formatAxisPercent(ctrlInfo, value) {
+    if (!ctrlInfo || !Number.isFinite(Number(ctrlInfo.min)) || !Number.isFinite(Number(ctrlInfo.max))) {
+        return String(Math.round(Number(value) || 0))
+    }
+    const lo = Number(ctrlInfo.min)
+    const hi = Number(ctrlInfo.max)
+    const v = Number(value)
+    if (hi <= lo) return String(Math.round(v || 0))
+    if (lo < 0 && hi > 0) {
+        const pct = Math.round((v / Math.max(Math.abs(lo), Math.abs(hi))) * 100)
+        return (pct > 0 ? "+" : "") + pct + "%"
+    }
+    const pct = Math.round(((v - lo) / (hi - lo)) * 100)
+    return pct + "%"
+}
+
+function axisNormalized(ctrlInfo, value) {
+    if (!ctrlInfo) return 0.5
+    const lo = Number(ctrlInfo.min)
+    const hi = Number(ctrlInfo.max)
+    const v = Number(value)
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi <= lo) return 0.5
+    return Math.max(0, Math.min(1, (v - lo) / (hi - lo)))
+}
+
+function statusLabel(status, trFn) {
+    const tr = typeof trFn === "function" ? trFn : ((k, p, fb) => fb)
+    if (status === "preview") return tr("camera.status.preview", null, "Aperçu direct")
+    if (status === "busy") return tr("camera.status.busy", null, "Occupée")
+    if (status === "free") return tr("camera.status.free", null, "Libre")
+    return tr("camera.status.offline", null, "Hors ligne")
+}
+
+function directionSpec(dirId) {
+    for (let i = 0; i < PTZ_DIRECTIONS.length; ++i) {
+        if (PTZ_DIRECTIONS[i].id === dirId) return PTZ_DIRECTIONS[i]
+    }
+    return null
+}
+
+function uniquePresetId(existingPresets) {
+    const used = {}
+    const list = Array.isArray(existingPresets) ? existingPresets : []
+    for (let i = 0; i < list.length; ++i) {
+        if (list[i] && list[i].id) used[list[i].id] = true
+    }
+    let idx = list.length + 1
+    while (used["preset_" + idx]) idx += 1
+    return "preset_" + idx
+}
