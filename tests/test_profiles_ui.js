@@ -147,9 +147,9 @@ const pageList = read('studio/StudioPageList.qml');
 ok(pageList.includes('objectName: "pageRowTransfer_" + pageRow.pid'), 'StudioPageList T1 transfer shortcut');
 ok(pageList.includes('win.openProfileTransfer({ section: "pages", pages: [pid] })'), 'StudioPageList pre-selects page for transfer');
 
-const propsPanel = read('studio/StudioWidgetProperties.qml');
-ok(propsPanel.includes('objectName: "transferWidgetButton"'), 'StudioWidgetProperties T1 transfer shortcut');
-ok(propsPanel.includes('win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })'), 'StudioWidgetProperties pre-selects widgets for transfer');
+const canvasPanel = read('studio/StudioCanvasCatalog.qml');
+ok(canvasPanel.includes('objectName: "transferWidgetButton"'), 'StudioCanvasCatalog T1 transfer shortcut');
+ok(canvasPanel.includes('win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })'), 'StudioCanvasCatalog pre-selects widgets for transfer');
 
 ok(win.includes('StudioProfileTransferDialog {') && win.includes('function openProfileTransfer(preset)'), 'StudioWindow hosts transfer dialog');
 ok(shell.includes('function applyActiveProfileMutation('), 'shell.qml reloads active profile on mutation');

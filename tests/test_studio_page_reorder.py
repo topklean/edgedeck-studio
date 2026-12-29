@@ -130,7 +130,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'onToggleSideRequested: editorPage.toggleInspectorSide()',
             'readonly property bool isPagesHandle:',
             'readonly property bool lockHandle:',
-            'implicitWidth: 6',
+            'implicitWidth: 12',
             'enabled: !lockHandle',
         ):
             self.assertIn(token, pages_qml)
@@ -177,7 +177,7 @@ class StudioPageReorderTest(unittest.TestCase):
             'sizeKey: "normal"',
             'sizeKey: "double"',
             'iconFile: "magnet.svg"',
-            'icons/actions/grid.svg',
+            'iconFile: "grid.svg"',
             'required property real gx; required property real gy; required property real gw; required property real gh',
             'win.store.renamePage(value, win.store.currentPage)',
         ):
@@ -306,10 +306,6 @@ class StudioPageReorderTest(unittest.TestCase):
         for token in (
             'objectName: "inspectorActionBar"',
             'component InspectorActionButton:',
-            'objectName: "copyWidgetButton"',
-            'iconFile: "copy.svg"',
-            'objectName: "pasteWidgetButton"',
-            'iconFile: "paste.svg"',
             'objectName: "expandAllFoldsButton"',
             'iconFile: "expand-all.svg"',
             'tip: propertiesPanel.tr("studio.inspector.expandAll", null, "Tout déplier")',

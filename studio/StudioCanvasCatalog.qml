@@ -33,6 +33,12 @@ ColumnLayout {
     readonly property bool canvasGridVisible: !win || win.canvasGridVisible !== false
     readonly property bool livePreviewActive: livePreviewEnabled && !!(win && win.visible && win.pagesTab)
     readonly property bool canvasMaximized: !!(win && win.canvasMaximized)
+    readonly property bool hasMultipleProfiles: {
+        const pm = win && win.service ? win.service.profiles : null
+        if (!pm) return false
+        pm.revision
+        return Array.isArray(pm.profiles) && pm.profiles.length > 1
+    }
     function previewStreamFor(accountId) {
         if (!win || !win.service) return ({})
         if (win.service.twitchAccount) win.service.twitchAccount.revision
@@ -1081,6 +1087,63 @@ ColumnLayout {
                                     ? canvasPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
                                     : canvasPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
                                 onClicked: win.requestSelectionDeletion()
+                            }
+                        }
+                    }
+
+                    // Pill group: Copy / Paste | Transfer to another profile.
+                    Rectangle {
+                        objectName: "canvasClipboardPill"
+                        Layout.preferredHeight: 34
+                        implicitWidth: clipRow.implicitWidth + 8
+                        radius: 9
+                        color: canvasPanel.editorColors.surface
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.border
+
+                        RowLayout {
+                            id: clipRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            CanvasToolButton {
+                                objectName: "copyWidgetButton"
+                                iconFile: "copy.svg"
+                                enabled: win.selectedCount > 0 && win.store.ready
+                                tip: win.selectedCount > 1
+                                    ? canvasPanel.tr("studio.inspector.copyMany", { count: win.selectedCount }, "Copier " + win.selectedCount + " widgets (Ctrl+C)")
+                                    : canvasPanel.tr("studio.inspector.copyOne", null, "Copier le widget (Ctrl+C)")
+                                onClicked: win.copySelectedWidget()
+                            }
+
+                            CanvasToolButton {
+                                objectName: "pasteWidgetButton"
+                                iconFile: "paste.svg"
+                                active: win.store.hasClipboardWidget
+                                enabled: win.store.hasClipboardWidget && win.store.ready
+                                tip: win.store.hasClipboardWidget
+                                    ? canvasPanel.tr("studio.inspector.pasteLabel", { label: win.store.clipboardLabel }, "Coller « " + win.store.clipboardLabel + " » (Ctrl+V)")
+                                    : canvasPanel.tr("studio.inspector.paste", null, "Coller (Ctrl+V)")
+                                onClicked: win.pasteWidget()
+                            }
+
+                            Rectangle {
+                                width: 1
+                                height: 16
+                                color: canvasPanel.editorColors.border
+                                opacity: 0.7
+                            }
+
+                            CanvasToolButton {
+                                objectName: "transferWidgetButton"
+                                iconFile: "transfer.svg"
+                                enabled: win.selectedCount > 0 && win.store.ready && canvasPanel.hasMultipleProfiles
+                                tip: canvasPanel.hasMultipleProfiles
+                                    ? (win.selectedCount > 1
+                                        ? canvasPanel.tr("studio.inspector.transferMany", { count: win.selectedCount }, "Copier / déplacer " + win.selectedCount + " widgets vers un autre profil")
+                                        : canvasPanel.tr("studio.inspector.transferOne", null, "Copier / déplacer ce widget vers un autre profil"))
+                                    : canvasPanel.tr("studio.inspector.transferNeedProfile", null, "Crée un second profil pour transférer des widgets")
+                                onClicked: if (win.openProfileTransfer) win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })
                             }
                         }
                     }

@@ -2177,7 +2177,7 @@ SplitView {
                                 }
                             }
 
-                            // Pill 2: Copy / Paste
+                            // Pill 2: Copy / Paste | Transfer to another profile
                             Rectangle {
                                 Layout.preferredHeight: 34; implicitWidth: clipPillRow.implicitWidth + 8
                                 radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.border
@@ -2198,6 +2198,26 @@ SplitView {
                                         enabled: editor.clipboardKey !== null && editor.hasSelection
                                         tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
                                         onClicked: editor.pasteToSelectedKey()
+                                    }
+                                    Rectangle {
+                                        visible: !!(editor.win && typeof editor.win.openProfileTransfer === "function")
+                                        width: 1; height: 16; color: editor.colors.border; opacity: 0.7
+                                    }
+                                    ActionToolButton {
+                                        objectName: "sdTransferProfileBtn"
+                                        visible: !!(editor.win && typeof editor.win.openProfileTransfer === "function")
+                                        iconFile: "transfer.svg"
+                                        readonly property bool hasMultipleProfiles: {
+                                            const pm = editor.win && editor.win.service ? editor.win.service.profiles : null
+                                            if (!pm) return false
+                                            pm.revision
+                                            return Array.isArray(pm.profiles) && pm.profiles.length > 1
+                                        }
+                                        enabled: hasMultipleProfiles
+                                        tip: hasMultipleProfiles
+                                            ? editor.tr("studio.header.profileTransfer", null, "Copier / déplacer vers un autre profil")
+                                            : editor.tr("studio.inspector.transferNeedProfile", null, "Crée un second profil pour transférer des widgets")
+                                        onClicked: if (editor.win && editor.win.openProfileTransfer) editor.win.openProfileTransfer({ section: "widgets" })
                                     }
                                 }
                             }
@@ -3471,22 +3491,6 @@ SplitView {
             // Inspector action bar (matches StudioWidgetProperties.inspectorActionBar)
             RowLayout {
                 Layout.fillWidth: true; spacing: 4
-                ActionToolButton {
-                    Layout.fillWidth: true; implicitHeight: 30
-                    iconFile: "copy.svg"
-                    badgeText: editor.multiSelected ? String(editor.selectedCount) : ""
-                    enabled: editor.hasSelectedKeyContent
-                    tip: editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
-                    onClicked: editor.copySelectedKey()
-                }
-                ActionToolButton {
-                    Layout.fillWidth: true; implicitHeight: 30
-                    iconFile: "paste.svg"
-                    active: editor.clipboardKey !== null
-                    enabled: editor.clipboardKey !== null && editor.hasSelection
-                    tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
-                    onClicked: editor.pasteToSelectedKey()
-                }
                 ActionToolButton {
                     objectName: "sdTestKeyBtn"
                     Layout.fillWidth: true; implicitHeight: 30
