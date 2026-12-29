@@ -750,6 +750,39 @@ class CameraController:
             payload = {**dev, "state": dict(self._state.get(cid, {})), "online": True}
         self.emit_fn({"type": "camera_update", "camera": payload})
 
+    def _refresh_auto_readbacks(self, cid: str) -> None:
+        with self._lock:
+            dev = self._cameras.get(cid)
+            if not dev:
+                return
+            st = self._state.get(cid)
+            if not st:
+                return
+            ctrls = dev.get("controls") or {}
+            changed = False
+            if st.get("wb_auto") and "wb_temp" in ctrls:
+                val = self.backend.get_control(dev["devicePath"], "wb_temp")
+                if val is not None and int(val) != int(st.get("wb_temp", val)):
+                    st["wb_temp"] = int(val)
+                    ctrls["wb_temp"]["value"] = int(val)
+                    changed = True
+            if st.get("focus_auto") and "focus" in ctrls:
+                val = self.backend.get_control(dev["devicePath"], "focus")
+                if val is not None and int(val) != int(st.get("focus", val)):
+                    st["focus"] = int(val)
+                    ctrls["focus"]["value"] = int(val)
+                    changed = True
+        if changed:
+            self._emit_camera_update(cid)
+
+    def _schedule_auto_readback(self, cid: str, delay_sec: float = 0.4) -> None:
+        if delay_sec <= 0:
+            self._refresh_auto_readbacks(cid)
+            return
+        t = threading.Timer(delay_sec, self._refresh_auto_readbacks, args=(cid,))
+        t.daemon = True
+        t.start()
+
     def handle_command(self, msg: dict) -> dict:
         cmd = str(msg.get("type") or "").strip()
         cam_id = str(msg.get("cameraId") or "").strip() or None
@@ -762,9 +795,26 @@ class CameraController:
         if cmd == "check_busy":
             with self._lock:
                 for cid, dev in self._cameras.items():
+                    changed = False
                     busy = self.backend.is_video_busy(dev["devicePath"])
                     if self._state.get(cid, {}).get("busy") != busy:
                         self._state[cid]["busy"] = busy
+                        changed = True
+                    st = self._state.get(cid, {})
+                    ctrls = dev.get("controls") or {}
+                    if st.get("wb_auto") and "wb_temp" in ctrls:
+                        val = self.backend.get_control(dev["devicePath"], "wb_temp")
+                        if val is not None and int(val) != int(st.get("wb_temp", val)):
+                            st["wb_temp"] = int(val)
+                            ctrls["wb_temp"]["value"] = int(val)
+                            changed = True
+                    if st.get("focus_auto") and "focus" in ctrls:
+                        val = self.backend.get_control(dev["devicePath"], "focus")
+                        if val is not None and int(val) != int(st.get("focus", val)):
+                            st["focus"] = int(val)
+                            ctrls["focus"]["value"] = int(val)
+                            changed = True
+                    if changed:
                         self._emit_camera_update(cid)
             return {"ok": True}
 
@@ -884,6 +934,19 @@ class CameraController:
                 if ok:
                     st[ctrl_name] = bool(val) if ctrl_name in ("focus_auto", "wb_auto") else int(val)
                     ctrls[ctrl_name]["value"] = int(val)
+                    # When enabling auto WB or auto focus, read back the camera's live value
+                    if ctrl_name == "wb_auto" and bool(val) and "wb_temp" in ctrls:
+                        live_wb = self.backend.get_control(dev["devicePath"], "wb_temp")
+                        if live_wb is not None:
+                            st["wb_temp"] = int(live_wb)
+                            ctrls["wb_temp"]["value"] = int(live_wb)
+                        self._schedule_auto_readback(cid, 0.4 if self.coalesce_sec > 0 else 0.0)
+                    elif ctrl_name == "focus_auto" and bool(val) and "focus" in ctrls:
+                        live_f = self.backend.get_control(dev["devicePath"], "focus")
+                        if live_f is not None:
+                            st["focus"] = int(live_f)
+                            ctrls["focus"]["value"] = int(live_f)
+                        self._schedule_auto_readback(cid, 0.4 if self.coalesce_sec > 0 else 0.0)
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "control": ctrl_name, "value": st.get(ctrl_name)}
 

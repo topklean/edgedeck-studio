@@ -62,6 +62,11 @@ class MockCameraBackend:
             },
         }]
 
+    def get_control(self, dev_path, ctrl_name):
+        if ctrl_name in self.controls:
+            return int(self.controls[ctrl_name]["value"])
+        return None
+
     def set_control(self, dev_path, ctrl_name, value):
         self.set_calls.append((dev_path, ctrl_name, int(value)))
         if ctrl_name in self.controls:
@@ -206,6 +211,36 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertEqual(st["brightness"], 50)
         self.assertEqual(st["contrast"], 50)
         self.assertEqual(st["saturation"], 50)
+
+    def test_wb_auto_syncs_live_temperature(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        # Switch to manual WB 3200K
+        ctrl.handle_command({"type": "set_control", "control": "wb_temp", "value": 3200})
+        self.assertFalse(ctrl.snapshot()[0]["state"]["wb_auto"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["wb_temp"], 3200)
+
+        # Simulate hardware AWB converging to 5400K when wb_auto is re-enabled
+        orig_set = backend.set_control
+        def _set_with_awb(dev_path, ctrl_name, value):
+            res = orig_set(dev_path, ctrl_name, value)
+            if ctrl_name == "wb_auto" and int(value) == 1:
+                backend.controls["wb_temp"]["value"] = 5400
+            return res
+        backend.set_control = _set_with_awb
+
+        res = ctrl.handle_command({"type": "set_control", "control": "wb_auto", "value": True})
+        self.assertTrue(res["ok"])
+        self.assertTrue(ctrl.snapshot()[0]["state"]["wb_auto"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["wb_temp"], 5400)
+
+        # Subsequent periodic poll picks up AWB drift to 5800K
+        backend.controls["wb_temp"]["value"] = 5800
+        ctrl.handle_command({"type": "check_busy"})
+        self.assertEqual(ctrl.snapshot()[0]["state"]["wb_temp"], 5800)
 
 
 class CameraConfigTests(unittest.TestCase):
