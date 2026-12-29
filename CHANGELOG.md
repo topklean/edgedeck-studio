@@ -2,6 +2,17 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.5` (2026-12-29)
+
+### Stream Deck & Studio — Clic librairie non destructif, toast en surimpression & grilles/listes harmonisées
+- **Protection anti-écrasement au clic dans la librairie Stream Deck** (`modules/streamdeck/StreamDeckPagesEditor.qml`, `tests/qml/tst_StreamDeckView.qml`) :
+  - Un clic sur une action de la librairie n’écrase plus une touche déjà configurée : il place automatiquement l’action sur la **première touche libre** de la page (ou uniquement sur les touches vides d’une multi-sélection) ; le remplacement volontaire reste disponible par **drag & drop** ou via l’inspecteur.
+  - **Toast discret centré en surimpression** sur l’aperçu du Stream Deck (fade in `160 ms` / fade out `280 ms`, timeout auto, texte blanc `14 px` DemiBold sur fond opaque contrasté) lorsqu’une action est redirigée vers une touche libre ou que la page est pleine.
+- **Librairies Widgets & Actions : modes Grille & Liste harmonisés** (`studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeckPagesEditor.qml`) :
+  - **Mode Grille** : taille fixe standard **`168 × 86 px`** sans étirement (même dans une section de 1–2 éléments).
+  - **Mode Liste** : colonnes adaptatives par pas de **`240 px`** avec largeur de colonne uniforme alignée entre toutes les sections.
+- **i18n** : **`2 430` clés** `en`/`fr` en parité stricte.
+
 ## `0.8.4` (2026-12-29)
 
 ### Stream Deck — Nouveau design des touches, images inactif/actif & drag & drop fluide

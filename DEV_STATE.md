@@ -1,17 +1,19 @@
-# État de développement — v0.8.4
+# État de développement — v0.8.5
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.4` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.4` — refonte apparence des touches Stream Deck (suppression barre supérieure, couleurs de fond complètes inactif/actif + contraste auto, images de fond & icônes inactif/actif `.png`/`.jpg`/`.webp`/`.svg`, masquage auto de l’icône par défaut sur image de fond, bouton icône « Masquer le titre », drag & drop sans saut) et **`2 427` clés** `en`/`fr` en parité stricte.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.5` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.5` — clic librairie Stream Deck non destructif (placement auto sur prochaine touche libre + toast discret centré en surimpression avec fade in/out), librairies Widgets & Actions harmonisées (grille fixe `168 × 86 px`, liste adaptative `240 px`/colonne) et **`2 430` clés** `en`/`fr` en parité stricte.
 
-## Dernier lot livré — Apparence des touches Stream Deck & drag & drop sans saut (`0.8.4`)
-- **Apparence & images inactif/actif (`feat/streamdeck-key-appearance` → `main`)** :
-  - `modules/streamdeck/StreamDeck.js`, `streamdeck_config.py`, `streamdeck_worker.py`, `StreamDeckPagesEditor.qml`, `runtime/StreamDeckRuntime.qml`, `studio/StudioPages.qml`, `backend/pick_image.py` : suppression de la barre supérieure, couleurs de fond complètes (`bgColor`/`activeColor`) + contraste auto, nouveaux champs rétrocompatibles (`bgImagePath`, `activeBgImagePath`, `activeIconPath`, `hideLabel`), sélecteur natif `--allow-svg`, masquage auto de l’icône par défaut sur image de fond, préservation des couleurs raster, bouton icône « Masquer le titre », et correction du saut initial du `dragGhost` avec conservation du point de saisie.
-  - Validation : `test_streamdeck.js` (`99`), `test_i18n.js` (`2 427` clés), `test_streamdeck.py` (`7/7`), `tst_StreamDeckView.qml` (`6/6`), `qmllint` **PASS**.
+## Dernier lot livré — Clic librairie sécurisé & grilles/listes harmonisées (`0.8.5`)
+- **Stream Deck & Studio (`feat/streamdeck-safe-library-click` → `main`)** :
+  - `modules/streamdeck/StreamDeckPagesEditor.qml` : `assignActionFromLibrary()` + `findFirstEmptyKeyIndex()` (préservation des touches occupées en sélection simple et multi-sélection, remplacement volontaire par drag & drop/inspecteur) ; toast `sdOverlayToast` centré en surimpression (fade in/out + timeout).
+  - `studio/StudioCanvasCatalog.qml` & `modules/streamdeck/StreamDeckPagesEditor.qml` : mode Grille fixe `168 × 86 px` sans étirement, mode Liste à colonnes adaptatives `240 px`/colonne alignées.
+  - Validation : `test_streamdeck.js` (`99`), `test_i18n.js` (`2 430` clés), `test_streamdeck.py` (`7/7`), `tst_StreamDeckView.qml` (`7/7`), `qmllint` **PASS**.
 
-## Lots précédents — `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.4`** : refonte apparence touches Stream Deck (suppression barre supérieure, couleurs de fond complètes inactif/actif + contraste auto, images de fond & icônes inactif/actif `.png`/`.jpg`/`.webp`/`.svg` via `pick_image.py --allow-svg`, masquage auto de l’icône par défaut sur image de fond, bouton icône « Masquer le titre », drag & drop sans saut).
 - **`0.8.3`** : rendu **noir pur `#000000`** sur matériel physique des touches et zones de bande tactile non configurées (`set_key_image(key, None)` + canvas `(0, 0, 0)`) ; fiches exploratoires [wifi-lights.md](docs/ideas/wifi-lights.md), [camera-insta360.md](docs/ideas/camera-insta360.md) et [camera-canon-r6m2.md](docs/ideas/camera-canon-r6m2.md).
 - **Elgato Stream Deck+ (`feat/streamdeck-plus-full` → `main` `2ba1439`)** :
   - Modèle `plus` (`4×2`, `120×120`, `8` touches, `4` molettes rotatives `D1–D4`, bande tactile `800×100`) dans `modules/streamdeck/StreamDeck.js`, `streamdeck_config.py`, `streamdeck_worker.py` (`set_dial_callback`, `set_touchscreen_callback`, `TileRenderer.render_touchstrip()` JPEG + cache SHA-1, support `MockDeck`) et `runtime/StreamDeckRuntime.qml` (`setDial`, `clearDial`, `triggerDialTurn`, `triggerDialPress`, `handleTouchEvent`, `set_touchstrip`).
