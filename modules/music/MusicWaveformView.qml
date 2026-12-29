@@ -55,34 +55,52 @@ Item {
         textFormat: Text.PlainText
     }
 
-    MouseArea {
-        id: scrubArea
-        anchors.fill: parent
-        enabled: !host.preview && host.durationMs > 0
-        preventStealing: true
-        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-        function updateRatio(mx) {
-            host.scrubRatio = Math.max(0, Math.min(1, mx / Math.max(1, width)))
-            waveCanvas.requestPaint()
-        }
-        onPressed: mouse => {
-            host.scrubbing = true
-            updateRatio(mouse.x)
-        }
-        onPositionChanged: mouse => {
-            if (host.scrubbing) updateRatio(mouse.x)
-        }
-        onReleased: mouse => {
-            if (!host.scrubbing) return
-            updateRatio(mouse.x)
-            const targetMs = MusicLogic.computeSeekPosition(mouse.x, width, host.durationMs)
-            host.scrubbing = false
-            host.seekTo(targetMs)
-            waveCanvas.requestPaint()
-        }
-        onCanceled: {
-            host.scrubbing = false
-            waveCanvas.requestPaint()
+    // Dedicated hit zone ONLY around the vertical playhead guide (±18 px)
+    readonly property real _padX: 5
+    readonly property real _innerW: Math.max(1, width - 2 * _padX)
+    readonly property real _playheadX: _padX + Math.max(0, Math.min(1, host.progressRatio)) * _innerW
+
+    Item {
+        id: playheadHandle
+        x: Math.max(0, Math.min(waveContainer.width - width, waveContainer._playheadX - width / 2))
+        y: 0
+        width: 36
+        height: parent.height
+        z: 2
+
+        MouseArea {
+            id: scrubArea
+            anchors.fill: parent
+            enabled: !host.preview && host.durationMs > 0
+            hoverEnabled: true
+            preventStealing: true
+            cursorShape: enabled ? (pressed ? Qt.ClosedHandCursor : Qt.SizeHorCursor) : Qt.ArrowCursor
+            function updateFromEvent(mouse) {
+                const pt = mapToItem(waveContainer, mouse.x, 0)
+                const ratio = (pt.x - waveContainer._padX) / waveContainer._innerW
+                host.scrubRatio = Math.max(0, Math.min(1, ratio))
+                waveCanvas.requestPaint()
+            }
+            onPressed: mouse => {
+                host.wakeChrome()
+                host.scrubbing = true
+                updateFromEvent(mouse)
+            }
+            onPositionChanged: mouse => {
+                if (host.scrubbing) updateFromEvent(mouse)
+            }
+            onReleased: mouse => {
+                if (!host.scrubbing) return
+                updateFromEvent(mouse)
+                const targetMs = Math.round(host.scrubRatio * host.durationMs)
+                host.scrubbing = false
+                host.seekTo(targetMs)
+                waveCanvas.requestPaint()
+            }
+            onCanceled: {
+                host.scrubbing = false
+                waveCanvas.requestPaint()
+            }
         }
     }
 

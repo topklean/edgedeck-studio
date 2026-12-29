@@ -59,8 +59,11 @@ Design.EdgeSurface {
     property real splitRatio: 0.56
     property bool libraryOpen: false
     property bool backdropMenuOpen: false
+    property bool dockDragging: false
+    property real _liveDockX: -1
+    property real _liveDockY: -1
     property bool chromeAwake: true
-    readonly property bool chromeActive: preview || libraryOpen || queuePanelOpen || backdropMenuOpen || scrubbing || playlistDrawerItem.opened || chromeAwake
+    readonly property bool chromeActive: preview || libraryOpen || queuePanelOpen || backdropMenuOpen || scrubbing || dockDragging || playlistDrawerItem.opened || chromeAwake
     function wakeChrome() {
         chromeAwake = true
         if (!preview) chromeIdleTimer.restart()
@@ -69,11 +72,32 @@ Design.EdgeSurface {
         id: chromeIdleTimer
         interval: 4000
         repeat: false
-        running: !root.preview && !root.libraryOpen && !root.queuePanelOpen && !root.backdropMenuOpen && !root.scrubbing && !playlistDrawerItem.opened && root.chromeAwake
+        running: !root.preview && !root.libraryOpen && !root.queuePanelOpen && !root.backdropMenuOpen && !root.scrubbing && !root.dockDragging && !playlistDrawerItem.opened && root.chromeAwake
         onTriggered: root.chromeAwake = false
     }
     onCurrentTrackChanged: wakeChrome()
     onLibraryOpenChanged: wakeChrome()
+    function updateDockDrag(rawX, rawY, barW, barH) {
+        const m = splitHost.dockMargin
+        const maxX = Math.max(0, splitHost.width - barW - m * 2)
+        const maxY = Math.max(0, splitHost.height - barH - m * 2)
+        const clampedX = Math.max(m, Math.min(m + maxX, rawX))
+        const clampedY = Math.max(m, Math.min(m + maxY, rawY))
+        _liveDockX = maxX > 0 ? Math.round(((clampedX - m) / maxX) * 1000) / 1000 : 0.5
+        _liveDockY = maxY > 0 ? Math.round(((clampedY - m) / maxY) * 1000) / 1000 : 1.0
+    }
+    function commitDockPosition() {
+        if (preview) return
+        if (_liveDockX >= 0) settingRequested("dockPosX", _liveDockX)
+        if (_liveDockY >= 0) settingRequested("dockPosY", _liveDockY)
+    }
+    function resetDockPosition() {
+        _liveDockX = -1
+        _liveDockY = -1
+        if (preview) return
+        settingRequested("dockPosX", -1)
+        settingRequested("dockPosY", -1)
+    }
     property bool playlistOpen: false
     property bool userToggledPlaylist: false
     readonly property bool showSidePlaylist: false
@@ -1722,15 +1746,22 @@ Design.EdgeSurface {
                 }
             }
 
-            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (compact, centered, auto-fades when idle)
+            // FLOATING GLASSMORPHIC TRANSPORT DOCK BAR (draggable via grip handle with persisted position, auto-fades when idle)
             MusicMod.MusicTransportBar {
                 id: transportBar
                 host: root
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: splitHost.dockMargin
+                readonly property real effDockX: root.dockDragging ? root._liveDockX : root.prefs.dockPosX
+                readonly property real effDockY: root.dockDragging ? root._liveDockY : root.prefs.dockPosY
+                readonly property real maxX: Math.max(0, splitHost.width - width - splitHost.dockMargin * 2)
+                readonly property real maxY: Math.max(0, splitHost.height - height - splitHost.dockMargin * 2)
                 width: Math.min(parent.width - splitHost.dockMargin * 2, transportBar.implicitWidth)
                 height: splitHost.dockHeight
+                x: effDockX >= 0
+                    ? Math.round(splitHost.dockMargin + effDockX * maxX)
+                    : Math.round((splitHost.width - width) / 2)
+                y: effDockY >= 0
+                    ? Math.round(splitHost.dockMargin + effDockY * maxY)
+                    : Math.round(splitHost.height - height - splitHost.dockMargin)
                 z: 12
                 opacity: root.chromeActive ? 1.0 : 0.0
                 visible: opacity > 0.01

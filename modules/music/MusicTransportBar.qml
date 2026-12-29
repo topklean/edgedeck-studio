@@ -24,6 +24,64 @@ Rectangle {
         anchors.centerIn: parent
         spacing: transportBar.ultraCompact ? 3 : 5
 
+        // DRAG GRIP ("sabot de déplacement") — first control, drag to reposition dock, double-click to recenter
+        Item {
+            id: dockDragGrip
+            visible: !host.preview
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 26
+            opacity: dockDragArea.containsMouse || dockDragArea.pressed ? 0.95 : 0.45
+            Behavior on opacity { NumberAnimation { duration: 120 } }
+
+            Grid {
+                anchors.centerIn: parent
+                columns: 2
+                rowSpacing: 3
+                columnSpacing: 3
+                Repeater {
+                    model: 6
+                    Rectangle {
+                        width: 2.5; height: 2.5; radius: 1.5
+                        color: dockDragArea.pressed ? host.theme.accent : host.theme.text
+                    }
+                }
+            }
+
+            MouseArea {
+                id: dockDragArea
+                anchors.fill: parent
+                hoverEnabled: true
+                preventStealing: true
+                cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                property real grabOffsetX: 0
+                property real grabOffsetY: 0
+                onPressed: mouse => {
+                    host.wakeChrome()
+                    host.dockDragging = true
+                    const pt = mapToItem(transportBar.parent, mouse.x, mouse.y)
+                    grabOffsetX = pt.x - transportBar.x
+                    grabOffsetY = pt.y - transportBar.y
+                }
+                onPositionChanged: mouse => {
+                    if (!pressed || !transportBar.parent) return
+                    const pt = mapToItem(transportBar.parent, mouse.x, mouse.y)
+                    host.updateDockDrag(pt.x - grabOffsetX, pt.y - grabOffsetY, transportBar.width, transportBar.height)
+                }
+                onReleased: {
+                    if (!host.dockDragging) return
+                    host.dockDragging = false
+                    host.commitDockPosition()
+                }
+                onCanceled: {
+                    host.dockDragging = false
+                }
+                onDoubleClicked: {
+                    host.dockDragging = false
+                    host.resetDockPosition()
+                }
+            }
+        }
+
         // LEFT: Favorite heart + mini now-playing return pill when Library is open
         RowLayout {
             spacing: 4

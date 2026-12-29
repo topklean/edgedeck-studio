@@ -439,6 +439,10 @@ eq(M.resolveEffectiveBackdrop('cover_blur', 'image', false, false), 'gradient');
 eq(M.resolveEffectiveBackdrop('image', 'solid', false, true), 'image');
 eq(M.cycleBackdropMode('cover_blur'), 'solid');
 eq(M.cycleBackdropMode('plasma'), 'cover_blur');
+eq(M.contract.rules.dockPosX(-1), -1);
+eq(M.contract.rules.dockPosX(0.35), 0.35);
+eq(M.contract.rules.dockPosY(1.8), 1);
+ok(musicUiQml.includes('id: dockDragGrip') && musicUiQml.includes('id: playheadHandle'), 'Draggable dock grip handle and localized vertical playhead scrub zone wired');
 ok(widgetQml.includes('id: hdFilterPill') && widgetQml.includes('id: genreFilterPill') && serviceQml.includes('"list-genres"') && musicUiQml.includes('music.ctxViewArtist'), 'HD lossless filter, Genre picker overlay and Artists view wired across UI and MusicService');
 ok(M.VIEW_MODES.some(m => m.id === 'artists') && M.normalizeViewMode('artists') === 'artists', 'VIEW_MODES includes artists mode');
 const artistGroups = M.groupTracksByArtist([
