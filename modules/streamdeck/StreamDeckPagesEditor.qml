@@ -647,7 +647,7 @@ SplitView {
                 assignActionToKey(nextEmpty, actionId, false)
                 showDeckToast(tr("streamdeck.toast.placedNextEmpty", { key: nextEmpty + 1 }, "Ajoutée sur la touche libre #{key}"))
             } else {
-                showDeckToast(tr("streamdeck.toast.pageFull", null, "Page pleine — glisse l’action sur une touche pour la remplacer"), 3200)
+                showDeckToast(tr("streamdeck.toast.pageFull", null, "Page pleine — glisse le widget sur une touche pour la remplacer"), 3200)
             }
             return
         }
@@ -667,7 +667,7 @@ SplitView {
                 showDeckToast(tr("streamdeck.toast.placedNextEmpty", { key: emptyIdx + 1 }, "Ajoutée sur la touche libre #{key}"))
             }
         } else {
-            showDeckToast(tr("streamdeck.toast.pageFull", null, "Page pleine — glisse l’action sur une touche pour la remplacer"), 3200)
+            showDeckToast(tr("streamdeck.toast.pageFull", null, "Page pleine — glisse le widget sur une touche pour la remplacer"), 3200)
         }
     }
 
@@ -2611,7 +2611,7 @@ SplitView {
                                     spacing: 8
                                     Studio.StudioHeading {
                                         theme: editor.colors
-                                        text: editor.tr("streamdeck.catalog.title", null, "Bibliothèque d'actions")
+                                        text: editor.tr("streamdeck.catalog.title", null, "Bibliothèque de widgets")
                                     }
                                     Rectangle {
                                         implicitWidth: Math.max(26, sdCatCountTxt.implicitWidth + 10)
@@ -2664,7 +2664,7 @@ SplitView {
                                     topPadding: 0; bottomPadding: 0; verticalAlignment: TextInput.AlignVCenter
                                     font.pixelSize: 12; color: editor.colors.text; placeholderTextColor: editor.colors.muted
                                     selectionColor: editor.colors.accent; selectedTextColor: editor.colors.onAccent; selectByMouse: true
-                                    placeholderText: editor.tr("streamdeck.catalog.search", null, "Rechercher une action…")
+                                    placeholderText: editor.tr("streamdeck.catalog.search", null, "Rechercher un widget…")
                                     text: editor.catalogQuery
                                     onTextChanged: editor.catalogQuery = text
                                     background: Rectangle {
@@ -2924,8 +2924,8 @@ SplitView {
                                         Text {
                                             Layout.alignment: Qt.AlignHCenter
                                             text: editor.catalogSearchActive
-                                                ? editor.tr("streamdeck.catalog.emptySearch", { query: editor.catalogQuery.trim() }, "Aucune action ne correspond à « " + editor.catalogQuery.trim() + " »")
-                                                : editor.tr("streamdeck.catalog.emptyCategory", null, "Aucune action dans cette catégorie")
+                                                ? editor.tr("streamdeck.catalog.emptySearch", { query: editor.catalogQuery.trim() }, "Aucun widget ne correspond à « " + editor.catalogQuery.trim() + " »")
+                                                : editor.tr("streamdeck.catalog.emptyCategory", null, "Aucun widget dans cette catégorie")
                                             font.pixelSize: 13; color: editor.colors.muted; textFormat: Text.PlainText
                                         }
                                         RowLayout {
@@ -3285,7 +3285,7 @@ SplitView {
                             ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedCount }, editor.selectedCount + " touches sélectionnées")
                             : (editor.hasSelection
                                 ? editor.tr("streamdeck.inspector.title", { index: editor.selectedKeyIndex + 1 }, "Touche #" + (editor.selectedKeyIndex + 1))
-                                : editor.tr("streamdeck.inspector.heading", null, "Propriétés de la touche"))
+                                : editor.tr("streamdeck.inspector.heading", null, "Propriétés du widget"))
                 }
                 Button {
                     id: toggleSideBtn
@@ -3580,14 +3580,14 @@ SplitView {
                                 ? "studio/icons/pages/shortcuts.svg"
                                 : (actionMeta && actionMeta.iconPath ? actionMeta.iconPath : "studio/icons/pages/shortcuts.svg")
                         readonly property string cardTitle: isMixed
-                            ? editor.tr("streamdeck.inspector.mixedActions", null, "Actions multiples")
+                            ? editor.tr("streamdeck.inspector.mixedActions", null, "Widgets multiples")
                             : isEmpty
                                 ? editor.tr("streamdeck.inspector.emptyKey", null, "Touche vide")
                                 : (actionMeta ? actionMeta.title : "")
                         readonly property string cardSubtitle: isMixed
                             ? editor.tr("streamdeck.inspector.multiTitle", { count: editor.selectedCount }, editor.selectedCount + " touches sélectionnées")
                             : isEmpty
-                                ? editor.tr("streamdeck.inspector.emptyKeyHint", null, "Cliquez ou glissez une action depuis la bibliothèque")
+                                ? editor.tr("streamdeck.inspector.emptyKeyHint", null, "Cliquez ou glissez un widget depuis la bibliothèque")
                                 : SD.categoryLabelForAction(editor.activeActionDef, editor.i18n)
 
                         Layout.fillWidth: true

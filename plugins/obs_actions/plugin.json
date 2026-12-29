@@ -10,7 +10,7 @@
   "actions": [
     {
       "id": "obs_actions.source_show",
-      "name": "OBS · Afficher source",
+      "name": "Afficher une source",
       "description": "Rendre visible une source OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
@@ -23,7 +23,7 @@
     },
     {
       "id": "obs_actions.source_hide",
-      "name": "OBS · Masquer source",
+      "name": "Masquer une source",
       "description": "Cacher une source OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
@@ -36,7 +36,7 @@
     },
     {
       "id": "obs_actions.filter_enable",
-      "name": "OBS · Activer filtre",
+      "name": "Activer un filtre",
       "description": "Activer un filtre sur une source",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/sliders.svg",
@@ -49,7 +49,7 @@
     },
     {
       "id": "obs_actions.filter_disable",
-      "name": "OBS · Désactiver filtre",
+      "name": "Désactiver un filtre",
       "description": "Couper un filtre sur une source",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/sliders.svg",
@@ -62,7 +62,7 @@
     },
     {
       "id": "obs_actions.stream_toggle",
-      "name": "OBS · Stream ON/OFF",
+      "name": "Stream ON/OFF",
       "description": "Démarrer ou arrêter le direct",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/stream.svg",
@@ -72,7 +72,7 @@
     },
     {
       "id": "obs_actions.record_toggle",
-      "name": "OBS · Enregistrement ON/OFF",
+      "name": "Enregistrement ON/OFF",
       "description": "Démarrer ou arrêter la capture",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
@@ -82,7 +82,7 @@
     },
     {
       "id": "obs_actions.record_pause",
-      "name": "OBS · Pause enregistrement",
+      "name": "Pause enregistrement",
       "description": "Mettre en pause ou reprendre",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
@@ -92,7 +92,7 @@
     },
     {
       "id": "obs_actions.replay_toggle",
-      "name": "OBS · Replay Buffer ON/OFF",
+      "name": "Replay Buffer ON/OFF",
       "description": "Activer ou couper le tampon replay",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/undo.svg",
@@ -102,7 +102,7 @@
     },
     {
       "id": "obs_actions.replay_save",
-      "name": "OBS · Sauvegarder Replay",
+      "name": "Sauvegarder Replay",
       "description": "Enregistrer le dernier clip replay",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/storage.svg",
@@ -112,7 +112,7 @@
     },
     {
       "id": "obs_actions.virtualcam_toggle",
-      "name": "OBS · Caméra virtuelle ON/OFF",
+      "name": "Caméra virtuelle ON/OFF",
       "description": "Activer ou couper la caméra virtuelle",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
@@ -122,7 +122,7 @@
     },
     {
       "id": "obs_actions.studio_mode_toggle",
-      "name": "OBS · Mode Studio ON/OFF",
+      "name": "Mode Studio ON/OFF",
       "description": "Basculer le mode aperçu / programme",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/grid.svg",
@@ -132,7 +132,7 @@
     },
     {
       "id": "obs_actions.transition_trigger",
-      "name": "OBS · Transition (Cut)",
+      "name": "Transition (Cut)",
       "description": "Envoyer l'aperçu vers le programme",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/transfer.svg",
@@ -142,7 +142,7 @@
     },
     {
       "id": "obs_actions.preview_scene",
-      "name": "OBS · Scène d'aperçu (PRV)",
+      "name": "Scène d'aperçu (PRV)",
       "description": "Préparer une scène en mode Studio",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/obs.svg",
@@ -154,7 +154,7 @@
     },
     {
       "id": "obs_actions.scene_collection",
-      "name": "OBS · Collection de scènes",
+      "name": "Collection de scènes",
       "description": "Changer la collection de scènes OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/folder.svg",
@@ -166,7 +166,7 @@
     },
     {
       "id": "obs_actions.profile_set",
-      "name": "OBS · Profil OBS",
+      "name": "Profil OBS",
       "description": "Basculer vers un profil OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/profile.svg",
@@ -178,7 +178,7 @@
     },
     {
       "id": "obs_actions.input_mute_toggle",
-      "name": "OBS · Mute / Unmute audio",
+      "name": "Mute / Unmute audio",
       "description": "Couper ou réactiver une entrée audio",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/mic.svg",
@@ -190,7 +190,7 @@
     },
     {
       "id": "obs_actions.input_volume",
-      "name": "OBS · Volume audio (dB)",
+      "name": "Volume audio (dB)",
       "description": "Ajuster ou fixer le volume d'une entrée",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/audio.svg",
@@ -204,7 +204,7 @@
     },
     {
       "id": "obs_actions.media_control",
-      "name": "OBS · Contrôle source média",
+      "name": "Contrôle source média",
       "description": "Lire, mettre en pause ou relancer",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/music.svg",
@@ -217,7 +217,7 @@
     },
     {
       "id": "obs_actions.screenshot",
-      "name": "OBS · Capture d'écran",
+      "name": "Capture d'écran",
       "description": "Enregistrer une capture PNG OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
@@ -230,7 +230,7 @@
     },
     {
       "id": "obs_actions.record_chapter",
-      "name": "OBS · Chapitre d'enregistrement",
+      "name": "Chapitre d'enregistrement",
       "description": "Marquer un chapitre dans la vidéo",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/star.svg",
@@ -242,7 +242,7 @@
     },
     {
       "id": "obs_actions.reconnect",
-      "name": "OBS · Reconnecter WebSocket",
+      "name": "Reconnecter WebSocket",
       "description": "Relancer la connexion OBS WebSocket",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/obs.svg",

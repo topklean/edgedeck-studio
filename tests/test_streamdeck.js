@@ -352,8 +352,8 @@ const samplePluginActions = SD.mergePluginActions({
 check(SD.actionHasParams(samplePluginActions[0]) === false, "plugin action without params reports actionHasParams=false");
 check(SD.actionHasParams(samplePluginActions[1]) === true, "plugin action with params reports actionHasParams=true");
 check(SD.describeAction(samplePluginActions[0], null).subtitle === "Action sans paramètre", "describeAction uses plugin action description");
-check(SD.describeAction(samplePluginActions[1], null).subtitle === "OBS Studio", "describeAction falls back to business category instead of 'Plugin'");
-check(SD.categoryLabelForAction(samplePluginActions[0], null) === "OBS Studio", "categoryLabelForAction returns business category label");
+check(SD.describeAction(samplePluginActions[1], null).subtitle === "OBS", "describeAction falls back to unified business category instead of 'Plugin'");
+check(SD.categoryLabelForAction(samplePluginActions[0], null) === "OBS", "categoryLabelForAction returns unified business category label");
 
 // 15. Deck parity: exposed native actions catalog & declarative params
 const deckEntries = SD.deckCatalogEntries(null);
