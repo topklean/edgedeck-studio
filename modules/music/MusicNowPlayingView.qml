@@ -16,15 +16,62 @@ Item {
     }
 
     readonly property bool narrowLayout: width < 460
-    readonly property int padH: narrowLayout ? 12 : (host.compactHeight ? 16 : 24)
-    readonly property int padV: host.compactHeight ? 8 : 16
+    readonly property int padH: narrowLayout ? 10 : (host.compactHeight ? 14 : 20)
+    readonly property int padV: host.compactHeight ? 4 : 10
     readonly property int coverTargetSize: {
-        const infoReserve = host.compactHeight ? 36 : 58
-        const availH = Math.max(84, height - padV * 2 - infoReserve)
-        const availW = narrowLayout ? Math.max(84, width * 0.34) : Math.max(110, width * 0.36)
-        return Math.round(Math.max(84, Math.min(availH, availW, 300)))
+        const infoReserve = host.compactHeight ? 28 : 48
+        const availH = Math.max(96, height - padV * 2 - infoReserve)
+        const availW = narrowLayout ? Math.max(96, width * 0.40) : Math.max(130, width * 0.46)
+        return Math.round(Math.max(96, Math.min(availH, availW, 440)))
     }
     readonly property real chromeTargetOpacity: host.chromeActive ? 1.0 : 0.0
+
+    // Periodic 30-second smooth 3D Y-axis cover art flip animation
+    property real coverFlipAngle: 0.0
+    property real coverFlipScale: 1.0
+    readonly property real normalizedFlipAngle: ((coverFlipAngle % 360) + 360) % 360
+    readonly property bool showingBackFace: normalizedFlipAngle >= 90 && normalizedFlipAngle < 270
+
+    SequentialAnimation {
+        id: coverFlipAnim
+        ParallelAnimation {
+            NumberAnimation {
+                target: nowPlayingRoot
+                property: "coverFlipAngle"
+                from: nowPlayingRoot.normalizedFlipAngle
+                to: nowPlayingRoot.normalizedFlipAngle + 180
+                duration: 980
+                easing.type: Easing.InOutCubic
+            }
+            SequentialAnimation {
+                NumberAnimation {
+                    target: nowPlayingRoot
+                    property: "coverFlipScale"
+                    to: 0.91
+                    duration: 490
+                    easing.type: Easing.InQuad
+                }
+                NumberAnimation {
+                    target: nowPlayingRoot
+                    property: "coverFlipScale"
+                    to: 1.0
+                    duration: 490
+                    easing.type: Easing.OutQuad
+                }
+            }
+        }
+        ScriptAction {
+            script: nowPlayingRoot.coverFlipAngle = nowPlayingRoot.normalizedFlipAngle
+        }
+    }
+
+    Timer {
+        id: coverFlipTimer
+        interval: 30000
+        repeat: true
+        running: !host.preview && host.activePage && !host.libraryOpen
+        onTriggered: if (!coverFlipAnim.running) coverFlipAnim.start()
+    }
 
     RowLayout {
         anchors.fill: parent
@@ -40,52 +87,88 @@ Item {
             Layout.alignment: Qt.AlignVCenter
             spacing: host.compactHeight ? 6 : 10
 
-            // Large rounded square album artwork with soft elevation shadow
+            // Large rounded square album artwork with soft elevation shadow + 30s 3D flip
             Item {
+                id: coverFlipStage
                 Layout.preferredWidth: nowPlayingRoot.coverTargetSize
                 Layout.preferredHeight: nowPlayingRoot.coverTargetSize
                 Layout.alignment: Qt.AlignHCenter
+                scale: nowPlayingRoot.coverFlipScale
+                transform: Rotation {
+                    origin.x: coverFlipStage.width / 2
+                    origin.y: coverFlipStage.height / 2
+                    axis { x: 0; y: 1; z: 0 }
+                    angle: nowPlayingRoot.coverFlipAngle
+                }
 
                 Rectangle {
                     id: coverShadowSource
                     anchors.fill: parent
-                    radius: nowPlayingRoot.coverTargetSize >= 170 ? 18 : 12
+                    radius: nowPlayingRoot.coverTargetSize >= 170 ? 20 : 12
                     color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.72)
                     border.width: 1
                     border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.16)
                     clip: true
 
-                    Image {
-                        id: coverArtImage
-                        anchors.fill: parent
-                        source: host.currentCoverUrl
-                        fillMode: Image.PreserveAspectCrop
-                        sourceSize: Qt.size(512, 512)
-                        mipmap: true
-                        smooth: true
-                        asynchronous: true
-                        cache: true
-                        visible: status === Image.Ready
-                    }
-
-                    // Clean glass fallback when no cover art is available
+                    // Un-mirror content when showing the back face (90..270 deg) so cover/icon stays upright
                     Item {
                         anchors.fill: parent
-                        visible: coverArtImage.status !== Image.Ready
-                        Rectangle {
-                            anchors.fill: parent
-                            gradient: Gradient {
-                                GradientStop { position: 0.0; color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22) }
-                                GradientStop { position: 1.0; color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.85) }
-                            }
+                        transform: Scale {
+                            origin.x: coverShadowSource.width / 2
+                            xScale: nowPlayingRoot.showingBackFace ? -1 : 1
                         }
-                        MusicIconGlyph {
-                            anchors.centerIn: parent
-                            width: Math.round(parent.width * 0.36)
-                            height: width
-                            name: "playlist"
-                            ink: host.theme.accent
-                            opacity: 0.72
+
+                        Image {
+                            id: coverArtImage
+                            anchors.fill: parent
+                            source: host.currentCoverUrl
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize: Qt.size(512, 512)
+                            mipmap: true
+                            smooth: true
+                            asynchronous: true
+                            cache: true
+                            visible: status === Image.Ready
+                        }
+
+                        // Clean glass fallback with musical note icon when no cover art is available
+                        Item {
+                            anchors.fill: parent
+                            visible: coverArtImage.status !== Image.Ready
+                            Rectangle {
+                                anchors.fill: parent
+                                gradient: Gradient {
+                                    GradientStop { position: 0.0; color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.24) }
+                                    GradientStop { position: 1.0; color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.88) }
+                                }
+                            }
+                            Canvas {
+                                id: fallbackMusicNote
+                                anchors.centerIn: parent
+                                width: Math.round(parent.width * 0.42)
+                                height: width
+                                property color inkCol: host.theme.accent
+                                onInkColChanged: requestPaint()
+                                onWidthChanged: requestPaint()
+                                onPaint: {
+                                    const ctx = getContext("2d")
+                                    ctx.clearRect(0, 0, width, height)
+                                    ctx.save()
+                                    ctx.scale(width / 48, height / 48)
+                                    ctx.strokeStyle = inkCol
+                                    ctx.fillStyle = inkCol
+                                    ctx.lineWidth = 2.6
+                                    ctx.lineCap = "round"
+                                    ctx.lineJoin = "round"
+                                    ctx.beginPath()
+                                    ctx.moveTo(19, 34); ctx.lineTo(19, 13); ctx.lineTo(35, 9.5); ctx.lineTo(35, 30)
+                                    ctx.stroke()
+                                    ctx.beginPath(); ctx.arc(14.5, 34.5, 4.6, 0, Math.PI * 2); ctx.fill()
+                                    ctx.beginPath(); ctx.arc(30.5, 30.5, 4.6, 0, Math.PI * 2); ctx.fill()
+                                    ctx.restore()
+                                }
+                                Component.onCompleted: requestPaint()
+                            }
                         }
                     }
 

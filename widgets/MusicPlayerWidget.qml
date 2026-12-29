@@ -790,8 +790,8 @@ Design.EdgeSurface {
                 libraryOpen: root.libraryOpen
             }
 
-            readonly property int dockMargin: root.compactHeight ? 8 : 12
-            readonly property int dockHeight: root.compactHeight ? 46 : 54
+            readonly property int dockMargin: root.compactHeight ? 6 : 8
+            readonly property int dockHeight: root.compactHeight ? 36 : 40
             readonly property int dockReserved: dockHeight + dockMargin * 2
 
             // PRIMARY VIEW: Clean Full-Frame Now Playing (Cover left + Metadata & Waveform right)
