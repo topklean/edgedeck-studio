@@ -2568,6 +2568,12 @@ var data = {
   "streamdeck.macro.stepSourcePulse": "Aller-retour source OBS",
   "streamdeck.macro.stepsSingle": "{count} étape",
   "streamdeck.macro.stepsPlural": "{count} étapes",
+  "studio.deviceBar.activeScreen": "Écran actif",
+  "studio.deviceBar.collapseTip": "Réduire le bandeau des périphériques",
+  "studio.deviceBar.deckGrid": "Deck {cols}×{rows}",
+  "studio.deviceBar.expandTip": "Afficher les aperçus des périphériques",
+  "studio.deviceBar.heading": "PÉRIPHÉRIQUES",
+  "studio.deviceBar.keysAndDials": "{keys} touches · {dials} molettes",
   "studio.pluginAction.fold": "Paramètres du widget",
   "widget.pluginAction.unconfigured": "Choisir un widget"
 }

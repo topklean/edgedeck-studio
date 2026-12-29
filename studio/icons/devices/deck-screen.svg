@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64" fill="none">
+  <defs>
+    <linearGradient id="bezel" x1="0" y1="0" x2="120" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#272e3f"/>
+      <stop offset="1" stop-color="#141824"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="8" y1="14" x2="112" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#11192b"/>
+      <stop offset="1" stop-color="#1b243b"/>
+    </linearGradient>
+  </defs>
+  <rect x="4" y="12" width="112" height="40" rx="6" fill="url(#bezel)" stroke="#4a556e" stroke-width="1.5"/>
+  <rect x="8" y="16" width="104" height="32" rx="3.5" fill="url(#screen)"/>
+  <!-- Mini widgets inside ultrawide deck -->
+  <rect x="12" y="20" width="28" height="24" rx="3" fill="#1e2b45" stroke="#3b82f6" stroke-opacity="0.6" stroke-width="1"/>
+  <path d="M16 37 L21 31 L26 34 L31 26 L36 29" stroke="#63e6e2" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="44" y="20" width="32" height="11" rx="2.5" fill="#2a2248" stroke="#8552f5" stroke-opacity="0.7" stroke-width="1"/>
+  <rect x="44" y="33" width="15" height="11" rx="2.5" fill="#1b342a" stroke="#30a46c" stroke-opacity="0.7" stroke-width="1"/>
+  <rect x="61" y="33" width="15" height="11" rx="2.5" fill="#3a1c28" stroke="#e5484d" stroke-opacity="0.7" stroke-width="1"/>
+  <rect x="80" y="20" width="28" height="24" rx="3" fill="#1d2638" stroke="#4a556e" stroke-width="1"/>
+  <rect x="85" y="25" width="4" height="14" rx="1.5" fill="#63e6e2"/>
+  <rect x="92" y="28" width="4" height="11" rx="1.5" fill="#8552f5"/>
+  <rect x="99" y="23" width="4" height="16" rx="1.5" fill="#30a46c"/>
+  <!-- Stand -->
+  <path d="M48 52 L72 52 L76 57 L44 57 Z" fill="#23293a" stroke="#3f4961" stroke-width="1"/>
+</svg>

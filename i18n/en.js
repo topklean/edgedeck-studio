@@ -2568,6 +2568,12 @@ var data = {
   "streamdeck.macro.stepSourcePulse": "OBS source pulse",
   "streamdeck.macro.stepsSingle": "{count} step",
   "streamdeck.macro.stepsPlural": "{count} steps",
+  "studio.deviceBar.activeScreen": "Active screen",
+  "studio.deviceBar.collapseTip": "Collapse devices bar",
+  "studio.deviceBar.deckGrid": "Deck {cols}×{rows}",
+  "studio.deviceBar.expandTip": "Show device previews",
+  "studio.deviceBar.heading": "DEVICES",
+  "studio.deviceBar.keysAndDials": "{keys} keys · {dials} dials",
   "studio.pluginAction.fold": "Widget parameters",
   "widget.pluginAction.unconfigured": "Choose a widget"
 }
