@@ -195,7 +195,7 @@ Dialog {
                             Rectangle {
                                 Layout.fillWidth: true; Layout.fillHeight: true; radius: 5; color: "#0e121b"; clip: true
                                 Image {
-                                    anchors.fill: parent; anchors.margins: 3
+                                    anchors.fill: parent; anchors.margins: 6
                                     source: String(resCard.modelData.thumbUrl || resCard.modelData.imageUrl || "")
                                     fillMode: Image.PreserveAspectFit
                                     asynchronous: true

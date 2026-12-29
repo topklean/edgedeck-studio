@@ -140,7 +140,7 @@ Rectangle {
     }
 
     Layout.fillWidth: true
-    implicitHeight: collapsed ? 36 : 84
+    implicitHeight: collapsed ? 36 : 88
     radius: 10
     color: colors.panel
     border.width: 1
@@ -265,21 +265,21 @@ Rectangle {
 
                             // Hardware artwork frame
                             Rectangle {
-                                Layout.preferredWidth: 78
-                                Layout.preferredHeight: 52
+                                Layout.preferredWidth: 84
+                                Layout.preferredHeight: 56
                                 radius: 7
                                 color: "#0e121b"
                                 border.width: 1
                                 border.color: devCard.isSelected ? Qt.alpha(bar.colors.accent, 0.65) : bar.colors.border
                                 clip: true
 
-                                // Realistic PNG / custom user artwork
+                                // Realistic PNG/JPG or custom user artwork with breathing room
                                 Image {
                                     visible: !devCard.showRatioScreen
                                     anchors.fill: parent
-                                    anchors.margins: 2
+                                    anchors.margins: 6
                                     source: !devCard.showRatioScreen ? bar.artworkUrlFor(devCard.modelData) : ""
-                                    sourceSize: Qt.size(156, 104)
+                                    sourceSize: Qt.size(168, 112)
                                     fillMode: Image.PreserveAspectFit
                                     smooth: true
                                     cache: false

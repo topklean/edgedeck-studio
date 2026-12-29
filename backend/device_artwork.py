@@ -205,8 +205,8 @@ def _remove_uniform_background(img):
         bw, bh = x1 - x0, y1 - y0
         # Sanity guard: if removal wiped >95% of image, keep original
         if bw * bh > (w * h) * 0.05:
-            pad_x = max(2, int(round(bw * 0.04)))
-            pad_y = max(2, int(round(bh * 0.04)))
+            pad_x = max(4, int(round(bw * 0.06)))
+            pad_y = max(4, int(round(bh * 0.06)))
             crop_box = (max(0, x0 - pad_x), max(0, y0 - pad_y), min(w, x1 + pad_x), min(h, y1 + pad_y))
             rgba = rgba.crop(crop_box)
         else:
