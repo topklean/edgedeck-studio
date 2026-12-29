@@ -35,7 +35,7 @@ ColumnLayout {
     Rectangle {
         Layout.fillWidth: true
         Layout.topMargin: 6
-        height: 1
+        implicitHeight: 1
         color: section.colors.border
     }
 
@@ -69,9 +69,9 @@ ColumnLayout {
             radius: 10
             readonly property bool isSelected: modelData.id === section.selectedCameraId
             readonly property string st: String(modelData.status || "offline")
-            color: camCardBtn.down ? section.colors.pressed
+            color: camCardBtn.pressed ? section.colors.pressed
                 : isSelected ? section.colors.selected
-                : camCardBtn.hovered ? section.colors.hover : section.colors.surface
+                : camCardBtn.containsMouse ? section.colors.hover : section.colors.surface
             border.width: isSelected ? 2 : 1
             border.color: isSelected ? section.colors.accent : section.colors.border
 

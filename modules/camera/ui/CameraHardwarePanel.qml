@@ -171,11 +171,19 @@ Flickable {
                         Layout.preferredWidth: 150
                         textFormat: Text.PlainText
                     }
-                    Studio.StudioPropertyInput {
+                    TextField {
                         id: labelInput
                         Layout.fillWidth: true
+                        implicitHeight: 34
+                        font.pixelSize: 13
+                        color: scroller.colors.text
+                        placeholderTextColor: scroller.colors.muted
+                        selectionColor: scroller.colors.accent
+                        selectedTextColor: scroller.colors.onAccent
+                        selectByMouse: true
                         text: panel.cam ? (panel.cam.customLabel || panel.cam.label || "") : ""
                         placeholderText: panel.cam ? (panel.cam.modelName || "Insta360 Link") : ""
+                        background: Studio.StudioControlBackground { owner: labelInput; ink: scroller.colors; down: false; focused: labelInput.activeFocus; radius: 8 }
                         onEditingFinished: if (panel.cam) scroller.renameRequested(panel.cam.id, text)
                     }
                 }
@@ -191,11 +199,19 @@ Flickable {
                         Layout.preferredWidth: 150
                         textFormat: Text.PlainText
                     }
-                    Studio.StudioPropertyInput {
+                    TextField {
                         id: obsSourceInput
                         Layout.fillWidth: true
+                        implicitHeight: 34
+                        font.pixelSize: 13
+                        color: scroller.colors.text
+                        placeholderTextColor: scroller.colors.muted
+                        selectionColor: scroller.colors.accent
+                        selectedTextColor: scroller.colors.onAccent
+                        selectByMouse: true
                         text: panel.cam ? (panel.cam.obsSource || "") : ""
                         placeholderText: scroller.tr("camera.settings.obsSourcePlaceholder", null, "Ex. Webcam Insta360 (optionnel)")
+                        background: Studio.StudioControlBackground { owner: obsSourceInput; ink: scroller.colors; down: false; focused: obsSourceInput.activeFocus; radius: 8 }
                         onEditingFinished: if (panel.cam) scroller.obsSourceChanged(panel.cam.id, text)
                     }
                     Studio.StudioComboBox {
@@ -439,10 +455,18 @@ Flickable {
                 RowLayout {
                     Layout.fillWidth: true
                     spacing: 8
-                    Studio.StudioPropertyInput {
+                    TextField {
                         id: newPresetName
                         Layout.fillWidth: true
+                        implicitHeight: 34
+                        font.pixelSize: 13
+                        color: scroller.colors.text
+                        placeholderTextColor: scroller.colors.muted
+                        selectionColor: scroller.colors.accent
+                        selectedTextColor: scroller.colors.onAccent
+                        selectByMouse: true
                         placeholderText: scroller.tr("camera.presets.namePlaceholder", null, "Nom du preset (ex. Face, Bureau, Plan large)…")
+                        background: Studio.StudioControlBackground { owner: newPresetName; ink: scroller.colors; down: false; focused: newPresetName.activeFocus; radius: 8 }
                     }
                     Studio.StudioButton {
                         objectName: "cameraSavePresetBtn"
