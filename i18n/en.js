@@ -2825,5 +2825,10 @@ var data = {
   "camera.xu.trackingSpeed": "AI Tracking speed",
   "camera.xu.speedSlow": "Slow",
   "camera.xu.speedNormal": "Normal",
-  "camera.xu.speedFast": "Fast"
+  "camera.xu.speedFast": "Fast",
+  "catalog.widget.camera_image": "Camera Image & Focus",
+  "catalog.style.cameraImage": "V4L2 Image",
+  "studio.cameraImage.fold": "Camera Image & Focus",
+  "widget.cameraImage.title": "Camera Image & Focus",
+  "widget.cameraImage.fpsShort": "Auto FPS"
 }

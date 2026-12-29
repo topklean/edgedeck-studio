@@ -126,6 +126,7 @@ var catalog = [
  {kind:'video',name:'Vidéothèque locale',group:'Multimédia',w:64,h:18,mw:32,mh:10},
  {kind:'music_player',name:'Lecteur de musique',group:'Multimédia',w:32,h:12,mw:14,mh:6},
  {kind:'camera_control',name:'Contrôle caméra',group:'Caméra',w:28,h:14,mw:16,mh:9},
+ {kind:'camera_image',name:'Image & Focus caméra',group:'Caméra',w:22,h:14,mw:14,mh:8},
  {kind:'clock',name:'Horloge',group:'Utilitaires',w:14,h:6,mw:6,mh:3},
  {kind:'date',name:'Date',group:'Utilitaires',w:18,h:5,mw:8,mh:3},
  {kind:'text',name:'Texte / note',group:'Utilitaires',w:16,h:6,mw:4,mh:3},

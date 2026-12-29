@@ -32,7 +32,7 @@
 - **Twitch (`2`)** : `favorites` *(single)*, `twitch_favorites`
 - **Streaming (`8`)** : `twitch` *(single)*, `stream_status`, `chat`, `viewers`, `peak`, `average`, `duration`, `streamtitle`
 - **OBS (`9`)** : `obs_scene`, `obs_scene_grid`, `obs_source_show`, `obs_source_hide`, `obs_source`, `obs_filter_show`, `obs_filter_hide`, `obs_filter_toggle`, `obs_macro`
-- **Caméra (`1`)** : `camera_control` *(Insta360 Link / Link 2 / Link 2C : D-pad PTZ, Zoom, Suivi IA + cadrage, Privacy, Modes, Presets 1-tap, aperçu direct libérable + fallback miroir OBS WebSocket)*
+- **Caméra (`2`)** : `camera_control` *(Insta360 Link / Link 2 / Link 2C : D-pad PTZ, Zoom, Suivi IA + cadrage, Privacy, Modes, Presets 1-tap, aperçu direct libérable + fallback miroir OBS WebSocket)*, `camera_image` *(Image, Exposition, Focus, Balance des blancs, Gain, Netteté, Anti-scintillement V4L2)*
 - **Multimédia (`7`)** : `media_previous`, `media_play`, `media_next`, `media_controls`, `media_info`, `video`, `music_player`
 - **Utilitaires (`6`)** : `clock`, `date`, `text`, `group_frame` *(backdrop)*, `image`, `plugin_action` *(M07)*
 

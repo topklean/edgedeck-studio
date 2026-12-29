@@ -802,6 +802,7 @@ StudioSection {
                 StudioObsMacroProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "obs_macro" }
                 StudioPluginActionProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "plugin_action" }
                 StudioCameraControlProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "camera_control" }
+                StudioCameraImageProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "camera_image" }
                 StudioGroupFrameProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "group_frame" }
                 StudioMusicPlayerProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "music_player" }
                 StudioTwitchAccountProperties { win: propertiesPanel.win; visible: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) }

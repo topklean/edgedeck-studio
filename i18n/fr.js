@@ -2825,5 +2825,10 @@ var data = {
   "camera.xu.trackingSpeed": "Vitesse du Suivi IA",
   "camera.xu.speedSlow": "Lent",
   "camera.xu.speedNormal": "Normal",
-  "camera.xu.speedFast": "Rapide"
+  "camera.xu.speedFast": "Rapide",
+  "catalog.widget.camera_image": "Image & Focus caméra",
+  "catalog.style.cameraImage": "Image V4L2",
+  "studio.cameraImage.fold": "Image & Focus caméra",
+  "widget.cameraImage.title": "Image & Focus caméra",
+  "widget.cameraImage.fpsShort": "FPS Auto"
 }

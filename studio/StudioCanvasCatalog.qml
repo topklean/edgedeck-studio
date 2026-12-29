@@ -1714,6 +1714,7 @@ ColumnLayout {
                             : block.kind === "obs_macro" ? obsMacroPreview
                             : block.kind === "plugin_action" ? pluginActionPreview
                             : block.kind === "camera_control" ? cameraControlPreview
+                            : block.kind === "camera_image" ? cameraImagePreview
                             : block.widgetSpec && block.widgetSpec.media ? mediaPreview
                             : block.widgetSpec && block.widgetSpec.summary ? summaryPreview
                             : block.widgetSpec && block.widgetSpec.monitor ? metricPreview
@@ -1729,6 +1730,12 @@ ColumnLayout {
                         id:cameraControlPreview
                         CameraControlWidget {
                             theme:win.store.theme; store:win.store; service:win.service; widgetId:block.wid; title:block.label; preview:true; activePage:false; i18n:canvasPanel.i18n
+                        }
+                    }
+                    Component {
+                        id:cameraImagePreview
+                        CameraImageWidget {
+                            theme:win.store.theme; store:win.store; service:win.service; widgetId:block.wid; title:block.label; preview:true; i18n:canvasPanel.i18n
                         }
                     }
                     Component {
