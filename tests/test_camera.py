@@ -361,6 +361,45 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["tracking_speed"], cam_w.TRACKING_SPEED_PAYLOADS["fast"]))
         self.assertEqual(ctrl.snapshot()[0]["state"]["trackingSpeed"], "fast")
 
+    def test_disable_tracking_smooth_return_and_manual_interrupt(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        # Simulate AI tracking having moved camera off-center
+        ctrl.handle_command({"type": "set_tracking", "enabled": True})
+        backend.controls["pan"]["value"] = 72000
+        backend.controls["tilt"]["value"] = -36000
+        backend.controls["zoom"]["value"] = 180
+        backend.set_calls.clear()
+
+        # Disabling tracking glides smoothly back to default (0, 0, 100) in multiple steps
+        res = ctrl.handle_command({"type": "set_tracking", "enabled": False})
+        self.assertTrue(res["ok"])
+        pan_writes = [v for _, name, v in backend.set_calls if name == "pan"]
+        self.assertGreater(len(pan_writes), 3)
+        self.assertEqual(pan_writes[-1], 0)
+        st = ctrl.snapshot()[0]["state"]
+        self.assertEqual(st["pan"], 0)
+        self.assertEqual(st["tilt"], 0)
+        self.assertEqual(st["zoom"], 100)
+
+        # Now test live interruption during an async smooth return
+        ctrl_async = cam_w.CameraController(backend, coalesce_sec=0.02, emit_fn=events.append)
+        ctrl_async.rescan()
+        try:
+            ctrl_async.handle_command({"type": "set_tracking", "enabled": True})
+            backend.controls["pan"]["value"] = 72000
+            ctrl_async.handle_command({"type": "set_tracking", "enabled": False})
+            time.sleep(0.08)
+            # Manual user command must cancel the glide immediately and hold the user target
+            ctrl_async.handle_command({"type": "set_ptz", "pan": -36000, "immediate": True})
+            time.sleep(0.20)
+            self.assertEqual(ctrl_async.snapshot()[0]["state"]["pan"], -36000)
+        finally:
+            ctrl_async.shutdown()
+
 
 class CameraConfigTests(unittest.TestCase):
     def test_atomic_save_and_load_presets(self):

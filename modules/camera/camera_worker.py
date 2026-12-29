@@ -685,6 +685,8 @@ class CameraController:
         self._state: dict[str, dict] = {}
         self._pending_ptz: dict[str, dict] = {}
         self._flush_timer: threading.Timer | None = None
+        self._return_timers: dict[str, threading.Timer] = {}
+        self._return_tokens: dict[str, int] = {}
 
     def rescan(self) -> list[dict]:
         found = self.backend.discover()
@@ -841,6 +843,75 @@ class CameraController:
         for cid in updated:
             self._emit_camera_update(cid)
 
+    def _cancel_smooth_return(self, cid: str) -> None:
+        with self._lock:
+            self._return_tokens[cid] = self._return_tokens.get(cid, 0) + 1
+            timer = self._return_timers.pop(cid, None)
+            if timer is not None:
+                timer.cancel()
+
+    def _start_smooth_return_to_default(self, cid: str, steps: int = 12, interval_sec: float = 0.05) -> None:
+        with self._lock:
+            dev = self._cameras.get(cid)
+            if not dev:
+                return
+            self._cancel_smooth_return(cid)
+            token = self._return_tokens.get(cid, 0)
+            st = self._state.setdefault(cid, {})
+            ctrls = dev.get("controls") or {}
+
+            # Read live position from hardware if available so the glide starts from exact tracking angle
+            start_pos = {}
+            target_pos = {}
+            for axis in ("pan", "tilt", "zoom"):
+                if axis not in ctrls:
+                    continue
+                live_v = self.backend.get_control(dev["devicePath"], axis) if hasattr(self.backend, "get_control") else None
+                cur_v = int(live_v) if live_v is not None else int(st.get(axis, ctrls[axis]["default"]))
+                def_v = int(ctrls[axis]["default"])
+                start_pos[axis] = cur_v
+                target_pos[axis] = def_v
+                st[axis] = cur_v
+            if not target_pos or all(start_pos[a] == target_pos[a] for a in target_pos):
+                return
+
+            n_steps = max(1, int(steps))
+
+            def _run_step(step_idx: int) -> None:
+                with self._lock:
+                    if self._return_tokens.get(cid) != token or cid not in self._cameras:
+                        return
+                    # Ease-out cubic interpolation for natural deceleration
+                    t = float(step_idx) / float(n_steps)
+                    eased = 1.0 - ((1.0 - t) ** 3)
+                    cur_targets = {}
+                    for axis in target_pos:
+                        v = start_pos[axis] + (target_pos[axis] - start_pos[axis]) * eased
+                        cur_targets[axis] = int(round(v))
+                    self._apply_ptz_now(cid, cur_targets)
+                self._emit_camera_update(cid)
+                if step_idx < n_steps:
+                    with self._lock:
+                        if self._return_tokens.get(cid) != token:
+                            return
+                        tm = threading.Timer(interval_sec, _run_step, args=(step_idx + 1,))
+                        tm.daemon = True
+                        self._return_timers[cid] = tm
+                        tm.start()
+                else:
+                    with self._lock:
+                        if self._return_tokens.get(cid) == token:
+                            self._return_timers.pop(cid, None)
+
+            if interval_sec <= 0:
+                for i in range(1, n_steps + 1):
+                    _run_step(i)
+            else:
+                tm = threading.Timer(interval_sec, _run_step, args=(1,))
+                tm.daemon = True
+                self._return_timers[cid] = tm
+                tm.start()
+
     def _queue_ptz(self, cid: str, targets: dict, immediate: bool = False) -> tuple[bool, str]:
         if immediate or self.coalesce_sec <= 0:
             ok, err = self._apply_ptz_now(cid, targets)
@@ -944,6 +1015,7 @@ class CameraController:
             st = self._state.setdefault(cid, {})
 
             if cmd == "set_ptz":
+                self._cancel_smooth_return(cid)
                 targets = {}
                 for axis in ("pan", "tilt", "zoom"):
                     if axis in msg and msg[axis] is not None:
@@ -954,6 +1026,7 @@ class CameraController:
                 return {"ok": ok, "error": err, "cameraId": cid}
 
             if cmd == "step_ptz":
+                self._cancel_smooth_return(cid)
                 axis = str(msg.get("axis") or "").strip().lower()
                 if axis not in ("pan", "tilt", "zoom"):
                     return {"ok": False, "error": f"invalid_axis:{axis}"}
@@ -977,6 +1050,7 @@ class CameraController:
                 return {"ok": ok, "error": err, "cameraId": cid, "value": target}
 
             if cmd == "center":
+                self._cancel_smooth_return(cid)
                 ctrls = dev.get("controls") or {}
                 targets = {}
                 for axis in ("pan", "tilt", "zoom"):
@@ -988,13 +1062,18 @@ class CameraController:
                 return {"ok": ok, "error": err, "cameraId": cid}
 
             if cmd in ("set_tracking", "toggle_tracking"):
-                desired = (not bool(st.get("tracking", False))) if cmd == "toggle_tracking" else bool(msg.get("enabled", False))
+                was_tracking = bool(st.get("tracking", False))
+                desired = (not was_tracking) if cmd == "toggle_tracking" else bool(msg.get("enabled", False))
+                self._cancel_smooth_return(cid)
                 payload = MODE_PAYLOADS["tracking"] if desired else MODE_PAYLOADS["normal"]
                 ok, err = self.backend.send_xu(dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["mode"], payload)
                 if ok:
                     st["tracking"] = desired
                     st["mode"] = "tracking" if desired else "normal"
                     self._emit_camera_update(cid)
+                    # Smooth glide back to default position when AI tracking is explicitly turned off
+                    if was_tracking and not desired:
+                        self._start_smooth_return_to_default(cid, steps=12, interval_sec=0.05 if self.coalesce_sec > 0 else 0.0)
                 return {"ok": ok, "error": err, "cameraId": cid, "tracking": st.get("tracking", False)}
 
             if cmd == "set_framing":
@@ -1010,6 +1089,7 @@ class CameraController:
                 return {"ok": ok, "error": err, "cameraId": cid, "framing": framing}
 
             if cmd == "set_mode":
+                self._cancel_smooth_return(cid)
                 mode = str(msg.get("mode") or "normal").strip().lower()
                 if mode not in MODE_PAYLOADS:
                     return {"ok": False, "error": f"invalid_mode:{mode}"}
@@ -1023,6 +1103,7 @@ class CameraController:
                 return {"ok": ok, "error": err, "cameraId": cid, "mode": mode}
 
             if cmd in ("set_privacy", "toggle_privacy"):
+                self._cancel_smooth_return(cid)
                 desired = (not bool(st.get("privacy", False))) if cmd == "toggle_privacy" else bool(msg.get("enabled", False))
                 ok, err = self.backend.send_xu(
                     dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["privacy"], PRIVACY_PAYLOADS[desired]
@@ -1180,6 +1261,7 @@ class CameraController:
                 return {"ok": ok_all, "error": last_err, "cameraId": cid}
 
             if cmd == "recall_preset":
+                self._cancel_smooth_return(cid)
                 preset = msg.get("preset")
                 if not isinstance(preset, dict):
                     return {"ok": False, "error": "invalid_preset"}
@@ -1211,6 +1293,11 @@ class CameraController:
             if self._flush_timer is not None:
                 self._flush_timer.cancel()
                 self._flush_timer = None
+            for tm in self._return_timers.values():
+                tm.cancel()
+            self._return_timers.clear()
+            for cid in list(self._return_tokens.keys()):
+                self._return_tokens[cid] += 1
 
 
 def run_probe() -> int:
