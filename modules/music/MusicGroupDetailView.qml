@@ -14,26 +14,26 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.max(54, host.zPx(54))
-        radius: 6
-        color: host.theme.panel
+        Layout.preferredHeight: Math.max(60, host.zPx(60))
+        radius: 12
+        color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.52)
         border.width: 1
-        border.color: host.theme.border
+        border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.10)
         RowLayout {
             anchors.fill: parent
-            anchors.margins: 6
-            spacing: 7
+            anchors.margins: 8
+            spacing: 10
 
             Rectangle {
-                readonly property int detCovSz: Math.max(40, host.zPx(42))
+                readonly property int detCovSz: Math.max(44, host.zPx(46))
                 Layout.preferredWidth: detCovSz
                 Layout.preferredHeight: detCovSz
-                radius: 5
-                color: host.theme.surface
+                radius: 8
+                color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.6)
                 clip: true
                 Design.EdgeRoundedClip {
                     anchors.fill: parent
-                    radius: 5
+                    radius: 8
                     Image {
                         id: detailCoverImg
                         anchors.fill: parent

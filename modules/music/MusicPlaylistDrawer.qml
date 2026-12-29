@@ -80,10 +80,10 @@ Item {
             anchors.fill: parent
             active: drawer.available && (drawer.opened || drawer.distance > 0 || playlistSheet.y > -playlistSheet.height)
             sourceComponent: Rectangle {
-                radius: 0
-                color: host.theme.panel
+                radius: 12
+                color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.92)
                 border.width: 1
-                border.color: host.theme.border
+                border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.12)
                 MouseArea { anchors.fill: parent }
 
                 ColumnLayout {

@@ -53,13 +53,13 @@ ListView {
         Component.onCompleted: if (isPlaceholder) host.ensureGroupForIndex(index)
         width: Math.max(0, albumFolderListView.width - 9)
         height: host.groupListRowHeight
-        radius: 6
+        radius: 10
         opacity: isPlaceholder ? 0.38 : 1.0
         color: !isPlaceholder && (gListArea.containsMouse || isGroupNow)
-            ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, isGroupNow ? 0.16 : 0.10)
-            : host.theme.panel
-        border.width: isGroupNow ? 1.5 : 1
-        border.color: !isPlaceholder && (gListArea.containsMouse || isGroupNow) ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.55)
+            ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, isGroupNow ? 0.20 : 0.12)
+            : Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.42)
+        border.width: isGroupNow ? 1 : 0
+        border.color: Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.55)
 
         MouseArea {
             id: gListArea

@@ -832,7 +832,7 @@ Design.EdgeSurface {
                 Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
 
-            // LIBRARY OVERLAY PANEL (slides/fades cleanly over dimmed backdrop, reusing all views)
+            // LIBRARY OVERLAY PANEL (Spotify/Apple Music glass sidebar + airy content pane over dimmed backdrop)
             Rectangle {
                 id: playlistPane
                 anchors.left: parent.left
@@ -845,23 +845,41 @@ Design.EdgeSurface {
                 opacity: root.libraryOpen ? 1.0 : 0.0
                 enabled: root.libraryOpen
                 radius: 0
-                color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.36)
+                color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.18)
                 border.width: 0
                 clip: true
                 Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.margins: 7
-                    spacing: 6
+                readonly property bool showSidebar: width >= 580
 
-                    // Minimalist playlist header: top-down swipe hint pill + active playlist title
+                RowLayout {
+                    anchors.fill: parent
+                    anchors.margins: 12
+                    spacing: 12
+
+                    // LEFT: Translucent glass Playlists & Smart Views sidebar (wide screens)
+                    MusicMod.MusicPlaylistsSidebar {
+                        id: playlistsSidebar
+                        host: root
+                        visible: playlistPane.showSidebar
+                        Layout.preferredWidth: Math.min(232, Math.max(188, Math.round(playlistPane.width * 0.25)))
+                        Layout.fillHeight: true
+                    }
+
+                    // RIGHT: Airy glass library content column
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 3
+                        Layout.fillHeight: true
+                        spacing: 8
 
-                        // Subtle pull-down handle bar (matches Twitch top-drawer affordance)
+                    // Minimalist library header: swipe pill on narrow screens + airy playlist title & view tabs
+                    ColumnLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+
+                        // Subtle pull-down handle bar (visible on narrow screens without sidebar)
                         Item {
+                            visible: !playlistPane.showSidebar
                             Layout.fillWidth: true
                             Layout.preferredHeight: 8
                             Rectangle {
@@ -881,11 +899,11 @@ Design.EdgeSurface {
 
                         RowLayout {
                             Layout.fillWidth: true
-                            spacing: 5
+                            spacing: 8
 
                             PlayerBtn {
                                 visible: root.showOverlayPlaylist
-                                btnSize: 27
+                                btnSize: 28
                                 tip: root.tr("music.backToPlayer", null, "Retour au lecteur")
                                 onClicked: root.libraryOpen = false
                                 contentItem: Item {
@@ -893,17 +911,31 @@ Design.EdgeSurface {
                                 }
                             }
 
-                            Text {
+                            ColumnLayout {
                                 Layout.fillWidth: true
-                                text: root.preview
-                                    ? "PLAYLISTS · 4"
-                                    : ((root.currentPlaylistName || "PLAYLIST").toUpperCase() + " · " + MusicLogic.formatPlaylistMeta(root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length, root.currentPlaylistDuration, ""))
-                                color: root.theme.accent
-                                font.pixelSize: 12
-                                font.bold: true
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
+                                spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.preview ? "Bibliothèque" : (root.currentPlaylistName || "Playlist")
+                                    color: root.theme.text
+                                    opacity: 0.92
+                                    font.pixelSize: 16
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.preview
+                                        ? "4 pistes"
+                                        : MusicLogic.formatPlaylistMeta(root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length, root.currentPlaylistDuration, "")
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
                                 MouseArea {
+                                    visible: !playlistPane.showSidebar
                                     anchors.fill: parent
                                     enabled: !root.preview
                                     cursorShape: Qt.PointingHandCursor
@@ -963,11 +995,63 @@ Design.EdgeSurface {
                                 }
                             }
 
-                            // R2: View mode switcher pill (becomes "← Dossiers" / "← Albums" back button when inside a group)
+                            // Segmented glass view-mode switcher (Pistes | Albums | Artistes | Dossiers) on wide screens
+                            Rectangle {
+                                id: viewModeSegmentedBar
+                                visible: !root.addingTracksMode && playlistPane.width >= 680 && !viewModePill.inGroupBackMode
+                                    && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
+                                Layout.preferredHeight: 30
+                                implicitWidth: segRow.implicitWidth + 6
+                                radius: 15
+                                color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.48)
+                                border.width: 1
+                                border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.10)
+                                RowLayout {
+                                    id: segRow
+                                    anchors.centerIn: parent
+                                    spacing: 2
+                                    Repeater {
+                                        model: MusicLogic.VIEW_MODES
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            readonly property bool isSel: root.viewMode === modelData.id
+                                            height: 24
+                                            width: segLbl.implicitWidth + 16
+                                            radius: 12
+                                            color: isSel
+                                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
+                                                : (segArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.08) : "transparent")
+                                            Text {
+                                                id: segLbl
+                                                anchors.centerIn: parent
+                                                text: {
+                                                    void root.activeLocale
+                                                    return MusicLogic.viewModeShortLabel(modelData.id, root.i18n)
+                                                }
+                                                color: isSel ? root.theme.accent : root.theme.muted
+                                                font.pixelSize: 11
+                                                font.bold: isSel
+                                                textFormat: Text.PlainText
+                                            }
+                                            MouseArea {
+                                                id: segArea
+                                                anchors.fill: parent
+                                                enabled: !root.preview
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: root.setViewModeAction(modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // R2: View mode switcher pill (back button when inside a group, or compact cycler on narrow screens)
                             Rectangle {
                                 id: viewModePill
                                 readonly property bool inGroupBackMode: !root.preview && !!root.activeGroup && root.viewMode !== "tracks"
-                                visible: !root.addingTracksMode && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
+                                visible: !root.addingTracksMode && (inGroupBackMode || !viewModeSegmentedBar.visible)
+                                    && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
                                 Layout.preferredHeight: 30
                                 implicitWidth: viewPillRow.implicitWidth + 16
                                 radius: 15
@@ -1709,6 +1793,7 @@ Design.EdgeSurface {
                                     : root.tr("music.emptyFolderNoAudio", null, "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…).")
                             textFormat: Text.PlainText
                         }
+                    }
                     }
                 }
             }

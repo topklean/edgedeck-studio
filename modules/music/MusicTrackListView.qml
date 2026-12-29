@@ -101,13 +101,27 @@ Item {
             readonly property bool isFavorite: !host.preview && MusicLogic.isFavoriteTrack(host.favoritesMap, modelData)
             width: Math.max(0, innerList.width - 9)
             height: host.trackRowHeight
-            radius: 5
+            radius: 9
             opacity: (isDragSource || isPlaceholder) ? 0.35 : 1.0
             color: isCurrent
-                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.18)
-                : (!isPlaceholder && rowMouse.containsMouse) ? Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.9) : host.theme.panel
-            border.width: 1
-            border.color: isDragSource ? host.theme.accent : isCurrent ? host.theme.accent : "transparent"
+                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.20)
+                : (!isPlaceholder && rowMouse.containsMouse)
+                    ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.08)
+                    : Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.24)
+            border.width: isDragSource ? 1.5 : (isCurrent ? 1 : 0)
+            border.color: isDragSource ? host.theme.accent : Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.45)
+
+            // Left vertical accent pill on active track
+            Rectangle {
+                visible: row.isCurrent
+                anchors.left: parent.left
+                anchors.leftMargin: 3
+                anchors.verticalCenter: parent.verticalCenter
+                width: 3
+                height: Math.max(14, parent.height - 16)
+                radius: 2
+                color: host.theme.accent
+            }
 
             MouseArea {
                 id: rowMouse

@@ -60,13 +60,15 @@ GridView {
 
         Rectangle {
             anchors.fill: parent
-            anchors.margins: 3
-            radius: 6
+            anchors.margins: 4
+            radius: 12
             color: !gCell.isPlaceholder && (gCardArea.containsMouse || gCell.isGroupNow)
-                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, gCell.isGroupNow ? 0.16 : 0.12)
-                : host.theme.panel
+                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, gCell.isGroupNow ? 0.20 : 0.13)
+                : Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.46)
             border.width: gCell.isGroupNow ? 1.5 : 1
-            border.color: !gCell.isPlaceholder && (gCardArea.containsMouse || gCell.isGroupNow) ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.6)
+            border.color: !gCell.isPlaceholder && (gCardArea.containsMouse || gCell.isGroupNow)
+                ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.72)
+                : Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.10)
 
             MouseArea {
                 id: gCardArea
@@ -79,14 +81,14 @@ GridView {
 
             ColumnLayout {
                 anchors.fill: parent
-                anchors.margins: 5
-                spacing: 4
+                anchors.margins: 6
+                spacing: 5
 
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    radius: 5
-                    color: host.theme.surface
+                    radius: 9
+                    color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.55)
                     clip: true
                     Design.EdgeRoundedClip {
                         anchors.fill: parent
