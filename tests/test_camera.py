@@ -281,13 +281,14 @@ class CameraWorkerTests(unittest.TestCase):
         ctrl.handle_command({"type": "step_ptz", "axis": "pan", "delta": 1, "immediate": True})
         tap_step = ctrl.snapshot()[0]["state"]["pan"]
         self.assertGreater(tap_step, 0)
-        # Tap step must be <= 2.5% of full span (1_044_000 * 0.025 = 26_100)
-        self.assertLessEqual(tap_step, 26100)
+        # Tap step = 0.75% of full span (1_044_000 * 0.0075 = 7_830 -> aligned to step 3600 = 7200)
+        self.assertLessEqual(tap_step, 7830)
 
         ctrl.handle_command({"type": "center"})
         ctrl.handle_command({"type": "step_ptz", "axis": "pan", "delta": 1, "fine": True, "immediate": True})
         fine_step = ctrl.snapshot()[0]["state"]["pan"]
         self.assertGreater(fine_step, 0)
+        self.assertLessEqual(fine_step, 5220)
         self.assertLess(fine_step, tap_step)
 
 

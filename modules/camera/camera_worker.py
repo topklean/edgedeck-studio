@@ -676,14 +676,14 @@ class CameraController:
             return max(1, base // 2) if fine else base
         span = max(1, int(info["max"]) - int(info["min"]))
         step = max(1, int(info.get("step", 1)))
-        # Pan/Tilt: ~2% of full range on single tap (2.5x finer than 5%),
-        # ~1% micro-steps during continuous press-and-hold for smooth motion.
+        # Pan/Tilt: 0.75% of full range on single tap, 0.5% micro-steps during continuous hold.
         # Zoom: ~3% on single tap, ~1.5% continuous.
         if name in ("pan", "tilt"):
-            divisor = 90 if fine else 50
+            ratio = 0.005 if fine else 0.0075
+            raw = max(step, int(round(span * ratio)))
         else:
             divisor = 60 if fine else 30
-        raw = max(step, span // divisor)
+            raw = max(step, span // divisor)
         return max(step, (raw // step) * step)
 
     def _disable_tracking_if_active(self, cid: str, dev: dict) -> None:
