@@ -572,10 +572,10 @@ QtObject {
 
     property var _busyTimer: Timer {
         id: busyPollTimer
-        interval: 5000
+        interval: 1500
         repeat: true
-        running: service.started && service.physicalCameras.length > 0 && service.previewMode !== "direct"
-        onTriggered: service._sendWorker({ type: "check_busy" })
+        running: service.started && service.physicalCameras.length > 0
+        onTriggered: service._sendWorker({ type: service.previewMode === "direct" ? "poll_state" : "check_busy" })
     }
 
     property var _autoRelTimer: Timer {

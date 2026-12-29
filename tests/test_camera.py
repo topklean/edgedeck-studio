@@ -47,6 +47,11 @@ class MockCameraBackend:
         }
         self.set_calls = []
         self.xu_calls = []
+        self.xu_state = {
+            cam_w.XU_SELECTORS["mode"]: bytes([0x00, 0x00]),
+            cam_w.XU_SELECTORS["privacy"]: bytes([0x00]),
+            cam_w.XU_SELECTORS["gesture"]: bytes([cam_w.GESTURE_ALL_MASK]),
+        }
 
     def discover(self):
         return [{
@@ -80,8 +85,12 @@ class MockCameraBackend:
             self.controls[ctrl_name]["value"] = int(value)
         return True, ""
 
+    def get_xu(self, dev_path, unit_id, selector):
+        return self.xu_state.get(selector)
+
     def send_xu(self, dev_path, unit_id, selector, payload):
         self.xu_calls.append((dev_path, unit_id, selector, bytes(payload)))
+        self.xu_state[selector] = bytes(payload)
         return True, ""
 
     def is_video_busy(self, dev_path):
@@ -399,6 +408,33 @@ class CameraWorkerTests(unittest.TestCase):
             self.assertEqual(ctrl_async.snapshot()[0]["state"]["pan"], -36000)
         finally:
             ctrl_async.shutdown()
+
+    def test_physical_hand_gestures_sync_ui_state(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+        self.assertFalse(ctrl.snapshot()[0]["state"]["tracking"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["mode"], "normal")
+
+        # User shows ✋ gesture -> camera hardware activates AI tracking
+        backend.xu_state[cam_w.XU_SELECTORS["mode"]] = bytes([0x01, 0x00])
+        ctrl.handle_command({"type": "poll_state"})
+        st = ctrl.snapshot()[0]["state"]
+        self.assertTrue(st["tracking"])
+        self.assertEqual(st["mode"], "tracking")
+
+        # User shows ☝️ gesture -> camera hardware zooms to 220
+        backend.controls["zoom"]["value"] = 220
+        ctrl.handle_command({"type": "poll_state"})
+        self.assertEqual(ctrl.snapshot()[0]["state"]["zoom"], 220)
+
+        # User shows ✋ gesture again -> camera hardware disables AI tracking
+        backend.xu_state[cam_w.XU_SELECTORS["mode"]] = bytes([0x00, 0x00])
+        ctrl.handle_command({"type": "check_busy"})
+        st2 = ctrl.snapshot()[0]["state"]
+        self.assertFalse(st2["tracking"])
+        self.assertEqual(st2["mode"], "normal")
 
 
 class CameraConfigTests(unittest.TestCase):

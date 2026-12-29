@@ -279,6 +279,14 @@ MODE_PAYLOADS = {
     "deskview": bytes([0x06, 0x00]),
 }
 
+MODE_BY_CODE = {
+    0x00: "normal",
+    0x01: "tracking",
+    0x04: "whiteboard",
+    0x05: "overhead",
+    0x06: "deskview",
+}
+
 FRAMING_PAYLOADS = {
     "head": bytes([0x00, 0x00]),
     "half_body": bytes([0x01, 0x00]),
@@ -973,6 +981,74 @@ class CameraController:
         t.daemon = True
         t.start()
 
+    def _poll_hardware_state(self, cid: str, dev: dict, check_busy: bool = True) -> bool:
+        """Read back live V4L2 + UVC XU states (syncs physical hand gestures ✋/☝️/✌️)."""
+        st = self._state.get(cid)
+        if not st:
+            return False
+        ctrls = dev.get("controls") or {}
+        changed = False
+
+        if check_busy:
+            busy = self.backend.is_video_busy(dev["devicePath"])
+            if st.get("busy") != busy:
+                st["busy"] = busy
+                changed = True
+
+        # Sync UVC XU mode/tracking/privacy changed by physical hand gestures
+        xu_id = int(dev.get("xuUnitId") or 0)
+        if xu_id > 0 and hasattr(self.backend, "get_xu"):
+            raw_mode = self.backend.get_xu(dev["devicePath"], xu_id, XU_SELECTORS["mode"])
+            if raw_mode and len(raw_mode) >= 1:
+                hw_mode = MODE_BY_CODE.get(int(raw_mode[0]))
+                if hw_mode is not None:
+                    hw_tracking = (hw_mode == "tracking")
+                    if st.get("mode") != hw_mode or bool(st.get("tracking", False)) != hw_tracking:
+                        st["mode"] = hw_mode
+                        st["tracking"] = hw_tracking
+                        changed = True
+            raw_priv = self.backend.get_xu(dev["devicePath"], xu_id, XU_SELECTORS["privacy"])
+            if raw_priv and len(raw_priv) >= 1:
+                hw_priv = bool(raw_priv[0] != 0)
+                if bool(st.get("privacy", False)) != hw_priv:
+                    st["privacy"] = hw_priv
+                    if hw_priv:
+                        st["tracking"] = False
+                    changed = True
+
+        # Sync PTZ (e.g., ☝️ zoom gesture or AI tracking motion) when no local glide/pending write is active
+        if cid not in self._pending_ptz and cid not in self._return_timers and hasattr(self.backend, "get_control"):
+            for axis in ("pan", "tilt", "zoom"):
+                if axis not in ctrls:
+                    continue
+                val = self.backend.get_control(dev["devicePath"], axis)
+                if val is not None and int(val) != int(st.get(axis, val)):
+                    st[axis] = int(val)
+                    ctrls[axis]["value"] = int(val)
+                    changed = True
+
+        # Sync auto image readbacks (AWB / AF / AE)
+        if hasattr(self.backend, "get_control"):
+            if st.get("wb_auto") and "wb_temp" in ctrls:
+                val = self.backend.get_control(dev["devicePath"], "wb_temp")
+                if val is not None and int(val) != int(st.get("wb_temp", val)):
+                    st["wb_temp"] = int(val)
+                    ctrls["wb_temp"]["value"] = int(val)
+                    changed = True
+            if st.get("focus_auto") and "focus" in ctrls:
+                val = self.backend.get_control(dev["devicePath"], "focus")
+                if val is not None and int(val) != int(st.get("focus", val)):
+                    st["focus"] = int(val)
+                    ctrls["focus"]["value"] = int(val)
+                    changed = True
+            if st.get("exposure_auto") and "exposure" in ctrls:
+                val = self.backend.get_control(dev["devicePath"], "exposure")
+                if val is not None and int(val) != int(st.get("exposure", val)):
+                    st["exposure"] = int(val)
+                    ctrls["exposure"]["value"] = int(val)
+                    changed = True
+        return changed
+
     def handle_command(self, msg: dict) -> dict:
         cmd = str(msg.get("type") or "").strip()
         cam_id = str(msg.get("cameraId") or "").strip() or None
@@ -982,29 +1058,11 @@ class CameraController:
             self.emit_fn({"type": "cameras_state", "cameras": cams})
             return {"ok": True, "count": len(cams)}
 
-        if cmd == "check_busy":
+        if cmd in ("check_busy", "poll_state"):
+            do_busy = (cmd == "check_busy")
             with self._lock:
                 for cid, dev in self._cameras.items():
-                    changed = False
-                    busy = self.backend.is_video_busy(dev["devicePath"])
-                    if self._state.get(cid, {}).get("busy") != busy:
-                        self._state[cid]["busy"] = busy
-                        changed = True
-                    st = self._state.get(cid, {})
-                    ctrls = dev.get("controls") or {}
-                    if st.get("wb_auto") and "wb_temp" in ctrls:
-                        val = self.backend.get_control(dev["devicePath"], "wb_temp")
-                        if val is not None and int(val) != int(st.get("wb_temp", val)):
-                            st["wb_temp"] = int(val)
-                            ctrls["wb_temp"]["value"] = int(val)
-                            changed = True
-                    if st.get("focus_auto") and "focus" in ctrls:
-                        val = self.backend.get_control(dev["devicePath"], "focus")
-                        if val is not None and int(val) != int(st.get("focus", val)):
-                            st["focus"] = int(val)
-                            ctrls["focus"]["value"] = int(val)
-                            changed = True
-                    if changed:
+                    if self._poll_hardware_state(cid, dev, check_busy=do_busy):
                         self._emit_camera_update(cid)
             return {"ok": True}
 
