@@ -531,32 +531,32 @@ Flickable {
                     Layout.fillWidth: true
                     spacing: 6
                     Studio.StudioButton {
-                        text: "◀ Pan −"
+                        text: scroller.tr("camera.ptz.panMinusBtn", null, "◀ Pan −")
                         enabled: !!panel.caps.pan
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", -1)
                     }
                     Studio.StudioButton {
-                        text: "Pan + ▶"
+                        text: scroller.tr("camera.ptz.panPlusBtn", null, "Pan + ▶")
                         enabled: !!panel.caps.pan
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "pan", 1)
                     }
                     Studio.StudioButton {
-                        text: "▲ Tilt +"
+                        text: scroller.tr("camera.ptz.tiltPlusBtn", null, "▲ Tilt +")
                         enabled: !!panel.caps.tilt
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", 1)
                     }
                     Studio.StudioButton {
-                        text: "▼ Tilt −"
+                        text: scroller.tr("camera.ptz.tiltMinusBtn", null, "▼ Tilt −")
                         enabled: !!panel.caps.tilt
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "tilt", -1)
                     }
                     Studio.StudioButton {
-                        text: "Zoom −"
+                        text: scroller.tr("camera.ptz.zoomOut", null, "Zoom −")
                         enabled: !!panel.caps.zoom
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", -1)
                     }
                     Studio.StudioButton {
-                        text: "Zoom +"
+                        text: scroller.tr("camera.ptz.zoomIn", null, "Zoom +")
                         enabled: !!panel.caps.zoom
                         onClicked: if (panel.cam) scroller.stepPtzRequested(panel.cam.id, "zoom", 1)
                     }
@@ -564,9 +564,13 @@ Flickable {
 
                 Text {
                     Layout.fillWidth: true
-                    text: "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
+                    text: scroller.tr("camera.readout.ptz", {
+                        pan: Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan),
+                        tilt: Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt),
+                        zoom: Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                    }, "Pan : " + Cam.formatAxisPercent(panel.ctrls.pan, panel.st.pan)
                         + "  ·  Tilt : " + Cam.formatAxisPercent(panel.ctrls.tilt, panel.st.tilt)
-                        + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom)
+                        + "  ·  Zoom : " + Cam.formatAxisPercent(panel.ctrls.zoom, panel.st.zoom))
                     font.pixelSize: 11
                     color: scroller.colors.muted
                     textFormat: Text.PlainText
@@ -1184,9 +1188,11 @@ Flickable {
                                     }
                                 }
                                 Text {
-                                    text: "Pan " + presetRow.modelData.pan
-                                        + " · Tilt " + presetRow.modelData.tilt
-                                        + " · Zoom " + presetRow.modelData.zoom
+                                    text: scroller.tr("camera.presets.summary", {
+                                        pan: presetRow.modelData.pan,
+                                        tilt: presetRow.modelData.tilt,
+                                        zoom: presetRow.modelData.zoom
+                                    }, "Pan " + presetRow.modelData.pan + " · Tilt " + presetRow.modelData.tilt + " · Zoom " + presetRow.modelData.zoom)
                                         + (presetRow.modelData.tracking ? (" · " + scroller.tr("camera.badge.trackingOn", null, "Suivi IA")) : "")
                                     font.pixelSize: 11
                                     color: scroller.colors.muted
@@ -1242,8 +1248,9 @@ Flickable {
                         const c = panel.ctrls[k]
                         return "• " + k + " : " + c.value + " [" + c.min + " .. " + c.max + ", " + stepLbl + " " + c.step + "]"
                     })
+                    const unitLbl = scroller.tr("camera.diag.unit", null, "Unité")
                     const xuLines = (panel.cam.xuUnits || []).map(u =>
-                        "• Unit " + u.unitId + " : " + u.guid + " (" + u.numControls + " ctrl, bm=" + (u.bmControls || "-") + ")"
+                        "• " + unitLbl + " " + u.unitId + " : " + u.guid + " (" + u.numControls + " ctrl, bm=" + (u.bmControls || "-") + ")"
                     )
                     return "V4L2 (" + ctrlNames.length + ") :\n"
                         + (ctrlLines.length > 0 ? ctrlLines.join("\n") : ("  " + scroller.tr("camera.diag.noControls", null, "Aucun contrôle exposé")))

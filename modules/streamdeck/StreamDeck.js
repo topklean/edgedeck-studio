@@ -184,6 +184,13 @@ function paramPlaceholder(paramDef, i18n) {
     return k ? _tr(i18n, k, null, fb) : fb
 }
 
+function paramOptionLabel(paramKey, optionValue, i18n) {
+    const raw = String(optionValue || "")
+    if (!raw) return ""
+    const key = paramKey ? ("streamdeck.pluginOption." + String(paramKey) + "." + raw) : ""
+    return key ? _tr(i18n, key, null, raw) : raw
+}
+
 function iconPresetLabel(preset, i18n) {
     if (!preset) return ""
     const key = "streamdeck.icon." + (preset.id ? preset.id : "auto")
@@ -1634,7 +1641,8 @@ function resolveDialVisual(dialCfg, live, palette, i18n) {
         for (let ci = 0; ci < cams.length; ++ci) {
             if (cams[ci] && (reqCid ? cams[ci].id === reqCid : cams[ci].online)) { cam = cams[ci]; break }
         }
-        if (!title) title = axis === "pan" ? "Pan" : (axis === "tilt" ? "Tilt" : "Zoom")
+        if (!title) title = axis === "pan" ? _tr(i18n, "camera.axis.pan", null, "Pan")
+            : (axis === "tilt" ? _tr(i18n, "camera.axis.tilt", null, "Tilt") : _tr(i18n, "widget.cameraControl.zoom", null, "Zoom"))
         if (!cam || !cam.online) {
             badge = "OFF"
         } else {

@@ -654,7 +654,7 @@ Design.EdgeSurface {
                             implicitHeight: 34
                             implicitWidth: Math.max(74, implicitContentWidth + 18)
                             enabled: !root.preview && root.isOnline
-                            text: modelData.name || "Preset"
+                            text: modelData.name || root.tr("camera.presets.defaultName", null, "Preset")
                             property bool _held: false
                             onPressed: _held = false
                             onPressAndHold: {

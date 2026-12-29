@@ -4353,9 +4353,11 @@ SplitView {
                                     }
                                     Studio.StudioComboBox {
                                         visible: dynParam.pType === "select" && Array.isArray(dynParam.modelData.options)
-                                        Layout.fillWidth: true; popupZoom: editor.zoom; model: Array.isArray(dynParam.modelData.options) ? dynParam.modelData.options : []
-                                        currentIndex: Math.max(0, model.indexOf(String(dynParam.curVal || "")))
-                                        onActivated: idx => { if (idx >= 0 && idx < model.length) dynParam.commitParam(model[idx]) }
+                                        Layout.fillWidth: true; popupZoom: editor.zoom
+                                        readonly property var rawOpts: Array.isArray(dynParam.modelData.options) ? dynParam.modelData.options : []
+                                        model: rawOpts.map(o => SD.paramOptionLabel(dynParam.pKey, o, editor.i18n))
+                                        currentIndex: Math.max(0, rawOpts.indexOf(String(dynParam.curVal || "")))
+                                        onActivated: idx => { if (idx >= 0 && idx < rawOpts.length) dynParam.commitParam(rawOpts[idx]) }
                                     }
                                     Studio.StudioSwitch { visible: dynParam.pType === "bool"; checked: !!dynParam.curVal; onToggled: dynParam.commitParam(checked) }
                                     Studio.StudioSlider {

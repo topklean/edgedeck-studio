@@ -195,10 +195,11 @@ ColumnLayout {
                     visible: pRow.pType === "select" && Array.isArray(pRow.modelData.options)
                     Layout.fillWidth: true
                     popupZoom: panel.win ? panel.win.uiScale : 1
-                    model: Array.isArray(pRow.modelData.options) ? pRow.modelData.options : []
-                    currentIndex: Math.max(0, model.indexOf(String(pRow.curVal || "")))
+                    readonly property var rawOpts: Array.isArray(pRow.modelData.options) ? pRow.modelData.options : []
+                    model: rawOpts.map(o => SD.paramOptionLabel(pRow.pKey, o, panel.i18n))
+                    currentIndex: Math.max(0, rawOpts.indexOf(String(pRow.curVal || "")))
                     onActivated: idx => {
-                        if (idx >= 0 && idx < model.length) panel.setParam(pRow.pKey, model[idx])
+                        if (idx >= 0 && idx < rawOpts.length) panel.setParam(pRow.pKey, rawOpts[idx])
                     }
                 }
 
