@@ -1406,7 +1406,7 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
     } else if (info && info.isPlugin) {
         const cmd = info.serviceCommand || ""
         const obs = st.obs || {}
-        if (!label) label = info.fallback || k.actionType
+        if (!label) label = info.labelKey ? _tr(i18n, info.labelKey, null, info.fallback || k.actionType) : (info.fallback || k.actionType)
         if (cmd === "obs.reconnect") {
             if (obs.obs_connected) { badge = "OK"; accent = "#30a46c"; active = true; state = "active" }
             else { badge = "OFF"; state = "disconnected" }

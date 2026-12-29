@@ -29,18 +29,22 @@ Button {
         if (sdRuntime) { sdRuntime.liveRevision; sdRuntime.configRevision }
         return sdRuntime && typeof sdRuntime.liveStateSnapshot === "function" ? sdRuntime.liveStateSnapshot("") : ({})
     }
-    readonly property var vis: SD.resolveKeyVisual({
-        actionType: prefs.actionId || "none",
-        label: title || "",
-        hideLabel: !!prefs.hideLabel,
-        iconPath: prefs.iconPath || "",
-        activeIconPath: prefs.activeIconPath || "",
-        bgColor: prefs.bgColor || "",
-        activeColor: prefs.activeColor || "",
-        bgImagePath: prefs.bgImagePath || "",
-        activeBgImagePath: prefs.activeBgImagePath || "",
-        params: actionParams
-    }, liveState, theme, i18n, pluginActions, widgetId ? ("widget:" + widgetId) : "")
+    readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
+    readonly property var vis: {
+        void activeLocale
+        return SD.resolveKeyVisual({
+            actionType: prefs.actionId || "none",
+            label: title || "",
+            hideLabel: !!prefs.hideLabel,
+            iconPath: prefs.iconPath || "",
+            activeIconPath: prefs.activeIconPath || "",
+            bgColor: prefs.bgColor || "",
+            activeColor: prefs.activeColor || "",
+            bgImagePath: prefs.bgImagePath || "",
+            activeBgImagePath: prefs.activeBgImagePath || "",
+            params: actionParams
+        }, liveState, theme, i18n, pluginActions, widgetId ? ("widget:" + widgetId) : "")
+    }
 
     function iconUrlFor(relPath) {
         if (!relPath || relPath === "none") return ""
