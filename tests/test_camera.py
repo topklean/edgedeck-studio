@@ -370,7 +370,7 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["tracking_speed"], cam_w.TRACKING_SPEED_PAYLOADS["fast"]))
         self.assertEqual(ctrl.snapshot()[0]["state"]["trackingSpeed"], "fast")
 
-    def test_disable_tracking_smooth_return_and_manual_interrupt(self):
+    def test_disable_tracking_stays_in_place_and_syncs_ptz(self):
         events = []
         backend = MockCameraBackend()
         ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
@@ -383,31 +383,15 @@ class CameraWorkerTests(unittest.TestCase):
         backend.controls["zoom"]["value"] = 180
         backend.set_calls.clear()
 
-        # Disabling tracking glides smoothly back to default (0, 0, 100) in multiple steps
+        # Disabling tracking stays in place (no PTZ reset) and syncs current PTZ readback
         res = ctrl.handle_command({"type": "set_tracking", "enabled": False})
         self.assertTrue(res["ok"])
-        pan_writes = [v for _, name, v in backend.set_calls if name == "pan"]
-        self.assertGreater(len(pan_writes), 3)
-        self.assertEqual(pan_writes[-1], 0)
+        self.assertEqual(len(backend.set_calls), 0)
         st = ctrl.snapshot()[0]["state"]
-        self.assertEqual(st["pan"], 0)
-        self.assertEqual(st["tilt"], 0)
-        self.assertEqual(st["zoom"], 100)
-
-        # Now test live interruption during an async smooth return
-        ctrl_async = cam_w.CameraController(backend, coalesce_sec=0.02, emit_fn=events.append)
-        ctrl_async.rescan()
-        try:
-            ctrl_async.handle_command({"type": "set_tracking", "enabled": True})
-            backend.controls["pan"]["value"] = 72000
-            ctrl_async.handle_command({"type": "set_tracking", "enabled": False})
-            time.sleep(0.08)
-            # Manual user command must cancel the glide immediately and hold the user target
-            ctrl_async.handle_command({"type": "set_ptz", "pan": -36000, "immediate": True})
-            time.sleep(0.20)
-            self.assertEqual(ctrl_async.snapshot()[0]["state"]["pan"], -36000)
-        finally:
-            ctrl_async.shutdown()
+        self.assertFalse(st["tracking"])
+        self.assertEqual(st["pan"], 72000)
+        self.assertEqual(st["tilt"], -36000)
+        self.assertEqual(st["zoom"], 180)
 
     def test_physical_hand_gestures_sync_ui_state(self):
         events = []
