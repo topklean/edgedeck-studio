@@ -1468,9 +1468,20 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
                     if (cst.privacy) { active = true; badge = "PRIV"; accent = "#e5484d"; bg = "#3d1620"; state = "active" }
                     else { badge = "OFF" }
                 } else if (cmd === "camera.set_mode") {
-                    const targetMode = String(k.params.mode || "normal")
-                    if (!k.label && targetMode) label = targetMode.charAt(0).toUpperCase() + targetMode.slice(1)
-                    if (cst.mode === targetMode) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                    const targetMode = String(k.params.mode || "cycle").trim().toLowerCase()
+                    const curMode = (cst.mode === "tracking" || !cst.mode) ? "normal" : String(cst.mode)
+                    const modeTitle = m => m === "deskview" ? _tr(i18n, "camera.mode.deskview", null, "DeskView")
+                        : m === "whiteboard" ? _tr(i18n, "camera.mode.whiteboard", null, "Whiteboard")
+                        : m === "overhead" ? _tr(i18n, "camera.mode.overhead", null, "Overhead")
+                        : _tr(i18n, "camera.mode.normal", null, "Normal")
+                    if (!targetMode || targetMode === "cycle") {
+                        if (!k.label) label = modeTitle(curMode)
+                        badge = curMode === "normal" ? "CYCLE" : curMode.slice(0, 4).toUpperCase()
+                        if (curMode !== "normal") { active = true; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                    } else {
+                        if (!k.label) label = modeTitle(targetMode)
+                        if (curMode === targetMode) { active = true; badge = "ON"; accent = k.activeColor || "#30a46c"; bg = "#133022"; state = "active" }
+                    }
                 } else if (cmd === "camera.recall_preset") {
                     const pid = String(k.params.presetId || "")
                     const ps = Array.isArray(cam.presets) ? cam.presets : []

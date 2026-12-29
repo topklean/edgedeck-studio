@@ -68,7 +68,7 @@
       "serviceCommand": "camera.set_mode",
       "params": [
         { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" },
-        { "key": "mode", "type": "select", "label": "Mode", "required": true, "default": "normal", "options": ["normal", "deskview", "whiteboard", "overhead"] }
+        { "key": "mode", "type": "select", "label": "Mode", "required": true, "default": "cycle", "options": ["cycle", "normal", "deskview", "whiteboard", "overhead"] }
       ]
     },
     {

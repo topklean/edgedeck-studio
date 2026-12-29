@@ -293,6 +293,21 @@ QtObject {
         return _sendWorker({ type: "set_mode", cameraId: cid, mode: String(mode || "normal") })
     }
 
+    function cycleMode(cameraId) {
+        const cam = cameraById(cameraId)
+        if (!cam || !cam.online) return false
+        const caps = cam.capabilities || {}
+        const modes = ["normal"]
+        if (caps.deskView !== false) modes.push("deskview")
+        if (caps.whiteboard !== false) modes.push("whiteboard")
+        if (caps.overhead === true) modes.push("overhead")
+        const curRaw = cam.state && cam.state.mode ? String(cam.state.mode) : "normal"
+        const cur = curRaw === "tracking" ? "normal" : curRaw
+        const idx = modes.indexOf(cur)
+        const next = modes[(idx >= 0 ? idx + 1 : 1) % modes.length]
+        return setMode(cam.id, next)
+    }
+
     function setPrivacy(cameraId, enabled) {
         const cid = cameraId || defaultCameraId()
         if (!cid) return false
@@ -367,7 +382,11 @@ QtObject {
             if (spec.axis === "center") return centerPtz(cid)
             return stepPtz(cid, spec.axis, spec.delta, p.step)
         }
-        if (command === "camera.set_mode") return setMode(cid, String(p.mode || "normal"))
+        if (command === "camera.set_mode") {
+            const m = String(p.mode || "cycle").trim().toLowerCase()
+            if (!m || m === "cycle") return cycleMode(cid)
+            return setMode(cid, m)
+        }
         if (command === "camera.release_preview") return releasePreview(cid)
         if (command === "camera.step_axis") return stepPtz(cid, String(p.axis || ""), Number(p.delta) || 0, p.step)
         if (command === "camera.center") return centerPtz(cid)
