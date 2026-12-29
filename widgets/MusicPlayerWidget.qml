@@ -92,39 +92,39 @@ Design.EdgeSurface {
     property string dragTrackTitle: ""
     readonly property bool trackDragActive: dragTrackFrom >= 0
 
-    // Shared synchronized state from profile singleton MusicService (passive demo values in preview)
-    readonly property var playlists: liveBound ? musicService.playlists : []
-    readonly property var managedPlaylists: liveBound ? musicService.managedPlaylists : []
-    readonly property string currentPlaylistId: liveBound ? musicService.currentPlaylistId : ""
-    readonly property string currentPlaylistName: liveBound ? musicService.currentPlaylistName : ""
+    // Shared synchronized state from profile singleton MusicService (live read-only in preview when active, demo fallback when idle)
+    readonly property var playlists: liveServiceBound ? musicService.playlists : []
+    readonly property var managedPlaylists: liveServiceBound ? musicService.managedPlaylists : []
+    readonly property string currentPlaylistId: liveServiceBound ? musicService.currentPlaylistId : ""
+    readonly property string currentPlaylistName: liveServiceBound ? musicService.currentPlaylistName : ""
     readonly property bool currentPlaylistEditable: liveBound ? musicService.currentPlaylistEditable : false
-    readonly property bool currentPlaylistIsSmart: liveBound ? musicService.currentPlaylistIsSmart : false
-    readonly property real currentPlaylistDuration: liveBound ? musicService.currentPlaylistDuration : 0
-    readonly property var tracks: liveBound ? musicService.tracks : []
-    readonly property int totalTracksCount: liveBound ? musicService.totalTracksCount : (preview ? MusicLogic.demoTracks().length : 0)
-    readonly property int loadedTracksCount: liveBound ? musicService.loadedTracksCount : tracks.length
-    readonly property int tracksPagesRev: liveBound ? musicService.tracksPagesRev : 0
-    readonly property int tracksPageSize: liveBound ? musicService.tracksPageSize : 300
-    readonly property int tracksBaseOffset: liveBound ? musicService.tracksBaseOffset : 0
-    readonly property string tracksActiveLetter: liveBound ? musicService.tracksActiveLetter : ""
-    readonly property bool hasMoreTracks: liveBound ? musicService.hasMoreTracks : false
-    readonly property bool loadingTracksView: liveBound ? musicService.loadingTracksView : false
-    readonly property bool loadingMoreTracks: liveBound ? musicService.loadingMoreTracks : false
-    readonly property bool isIndexedPlaylist: liveBound ? musicService.isIndexedPlaylist : false
-    readonly property bool indexing: liveBound ? (musicService.indexing || musicService.enriching) : false
-    readonly property int indexPercent: liveBound ? musicService.backgroundPercent : -1
-    readonly property string indexShortBadge: liveBound ? musicService.indexShortBadge : ""
-    readonly property var indexedGroups: liveBound ? musicService.indexedGroups : []
-    readonly property int totalGroupsCount: liveBound ? musicService.totalGroupsCount : 0
-    readonly property int loadedGroupsCount: liveBound ? musicService.loadedGroupsCount : indexedGroups.length
-    readonly property int groupsPagesRev: liveBound ? musicService.groupsPagesRev : 0
-    readonly property int groupsPageSize: liveBound ? musicService.groupsPageSize : 160
-    readonly property int groupsBaseOffset: liveBound ? musicService.groupsBaseOffset : 0
-    readonly property string groupsActiveLetter: liveBound ? musicService.groupsActiveLetter : ""
-    readonly property bool hasMoreGroups: liveBound ? musicService.hasMoreGroups : false
-    readonly property bool loadingGroupsView: liveBound ? musicService.loadingGroupsView : false
-    readonly property bool loadingMoreGroups: liveBound ? musicService.loadingMoreGroups : false
-    readonly property bool loadingGroupDetail: liveBound ? musicService.loadingGroupDetail : false
+    readonly property bool currentPlaylistIsSmart: liveServiceBound ? musicService.currentPlaylistIsSmart : false
+    readonly property real currentPlaylistDuration: liveServiceBound ? musicService.currentPlaylistDuration : 0
+    readonly property var tracks: liveServiceBound ? musicService.tracks : []
+    readonly property int totalTracksCount: liveServiceBound ? musicService.totalTracksCount : (demoPreview ? MusicLogic.demoTracks().length : 0)
+    readonly property int loadedTracksCount: liveServiceBound ? musicService.loadedTracksCount : tracks.length
+    readonly property int tracksPagesRev: liveServiceBound ? musicService.tracksPagesRev : 0
+    readonly property int tracksPageSize: liveServiceBound ? musicService.tracksPageSize : 300
+    readonly property int tracksBaseOffset: liveServiceBound ? musicService.tracksBaseOffset : 0
+    readonly property string tracksActiveLetter: liveServiceBound ? musicService.tracksActiveLetter : ""
+    readonly property bool hasMoreTracks: liveServiceBound ? musicService.hasMoreTracks : false
+    readonly property bool loadingTracksView: liveServiceBound ? musicService.loadingTracksView : false
+    readonly property bool loadingMoreTracks: liveServiceBound ? musicService.loadingMoreTracks : false
+    readonly property bool isIndexedPlaylist: liveServiceBound ? musicService.isIndexedPlaylist : false
+    readonly property bool indexing: liveServiceBound ? (musicService.indexing || musicService.enriching) : false
+    readonly property int indexPercent: liveServiceBound ? musicService.backgroundPercent : -1
+    readonly property string indexShortBadge: liveServiceBound ? musicService.indexShortBadge : ""
+    readonly property var indexedGroups: liveServiceBound ? musicService.indexedGroups : []
+    readonly property int totalGroupsCount: liveServiceBound ? musicService.totalGroupsCount : 0
+    readonly property int loadedGroupsCount: liveServiceBound ? musicService.loadedGroupsCount : indexedGroups.length
+    readonly property int groupsPagesRev: liveServiceBound ? musicService.groupsPagesRev : 0
+    readonly property int groupsPageSize: liveServiceBound ? musicService.groupsPageSize : 160
+    readonly property int groupsBaseOffset: liveServiceBound ? musicService.groupsBaseOffset : 0
+    readonly property string groupsActiveLetter: liveServiceBound ? musicService.groupsActiveLetter : ""
+    readonly property bool hasMoreGroups: liveServiceBound ? musicService.hasMoreGroups : false
+    readonly property bool loadingGroupsView: liveServiceBound ? musicService.loadingGroupsView : false
+    readonly property bool loadingMoreGroups: liveServiceBound ? musicService.loadingMoreGroups : false
+    readonly property bool loadingGroupDetail: liveServiceBound ? musicService.loadingGroupDetail : false
     readonly property bool viewReloadFrozen: !preview && (
         (viewMode === "tracks" && !addingTracksMode && loadingTracksView)
         || (viewMode !== "tracks" && !activeGroup && !addingTracksMode && loadingGroupsView)
@@ -135,35 +135,35 @@ Design.EdgeSurface {
         || (viewMode === "tracks" && (isIndexedPlaylist ? totalTracksCount > 20 : filteredTracks.length > 20))
     )
     readonly property int tracksListCount: {
-        if (preview) return filteredTracks.length
+        if (demoPreview) return filteredTracks.length
         if (addingTracksMode) return filteredLibraryTracks.length
         if (isIndexedPlaylist) return totalTracksCount
         return filteredTracks.length
     }
     readonly property int groupsGridCount: {
-        if (preview || !isIndexedPlaylist) return groupedCollections.length
+        if (demoPreview || !isIndexedPlaylist) return groupedCollections.length
         return totalGroupsCount
     }
     readonly property string activeWindowLetter: viewMode === "tracks" ? tracksActiveLetter : groupsActiveLetter
     property bool _restoringScroll: false
     property string _azDragLetter: ""
     readonly property var azLetters: ["#", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
-    readonly property var indexedGroupTracks: liveBound ? musicService.indexedGroupTracks : []
-    readonly property var libraryTracks: liveBound ? musicService.libraryTracks : []
-    readonly property var favoritesMap: liveBound ? musicService.favoritesMap : ({})
-    readonly property var playQueue: liveBound ? musicService.playQueue : []
-    readonly property var activeQueuedTrack: liveBound ? musicService.activeQueuedTrack : null
-    readonly property int currentIndex: liveBound ? musicService.currentIndex : -1
-    readonly property string sortMode: liveBound ? musicService.sortMode : prefs.sortMode
-    readonly property string viewMode: liveBound ? musicService.viewMode : prefs.viewMode
-    readonly property string selectedGroupKey: liveBound ? musicService.selectedGroupKey : ""
-    readonly property bool shuffle: liveBound ? musicService.shuffle : prefs.shuffle
-    readonly property string repeatMode: liveBound ? musicService.repeatMode : prefs.repeatMode
-    readonly property var shuffleOrder: liveBound ? musicService.shuffleOrder : []
-    readonly property real volumeLevel: liveBound ? musicService.volumeLevel : (prefs.volume / 100.0)
-    readonly property bool muted: liveBound ? musicService.muted : false
-    readonly property string statusMessage: liveBound ? musicService.statusMessage : ""
-    readonly property string feedbackMessage: liveBound ? musicService.feedbackMessage : ""
+    readonly property var indexedGroupTracks: liveServiceBound ? musicService.indexedGroupTracks : []
+    readonly property var libraryTracks: liveServiceBound ? musicService.libraryTracks : []
+    readonly property var favoritesMap: liveServiceBound ? musicService.favoritesMap : ({})
+    readonly property var playQueue: liveServiceBound ? musicService.playQueue : []
+    readonly property var activeQueuedTrack: liveServiceBound ? musicService.activeQueuedTrack : null
+    readonly property int currentIndex: liveServiceBound ? musicService.currentIndex : -1
+    readonly property string sortMode: liveServiceBound ? musicService.sortMode : prefs.sortMode
+    readonly property string viewMode: liveServiceBound ? musicService.viewMode : prefs.viewMode
+    readonly property string selectedGroupKey: liveServiceBound ? musicService.selectedGroupKey : ""
+    readonly property bool shuffle: liveServiceBound ? musicService.shuffle : prefs.shuffle
+    readonly property string repeatMode: liveServiceBound ? musicService.repeatMode : prefs.repeatMode
+    readonly property var shuffleOrder: liveServiceBound ? musicService.shuffleOrder : []
+    readonly property real volumeLevel: liveServiceBound ? musicService.volumeLevel : (prefs.volume / 100.0)
+    readonly property bool muted: liveServiceBound ? musicService.muted : false
+    readonly property string statusMessage: liveServiceBound ? musicService.statusMessage : ""
+    readonly property string feedbackMessage: liveServiceBound ? musicService.feedbackMessage : ""
     readonly property var waveformBars: liveServiceBound ? musicService.waveformBars : MusicLogic.demoWaveform(96)
     readonly property bool waveformLoading: liveServiceBound ? musicService.waveformLoading : false
     readonly property real livePhase: liveServiceBound ? musicService.livePhase : 0
@@ -204,12 +204,12 @@ Design.EdgeSurface {
     }
     readonly property var filteredLibraryTracks: MusicLogic.filterTracks(libraryTracks, addSearchQuery)
     readonly property var filteredTracks: {
-        if (preview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
+        if (demoPreview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
         if (isIndexedPlaylist) return tracks
         return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
     }
     readonly property var groupedCollections: {
-        if (preview) {
+        if (demoPreview) {
             const src = MusicLogic.demoTracks()
             if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(src, searchQuery)
             if (viewMode === "folders") return MusicLogic.groupTracksByFolder(src, searchQuery)
@@ -224,7 +224,7 @@ Design.EdgeSurface {
         void(groupsPagesRev)
         if (viewMode === "tracks" || !selectedGroupKey) return null
         let g = null
-        if (isIndexedPlaylist && liveBound) {
+        if (isIndexedPlaylist && liveServiceBound) {
             g = musicService.findCachedGroupByKey(selectedGroupKey)
         }
         if (!g) g = groupedCollections.find(item => item && item.key === selectedGroupKey) || null
@@ -236,18 +236,23 @@ Design.EdgeSurface {
     }
 
     property bool _prefsInitialized: false
+    property real _lastPrefSplitRatio: -1
+    property bool _lastPrefShowPlaylist: true
     onPrefsChanged: {
-        if (!_prefsInitialized) {
+        if (!_prefsInitialized || Math.abs(prefs.splitRatio - _lastPrefSplitRatio) > 0.0005) {
             splitRatio = prefs.splitRatio
-            _prefsInitialized = true
+            _lastPrefSplitRatio = prefs.splitRatio
         }
+        if (!_prefsInitialized || prefs.showPlaylist !== _lastPrefShowPlaylist) {
+            playlistOpen = prefs.showPlaylist
+            userToggledPlaylist = false
+            _lastPrefShowPlaylist = prefs.showPlaylist
+        }
+        _prefsInitialized = true
         activeWaveformStyle = prefs.waveformStyle
         groupsLayout = prefs.groupsLayout
         contentZoom = prefs.contentZoom
-        if (preview) {
-            splitRatio = prefs.splitRatio
-            waveView.requestPaint()
-        }
+        if (waveView) waveView.requestPaint()
     }
 
     function toggleGroupsLayoutAction() {
@@ -287,15 +292,15 @@ Design.EdgeSurface {
     }
 
     function resolveTrackAt(idx) {
-        if (preview) return (idx >= 0 && idx < filteredTracks.length) ? filteredTracks[idx] : ({})
+        if (demoPreview) return (idx >= 0 && idx < filteredTracks.length) ? filteredTracks[idx] : ({})
         if (addingTracksMode) return (idx >= 0 && idx < filteredLibraryTracks.length) ? filteredLibraryTracks[idx] : ({})
-        if (isIndexedPlaylist && liveBound) return musicService.trackAt(idx) || ({})
+        if (isIndexedPlaylist && liveServiceBound) return musicService.trackAt(idx) || ({})
         return (idx >= 0 && idx < filteredTracks.length) ? filteredTracks[idx] : ({})
     }
 
     function resolveGroupAt(idx) {
-        if (preview || !isIndexedPlaylist) return (idx >= 0 && idx < groupedCollections.length) ? groupedCollections[idx] : ({})
-        if (liveBound) return musicService.groupAt(idx) || ({})
+        if (demoPreview || !isIndexedPlaylist) return (idx >= 0 && idx < groupedCollections.length) ? groupedCollections[idx] : ({})
+        if (liveServiceBound) return musicService.groupAt(idx) || ({})
         return ({})
     }
 
@@ -310,7 +315,7 @@ Design.EdgeSurface {
     }
 
     function isGroupCurrent(groupObj) {
-        if (preview || !groupObj || !currentTrack || !currentTrack.path) return false
+        if (demoPreview || !groupObj || !currentTrack || !currentTrack.path) return false
         const trackPath = String(currentTrack.path || "")
         const trackDir = MusicLogic.parentFolderPath(trackPath).toLowerCase()
         const gDir = String(groupObj.folderPath || "").replace(/\/+$/, "").toLowerCase()
@@ -417,10 +422,15 @@ Design.EdgeSurface {
     onViewModeChanged: Qt.callLater(restoreScrollForCurrentView)
     onSelectedGroupKeyChanged: Qt.callLater(restoreScrollForCurrentView)
 
-    // Synchronize waveform painting, bidirectional virtual paging, A-Z jumps & active track scroll
+    // Live waveform repaint (works in both Deck and live read-only Studio preview)
+    Connections {
+        target: root.liveServiceBound ? root.musicService : null
+        function onWaveformFrameTick() { waveView.requestPaint() }
+    }
+
+    // Synchronize bidirectional virtual paging, A-Z jumps & active track scroll
     Connections {
         target: root.liveBound ? root.musicService : null
-        function onWaveformFrameTick() { waveView.requestPaint() }
         function onTrackFocusRequested() { Qt.callLater(root.scrollToActiveTrack) }
         function onCurrentIndexChanged() { Qt.callLater(root.scrollToActiveTrack) }
         function onTracksModelReset() { Qt.callLater(root.restoreScrollForCurrentView) }

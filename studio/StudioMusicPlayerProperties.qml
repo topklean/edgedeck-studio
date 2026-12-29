@@ -780,7 +780,11 @@ ColumnLayout {
                 property: "currentIndex"
                 value: Math.max(0, viewModeCombo.ids.indexOf(panel.prefs.viewMode))
             }
-            onActivated: panel.setSetting("viewMode", ids[currentIndex])
+            onActivated: {
+                const mode = ids[currentIndex]
+                panel.setSetting("viewMode", mode)
+                if (panel.musicSvc) panel.musicSvc.setViewMode(mode)
+            }
         }
 
         StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.groupsLayout", null, "Présentation Albums / Dossiers") }
@@ -822,7 +826,11 @@ ColumnLayout {
                 property: "currentIndex"
                 value: Math.max(0, sortModeCombo.ids.indexOf(panel.prefs.sortMode))
             }
-            onActivated: panel.setSetting("sortMode", ids[currentIndex])
+            onActivated: {
+                const mode = ids[currentIndex]
+                panel.setSetting("sortMode", mode)
+                if (panel.musicSvc) panel.musicSvc.setSortMode(mode)
+            }
         }
 
         StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.repeatDefault", null, "Répétition par défaut") }

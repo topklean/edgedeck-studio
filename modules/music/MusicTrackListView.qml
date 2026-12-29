@@ -95,7 +95,7 @@ Item {
             onIsPlaceholderChanged: if (isPlaceholder) host.ensureTrackForIndex(index)
             Component.onCompleted: if (isPlaceholder) host.ensureTrackForIndex(index)
             readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
-            readonly property bool isCurrent: host.preview ? (index === 0) : (!host.addingTracksMode && origIdx === host.currentIndex)
+            readonly property bool isCurrent: host.demoPreview ? (index === 0) : (!host.addingTracksMode && origIdx === host.currentIndex)
             readonly property bool isDragSource: host.trackDragActive && host.dragTrackFrom === row.origIdx
             readonly property bool alreadyInPlaylist: host.addingTracksMode && !!(modelData && modelData.path && host.currentTrackPathsSet[modelData.path])
             readonly property bool isFavorite: !host.preview && MusicLogic.isFavoriteTrack(host.favoritesMap, modelData)
@@ -145,7 +145,7 @@ Item {
 
                 Rectangle {
                     id: rowThumbBox
-                    visible: !host.preview && !!(row.modelData.coverUrl) && rowThumbImg.status === Image.Ready
+                    visible: !host.demoPreview && !!(row.modelData.coverUrl) && rowThumbImg.status === Image.Ready
                     Layout.preferredWidth: host.zPx(34)
                     Layout.preferredHeight: host.zPx(34)
                     radius: 4
@@ -159,7 +159,7 @@ Item {
                         Image {
                             id: rowThumbImg
                             anchors.fill: parent
-                            source: !host.preview && row.modelData.coverUrl ? row.modelData.coverUrl : ""
+                            source: !host.demoPreview && row.modelData.coverUrl ? row.modelData.coverUrl : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             smooth: true

@@ -88,7 +88,7 @@ ListView {
                     Image {
                         id: gListCoverImg
                         anchors.fill: parent
-                        source: !host.preview && gListRow.modelData.coverUrl ? gListRow.modelData.coverUrl : ""
+                        source: !host.demoPreview && gListRow.modelData.coverUrl ? gListRow.modelData.coverUrl : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         smooth: true

@@ -37,7 +37,7 @@ ColumnLayout {
                     Image {
                         id: detailCoverImg
                         anchors.fill: parent
-                        source: (!host.preview && host.activeGroup && host.activeGroup.coverUrl) ? host.activeGroup.coverUrl : ""
+                        source: (!host.demoPreview && host.activeGroup && host.activeGroup.coverUrl) ? host.activeGroup.coverUrl : ""
                         fillMode: Image.PreserveAspectCrop
                         asynchronous: true
                         smooth: true
@@ -147,7 +147,7 @@ ColumnLayout {
             required property int index
             required property var modelData
             readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
-            readonly property bool isCurrent: !host.preview && !!(host.currentTrack && modelData && host.currentTrack.path === modelData.path)
+            readonly property bool isCurrent: !host.demoPreview && !!(host.currentTrack && modelData && host.currentTrack.path === modelData.path)
             readonly property bool isFavorite: !host.preview && MusicLogic.isFavoriteTrack(host.favoritesMap, modelData)
             width: Math.max(0, ListView.view.width - 6)
             height: host.zPx(42)

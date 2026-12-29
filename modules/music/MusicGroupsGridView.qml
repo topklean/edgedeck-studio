@@ -94,7 +94,7 @@ GridView {
                         Image {
                             id: gCoverImg
                             anchors.fill: parent
-                            source: !host.preview && gCell.modelData.coverUrl ? gCell.modelData.coverUrl : ""
+                            source: !host.demoPreview && gCell.modelData.coverUrl ? gCell.modelData.coverUrl : ""
                             fillMode: Image.PreserveAspectCrop
                             asynchronous: true
                             smooth: true
