@@ -1,13 +1,14 @@
 # Module `music`
 
 ## Responsabilité
-Architecture modulaire isolée du lecteur de musique local (`music_player`) : client RPC persistant vers le worker Python, primitives UI réutilisables, vue waveform, rail A–Z, overlays chargés à la demande (`Loader`) et tiroir des playlists.
+Architecture modulaire isolée du lecteur de musique local (`music_player`) : client RPC persistant vers le worker Python, primitives UI réutilisables, barre de transport, vue waveform, vues pistes/albums/dossiers/détail, rail A–Z, overlays chargés à la demande (`Loader`) et tiroir des playlists.
 
 ## Points d’entrée
 - **Transport RPC** : `modules/music/MusicBackendClient.qml` ↔ `backend/music_worker.py` (worker JSON-lines persistant, corrélation `id`, filtrage `callLatest(tag)`).
 - **Primitives UI** : `modules/music/MusicIconGlyph.qml`, `modules/music/MusicPlayerBtn.qml`, `modules/music/MusicMediaCtrlBtn.qml`.
-- **Vues & contrôles** : `modules/music/MusicWaveformView.qml`, `modules/music/MusicAzRail.qml`.
+- **Vues & contrôles** : `modules/music/MusicTransportBar.qml`, `modules/music/MusicWaveformView.qml`, `modules/music/MusicTrackListView.qml`, `modules/music/MusicGroupsGridView.qml`, `modules/music/MusicGroupsListView.qml`, `modules/music/MusicGroupDetailView.qml`, `modules/music/MusicAzRail.qml`.
 - **Overlays paresseux (`Loader`)** : `modules/music/MusicTrackContextMenu.qml`, `modules/music/MusicQueuePanel.qml`, `modules/music/MusicTargetPlaylistPicker.qml`, `modules/music/MusicPlaylistDrawer.qml`.
+- **Backend Python découpé** : `backend/music_worker.py`, `backend/music_library.py`, `backend/music_waveform.py`, `backend/music_pickers.py`, `backend/music_index.py`, `backend/music_metadata.py`, `backend/music_enrich.py`.
 - **Façades publiques conservées** : `core/MusicService.qml` (service unique par profil), `widgets/MusicPlayerWidget.qml` (widget Deck/Studio), `widgets/MusicPlayerEngine.qml`, `widgets/MusicPlayer.js`, `studio/StudioMusicPlayerProperties.qml`.
 
 ## Invariants

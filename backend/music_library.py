@@ -76,6 +76,8 @@ from profile_paths import studio_config_dir
 import music_metadata
 import music_index
 import music_enrich
+import music_waveform
+import music_pickers
 
 try:
     from i18n import tr
@@ -1918,489 +1920,69 @@ def export_playlist(playlist_id, dest_path, folder_path='', pl_dir=None, extra_f
     return {'ok': True, 'path': dst, 'count': len(loaded['tracks'])}
 
 
-def _normalize_bars(raw_bars, target_count):
-    if not raw_bars:
-        return [0.08] * target_count
-    # Resample to exact target_count if needed.
-    n = len(raw_bars)
-    if n == target_count:
-        bars = list(raw_bars)
-    else:
-        bars = []
-        for i in range(target_count):
-            lo = int(i * n / target_count)
-            hi = max(lo + 1, int((i + 1) * n / target_count))
-            bars.append(max(raw_bars[lo:hi]))
-    peak = max(bars) if bars else 0.0
-    if peak <= 1e-9:
-        return [0.04] * target_count
-    out = []
-    for v in bars:
-        # Gentle power curve improves visual readability of quiet musical passages.
-        norm = math.pow(max(0.0, min(1.0, v / peak)), 0.78)
-        out.append(round(max(0.04, min(1.0, norm)), 3))
-    return out
-
-
-def _extract_wav_waveform(path_str, bar_count):
-    try:
-        with wave.open(path_str, 'rb') as wf:
-            channels = wf.getnchannels()
-            sampwidth = wf.getsampwidth()
-            framerate = wf.getframerate()
-            total_frames = wf.getnframes()
-            if channels <= 0 or sampwidth not in (1, 2, 3, 4) or total_frames <= 0:
-                return None, 0.0
-            duration = total_frames / framerate if framerate > 0 else 0.0
-            frames_per_bar = max(1, total_frames // bar_count)
-            scale = float((1 << (sampwidth * 8 - 1)) if sampwidth > 1 else 128)
-            raw_bars = []
-            for _ in range(bar_count):
-                raw = wf.readframes(frames_per_bar)
-                if not raw:
-                    break
-                n_frames = len(raw) // (channels * sampwidth)
-                if n_frames <= 0:
-                    raw_bars.append(0.0)
-                    continue
-                # Sample up to 512 frames per bar for bounded O(bar_count) speed even on huge WAVs.
-                step_frames = max(1, n_frames // 512)
-                stride = channels * sampwidth
-                acc_sq = 0.0
-                peak_val = 0.0
-                count = 0
-                for fi in range(0, n_frames, step_frames):
-                    offset = fi * stride
-                    sample = 0.0
-                    if sampwidth == 1:
-                        sample = abs(raw[offset] - 128) / scale
-                    elif sampwidth == 2:
-                        val = struct.unpack_from('<h', raw, offset)[0]
-                        sample = abs(val) / scale
-                    elif sampwidth == 3:
-                        b0, b1, b2 = raw[offset], raw[offset + 1], raw[offset + 2]
-                        val = b0 | (b1 << 8) | (b2 << 16)
-                        if val & 0x800000:
-                            val -= 0x1000000
-                        sample = abs(val) / scale
-                    elif sampwidth == 4:
-                        val = struct.unpack_from('<i', raw, offset)[0]
-                        sample = abs(val) / scale
-                    acc_sq += sample * sample
-                    if sample > peak_val:
-                        peak_val = sample
-                    count += 1
-                rms = math.sqrt(acc_sq / count) if count else 0.0
-                raw_bars.append(0.65 * rms + 0.35 * peak_val)
-            return _normalize_bars(raw_bars, bar_count), round(duration, 2)
-    except Exception:
-        return None, 0.0
-
-
-def _extract_ffmpeg_waveform(path_str, bar_count, ffmpeg_bin=None):
-    ffmpeg = ffmpeg_bin or shutil.which('ffmpeg')
-    if not ffmpeg:
-        return None, 0.0
-    sample_rate = 4000
-    cmd = [
-        ffmpeg, '-v', 'error', '-i', path_str,
-        '-vn', '-ac', '1', '-ar', str(sample_rate), '-f', 's16le', '-',
-    ]
-    try:
-        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
-        chunk_energies = []
-        total_samples = 0
-        remainder = b''
-        # Read 16 KiB chunks (8192 s16le samples = ~2 s of audio per chunk),
-        # computing fine-grained 256-sample buckets (~64 ms) with constant RAM.
-        bucket_size = 256
-        while True:
-            chunk = proc.stdout.read(32768)
-            if not chunk:
-                break
-            data = remainder + chunk
-            even_len = len(data) - (len(data) % 2)
-            remainder = data[even_len:]
-            n_samples = even_len // 2
-            if n_samples <= 0:
-                continue
-            total_samples += n_samples
-            samples = struct.unpack(f'<{n_samples}h', data[:even_len])
-            for start in range(0, n_samples, bucket_size):
-                seg = samples[start:start + bucket_size]
-                if not seg:
-                    continue
-                sq = 0.0
-                pk = 0.0
-                for s in seg:
-                    v = abs(s) / 32768.0
-                    sq += v * v
-                    if v > pk:
-                        pk = v
-                rms = math.sqrt(sq / len(seg))
-                chunk_energies.append(0.65 * rms + 0.35 * pk)
-        proc.wait(timeout=25)
-        if proc.returncode != 0 or not chunk_energies:
-            return None, 0.0
-        duration = round(total_samples / sample_rate, 2)
-        return _normalize_bars(chunk_energies, bar_count), duration
-    except Exception:
-        try:
-            proc.kill()
-        except Exception:
-            pass
-        return None, 0.0
-
-
-def _fallback_waveform(path_str, bar_count):
-    digest = hashlib.sha256(os.path.basename(path_str).encode('utf-8')).digest()
-    seed = int.from_bytes(digest[:4], 'big')
-    bars = []
-    for i in range(bar_count):
-        u = i / max(1, bar_count - 1)
-        envelope = math.sin(math.pi * u) ** 0.45
-        wave_a = 0.5 + 0.5 * math.sin(u * 23.0 + (seed % 97) * 0.1)
-        wave_b = 0.5 + 0.5 * math.cos(u * 53.0 + ((seed >> 8) % 89) * 0.1)
-        val = 0.14 + 0.78 * envelope * (0.62 * wave_a + 0.38 * wave_b)
-        bars.append(round(max(0.06, min(0.95, val)), 3))
-    return bars
+_normalize_bars = music_waveform.normalize_bars
+_extract_wav_waveform = music_waveform.extract_wav_waveform
+_extract_ffmpeg_waveform = music_waveform.extract_ffmpeg_waveform
+_fallback_waveform = music_waveform.fallback_waveform
 
 
 def extract_waveform(path_str, bar_count=120, cache_dir=None, ffmpeg_bin=None):
-    abs_path = clean_path(path_str)
-    if not abs_path or not os.path.isfile(abs_path):
-        return {'ok': False, 'error': 'file-not-found', 'bars': []}
-    bars_n = max(24, min(256, int(bar_count)))
-    st = os.stat(abs_path)
-    cache_key_raw = f'{abs_path}|{st.st_size}|{st.st_mtime_ns}|{bars_n}'
-    cache_key = hashlib.sha256(cache_key_raw.encode('utf-8')).hexdigest()
-    cdir = waveform_cache_dir(cache_dir)
-    cache_file = cdir / f'{cache_key}.json'
-
-    if cache_file.is_file():
-        try:
-            cached = json.loads(cache_file.read_text(encoding='utf-8'))
-            if isinstance(cached, dict) and isinstance(cached.get('bars'), list) and len(cached['bars']) == bars_n:
-                cached['cached'] = True
-                return cached
-        except Exception:
-            pass
-
-    ext = os.path.splitext(abs_path)[1].lower()
-    fmt, lossless = format_info(abs_path)
-    bars = None
-    duration = 0.0
-    source = 'fallback'
-
-    if ext == '.wav':
-        bars, duration = _extract_wav_waveform(abs_path, bars_n)
-        if bars is not None:
-            source = 'wav'
-
-    if bars is None:
-        bars, duration = _extract_ffmpeg_waveform(abs_path, bars_n, ffmpeg_bin=ffmpeg_bin)
-        if bars is not None:
-            source = 'ffmpeg'
-
-    if bars is None:
-        bars = _fallback_waveform(abs_path, bars_n)
-        source = 'fallback'
-
-    result = {
-        'ok': True,
-        'path': abs_path,
-        'bars': bars,
-        'duration': duration,
-        'source': source,
-        'format': fmt,
-        'lossless': lossless,
-        'cached': False,
-    }
-    if source in ('wav', 'ffmpeg'):
-        try:
-            _atomic_write_text(cache_file, json.dumps(result, ensure_ascii=False))
-        except OSError:
-            pass
-    return result
+    return music_waveform.extract_waveform(
+        path_str,
+        bar_count=bar_count,
+        cache_dir_fn=waveform_cache_dir,
+        clean_path_fn=clean_path,
+        format_info_fn=format_info,
+        atomic_write_fn=_atomic_write_text,
+        cache_dir=cache_dir,
+        ffmpeg_bin=ffmpeg_bin,
+    )
 
 
-def _run_picker(cmd):
-    try:
-        res = subprocess.run(cmd, capture_output=True, text=True, timeout=300)
-        return res.returncode, res.stdout.strip(), res.stderr.strip()
-    except Exception as exc:
-        return -1, '', str(exc)
+def pick_folder(start_dir="", runner=None, which=None):
+    return music_pickers.pick_folder(
+        start_dir=start_dir,
+        clean_path_fn=clean_path,
+        default_music_dir_fn=default_music_dir,
+        runner=runner,
+        which=which,
+    )
 
 
-def _unpack_picker_result(raw):
-    # Support legacy test mocks returning plain str as well as (rc, stdout, stderr).
-    if isinstance(raw, tuple) and len(raw) == 3:
-        return raw
-    if isinstance(raw, str):
-        return (0 if raw else 1), raw, ''
-    return 1, '', ''
+def pick_playlist(start_dir="", runner=None, which=None):
+    return music_pickers.pick_playlist(
+        start_dir=start_dir,
+        clean_path_fn=clean_path,
+        default_music_dir_fn=default_music_dir,
+        is_playlist_file_fn=is_playlist_file,
+        runner=runner,
+        which=which,
+    )
 
 
-def pick_folder(start_dir='', runner=None, which=None):
-    initial = clean_path(start_dir) if start_dir else default_music_dir()
-    if not initial or not os.path.isdir(initial):
-        initial = os.path.expanduser('~')
-    run_cmd = _run_picker if runner is None else runner
-    find_bin = shutil.which if which is None else which
-    initial_slash = initial.rstrip('/') + '/'
-
-    chosen = ''
-    tried = False
-    cancelled = False
-    last_err = ''
-    dir_title = tr('backend.music.pickFolderTitle', 'Choisir un dossier musical')
-    for tool, cmd in (
-        ('zenity', ['zenity', '--file-selection', '--directory', f'--title={dir_title}', f'--filename={initial_slash}']),
-        ('kdialog', ['kdialog', '--title', dir_title, '--getexistingdirectory', initial]),
-        ('yad', ['yad', '--file', '--directory', f'--title={dir_title}', f'--filename={initial_slash}']),
-    ):
-        if not find_bin(tool):
-            continue
-        tried = True
-        rc, out, err = _unpack_picker_result(run_cmd(cmd))
-        if rc == 0 and out:
-            chosen = out
-            break
-        if rc == 1 and not err:
-            cancelled = True
-            break
-        last_err = err or f'{tool} exit {rc}'
-
-    if not chosen and not cancelled and not tried:
-        try:
-            import tkinter as tk
-            from tkinter import filedialog
-            root = tk.Tk()
-            root.withdraw()
-            try:
-                chosen = filedialog.askdirectory(title=dir_title, initialdir=initial) or ''
-                if not chosen:
-                    cancelled = True
-            finally:
-                root.destroy()
-        except Exception as exc:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPickerWithErr', f'Aucun sélecteur graphique disponible ({exc}).', error=str(exc))}
-
-    cleaned = clean_path(chosen)
-    if not cleaned:
-        if cancelled:
-            return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.folderPickerUnavailable', 'Sélecteur de dossier indisponible.')}
-    if not os.path.isdir(cleaned):
-        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': tr('backend.music.invalidFolder', 'Dossier invalide.')}
-    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
+def pick_audio_files(start_dir="", runner=None, which=None):
+    return music_pickers.pick_audio_files(
+        start_dir=start_dir,
+        audio_formats=AUDIO_FORMATS,
+        clean_path_fn=clean_path,
+        default_music_dir_fn=default_music_dir,
+        is_audio_file_fn=is_audio_file,
+        runner=runner,
+        which=which,
+    )
 
 
-def pick_playlist(start_dir='', runner=None, which=None):
-    initial = clean_path(start_dir) if start_dir else default_music_dir()
-    if not initial or not os.path.isdir(initial):
-        initial = os.path.expanduser('~')
-    run_cmd = _run_picker if runner is None else runner
-    find_bin = shutil.which if which is None else which
-    initial_slash = initial.rstrip('/') + '/'
-    pl_patterns = '*.m3u *.m3u8 *.pls *.xspf *.M3U *.M3U8 *.PLS *.XSPF'
-
-    chosen = ''
-    tried = False
-    cancelled = False
-    last_err = ''
-    pl_title = tr('backend.music.pickPlaylistTitle', 'Importer une playlist')
-    all_files_lbl = tr('backend.music.allFilesFilter', 'Tous les fichiers')
-    std_pl_lbl = tr('backend.music.standardPlaylistsFilter', 'Playlists standard')
-    for tool, cmd in (
-        ('zenity', ['zenity', '--file-selection', f'--title={pl_title}', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}', f'--file-filter={all_files_lbl} | *']),
-        ('kdialog', ['kdialog', '--title', pl_title, '--getopenfilename', initial, f'{pl_patterns}|Playlists']),
-        ('yad', ['yad', '--file', f'--title={pl_title}', f'--filename={initial_slash}', f'--file-filter=Playlists | {pl_patterns}']),
-    ):
-        if not find_bin(tool):
-            continue
-        tried = True
-        rc, out, err = _unpack_picker_result(run_cmd(cmd))
-        if rc == 0 and out:
-            chosen = out
-            break
-        if rc == 1 and not err:
-            cancelled = True
-            break
-        last_err = err or f'{tool} exit {rc}'
-
-    if not chosen and not cancelled and not tried:
-        try:
-            import tkinter as tk
-            from tkinter import filedialog
-            root = tk.Tk()
-            root.withdraw()
-            try:
-                chosen = filedialog.askopenfilename(
-                    title=pl_title,
-                    initialdir=initial,
-                    filetypes=[(std_pl_lbl, '*.m3u *.m3u8 *.pls *.xspf')],
-                ) or ''
-                if not chosen:
-                    cancelled = True
-            finally:
-                root.destroy()
-        except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
-
-    cleaned = clean_path(chosen)
-    if not cleaned:
-        if cancelled:
-            return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.filePickerUnavailable', 'Sélecteur de fichier indisponible.')}
-    if not os.path.isfile(cleaned) or not is_playlist_file(cleaned):
-        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': tr('backend.music.unsupportedPlaylistFormat', 'Format de playlist non supporté.')}
-    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
-
-
-def pick_audio_files(start_dir='', runner=None, which=None):
-    initial = clean_path(start_dir) if start_dir else default_music_dir()
-    if not initial or not os.path.isdir(initial):
-        initial = os.path.expanduser('~')
-    run_cmd = _run_picker if runner is None else runner
-    find_bin = shutil.which if which is None else which
-    initial_slash = initial.rstrip('/') + '/'
-    patterns = ' '.join(f'*{e} *{e.upper()}' for e in sorted(AUDIO_FORMATS.keys()))
-
-    chosen_list = []
-    tried = False
-    cancelled = False
-    last_err = ''
-    tracks_title = tr('backend.music.pickAudioTitle', 'Ajouter des pistes audio')
-    audio_lbl = tr('backend.music.audioFilesFilter', 'Fichiers audio')
-    all_files_lbl = tr('backend.music.allFilesFilter', 'Tous les fichiers')
-    for tool, sep, cmd in (
-        ('zenity', '|', ['zenity', '--file-selection', '--multiple', '--separator=|', f'--title={tracks_title}', f'--filename={initial_slash}', f'--file-filter={audio_lbl} | {patterns}', f'--file-filter={all_files_lbl} | *']),
-        ('kdialog', '\n', ['kdialog', '--title', tracks_title, '--multiple', '--separate-output', '--getopenfilename', initial, f'{patterns}|{audio_lbl}']),
-        ('yad', '|', ['yad', '--file', '--multiple', '--separator=|', f'--title={tracks_title}', f'--filename={initial_slash}', f'--file-filter={audio_lbl} | {patterns}']),
-    ):
-        if not find_bin(tool):
-            continue
-        tried = True
-        rc, out, err = _unpack_picker_result(run_cmd(cmd))
-        if rc == 0 and out:
-            parts = out.split(sep) if sep in out else out.splitlines()
-            chosen_list = [line.strip() for line in parts if line.strip()]
-            break
-        if rc == 1 and not err:
-            cancelled = True
-            break
-        last_err = err or f'{tool} exit {rc}'
-
-    if not chosen_list and not cancelled and not tried:
-        try:
-            import tkinter as tk
-            from tkinter import filedialog
-            root = tk.Tk()
-            root.withdraw()
-            try:
-                chosen_list = list(filedialog.askopenfilenames(
-                    title=tracks_title,
-                    initialdir=initial,
-                    filetypes=[(audio_lbl, patterns)],
-                ) or [])
-                if not chosen_list:
-                    cancelled = True
-            finally:
-                root.destroy()
-        except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
-
-    valid = [clean_path(p) for p in chosen_list if clean_path(p) and os.path.isfile(clean_path(p)) and is_audio_file(clean_path(p))]
-    if not chosen_list:
-        if cancelled:
-            return {'ok': False, 'cancelled': True, 'unavailable': False, 'paths': [], 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'paths': [], 'message': last_err or tr('backend.music.filesPickerUnavailable', 'Sélecteur de fichiers indisponible.')}
-    return {'ok': True, 'cancelled': False, 'unavailable': False, 'paths': valid, 'message': ''}
-
-
-def pick_export_path(default_name='playlist', fmt='m3u8', start_dir='', runner=None, which=None):
-    ext = (fmt or 'm3u8').lower().lstrip('.')
-    if ext not in ('m3u8', 'pls', 'xspf'):
-        ext = 'm3u8'
-    slug = _slug_for_name(default_name) or 'playlist'
-    initial_dir = clean_path(start_dir) if start_dir else default_music_dir()
-    if not initial_dir or not os.path.isdir(initial_dir):
-        initial_dir = os.path.expanduser('~')
-    suggested = os.path.join(initial_dir, f'{slug}.{ext}')
-    run_cmd = _run_picker if runner is None else runner
-    find_bin = shutil.which if which is None else which
-
-    chosen = ''
-    tried = False
-    cancelled = False
-    last_err = ''
-    exp_title = tr('backend.music.exportPlaylistTitle', f'Exporter la playlist (.{ext})', ext=ext)
-    std_pl_lbl = tr('backend.music.standardPlaylistsFilter', 'Playlists standard')
-    for tool, cmd in (
-        ('zenity', [
-            'zenity', '--file-selection', '--save', '--confirm-overwrite',
-            f'--title={exp_title}',
-            f'--filename={suggested}',
-            f'--file-filter=Playlist {ext.upper()} | *.{ext}',
-            f'--file-filter={std_pl_lbl} | *.m3u8 *.m3u *.pls *.xspf',
-        ]),
-        ('kdialog', [
-            'kdialog', '--title', exp_title,
-            '--getsavefilename', suggested,
-            f'*.{ext} *.m3u8 *.pls *.xspf|{std_pl_lbl}',
-        ]),
-        ('yad', [
-            'yad', '--file', '--save', '--confirm-overwrite',
-            f'--title={exp_title}',
-            f'--filename={suggested}',
-        ]),
-    ):
-        if not find_bin(tool):
-            continue
-        tried = True
-        rc, out, err = _unpack_picker_result(run_cmd(cmd))
-        if rc == 0 and out:
-            chosen = out.splitlines()[0].strip()
-            break
-        if rc == 1 and not err:
-            cancelled = True
-            break
-        last_err = err or f'{tool} exit {rc}'
-
-    if not chosen and not cancelled and not tried:
-        try:
-            import tkinter as tk
-            from tkinter import filedialog
-            root = tk.Tk()
-            root.withdraw()
-            try:
-                chosen = filedialog.asksaveasfilename(
-                    title=exp_title,
-                    initialdir=initial_dir,
-                    initialfile=f'{slug}.{ext}',
-                    defaultextension=f'.{ext}',
-                    filetypes=[
-                        ('Playlist M3U8', '*.m3u8'),
-                        ('Playlist PLS', '*.pls'),
-                        ('Playlist XSPF', '*.xspf'),
-                    ],
-                ) or ''
-                if not chosen:
-                    cancelled = True
-            finally:
-                root.destroy()
-        except Exception:
-            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
-
-    cleaned = clean_path(chosen)
-    if not cleaned:
-        if cancelled:
-            return {'ok': False, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
-        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.filePickerUnavailable', 'Sélecteur de fichier indisponible.')}
-    if os.path.splitext(cleaned)[1].lower() not in ('.m3u', '.m3u8', '.pls', '.xspf'):
-        cleaned += f'.{ext}'
-    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
+def pick_export_path(default_name="playlist", fmt="m3u8", start_dir="", runner=None, which=None):
+    return music_pickers.pick_export_path(
+        default_name=default_name,
+        fmt=fmt,
+        start_dir=start_dir,
+        slug_fn=_slug_for_name,
+        clean_path_fn=clean_path,
+        default_music_dir_fn=default_music_dir,
+        runner=runner,
+        which=which,
+    )
 
 
 def _extract_sources_option(args):
