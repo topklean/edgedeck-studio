@@ -34,8 +34,6 @@ var WAVEFORM_STYLES = [
 var PLAYHEAD_STYLES = [
     { id: "needle", label: "Aiguille centrale fondue" },
     { id: "wave_fit", label: "Aiguille collée à l’onde" },
-    { id: "capsule", label: "Capsule courte minimaliste" },
-    { id: "orb", label: "Orbe lumineux centré" },
     { id: "full", label: "Barre complète (classique)" }
 ];
 
@@ -45,7 +43,7 @@ function playheadStyleLabel(id, t) {
 }
 
 function normalizePlayheadStyle(v) {
-    return ["needle", "wave_fit", "capsule", "orb", "full"].indexOf(v) >= 0 ? v : undefined;
+    return ["needle", "wave_fit", "full"].indexOf(v) >= 0 ? v : undefined;
 }
 
 function waveformStyleLabel(id, t) {
@@ -1102,25 +1100,29 @@ function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha,
     const engaged = !!activeInteraction;
 
     if (style === "full") {
+        // 65% of innerH (-35% height), vertically centered
+        const halfH = innerH * 0.325;
+        const y0 = midY - halfH;
+        const y1 = midY + halfH;
         if (playing) {
             ctx.beginPath();
-            ctx.moveTo(splitX, padY);
-            ctx.lineTo(splitX, h - padY);
+            ctx.moveTo(splitX, y0);
+            ctx.lineTo(splitX, y1);
             ctx.strokeStyle = accent;
             ctx.globalAlpha = 0.28 * alpha;
             ctx.lineWidth = 5;
             ctx.stroke();
         }
         ctx.beginPath();
-        ctx.moveTo(splitX, padY);
-        ctx.lineTo(splitX, h - padY);
+        ctx.moveTo(splitX, y0);
+        ctx.lineTo(splitX, y1);
         ctx.strokeStyle = ink;
         ctx.globalAlpha = 0.92 * alpha;
         ctx.lineWidth = 1.6;
         ctx.stroke();
         if (typeof ctx.arc === "function") {
             ctx.beginPath();
-            ctx.arc(splitX, padY + 1.5, 2.2, 0, Math.PI * 2);
+            ctx.arc(splitX, y0 + 1.5, 2.2, 0, Math.PI * 2);
             ctx.fillStyle = playing ? accent : ink;
             ctx.globalAlpha = 0.95 * alpha;
             ctx.fill();
@@ -1128,55 +1130,9 @@ function drawPlayhead(ctx, splitX, padY, h, ink, accent, playing, playheadAlpha,
         return;
     }
 
-    if (style === "capsule") {
-        const capH = Math.min(innerH * 0.72, engaged ? 46 : 32);
-        const capW = engaged ? 5.5 : 4.2;
-        if (playing || engaged) {
-            ctx.fillStyle = accent;
-            ctx.globalAlpha = (engaged ? 0.34 : 0.24) * alpha;
-            fillRoundedRect(ctx, splitX - (capW + 5) * 0.5, midY - capH * 0.5 - 2, capW + 5, capH + 4, (capW + 5) * 0.5);
-        }
-        ctx.fillStyle = engaged ? accent : ink;
-        ctx.globalAlpha = 0.94 * alpha;
-        fillRoundedRect(ctx, splitX - capW * 0.5, midY - capH * 0.5, capW, capH, capW * 0.5);
-        return;
-    }
-
-    if (style === "orb") {
-        if (engaged) {
-            const halfH = Math.min(innerH * 0.42, 64);
-            const g = ctx.createLinearGradient(0, midY - halfH, 0, midY + halfH);
-            g.addColorStop(0, "transparent");
-            g.addColorStop(0.5, accent);
-            g.addColorStop(1, "transparent");
-            ctx.beginPath();
-            ctx.moveTo(splitX, midY - halfH);
-            ctx.lineTo(splitX, midY + halfH);
-            ctx.strokeStyle = g;
-            ctx.globalAlpha = 0.55 * alpha;
-            ctx.lineWidth = 1.4;
-            ctx.stroke();
-        }
-        if (typeof ctx.arc === "function") {
-            const rOuter = engaged ? 11 : (playing ? 9.5 : 7.5);
-            const rCore = engaged ? 4.4 : 3.6;
-            ctx.beginPath();
-            ctx.arc(splitX, midY, rOuter, 0, Math.PI * 2);
-            ctx.fillStyle = accent;
-            ctx.globalAlpha = (engaged ? 0.30 : 0.22) * alpha;
-            ctx.fill();
-
-            ctx.beginPath();
-            ctx.arc(splitX, midY, rCore, 0, Math.PI * 2);
-            ctx.fillStyle = ink;
-            ctx.globalAlpha = 0.96 * alpha;
-            ctx.fill();
-        }
-        return;
-    }
-
     if (style === "wave_fit") {
-        const halfH = Math.max(12, Math.min(innerH * 0.48, innerH * (0.14 + amp * 0.36) + (engaged ? 10 : 0)));
+        // Reduced dynamics: calmer amplitude range around the center axis
+        const halfH = Math.max(12, Math.min(innerH * 0.32, innerH * (0.14 + amp * 0.14) + (engaged ? 8 : 0)));
         const y0 = midY - halfH;
         const y1 = midY + halfH;
         if (playing || engaged) {

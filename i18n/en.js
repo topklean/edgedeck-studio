@@ -1426,8 +1426,6 @@ var data = {
   "common.no": "No",
   "music.playheadStyle.needle": "Faded center needle",
   "music.playheadStyle.wave_fit": "Wave-fitted needle",
-  "music.playheadStyle.capsule": "Minimal short capsule",
-  "music.playheadStyle.orb": "Centered glowing orb",
   "music.playheadStyle.full": "Full bar (classic)",
   "studio.music.playheadStyle": "Playhead indicator style",
   "music.createNewPlaylistBtn": "+ Create a new playlist",

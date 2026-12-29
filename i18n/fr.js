@@ -1426,8 +1426,6 @@ var data = {
   "common.no": "Non",
   "music.playheadStyle.needle": "Aiguille centrale fondue",
   "music.playheadStyle.wave_fit": "Aiguille collée à l’onde",
-  "music.playheadStyle.capsule": "Capsule courte minimaliste",
-  "music.playheadStyle.orb": "Orbe lumineux centré",
   "music.playheadStyle.full": "Barre complète (classique)",
   "studio.music.playheadStyle": "Style du repère de lecture",
   "music.createNewPlaylistBtn": "+ Créer une nouvelle playlist",
