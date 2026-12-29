@@ -374,45 +374,6 @@ StudioSection {
             Layout.fillWidth: true
             spacing: 4
             InspectorActionButton {
-                objectName: "copyWidgetButton"
-                iconFile: "copy.svg"
-                badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
-                tip: propertiesPanel.multiSelected
-                    ? propertiesPanel.tr("studio.inspector.copyMany", { count: win.selectedCount }, "Copier " + win.selectedCount + " widgets (Ctrl+C)")
-                    : propertiesPanel.tr("studio.inspector.copyOne", null, "Copier le widget (Ctrl+C)")
-                enabled: win.selectedCount > 0 && win.store.ready
-                onClicked: win.copySelectedWidget()
-            }
-            InspectorActionButton {
-                objectName: "pasteWidgetButton"
-                iconFile: "paste.svg"
-                active: win.store.hasClipboardWidget
-                tip: win.store.hasClipboardWidget
-                    ? propertiesPanel.tr("studio.inspector.pasteLabel", { label: win.store.clipboardLabel }, "Coller « " + win.store.clipboardLabel + " » (Ctrl+V)")
-                    : propertiesPanel.tr("studio.inspector.paste", null, "Coller (Ctrl+V)")
-                enabled: win.store.hasClipboardWidget && win.store.ready
-                onClicked: win.pasteWidget()
-            }
-            InspectorActionButton {
-                objectName: "transferWidgetButton"
-                iconFile: "transfer.svg"
-                badgeText: propertiesPanel.multiSelected ? String(win.selectedCount) : ""
-                tip: propertiesPanel.hasMultipleProfiles
-                    ? (propertiesPanel.multiSelected
-                        ? propertiesPanel.tr("studio.inspector.transferMany", { count: win.selectedCount }, "Copier / déplacer " + win.selectedCount + " widgets vers un autre profil")
-                        : propertiesPanel.tr("studio.inspector.transferOne", null, "Copier / déplacer ce widget vers un autre profil"))
-                    : propertiesPanel.tr("studio.inspector.transferNeedProfile", null, "Crée un second profil pour transférer des widgets")
-                enabled: win.selectedCount > 0 && win.store.ready && propertiesPanel.hasMultipleProfiles
-                onClicked: if (win.openProfileTransfer) win.openProfileTransfer({ section: "widgets", widgets: win.selectedIds.slice() })
-            }
-            Rectangle {
-                Layout.preferredWidth: 1
-                Layout.preferredHeight: 18
-                Layout.leftMargin: 2
-                Layout.rightMargin: 2
-                color: propertiesPanel.editorColors.border
-            }
-            InspectorActionButton {
                 objectName: "expandAllFoldsButton"
                 iconFile: "expand-all.svg"
                 tip: propertiesPanel.tr("studio.inspector.expandAll", null, "Tout déplier")

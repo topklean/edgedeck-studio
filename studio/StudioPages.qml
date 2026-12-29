@@ -178,7 +178,7 @@ ColumnLayout {
         }
     }
 
-    spacing: 8
+    spacing: 12
 
     StudioDeviceBar {
         id: visualDeviceBar
@@ -217,14 +217,22 @@ ColumnLayout {
             visible: !editorPage.isEditingStreamDeck
             orientation: Qt.Horizontal
             handle: Rectangle {
-                readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
+                readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 14
                 readonly property bool lockHandle: editorPage.canvasMaximized || ((editorPage.pagesCollapsed || editorPage.pagesAnimating) && isPagesHandle)
-                implicitWidth: 6
+                readonly property bool activeHandle: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
+                implicitWidth: 12
                 visible: !editorPage.canvasMaximized
                 enabled: !lockHandle
-                color: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
-                    ? editorPage.editorColors.accent
-                    : editorPage.editorColors.bg
+                color: editorPage.editorColors.bg
+
+                Rectangle {
+                    visible: parent.activeHandle
+                    anchors.centerIn: parent
+                    width: 3
+                    height: parent.height
+                    radius: 1.5
+                    color: editorPage.editorColors.accent
+                }
             }
             StudioPageList {
                 id: pagesPane

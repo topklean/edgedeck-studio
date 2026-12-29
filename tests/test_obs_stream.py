@@ -937,13 +937,13 @@ class ObsStreamTests(unittest.TestCase):
         self.assertIn('L.cloneWidgetData(preservedJson', store_src)
 
         props_src = (ROOT / 'studio/StudioWidgetProperties.qml').read_text(encoding='utf-8')
-        self.assertIn('objectName: "copyWidgetButton"', props_src)
-        self.assertIn('objectName: "pasteWidgetButton"', props_src)
         self.assertIn('objectName: "multiSelectionInspector"', props_src)
         self.assertIn('objectName: "deleteWidgetButton"', props_src)
         self.assertIn('objectName: "widgetShowTitleSwitch"', props_src)
 
         catalog_src = (ROOT / 'studio/StudioCanvasCatalog.qml').read_text(encoding='utf-8')
+        self.assertIn('objectName: "copyWidgetButton"', catalog_src)
+        self.assertIn('objectName: "pasteWidgetButton"', catalog_src)
         self.assertIn('objectName: "studioCanvasMouse"', catalog_src)
         self.assertIn('objectName: "studioMarqueeRect"', catalog_src)
         self.assertIn('Qt.lighter(accentTint, 1.38)', catalog_src)

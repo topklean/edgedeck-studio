@@ -70,6 +70,10 @@ Rectangle {
         }
         return []
     }
+    readonly property int controlHeight: Math.max(30, Math.round(34 * win.uiScale))
+    readonly property int controlRadius: Math.max(6, Math.round(8 * win.uiScale))
+    readonly property int controlFontSize: Math.max(12, Math.round(13 * win.uiScale))
+    readonly property bool compactBrand: studioHeader.width < Math.round(1180 * win.uiScale)
     readonly property bool compactProfileSelector: studioHeader.width < 1050 || win.uiScale > 1.5
     readonly property bool lightChrome: StudioPalette.luminance(colors.bg) > 0.45
     readonly property string saveState: (win && win.store)
@@ -78,21 +82,6 @@ Rectangle {
     readonly property color savedGreenText: lightChrome ? "#15803d" : "#4ade80"
     readonly property color savedGreenBorder: lightChrome ? "#22c55e" : "#24573b"
     readonly property color savedGreenFill: lightChrome ? "#dcfce7" : "#12261c"
-    readonly property var deckDisplays: {
-        if (!win || !win.service || typeof win.service.activeDeckDisplayList !== "function") return []
-        if (win.service.profiles) win.service.profiles.revision
-        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
-        if (win.store) win.store.configPath
-        const list = win.service.activeDeckDisplayList()
-        return Array.isArray(list) ? list : []
-    }
-    readonly property string editedDeckDisplay: {
-        if (!win || !win.service || typeof win.service.editingDisplay !== "function") return ""
-        if (win.service.profiles) win.service.profiles.revision
-        if (win.service.streamDeckRuntime) { win.service.streamDeckRuntime.configRevision; win.service.streamDeckRuntime.physicalDevices }
-        if (win.store) win.store.configPath
-        return String(win.service.editingDisplay() || "")
-    }
     signal pagesClicked()
 
     component StudioTab: T.TabButton {
@@ -103,19 +92,24 @@ Rectangle {
         readonly property var win: header.win
         readonly property var colors: header.colors
         hoverEnabled: true
-        font.pixelSize: Math.min(Math.round(Tokens.studioHeadingFont * win.uiScale), Math.max(11, Math.floor((tab.width - 16) / (tab.text.length * 0.56))))
+        focusPolicy: Qt.NoFocus
+        font.pixelSize: header.controlFontSize
         font.bold: checked
-        // Do not let the platform style inset the visible tab background.
         topInset: 0
         bottomInset: 0
         leftInset: 0
         rightInset: 0
         padding: 0
-        leftPadding: 8
-        rightPadding: 8
+        leftPadding: Math.round(13 * win.uiScale)
+        rightPadding: Math.round(13 * win.uiScale)
         topPadding: 0
-        bottomPadding: Math.max(1, Math.round(3 * win.uiScale))
+        bottomPadding: 0
+        implicitHeight: header.controlHeight
+        implicitWidth: Math.max(Math.round(64 * win.uiScale), Math.round(tabLabel.implicitWidth + leftPadding + rightPadding))
+        width: implicitWidth
+        height: header.controlHeight
         contentItem: Text {
+            id: tabLabel
             textFormat: Text.PlainText
             text: tab.text
             font: tab.font
@@ -125,99 +119,139 @@ Rectangle {
             elide: Text.ElideRight
         }
         background: Rectangle {
-            // Explicit geometry: no style-dependent background size or inset.
-            anchors.fill: tab
-            color: tab.checked ? colors.selected : tab.hovered ? colors.hover : "transparent"
-            topLeftRadius: Math.max(Tokens.studioTabMinRadius, Math.round(Tokens.studioTabRadius * win.uiScale))
-            topRightRadius: topLeftRadius
-            bottomLeftRadius: 0
-            bottomRightRadius: 0
+            anchors.fill: parent
+            radius: header.controlRadius
+            color: tab.checked ? colors.selected
+                : tab.down ? colors.pressed
+                : tab.hovered ? colors.hover : "transparent"
+            border.width: (tab.checked || tab.visualFocus) ? 1.5 : 1
+            border.color: tab.visualFocus ? colors.focus
+                : tab.checked ? colors.accent
+                : (tab.hovered || tab.down) ? colors.border : "transparent"
             antialiasing: true
-            border.width: tab.visualFocus ? 2 : 0
-            border.color: tab.visualFocus ? colors.focus : colors.border
-            Rectangle {
-                anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
-                height: Math.max(1, Math.round(3 * win.uiScale))
-                color: colors.accent
-                visible: tab.checked
-            }
+            Behavior on color { ColorAnimation { duration: 110 } }
+            Behavior on border.color { ColorAnimation { duration: 110 } }
         }
     }
     anchors { top: parent.top; left: parent.left; right: parent.right }
-    height: Math.max(Math.round(40 * win.uiScale), headerActions.implicitHeight + 4) + 2
+    height: controlHeight + Math.round(14 * win.uiScale)
     color: colors.panel
     Rectangle {
         anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
         height: 1
         color: colors.border
     }
-    // Profile selector (H2): replaces the static brand on the left of the tabs; compact icon-only under 1050 px.
-    Button {
-        id: profileSelector
-        objectName: "studioProfileSelector"
-        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 10 }
-        height: Math.max(30, Math.round(32 * win.uiScale))
-        implicitWidth: studioHeader.compactProfileSelector
-            ? Math.max(46, Math.round(50 * win.uiScale))
-            : Math.min(Math.round(250 * win.uiScale), Math.max(Math.round(140 * win.uiScale), Math.round(profileLabelText.implicitWidth + Math.round(64 * win.uiScale))))
-        padding: 0
-        hoverEnabled: true
-        focusPolicy: Qt.NoFocus
-        Accessible.name: studioHeader.tr("studio.header.activeProfileAccessible", { name: studioHeader.activeProfileName }, "Profil actif : " + studioHeader.activeProfileName)
-        onClicked: {
-            if (profileMenu.opened) {
-                profileMenu.close()
-            } else {
-                if (studioHeader.profileManager && studioHeader.profileManager.refresh)
-                    studioHeader.profileManager.refresh()
-                profileMenu.open()
-            }
-        }
 
-        background: Rectangle {
-            radius: Math.max(6, Math.round(8 * win.uiScale))
-            color: profileMenu.opened ? colors.selected
-                : profileSelector.down ? colors.pressed
-                : profileSelector.hovered ? colors.hover : colors.surface
-            border.width: (profileMenu.opened || profileSelector.hovered) ? 2 : 1
-            border.color: (profileMenu.opened || profileSelector.hovered) ? colors.accent : colors.border
-        }
+    // Left cluster: application icon + brand title + profile selector
+    RowLayout {
+        id: leftCluster
+        anchors { left: parent.left; verticalCenter: parent.verticalCenter; leftMargin: 12 }
+        spacing: Math.round(10 * win.uiScale)
 
-        contentItem: RowLayout {
-            anchors.fill: parent
-            anchors.leftMargin: Math.round(9 * win.uiScale)
-            anchors.rightMargin: Math.round(9 * win.uiScale)
-            spacing: Math.round(8 * win.uiScale)
+        RowLayout {
+            id: brandRow
+            objectName: "studioHeaderBrand"
+            spacing: Math.round(7 * win.uiScale)
+            Layout.alignment: Qt.AlignVCenter
 
-            StudioProfileAvatar {
+            Image {
                 Layout.preferredWidth: Math.max(22, Math.round(24 * win.uiScale))
                 Layout.preferredHeight: Math.max(22, Math.round(24 * win.uiScale))
-                cornerRadius: Math.max(5, Math.round(6 * win.uiScale))
-                colors: studioHeader.colors
-                iconId: studioHeader.activeProfileIcon
-                avatarPath: studioHeader.activeProfileAvatarPath
-                avatarVersion: studioHeader.activeProfileAvatarVersion
+                source: Qt.resolvedUrl("../assets/tray.svg")
+                sourceSize: Qt.size(48, 48)
+                fillMode: Image.PreserveAspectFit
+                smooth: true
             }
 
             Text {
-                id: profileLabelText
-                visible: !studioHeader.compactProfileSelector
-                Layout.fillWidth: true
-                text: studioHeader.activeProfileName
-                color: profileMenu.opened ? colors.accentText : colors.text
-                font.bold: true
+                visible: !studioHeader.compactBrand
+                text: "EdgeDeck Studio"
+                color: colors.text
                 font.pixelSize: Math.max(13, Math.round(14 * win.uiScale))
-                elide: Text.ElideRight
+                font.bold: true
                 textFormat: Text.PlainText
             }
-
-            Text {
-                text: profileMenu.opened ? "▴" : "▾"
-                color: profileMenu.opened || profileSelector.hovered ? colors.accentText : colors.text
-                font.pixelSize: Math.max(12, Math.round(14 * win.uiScale))
-                font.bold: true
-            }
         }
+
+        Rectangle {
+            Layout.preferredWidth: 1
+            Layout.preferredHeight: Math.round(studioHeader.controlHeight * 0.56)
+            Layout.alignment: Qt.AlignVCenter
+            color: colors.border
+            opacity: 0.75
+        }
+
+        // Profile selector (H2): compact avatar-only under narrow widths.
+        Button {
+            id: profileSelector
+            objectName: "studioProfileSelector"
+            Layout.alignment: Qt.AlignVCenter
+            Layout.preferredHeight: studioHeader.controlHeight
+            height: studioHeader.controlHeight
+            implicitHeight: studioHeader.controlHeight
+            implicitWidth: studioHeader.compactProfileSelector
+                ? Math.max(46, Math.round(50 * win.uiScale))
+                : Math.min(Math.round(210 * win.uiScale), Math.max(Math.round(124 * win.uiScale), Math.round(profileLabelText.implicitWidth + Math.round(58 * win.uiScale))))
+            padding: 0
+            hoverEnabled: true
+            focusPolicy: Qt.NoFocus
+            Accessible.name: studioHeader.tr("studio.header.activeProfileAccessible", { name: studioHeader.activeProfileName }, "Profil actif : " + studioHeader.activeProfileName)
+            onClicked: {
+                if (profileMenu.opened) {
+                    profileMenu.close()
+                } else {
+                    if (studioHeader.profileManager && studioHeader.profileManager.refresh)
+                        studioHeader.profileManager.refresh()
+                    profileMenu.open()
+                }
+            }
+
+            background: Rectangle {
+                radius: studioHeader.controlRadius
+                color: profileMenu.opened ? colors.selected
+                    : profileSelector.down ? colors.pressed
+                    : profileSelector.hovered ? colors.hover : colors.surface
+                border.width: (profileMenu.opened || profileSelector.hovered) ? 1.5 : 1
+                border.color: (profileMenu.opened || profileSelector.hovered) ? colors.accent : colors.border
+                Behavior on color { ColorAnimation { duration: 110 } }
+                Behavior on border.color { ColorAnimation { duration: 110 } }
+            }
+
+            contentItem: RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Math.round(8 * win.uiScale)
+                anchors.rightMargin: Math.round(8 * win.uiScale)
+                spacing: Math.round(7 * win.uiScale)
+
+                StudioProfileAvatar {
+                    Layout.preferredWidth: Math.max(20, Math.round(22 * win.uiScale))
+                    Layout.preferredHeight: Math.max(20, Math.round(22 * win.uiScale))
+                    cornerRadius: Math.max(5, Math.round(6 * win.uiScale))
+                    colors: studioHeader.colors
+                    iconId: studioHeader.activeProfileIcon
+                    avatarPath: studioHeader.activeProfileAvatarPath
+                    avatarVersion: studioHeader.activeProfileAvatarVersion
+                }
+
+                Text {
+                    id: profileLabelText
+                    visible: !studioHeader.compactProfileSelector
+                    Layout.fillWidth: true
+                    text: studioHeader.activeProfileName
+                    color: profileMenu.opened ? colors.accentText : colors.text
+                    font.bold: true
+                    font.pixelSize: studioHeader.controlFontSize
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    text: profileMenu.opened ? "▴" : "▾"
+                    color: profileMenu.opened || profileSelector.hovered ? colors.accentText : colors.text
+                    font.pixelSize: studioHeader.controlFontSize
+                    font.bold: true
+                }
+            }
 
         ToolTip {
             id: profileSelectorTip
@@ -460,27 +494,45 @@ Rectangle {
                 }
             }
         }
+        }
     }
-    // Fixed client-area gap, independent of the content zoom.
+
+    // Center navigation buttons (former tabs), horizontally centered with anti-overlap clamping.
     T.TabBar {
         id: studioTabs
-        anchors { top: parent.top; bottom: parent.bottom; left: profileSelector.right; topMargin: 2; bottomMargin: 1; leftMargin: 4 }
-        width: Math.max(0, Math.min(Math.round(680 * win.uiScale + extraSpace), headerActions.x - x - 12))
+        readonly property real leftBound: leftCluster.x + leftCluster.width + Math.round(12 * win.uiScale)
+        readonly property real rightBound: headerActions.x - Math.round(12 * win.uiScale)
+        readonly property real availW: Math.max(0, rightBound - leftBound)
+        readonly property real naturalW: {
+            void studioHeader.activeLocale
+            void studioHeader.contributions
+            void win.uiScale
+            let total = 0
+            for (let i = 0; i < count; ++i) {
+                const it = itemAt(i)
+                if (it) total += it.implicitWidth
+            }
+            if (count > 1) total += (count - 1) * spacing
+            return Math.ceil(total)
+        }
+        readonly property real desiredW: Math.min(availW, Math.max(0, naturalW))
+        x: Math.max(leftBound, Math.min(Math.max(leftBound, rightBound - desiredW), Math.round((studioHeader.width - desiredW) / 2)))
+        anchors.verticalCenter: parent.verticalCenter
+        width: desiredW
+        height: studioHeader.controlHeight
         position: T.TabBar.Header
         currentIndex: 1
         padding: 0
-        contentHeight: availableHeight
+        contentHeight: studioHeader.controlHeight
         topInset: 0
         bottomInset: 0
         leftInset: 0
         rightInset: 0
-        spacing: 4
-        readonly property int extraWidth: Math.round(160 * win.uiScale)
-        readonly property real extraSpace: studioHeader.contributions.length * (extraWidth + spacing)
-        readonly property real tabSpace: Math.max(0, width - 3 * spacing - Math.min(extraSpace, width * 0.25))
+        spacing: Math.round(6 * win.uiScale)
         background: Rectangle { color: "transparent" }
         // Supply the view ourselves rather than inherit a platform style.
         contentItem: ListView {
+            id: tabsListView
             anchors.fill: studioTabs
             model: studioTabs.contentModel
             currentIndex: studioTabs.currentIndex
@@ -494,30 +546,22 @@ Rectangle {
             header: studioHeader
             tabId: "global"
             text: studioHeader.tr("studio.tabs.global", null, "Global")
-            width: Math.floor(studioTabs.tabSpace * 0.20)
-            height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "pages"
             text: studioHeader.tr("studio.tabs.pages", null, "Pages et widgets")
             onClicked: studioHeader.pagesClicked()
-            width: Math.floor(studioTabs.tabSpace * 0.34)
-            height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "drawer"
             text: studioHeader.tr("studio.tabs.drawer", null, "Tiroir")
-            width: Math.floor(studioTabs.tabSpace * 0.20)
-            height: studioTabs.height
         }
         StudioTab {
             header: studioHeader
             tabId: "accounts"
             text: studioHeader.tr("studio.tabs.accounts", null, "Comptes")
-            width: Math.max(0, studioTabs.tabSpace - Math.floor(studioTabs.tabSpace * 0.34) - 2 * Math.floor(studioTabs.tabSpace * 0.20))
-            height: studioTabs.height
         }
         Repeater {
             model: studioHeader.contributions
@@ -528,78 +572,27 @@ Rectangle {
                 text: studioHeader.i18n && typeof studioHeader.i18n.tabTitle === "function"
                     ? studioHeader.i18n.tabTitle(modelData.id, modelData.title)
                     : modelData.title
-                width: studioTabs.extraWidth
-                height: studioTabs.height
             }
         }
     }
+
+    // Right cluster: save status badge + hide-to-tray button (unified height & radius)
     RowLayout {
         id: headerActions
-        anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 10 }
+        anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 12 }
         width: implicitWidth
-        height: implicitHeight
-        spacing: 8
-
-        // Quick Deck display pill switcher when multiple Deck displays are active (compact).
-        Rectangle {
-            id: headerDeckSwitcher
-            objectName: "headerDeckSwitcher"
-            visible: studioHeader.deckDisplays.length > 1 && studioHeader.width >= 1180 && win.uiScale <= 1.35
-            Layout.preferredHeight: 30
-            implicitWidth: headerDeckRow.implicitWidth + 6
-            radius: 8
-            color: studioHeader.colors.surface
-            border.width: 1
-            border.color: studioHeader.colors.border
-
-            RowLayout {
-                id: headerDeckRow
-                anchors.centerIn: parent
-                spacing: 3
-                Repeater {
-                    model: studioHeader.deckDisplays.slice(0, 3)
-                    delegate: Button {
-                        id: hdrDeckBtn
-                        required property var modelData
-                        readonly property bool isActive: modelData.name === studioHeader.editedDeckDisplay
-                        implicitHeight: 24
-                        leftPadding: 8
-                        rightPadding: 8
-                        topPadding: 0
-                        bottomPadding: 0
-                        hoverEnabled: true
-                        focusPolicy: Qt.NoFocus
-                        onClicked: {
-                            if (!isActive && win && win.service && typeof win.service.editDisplayInStudio === "function")
-                                win.service.editDisplayInStudio(modelData.name, modelData.canvasCols || 64, modelData.canvasRows || 18)
-                        }
-                        background: Rectangle {
-                            radius: 6
-                            color: hdrDeckBtn.isActive ? studioHeader.colors.accent
-                                : hdrDeckBtn.hovered ? studioHeader.colors.hover : "transparent"
-                        }
-                        contentItem: Text {
-                            text: hdrDeckBtn.modelData.label || hdrDeckBtn.modelData.name
-                            color: hdrDeckBtn.isActive ? studioHeader.colors.onAccent : studioHeader.colors.muted
-                            font.pixelSize: 11
-                            font.bold: hdrDeckBtn.isActive
-                            horizontalAlignment: Text.AlignHCenter
-                            verticalAlignment: Text.AlignVCenter
-                            textFormat: Text.PlainText
-                        }
-                    }
-                }
-            }
-        }
+        height: studioHeader.controlHeight
+        spacing: Math.round(8 * win.uiScale)
 
         // Live auto-save status pill (matches the green "Sauvegardé" pill UX).
         Rectangle {
             id: headerSaveBadge
             objectName: "headerSaveBadge"
-            visible: !!(win && win.store) && studioHeader.width >= 960
-            Layout.preferredHeight: 30
-            implicitWidth: headerSaveRow.implicitWidth + 18
-            radius: 8
+            visible: !!(win && win.store) && studioHeader.width >= 900
+            Layout.preferredHeight: studioHeader.controlHeight
+            implicitHeight: studioHeader.controlHeight
+            implicitWidth: headerSaveRow.implicitWidth + Math.round(20 * win.uiScale)
+            radius: studioHeader.controlRadius
             readonly property bool isSaved: studioHeader.saveState === "saved"
             readonly property bool isPending: studioHeader.saveState === "pending" || studioHeader.saveState === "saving"
             readonly property bool isError: studioHeader.saveState === "error" || studioHeader.saveState === "suspended"
@@ -614,13 +607,13 @@ Rectangle {
             RowLayout {
                 id: headerSaveRow
                 anchors.centerIn: parent
-                spacing: 6
+                spacing: Math.round(6 * win.uiScale)
                 Image {
                     visible: headerSaveBadge.isSaved
-                    Layout.preferredWidth: 13
-                    Layout.preferredHeight: 13
+                    Layout.preferredWidth: Math.max(13, Math.round(14 * win.uiScale))
+                    Layout.preferredHeight: Math.max(13, Math.round(14 * win.uiScale))
                     source: Qt.resolvedUrl("icons/actions/check.svg")
-                    sourceSize: Qt.size(26, 26)
+                    sourceSize: Qt.size(28, 28)
                     fillMode: Image.PreserveAspectFit
                     smooth: true
                     layer.enabled: visible
@@ -632,8 +625,8 @@ Rectangle {
                 }
                 Rectangle {
                     visible: !headerSaveBadge.isSaved
-                    Layout.preferredWidth: 7
-                    Layout.preferredHeight: 7
+                    Layout.preferredWidth: Math.max(7, Math.round(8 * win.uiScale))
+                    Layout.preferredHeight: Math.max(7, Math.round(8 * win.uiScale))
                     radius: 4
                     color: headerSaveBadge.isError ? studioHeader.colors.dangerText : studioHeader.colors.accent
                 }
@@ -650,7 +643,7 @@ Rectangle {
                     color: headerSaveBadge.isError ? studioHeader.colors.dangerText
                         : headerSaveBadge.isPending ? studioHeader.colors.accentText
                         : studioHeader.savedGreenText
-                    font.pixelSize: 12
+                    font.pixelSize: studioHeader.controlFontSize
                     font.bold: true
                     textFormat: Text.PlainText
                 }
@@ -660,24 +653,31 @@ Rectangle {
         Button {
             id: hideTrayBtn
             objectName: "hideToTrayButton"
-            width: 30
-            height: 30
-            implicitWidth: 30
-            implicitHeight: 30
+            Layout.preferredWidth: studioHeader.controlHeight
+            Layout.preferredHeight: studioHeader.controlHeight
+            width: studioHeader.controlHeight
+            height: studioHeader.controlHeight
+            implicitWidth: studioHeader.controlHeight
+            implicitHeight: studioHeader.controlHeight
             padding: 0
             hoverEnabled: true
+            focusPolicy: Qt.NoFocus
             Accessible.name: studioHeader.tr("studio.header.hideToTray", null, "Masquer dans le tray")
             onClicked: win.hideRequested()
-            background: StudioControlBackground {
-                owner: hideTrayBtn
-                ink: studioHeader.colors
-                flat: false
+            background: Rectangle {
+                radius: studioHeader.controlRadius
+                color: hideTrayBtn.down ? studioHeader.colors.pressed
+                    : hideTrayBtn.hovered ? studioHeader.colors.hover : studioHeader.colors.surface
+                border.width: hideTrayBtn.hovered ? 1.5 : 1
+                border.color: hideTrayBtn.hovered ? studioHeader.colors.accent : studioHeader.colors.border
+                Behavior on color { ColorAnimation { duration: 110 } }
+                Behavior on border.color { ColorAnimation { duration: 110 } }
             }
             contentItem: Item {
                 Image {
                     anchors.centerIn: parent
-                    width: 16
-                    height: 16
+                    width: Math.max(15, Math.round(16 * win.uiScale))
+                    height: Math.max(15, Math.round(16 * win.uiScale))
                     source: Qt.resolvedUrl("icons/actions/minimize-tray.svg")
                     sourceSize: Qt.size(32, 32)
                     fillMode: Image.PreserveAspectFit
