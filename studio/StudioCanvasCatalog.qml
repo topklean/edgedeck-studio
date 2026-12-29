@@ -123,7 +123,9 @@ ColumnLayout {
             if (targets.indexOf("deck") < 0) continue
             const catLow = String(act.category || "").toLowerCase()
             const svcs = Array.isArray(act.services) ? act.services : []
-            const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS" : "Utilitaires"
+            const grp = (catLow.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) ? "OBS"
+                : (catLow.indexOf("cam") >= 0 || svcs.indexOf("camera") >= 0) ? "Caméra"
+                : "Utilitaires"
             base.push({
                 kind: "plugin_action::" + act.id,
                 name: SD.describeAction(act, i18n).title,

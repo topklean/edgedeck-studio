@@ -70,6 +70,7 @@ var ACTION_TYPES = [
 var ACTION_CATEGORIES = [
     { id: "all",     labelKey: "streamdeck.cat.all",     fallback: "Tout",        icon: "studio/icons/categories/all.svg" },
     { id: "obs",     labelKey: "streamdeck.cat.obs",     fallback: "OBS",         icon: "studio/icons/brands/obs.svg", brand: true },
+    { id: "camera",  labelKey: "streamdeck.cat.camera",  fallback: "Caméra",      icon: "studio/icons/pages/video.svg" },
     { id: "audio",   labelKey: "streamdeck.cat.audio",   fallback: "Audio",       icon: "studio/icons/categories/audio.svg" },
     { id: "music",   labelKey: "streamdeck.cat.music",   fallback: "Multimédia",  icon: "studio/icons/pages/music.svg" },
     { id: "deck",    labelKey: "streamdeck.cat.deck",    fallback: "Deck",        icon: "studio/icons/pages/dashboard.svg" },
@@ -273,6 +274,7 @@ function categoryIdForAction(actionDef) {
     const cat = String(actionDef.category || "").trim().toLowerCase()
     const svcs = Array.isArray(actionDef.services) ? actionDef.services : []
     if (cat.indexOf("obs") >= 0 || svcs.indexOf("obs") >= 0) return "obs"
+    if (cat.indexOf("cam") >= 0 || svcs.indexOf("camera") >= 0) return "camera"
     if (cat.indexOf("audio") >= 0 || svcs.indexOf("audio") >= 0) return "audio"
     if (cat.indexOf("musi") >= 0 || svcs.indexOf("music") >= 0) return "music"
     if (cat === "deck") return "deck"

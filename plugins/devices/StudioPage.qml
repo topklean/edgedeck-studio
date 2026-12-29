@@ -50,6 +50,7 @@ DevicesView {
     readonly property bool camReady: !!camService && typeof camService.allCameras === "function"
     camerasList: camReady ? (camService.configRevision, camService.liveRevision, camService.allCameras()) : []
     cameraWorkerStatus: camReady ? camService.workerStatus : ({ available: false, ready: false, error: "" })
+    cameraLastError: camReady ? camService.lastError : ""
     cameraObsSources: sdReady && typeof sdRuntime.obsInputs === "function" ? sdRuntime.obsInputs() : []
     camRescanReal: camReady ? (() => camService.rescan()) : null
     camRenameReal: camReady ? ((cid, lbl) => camService.setCameraLabel(cid, lbl)) : null

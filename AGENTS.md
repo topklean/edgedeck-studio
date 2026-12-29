@@ -26,6 +26,7 @@
 - Préserver Qt 6/QML/Quickshell, Python, schéma 1, IDs, défauts, façades et services uniques (`DashboardStore` autorité persistante, pas de migration destructive, pas de duplication de lecteur/collecteur/worker).
 - Préserver gestes tactiles, Overview, navigation, lecteur Twitch hors page, aperçus Studio en direct lecture seule (synchronisés sur les services uniques du Deck, sans duplication de lecteur audio/vidéo ni déclenchement d’actions).
 - UI : tokens et composants du Design System uniquement (aucun contrôle Qt générique non habillé), `font.pixelSize` strictement entiers, compatibilité thèmes sombres + clair, zoom et gestes.
+- Localisation (i18n) : **toujours** penser à la prise en charge complète de la localisation (EN et FR) dès l’implémentation de tout nouveau widget, action, catégorie, paramètre, panneau Studio ou message utilisateur (`i18n/en.js` + `i18n/fr.js` synchronisés, aucune chaîne visible codée en dur sans clé `tr()`/`i18n.t()`, validé par `node tests/test_i18n.js`).
 - Synchroniser `docs/FUNCTIONALITIES.md` avec `core/LayoutCatalog.js` sur toute évolution fonctionnelle.
 
 ## 5. Commandes usuelles

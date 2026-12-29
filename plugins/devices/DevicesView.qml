@@ -37,6 +37,7 @@ Item {
     property var sdOpenEditorReal: null
     property var camerasList: []
     property var cameraWorkerStatus: ({ available: false, ready: false, error: "" })
+    property string cameraLastError: ""
     property var cameraObsSources: []
     property string selectedCameraId: ""
     property var camRescanReal: null
@@ -1125,6 +1126,7 @@ Item {
             zoom: page.studioZoom
             camera: page.selectedCameraDevice
             obsSources: page.cameraObsSources
+            lastError: page.cameraLastError
             onRenameRequested: (cid, lbl) => { if (typeof page.camRenameReal === "function") page.camRenameReal(cid, lbl) }
             onObsSourceChanged: (cid, src) => { if (typeof page.camSetObsSourceReal === "function") page.camSetObsSourceReal(cid, src) }
             onAutoReleaseChanged: (cid, sec) => { if (typeof page.camSetAutoReleaseReal === "function") page.camSetAutoReleaseReal(cid, sec) }

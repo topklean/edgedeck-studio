@@ -4,6 +4,7 @@ var CREATION_GROUPS = [
     { id: "Twitch", label: "Twitch", groups: ["Twitch"] },
     { id: "Streaming", label: "Streaming", groups: ["Streaming"] },
     { id: "OBS", label: "OBS", groups: ["OBS"] },
+    { id: "Caméra", label: "Caméra", groups: ["Caméra"] },
     { id: "Audio", label: "Audio", groups: ["Audio"] },
     { id: "Multimédia", label: "Multimédia", groups: ["Multimédia"] },
     { id: "Utilitaires", label: "Utilitaires", groups: ["Utilitaires"] }
@@ -134,6 +135,7 @@ function categoryIconInfo(group) {
     case "Twitch": return { path: "icons/brands/twitch.svg", brand: true };
     case "Streaming": return { path: "icons/categories/streaming.svg", brand: false };
     case "OBS": return { path: "icons/brands/obs.svg", brand: true };
+    case "Caméra": return { path: "icons/pages/video.svg", brand: false };
     case "Multimédia": return { path: "icons/categories/media.svg", brand: false };
     case "Utilitaires": return { path: "icons/categories/utilities.svg", brand: false };
     default: return { path: "icons/categories/utilities.svg", brand: false };

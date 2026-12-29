@@ -889,7 +889,10 @@ def run_worker() -> int:
     emit({"type": "worker_ready", "ok": True, "cameras": cams})
 
     try:
-        for raw_line in sys.stdin:
+        while True:
+            raw_line = sys.stdin.readline()
+            if not raw_line:
+                break
             line = raw_line.strip()
             if not line:
                 continue

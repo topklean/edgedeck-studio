@@ -21,6 +21,7 @@ Flickable {
     property real zoom: 1
     property var camera: null
     property var obsSources: []
+    property string lastError: ""
 
     signal renameRequested(string cameraId, string label)
     signal obsSourceChanged(string cameraId, string sourceName)
@@ -427,6 +428,25 @@ Flickable {
                     color: scroller.colors.muted
                     textFormat: Text.PlainText
                 }
+
+                Text {
+                    Layout.fillWidth: true
+                    text: scroller.tr("camera.wakeHint", null, "Note : en veille matérielle, la caméra ne s’active que lorsqu’une application (OBS, aperçu…) ouvre le flux vidéo ou que le mode Privacy est désactivé.")
+                    font.pixelSize: 11
+                    color: scroller.colors.muted
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
+
+                Text {
+                    Layout.fillWidth: true
+                    visible: !!scroller.lastError
+                    text: scroller.tr("camera.errorPrefix", { error: scroller.lastError }, "Dernière erreur matérielle : " + scroller.lastError)
+                    font.pixelSize: 11
+                    color: "#f87171"
+                    wrapMode: Text.Wrap
+                    textFormat: Text.PlainText
+                }
             }
         }
 
@@ -563,17 +583,18 @@ Flickable {
                 text: {
                     if (!panel.cam) return ""
                     const ctrlNames = Object.keys(panel.ctrls)
+                    const stepLbl = scroller.tr("camera.diag.step", null, "pas")
                     const ctrlLines = ctrlNames.map(k => {
                         const c = panel.ctrls[k]
-                        return "• " + k + " : " + c.value + " [" + c.min + " .. " + c.max + ", pas " + c.step + "]"
+                        return "• " + k + " : " + c.value + " [" + c.min + " .. " + c.max + ", " + stepLbl + " " + c.step + "]"
                     })
                     const xuLines = (panel.cam.xuUnits || []).map(u =>
                         "• Unit " + u.unitId + " : " + u.guid + " (" + u.numControls + " ctrl, bm=" + (u.bmControls || "-") + ")"
                     )
                     return "V4L2 (" + ctrlNames.length + ") :\n"
-                        + (ctrlLines.length > 0 ? ctrlLines.join("\n") : "  Aucun contrôle exposé")
-                        + "\n\nUVC Extension Units (" + xuLines.length + ", actif = unit " + (panel.cam.xuUnitId || 0) + ") :\n"
-                        + (xuLines.length > 0 ? xuLines.join("\n") : "  Aucune Extension Unit détectée")
+                        + (ctrlLines.length > 0 ? ctrlLines.join("\n") : ("  " + scroller.tr("camera.diag.noControls", null, "Aucun contrôle exposé")))
+                        + "\n\nUVC Extension Units (" + xuLines.length + ", " + scroller.tr("camera.diag.activeUnit", null, "unité active") + " = " + (panel.cam.xuUnitId || 0) + ") :\n"
+                        + (xuLines.length > 0 ? xuLines.join("\n") : ("  " + scroller.tr("camera.diag.noXu", null, "Aucune Extension Unit détectée")))
                 }
                 font.pixelSize: 11
                 color: scroller.colors.muted
