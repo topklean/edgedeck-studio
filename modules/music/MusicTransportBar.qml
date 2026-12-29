@@ -57,10 +57,14 @@ Rectangle {
                 property real grabOffsetY: 0
                 onPressed: mouse => {
                     host.wakeChrome()
-                    host.dockDragging = true
+                    if (!transportBar.parent) return
+                    const curX = transportBar.x
+                    const curY = transportBar.y
                     const pt = mapToItem(transportBar.parent, mouse.x, mouse.y)
-                    grabOffsetX = pt.x - transportBar.x
-                    grabOffsetY = pt.y - transportBar.y
+                    grabOffsetX = pt.x - curX
+                    grabOffsetY = pt.y - curY
+                    host.updateDockDrag(curX, curY, transportBar.width, transportBar.height)
+                    host.dockDragging = true
                 }
                 onPositionChanged: mouse => {
                     if (!pressed || !transportBar.parent) return
