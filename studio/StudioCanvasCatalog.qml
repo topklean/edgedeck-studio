@@ -833,21 +833,18 @@ ColumnLayout {
             id: splitHandleRect
             objectName: "canvasCatalogSplitHandle"
             readonly property bool activeHandle: !canvasPanel.canvasMaximized && !canvasPanel.catalogCollapsed && (SplitHandle.pressed || SplitHandle.hovered)
-            implicitHeight: canvasPanel.canvasMaximized ? 0 : (canvasPanel.catalogCollapsed ? 6 : 8)
+            implicitHeight: canvasPanel.canvasMaximized ? 0 : 12
             visible: !canvasPanel.canvasMaximized
             enabled: !canvasPanel.canvasMaximized && !canvasPanel.catalogCollapsed
-            color: activeHandle ? canvasPanel.editorColors.accent : canvasPanel.editorColors.bg
+            color: canvasPanel.editorColors.bg
 
             Rectangle {
-                visible: !canvasPanel.canvasMaximized && !canvasPanel.catalogCollapsed
+                visible: splitHandleRect.activeHandle
                 anchors.centerIn: parent
-                width: 42
-                height: 2
-                radius: 1
-                color: splitHandleRect.activeHandle
-                    ? canvasPanel.editorColors.onAccent
-                    : canvasPanel.editorColors.border
-                opacity: splitHandleRect.activeHandle ? 0.95 : 0.85
+                width: parent.width
+                height: 3
+                radius: 1.5
+                color: canvasPanel.editorColors.accent
             }
         }
 

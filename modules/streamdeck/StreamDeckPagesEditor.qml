@@ -932,13 +932,22 @@ SplitView {
     readonly property var accentSwatches: SD.ACCENT_SWATCHES
 
     handle: Rectangle {
-        readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 8
+        readonly property bool isPagesHandle: x <= pagesPane.x + pagesPane.width + 14
         readonly property bool lockHandle: editor.canvasMaximized || ((editor.pagesCollapsed || editor.pagesAnimating) && isPagesHandle)
-        implicitWidth: 6
+        readonly property bool activeHandle: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
+        implicitWidth: 12
         visible: !editor.canvasMaximized
         enabled: !lockHandle
-        color: !lockHandle && (SplitHandle.pressed || SplitHandle.hovered)
-            ? editor.colors.accent : editor.colors.bg
+        color: editor.colors.bg
+
+        Rectangle {
+            visible: parent.activeHandle
+            anchors.centerIn: parent
+            width: 3
+            height: parent.height
+            radius: 1.5
+            color: editor.colors.accent
+        }
     }
 
     // Shared icon tool button matching StudioCanvasCatalog.CanvasToolButton pixel-for-pixel
@@ -2003,9 +2012,20 @@ SplitView {
                 Layout.fillHeight: true
                 orientation: Qt.Vertical
                 handle: Rectangle {
-                    implicitHeight: 6
-                    visible: !editor.canvasMaximized && !editor.catalogCollapsed
-                    color: (SplitHandle.pressed || SplitHandle.hovered) ? editor.colors.accent : editor.colors.bg
+                    readonly property bool activeHandle: !editor.canvasMaximized && !editor.catalogCollapsed && (SplitHandle.pressed || SplitHandle.hovered)
+                    implicitHeight: editor.canvasMaximized ? 0 : 12
+                    visible: !editor.canvasMaximized
+                    enabled: !editor.canvasMaximized && !editor.catalogCollapsed
+                    color: editor.colors.bg
+
+                    Rectangle {
+                        visible: parent.activeHandle
+                        anchors.centerIn: parent
+                        width: parent.width
+                        height: 3
+                        radius: 1.5
+                        color: editor.colors.accent
+                    }
                 }
 
                 // TOP: Stream Deck Header + Hardware Bezel unified inside StudioSection
