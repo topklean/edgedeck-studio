@@ -138,10 +138,17 @@ V4L2_CONTROLS = {
     "zoom": 0x009A090D,                  # V4L2_CID_ZOOM_ABSOLUTE
     "focus_auto": 0x009A090C,            # V4L2_CID_FOCUS_AUTO
     "focus": 0x009A090A,                 # V4L2_CID_FOCUS_ABSOLUTE
-    "exposure_auto": 0x009A0901,         # V4L2_CID_EXPOSURE_AUTO
+    "exposure_auto": 0x009A0901,         # V4L2_CID_EXPOSURE_AUTO (1=Manual, 3=Auto)
     "exposure": 0x009A0902,              # V4L2_CID_EXPOSURE_ABSOLUTE
+    "exposure_auto_priority": 0x009A0903,# V4L2_CID_EXPOSURE_AUTO_PRIORITY
+    "gain": 0x00980913,                  # V4L2_CID_GAIN
+    "hflip": 0x00980914,                 # V4L2_CID_HFLIP
+    "vflip": 0x00980915,                 # V4L2_CID_VFLIP
+    "power_line_frequency": 0x00980918,  # V4L2_CID_POWER_LINE_FREQUENCY (0=Off,1=50Hz,2=60Hz)
     "wb_auto": 0x0098090C,               # V4L2_CID_AUTO_WHITE_BALANCE
     "wb_temp": 0x0098091A,               # V4L2_CID_WHITE_BALANCE_TEMPERATURE
+    "sharpness": 0x0098091B,             # V4L2_CID_SHARPNESS
+    "backlight_compensation": 0x0098091C,# V4L2_CID_BACKLIGHT_COMPENSATION
     "brightness": 0x00980900,            # V4L2_CID_BRIGHTNESS
     "contrast": 0x00980901,              # V4L2_CID_CONTRAST
     "saturation": 0x00980902,            # V4L2_CID_SATURATION
@@ -150,8 +157,15 @@ V4L2_CONTROLS = {
 V4L2_IMAGE_CONTROLS = (
     "focus_auto",
     "focus",
+    "exposure_auto",
+    "exposure",
+    "exposure_auto_priority",
+    "gain",
     "wb_auto",
     "wb_temp",
+    "sharpness",
+    "power_line_frequency",
+    "backlight_compensation",
     "brightness",
     "contrast",
     "saturation",
@@ -176,6 +190,7 @@ MODEL_SPECS = {
             "whiteboard": True,
             "overhead": True,
             "privacy": True,
+            "audioModes": False,
         },
     },
     "4c04": {
@@ -191,6 +206,7 @@ MODEL_SPECS = {
             "whiteboard": True,
             "overhead": False,
             "privacy": True,
+            "audioModes": True,
         },
     },
     "4c05": {
@@ -206,6 +222,7 @@ MODEL_SPECS = {
             "whiteboard": True,
             "overhead": False,
             "privacy": True,
+            "audioModes": True,
         },
     },
 }
@@ -223,24 +240,40 @@ GENERIC_MODEL_SPEC = {
         "whiteboard": True,
         "overhead": False,
         "privacy": True,
+        "audioModes": False,
     },
 }
 
-# Known Insta360 UVC Extension Unit GUIDs (SDK / linkctl / Link2Cam)
+# Known Insta360 UVC Extension Unit GUIDs (SDK / linkctl / Link2Cam / open-360-link)
 KNOWN_XU_GUIDS = (
+    "faf1672d-b71b-4793-8c91-7b1c9b7f95f8",
     "5128a120-21c5-404c-a664-9a4b7d646022",
     "24b04923-5130-4f7c-b39d-933f3b3c3c9d",
 )
 
 # UVC XU selector/payload map (Insta360 Link series)
-# Selector 0x02: mode / AI tracking / DeskView / Whiteboard / Overhead
-# Selector 0x03: AI tracking framing (head / half_body / full_body)
-# Selector 0x04: Privacy / gimbal sleep
 XU_SELECTORS = {
     "mode": 0x02,
     "framing": 0x03,
     "privacy": 0x04,
     "gesture": 0x05,
+    "hdr": 0x06,
+    "orientation": 0x07,
+    "audio_mode": 0x08,
+    "tracking_speed": 0x09,
+    "auto_sleep": 0x0A,
+}
+
+TRACKING_SPEED_PAYLOADS = {
+    "slow": bytes([0x00]),
+    "normal": bytes([0x01]),
+    "fast": bytes([0x02]),
+}
+
+AUDIO_MODE_PAYLOADS = {
+    "voice_focus": bytes([0x00]),
+    "voice_suppression": bytes([0x01]),
+    "music_balance": bytes([0x02]),
 }
 
 GESTURE_BIT_TRACKING = 0x02
@@ -664,12 +697,20 @@ class CameraController:
                     raw_g = self.backend.get_xu(dev["devicePath"], int(dev["xuUnitId"]), XU_SELECTORS["gesture"])
                     if raw_g and len(raw_g) >= 1:
                         g_mask = int(raw_g[0]) & GESTURE_ALL_MASK
+                exp_auto_raw = ctrls.get("exposure_auto", {}).get("value", 3 if prev.get("exposure_auto", True) else 1)
                 self._state[cid] = {
                     "pan": int(pan_val),
                     "tilt": int(tilt_val),
                     "zoom": int(zoom_val),
                     "focus_auto": bool(ctrls.get("focus_auto", {}).get("value", prev.get("focus_auto", True))),
                     "focus": int(ctrls.get("focus", {}).get("value", prev.get("focus", 0))),
+                    "exposure_auto": int(exp_auto_raw) != 1,
+                    "exposure": int(ctrls.get("exposure", {}).get("value", prev.get("exposure", 166))),
+                    "exposure_auto_priority": bool(ctrls.get("exposure_auto_priority", {}).get("value", prev.get("exposure_auto_priority", False))),
+                    "gain": int(ctrls.get("gain", {}).get("value", prev.get("gain", 0))),
+                    "sharpness": int(ctrls.get("sharpness", {}).get("value", prev.get("sharpness", 0))),
+                    "power_line_frequency": int(ctrls.get("power_line_frequency", {}).get("value", prev.get("power_line_frequency", 1))),
+                    "backlight_compensation": int(ctrls.get("backlight_compensation", {}).get("value", prev.get("backlight_compensation", 0))),
                     "wb_auto": bool(ctrls.get("wb_auto", {}).get("value", prev.get("wb_auto", True))),
                     "wb_temp": int(ctrls.get("wb_temp", {}).get("value", prev.get("wb_temp", 4500))),
                     "brightness": int(ctrls.get("brightness", {}).get("value", prev.get("brightness", 0))),
@@ -677,8 +718,14 @@ class CameraController:
                     "saturation": int(ctrls.get("saturation", {}).get("value", prev.get("saturation", 0))),
                     "tracking": bool(prev.get("tracking", False)),
                     "framing": str(prev.get("framing", "half_body")),
+                    "trackingSpeed": str(prev.get("trackingSpeed", "normal")),
                     "mode": str(prev.get("mode", "normal")),
                     "privacy": bool(prev.get("privacy", False)),
+                    "hdr": bool(prev.get("hdr", False)),
+                    "mirror": bool(ctrls.get("hflip", {}).get("value", prev.get("mirror", False))),
+                    "flip": bool(ctrls.get("vflip", {}).get("value", prev.get("flip", False))),
+                    "autoSleep": bool(prev.get("autoSleep", True)),
+                    "audioMode": str(prev.get("audioMode", "voice_focus")),
                     "gestureMask": g_mask,
                     "lastGestureMask": int(prev.get("lastGestureMask", g_mask or GESTURE_ALL_MASK)) & GESTURE_ALL_MASK or GESTURE_ALL_MASK,
                     "gesturesEnabled": g_mask != 0,
@@ -835,6 +882,12 @@ class CameraController:
                 if val is not None and int(val) != int(st.get("focus", val)):
                     st["focus"] = int(val)
                     ctrls["focus"]["value"] = int(val)
+                    changed = True
+            if st.get("exposure_auto") and "exposure" in ctrls:
+                val = self.backend.get_control(dev["devicePath"], "exposure")
+                if val is not None and int(val) != int(st.get("exposure", val)):
+                    st["exposure"] = int(val)
+                    ctrls["exposure"]["value"] = int(val)
                     changed = True
         if changed:
             self._emit_camera_update(cid)
@@ -1005,6 +1058,71 @@ class CameraController:
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "gestureMask": st.get("gestureMask", 0), "gesturesEnabled": st.get("gesturesEnabled", False)}
 
+            if cmd in ("set_hdr", "toggle_hdr"):
+                desired = (not bool(st.get("hdr", False))) if cmd == "toggle_hdr" else bool(msg.get("enabled", False))
+                ok, err = self.backend.send_xu(
+                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["hdr"], bytes([0x01 if desired else 0x00])
+                )
+                if ok:
+                    st["hdr"] = desired
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "hdr": st.get("hdr", False)}
+
+            if cmd in ("set_mirror", "set_flip"):
+                is_mirror = (cmd == "set_mirror")
+                desired = bool(msg.get("enabled", False))
+                ctrls = dev.get("controls") or {}
+                v4l_key = "hflip" if is_mirror else "vflip"
+                if v4l_key in ctrls:
+                    ok, err = self.backend.set_control(dev["devicePath"], v4l_key, 1 if desired else 0)
+                    if ok:
+                        ctrls[v4l_key]["value"] = 1 if desired else 0
+                else:
+                    next_m = desired if is_mirror else bool(st.get("mirror", False))
+                    next_f = desired if not is_mirror else bool(st.get("flip", False))
+                    orient_byte = (0x01 if next_m else 0x00) | (0x02 if next_f else 0x00)
+                    ok, err = self.backend.send_xu(
+                        dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["orientation"], bytes([orient_byte])
+                    )
+                if ok:
+                    st["mirror" if is_mirror else "flip"] = desired
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "mirror": st.get("mirror", False), "flip": st.get("flip", False)}
+
+            if cmd == "set_tracking_speed":
+                spd = str(msg.get("speed") or "normal").strip().lower()
+                if spd not in TRACKING_SPEED_PAYLOADS:
+                    return {"ok": False, "error": f"invalid_tracking_speed:{spd}"}
+                ok, err = self.backend.send_xu(
+                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["tracking_speed"], TRACKING_SPEED_PAYLOADS[spd]
+                )
+                if ok:
+                    st["trackingSpeed"] = spd
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "trackingSpeed": spd}
+
+            if cmd == "set_auto_sleep":
+                desired = bool(msg.get("enabled", True))
+                ok, err = self.backend.send_xu(
+                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["auto_sleep"], bytes([0x01 if desired else 0x00])
+                )
+                if ok:
+                    st["autoSleep"] = desired
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "autoSleep": desired}
+
+            if cmd == "set_audio_mode":
+                amode = str(msg.get("audioMode") or "voice_focus").strip().lower()
+                if amode not in AUDIO_MODE_PAYLOADS:
+                    return {"ok": False, "error": f"invalid_audio_mode:{amode}"}
+                ok, err = self.backend.send_xu(
+                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["audio_mode"], AUDIO_MODE_PAYLOADS[amode]
+                )
+                if ok:
+                    st["audioMode"] = amode
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "audioMode": amode}
+
             if cmd == "set_control":
                 ctrl_name = str(msg.get("control") or "").strip().lower()
                 if ctrl_name not in V4L2_CONTROLS:
@@ -1013,11 +1131,17 @@ class CameraController:
                 if ctrl_name not in ctrls:
                     return {"ok": False, "error": f"unsupported_control:{ctrl_name}"}
                 raw_val = msg.get("value")
-                if ctrl_name in ("focus_auto", "wb_auto"):
+                if ctrl_name in ("focus_auto", "wb_auto", "exposure_auto_priority"):
                     val = 1 if bool(raw_val) else 0
+                elif ctrl_name == "exposure_auto":
+                    # V4L2_CID_EXPOSURE_AUTO: 3 = Aperture Priority (Auto), 1 = Manual
+                    if isinstance(raw_val, bool):
+                        val = 3 if raw_val else 1
+                    else:
+                        val = 3 if int(raw_val) != 1 else 1
                 else:
                     val = self._clamp_ctrl(dev, ctrl_name, int(round(float(raw_val))))
-                # Auto-disable focus_auto / wb_auto before manual focus / wb_temp write
+                # Auto-disable focus_auto / wb_auto / exposure_auto before manual write
                 if ctrl_name == "focus" and "focus_auto" in ctrls and st.get("focus_auto"):
                     ok_a, _ = self.backend.set_control(dev["devicePath"], "focus_auto", 0)
                     if ok_a:
@@ -1028,11 +1152,21 @@ class CameraController:
                     if ok_a:
                         st["wb_auto"] = False
                         ctrls["wb_auto"]["value"] = 0
+                if ctrl_name == "exposure" and "exposure_auto" in ctrls and st.get("exposure_auto"):
+                    ok_a, _ = self.backend.set_control(dev["devicePath"], "exposure_auto", 1)
+                    if ok_a:
+                        st["exposure_auto"] = False
+                        ctrls["exposure_auto"]["value"] = 1
                 ok, err = self.backend.set_control(dev["devicePath"], ctrl_name, val)
                 if ok:
-                    st[ctrl_name] = bool(val) if ctrl_name in ("focus_auto", "wb_auto") else int(val)
+                    if ctrl_name in ("focus_auto", "wb_auto", "exposure_auto_priority"):
+                        st[ctrl_name] = bool(val)
+                    elif ctrl_name == "exposure_auto":
+                        st["exposure_auto"] = (val != 1)
+                    else:
+                        st[ctrl_name] = int(val)
                     ctrls[ctrl_name]["value"] = int(val)
-                    # When enabling auto WB or auto focus, read back the camera's live value
+                    # When enabling auto WB, auto focus or auto exposure, read back live value
                     if ctrl_name == "wb_auto" and bool(val) and "wb_temp" in ctrls:
                         live_wb = self.backend.get_control(dev["devicePath"], "wb_temp")
                         if live_wb is not None:
@@ -1053,6 +1187,16 @@ class CameraController:
                             self._schedule_auto_readback(cid, 0.9)
                         else:
                             self._schedule_auto_readback(cid, 0.0)
+                    elif ctrl_name == "exposure_auto" and val != 1 and "exposure" in ctrls:
+                        live_e = self.backend.get_control(dev["devicePath"], "exposure")
+                        if live_e is not None:
+                            st["exposure"] = int(live_e)
+                            ctrls["exposure"]["value"] = int(live_e)
+                        if self.coalesce_sec > 0:
+                            self._schedule_auto_readback(cid, 0.4)
+                            self._schedule_auto_readback(cid, 0.9)
+                        else:
+                            self._schedule_auto_readback(cid, 0.0)
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "control": ctrl_name, "value": st.get(ctrl_name)}
 
@@ -1060,15 +1204,25 @@ class CameraController:
                 ctrls = dev.get("controls") or {}
                 ok_all = True
                 last_err = ""
-                # Apply manual values first, then auto toggles if defaults are auto
-                ordered = ("focus", "focus_auto", "wb_temp", "wb_auto", "brightness", "contrast", "saturation")
+                ordered = (
+                    "focus", "focus_auto",
+                    "exposure", "exposure_auto", "exposure_auto_priority",
+                    "gain", "wb_temp", "wb_auto",
+                    "sharpness", "power_line_frequency", "backlight_compensation",
+                    "brightness", "contrast", "saturation",
+                )
                 for cname in ordered:
                     if cname not in ctrls:
                         continue
                     def_val = int(ctrls[cname]["default"])
                     ok, err = self.backend.set_control(dev["devicePath"], cname, def_val)
                     if ok:
-                        st[cname] = bool(def_val) if cname in ("focus_auto", "wb_auto") else def_val
+                        if cname in ("focus_auto", "wb_auto", "exposure_auto_priority"):
+                            st[cname] = bool(def_val)
+                        elif cname == "exposure_auto":
+                            st["exposure_auto"] = (def_val != 1)
+                        else:
+                            st[cname] = def_val
                         ctrls[cname]["value"] = def_val
                     else:
                         ok_all = False

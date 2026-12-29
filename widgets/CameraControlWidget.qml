@@ -69,7 +69,7 @@ Design.EdgeSurface {
     property string _streamErr: ""
     property string _presetFeedback: ""
     property bool _showImageControls: false
-    readonly property bool hasImageControls: !!(camCtrls.focus_auto || camCtrls.focus || camCtrls.wb_auto || camCtrls.wb_temp || camCtrls.brightness || camCtrls.contrast || camCtrls.saturation)
+    readonly property bool hasImageControls: !!(camCtrls.focus_auto || camCtrls.focus || camCtrls.exposure_auto || camCtrls.exposure || camCtrls.gain || camCtrls.sharpness || camCtrls.wb_auto || camCtrls.wb_temp || camCtrls.brightness || camCtrls.contrast || camCtrls.saturation)
 
     function _flashPresetFeedback(msg) {
         _presetFeedback = msg
@@ -512,6 +512,14 @@ Design.EdgeSurface {
                         }
                         CamBtn {
                             Layout.fillWidth: true; implicitHeight: 30
+                            visible: !!root.camCtrls.exposure_auto
+                            activeState: !!root.camState.exposure_auto
+                            enabled: !root.preview && root.isOnline
+                            text: root.tr("widget.cameraControl.aeShort", null, "AE")
+                            onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.setControl(root.cam.id, "exposure_auto", !root.camState.exposure_auto) }
+                        }
+                        CamBtn {
+                            Layout.fillWidth: true; implicitHeight: 30
                             visible: !!root.camCtrls.wb_auto
                             activeState: !!root.camState.wb_auto
                             enabled: !root.preview && root.isOnline
@@ -529,10 +537,13 @@ Design.EdgeSurface {
                     Repeater {
                         model: [
                             { key: "focus",      labelKey: "camera.image.focus",      fallback: "Focus",      unit: "" },
+                            { key: "exposure",   labelKey: "camera.image.exposure",   fallback: "Exposition", unit: "" },
+                            { key: "gain",       labelKey: "camera.image.gain",       fallback: "Gain",       unit: "" },
                             { key: "wb_temp",    labelKey: "camera.image.wbTemp",     fallback: "WB (K)",     unit: "K" },
                             { key: "brightness", labelKey: "camera.image.brightness", fallback: "Luminosité", unit: "" },
                             { key: "contrast",   labelKey: "camera.image.contrast",   fallback: "Contraste",  unit: "" },
-                            { key: "saturation", labelKey: "camera.image.saturation", fallback: "Saturation", unit: "" }
+                            { key: "saturation", labelKey: "camera.image.saturation", fallback: "Saturation", unit: "" },
+                            { key: "sharpness",  labelKey: "camera.image.sharpness",  fallback: "Netteté",    unit: "" }
                         ]
                         delegate: ColumnLayout {
                             id: imgSliderRow

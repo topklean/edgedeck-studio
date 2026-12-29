@@ -32,6 +32,13 @@ class MockCameraBackend:
             "zoom": {"id": cam_w.V4L2_CONTROLS["zoom"], "min": 100, "max": 400, "step": 1, "default": 100, "value": 100},
             "focus_auto": {"id": cam_w.V4L2_CONTROLS["focus_auto"], "min": 0, "max": 1, "step": 1, "default": 1, "value": 1},
             "focus": {"id": cam_w.V4L2_CONTROLS["focus"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
+            "exposure_auto": {"id": cam_w.V4L2_CONTROLS["exposure_auto"], "min": 1, "max": 3, "step": 1, "default": 3, "value": 3},
+            "exposure": {"id": cam_w.V4L2_CONTROLS["exposure"], "min": 3, "max": 2047, "step": 1, "default": 166, "value": 166},
+            "exposure_auto_priority": {"id": cam_w.V4L2_CONTROLS["exposure_auto_priority"], "min": 0, "max": 1, "step": 1, "default": 0, "value": 0},
+            "gain": {"id": cam_w.V4L2_CONTROLS["gain"], "min": 0, "max": 100, "step": 1, "default": 0, "value": 0},
+            "sharpness": {"id": cam_w.V4L2_CONTROLS["sharpness"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
+            "power_line_frequency": {"id": cam_w.V4L2_CONTROLS["power_line_frequency"], "min": 0, "max": 2, "step": 1, "default": 1, "value": 1},
+            "backlight_compensation": {"id": cam_w.V4L2_CONTROLS["backlight_compensation"], "min": 0, "max": 1, "step": 1, "default": 0, "value": 0},
             "wb_auto": {"id": cam_w.V4L2_CONTROLS["wb_auto"], "min": 0, "max": 1, "step": 1, "default": 1, "value": 1},
             "wb_temp": {"id": cam_w.V4L2_CONTROLS["wb_temp"], "min": 2000, "max": 10000, "step": 100, "default": 4500, "value": 4500},
             "brightness": {"id": cam_w.V4L2_CONTROLS["brightness"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
@@ -325,6 +332,43 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertTrue(r3["ok"])
         self.assertTrue(r3["gesturesEnabled"])
         self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["gesture"], bytes([0x06])))
+
+    def test_exposure_gain_antiflicker_and_xu_extensions(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        # Manual exposure auto-disables exposure_auto (1 = Manual)
+        r_exp = ctrl.handle_command({"type": "set_control", "control": "exposure", "value": 300})
+        self.assertTrue(r_exp["ok"])
+        self.assertEqual(backend.set_calls[-2:], [("/dev/video2", "exposure_auto", 1), ("/dev/video2", "exposure", 300)])
+        self.assertFalse(ctrl.snapshot()[0]["state"]["exposure_auto"])
+
+        # Gain, sharpness, anti-flicker 50Hz/60Hz, backlight
+        self.assertTrue(ctrl.handle_command({"type": "set_control", "control": "gain", "value": 42})["ok"])
+        self.assertTrue(ctrl.handle_command({"type": "set_control", "control": "sharpness", "value": 70})["ok"])
+        self.assertTrue(ctrl.handle_command({"type": "set_control", "control": "power_line_frequency", "value": 2})["ok"])
+        self.assertTrue(ctrl.handle_command({"type": "set_control", "control": "backlight_compensation", "value": 1})["ok"])
+        st = ctrl.snapshot()[0]["state"]
+        self.assertEqual(st["gain"], 42)
+        self.assertEqual(st["sharpness"], 70)
+        self.assertEqual(st["power_line_frequency"], 2)
+        self.assertEqual(st["backlight_compensation"], 1)
+
+        # XU extensions: HDR, mirror, flip, tracking speed, auto-sleep, audio mode
+        self.assertTrue(ctrl.handle_command({"type": "toggle_hdr"})["hdr"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["hdr"], bytes([0x01])))
+        self.assertTrue(ctrl.handle_command({"type": "set_mirror", "enabled": True})["mirror"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["orientation"], bytes([0x01])))
+        self.assertTrue(ctrl.handle_command({"type": "set_flip", "enabled": True})["flip"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["orientation"], bytes([0x03])))
+        self.assertTrue(ctrl.handle_command({"type": "set_tracking_speed", "speed": "fast"})["ok"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["tracking_speed"], cam_w.TRACKING_SPEED_PAYLOADS["fast"]))
+        self.assertTrue(ctrl.handle_command({"type": "set_auto_sleep", "enabled": False})["ok"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["auto_sleep"], bytes([0x00])))
+        self.assertTrue(ctrl.handle_command({"type": "set_audio_mode", "audioMode": "music_balance"})["ok"])
+        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["audio_mode"], cam_w.AUDIO_MODE_PAYLOADS["music_balance"]))
 
 
 class CameraConfigTests(unittest.TestCase):

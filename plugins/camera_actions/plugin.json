@@ -45,6 +45,18 @@
       ]
     },
     {
+      "id": "camera_actions.hdr_toggle",
+      "name": "HDR caméra ON/OFF",
+      "description": "Activer ou couper le HDR matériel de la caméra",
+      "category": "Caméra",
+      "icon": "studio/icons/pages/lights.svg",
+      "targets": ["streamdeck", "deck"],
+      "serviceCommand": "camera.toggle_hdr",
+      "params": [
+        { "key": "cameraId", "type": "string", "label": "Caméra (auto si vide)", "source": "camera_devices", "placeholder": "Caméra active par défaut" }
+      ]
+    },
+    {
       "id": "camera_actions.preset_recall",
       "name": "Rappeler un preset caméra",
       "description": "Rappeler une position Pan/Tilt/Zoom sauvegardée",

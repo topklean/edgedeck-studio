@@ -52,6 +52,12 @@ Item {
     property var camTogglePrivacyReal: null
     property var camToggleGesturesReal: null
     property var camSetGestureMaskReal: null
+    property var camSetHdrReal: null
+    property var camSetMirrorReal: null
+    property var camSetFlipReal: null
+    property var camSetTrackingSpeedReal: null
+    property var camSetAutoSleepReal: null
+    property var camSetAudioModeReal: null
     property var camCenterPtzReal: null
     property var camStepPtzReal: null
     property var camSetControlReal: null
@@ -1146,6 +1152,12 @@ Item {
             onTogglePrivacyRequested: cid => { if (typeof page.camTogglePrivacyReal === "function") page.camTogglePrivacyReal(cid) }
             onToggleGesturesRequested: cid => { if (typeof page.camToggleGesturesReal === "function") page.camToggleGesturesReal(cid) }
             onGestureMaskChanged: (cid, mask) => { if (typeof page.camSetGestureMaskReal === "function") page.camSetGestureMaskReal(cid, mask) }
+            onSetHdrRequested: (cid, en) => { if (typeof page.camSetHdrReal === "function") page.camSetHdrReal(cid, en) }
+            onSetMirrorRequested: (cid, en) => { if (typeof page.camSetMirrorReal === "function") page.camSetMirrorReal(cid, en) }
+            onSetFlipRequested: (cid, en) => { if (typeof page.camSetFlipReal === "function") page.camSetFlipReal(cid, en) }
+            onTrackingSpeedChanged: (cid, spd) => { if (typeof page.camSetTrackingSpeedReal === "function") page.camSetTrackingSpeedReal(cid, spd) }
+            onSetAutoSleepRequested: (cid, en) => { if (typeof page.camSetAutoSleepReal === "function") page.camSetAutoSleepReal(cid, en) }
+            onAudioModeChanged: (cid, am) => { if (typeof page.camSetAudioModeReal === "function") page.camSetAudioModeReal(cid, am) }
             onCenterPtzRequested: cid => { if (typeof page.camCenterPtzReal === "function") page.camCenterPtzReal(cid) }
             onStepPtzRequested: (cid, axis, delta) => { if (typeof page.camStepPtzReal === "function") page.camStepPtzReal(cid, axis, delta) }
             onSetControlRequested: (cid, ctrl, val) => { if (typeof page.camSetControlReal === "function") page.camSetControlReal(cid, ctrl, val) }

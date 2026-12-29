@@ -64,6 +64,12 @@ DevicesView {
     camTogglePrivacyReal: camReady ? (cid => camService.togglePrivacy(cid)) : null
     camToggleGesturesReal: camReady ? (cid => camService.toggleGestures(cid)) : null
     camSetGestureMaskReal: camReady ? ((cid, mask) => camService.setGestureMask(cid, mask)) : null
+    camSetHdrReal: camReady ? ((cid, en) => camService.setHdr(cid, en)) : null
+    camSetMirrorReal: camReady ? ((cid, en) => camService.setMirror(cid, en)) : null
+    camSetFlipReal: camReady ? ((cid, en) => camService.setFlip(cid, en)) : null
+    camSetTrackingSpeedReal: camReady ? ((cid, spd) => camService.setTrackingSpeed(cid, spd)) : null
+    camSetAutoSleepReal: camReady ? ((cid, en) => camService.setAutoSleep(cid, en)) : null
+    camSetAudioModeReal: camReady ? ((cid, am) => camService.setAudioMode(cid, am)) : null
     camCenterPtzReal: camReady ? (cid => camService.centerPtz(cid)) : null
     camStepPtzReal: camReady ? ((cid, axis, delta) => camService.stepPtz(cid, axis, delta)) : null
     camSetControlReal: camReady ? ((cid, ctrl, val) => camService.setControl(cid, ctrl, val)) : null
