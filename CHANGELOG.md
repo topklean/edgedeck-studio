@@ -2,6 +2,14 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.10` (2026-12-29)
+
+### Deck & Stream Deck — Sous-catégories visuelles dans la catégorie OBS
+- **Regroupement visuel en 5 sous-catégories OBS sans ajout de bouton dans la barre des catégories** (`studio/StudioCatalog.js`, `studio/StudioCanvasCatalog.qml`, `modules/streamdeck/StreamDeck.js`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `i18n/fr.js`, `i18n/en.js`) :
+  - En sélectionnant **OBS** (Grille ou Liste, côté Deck comme côté Stream Deck), les widgets sont affichés en 5 sous-sections empilées avec icône, titre discret, compteur et ligne de séparation : **Scènes & Mode Studio**, **Sources & Filtres**, **Direct, Capture & Replay**, **Audio & Média**, **Configuration & Outils**.
+  - En vue **Tout**, la section OBS reste un bloc unique trié dans ce même ordre logique.
+- **i18n & QA** : `2 597` clés `en`/`fr` en parité stricte ; `test_studio_catalog.js` (`431`), `test_streamdeck.js` (`139`), `test_i18n.js`, `tst_StreamDeckView.qml` (`10/10`) et `qmllint` **PASS**.
+
 ## `0.8.9` (2026-12-29)
 
 ### Stream Deck — Respect de la confirmation de suppression globale
