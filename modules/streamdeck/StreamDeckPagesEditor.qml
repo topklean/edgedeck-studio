@@ -532,7 +532,7 @@ SplitView {
     }
     readonly property var actionSections: {
         void activeLocale
-        return SD.groupActionsByCategory(filteredCatalogActions, i18n)
+        return SD.groupActionsByCategory(filteredCatalogActions, i18n, activeCategory)
     }
 
     readonly property bool showDeckDisplaySelector: !hideDeviceSelector && Array.isArray(deckDisplays) && deckDisplays.length > 1
@@ -3022,7 +3022,7 @@ SplitView {
                                             spacing: 5
 
                                             RowLayout {
-                                                visible: editor.actionSections.length > 1
+                                                visible: editor.actionSections.length > 1 || !!catSection.modelData.isSubgroup
                                                 Layout.fillWidth: true; spacing: 6
                                                 Image {
                                                     visible: !!catSection.modelData.icon

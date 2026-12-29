@@ -318,7 +318,62 @@ function buildCategoryPills(allActionsList, query, i18n) {
     return pills
 }
 
-function groupActionsByCategory(actions, i18n) {
+var OBS_SUBGROUPS = [
+    { id: "obs_scenes",    labelKey: "catalog.obsSub.scenes",    fallback: "Scènes & Mode Studio",     icon: "studio/icons/pages/obs.svg" },
+    { id: "obs_sources",   labelKey: "catalog.obsSub.sources",   fallback: "Sources & Filtres",        icon: "studio/icons/actions/sliders.svg" },
+    { id: "obs_broadcast", labelKey: "catalog.obsSub.broadcast", fallback: "Direct, Capture & Replay", icon: "studio/icons/pages/stream.svg" },
+    { id: "obs_audio",     labelKey: "catalog.obsSub.audio",     fallback: "Audio & Média",            icon: "studio/icons/pages/audio.svg" },
+    { id: "obs_tools",     labelKey: "catalog.obsSub.tools",     fallback: "Configuration & Outils",   icon: "studio/icons/pages/settings.svg" }
+]
+
+var OBS_SUBGROUP_BY_ID = {
+    obs_scene: "obs_scenes",
+    obs_scene_grid: "obs_scenes",
+    "obs_actions.preview_scene": "obs_scenes",
+    "obs_actions.studio_mode_toggle": "obs_scenes",
+    "obs_actions.transition_trigger": "obs_scenes",
+    obs_source_show: "obs_sources",
+    obs_source_hide: "obs_sources",
+    obs_source: "obs_sources",
+    obs_source_toggle: "obs_sources",
+    "obs_actions.source_show": "obs_sources",
+    "obs_actions.source_hide": "obs_sources",
+    obs_filter_show: "obs_sources",
+    obs_filter_hide: "obs_sources",
+    obs_filter_toggle: "obs_sources",
+    "obs_actions.filter_enable": "obs_sources",
+    "obs_actions.filter_disable": "obs_sources",
+    "obs_actions.stream_toggle": "obs_broadcast",
+    "obs_actions.record_toggle": "obs_broadcast",
+    "obs_actions.record_pause": "obs_broadcast",
+    "obs_actions.record_chapter": "obs_broadcast",
+    "obs_actions.replay_toggle": "obs_broadcast",
+    "obs_actions.replay_save": "obs_broadcast",
+    "obs_actions.virtualcam_toggle": "obs_broadcast",
+    "obs_actions.input_mute_toggle": "obs_audio",
+    "obs_actions.input_volume": "obs_audio",
+    "obs_actions.media_control": "obs_audio",
+    "obs_actions.scene_collection": "obs_tools",
+    "obs_actions.profile_set": "obs_tools",
+    "obs_actions.screenshot": "obs_tools",
+    "obs_actions.reconnect": "obs_tools"
+}
+
+function obsSubgroupId(actionOrId) {
+    const raw = (actionOrId && typeof actionOrId === "object") ? String(actionOrId.id || "") : String(actionOrId || "")
+    const key = raw.indexOf("plugin_action::") === 0 ? raw.slice("plugin_action::".length) : raw
+    return OBS_SUBGROUP_BY_ID[key] || "obs_tools"
+}
+
+function obsSubgroupLabel(actionOrId, i18n) {
+    const subId = obsSubgroupId(actionOrId)
+    for (let i = 0; i < OBS_SUBGROUPS.length; ++i) {
+        if (OBS_SUBGROUPS[i].id === subId) return _tr(i18n, OBS_SUBGROUPS[i].labelKey, null, OBS_SUBGROUPS[i].fallback)
+    }
+    return ""
+}
+
+function groupActionsByCategory(actions, i18n, selectedCategory) {
     const list = Array.isArray(actions) ? actions : []
     const buckets = {}
     for (let i = 0; i < list.length; ++i) {
@@ -328,12 +383,49 @@ function groupActionsByCategory(actions, i18n) {
         if (!buckets[catId]) buckets[catId] = []
         buckets[catId].push(a)
     }
+    const sel = String(selectedCategory || "")
     const sections = []
     for (let c = 0; c < ACTION_CATEGORIES.length; ++c) {
         const cat = ACTION_CATEGORIES[c]
         if (cat.id === "all") continue
         const items = buckets[cat.id]
         if (!items || items.length === 0) continue
+        if (cat.id === "obs") {
+            const subBuckets = {}
+            for (let b = 0; b < OBS_SUBGROUPS.length; ++b) subBuckets[OBS_SUBGROUPS[b].id] = []
+            for (let k = 0; k < items.length; ++k) {
+                subBuckets[obsSubgroupId(items[k])].push(items[k])
+            }
+            if (sel === "obs") {
+                for (let b = 0; b < OBS_SUBGROUPS.length; ++b) {
+                    const sub = OBS_SUBGROUPS[b]
+                    const subItems = subBuckets[sub.id]
+                    if (!subItems || subItems.length === 0) continue
+                    sections.push({
+                        id: sub.id,
+                        title: _tr(i18n, sub.labelKey, null, sub.fallback),
+                        icon: sub.icon,
+                        brand: false,
+                        isSubgroup: true,
+                        items: subItems
+                    })
+                }
+                continue
+            }
+            const orderedObs = []
+            for (let b = 0; b < OBS_SUBGROUPS.length; ++b) {
+                const subItems = subBuckets[OBS_SUBGROUPS[b].id]
+                for (let k = 0; k < subItems.length; ++k) orderedObs.push(subItems[k])
+            }
+            sections.push({
+                id: cat.id,
+                title: _tr(i18n, cat.labelKey, null, cat.fallback),
+                icon: cat.icon || "",
+                brand: !!cat.brand,
+                items: orderedObs
+            })
+            continue
+        }
         sections.push({
             id: cat.id,
             title: _tr(i18n, cat.labelKey, null, cat.fallback),
