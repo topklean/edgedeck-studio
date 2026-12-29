@@ -48,7 +48,7 @@ class MockCameraBackend:
         self.set_calls = []
         self.xu_calls = []
         self.xu_state = {
-            cam_w.XU_SELECTORS["mode"]: bytes([0x00, 0x00]),
+            cam_w.XU_SELECTORS["mode"]: bytes([0x00]),
             cam_w.XU_SELECTORS["privacy"]: bytes([0x00]),
             cam_w.XU_SELECTORS["gesture"]: bytes([cam_w.GESTURE_ALL_MASK]),
         }

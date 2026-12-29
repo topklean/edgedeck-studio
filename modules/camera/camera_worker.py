@@ -272,11 +272,11 @@ GESTURE_BIT_WHITEBOARD = 0x08
 GESTURE_ALL_MASK = GESTURE_BIT_TRACKING | GESTURE_BIT_ZOOM | GESTURE_BIT_WHITEBOARD
 
 MODE_PAYLOADS = {
-    "normal": bytes([0x00, 0x00]),
-    "tracking": bytes([0x01, 0x00]),
-    "whiteboard": bytes([0x04, 0x00]),
-    "overhead": bytes([0x05, 0x00]),
-    "deskview": bytes([0x06, 0x00]),
+    "normal": bytes([0x00]),
+    "tracking": bytes([0x01]),
+    "whiteboard": bytes([0x04]),
+    "overhead": bytes([0x05]),
+    "deskview": bytes([0x06]),
 }
 
 MODE_BY_CODE = {
@@ -615,9 +615,30 @@ class LinuxV4L2Backend:
             except OSError:
                 pass
 
+            def _read_current(sz: int) -> bytes | None:
+                try:
+                    rbuf = (ctypes.c_uint8 * sz)()
+                    rq = UvcXuControlQuery()
+                    rq.unit = unit_id
+                    rq.selector = selector
+                    rq.query = UVC_GET_CUR
+                    rq.size = sz
+                    rq.data = ctypes.addressof(rbuf)
+                    fcntl.ioctl(fd, UVCIOC_CTRL_QUERY, rq)
+                    return bytes(rbuf)
+                except OSError:
+                    return None
+
             def _try_write(sz: int) -> None:
-                padded = (payload + b"\x00" * sz)[:sz]
-                buf = (ctypes.c_uint8 * sz)(*padded)
+                # Read-Modify-Write: preserve trailing firmware state bytes (e.g. 52-byte XU 0x02 struct)
+                existing = _read_current(sz)
+                if existing and len(existing) == sz:
+                    merged = bytearray(existing)
+                    merged[: min(len(payload), sz)] = payload[:sz]
+                    data_bytes = bytes(merged)
+                else:
+                    data_bytes = (payload + b"\x00" * sz)[:sz]
+                buf = (ctypes.c_uint8 * sz)(*data_bytes)
                 q = UvcXuControlQuery()
                 q.unit = unit_id
                 q.selector = selector
