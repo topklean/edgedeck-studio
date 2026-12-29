@@ -323,6 +323,18 @@ QtObject {
         return _sendWorker({ type: "toggle_privacy", cameraId: cid })
     }
 
+    function setControl(cameraId, control, value) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid || !control) return false
+        return _sendWorker({ type: "set_control", cameraId: cid, control: String(control), value: value })
+    }
+
+    function resetImageControls(cameraId) {
+        const cid = cameraId || defaultCameraId()
+        if (!cid) return false
+        return _sendWorker({ type: "reset_image_controls", cameraId: cid })
+    }
+
     function recallPreset(cameraId, presetId) {
         const cam = cameraById(cameraId)
         if (!cam || !presetId) return false

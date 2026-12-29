@@ -2767,5 +2767,18 @@ var data = {
   "widget.cameraControl.presetUpdated": "\"{name}\" updated",
   "widget.cameraControl.presetsHint": "Tap = recall · Press & hold = update",
   "streamdeck.pluginAction.camera_actions.preset_save": "Save camera preset",
-  "streamdeck.pluginActionDesc.camera_actions.preset_save": "Save current camera position (creates or updates preset)"
+  "streamdeck.pluginActionDesc.camera_actions.preset_save": "Save current camera position (creates or updates preset)",
+  "camera.image.title": "Image, Focus & White Balance (V4L2)",
+  "camera.image.reset": "Reset",
+  "camera.image.focusAuto": "Auto focus",
+  "camera.image.focus": "Manual focus",
+  "camera.image.wbAuto": "Auto white balance",
+  "camera.image.wbTemp": "Temperature (K)",
+  "camera.image.brightness": "Brightness",
+  "camera.image.contrast": "Contrast",
+  "camera.image.saturation": "Saturation",
+  "widget.cameraControl.imageTab": "Image",
+  "widget.cameraControl.ptzTab": "PTZ",
+  "widget.cameraControl.afShort": "AF",
+  "widget.cameraControl.awbShort": "AWB"
 }

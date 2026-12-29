@@ -147,6 +147,16 @@ V4L2_CONTROLS = {
     "saturation": 0x00980902,            # V4L2_CID_SATURATION
 }
 
+V4L2_IMAGE_CONTROLS = (
+    "focus_auto",
+    "focus",
+    "wb_auto",
+    "wb_temp",
+    "brightness",
+    "contrast",
+    "saturation",
+)
+
 # ---------------------------------------------------------------------------
 # Insta360 Link / Link 2 / Link 2C model matrix & UVC XU definitions
 # ---------------------------------------------------------------------------
@@ -610,6 +620,13 @@ class CameraController:
                     "pan": int(pan_val),
                     "tilt": int(tilt_val),
                     "zoom": int(zoom_val),
+                    "focus_auto": bool(ctrls.get("focus_auto", {}).get("value", prev.get("focus_auto", True))),
+                    "focus": int(ctrls.get("focus", {}).get("value", prev.get("focus", 0))),
+                    "wb_auto": bool(ctrls.get("wb_auto", {}).get("value", prev.get("wb_auto", True))),
+                    "wb_temp": int(ctrls.get("wb_temp", {}).get("value", prev.get("wb_temp", 4500))),
+                    "brightness": int(ctrls.get("brightness", {}).get("value", prev.get("brightness", 0))),
+                    "contrast": int(ctrls.get("contrast", {}).get("value", prev.get("contrast", 0))),
+                    "saturation": int(ctrls.get("saturation", {}).get("value", prev.get("saturation", 0))),
                     "tracking": bool(prev.get("tracking", False)),
                     "framing": str(prev.get("framing", "half_body")),
                     "mode": str(prev.get("mode", "normal")),
@@ -839,6 +856,56 @@ class CameraController:
                         st["tracking"] = False
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "privacy": st.get("privacy", False)}
+
+            if cmd == "set_control":
+                ctrl_name = str(msg.get("control") or "").strip().lower()
+                if ctrl_name not in V4L2_CONTROLS:
+                    return {"ok": False, "error": f"invalid_control:{ctrl_name}"}
+                ctrls = dev.get("controls") or {}
+                if ctrl_name not in ctrls:
+                    return {"ok": False, "error": f"unsupported_control:{ctrl_name}"}
+                raw_val = msg.get("value")
+                if ctrl_name in ("focus_auto", "wb_auto"):
+                    val = 1 if bool(raw_val) else 0
+                else:
+                    val = self._clamp_ctrl(dev, ctrl_name, int(round(float(raw_val))))
+                # Auto-disable focus_auto / wb_auto before manual focus / wb_temp write
+                if ctrl_name == "focus" and "focus_auto" in ctrls and st.get("focus_auto"):
+                    ok_a, _ = self.backend.set_control(dev["devicePath"], "focus_auto", 0)
+                    if ok_a:
+                        st["focus_auto"] = False
+                        ctrls["focus_auto"]["value"] = 0
+                if ctrl_name == "wb_temp" and "wb_auto" in ctrls and st.get("wb_auto"):
+                    ok_a, _ = self.backend.set_control(dev["devicePath"], "wb_auto", 0)
+                    if ok_a:
+                        st["wb_auto"] = False
+                        ctrls["wb_auto"]["value"] = 0
+                ok, err = self.backend.set_control(dev["devicePath"], ctrl_name, val)
+                if ok:
+                    st[ctrl_name] = bool(val) if ctrl_name in ("focus_auto", "wb_auto") else int(val)
+                    ctrls[ctrl_name]["value"] = int(val)
+                    self._emit_camera_update(cid)
+                return {"ok": ok, "error": err, "cameraId": cid, "control": ctrl_name, "value": st.get(ctrl_name)}
+
+            if cmd == "reset_image_controls":
+                ctrls = dev.get("controls") or {}
+                ok_all = True
+                last_err = ""
+                # Apply manual values first, then auto toggles if defaults are auto
+                ordered = ("focus", "focus_auto", "wb_temp", "wb_auto", "brightness", "contrast", "saturation")
+                for cname in ordered:
+                    if cname not in ctrls:
+                        continue
+                    def_val = int(ctrls[cname]["default"])
+                    ok, err = self.backend.set_control(dev["devicePath"], cname, def_val)
+                    if ok:
+                        st[cname] = bool(def_val) if cname in ("focus_auto", "wb_auto") else def_val
+                        ctrls[cname]["value"] = def_val
+                    else:
+                        ok_all = False
+                        last_err = err
+                self._emit_camera_update(cid)
+                return {"ok": ok_all, "error": last_err, "cameraId": cid}
 
             if cmd == "recall_preset":
                 preset = msg.get("preset")

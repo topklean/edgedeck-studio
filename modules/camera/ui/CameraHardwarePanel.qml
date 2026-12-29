@@ -33,6 +33,8 @@ Flickable {
     signal togglePrivacyRequested(string cameraId)
     signal centerPtzRequested(string cameraId)
     signal stepPtzRequested(string cameraId, string axis, int delta)
+    signal setControlRequested(string cameraId, string control, var value)
+    signal resetImageControlsRequested(string cameraId)
     signal savePresetRequested(string cameraId, string presetName)
     signal recallPresetRequested(string cameraId, string presetId)
     signal renamePresetRequested(string cameraId, string presetId, string newName)
@@ -447,6 +449,227 @@ Flickable {
                     color: "#f87171"
                     wrapMode: Text.Wrap
                     textFormat: Text.PlainText
+                }
+            }
+        }
+
+        // 3 bis. V4L2 Image, Focus & White Balance controls
+        Design.EdgeSurface {
+            Layout.fillWidth: true
+            readonly property bool hasAnyImageCtrl: !!(panel.ctrls.focus_auto || panel.ctrls.focus || panel.ctrls.wb_auto || panel.ctrls.wb_temp || panel.ctrls.brightness || panel.ctrls.contrast || panel.ctrls.saturation)
+            visible: panel.isOnline && hasAnyImageCtrl
+            implicitHeight: imageCtrlCol.implicitHeight + 24
+            radius: Tokens.cardRadius
+            color: scroller.colors.panel
+            border.color: scroller.colors.border
+
+            ColumnLayout {
+                id: imageCtrlCol
+                anchors.fill: parent
+                anchors.margins: 12
+                spacing: 10
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    Text {
+                        text: scroller.tr("camera.image.title", null, "Image, Focus & Balance des blancs (V4L2)")
+                        font.pixelSize: 14
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioButton {
+                        text: scroller.tr("camera.image.reset", null, "Réinitialiser")
+                        onClicked: if (panel.cam) scroller.resetImageControlsRequested(panel.cam.id)
+                    }
+                }
+
+                // Focus auto + manual focus slider
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.focus_auto
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.focusAuto", null, "Focus automatique")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSwitch {
+                        checked: !!panel.st.focus_auto
+                        onToggled: if (panel.cam) scroller.setControlRequested(panel.cam.id, "focus_auto", checked)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.focus
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.focus", null, "Focus manuel")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: panel.ctrls.focus ? panel.ctrls.focus.min : 0
+                        to: panel.ctrls.focus ? panel.ctrls.focus.max : 100
+                        stepSize: panel.ctrls.focus ? Math.max(1, panel.ctrls.focus.step) : 1
+                        value: panel.st.focus !== undefined ? panel.st.focus : (panel.ctrls.focus ? panel.ctrls.focus.value : 0)
+                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "focus", Math.round(value))
+                    }
+                    Text {
+                        text: String(Math.round(panel.st.focus !== undefined ? panel.st.focus : 0))
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // White balance auto + temperature slider
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.wb_auto
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.wbAuto", null, "Balance des blancs auto")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.fillWidth: true
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSwitch {
+                        checked: !!panel.st.wb_auto
+                        onToggled: if (panel.cam) scroller.setControlRequested(panel.cam.id, "wb_auto", checked)
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.wb_temp
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.wbTemp", null, "Température (K)")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: panel.ctrls.wb_temp ? panel.ctrls.wb_temp.min : 2000
+                        to: panel.ctrls.wb_temp ? panel.ctrls.wb_temp.max : 10000
+                        stepSize: panel.ctrls.wb_temp ? Math.max(1, panel.ctrls.wb_temp.step) : 100
+                        value: panel.st.wb_temp !== undefined ? panel.st.wb_temp : (panel.ctrls.wb_temp ? panel.ctrls.wb_temp.value : 4500)
+                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "wb_temp", Math.round(value))
+                    }
+                    Text {
+                        text: String(Math.round(panel.st.wb_temp !== undefined ? panel.st.wb_temp : 4500)) + " K"
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // Brightness
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.brightness
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.brightness", null, "Luminosité")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: panel.ctrls.brightness ? panel.ctrls.brightness.min : 0
+                        to: panel.ctrls.brightness ? panel.ctrls.brightness.max : 100
+                        stepSize: panel.ctrls.brightness ? Math.max(1, panel.ctrls.brightness.step) : 1
+                        value: panel.st.brightness !== undefined ? panel.st.brightness : (panel.ctrls.brightness ? panel.ctrls.brightness.value : 0)
+                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "brightness", Math.round(value))
+                    }
+                    Text {
+                        text: String(Math.round(panel.st.brightness !== undefined ? panel.st.brightness : 0))
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // Contrast
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.contrast
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.contrast", null, "Contraste")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: panel.ctrls.contrast ? panel.ctrls.contrast.min : 0
+                        to: panel.ctrls.contrast ? panel.ctrls.contrast.max : 100
+                        stepSize: panel.ctrls.contrast ? Math.max(1, panel.ctrls.contrast.step) : 1
+                        value: panel.st.contrast !== undefined ? panel.st.contrast : (panel.ctrls.contrast ? panel.ctrls.contrast.value : 0)
+                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "contrast", Math.round(value))
+                    }
+                    Text {
+                        text: String(Math.round(panel.st.contrast !== undefined ? panel.st.contrast : 0))
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                // Saturation
+                RowLayout {
+                    Layout.fillWidth: true
+                    visible: !!panel.ctrls.saturation
+                    spacing: 8
+                    Text {
+                        text: scroller.tr("camera.image.saturation", null, "Saturation")
+                        font.pixelSize: 12
+                        color: scroller.colors.muted
+                        Layout.preferredWidth: 150
+                        textFormat: Text.PlainText
+                    }
+                    Studio.StudioSlider {
+                        Layout.fillWidth: true
+                        from: panel.ctrls.saturation ? panel.ctrls.saturation.min : 0
+                        to: panel.ctrls.saturation ? panel.ctrls.saturation.max : 100
+                        stepSize: panel.ctrls.saturation ? Math.max(1, panel.ctrls.saturation.step) : 1
+                        value: panel.st.saturation !== undefined ? panel.st.saturation : (panel.ctrls.saturation ? panel.ctrls.saturation.value : 0)
+                        onMoved: if (panel.cam) scroller.setControlRequested(panel.cam.id, "saturation", Math.round(value))
+                    }
+                    Text {
+                        text: String(Math.round(panel.st.saturation !== undefined ? panel.st.saturation : 0))
+                        font.pixelSize: 12
+                        font.bold: true
+                        color: scroller.colors.text
+                        Layout.preferredWidth: 52
+                        horizontalAlignment: Text.AlignRight
+                        textFormat: Text.PlainText
+                    }
                 }
             }
         }

@@ -30,6 +30,13 @@ class MockCameraBackend:
             "pan": {"id": cam_w.V4L2_CONTROLS["pan"], "min": -522000, "max": 522000, "step": 3600, "default": 0, "value": 0},
             "tilt": {"id": cam_w.V4L2_CONTROLS["tilt"], "min": -324000, "max": 360000, "step": 3600, "default": 0, "value": 0},
             "zoom": {"id": cam_w.V4L2_CONTROLS["zoom"], "min": 100, "max": 400, "step": 1, "default": 100, "value": 100},
+            "focus_auto": {"id": cam_w.V4L2_CONTROLS["focus_auto"], "min": 0, "max": 1, "step": 1, "default": 1, "value": 1},
+            "focus": {"id": cam_w.V4L2_CONTROLS["focus"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
+            "wb_auto": {"id": cam_w.V4L2_CONTROLS["wb_auto"], "min": 0, "max": 1, "step": 1, "default": 1, "value": 1},
+            "wb_temp": {"id": cam_w.V4L2_CONTROLS["wb_temp"], "min": 2000, "max": 10000, "step": 100, "default": 4500, "value": 4500},
+            "brightness": {"id": cam_w.V4L2_CONTROLS["brightness"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
+            "contrast": {"id": cam_w.V4L2_CONTROLS["contrast"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
+            "saturation": {"id": cam_w.V4L2_CONTROLS["saturation"], "min": 0, "max": 100, "step": 1, "default": 50, "value": 50},
         }
         self.set_calls = []
         self.xu_calls = []
@@ -161,6 +168,44 @@ class CameraWorkerTests(unittest.TestCase):
         backend.busy = True
         ctrl.handle_command({"type": "check_busy"})
         self.assertTrue(ctrl.snapshot()[0]["state"]["busy"])
+
+    def test_v4l2_image_controls_auto_override_and_reset(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        # Manual focus must auto-disable focus_auto first
+        res_f = ctrl.handle_command({"type": "set_control", "control": "focus", "value": 72})
+        self.assertTrue(res_f["ok"])
+        self.assertEqual(backend.set_calls[-2:], [("/dev/video2", "focus_auto", 0), ("/dev/video2", "focus", 72)])
+        self.assertFalse(ctrl.snapshot()[0]["state"]["focus_auto"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["focus"], 72)
+
+        # Manual wb_temp must auto-disable wb_auto first and align to step=100
+        res_wb = ctrl.handle_command({"type": "set_control", "control": "wb_temp", "value": 5640})
+        self.assertTrue(res_wb["ok"])
+        self.assertEqual(backend.set_calls[-2:], [("/dev/video2", "wb_auto", 0), ("/dev/video2", "wb_temp", 5600)])
+        self.assertFalse(ctrl.snapshot()[0]["state"]["wb_auto"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["wb_temp"], 5600)
+
+        # Brightness, contrast, saturation
+        for cname, val in (("brightness", 65), ("contrast", 40), ("saturation", 80)):
+            r = ctrl.handle_command({"type": "set_control", "control": cname, "value": val})
+            self.assertTrue(r["ok"])
+            self.assertEqual(ctrl.snapshot()[0]["state"][cname], val)
+
+        # Reset restores hardware defaults
+        res_rst = ctrl.handle_command({"type": "reset_image_controls"})
+        self.assertTrue(res_rst["ok"])
+        st = ctrl.snapshot()[0]["state"]
+        self.assertTrue(st["focus_auto"])
+        self.assertEqual(st["focus"], 50)
+        self.assertTrue(st["wb_auto"])
+        self.assertEqual(st["wb_temp"], 4500)
+        self.assertEqual(st["brightness"], 50)
+        self.assertEqual(st["contrast"], 50)
+        self.assertEqual(st["saturation"], 50)
 
 
 class CameraConfigTests(unittest.TestCase):

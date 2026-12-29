@@ -50,6 +50,8 @@ Item {
     property var camTogglePrivacyReal: null
     property var camCenterPtzReal: null
     property var camStepPtzReal: null
+    property var camSetControlReal: null
+    property var camResetImageControlsReal: null
     property var camSavePresetReal: null
     property var camRecallPresetReal: null
     property var camRenamePresetReal: null
@@ -1138,6 +1140,8 @@ Item {
             onTogglePrivacyRequested: cid => { if (typeof page.camTogglePrivacyReal === "function") page.camTogglePrivacyReal(cid) }
             onCenterPtzRequested: cid => { if (typeof page.camCenterPtzReal === "function") page.camCenterPtzReal(cid) }
             onStepPtzRequested: (cid, axis, delta) => { if (typeof page.camStepPtzReal === "function") page.camStepPtzReal(cid, axis, delta) }
+            onSetControlRequested: (cid, ctrl, val) => { if (typeof page.camSetControlReal === "function") page.camSetControlReal(cid, ctrl, val) }
+            onResetImageControlsRequested: cid => { if (typeof page.camResetImageControlsReal === "function") page.camResetImageControlsReal(cid) }
             onSavePresetRequested: (cid, name) => { if (typeof page.camSavePresetReal === "function") page.camSavePresetReal(cid, name) }
             onRecallPresetRequested: (cid, pid) => { if (typeof page.camRecallPresetReal === "function") page.camRecallPresetReal(cid, pid) }
             onRenamePresetRequested: (cid, pid, name) => { if (typeof page.camRenamePresetReal === "function") page.camRenamePresetReal(cid, pid, name) }

@@ -68,6 +68,8 @@ Design.EdgeSurface {
     property int _holdDelta: 0
     property string _streamErr: ""
     property string _presetFeedback: ""
+    property bool _showImageControls: false
+    readonly property bool hasImageControls: !!(camCtrls.focus_auto || camCtrls.focus || camCtrls.wb_auto || camCtrls.wb_temp || camCtrls.brightness || camCtrls.contrast || camCtrls.saturation)
 
     function _flashPresetFeedback(msg) {
         _presetFeedback = msg
@@ -234,6 +236,17 @@ Design.EdgeSurface {
             }
 
             CamBtn {
+                objectName: "cameraImagePanelToggleBtn"
+                visible: root.hasImageControls
+                enabled: !root.preview && root.isOnline
+                activeState: root._showImageControls
+                text: root._showImageControls
+                    ? root.tr("widget.cameraControl.ptzTab", null, "PTZ")
+                    : root.tr("widget.cameraControl.imageTab", null, "Image")
+                onClicked: root._showImageControls = !root._showImageControls
+            }
+
+            CamBtn {
                 objectName: "cameraPreviewToggleBtn"
                 visible: root.prefs.showPreviewArea !== false
                 enabled: !root.preview && root.isOnline && (root.isPreviewOwner || root.cam.status !== "busy" || root.canUseObsMirror)
@@ -336,8 +349,9 @@ Design.EdgeSurface {
                 }
             }
 
-            // Right control cluster: D-pad + Zoom + Quick Toggles
+            // Right control cluster: D-pad + Zoom + Quick Toggles (or V4L2 Image panel)
             ColumnLayout {
+                visible: !root._showImageControls
                 Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
                 Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 176
                 Layout.fillHeight: true
@@ -465,6 +479,116 @@ Design.EdgeSurface {
                             return root.tr("camera.framing.halfBody", null, "Buste")
                         }
                         onClicked: root.cycleFraming()
+                    }
+                }
+            }
+
+            // Alternate right panel: V4L2 Image, Focus & White Balance sliders
+            Flickable {
+                visible: root._showImageControls
+                Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
+                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 196
+                Layout.fillHeight: true
+                contentWidth: width
+                contentHeight: imgPanelCol.implicitHeight
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+
+                ColumnLayout {
+                    id: imgPanelCol
+                    width: parent.width
+                    spacing: 5
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 4
+                        CamBtn {
+                            Layout.fillWidth: true; implicitHeight: 24
+                            visible: !!root.camCtrls.focus_auto
+                            activeState: !!root.camState.focus_auto
+                            enabled: !root.preview && root.isOnline
+                            text: root.tr("widget.cameraControl.afShort", null, "AF")
+                            onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.setControl(root.cam.id, "focus_auto", !root.camState.focus_auto) }
+                        }
+                        CamBtn {
+                            Layout.fillWidth: true; implicitHeight: 24
+                            visible: !!root.camCtrls.wb_auto
+                            activeState: !!root.camState.wb_auto
+                            enabled: !root.preview && root.isOnline
+                            text: root.tr("widget.cameraControl.awbShort", null, "AWB")
+                            onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.setControl(root.cam.id, "wb_auto", !root.camState.wb_auto) }
+                        }
+                        CamBtn {
+                            Layout.fillWidth: true; implicitHeight: 24
+                            enabled: !root.preview && root.isOnline
+                            text: root.tr("camera.image.reset", null, "Réinitialiser")
+                            onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.resetImageControls(root.cam.id) }
+                        }
+                    }
+
+                    Repeater {
+                        model: [
+                            { key: "focus",      labelKey: "camera.image.focus",      fallback: "Focus",      unit: "" },
+                            { key: "wb_temp",    labelKey: "camera.image.wbTemp",     fallback: "WB (K)",     unit: "K" },
+                            { key: "brightness", labelKey: "camera.image.brightness", fallback: "Luminosité", unit: "" },
+                            { key: "contrast",   labelKey: "camera.image.contrast",   fallback: "Contraste",  unit: "" },
+                            { key: "saturation", labelKey: "camera.image.saturation", fallback: "Saturation", unit: "" }
+                        ]
+                        delegate: ColumnLayout {
+                            id: imgSliderRow
+                            required property var modelData
+                            readonly property var cinfo: root.camCtrls ? root.camCtrls[modelData.key] : null
+                            visible: !!cinfo
+                            Layout.fillWidth: true
+                            spacing: 1
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.tr(imgSliderRow.modelData.labelKey, null, imgSliderRow.modelData.fallback)
+                                    font.pixelSize: 10
+                                    color: root.theme.muted
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    text: String(Math.round(root.camState[imgSliderRow.modelData.key] !== undefined ? root.camState[imgSliderRow.modelData.key] : 0))
+                                        + (imgSliderRow.modelData.unit ? (" " + imgSliderRow.modelData.unit) : "")
+                                    font.pixelSize: 10
+                                    font.bold: true
+                                    color: root.theme.text
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            Slider {
+                                id: vSlider
+                                Layout.fillWidth: true
+                                implicitHeight: 20
+                                enabled: !root.preview && root.isOnline
+                                from: imgSliderRow.cinfo ? imgSliderRow.cinfo.min : 0
+                                to: imgSliderRow.cinfo ? imgSliderRow.cinfo.max : 100
+                                stepSize: imgSliderRow.cinfo ? Math.max(1, imgSliderRow.cinfo.step) : 1
+                                value: root.camState[imgSliderRow.modelData.key] !== undefined ? root.camState[imgSliderRow.modelData.key] : (imgSliderRow.cinfo ? imgSliderRow.cinfo.value : 0)
+                                onMoved: {
+                                    root._touchActivity()
+                                    if (root.camService && root.cam)
+                                        root.camService.setControl(root.cam.id, imgSliderRow.modelData.key, Math.round(value))
+                                }
+                                background: Design.EdgeSliderTrack {
+                                    appearance: root.theme
+                                    fill: vSlider.visualPosition
+                                    active: vSlider.pressed
+                                }
+                                handle: Design.EdgeSliderHandle {
+                                    x: vSlider.leftPadding + vSlider.visualPosition * (vSlider.availableWidth - width)
+                                    y: vSlider.topPadding + vSlider.availableHeight / 2 - height / 2
+                                    appearance: root.theme
+                                    pressed: vSlider.pressed
+                                }
+                            }
+                        }
                     }
                 }
             }

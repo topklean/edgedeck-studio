@@ -62,6 +62,8 @@ DevicesView {
     camTogglePrivacyReal: camReady ? (cid => camService.togglePrivacy(cid)) : null
     camCenterPtzReal: camReady ? (cid => camService.centerPtz(cid)) : null
     camStepPtzReal: camReady ? ((cid, axis, delta) => camService.stepPtz(cid, axis, delta)) : null
+    camSetControlReal: camReady ? ((cid, ctrl, val) => camService.setControl(cid, ctrl, val)) : null
+    camResetImageControlsReal: camReady ? (cid => camService.resetImageControls(cid)) : null
     camSavePresetReal: camReady ? ((cid, name) => camService.saveCurrentAsPreset(cid, name)) : null
     camRecallPresetReal: camReady ? ((cid, pid) => camService.recallPreset(cid, pid)) : null
     camRenamePresetReal: camReady ? ((cid, pid, name) => camService.updatePresetName(cid, pid, name)) : null
