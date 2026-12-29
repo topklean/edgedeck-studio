@@ -10,6 +10,8 @@ BACKEND_DIR = os.path.join(ROOT, 'backend')
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
+import music_index  # noqa: E402
+import music_thumbs  # noqa: E402
 import music_worker  # noqa: E402
 
 
@@ -111,6 +113,59 @@ class TestMusicWorker(unittest.TestCase):
         resp = music_worker.handle_request_line('{not valid json')
         self.assertFalse(resp['ok'])
         self.assertEqual(resp['result']['error'], 'invalid-json')
+
+    def test_persistent_sqlite_connection_reuse(self):
+        cache_root = os.path.join(self.tmp.name, 'cache-sql')
+        db_path = music_index.default_index_path(cache_root=cache_root)
+        conn0 = music_index.open_db(db_path)
+        conn0.close()
+        music_index.enable_persistent_connections(True)
+        try:
+            c1 = music_index.get_read_db(db_path)
+            music_index.release_read_db(c1)
+            c2 = music_index.get_read_db(db_path)
+            self.assertIs(c1, c2, 'Persistent SQLite mode must reuse warm read connection')
+            music_index.release_read_db(c2)
+        finally:
+            music_index.enable_persistent_connections(False)
+
+    def test_thumbnail_cache_resizes_large_cover(self):
+        try:
+            from PIL import Image
+        except Exception:
+            self.skipTest('Pillow not installed')
+        cover_path = os.path.join(self.tmp.name, 'big_cover.png')
+        img = Image.new('RGB', (1200, 1200), color=(40, 120, 200))
+        # Add noise-like stripes so PNG exceeds SMALL_FILE_THRESHOLD_BYTES
+        px = img.load()
+        for y in range(0, 1200, 2):
+            for x in range(0, 1200, 2):
+                px[x, y] = ((x * 7) % 256, (y * 11) % 256, ((x + y) * 5) % 256)
+        img.save(cover_path, format='PNG', compress_level=0)
+        self.assertGreater(os.path.getsize(cover_path), music_thumbs.SMALL_FILE_THRESHOLD_BYTES)
+
+        cache_root = os.path.join(self.tmp.name, 'cache-thumbs')
+        music_thumbs.clear_memory_cache()
+        uri1 = music_thumbs.thumbnail_url(cover_path, max_size=256, cache_root=cache_root)
+        self.assertTrue(uri1.startswith('file://'))
+        self.assertIn('/thumbs/', uri1)
+        thumb_file = uri1[len('file://'):]
+        self.assertTrue(os.path.isfile(thumb_file))
+        with Image.open(thumb_file) as t_img:
+            self.assertLessEqual(max(t_img.size), 256)
+        # Second call hits cache and returns identical URI
+        uri2 = music_thumbs.thumbnail_url(cover_path, max_size=256, cache_root=cache_root)
+        self.assertEqual(uri1, uri2)
+
+    def test_thumbnail_url_passthrough_for_small_or_missing_files(self):
+        self.assertEqual(music_thumbs.thumbnail_url(''), '')
+        self.assertEqual(music_thumbs.thumbnail_url(os.path.join(self.tmp.name, 'nope.jpg')), '')
+        small_path = os.path.join(self.tmp.name, 'tiny.jpg')
+        with open(small_path, 'wb') as f:
+            f.write(b'\xff\xd8\xff\xd9')
+        uri = music_thumbs.thumbnail_url(small_path, cache_root=os.path.join(self.tmp.name, 'cache-t'))
+        self.assertTrue(uri.startswith('file://'))
+        self.assertTrue(uri.endswith('/tiny.jpg'))
 
 
 if __name__ == '__main__':

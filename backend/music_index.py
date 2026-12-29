@@ -19,6 +19,7 @@ if _BACKEND_DIR not in sys.path:
     sys.path.insert(0, _BACKEND_DIR)
 
 import music_metadata
+import music_thumbs
 
 MAX_INDEX_DEPTH = 24
 MAX_INDEX_TRACKS = 500000
@@ -50,6 +51,36 @@ def default_index_path(cache_root=None):
     return root / 'music-index.sqlite'
 
 
+_PERSISTENT_MODE = False
+_READ_CONN_CACHE = {}  # db_path_str -> (conn, dev_ino_tuple)
+
+
+def enable_persistent_connections(enabled=True):
+    """Enable/disable warm persistent SQLite read connections (used by music_worker.py)."""
+    global _PERSISTENT_MODE
+    _PERSISTENT_MODE = bool(enabled)
+    if not _PERSISTENT_MODE:
+        close_cached_connections()
+
+
+def close_cached_connections():
+    """Close all cached persistent SQLite connections cleanly."""
+    for _k, (conn, _ident) in list(_READ_CONN_CACHE.items()):
+        try:
+            conn.close()
+        except Exception:
+            pass
+    _READ_CONN_CACHE.clear()
+
+
+def _db_identity(db_path):
+    try:
+        st = os.stat(str(db_path))
+        return (st.st_dev, st.st_ino)
+    except OSError:
+        return None
+
+
 def open_db(db_path):
     p = Path(db_path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -60,6 +91,8 @@ def open_db(db_path):
     conn.execute('PRAGMA journal_mode=WAL')
     conn.execute('PRAGMA synchronous=NORMAL')
     conn.execute('PRAGMA temp_store=MEMORY')
+    conn.execute('PRAGMA cache_size=-16000')
+    conn.execute('PRAGMA mmap_size=67108864')
     conn.executescript('''
         CREATE TABLE IF NOT EXISTS scan_meta (
             key TEXT PRIMARY KEY,
@@ -124,6 +157,36 @@ def open_db(db_path):
         );
     ''')
     return conn
+
+
+def get_read_db(db_path):
+    """Return a warm cached SQLite connection in persistent worker mode, or open a fresh one."""
+    if not _PERSISTENT_MODE:
+        return open_db(db_path)
+    key = str(Path(db_path).resolve())
+    ident = _db_identity(key)
+    cached = _READ_CONN_CACHE.get(key)
+    if cached is not None:
+        conn, cached_ident = cached
+        if ident is not None and cached_ident == ident:
+            return conn
+        try:
+            conn.close()
+        except Exception:
+            pass
+        _READ_CONN_CACHE.pop(key, None)
+    conn = open_db(db_path)
+    _READ_CONN_CACHE[key] = (conn, _db_identity(key))
+    return conn
+
+
+def release_read_db(conn):
+    """Close a read connection only when persistent worker mode is off."""
+    if not _PERSISTENT_MODE and conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
 
 
 def _strictly_below_root(path_str, root_str):
@@ -710,11 +773,11 @@ def sync_index(
     }
 
 
-def _row_to_track(row, original_index=None):
+def _row_to_track(row, original_index=None, cache_root=None):
     path_str = row['path']
     cover_path = row['cover_path'] or ''
     url = Path(path_str).as_uri() if path_str else ''
-    cover_url = Path(cover_path).as_uri() if cover_path else ''
+    cover_url = music_thumbs.thumbnail_url(cover_path, cache_root=cache_root) if cover_path else ''
     out = {
         'path': path_str,
         'url': url,
@@ -789,7 +852,7 @@ def library_stats(cache_root=None):
             'folderCount': 0,
             'signature': '',
         }
-    conn = open_db(db_path)
+    conn = get_read_db(db_path)
     try:
         row = conn.execute('''
             SELECT
@@ -813,7 +876,7 @@ def library_stats(cache_root=None):
             'signature': sig_row['value'] if sig_row else '',
         }
     finally:
-        conn.close()
+        release_read_db(conn)
 
 
 def _normalize_jump_letter(letter):
@@ -841,7 +904,7 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
     where, params = _build_where(search=search, lossless_only=lossless_only)
     order_sql = _order_by_sql(eff_sort)
 
-    conn = open_db(db_path)
+    conn = get_read_db(db_path)
     try:
         agg = conn.execute(f'SELECT COUNT(*) AS cnt, COALESCE(SUM(duration), 0) AS dur FROM tracks {where}', params).fetchone()
         total_count = int(agg['cnt'] or 0)
@@ -863,7 +926,7 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
             f'SELECT * FROM tracks {where} ORDER BY {order_sql} LIMIT ? OFFSET ?',
             params + [lim, off],
         ).fetchall()
-        tracks = [_row_to_track(r, original_index=off + i) for i, r in enumerate(rows)]
+        tracks = [_row_to_track(r, original_index=off + i, cache_root=cache_root) for i, r in enumerate(rows)]
         return {
             'ok': True,
             'totalCount': total_count,
@@ -878,7 +941,7 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
             'tracks': tracks,
         }
     finally:
-        conn.close()
+        release_read_db(conn)
 
 
 def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=160, letter='', cache_root=None):
@@ -897,7 +960,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
         else "COALESCE(NULLIF(MAX(CASE WHEN album != '' THEN album ELSE '' END), ''), folder_basename(MAX(album_folder)))"
     )
 
-    conn = open_db(db_path)
+    conn = get_read_db(db_path)
     try:
         total_row = conn.execute(f'SELECT COUNT(DISTINCT {group_col}) AS cnt FROM tracks {where}', params).fetchone()
         total_count = int(total_row['cnt'] or 0)
@@ -971,7 +1034,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
                 'title': title,
                 'subtitle': subtitle,
                 'folderPath': r['folder_path'] if is_folders else (r['album_folder'] or r['folder_path']),
-                'coverUrl': Path(cover_path).as_uri() if cover_path else '',
+                'coverUrl': music_thumbs.thumbnail_url(cover_path, cache_root=cache_root) if cover_path else '',
                 'year': r['year_min'] or '',
                 'count': cnt,
                 'totalDuration': round(float(r['total_dur'] or 0.0), 1),
@@ -992,7 +1055,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
             'groups': groups,
         }
     finally:
-        conn.close()
+        release_read_db(conn)
 
 
 def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_root=None):
@@ -1000,7 +1063,7 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_r
     if not db_path.is_file() or not group_key:
         return {'ok': True, 'mode': mode, 'groupKey': group_key, 'count': 0, 'totalDuration': 0.0, 'tracks': []}
     is_folders = (mode == 'folders')
-    conn = open_db(db_path)
+    conn = get_read_db(db_path)
     try:
         if is_folders:
             raw_dir = group_key[4:] if group_key.startswith('dir:') else group_key
@@ -1020,7 +1083,7 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_r
                          path ASC''',
             params,
         ).fetchall()
-        tracks = [_row_to_track(r, original_index=i) for i, r in enumerate(rows)]
+        tracks = [_row_to_track(r, original_index=i, cache_root=cache_root) for i, r in enumerate(rows)]
         return {
             'ok': True,
             'mode': 'folders' if is_folders else 'albums',
@@ -1030,7 +1093,7 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_r
             'tracks': tracks,
         }
     finally:
-        conn.close()
+        release_read_db(conn)
 
 
 def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='', cache_root=None):
@@ -1041,7 +1104,7 @@ def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='
     lim = max(1, min(500, int(limit or 50)))
     where, params = _build_where(search=search, lossless_only=lossless_only)
     excl = os.path.normpath(os.path.abspath(exclude_path)) if exclude_path else ''
-    conn = open_db(db_path)
+    conn = get_read_db(db_path)
     try:
         agg = conn.execute(f'SELECT COUNT(*) AS cnt FROM tracks {where}', params).fetchone()
         total_count = int(agg['cnt'] or 0)
@@ -1056,11 +1119,11 @@ def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='
             f'SELECT * FROM tracks {q_where} ORDER BY RANDOM() LIMIT ?',
             q_params + [lim],
         ).fetchall()
-        tracks = [_row_to_track(r) for r in rows]
+        tracks = [_row_to_track(r, cache_root=cache_root) for r in rows]
         return {
             'ok': True,
             'totalCount': total_count,
             'tracks': tracks,
         }
     finally:
-        conn.close()
+        release_read_db(conn)

@@ -22,6 +22,7 @@ if _HERE not in sys.path:
 
 from backend_protocol import emit  # noqa: E402
 import music_enrich  # noqa: E402
+import music_index  # noqa: E402
 import music_library  # noqa: E402
 
 
@@ -311,15 +312,19 @@ def handle_request_line(raw_line):
 
 
 def main():
+    music_index.enable_persistent_connections(True)
     emit({'event': 'ready', 'version': 1})
-    for raw_line in sys.stdin:
-        resp = handle_request_line(raw_line)
-        if resp is None:
-            continue
-        shutdown = bool(resp.pop('_shutdown', False))
-        emit(resp)
-        if shutdown:
-            break
+    try:
+        for raw_line in sys.stdin:
+            resp = handle_request_line(raw_line)
+            if resp is None:
+                continue
+            shutdown = bool(resp.pop('_shutdown', False))
+            emit(resp)
+            if shutdown:
+                break
+    finally:
+        music_index.close_cached_connections()
     return 0
 
 

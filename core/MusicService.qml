@@ -410,6 +410,8 @@ Item {
     property int _groupsRequestedPage: -1
     property bool _randomBusy: false
     property bool _waveBusy: false
+    property var _waveformCache: ({})
+    property string _prefetchedWavePath: ""
     property bool _folderBrowseBusy: false
     property bool _mutateBusy: false
     property bool _sessionSaveBusy: false
@@ -1721,9 +1723,42 @@ Item {
         backendClient.call("record-play", [trackPath], null, null)
     }
 
+    function _cacheWaveformBars(trackPath, bars) {
+        if (!trackPath || !Array.isArray(bars) || bars.length === 0) return
+        const keys = Object.keys(_waveformCache)
+        if (keys.length >= 64) _waveformCache = ({})
+        _waveformCache[trackPath] = bars
+    }
+
+    function prefetchNextWaveform() {
+        if (!enabled || _waveBusy) return
+        const info = upNextInfo
+        const nextPath = (info && info.track && info.track.path) ? String(info.track.path) : ""
+        if (!nextPath || nextPath === waveformForPath || nextPath === _prefetchedWavePath) return
+        if (_waveformCache[nextPath]) return
+        _prefetchedWavePath = nextPath
+        backendClient.call("waveform", [nextPath, "120"], null, function(data) {
+            if (data && data.ok && Array.isArray(data.bars) && data.bars.length > 0) {
+                svc._cacheWaveformBars(data.path || nextPath, data.bars)
+            }
+        })
+    }
+
     function startWaveformExtraction(trackPath) {
         if (!trackPath) return
-        if (trackPath === waveformForPath && waveformBars.length > 0) return
+        if (trackPath === waveformForPath && waveformBars.length > 0) {
+            prefetchNextWaveform()
+            return
+        }
+        const cached = _waveformCache[trackPath]
+        if (Array.isArray(cached) && cached.length > 0) {
+            waveformLoading = false
+            waveformBars = cached
+            waveformForPath = trackPath
+            waveformFrameTick()
+            prefetchNextWaveform()
+            return
+        }
         if (_waveBusy) {
             _queuedWavePath = trackPath
             return
@@ -1735,14 +1770,18 @@ Item {
             svc._waveBusy = false
             svc.waveformLoading = false
             if (data && data.ok && Array.isArray(data.bars) && data.bars.length > 0) {
+                const resolvedPath = data.path || pendingPath
+                svc._cacheWaveformBars(resolvedPath, data.bars)
                 svc.waveformBars = data.bars
-                svc.waveformForPath = data.path || pendingPath
+                svc.waveformForPath = resolvedPath
                 svc.waveformFrameTick()
             }
             if (svc._queuedWavePath && svc._queuedWavePath !== svc.waveformForPath) {
                 const next = svc._queuedWavePath
                 svc._queuedWavePath = ""
                 svc.startWaveformExtraction(next)
+            } else {
+                svc.prefetchNextWaveform()
             }
         })
     }

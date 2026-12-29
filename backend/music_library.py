@@ -81,6 +81,7 @@ import music_pickers
 import music_config
 import music_session
 import music_playlist_formats
+import music_thumbs
 
 try:
     from i18n import tr
@@ -488,7 +489,7 @@ def probe_track(path_str, hint_title='', hint_artist='', hint_duration=-1, cover
         'path': abs_path,
         'url': path_to_file_url(abs_path) if exists else '',
         'coverPath': cover_path,
-        'coverUrl': path_to_file_url(cover_path) if cover_path else '',
+        'coverUrl': music_thumbs.thumbnail_url(cover_path) if cover_path else '',
         'coverSource': cover_source,
         'fileName': os.path.basename(abs_path),
         'title': title,
