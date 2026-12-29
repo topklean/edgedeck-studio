@@ -33,6 +33,46 @@ ColumnLayout {
         const list = win.service.activeDeckDisplayList()
         return Array.isArray(list) ? list : []
     }
+    readonly property var orderedUnifiedDevices: {
+        const list = unifiedDeckDisplays
+        if (!Array.isArray(list) || list.length <= 1) return list
+        let order = []
+        try {
+            const raw = win && typeof win.deviceBarOrderJson === "string" ? win.deviceBarOrderJson : "[]"
+            const parsed = JSON.parse(raw)
+            if (Array.isArray(parsed)) order = parsed.map(x => String(x || ""))
+        } catch (e) { order = [] }
+        if (order.length === 0) return list
+        const byName = Object.create(null)
+        for (let i = 0; i < list.length; ++i) {
+            if (list[i] && list[i].name) byName[String(list[i].name)] = list[i]
+        }
+        const out = []
+        const seen = Object.create(null)
+        for (let i = 0; i < order.length; ++i) {
+            const k = order[i]
+            if (k && byName[k] && !seen[k]) {
+                seen[k] = true
+                out.push(byName[k])
+            }
+        }
+        for (let i = 0; i < list.length; ++i) {
+            const k = list[i] && list[i].name ? String(list[i].name) : ""
+            if (!k || !seen[k]) out.push(list[i])
+        }
+        return out
+    }
+    function reorderDevice(fromIndex, toIndex) {
+        const list = orderedUnifiedDevices
+        if (!Array.isArray(list) || fromIndex < 0 || toIndex < 0 || fromIndex >= list.length || toIndex >= list.length || fromIndex === toIndex)
+            return
+        const names = list.map(d => String(d && d.name ? d.name : "")).filter(Boolean)
+        if (fromIndex >= names.length || toIndex >= names.length) return
+        const moved = names.splice(fromIndex, 1)[0]
+        names.splice(toIndex, 0, moved)
+        if (win && typeof win.deviceBarOrderJson === "string")
+            win.deviceBarOrderJson = JSON.stringify(names)
+    }
     readonly property var editedStreamDeckObj: {
         if (!isEditingStreamDeck || !sdRuntime) return null
         sdRuntime.configRevision; sdRuntime.physicalDevices
@@ -142,14 +182,15 @@ ColumnLayout {
 
     StudioDeviceBar {
         id: visualDeviceBar
-        visible: !editorPage.canvasMaximized && editorPage.unifiedDeckDisplays.length > 1
-        devices: editorPage.unifiedDeckDisplays
+        visible: !editorPage.canvasMaximized && editorPage.orderedUnifiedDevices.length > 1
+        devices: editorPage.orderedUnifiedDevices
         activeDeviceName: editorPage.activeUnifiedDeviceName
         customArtworks: editorPage.sdRuntime ? (editorPage.sdRuntime.deviceArtworksRevision, editorPage.sdRuntime.deviceArtworks) : ({})
         i18n: editorPage.win ? editorPage.win.i18n : null
         collapsed: editorPage.deviceBarCollapsed
         onToggleCollapsedRequested: editorPage.deviceBarCollapsed = !editorPage.deviceBarCollapsed
         onEditArtworkRequested: entry => { if (entry) deviceArtworkDialog.openForDevice(entry) }
+        onReorderDeviceRequested: (fromIndex, toIndex) => editorPage.reorderDevice(fromIndex, toIndex)
         onSelectDeviceRequested: entry => {
             if (entry && editorPage.win && editorPage.win.service && typeof editorPage.win.service.editDisplayInStudio === "function")
                 editorPage.win.service.editDisplayInStudio(entry.name, entry.canvasCols || 64, entry.canvasRows || 18)

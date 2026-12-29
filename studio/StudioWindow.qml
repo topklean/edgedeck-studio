@@ -70,6 +70,7 @@ FloatingWindow {
     property alias catalogRailCollapsed: studioPrefs.catalogRailCollapsed
     property alias catalogCompactMode: studioPrefs.catalogCompactMode
     property alias catalogCanvasRatio: studioPrefs.catalogCanvasRatio
+    property alias deviceBarOrderJson: studioPrefs.deviceBarOrderJson
     readonly property string effectiveCanvasGridSize: (canvasGridSize === "normal" || canvasGridSize === "double") ? canvasGridSize : "half"
     onStoreChanged: {
         if (store) {
