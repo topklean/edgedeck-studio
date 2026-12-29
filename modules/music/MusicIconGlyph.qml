@@ -84,6 +84,10 @@ Item {
             return `<path d="M4.5 7.2 H9.8 L11.6 9.2 H19.5 V17.8 H4.5 Z"/>`
         } else if (iconName === "eyeOff") {
             return `<path d="M4.5 12 Q12 5.8 19.5 12 Q12 18.2 4.5 12"/><circle cx="12" cy="12" r="2.5"/><path d="M5 5 L19 19"/>`
+        } else if (iconName === "backdrop") {
+            return `<path d="M12 3.5 L13.9 9.1 L19.5 11 L13.9 12.9 L12 18.5 L10.1 12.9 L4.5 11 L10.1 9.1 Z"/><path d="M18 16.5 L18.7 18.3 L20.5 19 L18.7 19.7 L18 21.5 L17.3 19.7 L15.5 19 L17.3 18.3 Z"/>`
+        } else if (iconName === "library") {
+            return `<path d="M5 6.5 V18.5"/><path d="M9.5 5.5 V18.5"/><path d="M14 7.5 L18.5 18.5"/><path d="M3.5 18.5 H20.5"/>`
         }
         return ""
     }

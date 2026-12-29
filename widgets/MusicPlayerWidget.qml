@@ -57,10 +57,18 @@ Design.EdgeSurface {
     readonly property bool wideLayout: width >= 560
     readonly property bool compactHeight: height < 190
     property real splitRatio: 0.56
-    property bool playlistOpen: true
+    property bool libraryOpen: false
+    property bool backdropMenuOpen: false
+    property bool playlistOpen: false
     property bool userToggledPlaylist: false
-    readonly property bool showSidePlaylist: wideLayout && (userToggledPlaylist ? playlistOpen : prefs.showPlaylist)
-    readonly property bool showOverlayPlaylist: !wideLayout && playlistOpen && userToggledPlaylist
+    readonly property bool showSidePlaylist: false
+    readonly property bool showOverlayPlaylist: libraryOpen
+    readonly property string currentTitle: displayTitle
+    readonly property string currentSubtitle: statusMessage.length > 0 ? statusMessage : displayArtist
+    readonly property string currentFormatLabel: formatTag
+    readonly property bool currentTrackLossless: !!(currentTrack && currentTrack.lossless)
+    readonly property bool isCurrentFavorite: currentTrackIsFavorite
+    readonly property string activePlaylistName: currentPlaylistName
     property string activeWaveformStyle: prefs.waveformStyle
     property string groupsLayout: prefs.groupsLayout
     property int contentZoom: prefs.contentZoom
@@ -269,7 +277,7 @@ Design.EdgeSurface {
         activeWaveformStyle = prefs.waveformStyle
         groupsLayout = prefs.groupsLayout
         contentZoom = prefs.contentZoom
-        if (waveView) waveView.requestPaint()
+        if (nowPlayingView) nowPlayingView.requestWaveformPaint()
     }
 
     function toggleGroupsLayoutAction() {
@@ -448,7 +456,7 @@ Design.EdgeSurface {
     // Live waveform repaint (works in both Deck and live read-only Studio preview)
     Connections {
         target: root.liveServiceBound ? root.musicService : null
-        function onWaveformFrameTick() { waveView.requestPaint() }
+        function onWaveformFrameTick() { if (nowPlayingView) nowPlayingView.requestWaveformPaint() }
     }
 
     // Synchronize bidirectional virtual paging, A-Z jumps & active track scroll
@@ -612,16 +620,31 @@ Design.EdgeSurface {
         contextTrack = null
         contextTrackIndex = -1
     }
+    function openPlaylistDrawer() {
+        if (preview) return
+        backdropMenuOpen = false
+        libraryOpen = true
+        playlistDrawerItem.opened = true
+    }
+    function setBackdropSetting(key, value) {
+        if (preview) return
+        settingRequested(key, value)
+    }
+    function locateCurrentTrackInLibrary() {
+        if (preview || !currentTrack || !currentTrack.path) return
+        backdropMenuOpen = false
+        libraryOpen = true
+        jumpToCurrentTrackGroup("")
+    }
+
     function jumpToTrackGroup(track, mode) {
         closeTrackMenu()
         searchQuery = ""
         addingTracksMode = false
         queuePanelOpen = false
         targetPickerOpen = false
-        if (!showSidePlaylist && !showOverlayPlaylist) {
-            userToggledPlaylist = true
-            playlistOpen = true
-        }
+        backdropMenuOpen = false
+        libraryOpen = true
         if (liveBound) musicService.jumpToTrackGroup(track, mode)
     }
     function jumpToCurrentTrackGroup(mode) {
@@ -661,7 +684,7 @@ Design.EdgeSurface {
         const next = MusicLogic.cycleWaveformStyle(activeWaveformStyle)
         activeWaveformStyle = next
         settingRequested("waveformStyle", next)
-        waveView.requestPaint()
+        if (nowPlayingView) nowPlayingView.requestWaveformPaint()
     }
 
     Component.onCompleted: {
@@ -721,401 +744,65 @@ Design.EdgeSurface {
                 }
             }
 
-            readonly property int pad: root.compactHeight ? 6 : 8
-            readonly property real dividerWidth: Math.min(width, 20)
-            readonly property real splitSpace: Math.max(0, width - dividerWidth)
-            // Lock left column minimum width strictly to fit all main transport + volume controls without clipping
-            readonly property real minTransportBarWidth: transportBar.controlsImplicitWidth + 24 + pad
-            readonly property real minPlayerWidth: Math.min(minTransportBarWidth, splitSpace)
-            readonly property real minPlaylistWidth: Math.min(180, Math.max(0, splitSpace - minPlayerWidth))
-            readonly property real maxPlayerWidth: Math.max(minPlayerWidth, splitSpace - minPlaylistWidth)
-            readonly property real splitPlayerWidth: Math.max(minPlayerWidth, Math.min(maxPlayerWidth, Math.round(root.splitRatio * splitSpace)))
-            readonly property real playerPaneWidth: root.showSidePlaylist ? splitPlayerWidth : Math.max(0, width)
-            readonly property real playlistPaneWidth: root.showOverlayPlaylist ? Math.max(0, width) : Math.max(0, splitSpace - splitPlayerWidth)
-
-            function resizeSplit(newWidth) {
-                if (!root.showSidePlaylist || splitSpace <= 0) return
-                root.splitRatio = Math.max(minPlayerWidth, Math.min(maxPlayerWidth, newWidth)) / splitSpace
+            // FULL-BLEED MULTI-MODE BACKDROP (cover_blur | solid | gradient | image | plasma)
+            MusicMod.MusicBackdrop {
+                id: playerBackdrop
+                anchors.fill: parent
+                z: 0
+                theme: root.theme
+                coverUrl: root.currentCoverUrl
+                mode: root.prefs.backdropMode
+                fallbackMode: root.prefs.backdropFallback
+                blurPercent: root.prefs.backdropBlur
+                dimPercent: root.prefs.backdropDim
+                color1: root.prefs.backdropColor1
+                color2: root.prefs.backdropColor2
+                imagePath: root.prefs.backdropImage
+                plasmaPalette: root.prefs.backdropPlasmaPalette
+                active: root.activePage
+                preview: root.preview
+                libraryOpen: root.libraryOpen
             }
 
-            // LEFT COLUMN: Main Player (Metadata + Waveform + Modern Transport & Volume)
-            Item {
-                id: playerColumn
-                visible: !root.showOverlayPlaylist
-                x: 0; y: 0
-                width: splitHost.playerPaneWidth
-                height: splitHost.height
+            readonly property int dockMargin: root.compactHeight ? 8 : 12
+            readonly property int dockHeight: root.compactHeight ? 46 : 54
+            readonly property int dockReserved: dockHeight + dockMargin * 2
 
-                ColumnLayout {
-                    anchors.fill: parent
-                    anchors.leftMargin: splitHost.pad
-                    anchors.topMargin: splitHost.pad
-                    anchors.bottomMargin: splitHost.pad
-                    anchors.rightMargin: root.showSidePlaylist ? 0 : splitHost.pad
-                    spacing: root.compactHeight ? 4 : 6
-
-                // Track info row (Artwork/Disc + Title + Artist + Format badge + Playlist toggle)
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 8
-
-                    Rectangle {
-                        id: discBox
-                        readonly property int baseSz: root.compactHeight ? 38 : (root.height >= 240 ? 60 : 50)
-                        readonly property int sz: Math.min(Math.round(baseSz * Math.min(1.45, root.zf)), Math.max(46, Math.floor(root.height * 0.34)))
-                        Layout.preferredWidth: sz
-                        Layout.preferredHeight: sz
-                        radius: 8
-                        color: root.theme.surface
-                        border.width: 1
-                        border.color: root.isPlaying ? root.theme.accent : root.theme.border
-                        clip: true
-
-                        Design.EdgeRoundedClip {
-                            anchors.fill: parent
-                            anchors.margins: 1
-                            radius: Math.max(0, discBox.radius - 1)
-                            Image {
-                                id: coverArtImage
-                                anchors.fill: parent
-                                source: root.currentCoverUrl
-                                fillMode: Image.PreserveAspectCrop
-                                asynchronous: true
-                                smooth: true
-                                mipmap: true
-                                cache: true
-                                sourceSize: Qt.size(256, 256)
-                                visible: status === Image.Ready
-                            }
-                        }
-
-                        Canvas {
-                            id: discCanvas
-                            anchors.fill: parent
-                            visible: coverArtImage.status !== Image.Ready
-                            property color acc: root.theme.accent
-                            property color sec: root.theme.secondary
-                            property color mut: root.theme.muted
-                            property bool active: root.isPlaying
-                            onAccChanged: requestPaint()
-                            onActiveChanged: requestPaint()
-                            onPaint: {
-                                const c = getContext("2d")
-                                c.clearRect(0, 0, width, height)
-                                c.save()
-                                c.scale(width / 48, height / 48)
-                                c.strokeStyle = active ? acc : mut
-                                c.fillStyle = active ? acc : mut
-                                c.lineWidth = 2.2
-                                c.lineCap = "round"
-                                c.lineJoin = "round"
-                                // Minimalist music note glyph
-                                c.beginPath()
-                                c.moveTo(20, 31); c.lineTo(20, 15); c.lineTo(33, 12); c.lineTo(33, 28)
-                                c.stroke()
-                                c.beginPath(); c.ellipse ? c.arc(16.5, 31.5, 3.8, 0, Math.PI * 2) : c.arc(16.5, 31.5, 3.8, 0, Math.PI * 2); c.fill()
-                                c.beginPath(); c.arc(29.5, 28.5, 3.8, 0, Math.PI * 2); c.fill()
-                                c.restore()
-                            }
-                            Component.onCompleted: requestPaint()
-                        }
-
-                        MouseArea {
-                            id: discLocateArea
-                            anchors.fill: parent
-                            enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
-                            hoverEnabled: true
-                            acceptedButtons: Qt.LeftButton | Qt.RightButton
-                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                            onClicked: mouse => root.jumpToCurrentTrackGroup(mouse.button === Qt.RightButton ? "folders" : "")
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 3
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 6
-                            Text {
-                                Layout.fillWidth: true
-                                text: root.displayTitle
-                                color: root.theme.text
-                                font.pixelSize: root.zFont(root.compactHeight ? 13 : 15)
-                                font.bold: true
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
-                            }
-                            MediaCtrlBtn {
-                                id: nowPlayingLocateBtn
-                                variant: "ghost"
-                                btnSize: 32
-                                enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
-                                Accessible.name: root.tr("music.locateAccessible", null, "Ouvrir l’album ou le dossier de la piste en cours")
-                                onClicked: root.jumpToCurrentTrackGroup("")
-                                contentItem: Item {
-                                    IconGlyph {
-                                        anchors.centerIn: parent
-                                        width: 18; height: 18
-                                        name: root.viewMode === "folders" ? "folder" : "grid"
-                                        ink: nowPlayingLocateBtn.hovered ? root.theme.accent : root.theme.muted
-                                    }
-                                }
-                            }
-                            MediaCtrlBtn {
-                                id: nowPlayingFavBtn
-                                variant: "ghost"
-                                btnSize: 32
-                                activeState: root.currentTrackIsFavorite
-                                enabled: !root.preview && !!(root.currentTrack && root.currentTrack.path)
-                                Accessible.name: root.currentTrackIsFavorite
-                                    ? root.tr("music.removeFavorite", null, "Retirer des Favoris")
-                                    : root.tr("music.addFavorite", null, "Ajouter aux Favoris")
-                                onClicked: if (root.currentTrack && root.currentTrack.path) root.toggleFavoriteTrack(root.currentTrack.path)
-                                contentItem: Item {
-                                    IconGlyph {
-                                        anchors.centerIn: parent
-                                        width: 18; height: 18
-                                        name: root.currentTrackIsFavorite ? "heartFilled" : "heart"
-                                        ink: root.currentTrackIsFavorite ? root.theme.accent : root.theme.muted
-                                    }
-                                }
-                            }
-                            MediaCtrlBtn {
-                                variant: "ghost"
-                                btnSize: 32
-                                activeState: root.showSidePlaylist || root.showOverlayPlaylist
-                                enabled: !root.preview
-                                Accessible.name: root.tr("music.togglePlaylist", null, "Afficher ou masquer la playlist")
-                                onClicked: {
-                                    if (root.wideLayout) {
-                                        const current = root.userToggledPlaylist ? root.playlistOpen : root.prefs.showPlaylist
-                                        root.userToggledPlaylist = true
-                                        root.playlistOpen = !current
-                                    } else {
-                                        root.userToggledPlaylist = true
-                                        root.playlistOpen = !root.playlistOpen
-                                    }
-                                }
-                                contentItem: Item {
-                                    IconGlyph {
-                                        anchors.centerIn: parent
-                                        width: 18; height: 18
-                                        name: "playlist"
-                                        ink: (root.showSidePlaylist || root.showOverlayPlaylist) ? root.theme.accent : root.theme.muted
-                                    }
-                                }
-                            }
-                        }
-                        Item {
-                            id: artistAlbumRow
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: Math.max(18, root.zFont(11) + 7)
-                            Text {
-                                id: nowPlayingArtistAlbumText
-                                anchors.left: parent.left
-                                anchors.verticalCenter: parent.verticalCenter
-                                width: Math.min(implicitWidth, Math.max(40, parent.width - (nowPlayingFormatPill.visible ? (nowPlayingFormatPill.implicitWidth + 8) : 0)))
-                                text: root.statusMessage.length > 0 ? root.statusMessage : root.displayArtist
-                                color: root.statusMessage.length > 0
-                                    ? "#ef7777"
-                                    : (artistAlbumClickArea.containsMouse ? root.theme.accent : root.theme.muted)
-                                font.pixelSize: root.zFont(11)
-                                font.underline: artistAlbumClickArea.containsMouse && root.statusMessage.length === 0
-                                elide: Text.ElideRight
-                                textFormat: Text.PlainText
-                                MouseArea {
-                                    id: artistAlbumClickArea
-                                    anchors.fill: parent
-                                    enabled: !root.preview && root.statusMessage.length === 0 && !!(root.currentTrack && root.currentTrack.path)
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                                    onClicked: mouse => root.jumpToCurrentTrackGroup(mouse.button === Qt.RightButton ? "folders" : "")
-                                }
-                            }
-                            // Subtle technical format badge placed directly after artist/album name
-                            Rectangle {
-                                id: nowPlayingFormatPill
-                                visible: root.statusMessage.length === 0 && root.prefs.showFormatBadge && root.formatTag.length > 0
-                                anchors.left: nowPlayingArtistAlbumText.right
-                                anchors.leftMargin: 6
-                                anchors.verticalCenter: parent.verticalCenter
-                                implicitWidth: fmtText.implicitWidth + 10
-                                implicitHeight: 16
-                                radius: 8
-                                color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.65)
-                                border.width: 1
-                                border.color: Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.72)
-                                Text {
-                                    id: fmtText
-                                    anchors.centerIn: parent
-                                    text: root.formatTag
-                                    color: root.theme.muted
-                                    opacity: 0.85
-                                    font.pixelSize: 9
-                                    font.bold: false
-                                    textFormat: Text.PlainText
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Waveform + Scrubbing zone (extracted component)
-                MusicMod.MusicWaveformView {
-                    id: waveView
-                    host: root
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
-                    Layout.minimumHeight: root.compactHeight ? 34 : 48
-                }
-
-                // Time row (elapsed / track counter / duration)
-                RowLayout {
-                    Layout.fillWidth: true
-                    Text {
-                        text: MusicLogic.formatTime(root.positionMs)
-                        color: root.theme.muted
-                        font.pixelSize: 10
-                        textFormat: Text.PlainText
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        visible: !root.preview && (root.totalTracksCount > 0 || root.tracks.length > 0)
-                        text: (root.currentIndex >= 0 ? (root.currentIndex + 1) : 0) + " / " + (root.totalTracksCount > 0 ? root.totalTracksCount : root.tracks.length)
-                        color: root.theme.muted
-                        font.pixelSize: 10
-                        textFormat: Text.PlainText
-                    }
-                    Item { Layout.fillWidth: true }
-                    Text {
-                        text: MusicLogic.formatTime(root.durationMs)
-                        color: root.theme.muted
-                        font.pixelSize: 10
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                // Subtle clickable "À suivre" indicator (Wave 3 item 12)
-                RowLayout {
-                    id: upNextRow
-                    visible: !root.compactHeight && root.upNextText.length > 0
-                    Layout.fillWidth: true
-                    spacing: 5
-                    IconGlyph {
-                        width: 12; height: 12
-                        name: "queue"
-                        ink: (root.upNextInfo && root.upNextInfo.source === "queue") ? root.theme.accent : root.theme.muted
-                        opacity: (root.upNextInfo && root.upNextInfo.source === "queue") ? 0.95 : 0.72
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: root.upNextText
-                        color: (root.upNextInfo && root.upNextInfo.source === "queue") ? root.theme.accent : root.theme.muted
-                        font.pixelSize: 10
-                        font.bold: !!(root.upNextInfo && root.upNextInfo.source === "queue")
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                        MouseArea {
-                            anchors.fill: parent
-                            enabled: !root.preview
-                            cursorShape: Qt.PointingHandCursor
-                            onClicked: {
-                                if (!root.showSidePlaylist && !root.showOverlayPlaylist) {
-                                    root.userToggledPlaylist = true
-                                    root.playlistOpen = true
-                                }
-                                root.queuePanelOpen = !root.queuePanelOpen
-                            }
-                        }
-                    }
-                }
-
-                // Unified modern media transport + volume bar (extracted component)
-                MusicMod.MusicTransportBar {
-                    id: transportBar
-                    host: root
-                    Layout.fillWidth: true
-                    Layout.preferredHeight: root.compactHeight ? 44 : 52
-                    Layout.minimumWidth: controlsImplicitWidth + 20
-                }
-                }
+            // PRIMARY VIEW: Clean Full-Frame Now Playing (Cover left + Metadata & Waveform right)
+            MusicMod.MusicNowPlayingView {
+                id: nowPlayingView
+                host: root
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: splitHost.dockReserved - 4
+                z: 2
+                visible: opacity > 0.01
+                opacity: root.libraryOpen ? 0.0 : 1.0
+                scale: root.libraryOpen ? 0.97 : 1.0
+                enabled: !root.libraryOpen
+                Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+                Behavior on scale { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
             }
 
-            // ADJUSTABLE SEPARATOR — identical design & feel to Twitch FavoritesPage divider
-            Item {
-                id: divider
-                x: playerColumn.width
-                y: 0
-                width: splitHost.dividerWidth
-                height: splitHost.height
-                visible: root.showSidePlaylist
-                enabled: root.showSidePlaylist && !root.preview
-                z: 5
-
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: splitDrag.pressed ? 3 : 1
-                    height: parent.height
-                    color: splitDrag.pressed ? root.theme.accent : root.theme.border
-                    opacity: splitDrag.pressed ? 1 : 0.6
-                }
-                Rectangle {
-                    anchors.centerIn: parent
-                    width: 10
-                    height: Math.min(44, Math.max(24, parent.height - 16))
-                    radius: 5
-                    color: splitDrag.pressed ? root.theme.accent : root.theme.border
-                    Column {
-                        anchors.centerIn: parent
-                        spacing: 4
-                        Repeater {
-                            model: 3
-                            Rectangle {
-                                width: 4; height: 4; radius: 2
-                                color: splitDrag.pressed ? root.theme.bg : root.theme.text
-                            }
-                        }
-                    }
-                }
-                MouseArea {
-                    id: splitDrag
-                    anchors.fill: parent
-                    acceptedButtons: Qt.LeftButton
-                    preventStealing: true
-                    cursorShape: Qt.SplitHCursor
-                    property real grabOffset: 0
-                    onPressed: mouse => {
-                        grabOffset = mapToItem(splitHost, mouse.x, mouse.y).x - splitHost.playerPaneWidth
-                    }
-                    onPositionChanged: mouse => {
-                        if (pressed)
-                            splitHost.resizeSplit(mapToItem(splitHost, mouse.x, mouse.y).x - grabOffset)
-                    }
-                    onReleased: {
-                        const rounded = Math.round(root.splitRatio * 1000) / 1000
-                        root.settingRequested("splitRatio", rounded)
-                    }
-                    onDoubleClicked: {
-                        root.splitRatio = 0.56
-                        root.settingRequested("splitRatio", 0.56)
-                    }
-                }
-            }
-
-            // RIGHT COLUMN (full-height flush column, no rounding, +10% scaled playlist items)
+            // LIBRARY OVERLAY PANEL (slides/fades cleanly over dimmed backdrop, reusing all views)
             Rectangle {
                 id: playlistPane
-                visible: root.showSidePlaylist || root.showOverlayPlaylist
-                x: root.showOverlayPlaylist ? 0 : (divider.x + divider.width)
-                y: 0
-                width: splitHost.playlistPaneWidth
-                height: splitHost.height
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: splitHost.dockReserved - 2
+                z: 4
+                visible: opacity > 0.01
+                opacity: root.libraryOpen ? 1.0 : 0.0
+                enabled: root.libraryOpen
                 radius: 0
-                color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.55)
+                color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.36)
                 border.width: 0
                 clip: true
+                Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
                 ColumnLayout {
                     anchors.fill: parent
@@ -1154,7 +841,7 @@ Design.EdgeSurface {
                                 visible: root.showOverlayPlaylist
                                 btnSize: 27
                                 tip: root.tr("music.backToPlayer", null, "Retour au lecteur")
-                                onClicked: root.playlistOpen = false
+                                onClicked: root.libraryOpen = false
                                 contentItem: Item {
                                     IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "back"; ink: root.theme.text }
                                 }
@@ -1937,15 +1624,6 @@ Design.EdgeSurface {
                         Loader {
                             anchors.fill: parent
                             z: 9
-                            active: !root.preview && root.queuePanelOpen
-                            sourceComponent: MusicMod.MusicQueuePanel {
-                                host: root
-                            }
-                        }
-
-                        Loader {
-                            anchors.fill: parent
-                            z: 9
                             active: !root.preview && root.targetPickerOpen
                             sourceComponent: MusicMod.MusicTargetPlaylistPicker {
                                 host: root
@@ -1993,8 +1671,47 @@ Design.EdgeSurface {
             MusicMod.MusicPlaylistDrawer {
                 id: playlistDrawerItem
                 anchors.fill: playlistPane
+                z: 6
                 host: root
                 paneVisible: playlistPane.visible
+            }
+
+            // GLOBAL PLAY QUEUE OVERLAY (accessible from both Now Playing and Library views)
+            Loader {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: splitHost.dockReserved - 2
+                z: 15
+                active: !root.preview && root.queuePanelOpen
+                sourceComponent: MusicMod.MusicQueuePanel {
+                    host: root
+                }
+            }
+
+            // QUICK BACKDROP SWITCHER POPOVER (lazy-loaded)
+            Loader {
+                anchors.fill: parent
+                z: 18
+                active: !root.preview && root.backdropMenuOpen
+                sourceComponent: MusicMod.MusicBackdropQuickMenu {
+                    host: root
+                }
+            }
+
+            // FLOATING GLASSMORPHIC BOTTOM TRANSPORT DOCK BAR (always visible full-width)
+            MusicMod.MusicTransportBar {
+                id: transportBar
+                host: root
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                anchors.leftMargin: splitHost.dockMargin
+                anchors.rightMargin: splitHost.dockMargin
+                anchors.bottomMargin: splitHost.dockMargin
+                height: splitHost.dockHeight
+                z: 12
             }
         }
     }

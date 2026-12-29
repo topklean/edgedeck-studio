@@ -244,6 +244,15 @@ ColumnLayout {
         pickerProc.running = true
     }
 
+    function _launchBackdropImagePicker() {
+        if (!editable || busy || pickerProc.running) return
+        pickerMessage = ""
+        pickerProc.mode = "pick-backdrop-image"
+        pickerProc.targetPlaylistId = ""
+        pickerProc.command = ["python3", Quickshell.shellDir + "/backend/pick_image.py", "--allow-svg"]
+        pickerProc.running = true
+    }
+
     Connections {
         target: panel.musicSvc
         function onEnrichFinished() {
@@ -325,6 +334,12 @@ ColumnLayout {
             } else if (pickerProc.mode === "pick-files") {
                 if (data.ok && Array.isArray(data.paths) && data.paths.length > 0 && pickerProc.targetPlaylistId) {
                     panel._runAddTracks(pickerProc.targetPlaylistId, data.paths)
+                } else if (data.message) {
+                    panel.pickerMessage = data.message
+                }
+            } else if (pickerProc.mode === "pick-backdrop-image") {
+                if (data.ok && data.path && panel.editable) {
+                    panel.setSetting("backdropImage", data.path)
                 } else if (data.message) {
                     panel.pickerMessage = data.message
                 }
@@ -727,6 +742,202 @@ ColumnLayout {
     MusicMod.StudioMusicEnrichSection {
         id: enrichFold
         panel: panel
+    }
+
+    StudioFold {
+        id: backdropFold
+        title: panel.tr("studio.music.backdropFold", null, "Apparence & fond d’écran")
+        expanded: true
+        Layout.fillWidth: true
+
+        readonly property bool usesCoverBlur: panel.prefs.backdropMode === "cover_blur"
+        readonly property bool usesSolidOrGrad: panel.prefs.backdropMode === "solid" || panel.prefs.backdropMode === "gradient"
+            || (usesCoverBlur && (panel.prefs.backdropFallback === "solid" || panel.prefs.backdropFallback === "gradient"))
+        readonly property bool usesGradient: panel.prefs.backdropMode === "gradient"
+            || (usesCoverBlur && panel.prefs.backdropFallback === "gradient")
+        readonly property bool usesImage: panel.prefs.backdropMode === "image"
+            || (usesCoverBlur && panel.prefs.backdropFallback === "image")
+        readonly property bool usesPlasma: panel.prefs.backdropMode === "plasma"
+            || (usesCoverBlur && panel.prefs.backdropFallback === "plasma")
+
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.backdropMode", null, "Fond d’écran") }
+        StudioComboBox {
+            id: backdropModeCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: { void panel.activeLocale; return MusicLogic.BACKDROP_MODES.map(m => MusicLogic.backdropModeLabel(m.id, panel.i18n)) }
+            readonly property var ids: MusicLogic.BACKDROP_MODES.map(m => m.id)
+            Binding {
+                target: backdropModeCombo
+                property: "currentIndex"
+                value: Math.max(0, backdropModeCombo.ids.indexOf(panel.prefs.backdropMode))
+            }
+            onActivated: panel.setSetting("backdropMode", ids[currentIndex])
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesCoverBlur
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropFallback", null, "Fond de secours (si aucune jaquette)")
+        }
+        StudioComboBox {
+            id: backdropFallbackCombo
+            visible: backdropFold.usesCoverBlur
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: { void panel.activeLocale; return MusicLogic.BACKDROP_FALLBACK_MODES.map(m => MusicLogic.backdropFallbackLabel(m.id, panel.i18n)) }
+            readonly property var ids: MusicLogic.BACKDROP_FALLBACK_MODES.map(m => m.id)
+            Binding {
+                target: backdropFallbackCombo
+                property: "currentIndex"
+                value: Math.max(0, backdropFallbackCombo.ids.indexOf(panel.prefs.backdropFallback))
+            }
+            onActivated: panel.setSetting("backdropFallback", ids[currentIndex])
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesCoverBlur
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropBlur", { blur: panel.prefs.backdropBlur }, "Intensité du flou : " + panel.prefs.backdropBlur + " %")
+        }
+        StudioSlider {
+            id: backdropBlurSlider
+            visible: backdropFold.usesCoverBlur
+            Layout.fillWidth: true
+            from: 0; to: 100; stepSize: 2
+            enabled: panel.editable
+            value: panel.prefs.backdropBlur
+            onMoved: panel.setSetting("backdropBlur", Math.round(value))
+        }
+
+        StudioFieldLabel {
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropDim", { dim: panel.prefs.backdropDim }, "Voile de lisibilité : " + panel.prefs.backdropDim + " %")
+        }
+        StudioSlider {
+            id: backdropDimSlider
+            Layout.fillWidth: true
+            from: 0; to: 85; stepSize: 1
+            enabled: panel.editable
+            value: panel.prefs.backdropDim
+            onMoved: panel.setSetting("backdropDim", Math.round(value))
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesSolidOrGrad
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropColor1", null, "Couleur principale (#RRGGBB, vide = thème)")
+        }
+        RowLayout {
+            visible: backdropFold.usesSolidOrGrad
+            Layout.fillWidth: true
+            spacing: 6
+            Rectangle {
+                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 6
+                color: panel.prefs.backdropColor1.length === 7 ? panel.prefs.backdropColor1 : panel.editorColors.bg
+                border.width: 1; border.color: panel.editorColors.border
+            }
+            StudioPropertyInput {
+                id: backdropColor1Input
+                Layout.fillWidth: true
+                enabled: panel.editable
+                placeholderText: "#0c1018"
+                text: panel.prefs.backdropColor1
+                onEditingFinished: {
+                    const v = text.trim()
+                    if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v)) panel.setSetting("backdropColor1", v.toLowerCase())
+                    else text = panel.prefs.backdropColor1
+                }
+            }
+            StudioButton {
+                visible: panel.prefs.backdropColor1.length > 0
+                text: panel.tr("studio.music.resetColor", null, "Auto")
+                enabled: panel.editable
+                onClicked: panel.setSetting("backdropColor1", "")
+            }
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesGradient
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropColor2", null, "Couleur secondaire du dégradé (#RRGGBB)")
+        }
+        RowLayout {
+            visible: backdropFold.usesGradient
+            Layout.fillWidth: true
+            spacing: 6
+            Rectangle {
+                Layout.preferredWidth: 24; Layout.preferredHeight: 24; radius: 6
+                color: panel.prefs.backdropColor2.length === 7 ? panel.prefs.backdropColor2 : panel.editorColors.accent
+                border.width: 1; border.color: panel.editorColors.border
+            }
+            StudioPropertyInput {
+                id: backdropColor2Input
+                Layout.fillWidth: true
+                enabled: panel.editable
+                placeholderText: "#2a1f4d"
+                text: panel.prefs.backdropColor2
+                onEditingFinished: {
+                    const v = text.trim()
+                    if (v === "" || /^#[0-9a-fA-F]{6}$/.test(v)) panel.setSetting("backdropColor2", v.toLowerCase())
+                    else text = panel.prefs.backdropColor2
+                }
+            }
+            StudioButton {
+                visible: panel.prefs.backdropColor2.length > 0
+                text: panel.tr("studio.music.resetColor", null, "Auto")
+                enabled: panel.editable
+                onClicked: panel.setSetting("backdropColor2", "")
+            }
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesImage
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropImage", null, "Image personnelle")
+        }
+        RowLayout {
+            visible: backdropFold.usesImage
+            Layout.fillWidth: true
+            spacing: 6
+            StudioButton {
+                Layout.fillWidth: true
+                text: panel.prefs.backdropImage.length > 0
+                    ? panel.prefs.backdropImage.split("/").pop()
+                    : panel.tr("studio.music.pickBackdropImage", null, "Choisir une image…")
+                enabled: panel.editable && !panel.busy
+                onClicked: panel._launchBackdropImagePicker()
+            }
+            StudioButton {
+                visible: panel.prefs.backdropImage.length > 0
+                text: panel.tr("studio.music.clearBackdropImage", null, "Effacer")
+                enabled: panel.editable
+                onClicked: panel.setSetting("backdropImage", "")
+            }
+        }
+
+        StudioFieldLabel {
+            visible: backdropFold.usesPlasma
+            theme: panel.editorColors
+            text: panel.tr("studio.music.backdropPlasmaPalette", null, "Palette du fond plasma animé")
+        }
+        StudioComboBox {
+            id: backdropPlasmaCombo
+            visible: backdropFold.usesPlasma
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            model: { void panel.activeLocale; return MusicLogic.BACKDROP_PLASMA_PALETTES.map(p => MusicLogic.backdropPlasmaPaletteLabel(p.id, panel.i18n)) }
+            readonly property var ids: MusicLogic.BACKDROP_PLASMA_PALETTES.map(p => p.id)
+            Binding {
+                target: backdropPlasmaCombo
+                property: "currentIndex"
+                value: Math.max(0, backdropPlasmaCombo.ids.indexOf(panel.prefs.backdropPlasmaPalette))
+            }
+            onActivated: panel.setSetting("backdropPlasmaPalette", ids[currentIndex])
+        }
     }
 
     StudioFold {

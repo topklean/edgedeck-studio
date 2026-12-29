@@ -83,6 +83,101 @@ var GROUPS_LAYOUTS = [
     { id: "list", label: "Liste détaillée" }
 ];
 
+var BACKDROP_MODES = [
+    { id: "cover_blur", label: "Jaquette floutée (auto)", shortLabel: "Flou" },
+    { id: "solid", label: "Couleur unie", shortLabel: "Uni" },
+    { id: "gradient", label: "Dégradé", shortLabel: "Dégradé" },
+    { id: "image", label: "Image personnelle", shortLabel: "Image" },
+    { id: "plasma", label: "Plasma animé", shortLabel: "Plasma" }
+];
+
+var BACKDROP_FALLBACK_MODES = [
+    { id: "plasma", label: "Plasma animé" },
+    { id: "gradient", label: "Dégradé" },
+    { id: "solid", label: "Couleur unie" },
+    { id: "image", label: "Image personnelle" }
+];
+
+var BACKDROP_PLASMA_PALETTES = [
+    { id: "theme", label: "Couleurs du thème" },
+    { id: "aurora", label: "Aurore boréale" },
+    { id: "sunset", label: "Crépuscule" },
+    { id: "ocean", label: "Océan profond" }
+];
+
+function backdropModeLabel(id, t) {
+    const found = BACKDROP_MODES.find(m => m.id === id);
+    return found ? _tr(t, "music.backdropMode." + found.id, null, found.label) : String(id || "");
+}
+
+function backdropModeShortLabel(id, t) {
+    const found = BACKDROP_MODES.find(m => m.id === id);
+    return found ? _tr(t, "music.backdropModeShort." + found.id, null, found.shortLabel) : String(id || "");
+}
+
+function backdropFallbackLabel(id, t) {
+    const found = BACKDROP_FALLBACK_MODES.find(m => m.id === id);
+    return found ? _tr(t, "music.backdropFallback." + found.id, null, found.label) : String(id || "");
+}
+
+function backdropPlasmaPaletteLabel(id, t) {
+    const found = BACKDROP_PLASMA_PALETTES.find(m => m.id === id);
+    return found ? _tr(t, "music.backdropPlasma." + found.id, null, found.label) : String(id || "");
+}
+
+function normalizeBackdropMode(v) {
+    return ["cover_blur", "solid", "gradient", "image", "plasma"].indexOf(v) >= 0 ? v : undefined;
+}
+
+function normalizeBackdropFallback(v) {
+    return ["plasma", "gradient", "solid", "image"].indexOf(v) >= 0 ? v : undefined;
+}
+
+function normalizeBackdropPlasmaPalette(v) {
+    return ["theme", "aurora", "sunset", "ocean"].indexOf(v) >= 0 ? v : undefined;
+}
+
+function normalizeBackdropBlur(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    return Math.round(Math.max(0, Math.min(100, v)));
+}
+
+function normalizeBackdropDim(v) {
+    if (typeof v !== "number" || !Number.isFinite(v)) return undefined;
+    return Math.round(Math.max(0, Math.min(85, v)));
+}
+
+function normalizeHexColor(v) {
+    if (typeof v !== "string") return undefined;
+    const s = v.trim();
+    if (s === "") return "";
+    return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : undefined;
+}
+
+function normalizeBackdropImage(v) {
+    if (typeof v !== "string" || v.length > 2000) return undefined;
+    if (/[\u0000-\u001f\u007f]/.test(v)) return undefined;
+    return v.trim();
+}
+
+function cycleBackdropMode(mode) {
+    const ids = BACKDROP_MODES.map(m => m.id);
+    const idx = ids.indexOf(mode);
+    return ids[(idx + 1) % ids.length];
+}
+
+function resolveEffectiveBackdrop(mode, fallback, hasCover, hasImage) {
+    const m = normalizeBackdropMode(mode) || "cover_blur";
+    const fb = normalizeBackdropFallback(fallback) || "plasma";
+    if (m === "cover_blur") {
+        if (hasCover) return "cover_blur";
+        if (fb === "image" && !hasImage) return "gradient";
+        return fb;
+    }
+    if (m === "image" && !hasImage) return "gradient";
+    return m;
+}
+
 function groupsLayoutLabel(id, t) {
     const found = GROUPS_LAYOUTS.find(g => g.id === id);
     return found ? _tr(t, "music.groupsLayout." + found.id, null, found.label) : String(id || "");
@@ -226,7 +321,15 @@ function preferences(value) {
         excludedFoldersJson: normalizeFolderListJson(p.excludedFoldersJson, 128) || JSON.stringify(normalizeFolderList(p.excludedFolders, 128) || []),
         extraFolders: normalizeFolderList(p.extraFoldersJson !== undefined ? p.extraFoldersJson : p.extraFolders, 32) || [],
         excludedFolders: normalizeFolderList(p.excludedFoldersJson !== undefined ? p.excludedFoldersJson : p.excludedFolders, 128) || [],
-        useDefaultMusicDir: typeof p.useDefaultMusicDir === "boolean" ? p.useDefaultMusicDir : true
+        useDefaultMusicDir: typeof p.useDefaultMusicDir === "boolean" ? p.useDefaultMusicDir : true,
+        backdropMode: normalizeBackdropMode(p.backdropMode) || "cover_blur",
+        backdropFallback: normalizeBackdropFallback(p.backdropFallback) || "plasma",
+        backdropBlur: normalizeBackdropBlur(p.backdropBlur) !== undefined ? normalizeBackdropBlur(p.backdropBlur) : 72,
+        backdropDim: normalizeBackdropDim(p.backdropDim) !== undefined ? normalizeBackdropDim(p.backdropDim) : 42,
+        backdropColor1: normalizeHexColor(p.backdropColor1) !== undefined ? normalizeHexColor(p.backdropColor1) : "",
+        backdropColor2: normalizeHexColor(p.backdropColor2) !== undefined ? normalizeHexColor(p.backdropColor2) : "",
+        backdropImage: normalizeBackdropImage(p.backdropImage) !== undefined ? normalizeBackdropImage(p.backdropImage) : "",
+        backdropPlasmaPalette: normalizeBackdropPlasmaPalette(p.backdropPlasmaPalette) || "theme"
     });
 }
 
@@ -251,7 +354,15 @@ var contract = {
         resumeSession: v => typeof v === "boolean" ? v : undefined,
         extraFoldersJson: v => normalizeFolderListJson(v, 32),
         excludedFoldersJson: v => normalizeFolderListJson(v, 128),
-        useDefaultMusicDir: v => typeof v === "boolean" ? v : undefined
+        useDefaultMusicDir: v => typeof v === "boolean" ? v : undefined,
+        backdropMode: v => normalizeBackdropMode(v),
+        backdropFallback: v => normalizeBackdropFallback(v),
+        backdropBlur: v => normalizeBackdropBlur(v),
+        backdropDim: v => normalizeBackdropDim(v),
+        backdropColor1: v => normalizeHexColor(v),
+        backdropColor2: v => normalizeHexColor(v),
+        backdropImage: v => normalizeBackdropImage(v),
+        backdropPlasmaPalette: v => normalizeBackdropPlasmaPalette(v)
     }
 };
 

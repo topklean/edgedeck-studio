@@ -1,206 +1,424 @@
 import QtQuick
 import QtQuick.Layouts
 
-// Unified modern media transport + inline volume bar.
+// Full-width floating glassmorphic transport dock bar:
+// Left: Favorite + compact mini-track return pill (when Library is open)
+// Center: Shuffle, Prev, Play/Pause, Next, Repeat
+// Right: Volume, Play Queue, Quick Backdrop menu, Library toggle
 Rectangle {
     id: transportBar
     required property var host
     readonly property real controlsImplicitWidth: transportControlsRow.implicitWidth
+    readonly property bool compactBar: width < 540
+    readonly property bool ultraCompact: width < 400
 
-    radius: height / 2
+    radius: Math.min(height / 2, 26)
     clip: true
-    color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.58)
+    color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.72)
     border.width: 1
-    border.color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.55)
+    border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
 
     RowLayout {
-        id: transportControlsRow
-        anchors.centerIn: parent
-        spacing: host.compactHeight ? 5 : 7
+        anchors.fill: parent
+        anchors.leftMargin: transportBar.ultraCompact ? 8 : 14
+        anchors.rightMargin: transportBar.ultraCompact ? 8 : 14
+        spacing: transportBar.ultraCompact ? 4 : 8
 
-        // Shuffle (ghost)
-        MusicMediaCtrlBtn {
-            theme: host.theme
-            isPlaying: host.isPlaying
-            variant: "ghost"
-            btnSize: host.compactHeight ? 34 : 38
-            activeState: host.shuffle
-            enabled: !host.preview
-            Accessible.name: host.tr("music.shuffleAccessible", null, "Lecture aléatoire")
-            onClicked: host.toggleShuffle()
-            contentItem: Item {
-                MusicIconGlyph {
-                    anchors.centerIn: parent
-                    width: 18; height: 18
-                    name: "shuffle"
-                    ink: host.shuffle ? host.theme.accent : host.theme.muted
-                }
-            }
-        }
-
-        // Previous (subtle circular)
-        MusicMediaCtrlBtn {
-            theme: host.theme
-            isPlaying: host.isPlaying
-            variant: "subtle"
-            btnSize: host.compactHeight ? 34 : 38
-            enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
-            Accessible.name: host.tr("music.prevAccessible", null, "Piste précédente")
-            onClicked: host.playPrevious()
-            contentItem: Item {
-                MusicIconGlyph {
-                    anchors.centerIn: parent
-                    width: 18; height: 18
-                    name: "prev"
-                    ink: host.theme.text
-                }
-            }
-        }
-
-        // Play / Pause (primary circular accent)
-        MusicMediaCtrlBtn {
-            theme: host.theme
-            isPlaying: host.isPlaying
-            variant: "primary"
-            btnSize: host.compactHeight ? 38 : 46
-            enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
-            Accessible.name: host.isPlaying
-                ? host.tr("music.pauseAccessible", null, "Pause")
-                : host.tr("music.playAccessible", null, "Lecture")
-            onClicked: host.togglePlayPause()
-            contentItem: Item {
-                MusicIconGlyph {
-                    anchors.centerIn: parent
-                    width: host.compactHeight ? 19 : 22
-                    height: width
-                    name: host.isPlaying ? "pause" : "play"
-                    ink: host.theme.black || "#070a10"
-                }
-            }
-        }
-
-        // Next (subtle circular)
-        MusicMediaCtrlBtn {
-            theme: host.theme
-            isPlaying: host.isPlaying
-            variant: "subtle"
-            btnSize: host.compactHeight ? 34 : 38
-            enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
-            Accessible.name: host.tr("music.nextAccessible", null, "Piste suivante")
-            onClicked: host.playNext(false)
-            contentItem: Item {
-                MusicIconGlyph {
-                    anchors.centerIn: parent
-                    width: 18; height: 18
-                    name: "next"
-                    ink: host.theme.text
-                }
-            }
-        }
-
-        // Repeat (ghost)
-        MusicMediaCtrlBtn {
-            theme: host.theme
-            isPlaying: host.isPlaying
-            variant: "ghost"
-            btnSize: host.compactHeight ? 34 : 38
-            activeState: host.repeatMode !== "none"
-            enabled: !host.preview
-            Accessible.name: host.tr("music.repeatAccessible", null, "Répétition")
-            onClicked: host.cycleRepeatMode()
-            contentItem: Item {
-                MusicIconGlyph {
-                    anchors.centerIn: parent
-                    width: 18; height: 18
-                    name: "repeat"
-                    ink: host.repeatMode !== "none" ? host.theme.accent : host.theme.muted
-                }
-                Text {
-                    visible: host.repeatMode === "one"
-                    anchors.centerIn: parent
-                    text: "1"
-                    color: host.theme.accent
-                    font.pixelSize: 9
-                    font.bold: true
-                    textFormat: Text.PlainText
-                }
-            }
-        }
-
-        // Subtle divider between transport and volume
-        Rectangle {
+        // LEFT: Favorite heart + mini now-playing return pill when Library is open
+        RowLayout {
+            Layout.fillWidth: true
             Layout.preferredWidth: 1
-            Layout.preferredHeight: 20
-            color: host.theme.border
-            opacity: 0.45
-        }
+            spacing: 6
 
-        // Mute toggle
-        MusicMediaCtrlBtn {
-            theme: host.theme
-            isPlaying: host.isPlaying
-            variant: "ghost"
-            btnSize: host.compactHeight ? 32 : 36
-            activeState: host.muted
-            enabled: !host.preview
-            Accessible.name: host.muted
-                ? host.tr("music.unmuteAccessible", null, "Réactiver le son")
-                : host.tr("music.muteAccessible", null, "Couper le son")
-            onClicked: host.toggleMute()
-            contentItem: Item {
-                MusicIconGlyph {
-                    anchors.centerIn: parent
-                    width: 18; height: 18
-                    name: "volume"
-                    level: host.muted ? 0 : host.volumeLevel
-                    ink: host.muted ? "#ef7777" : host.theme.text
+            MusicMediaCtrlBtn {
+                id: nowPlayingFavBtn
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "ghost"
+                btnSize: host.compactHeight ? 32 : 36
+                activeState: host.isCurrentFavorite
+                enabled: !host.preview && !!host.currentTrack
+                Accessible.name: host.isCurrentFavorite
+                    ? host.tr("music.removeFavorite", null, "Retirer des Favoris")
+                    : host.tr("music.addFavorite", null, "Ajouter aux Favoris")
+                onClicked: if (host.currentTrack && host.currentTrack.path) host.toggleFavoriteTrack(host.currentTrack.path)
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 17; height: 17
+                        name: host.isCurrentFavorite ? "heartFilled" : "heart"
+                        ink: host.isCurrentFavorite ? "#ff5b7f" : host.theme.muted
+                    }
                 }
             }
-        }
 
-        // Modern inline Volume slider
-        Item {
-            id: volSlider
-            Layout.preferredWidth: host.compactHeight ? 62 : 82
-            Layout.preferredHeight: 28
-            readonly property real visualVol: host.muted ? 0 : host.volumeLevel
+            // Compact mini now-playing pill visible when browsing Library to return to Now Playing
             Rectangle {
-                anchors.verticalCenter: parent.verticalCenter
-                anchors.left: parent.left
-                anchors.right: parent.right
-                height: 5
-                radius: 3
-                color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.55)
-                Rectangle {
-                    anchors.left: parent.left
-                    anchors.top: parent.top
-                    anchors.bottom: parent.bottom
-                    width: parent.width * volSlider.visualVol
-                    radius: 3
-                    color: host.muted ? host.theme.muted : host.theme.accent
+                id: miniNowPlayingPill
+                visible: host.libraryOpen && !transportBar.compactBar && !!host.currentTrack
+                Layout.maximumWidth: 190
+                implicitHeight: 32
+                implicitWidth: Math.min(190, miniRow.implicitWidth + 12)
+                radius: 16
+                color: miniArea.containsMouse
+                    ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.12)
+                    : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.45)
+                border.width: 1
+                border.color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.40)
+                RowLayout {
+                    id: miniRow
+                    anchors.fill: parent
+                    anchors.leftMargin: 4
+                    anchors.rightMargin: 8
+                    spacing: 6
+                    Rectangle {
+                        width: 24; height: 24; radius: 6
+                        color: host.theme.panel
+                        clip: true
+                        Image {
+                            anchors.fill: parent
+                            source: host.currentCoverUrl
+                            fillMode: Image.PreserveAspectCrop
+                            sourceSize: Qt.size(64, 64)
+                            visible: status === Image.Ready
+                        }
+                        MusicIconGlyph {
+                            anchors.centerIn: parent
+                            width: 12; height: 12
+                            name: "playlist"
+                            ink: host.theme.accent
+                            visible: !host.currentCoverUrl
+                        }
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: host.currentTitle
+                        color: host.theme.text
+                        font.pixelSize: 11
+                        font.bold: true
+                        elide: Text.ElideRight
+                        textFormat: Text.PlainText
+                    }
+                }
+                MouseArea {
+                    id: miniArea
+                    anchors.fill: parent
+                    enabled: !host.preview
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: host.libraryOpen = false
                 }
             }
-            Rectangle {
-                width: volMouse.containsMouse || volMouse.pressed ? 13 : 10
-                height: width
-                radius: width / 2
-                y: (parent.height - height) / 2
-                x: Math.max(0, Math.min(parent.width - width, volSlider.visualVol * parent.width - width / 2))
-                color: host.theme.text
-                border.width: 1.5
-                border.color: host.muted ? host.theme.muted : host.theme.accent
-                Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
-            }
-            MouseArea {
-                id: volMouse
-                anchors.fill: parent
+
+            Item { Layout.fillWidth: true }
+        }
+
+        // CENTER: Core transport controls
+        RowLayout {
+            id: transportControlsRow
+            Layout.alignment: Qt.AlignVCenter
+            spacing: host.compactHeight ? 4 : 7
+
+            MusicMediaCtrlBtn {
+                visible: !transportBar.ultraCompact
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "ghost"
+                btnSize: host.compactHeight ? 32 : 36
+                activeState: host.shuffle
                 enabled: !host.preview
-                hoverEnabled: true
-                preventStealing: true
-                cursorShape: Qt.PointingHandCursor
-                function apply(mx) { host.setVolume(mx / Math.max(1, width)) }
-                onPressed: mouse => apply(mouse.x)
-                onPositionChanged: mouse => { if (pressed) apply(mouse.x) }
+                Accessible.name: host.tr("music.shuffleAccessible", null, "Lecture aléatoire")
+                onClicked: host.toggleShuffle()
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 17; height: 17
+                        name: "shuffle"
+                        ink: host.shuffle ? host.theme.accent : host.theme.muted
+                    }
+                }
+            }
+
+            MusicMediaCtrlBtn {
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "subtle"
+                btnSize: host.compactHeight ? 32 : 36
+                enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
+                Accessible.name: host.tr("music.prevAccessible", null, "Piste précédente")
+                onClicked: host.playPrevious()
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 17; height: 17
+                        name: "prev"
+                        ink: host.theme.text
+                    }
+                }
+            }
+
+            MusicMediaCtrlBtn {
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "primary"
+                btnSize: host.compactHeight ? 38 : 44
+                enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
+                Accessible.name: host.isPlaying
+                    ? host.tr("music.pauseAccessible", null, "Pause")
+                    : host.tr("music.playAccessible", null, "Lecture")
+                onClicked: host.togglePlayPause()
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: host.compactHeight ? 18 : 21
+                        height: width
+                        name: host.isPlaying ? "pause" : "play"
+                        ink: host.theme.black || "#070a10"
+                    }
+                }
+            }
+
+            MusicMediaCtrlBtn {
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "subtle"
+                btnSize: host.compactHeight ? 32 : 36
+                enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
+                Accessible.name: host.tr("music.nextAccessible", null, "Piste suivante")
+                onClicked: host.playNext(false)
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 17; height: 17
+                        name: "next"
+                        ink: host.theme.text
+                    }
+                }
+            }
+
+            MusicMediaCtrlBtn {
+                visible: !transportBar.ultraCompact
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "ghost"
+                btnSize: host.compactHeight ? 32 : 36
+                activeState: host.repeatMode !== "none"
+                enabled: !host.preview
+                Accessible.name: host.tr("music.repeatAccessible", null, "Répétition")
+                onClicked: host.cycleRepeatMode()
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 17; height: 17
+                        name: "repeat"
+                        ink: host.repeatMode !== "none" ? host.theme.accent : host.theme.muted
+                    }
+                    Text {
+                        visible: host.repeatMode === "one"
+                        anchors.centerIn: parent
+                        text: "1"
+                        color: host.theme.accent
+                        font.pixelSize: 9
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
+
+        // RIGHT: Volume + Queue + Quick Backdrop + Library toggle
+        RowLayout {
+            Layout.fillWidth: true
+            Layout.preferredWidth: 1
+            spacing: transportBar.compactBar ? 4 : 6
+
+            Item { Layout.fillWidth: true }
+
+            // Mute toggle
+            MusicMediaCtrlBtn {
+                visible: !transportBar.ultraCompact
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "ghost"
+                btnSize: host.compactHeight ? 30 : 34
+                activeState: host.muted
+                enabled: !host.preview
+                Accessible.name: host.muted
+                    ? host.tr("music.unmuteAccessible", null, "Réactiver le son")
+                    : host.tr("music.muteAccessible", null, "Couper le son")
+                onClicked: host.toggleMute()
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 16; height: 16
+                        name: "volume"
+                        level: host.muted ? 0 : host.volumeLevel
+                        ink: host.muted ? "#ef7777" : host.theme.text
+                    }
+                }
+            }
+
+            // Inline Volume slider
+            Item {
+                id: volSlider
+                visible: !transportBar.compactBar
+                Layout.preferredWidth: host.compactHeight ? 58 : 76
+                Layout.preferredHeight: 28
+                readonly property real visualVol: host.muted ? 0 : host.volumeLevel
+                Rectangle {
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    height: 4
+                    radius: 2
+                    color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.55)
+                    Rectangle {
+                        anchors.left: parent.left
+                        anchors.top: parent.top
+                        anchors.bottom: parent.bottom
+                        width: parent.width * volSlider.visualVol
+                        radius: 2
+                        color: host.muted ? host.theme.muted : host.theme.accent
+                    }
+                }
+                Rectangle {
+                    width: volMouse.containsMouse || volMouse.pressed ? 12 : 9
+                    height: width
+                    radius: width / 2
+                    y: (parent.height - height) / 2
+                    x: Math.max(0, Math.min(parent.width - width, volSlider.visualVol * parent.width - width / 2))
+                    color: host.theme.text
+                    border.width: 1.5
+                    border.color: host.muted ? host.theme.muted : host.theme.accent
+                    Behavior on width { NumberAnimation { duration: 100; easing.type: Easing.OutCubic } }
+                }
+                MouseArea {
+                    id: volMouse
+                    anchors.fill: parent
+                    enabled: !host.preview
+                    hoverEnabled: true
+                    preventStealing: true
+                    cursorShape: Qt.PointingHandCursor
+                    function apply(mx) { host.setVolume(mx / Math.max(1, width)) }
+                    onPressed: mouse => apply(mouse.x)
+                    onPositionChanged: mouse => { if (pressed) apply(mouse.x) }
+                }
+            }
+
+            // Play Queue toggle with counter badge
+            Rectangle {
+                id: queueToggleBtn
+                visible: !host.preview
+                Layout.preferredHeight: 30
+                implicitWidth: queueToggleRow.implicitWidth + 12
+                radius: 15
+                color: host.queuePanelOpen
+                    ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.24)
+                    : (queueBtnArea.containsMouse ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.10) : "transparent")
+                border.width: 1
+                border.color: host.queuePanelOpen ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.40)
+                RowLayout {
+                    id: queueToggleRow
+                    anchors.centerIn: parent
+                    spacing: 4
+                    MusicIconGlyph {
+                        width: 14; height: 14
+                        name: "queue"
+                        ink: (host.queuePanelOpen || host.playQueue.length > 0) ? host.theme.accent : host.theme.muted
+                    }
+                    Text {
+                        visible: host.playQueue.length > 0
+                        text: String(host.playQueue.length)
+                        color: host.theme.accent
+                        font.pixelSize: 10
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                }
+                MouseArea {
+                    id: queueBtnArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        host.backdropMenuOpen = false
+                        host.targetPickerOpen = false
+                        host.genrePickerOpen = false
+                        host.queuePanelOpen = !host.queuePanelOpen
+                    }
+                }
+            }
+
+            // Discrete Quick Backdrop button
+            MusicMediaCtrlBtn {
+                id: backdropQuickBtn
+                visible: !host.preview
+                theme: host.theme
+                isPlaying: host.isPlaying
+                variant: "ghost"
+                btnSize: host.compactHeight ? 30 : 32
+                activeState: host.backdropMenuOpen
+                Accessible.name: host.tr("music.backdropQuickTip", null, "Changer le fond d’écran")
+                onClicked: {
+                    host.queuePanelOpen = false
+                    host.targetPickerOpen = false
+                    host.genrePickerOpen = false
+                    host.backdropMenuOpen = !host.backdropMenuOpen
+                }
+                contentItem: Item {
+                    MusicIconGlyph {
+                        anchors.centerIn: parent
+                        width: 15; height: 15
+                        name: "backdrop"
+                        ink: host.backdropMenuOpen ? host.theme.accent : host.theme.muted
+                    }
+                }
+            }
+
+            // Library <-> Now Playing toggle pill
+            Rectangle {
+                id: libraryToggleBtn
+                Layout.preferredHeight: 32
+                implicitWidth: libToggleRow.implicitWidth + (transportBar.compactBar ? 14 : 18)
+                radius: 16
+                color: host.libraryOpen
+                    ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.28)
+                    : (libBtnArea.containsMouse
+                        ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
+                        : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.55))
+                border.width: 1
+                border.color: host.libraryOpen ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.50)
+                RowLayout {
+                    id: libToggleRow
+                    anchors.centerIn: parent
+                    spacing: 5
+                    MusicIconGlyph {
+                        width: 14; height: 14
+                        name: host.libraryOpen ? "back" : "library"
+                        ink: host.libraryOpen ? host.theme.accent : host.theme.text
+                    }
+                    Text {
+                        visible: !transportBar.compactBar
+                        text: host.libraryOpen
+                            ? host.tr("music.nowPlayingBtn", null, "Lecture")
+                            : host.tr("music.libraryBtn", null, "Bibliothèque")
+                        color: host.libraryOpen ? host.theme.accent : host.theme.text
+                        font.pixelSize: 11
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                }
+                MouseArea {
+                    id: libBtnArea
+                    anchors.fill: parent
+                    enabled: !host.preview
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        host.backdropMenuOpen = false
+                        host.libraryOpen = !host.libraryOpen
+                    }
+                }
             }
         }
     }

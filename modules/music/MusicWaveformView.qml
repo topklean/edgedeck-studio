@@ -6,10 +6,10 @@ Rectangle {
     id: waveContainer
     required property var host
 
-    radius: 8
-    color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.55)
+    radius: 12
+    color: Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.34)
     border.width: 1
-    border.color: host.scrubbing ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.65)
+    border.color: host.scrubbing ? host.theme.accent : Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
     clip: true
 
     function requestPaint() {
