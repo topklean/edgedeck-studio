@@ -20,7 +20,7 @@ Rectangle {
         id: waveCanvas
         anchors.fill: parent
         anchors.margins: 2
-        readonly property var renderBars: host.preview ? MusicLogic.demoWaveform(96) : host.waveformBars
+        readonly property var renderBars: host.demoPreview ? MusicLogic.demoWaveform(96) : host.waveformBars
         readonly property real renderProg: host.progressRatio
         readonly property string renderStyle: host.activeWaveformStyle
         readonly property string renderMode: host.prefs.waveformMode

@@ -41,6 +41,8 @@ Design.EdgeSurface {
     signal libraryChanged()
 
     readonly property bool liveBound: !preview && !!musicService
+    readonly property bool liveServiceBound: !!musicService && (!preview || musicService.libraryLoaded || !!musicService.currentTrack)
+    readonly property bool demoPreview: preview && !liveServiceBound
     readonly property bool chromeIndicatorsVisible: preview || !navigation || navigation.chromeIndicatorsVisible !== false
     readonly property var playlistDrawer: playlistDrawerItem
     readonly property var prefs: JSON.parse(MusicLogic.preferences(preferencesJson))
@@ -162,30 +164,30 @@ Design.EdgeSurface {
     readonly property bool muted: liveBound ? musicService.muted : false
     readonly property string statusMessage: liveBound ? musicService.statusMessage : ""
     readonly property string feedbackMessage: liveBound ? musicService.feedbackMessage : ""
-    readonly property var waveformBars: liveBound ? musicService.waveformBars : MusicLogic.demoWaveform(96)
-    readonly property bool waveformLoading: liveBound ? musicService.waveformLoading : false
-    readonly property real livePhase: liveBound ? musicService.livePhase : 0
-    readonly property real liveLevel: liveBound ? musicService.liveLevel : 0
-    readonly property bool isPlaying: liveBound ? musicService.isPlaying : false
-    readonly property real durationMs: preview ? 238000 : (liveBound ? musicService.durationMs : 0)
+    readonly property var waveformBars: liveServiceBound ? musicService.waveformBars : MusicLogic.demoWaveform(96)
+    readonly property bool waveformLoading: liveServiceBound ? musicService.waveformLoading : false
+    readonly property real livePhase: liveServiceBound ? musicService.livePhase : 0
+    readonly property real liveLevel: liveServiceBound ? musicService.liveLevel : 0
+    readonly property bool isPlaying: liveServiceBound ? musicService.isPlaying : false
+    readonly property real durationMs: demoPreview ? 238000 : (liveServiceBound ? musicService.durationMs : 0)
     readonly property real positionMs: {
-        if (preview) return 91000
+        if (demoPreview) return 91000
         if (scrubbing && durationMs > 0) return scrubRatio * durationMs
-        return liveBound ? musicService.positionMs : 0
+        return liveServiceBound ? musicService.positionMs : 0
     }
     readonly property real progressRatio: {
         if (scrubbing) return scrubRatio
         return durationMs > 0 ? Math.max(0, Math.min(1, positionMs / durationMs)) : 0
     }
-    readonly property var currentTrack: preview ? MusicLogic.demoTracks()[0] : (liveBound ? musicService.currentTrack : null)
-    readonly property string displayTitle: preview ? "Midnight Pulse" : (liveBound ? musicService.displayTitle : tr("music.noTrackLoaded", null, "Aucune piste chargée"))
-    readonly property string displayArtist: preview ? "EdgeDeck Audio · Playlist Studio" : (liveBound ? musicService.displayArtist : tr("music.musicFolderFallback", null, "Dossier musical"))
+    readonly property var currentTrack: demoPreview ? MusicLogic.demoTracks()[0] : (liveServiceBound ? musicService.currentTrack : null)
+    readonly property string displayTitle: demoPreview ? "Midnight Pulse" : (liveServiceBound ? musicService.displayTitle : tr("music.noTrackLoaded", null, "Aucune piste chargée"))
+    readonly property string displayArtist: demoPreview ? "EdgeDeck Audio · Playlist Studio" : (liveServiceBound ? musicService.displayArtist : tr("music.musicFolderFallback", null, "Dossier musical"))
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
-    readonly property string currentCoverUrl: preview ? "" : (liveBound ? musicService.currentCoverUrl : "")
+    readonly property string currentCoverUrl: demoPreview ? "" : (liveServiceBound ? musicService.currentCoverUrl : "")
     readonly property bool currentTrackIsFavorite: !preview && liveBound && musicService.currentTrackIsFavorite
     readonly property var upNextInfo: {
-        if (preview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])
-        return liveBound ? musicService.upNextInfo : null
+        if (demoPreview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])
+        return liveServiceBound ? musicService.upNextInfo : null
     }
     readonly property string upNextText: {
         void activeLocale

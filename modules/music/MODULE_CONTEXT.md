@@ -8,6 +8,7 @@ Architecture modulaire isolée du lecteur de musique local (`music_player`) : cl
 - **Primitives UI** : `modules/music/MusicIconGlyph.qml`, `modules/music/MusicPlayerBtn.qml`, `modules/music/MusicMediaCtrlBtn.qml`.
 - **Vues & contrôles** : `modules/music/MusicTransportBar.qml`, `modules/music/MusicWaveformView.qml`, `modules/music/MusicTrackListView.qml`, `modules/music/MusicGroupsGridView.qml`, `modules/music/MusicGroupsListView.qml`, `modules/music/MusicGroupDetailView.qml`, `modules/music/MusicAzRail.qml`.
 - **Overlays paresseux (`Loader`)** : `modules/music/MusicTrackContextMenu.qml`, `modules/music/MusicQueuePanel.qml`, `modules/music/MusicTargetPlaylistPicker.qml`, `modules/music/MusicPlaylistDrawer.qml`.
+- **Inspecteur Studio extrait** : `modules/music/StudioMusicEnrichSection.qml`.
 - **Backend Python découpé** : `backend/music_worker.py`, `backend/music_library.py`, `backend/music_config.py`, `backend/music_session.py`, `backend/music_playlist_formats.py`, `backend/music_waveform.py`, `backend/music_pickers.py`, `backend/music_index.py`, `backend/music_metadata.py`, `backend/music_enrich.py`.
 - **Façades publiques conservées** : `core/MusicService.qml` (service unique par profil), `widgets/MusicPlayerWidget.qml` (widget Deck/Studio), `widgets/MusicPlayerEngine.qml`, `widgets/MusicPlayer.js`, `studio/StudioMusicPlayerProperties.qml`.
 
