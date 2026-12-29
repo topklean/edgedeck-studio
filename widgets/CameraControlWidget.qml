@@ -154,8 +154,8 @@ Design.EdgeSurface {
         property bool dangerState: false
         hoverEnabled: !root.preview
         focusPolicy: Qt.NoFocus
-        padding: 4
-        implicitHeight: 30
+        padding: 5
+        implicitHeight: 36
         background: Design.EdgeButtonFace {
             appearance: root.theme
             baseRadius: 7
@@ -169,7 +169,7 @@ Design.EdgeSurface {
         }
         contentItem: Text {
             text: cbtn.text
-            font.pixelSize: 11
+            font.pixelSize: 13
             font.bold: cbtn.activeState || cbtn.dangerState
             color: cbtn.enabled ? root.theme.text : root.theme.muted
             horizontalAlignment: Text.AlignHCenter
@@ -303,7 +303,7 @@ Design.EdgeSurface {
                     anchors.fill: parent
                     visible: root.obsPreviewActive && !root.preview && !!source
                     source: root.obsPreviewActive && root.camService ? (root.camService.obsPreviewRevision, root.camService.obsPreviewImageData) : ""
-                    fillMode: Image.PreserveAspectCrop
+                    fillMode: Image.PreserveAspectFit
                     cache: false
                     asynchronous: false
                 }
@@ -353,7 +353,7 @@ Design.EdgeSurface {
             ColumnLayout {
                 visible: !root._showImageControls
                 Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
-                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 176
+                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 210
                 Layout.fillHeight: true
                 spacing: 6
 
@@ -361,56 +361,56 @@ Design.EdgeSurface {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 3
-                    rowSpacing: 4
-                    columnSpacing: 4
+                    rowSpacing: 5
+                    columnSpacing: 5
 
-                    Item { Layout.fillWidth: true; implicitHeight: 28 }
+                    Item { Layout.fillWidth: true; implicitHeight: 34 }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28; text: "▲"
+                        Layout.fillWidth: true; implicitHeight: 34; text: "▲"
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.fillWidth: true; implicitHeight: 28 }
+                    Item { Layout.fillWidth: true; implicitHeight: 34 }
 
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28; text: "◀"
+                        Layout.fillWidth: true; implicitHeight: 34; text: "◀"
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28; text: "◎"
+                        Layout.fillWidth: true; implicitHeight: 34; text: "◎"
                         enabled: !root.preview && root.isOnline
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.centerPtz(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28; text: "▶"
+                        Layout.fillWidth: true; implicitHeight: 34; text: "▶"
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
 
-                    Item { Layout.fillWidth: true; implicitHeight: 28 }
+                    Item { Layout.fillWidth: true; implicitHeight: 34 }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28; text: "▼"
+                        Layout.fillWidth: true; implicitHeight: 34; text: "▼"
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.fillWidth: true; implicitHeight: 28 }
+                    Item { Layout.fillWidth: true; implicitHeight: 34 }
                 }
 
                 // Zoom row
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 4
+                    spacing: 5
                     CamBtn {
-                        Layout.preferredWidth: 34; implicitHeight: 26; text: "−"
+                        Layout.preferredWidth: 42; implicitHeight: 32; text: "−"
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", -1)
                         onReleased: root.stopHold()
@@ -419,13 +419,13 @@ Design.EdgeSurface {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         color: root.theme.muted
                         textFormat: Text.PlainText
                         text: root.tr("widget.cameraControl.zoom", null, "Zoom") + " " + Cam.formatAxisPercent(root.camCtrls.zoom, root.camState.zoom)
                     }
                     CamBtn {
-                        Layout.preferredWidth: 34; implicitHeight: 26; text: "+"
+                        Layout.preferredWidth: 42; implicitHeight: 32; text: "+"
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", 1)
                         onReleased: root.stopHold()
@@ -437,11 +437,11 @@ Design.EdgeSurface {
                 GridLayout {
                     Layout.fillWidth: true
                     columns: 2
-                    rowSpacing: 4
-                    columnSpacing: 4
+                    rowSpacing: 5
+                    columnSpacing: 5
 
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28
+                        Layout.fillWidth: true; implicitHeight: 34
                         activeState: !!root.camState.tracking
                         enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
                         text: root.camState.tracking
@@ -450,14 +450,14 @@ Design.EdgeSurface {
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.toggleTracking(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28
+                        Layout.fillWidth: true; implicitHeight: 34
                         dangerState: !!root.camState.privacy
                         enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
                         text: root.tr("camera.badge.privacyOn", null, "Privacy")
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.togglePrivacy(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28
+                        Layout.fillWidth: true; implicitHeight: 34
                         activeState: !!(root.camState.mode && root.camState.mode !== "normal" && root.camState.mode !== "tracking")
                         enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
                         text: {
@@ -470,7 +470,7 @@ Design.EdgeSurface {
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.cycleMode(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 28
+                        Layout.fillWidth: true; implicitHeight: 34
                         enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
                         text: {
                             const f = String(root.camState.framing || "half_body")
@@ -487,7 +487,7 @@ Design.EdgeSurface {
             Flickable {
                 visible: root._showImageControls
                 Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
-                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 196
+                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 228
                 Layout.fillHeight: true
                 contentWidth: width
                 contentHeight: imgPanelCol.implicitHeight
@@ -497,13 +497,13 @@ Design.EdgeSurface {
                 ColumnLayout {
                     id: imgPanelCol
                     width: parent.width
-                    spacing: 5
+                    spacing: 6
 
                     RowLayout {
                         Layout.fillWidth: true
-                        spacing: 4
+                        spacing: 5
                         CamBtn {
-                            Layout.fillWidth: true; implicitHeight: 24
+                            Layout.fillWidth: true; implicitHeight: 30
                             visible: !!root.camCtrls.focus_auto
                             activeState: !!root.camState.focus_auto
                             enabled: !root.preview && root.isOnline
@@ -511,7 +511,7 @@ Design.EdgeSurface {
                             onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.setControl(root.cam.id, "focus_auto", !root.camState.focus_auto) }
                         }
                         CamBtn {
-                            Layout.fillWidth: true; implicitHeight: 24
+                            Layout.fillWidth: true; implicitHeight: 30
                             visible: !!root.camCtrls.wb_auto
                             activeState: !!root.camState.wb_auto
                             enabled: !root.preview && root.isOnline
@@ -519,7 +519,7 @@ Design.EdgeSurface {
                             onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.setControl(root.cam.id, "wb_auto", !root.camState.wb_auto) }
                         }
                         CamBtn {
-                            Layout.fillWidth: true; implicitHeight: 24
+                            Layout.fillWidth: true; implicitHeight: 30
                             enabled: !root.preview && root.isOnline
                             text: root.tr("camera.image.reset", null, "Réinitialiser")
                             onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.resetImageControls(root.cam.id) }
@@ -611,8 +611,8 @@ Design.EdgeSurface {
 
             CamBtn {
                 objectName: "cameraQuickSavePresetBtn"
-                implicitHeight: 28
-                implicitWidth: Math.max(66, implicitContentWidth + 14)
+                implicitHeight: 34
+                implicitWidth: Math.max(80, implicitContentWidth + 16)
                 enabled: !root.preview && root.isOnline
                 text: root.tr("widget.cameraControl.addPreset", null, "+ Preset")
                 onClicked: {
@@ -626,9 +626,9 @@ Design.EdgeSurface {
 
             Flickable {
                 Layout.fillWidth: true
-                implicitHeight: 30
+                implicitHeight: 36
                 contentWidth: presetsRow.implicitWidth
-                contentHeight: 30
+                contentHeight: 36
                 clip: true
                 boundsBehavior: Flickable.StopAtBounds
 
@@ -640,8 +640,8 @@ Design.EdgeSurface {
                         delegate: CamBtn {
                             id: pBtn
                             required property var modelData
-                            implicitHeight: 28
-                            implicitWidth: Math.max(60, implicitContentWidth + 16)
+                            implicitHeight: 34
+                            implicitWidth: Math.max(74, implicitContentWidth + 18)
                             enabled: !root.preview && root.isOnline
                             text: modelData.name || "Preset"
                             property bool _held: false

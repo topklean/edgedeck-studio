@@ -47,7 +47,7 @@ Item {
     VideoOutput {
         id: videoOut
         anchors.fill: parent
-        fillMode: VideoOutput.PreserveAspectCrop
+        fillMode: VideoOutput.PreserveAspectFit
     }
 
     Component.onDestruction: {
