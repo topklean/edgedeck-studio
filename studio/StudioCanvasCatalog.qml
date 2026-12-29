@@ -809,404 +809,6 @@ ColumnLayout {
     }
 
     Layout.fillWidth:true; Layout.fillHeight:true; Layout.minimumWidth:0; spacing:8
-    // Unified modern canvas toolbar (matches ui.png): page title + undo/redo + delete + snap/grid + zoom control.
-    RowLayout {
-        id: canvasShortcutBar
-        objectName: "canvasShortcutBar"
-        Layout.fillWidth: true
-        spacing: 6
-
-        RowLayout {
-            id: canvasTitleRow
-            spacing: 4
-            StudioHeading {
-                objectName: "canvasPageTitle"
-                visible: !canvasPanel.editingPageTitle
-                Layout.fillWidth: false
-                Layout.maximumWidth: Math.max(90, Math.min(220, canvasPanel.width * 0.28))
-                theme: canvasPanel.editorColors
-                text: win.pageName()
-            }
-            Button {
-                id: canvasRenameBtn
-                objectName: "canvasPageRenameButton"
-                visible: !canvasPanel.editingPageTitle
-                enabled: win.store.ready
-                width: 24
-                height: 24
-                implicitWidth: 24
-                implicitHeight: 24
-                padding: 0
-                hoverEnabled: true
-                focusPolicy: Qt.NoFocus
-                Accessible.name: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
-                opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
-                Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
-                onClicked: canvasPanel.startPageTitleEdit()
-                background: Rectangle {
-                    radius: 6
-                    color: canvasRenameBtn.down ? canvasPanel.editorColors.pressed
-                        : canvasRenameBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-                }
-                contentItem: Item {
-                    Image {
-                        anchors.centerIn: parent
-                        width: 14
-                        height: 14
-                        source: Qt.resolvedUrl("icons/actions/edit.svg")
-                        sourceSize: Qt.size(28, 28)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        layer.enabled: canvasRenameBtn.visible
-                        layer.effect: MultiEffect {
-                            colorization: 1
-                            colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
-                            autoPaddingEnabled: false
-                        }
-                    }
-                }
-                ToolTip {
-                    id: canvasRenameTip
-                    visible: canvasRenameBtn.hovered
-                    delay: 300
-                    text: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
-                    background: Rectangle {
-                        color: canvasPanel.editorColors.panel
-                        border.width: 1
-                        border.color: canvasPanel.editorColors.border
-                        radius: 6
-                    }
-                    contentItem: Text {
-                        text: canvasRenameTip.text
-                        color: canvasPanel.editorColors.text
-                        font.pixelSize: 11
-                        textFormat: Text.PlainText
-                    }
-                }
-            }
-            TextField {
-                id: canvasTitleField
-                objectName: "canvasPageTitleField"
-                visible: canvasPanel.editingPageTitle
-                Layout.preferredWidth: 180
-                Layout.maximumWidth: 260
-                implicitHeight: 28
-                padding: 4
-                leftPadding: 8
-                rightPadding: 8
-                font.pixelSize: 14
-                font.bold: true
-                color: canvasPanel.editorColors.text
-                selectionColor: canvasPanel.editorColors.accent
-                selectedTextColor: canvasPanel.editorColors.onAccent
-                maximumLength: 80
-                selectByMouse: true
-                background: Rectangle {
-                    radius: 7
-                    color: canvasPanel.editorColors.bg
-                    border.width: 1.5
-                    border.color: canvasPanel.editorColors.accent
-                }
-                onVisibleChanged: {
-                    if (visible) {
-                        text = win.pageName()
-                        forceActiveFocus()
-                        selectAll()
-                    }
-                }
-                onAccepted: canvasPanel.commitPageTitleEdit(text)
-                onActiveFocusChanged: {
-                    if (!activeFocus && canvasPanel.editingPageTitle)
-                        canvasPanel.commitPageTitleEdit(text)
-                }
-                Keys.onEscapePressed: event => {
-                    event.accepted = true
-                    canvasPanel.cancelPageTitleEdit()
-                }
-            }
-            Button {
-                id: canvasConfirmBtn
-                objectName: "canvasPageTitleConfirm"
-                visible: canvasPanel.editingPageTitle
-                width: 24
-                height: 24
-                implicitWidth: 24
-                implicitHeight: 24
-                padding: 0
-                hoverEnabled: true
-                focusPolicy: Qt.NoFocus
-                Accessible.name: canvasPanel.tr("studio.catalog.confirmPageTitle", null, "Valider le titre de la page")
-                onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
-                background: Rectangle {
-                    radius: 6
-                    color: canvasConfirmBtn.down ? canvasPanel.editorColors.pressed
-                        : canvasConfirmBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-                }
-                contentItem: Item {
-                    Image {
-                        anchors.centerIn: parent
-                        width: 14
-                        height: 14
-                        source: Qt.resolvedUrl("icons/actions/check.svg")
-                        sourceSize: Qt.size(28, 28)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        layer.enabled: canvasConfirmBtn.visible
-                        layer.effect: MultiEffect {
-                            colorization: 1
-                            colorizationColor: canvasPanel.editorColors.accent
-                            autoPaddingEnabled: false
-                        }
-                    }
-                }
-            }
-        }
-
-        Item { Layout.fillWidth: true }
-
-        // Pill group: Undo / Redo / Delete.
-        Rectangle {
-            Layout.preferredHeight: 34
-            implicitWidth: historyRow.implicitWidth + 8
-            radius: 9
-            color: canvasPanel.editorColors.panel
-            border.width: 1
-            border.color: canvasPanel.editorColors.border
-
-            RowLayout {
-                id: historyRow
-                anchors.centerIn: parent
-                spacing: 4
-
-                CanvasToolButton {
-                    objectName: "canvasUndoButton"
-                    iconFile: "undo.svg"
-                    enabled: win.store.ready && !!win.store.canUndo
-                    tip: win.store.canUndo
-                        ? canvasPanel.tr("studio.catalog.undoCount", { count: win.store.undoCount }, "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z")
-                        : canvasPanel.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
-                    onClicked: win.undoAction()
-                }
-
-                CanvasToolButton {
-                    objectName: "canvasRedoButton"
-                    iconFile: "redo.svg"
-                    enabled: win.store.ready && !!win.store.canRedo
-                    tip: win.store.canRedo
-                        ? canvasPanel.tr("studio.catalog.redoCount", { count: win.store.redoCount }, "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z")
-                        : canvasPanel.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
-                    onClicked: win.redoAction()
-                }
-
-                Rectangle {
-                    width: 1
-                    height: 16
-                    color: canvasPanel.editorColors.border
-                    opacity: 0.7
-                }
-
-                CanvasToolButton {
-                    objectName: "canvasDeleteWidgetButton"
-                    iconFile: "trash.svg"
-                    destructive: true
-                    enabled: win.selectedCount > 0 && win.store.ready
-                    tip: win.selectedCount > 1
-                        ? canvasPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
-                        : canvasPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
-                    onClicked: win.requestSelectionDeletion()
-                }
-            }
-        }
-
-        // Pill group: Snap magnet + Grid density selector.
-        Rectangle {
-            Layout.preferredHeight: 34
-            implicitWidth: gridPillRow.implicitWidth + 10
-            radius: 9
-            color: canvasPanel.editorColors.panel
-            border.width: 1
-            border.color: canvasPanel.editorColors.border
-
-            RowLayout {
-                id: gridPillRow
-                anchors.centerIn: parent
-                spacing: 5
-
-                CanvasToolButton {
-                    objectName: "canvasLivePreviewButton"
-                    iconFile: "eye.svg"
-                    active: canvasPanel.livePreviewEnabled
-                    tip: active
-                        ? canvasPanel.tr("studio.catalog.livePreviewOnTip", null, "Aperçu en direct synchronisé avec le Deck activé (cliquer pour vue légère)")
-                        : canvasPanel.tr("studio.catalog.livePreviewOffTip", null, "Aperçu en direct désactivé (cliquer pour synchroniser avec le Deck)")
-                    onClicked: if (win && typeof win.canvasLivePreview === "boolean") win.canvasLivePreview = !win.canvasLivePreview
-                }
-
-                Rectangle {
-                    width: 1
-                    height: 16
-                    color: canvasPanel.editorColors.border
-                    opacity: 0.7
-                }
-
-                CanvasToolButton {
-                    objectName: "canvasSnapToggleButton"
-                    iconFile: "magnet.svg"
-                    active: !win || win.canvasSnapToGrid !== false
-                    tip: active
-                        ? canvasPanel.tr("studio.catalog.snapOnTip", null, "Aimant de grille activé (cliquer pour placement libre)")
-                        : canvasPanel.tr("studio.catalog.snapOffTip", null, "Aimant de grille désactivé (cliquer pour magnétiser)")
-                    onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
-                }
-
-                Rectangle {
-                    width: 1
-                    height: 16
-                    color: canvasPanel.editorColors.border
-                    opacity: 0.7
-                }
-
-                RowLayout {
-                    id: gridSizeSelector
-                    objectName: "canvasGridSizeSelector"
-                    spacing: 3
-
-                    Image {
-                        width: 14
-                        height: 14
-                        source: Qt.resolvedUrl("icons/actions/grid.svg")
-                        sourceSize: Qt.size(28, 28)
-                        fillMode: Image.PreserveAspectFit
-                        smooth: true
-                        layer.enabled: true
-                        layer.effect: MultiEffect {
-                            colorization: 1
-                            colorizationColor: canvasPanel.editorColors.muted
-                            autoPaddingEnabled: false
-                        }
-                    }
-
-                    GridSizeChip {
-                        sizeKey: "half"
-                        labelText: "÷2"
-                        tip: canvasPanel.tr("studio.catalog.gridHalfTip", null, "Taille de grille divisée par 2 (128 × 36)")
-                    }
-                    GridSizeChip {
-                        sizeKey: "normal"
-                        labelText: "1×"
-                        tip: canvasPanel.tr("studio.catalog.gridNormalTip", null, "Taille de grille actuelle (64 × 18)")
-                    }
-                    GridSizeChip {
-                        sizeKey: "double"
-                        labelText: "×2"
-                        tip: canvasPanel.tr("studio.catalog.gridDoubleTip", null, "Taille de grille multipliée par 2 (32 × 9)")
-                    }
-                }
-            }
-        }
-
-        // Pill group: Quick Studio Zoom control (− 100 % +), matching ui.png.
-        Rectangle {
-            objectName: "canvasZoomPill"
-            visible: !!(win && typeof win.changeZoom === "function")
-            Layout.preferredHeight: 34
-            implicitWidth: zoomPillRow.implicitWidth + 8
-            radius: 9
-            color: canvasPanel.editorColors.panel
-            border.width: 1
-            border.color: canvasPanel.editorColors.border
-
-            RowLayout {
-                id: zoomPillRow
-                anchors.centerIn: parent
-                spacing: 2
-
-                Button {
-                    id: zoomOutBtn
-                    objectName: "canvasZoomOutButton"
-                    width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0
-                    hoverEnabled: true; focusPolicy: Qt.NoFocus
-                    enabled: !!(win && win.zoomPercent > 75)
-                    Accessible.name: canvasPanel.tr("studio.catalog.zoomOut", null, "Réduire le zoom")
-                    onClicked: if (win && win.changeZoom) win.changeZoom(Math.max(75, win.zoomPercent - 10))
-                    background: Rectangle {
-                        radius: 6
-                        color: zoomOutBtn.down ? canvasPanel.editorColors.pressed : zoomOutBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "−"; font.pixelSize: 14; font.bold: true
-                        color: zoomOutBtn.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
-                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                Button {
-                    id: zoomResetBtn
-                    objectName: "canvasZoomResetButton"
-                    implicitHeight: 24; leftPadding: 6; rightPadding: 6; topPadding: 0; bottomPadding: 0
-                    hoverEnabled: true; focusPolicy: Qt.NoFocus
-                    Accessible.name: canvasPanel.tr("studio.catalog.zoomReset", null, "Réinitialiser le zoom à 100 %")
-                    onClicked: if (win && win.changeZoom) win.changeZoom(100)
-                    background: Rectangle {
-                        radius: 6
-                        color: zoomResetBtn.down ? canvasPanel.editorColors.pressed : zoomResetBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: (win ? win.zoomPercent : 100) + " %"
-                        font.pixelSize: 11; font.bold: true
-                        color: canvasPanel.editorColors.text
-                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                        textFormat: Text.PlainText
-                    }
-                }
-
-                Button {
-                    id: zoomInBtn
-                    objectName: "canvasZoomInButton"
-                    width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0
-                    hoverEnabled: true; focusPolicy: Qt.NoFocus
-                    enabled: !!(win && win.zoomPercent < 200)
-                    Accessible.name: canvasPanel.tr("studio.catalog.zoomIn", null, "Augmenter le zoom")
-                    onClicked: if (win && win.changeZoom) win.changeZoom(Math.min(200, win.zoomPercent + 10))
-                    background: Rectangle {
-                        radius: 6
-                        color: zoomInBtn.down ? canvasPanel.editorColors.pressed : zoomInBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
-                    }
-                    contentItem: Text {
-                        text: "+"; font.pixelSize: 14; font.bold: true
-                        color: zoomInBtn.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
-                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
-                        textFormat: Text.PlainText
-                    }
-                }
-            }
-        }
-
-        // Pill: Maximize / restore canvas preview to fill the entire Studio window.
-        Rectangle {
-            objectName: "canvasMaximizePill"
-            visible: !!(win && typeof win.canvasMaximized === "boolean")
-            Layout.preferredHeight: 34
-            implicitWidth: maxBtn.implicitWidth + 8
-            radius: 9
-            color: canvasPanel.editorColors.panel
-            border.width: 1
-            border.color: canvasPanel.canvasMaximized ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
-
-            CanvasToolButton {
-                id: maxBtn
-                objectName: "canvasMaximizeButton"
-                anchors.centerIn: parent
-                iconFile: canvasPanel.canvasMaximized ? "canvas-restore.svg" : "canvas-maximize.svg"
-                active: canvasPanel.canvasMaximized
-                tip: canvasPanel.canvasMaximized
-                    ? canvasPanel.tr("studio.catalog.restoreTip", null, "Quitter l’aperçu maximisé et restaurer les panneaux Studio")
-                    : canvasPanel.tr("studio.catalog.maximizeTip", null, "Maximiser l’aperçu dans toute la fenêtre Studio")
-                onClicked: if (win && typeof win.canvasMaximized === "boolean") win.canvasMaximized = !win.canvasMaximized
-            }
-        }
-    }
     SplitView {
         id: canvasCatalogSplit
         objectName: "canvasCatalogSplit"
@@ -1249,34 +851,450 @@ ColumnLayout {
             }
         }
 
-        Item {
+        StudioSection {
             id: previewSlot
             objectName: "canvasPreviewSlot"
+            theme: canvasPanel.editorColors
+            clip: true
             readonly property int canvasCols: win && win.store && win.store.canvasCols ? win.store.canvasCols : 64
             readonly property int canvasRows: win && win.store && win.store.canvasRows ? win.store.canvasRows : 18
-            readonly property real maxFrameHeight: Math.max(120, Math.round(Math.max(1, width - 16) * canvasRows / canvasCols + 16))
+            readonly property int headerChromeHeight: 62
+            readonly property real maxFrameHeight: Math.max(180, Math.round(Math.max(1, width - 36) * canvasRows / canvasCols + 16 + headerChromeHeight))
             SplitView.fillWidth: true
             SplitView.fillHeight: canvasPanel.catalogCollapsed || canvasPanel.canvasMaximized
-            SplitView.minimumHeight: 120
+            SplitView.minimumHeight: 180
             SplitView.maximumHeight: canvasPanel.canvasMaximized
-                ? Math.max(200, canvasCatalogSplit.height)
+                ? Math.max(220, canvasCatalogSplit.height)
                 : canvasPanel.catalogCollapsed
-                    ? Math.max(200, canvasCatalogSplit.height - canvasPanel.collapsedCatalogHeight)
-                    : Math.max(120, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
-            SplitView.preferredHeight: Math.max(120, Math.min(previewSlot.maxFrameHeight, Math.round(canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio)))
+                    ? Math.max(220, canvasCatalogSplit.height - canvasPanel.collapsedCatalogHeight)
+                    : Math.max(180, Math.min(canvasCatalogSplit.height - 150, previewSlot.maxFrameHeight))
+            SplitView.preferredHeight: Math.max(180, Math.min(previewSlot.maxFrameHeight, Math.round(canvasPanel.viewportHeight * canvasPanel.canvasSplitRatio)))
             onWidthChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized) canvasPanel.syncCanvasSplitHeight()
             onCanvasColsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized) canvasPanel.syncCanvasSplitHeight()
             onCanvasRowsChanged: if (!canvasCatalogSplit.resizing && !canvasPanel.catalogCollapsed && !canvasPanel.canvasMaximized) canvasPanel.syncCanvasSplitHeight()
 
-            StudioSection {
-                id: previewFrame
-                theme: canvasPanel.editorColors
-                readonly property real innerW: Math.max(1, Math.min(previewSlot.width - 16, (previewSlot.height - 16) * previewSlot.canvasCols / previewSlot.canvasRows))
-                readonly property real innerH: innerW * previewSlot.canvasRows / previewSlot.canvasCols
-                width: innerW + 16
-                height: innerH + 16
-                y: canvasPanel.canvasMaximized ? Math.max(0, Math.round((previewSlot.height - height) / 2)) : 0
-                anchors.horizontalCenter: parent.horizontalCenter
+            ColumnLayout {
+                anchors.fill: parent
+                anchors.margins: 10
+                spacing: 8
+
+                // Unified modern canvas toolbar (matches ui.png): page title + undo/redo + delete + snap/grid + zoom control.
+                RowLayout {
+                    id: canvasShortcutBar
+                    objectName: "canvasShortcutBar"
+                    Layout.fillWidth: true
+                    spacing: 6
+
+                    RowLayout {
+                        id: canvasTitleRow
+                        spacing: 4
+                        StudioHeading {
+                            objectName: "canvasPageTitle"
+                            visible: !canvasPanel.editingPageTitle
+                            Layout.fillWidth: false
+                            Layout.maximumWidth: Math.max(90, Math.min(220, canvasPanel.width * 0.28))
+                            theme: canvasPanel.editorColors
+                            text: win.pageName()
+                        }
+                        Button {
+                            id: canvasRenameBtn
+                            objectName: "canvasPageRenameButton"
+                            visible: !canvasPanel.editingPageTitle
+                            enabled: win.store.ready
+                            width: 24
+                            height: 24
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            padding: 0
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            Accessible.name: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
+                            opacity: canvasRenameBtn.hovered ? 1.0 : 0.62
+                            Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.InOutQuad } }
+                            onClicked: canvasPanel.startPageTitleEdit()
+                            background: Rectangle {
+                                radius: 6
+                                color: canvasRenameBtn.down ? canvasPanel.editorColors.pressed
+                                    : canvasRenameBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                            }
+                            contentItem: Item {
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: 14
+                                    height: 14
+                                    source: Qt.resolvedUrl("icons/actions/edit.svg")
+                                    sourceSize: Qt.size(28, 28)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    layer.enabled: canvasRenameBtn.visible
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: canvasRenameBtn.hovered ? canvasPanel.editorColors.accent : canvasPanel.editorColors.muted
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+                            }
+                            ToolTip {
+                                id: canvasRenameTip
+                                visible: canvasRenameBtn.hovered
+                                delay: 300
+                                text: canvasPanel.tr("studio.catalog.renamePage", null, "Renommer la page")
+                                background: Rectangle {
+                                    color: canvasPanel.editorColors.panel
+                                    border.width: 1
+                                    border.color: canvasPanel.editorColors.border
+                                    radius: 6
+                                }
+                                contentItem: Text {
+                                    text: canvasRenameTip.text
+                                    color: canvasPanel.editorColors.text
+                                    font.pixelSize: 11
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                        TextField {
+                            id: canvasTitleField
+                            objectName: "canvasPageTitleField"
+                            visible: canvasPanel.editingPageTitle
+                            Layout.preferredWidth: 180
+                            Layout.maximumWidth: 260
+                            implicitHeight: 28
+                            padding: 4
+                            leftPadding: 8
+                            rightPadding: 8
+                            font.pixelSize: 14
+                            font.bold: true
+                            color: canvasPanel.editorColors.text
+                            selectionColor: canvasPanel.editorColors.accent
+                            selectedTextColor: canvasPanel.editorColors.onAccent
+                            maximumLength: 80
+                            selectByMouse: true
+                            background: Rectangle {
+                                radius: 7
+                                color: canvasPanel.editorColors.bg
+                                border.width: 1.5
+                                border.color: canvasPanel.editorColors.accent
+                            }
+                            onVisibleChanged: {
+                                if (visible) {
+                                    text = win.pageName()
+                                    forceActiveFocus()
+                                    selectAll()
+                                }
+                            }
+                            onAccepted: canvasPanel.commitPageTitleEdit(text)
+                            onActiveFocusChanged: {
+                                if (!activeFocus && canvasPanel.editingPageTitle)
+                                    canvasPanel.commitPageTitleEdit(text)
+                            }
+                            Keys.onEscapePressed: event => {
+                                event.accepted = true
+                                canvasPanel.cancelPageTitleEdit()
+                            }
+                        }
+                        Button {
+                            id: canvasConfirmBtn
+                            objectName: "canvasPageTitleConfirm"
+                            visible: canvasPanel.editingPageTitle
+                            width: 24
+                            height: 24
+                            implicitWidth: 24
+                            implicitHeight: 24
+                            padding: 0
+                            hoverEnabled: true
+                            focusPolicy: Qt.NoFocus
+                            Accessible.name: canvasPanel.tr("studio.catalog.confirmPageTitle", null, "Valider le titre de la page")
+                            onClicked: canvasPanel.commitPageTitleEdit(canvasTitleField.text)
+                            background: Rectangle {
+                                radius: 6
+                                color: canvasConfirmBtn.down ? canvasPanel.editorColors.pressed
+                                    : canvasConfirmBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                            }
+                            contentItem: Item {
+                                Image {
+                                    anchors.centerIn: parent
+                                    width: 14
+                                    height: 14
+                                    source: Qt.resolvedUrl("icons/actions/check.svg")
+                                    sourceSize: Qt.size(28, 28)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    layer.enabled: canvasConfirmBtn.visible
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: canvasPanel.editorColors.accent
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    // Pill group: Undo / Redo / Delete.
+                    Rectangle {
+                        Layout.preferredHeight: 34
+                        implicitWidth: historyRow.implicitWidth + 8
+                        radius: 9
+                        color: canvasPanel.editorColors.surface
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.border
+
+                        RowLayout {
+                            id: historyRow
+                            anchors.centerIn: parent
+                            spacing: 4
+
+                            CanvasToolButton {
+                                objectName: "canvasUndoButton"
+                                iconFile: "undo.svg"
+                                enabled: win.store.ready && !!win.store.canUndo
+                                tip: win.store.canUndo
+                                    ? canvasPanel.tr("studio.catalog.undoCount", { count: win.store.undoCount }, "Annuler (" + win.store.undoCount + "/10) · Ctrl+Z")
+                                    : canvasPanel.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
+                                onClicked: win.undoAction()
+                            }
+
+                            CanvasToolButton {
+                                objectName: "canvasRedoButton"
+                                iconFile: "redo.svg"
+                                enabled: win.store.ready && !!win.store.canRedo
+                                tip: win.store.canRedo
+                                    ? canvasPanel.tr("studio.catalog.redoCount", { count: win.store.redoCount }, "Refaire (" + win.store.redoCount + "/10) · Ctrl+Shift+Z")
+                                    : canvasPanel.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
+                                onClicked: win.redoAction()
+                            }
+
+                            Rectangle {
+                                width: 1
+                                height: 16
+                                color: canvasPanel.editorColors.border
+                                opacity: 0.7
+                            }
+
+                            CanvasToolButton {
+                                objectName: "canvasDeleteWidgetButton"
+                                iconFile: "trash.svg"
+                                destructive: true
+                                enabled: win.selectedCount > 0 && win.store.ready
+                                tip: win.selectedCount > 1
+                                    ? canvasPanel.tr("studio.catalog.deleteSelectedMany", { count: win.selectedCount }, "Supprimer les " + win.selectedCount + " widgets sélectionnés (Suppr)")
+                                    : canvasPanel.tr("studio.catalog.deleteSelectedOne", null, "Supprimer le widget sélectionné (Suppr)")
+                                onClicked: win.requestSelectionDeletion()
+                            }
+                        }
+                    }
+
+                    // Pill group: Snap magnet + Grid density selector.
+                    Rectangle {
+                        Layout.preferredHeight: 34
+                        implicitWidth: gridPillRow.implicitWidth + 10
+                        radius: 9
+                        color: canvasPanel.editorColors.surface
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.border
+
+                        RowLayout {
+                            id: gridPillRow
+                            anchors.centerIn: parent
+                            spacing: 5
+
+                            CanvasToolButton {
+                                objectName: "canvasLivePreviewButton"
+                                iconFile: "eye.svg"
+                                active: canvasPanel.livePreviewEnabled
+                                tip: active
+                                    ? canvasPanel.tr("studio.catalog.livePreviewOnTip", null, "Aperçu en direct synchronisé avec le Deck activé (cliquer pour vue légère)")
+                                    : canvasPanel.tr("studio.catalog.livePreviewOffTip", null, "Aperçu en direct désactivé (cliquer pour synchroniser avec le Deck)")
+                                onClicked: if (win && typeof win.canvasLivePreview === "boolean") win.canvasLivePreview = !win.canvasLivePreview
+                            }
+
+                            Rectangle {
+                                width: 1
+                                height: 16
+                                color: canvasPanel.editorColors.border
+                                opacity: 0.7
+                            }
+
+                            CanvasToolButton {
+                                objectName: "canvasSnapToggleButton"
+                                iconFile: "magnet.svg"
+                                active: !win || win.canvasSnapToGrid !== false
+                                tip: active
+                                    ? canvasPanel.tr("studio.catalog.snapOnTip", null, "Aimant de grille activé (cliquer pour placement libre)")
+                                    : canvasPanel.tr("studio.catalog.snapOffTip", null, "Aimant de grille désactivé (cliquer pour magnétiser)")
+                                onClicked: if (win && typeof win.canvasSnapToGrid === "boolean") win.canvasSnapToGrid = !win.canvasSnapToGrid
+                            }
+
+                            Rectangle {
+                                width: 1
+                                height: 16
+                                color: canvasPanel.editorColors.border
+                                opacity: 0.7
+                            }
+
+                            RowLayout {
+                                id: gridSizeSelector
+                                objectName: "canvasGridSizeSelector"
+                                spacing: 3
+
+                                Image {
+                                    width: 14
+                                    height: 14
+                                    source: Qt.resolvedUrl("icons/actions/grid.svg")
+                                    sourceSize: Qt.size(28, 28)
+                                    fillMode: Image.PreserveAspectFit
+                                    smooth: true
+                                    layer.enabled: true
+                                    layer.effect: MultiEffect {
+                                        colorization: 1
+                                        colorizationColor: canvasPanel.editorColors.muted
+                                        autoPaddingEnabled: false
+                                    }
+                                }
+
+                                GridSizeChip {
+                                    sizeKey: "half"
+                                    labelText: "÷2"
+                                    tip: canvasPanel.tr("studio.catalog.gridHalfTip", null, "Taille de grille divisée par 2 (128 × 36)")
+                                }
+                                GridSizeChip {
+                                    sizeKey: "normal"
+                                    labelText: "1×"
+                                    tip: canvasPanel.tr("studio.catalog.gridNormalTip", null, "Taille de grille actuelle (64 × 18)")
+                                }
+                                GridSizeChip {
+                                    sizeKey: "double"
+                                    labelText: "×2"
+                                    tip: canvasPanel.tr("studio.catalog.gridDoubleTip", null, "Taille de grille multipliée par 2 (32 × 9)")
+                                }
+                            }
+                        }
+                    }
+
+                    // Pill group: Quick Studio Zoom control (− 100 % +), matching ui.png.
+                    Rectangle {
+                        objectName: "canvasZoomPill"
+                        visible: !!(win && typeof win.changeZoom === "function")
+                        Layout.preferredHeight: 34
+                        implicitWidth: zoomPillRow.implicitWidth + 8
+                        radius: 9
+                        color: canvasPanel.editorColors.surface
+                        border.width: 1
+                        border.color: canvasPanel.editorColors.border
+
+                        RowLayout {
+                            id: zoomPillRow
+                            anchors.centerIn: parent
+                            spacing: 2
+
+                            Button {
+                                id: zoomOutBtn
+                                objectName: "canvasZoomOutButton"
+                                width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0
+                                hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                enabled: !!(win && win.zoomPercent > 75)
+                                Accessible.name: canvasPanel.tr("studio.catalog.zoomOut", null, "Réduire le zoom")
+                                onClicked: if (win && win.changeZoom) win.changeZoom(Math.max(75, win.zoomPercent - 10))
+                                background: Rectangle {
+                                    radius: 6
+                                    color: zoomOutBtn.down ? canvasPanel.editorColors.pressed : zoomOutBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                                }
+                                contentItem: Text {
+                                    text: "−"; font.pixelSize: 14; font.bold: true
+                                    color: zoomOutBtn.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            Button {
+                                id: zoomResetBtn
+                                objectName: "canvasZoomResetButton"
+                                implicitHeight: 24; leftPadding: 6; rightPadding: 6; topPadding: 0; bottomPadding: 0
+                                hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                Accessible.name: canvasPanel.tr("studio.catalog.zoomReset", null, "Réinitialiser le zoom à 100 %")
+                                onClicked: if (win && win.changeZoom) win.changeZoom(100)
+                                background: Rectangle {
+                                    radius: 6
+                                    color: zoomResetBtn.down ? canvasPanel.editorColors.pressed : zoomResetBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                                }
+                                contentItem: Text {
+                                    text: (win ? win.zoomPercent : 100) + " %"
+                                    font.pixelSize: 11; font.bold: true
+                                    color: canvasPanel.editorColors.text
+                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            Button {
+                                id: zoomInBtn
+                                objectName: "canvasZoomInButton"
+                                width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0
+                                hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                enabled: !!(win && win.zoomPercent < 200)
+                                Accessible.name: canvasPanel.tr("studio.catalog.zoomIn", null, "Augmenter le zoom")
+                                onClicked: if (win && win.changeZoom) win.changeZoom(Math.min(200, win.zoomPercent + 10))
+                                background: Rectangle {
+                                    radius: 6
+                                    color: zoomInBtn.down ? canvasPanel.editorColors.pressed : zoomInBtn.hovered ? canvasPanel.editorColors.hover : "transparent"
+                                }
+                                contentItem: Text {
+                                    text: "+"; font.pixelSize: 14; font.bold: true
+                                    color: zoomInBtn.enabled ? canvasPanel.editorColors.text : canvasPanel.editorColors.disabled
+                                    horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                    }
+
+                    // Pill: Maximize / restore canvas preview to fill the entire Studio window.
+                    Rectangle {
+                        objectName: "canvasMaximizePill"
+                        visible: !!(win && typeof win.canvasMaximized === "boolean")
+                        Layout.preferredHeight: 34
+                        implicitWidth: maxBtn.implicitWidth + 8
+                        radius: 9
+                        color: canvasPanel.editorColors.surface
+                        border.width: 1
+                        border.color: canvasPanel.canvasMaximized ? canvasPanel.editorColors.accent : canvasPanel.editorColors.border
+
+                        CanvasToolButton {
+                            id: maxBtn
+                            objectName: "canvasMaximizeButton"
+                            anchors.centerIn: parent
+                            iconFile: canvasPanel.canvasMaximized ? "canvas-restore.svg" : "canvas-maximize.svg"
+                            active: canvasPanel.canvasMaximized
+                            tip: canvasPanel.canvasMaximized
+                                ? canvasPanel.tr("studio.catalog.restoreTip", null, "Quitter l’aperçu maximisé et restaurer les panneaux Studio")
+                                : canvasPanel.tr("studio.catalog.maximizeTip", null, "Maximiser l’aperçu dans toute la fenêtre Studio")
+                            onClicked: if (win && typeof win.canvasMaximized === "boolean") win.canvasMaximized = !win.canvasMaximized
+                        }
+                    }
+                }
+
+                Rectangle {
+                    id: previewStage
+                    objectName: "canvasPreviewStage"
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 10
+                    color: canvasPanel.editorColors.bg
+                    border.width: 1
+                    border.color: canvasPanel.editorColors.border
+                    clip: true
+
+                    Item {
+                        id: previewFrame
+                        readonly property real innerW: Math.max(1, Math.min(previewStage.width - 16, (previewStage.height - 16) * previewSlot.canvasCols / previewSlot.canvasRows))
+                        readonly property real innerH: innerW * previewSlot.canvasRows / previewSlot.canvasCols
+                        width: innerW + 16
+                        height: innerH + 16
+                        anchors.centerIn: parent
 
                 Rectangle {
                     id:preview; anchors.centerIn:parent; width:previewFrame.innerW; height:previewFrame.innerH; color:win.store.theme.bg; clip:true
@@ -2237,6 +2255,8 @@ ColumnLayout {
                     targetWid = ""
                 }
             }
+                    }
+                }
             }
         }
 

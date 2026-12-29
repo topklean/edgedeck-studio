@@ -1996,219 +1996,6 @@ SplitView {
             anchors.fill: parent
             spacing: 8
 
-            // --- Unified Canvas Toolbar (outside card, matches StudioCanvasCatalog.canvasShortcutBar) ---
-            RowLayout {
-                id: sdShortcutBar
-                objectName: "sdShortcutBar"
-                Layout.fillWidth: true
-                spacing: 6
-
-                // Inline-editable page title (StudioHeading + edit.svg + TextField + check.svg)
-                RowLayout {
-                    spacing: 4
-                    Studio.StudioHeading {
-                        visible: !editor.editingPageTitle
-                        Layout.maximumWidth: Math.max(90, Math.min(240, centerPane.width * 0.28))
-                        theme: editor.colors
-                        text: editor.activePageObj ? editor.activePageObj.name : (editor.device ? (editor.device.label || editor.device.name) : "Stream Deck")
-                    }
-                    Button {
-                        id: titleRenameBtn
-                        objectName: "sdPageTitleRenameBtn"
-                        visible: !editor.editingPageTitle && !!editor.activePageObj
-                        width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                        opacity: hovered ? 1.0 : 0.62
-                        onClicked: editor.editingPageTitle = true
-                        background: Rectangle { radius: 6; color: titleRenameBtn.down ? editor.colors.pressed : titleRenameBtn.hovered ? editor.colors.hover : "transparent" }
-                        contentItem: Item {
-                            Image {
-                                anchors.centerIn: parent; width: 14; height: 14
-                                source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
-                                sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
-                                layer.enabled: titleRenameBtn.visible
-                                layer.effect: MultiEffect { colorization: 1; colorizationColor: titleRenameBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
-                            }
-                        }
-                        ToolTip {
-                            id: titleRenameTip
-                            visible: titleRenameBtn.hovered; delay: 300
-                            text: editor.tr("studio.catalog.renamePage", null, "Renommer la page")
-                            background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 6 }
-                            contentItem: Text { text: titleRenameTip.text; color: editor.colors.text; font.pixelSize: 11 }
-                        }
-                    }
-                    TextField {
-                        id: titleEditField
-                        visible: editor.editingPageTitle
-                        Layout.preferredWidth: 170; implicitHeight: 28; leftPadding: 8; rightPadding: 8
-                        font.pixelSize: 14; font.bold: true; color: editor.colors.text; selectByMouse: true
-                        background: Rectangle { radius: 7; color: editor.colors.bg; border.width: 1.5; border.color: editor.colors.accent }
-                        onVisibleChanged: if (visible) { text = editor.activePageObj ? editor.activePageObj.name : ""; forceActiveFocus(); selectAll() }
-                        onAccepted: {
-                            if (editor.serial && editor.activePageObj && typeof editor.renamePageReal === "function" && text.trim())
-                                editor.renamePageReal(editor.serial, editor.activePageObj.id, text.trim())
-                            editor.editingPageTitle = false
-                        }
-                        onActiveFocusChanged: if (!activeFocus && editor.editingPageTitle) editor.editingPageTitle = false
-                        Keys.onEscapePressed: { editor.editingPageTitle = false; event.accepted = true }
-                    }
-                    Button {
-                        id: titleConfirmBtn
-                        visible: editor.editingPageTitle
-                        width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                        onClicked: {
-                            if (editor.serial && editor.activePageObj && typeof editor.renamePageReal === "function" && titleEditField.text.trim())
-                                editor.renamePageReal(editor.serial, editor.activePageObj.id, titleEditField.text.trim())
-                            editor.editingPageTitle = false
-                        }
-                        background: Rectangle { radius: 6; color: titleConfirmBtn.down ? editor.colors.pressed : titleConfirmBtn.hovered ? editor.colors.hover : "transparent" }
-                        contentItem: Item {
-                            Image {
-                                anchors.centerIn: parent; width: 14; height: 14
-                                source: Qt.resolvedUrl("../../studio/icons/actions/check.svg")
-                                sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
-                                layer.enabled: titleConfirmBtn.visible
-                                layer.effect: MultiEffect { colorization: 1; colorizationColor: editor.colors.accent; autoPaddingEnabled: false }
-                            }
-                        }
-                    }
-                }
-
-                // Device mode badge
-                Rectangle {
-                    radius: 6
-                    implicitWidth: modeBadgeTxt.implicitWidth + 10
-                    implicitHeight: 22
-                    color: editor.colors.surface
-                    border.width: 1; border.color: editor.colors.border
-                    Text {
-                        id: modeBadgeTxt
-                        anchors.centerIn: parent; font.pixelSize: 11; color: editor.colors.muted; textFormat: Text.PlainText
-                        text: editor.device && editor.device.virtual
-                            ? editor.tr("streamdeck.badge.virtual", null, "Virtuel")
-                            : (editor.device && editor.device.connected
-                                ? editor.tr("streamdeck.badge.usb", null, "USB")
-                                : editor.tr("streamdeck.badge.offline", null, "Hors ligne"))
-                    }
-                }
-
-                Item { Layout.fillWidth: true }
-
-                // Pill 1: Undo / Redo | Delete (matches Deck history pill)
-                Rectangle {
-                    Layout.preferredHeight: 34; implicitWidth: historyPillRow.implicitWidth + 8
-                    radius: 9; color: editor.colors.panel; border.width: 1; border.color: editor.colors.border
-                    RowLayout {
-                        id: historyPillRow
-                        anchors.centerIn: parent; spacing: 4
-                        ActionToolButton {
-                            objectName: "sdUndoBtn"
-                            iconFile: "undo.svg"
-                            enabled: editor.canUndo
-                            tip: editor.canUndo
-                                ? editor.tr("studio.catalog.undoCount", { count: editor.undoCount }, "Annuler (" + editor.undoCount + "/10) · Ctrl+Z")
-                                : editor.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
-                            onClicked: if (typeof editor.undoReal === "function") editor.undoReal()
-                        }
-                        ActionToolButton {
-                            objectName: "sdRedoBtn"
-                            iconFile: "redo.svg"
-                            enabled: editor.canRedo
-                            tip: editor.canRedo
-                                ? editor.tr("studio.catalog.redoCount", { count: editor.redoCount }, "Refaire (" + editor.redoCount + "/10) · Ctrl+Shift+Z")
-                                : editor.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
-                            onClicked: if (typeof editor.redoReal === "function") editor.redoReal()
-                        }
-                        Rectangle { width: 1; height: 16; color: editor.colors.border; opacity: 0.7 }
-                        ActionToolButton {
-                            objectName: "sdDeleteKeyBtn"
-                            iconFile: "trash.svg"; destructive: true
-                            enabled: editor.hasAnySelectedKeyContent
-                            tip: editor.multiSelected
-                                ? editor.tr("streamdeck.toolbar.deleteMany", { count: editor.selectedCount }, "Supprimer les " + editor.selectedCount + " touches sélectionnées (Suppr)")
-                                : editor.tr("streamdeck.toolbar.delete", null, "Supprimer") + " (Suppr)"
-                            onClicked: editor.deleteSelectedKey()
-                        }
-                    }
-                }
-
-                // Pill 2: Copy / Paste
-                Rectangle {
-                    Layout.preferredHeight: 34; implicitWidth: clipPillRow.implicitWidth + 8
-                    radius: 9; color: editor.colors.panel; border.width: 1; border.color: editor.colors.border
-                    RowLayout {
-                        id: clipPillRow
-                        anchors.centerIn: parent; spacing: 4
-                        ActionToolButton {
-                            objectName: "sdCopyKeyBtn"
-                            iconFile: "copy.svg"
-                            enabled: editor.hasSelectedKeyContent
-                            tip: editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
-                            onClicked: editor.copySelectedKey()
-                        }
-                        ActionToolButton {
-                            objectName: "sdPasteKeyBtn"
-                            iconFile: "paste.svg"
-                            active: editor.clipboardKey !== null
-                            enabled: editor.clipboardKey !== null && editor.hasSelection
-                            tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
-                            onClicked: editor.pasteToSelectedKey()
-                        }
-                    }
-                }
-
-                // Pill 3: Studio Zoom (− 100 % +) (matches StudioCanvasCatalog.canvasZoomPill)
-                Rectangle {
-                    objectName: "sdZoomPill"
-                    visible: !!(editor.win && typeof editor.win.changeZoom === "function")
-                    Layout.preferredHeight: 34; implicitWidth: sdZoomRow.implicitWidth + 8
-                    radius: 9; color: editor.colors.panel; border.width: 1; border.color: editor.colors.border
-                    RowLayout {
-                        id: sdZoomRow
-                        anchors.centerIn: parent; spacing: 2
-                        Button {
-                            id: sdZoomOut; width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                            enabled: !!(editor.win && editor.win.zoomPercent > 75)
-                            onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(Math.max(75, editor.win.zoomPercent - 10))
-                            background: Rectangle { radius: 6; color: sdZoomOut.down ? editor.colors.pressed : sdZoomOut.hovered ? editor.colors.hover : "transparent" }
-                            contentItem: Text { text: "−"; font.pixelSize: 14; font.bold: true; color: sdZoomOut.enabled ? editor.colors.text : editor.colors.disabled; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        }
-                        Button {
-                            id: sdZoomReset; implicitHeight: 24; leftPadding: 6; rightPadding: 6; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                            onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(100)
-                            background: Rectangle { radius: 6; color: sdZoomReset.down ? editor.colors.pressed : sdZoomReset.hovered ? editor.colors.hover : "transparent" }
-                            contentItem: Text { text: (editor.win ? editor.win.zoomPercent : 100) + " %"; font.pixelSize: 11; font.bold: true; color: editor.colors.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        }
-                        Button {
-                            id: sdZoomIn; width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
-                            enabled: !!(editor.win && editor.win.zoomPercent < 200)
-                            onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(Math.min(200, editor.win.zoomPercent + 10))
-                            background: Rectangle { radius: 6; color: sdZoomIn.down ? editor.colors.pressed : sdZoomIn.hovered ? editor.colors.hover : "transparent" }
-                            contentItem: Text { text: "+"; font.pixelSize: 14; font.bold: true; color: sdZoomIn.enabled ? editor.colors.text : editor.colors.disabled; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
-                        }
-                    }
-                }
-
-                // Pill 4: Maximize / Restore preview (matches StudioCanvasCatalog.canvasMaximizePill)
-                Rectangle {
-                    objectName: "sdMaximizePill"
-                    Layout.preferredHeight: 34; implicitWidth: sdMaxBtn.implicitWidth + 8
-                    radius: 9; color: editor.colors.panel; border.width: 1
-                    border.color: editor.canvasMaximized ? editor.colors.accent : editor.colors.border
-                    ActionToolButton {
-                        id: sdMaxBtn
-                        objectName: "sdMaximizeBtn"
-                        anchors.centerIn: parent
-                        iconFile: editor.canvasMaximized ? "canvas-restore.svg" : "canvas-maximize.svg"
-                        active: editor.canvasMaximized
-                        tip: editor.canvasMaximized
-                            ? editor.tr("studio.catalog.restoreTip", null, "Quitter l’aperçu maximisé et restaurer les panneaux Studio")
-                            : editor.tr("studio.catalog.maximizeTip", null, "Maximiser l’aperçu dans toute la fenêtre Studio")
-                        onClicked: editor.setCanvasMaximized(!editor.canvasMaximized)
-                    }
-                }
-            }
-
             // --- Vertical SplitView: Preview (top) & Collapsible Action Library (bottom) ---
             SplitView {
                 id: verticalSplit
@@ -2221,18 +2008,248 @@ SplitView {
                     color: (SplitHandle.pressed || SplitHandle.hovered) ? editor.colors.accent : editor.colors.bg
                 }
 
-                // TOP: Stream Deck Hardware Bezel inside StudioSection
+                // TOP: Stream Deck Header + Hardware Bezel unified inside StudioSection
                 Studio.StudioSection {
                     id: previewSection
                     theme: editor.colors
                     SplitView.fillHeight: true
-                    SplitView.minimumHeight: 190
+                    SplitView.minimumHeight: 230
                     clip: true
 
                     ColumnLayout {
                         anchors.fill: parent
                         anchors.margins: 10
-                        spacing: 6
+                        spacing: 8
+
+                        // --- Unified Canvas Toolbar (inside preview card, matches StudioCanvasCatalog) ---
+                        RowLayout {
+                            id: sdShortcutBar
+                            objectName: "sdShortcutBar"
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            // Inline-editable page title (StudioHeading + edit.svg + TextField + check.svg)
+                            RowLayout {
+                                spacing: 4
+                                Studio.StudioHeading {
+                                    visible: !editor.editingPageTitle
+                                    Layout.maximumWidth: Math.max(90, Math.min(240, centerPane.width * 0.28))
+                                    theme: editor.colors
+                                    text: editor.activePageObj ? editor.activePageObj.name : (editor.device ? (editor.device.label || editor.device.name) : "Stream Deck")
+                                }
+                                Button {
+                                    id: titleRenameBtn
+                                    objectName: "sdPageTitleRenameBtn"
+                                    visible: !editor.editingPageTitle && !!editor.activePageObj
+                                    width: 24; height: 24; implicitWidth: 24; implicitHeight: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    opacity: hovered ? 1.0 : 0.62
+                                    onClicked: editor.editingPageTitle = true
+                                    background: Rectangle { radius: 6; color: titleRenameBtn.down ? editor.colors.pressed : titleRenameBtn.hovered ? editor.colors.hover : "transparent" }
+                                    contentItem: Item {
+                                        Image {
+                                            anchors.centerIn: parent; width: 14; height: 14
+                                            source: Qt.resolvedUrl("../../studio/icons/actions/edit.svg")
+                                            sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                            layer.enabled: titleRenameBtn.visible
+                                            layer.effect: MultiEffect { colorization: 1; colorizationColor: titleRenameBtn.hovered ? editor.colors.accent : editor.colors.muted; autoPaddingEnabled: false }
+                                        }
+                                    }
+                                    ToolTip {
+                                        id: titleRenameTip
+                                        visible: titleRenameBtn.hovered; delay: 300
+                                        text: editor.tr("studio.catalog.renamePage", null, "Renommer la page")
+                                        background: Rectangle { color: editor.colors.panel; border.width: 1; border.color: editor.colors.border; radius: 6 }
+                                        contentItem: Text { text: titleRenameTip.text; color: editor.colors.text; font.pixelSize: 11 }
+                                    }
+                                }
+                                TextField {
+                                    id: titleEditField
+                                    visible: editor.editingPageTitle
+                                    Layout.preferredWidth: 170; implicitHeight: 28; leftPadding: 8; rightPadding: 8
+                                    font.pixelSize: 14; font.bold: true; color: editor.colors.text; selectByMouse: true
+                                    background: Rectangle { radius: 7; color: editor.colors.bg; border.width: 1.5; border.color: editor.colors.accent }
+                                    onVisibleChanged: if (visible) { text = editor.activePageObj ? editor.activePageObj.name : ""; forceActiveFocus(); selectAll() }
+                                    onAccepted: {
+                                        if (editor.serial && editor.activePageObj && typeof editor.renamePageReal === "function" && text.trim())
+                                            editor.renamePageReal(editor.serial, editor.activePageObj.id, text.trim())
+                                        editor.editingPageTitle = false
+                                    }
+                                    onActiveFocusChanged: if (!activeFocus && editor.editingPageTitle) editor.editingPageTitle = false
+                                    Keys.onEscapePressed: { editor.editingPageTitle = false; event.accepted = true }
+                                }
+                                Button {
+                                    id: titleConfirmBtn
+                                    visible: editor.editingPageTitle
+                                    width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                    onClicked: {
+                                        if (editor.serial && editor.activePageObj && typeof editor.renamePageReal === "function" && titleEditField.text.trim())
+                                            editor.renamePageReal(editor.serial, editor.activePageObj.id, titleEditField.text.trim())
+                                        editor.editingPageTitle = false
+                                    }
+                                    background: Rectangle { radius: 6; color: titleConfirmBtn.down ? editor.colors.pressed : titleConfirmBtn.hovered ? editor.colors.hover : "transparent" }
+                                    contentItem: Item {
+                                        Image {
+                                            anchors.centerIn: parent; width: 14; height: 14
+                                            source: Qt.resolvedUrl("../../studio/icons/actions/check.svg")
+                                            sourceSize: Qt.size(28, 28); fillMode: Image.PreserveAspectFit; smooth: true
+                                            layer.enabled: titleConfirmBtn.visible
+                                            layer.effect: MultiEffect { colorization: 1; colorizationColor: editor.colors.accent; autoPaddingEnabled: false }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // Device mode badge
+                            Rectangle {
+                                radius: 6
+                                implicitWidth: modeBadgeTxt.implicitWidth + 10
+                                implicitHeight: 22
+                                color: editor.colors.surface
+                                border.width: 1; border.color: editor.colors.border
+                                Text {
+                                    id: modeBadgeTxt
+                                    anchors.centerIn: parent; font.pixelSize: 11; color: editor.colors.muted; textFormat: Text.PlainText
+                                    text: editor.device && editor.device.virtual
+                                        ? editor.tr("streamdeck.badge.virtual", null, "Virtuel")
+                                        : (editor.device && editor.device.connected
+                                            ? editor.tr("streamdeck.badge.usb", null, "USB")
+                                            : editor.tr("streamdeck.badge.offline", null, "Hors ligne"))
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            // Pill 1: Undo / Redo | Delete (matches Deck history pill)
+                            Rectangle {
+                                Layout.preferredHeight: 34; implicitWidth: historyPillRow.implicitWidth + 8
+                                radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.border
+                                RowLayout {
+                                    id: historyPillRow
+                                    anchors.centerIn: parent; spacing: 4
+                                    ActionToolButton {
+                                        objectName: "sdUndoBtn"
+                                        iconFile: "undo.svg"
+                                        enabled: editor.canUndo
+                                        tip: editor.canUndo
+                                            ? editor.tr("studio.catalog.undoCount", { count: editor.undoCount }, "Annuler (" + editor.undoCount + "/10) · Ctrl+Z")
+                                            : editor.tr("studio.catalog.undo", null, "Annuler · Ctrl+Z")
+                                        onClicked: if (typeof editor.undoReal === "function") editor.undoReal()
+                                    }
+                                    ActionToolButton {
+                                        objectName: "sdRedoBtn"
+                                        iconFile: "redo.svg"
+                                        enabled: editor.canRedo
+                                        tip: editor.canRedo
+                                            ? editor.tr("studio.catalog.redoCount", { count: editor.redoCount }, "Refaire (" + editor.redoCount + "/10) · Ctrl+Shift+Z")
+                                            : editor.tr("studio.catalog.redo", null, "Refaire · Ctrl+Shift+Z")
+                                        onClicked: if (typeof editor.redoReal === "function") editor.redoReal()
+                                    }
+                                    Rectangle { width: 1; height: 16; color: editor.colors.border; opacity: 0.7 }
+                                    ActionToolButton {
+                                        objectName: "sdDeleteKeyBtn"
+                                        iconFile: "trash.svg"; destructive: true
+                                        enabled: editor.hasAnySelectedKeyContent
+                                        tip: editor.multiSelected
+                                            ? editor.tr("streamdeck.toolbar.deleteMany", { count: editor.selectedCount }, "Supprimer les " + editor.selectedCount + " touches sélectionnées (Suppr)")
+                                            : editor.tr("streamdeck.toolbar.delete", null, "Supprimer") + " (Suppr)"
+                                        onClicked: editor.deleteSelectedKey()
+                                    }
+                                }
+                            }
+
+                            // Pill 2: Copy / Paste
+                            Rectangle {
+                                Layout.preferredHeight: 34; implicitWidth: clipPillRow.implicitWidth + 8
+                                radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.border
+                                RowLayout {
+                                    id: clipPillRow
+                                    anchors.centerIn: parent; spacing: 4
+                                    ActionToolButton {
+                                        objectName: "sdCopyKeyBtn"
+                                        iconFile: "copy.svg"
+                                        enabled: editor.hasSelectedKeyContent
+                                        tip: editor.tr("streamdeck.toolbar.copy", null, "Copier") + " (Ctrl+C)"
+                                        onClicked: editor.copySelectedKey()
+                                    }
+                                    ActionToolButton {
+                                        objectName: "sdPasteKeyBtn"
+                                        iconFile: "paste.svg"
+                                        active: editor.clipboardKey !== null
+                                        enabled: editor.clipboardKey !== null && editor.hasSelection
+                                        tip: editor.tr("streamdeck.toolbar.paste", null, "Coller") + " (Ctrl+V)"
+                                        onClicked: editor.pasteToSelectedKey()
+                                    }
+                                }
+                            }
+
+                            // Pill 3: Studio Zoom (− 100 % +) (matches StudioCanvasCatalog.canvasZoomPill)
+                            Rectangle {
+                                objectName: "sdZoomPill"
+                                visible: !!(editor.win && typeof editor.win.changeZoom === "function")
+                                Layout.preferredHeight: 34; implicitWidth: sdZoomRow.implicitWidth + 8
+                                radius: 9; color: editor.colors.surface; border.width: 1; border.color: editor.colors.border
+                                RowLayout {
+                                    id: sdZoomRow
+                                    anchors.centerIn: parent; spacing: 2
+                                    Button {
+                                        id: sdZoomOut; width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                        enabled: !!(editor.win && editor.win.zoomPercent > 75)
+                                        onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(Math.max(75, editor.win.zoomPercent - 10))
+                                        background: Rectangle { radius: 6; color: sdZoomOut.down ? editor.colors.pressed : sdZoomOut.hovered ? editor.colors.hover : "transparent" }
+                                        contentItem: Text { text: "−"; font.pixelSize: 14; font.bold: true; color: sdZoomOut.enabled ? editor.colors.text : editor.colors.disabled; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    }
+                                    Button {
+                                        id: sdZoomReset; implicitHeight: 24; leftPadding: 6; rightPadding: 6; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                        onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(100)
+                                        background: Rectangle { radius: 6; color: sdZoomReset.down ? editor.colors.pressed : sdZoomReset.hovered ? editor.colors.hover : "transparent" }
+                                        contentItem: Text { text: (editor.win ? editor.win.zoomPercent : 100) + " %"; font.pixelSize: 11; font.bold: true; color: editor.colors.text; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    }
+                                    Button {
+                                        id: sdZoomIn; width: 24; height: 24; padding: 0; hoverEnabled: true; focusPolicy: Qt.NoFocus
+                                        enabled: !!(editor.win && editor.win.zoomPercent < 200)
+                                        onClicked: if (editor.win && editor.win.changeZoom) editor.win.changeZoom(Math.min(200, editor.win.zoomPercent + 10))
+                                        background: Rectangle { radius: 6; color: sdZoomIn.down ? editor.colors.pressed : sdZoomIn.hovered ? editor.colors.hover : "transparent" }
+                                        contentItem: Text { text: "+"; font.pixelSize: 14; font.bold: true; color: sdZoomIn.enabled ? editor.colors.text : editor.colors.disabled; horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter }
+                                    }
+                                }
+                            }
+
+                            // Pill 4: Maximize / Restore preview (matches StudioCanvasCatalog.canvasMaximizePill)
+                            Rectangle {
+                                objectName: "sdMaximizePill"
+                                Layout.preferredHeight: 34; implicitWidth: sdMaxBtn.implicitWidth + 8
+                                radius: 9; color: editor.colors.surface; border.width: 1
+                                border.color: editor.canvasMaximized ? editor.colors.accent : editor.colors.border
+                                ActionToolButton {
+                                    id: sdMaxBtn
+                                    objectName: "sdMaximizeBtn"
+                                    anchors.centerIn: parent
+                                    iconFile: editor.canvasMaximized ? "canvas-restore.svg" : "canvas-maximize.svg"
+                                    active: editor.canvasMaximized
+                                    tip: editor.canvasMaximized
+                                        ? editor.tr("studio.catalog.restoreTip", null, "Quitter l’aperçu maximisé et restaurer les panneaux Studio")
+                                        : editor.tr("studio.catalog.maximizeTip", null, "Maximiser l’aperçu dans toute la fenêtre Studio")
+                                    onClicked: editor.setCanvasMaximized(!editor.canvasMaximized)
+                                }
+                            }
+                        }
+
+
+                        Rectangle {
+                            id: sdPreviewStage
+                            objectName: "sdPreviewStage"
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            radius: 10
+                            color: editor.colors.bg
+                            border.width: 1
+                            border.color: editor.colors.border
+                            clip: true
+
+                            ColumnLayout {
+                                anchors.fill: parent
+                                anchors.margins: 8
+                                spacing: 6
 
                         Item {
                             id: previewContainer
@@ -2692,6 +2709,8 @@ SplitView {
                             horizontalAlignment: Text.AlignHCenter
                             font.pixelSize: 11; color: editor.colors.muted; elide: Text.ElideRight; textFormat: Text.PlainText
                             text: editor.tr("streamdeck.gridHint", null, "Clic : sélectionner · Ctrl/Shift/Glisser : multi-sélection · Glisser touche : échanger · Double-clic : tester.")
+                        }
+                            }
                         }
                     }
                 }
