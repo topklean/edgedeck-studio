@@ -2,7 +2,7 @@ import QtQuick
 
 // Unified minimalist 24x24 vector icon renderer backed by Qt's cached SVG Image pipeline.
 // Replaces per-instance 2D Canvas FBOs with shared cached SVG pixmaps (identical 1.85px stroke, round caps/joins).
-Image {
+Item {
     id: glyph
     required property string name
     required property color ink
@@ -10,12 +10,6 @@ Image {
 
     implicitWidth: 16
     implicitHeight: 16
-    fillMode: Image.PreserveAspectFit
-    smooth: true
-    mipmap: true
-    cache: true
-    asynchronous: false
-    sourceSize: Qt.size(Math.max(16, Math.round(width * 2)), Math.max(16, Math.round(height * 2)))
 
     readonly property int _volTier: level <= 0.001 ? 0 : (level > 0.45 ? 2 : 1)
     readonly property string _strokeColor: Qt.color(ink).toString()
@@ -92,10 +86,19 @@ Image {
         return ""
     }
 
-    source: {
-        const body = _svgBody(name, _strokeColor, _volTier)
-        if (!body) return ""
-        const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${_strokeColor}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
-        return "data:image/svg+xml;utf8," + encodeURIComponent(svg)
+    Image {
+        anchors.fill: parent
+        fillMode: Image.PreserveAspectFit
+        smooth: true
+        mipmap: true
+        cache: true
+        asynchronous: false
+        sourceSize: Qt.size(Math.max(16, Math.round(glyph.width * 2)), Math.max(16, Math.round(glyph.height * 2)))
+        source: {
+            const body = glyph._svgBody(glyph.name, glyph._strokeColor, glyph._volTier)
+            if (!body) return ""
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="${glyph._strokeColor}" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`
+            return "data:image/svg+xml;utf8," + encodeURIComponent(svg)
+        }
     }
 }
