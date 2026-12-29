@@ -174,6 +174,8 @@ Item {
     property real _restoredPreviewPosMs: 0
     property int _ignoreNextLibraryRevision: 0
     property string lastTargetPlaylistId: ""
+    property real dockPosX: -1
+    property real dockPosY: -1
 
     readonly property var managedPlaylists: {
         if (!Array.isArray(playlists)) return []
@@ -445,6 +447,8 @@ Item {
                 svc.repeatMode = st.repeatMode
                 svc.muted = st.muted
                 svc.volumeLevel = Math.max(0, Math.min(1, st.volume / 100.0))
+                svc.dockPosX = st.dockPosX
+                svc.dockPosY = st.dockPosY
                 if (svc.engine) {
                     svc.engine.volume = svc.volumeLevel
                     svc.engine.userMuted = svc.muted
@@ -845,7 +849,9 @@ Item {
             muted: !!muted,
             shuffle: !!shuffle,
             repeatMode: repeatMode || "all",
-            queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean)
+            queuePaths: (playQueue || []).map(t => t && t.path ? t.path : "").filter(Boolean),
+            dockPosX: dockPosX,
+            dockPosY: dockPosY
         }
         if (_sessionSaveBusy) {
             _sessionSaveDirty = true
@@ -2041,6 +2047,12 @@ Item {
             engine.volume = clamped
             engine.userMuted = muted
         }
+        scheduleSaveSession(false)
+    }
+
+    function setDockPosition(nx, ny) {
+        dockPosX = (typeof nx === "number" && Number.isFinite(nx) && nx >= 0) ? Math.round(Math.max(0, Math.min(1, nx)) * 1000) / 1000 : -1
+        dockPosY = (typeof ny === "number" && Number.isFinite(ny) && ny >= 0) ? Math.round(Math.max(0, Math.min(1, ny)) * 1000) / 1000 : -1
         scheduleSaveSession(false)
     }
 

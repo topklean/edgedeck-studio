@@ -789,7 +789,9 @@ function normalizeSessionState(raw) {
         shuffle: typeof s.shuffle === "boolean" ? s.shuffle : false,
         repeatMode: normalizeRepeatMode(s.repeatMode) || "all",
         queuePaths: Array.isArray(s.queuePaths) ? s.queuePaths.filter(p => typeof p === "string" && p.length > 0) : [],
-        queueTracks: Array.isArray(s.queueTracks) ? s.queueTracks.filter(t => t && typeof t === "object" && t.path) : []
+        queueTracks: Array.isArray(s.queueTracks) ? s.queueTracks.filter(t => t && typeof t === "object" && t.path) : [],
+        dockPosX: normalizeDockPos(s.dockPosX) !== undefined ? normalizeDockPos(s.dockPosX) : -1,
+        dockPosY: normalizeDockPos(s.dockPosY) !== undefined ? normalizeDockPos(s.dockPosY) : -1
     };
 }
 

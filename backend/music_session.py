@@ -20,6 +20,8 @@ def default_session_state():
         'shuffle': False,
         'repeatMode': 'all',
         'queuePaths': [],
+        'dockPosX': -1,
+        'dockPosY': -1,
         'updatedAt': 0,
     }
 
@@ -74,6 +76,10 @@ def normalize_session_state(raw, *, clean_path_fn, max_queue_paths=200):
             if len(cleaned_q) >= max_queue_paths:
                 break
         base['queuePaths'] = cleaned_q
+    for dk in ('dockPosX', 'dockPosY'):
+        dv = raw.get(dk, -1)
+        if isinstance(dv, (int, float)) and not isinstance(dv, bool) and math.isfinite(dv):
+            base[dk] = -1 if dv < 0 else round(max(0.0, min(1.0, float(dv))), 3)
     upd = raw.get('updatedAt', 0)
     if isinstance(upd, (int, float)) and not isinstance(upd, bool) and upd >= 0:
         base['updatedAt'] = int(upd)

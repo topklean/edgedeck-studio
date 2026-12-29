@@ -88,15 +88,13 @@ Design.EdgeSurface {
     }
     function commitDockPosition() {
         if (preview) return
-        if (_liveDockX >= 0) settingRequested("dockPosX", _liveDockX)
-        if (_liveDockY >= 0) settingRequested("dockPosY", _liveDockY)
+        if (liveBound) musicService.setDockPosition(_liveDockX, _liveDockY)
     }
     function resetDockPosition() {
         _liveDockX = -1
         _liveDockY = -1
         if (preview) return
-        settingRequested("dockPosX", -1)
-        settingRequested("dockPosY", -1)
+        if (liveBound) musicService.setDockPosition(-1, -1)
     }
     property bool playlistOpen: false
     property bool userToggledPlaylist: false
@@ -1840,8 +1838,10 @@ Design.EdgeSurface {
             MusicMod.MusicTransportBar {
                 id: transportBar
                 host: root
-                readonly property real effDockX: root.dockDragging ? root._liveDockX : root.prefs.dockPosX
-                readonly property real effDockY: root.dockDragging ? root._liveDockY : root.prefs.dockPosY
+                readonly property real savedDockX: liveServiceBound && musicService.dockPosX >= 0 ? musicService.dockPosX : root.prefs.dockPosX
+                readonly property real savedDockY: liveServiceBound && musicService.dockPosY >= 0 ? musicService.dockPosY : root.prefs.dockPosY
+                readonly property real effDockX: root.dockDragging ? root._liveDockX : savedDockX
+                readonly property real effDockY: root.dockDragging ? root._liveDockY : savedDockY
                 readonly property real maxX: Math.max(0, splitHost.width - width - splitHost.dockMargin * 2)
                 readonly property real maxY: Math.max(0, splitHost.height - height - splitHost.dockMargin * 2)
                 width: Math.min(parent.width - splitHost.dockMargin * 2, transportBar.implicitWidth)
