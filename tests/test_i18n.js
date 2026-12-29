@@ -299,7 +299,7 @@ assert.ok(read('core/ObsAccount.qml').includes('obsAccount.saved'));
 assert.ok(read('core/ObsMacroRunner.qml').includes('obsMacroRunner.sceneFailed'));
 assert.ok(read('core/ProfileManager.qml').includes('profiles.managerError'));
 assert.ok(read('core/TwitchAccount.qml').includes('twitchAccount.authCancelled'));
-assert.ok(read('core/MusicService.qml').includes('musicService.libraryIndexed'));
+assert.ok(read('modules/music/MusicJobsController.qml').includes('musicService.libraryIndexed'));
 assert.ok(read('studio/StudioIconThemes.qml').includes('iconThemes.activeTheme'));
 assert.ok(read('studio/StudioWindow.qml').includes('studio.export.done'));
 assert.ok(read('studio/StudioMusicPlayerProperties.qml').includes('studio.music.playlistCreated'));
