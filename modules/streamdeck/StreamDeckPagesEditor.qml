@@ -138,6 +138,8 @@ SplitView {
     property int dragTargetIndex: -1
     property real dragX: 0
     property real dragY: 0
+    property real dragGrabX: 0
+    property real dragGrabY: 0
     property int justDroppedIndex: -1
 
     // Marquee selection state on preview canvas
@@ -634,6 +636,8 @@ SplitView {
         dragCatalogActionId = ""
         dragVisual = null
         dragTargetIndex = -1
+        dragGrabX = 0
+        dragGrabY = 0
     }
 
     function hitKeyIndexAtCenter(cx, cy) {
@@ -2239,13 +2243,20 @@ SplitView {
                                                 onPressed: mouse => { pressX = mouse.x; pressY = mouse.y }
                                                 onPositionChanged: mouse => {
                                                     if (!(mouse.buttons & Qt.LeftButton)) return
-                                                    if (keyTile.kCfg.actionType === "none" && !keyTile.kCfg.label) return
+                                                    if (SD.isKeyEmpty(keyTile.kCfg)) return
                                                     const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
                                                     if (!editor.dragActive && dist >= 8) {
-                                                        editor.dragActive = true
+                                                        const pt = keyTile.mapToItem(centerPane, mouse.x, mouse.y)
+                                                        editor.dragX = pt.x
+                                                        editor.dragY = pt.y
+                                                        editor.dragGrabX = pressX
+                                                        editor.dragGrabY = pressY
                                                         editor.dragSourceIndex = keyTile.index
                                                         editor.dragCatalogActionId = ""
                                                         editor.dragVisual = keyTile.vis
+                                                        editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                                        editor.dragActive = true
+                                                        return
                                                     }
                                                     if (editor.dragActive) {
                                                         const pt = keyTile.mapToItem(centerPane, mouse.x, mouse.y)
@@ -2974,7 +2985,12 @@ SplitView {
                                                                 if (!(mouse.buttons & Qt.LeftButton)) return
                                                                 const dist = Math.hypot(mouse.x - pressX, mouse.y - pressY)
                                                                 if (!editor.dragActive && dist >= 8) {
-                                                                    editor.dragActive = true
+                                                                    const pt = actCard.mapToItem(centerPane, mouse.x, mouse.y)
+                                                                    const half = Math.max(56, previewContainer.tilePx) / 2
+                                                                    editor.dragX = pt.x
+                                                                    editor.dragY = pt.y
+                                                                    editor.dragGrabX = half
+                                                                    editor.dragGrabY = half
                                                                     editor.dragSourceIndex = -1
                                                                     editor.dragCatalogActionId = actCard.modelData.id
                                                                     editor.dragVisual = {
@@ -2984,6 +3000,9 @@ SplitView {
                                                                         fg: editor.colors.text,
                                                                         accent: editor.colors.accent
                                                                     }
+                                                                    editor.dragTargetIndex = editor.hitKeyIndexAtCenter(pt.x, pt.y)
+                                                                    editor.dragActive = true
+                                                                    return
                                                                 }
                                                                 if (editor.dragActive) {
                                                                     const pt = actCard.mapToItem(centerPane, mouse.x, mouse.y)
@@ -3024,12 +3043,10 @@ SplitView {
             visible: editor.dragActive && !!editor.dragVisual
             z: 999
             width: Math.max(56, previewContainer.tilePx); height: width
-            x: editor.dragX - width / 2; y: editor.dragY - height / 2
+            x: editor.dragX - editor.dragGrabX; y: editor.dragY - editor.dragGrabY
             radius: 10; opacity: 0.88; scale: 1.06
             color: editor.dragVisual ? editor.dragVisual.bg : editor.colors.selected
             border.width: 2; border.color: editor.colors.accent
-            Behavior on x { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
-            Behavior on y { NumberAnimation { duration: 40; easing.type: Easing.OutQuad } }
 
             Design.EdgeRoundedClip {
                 anchors.fill: parent
