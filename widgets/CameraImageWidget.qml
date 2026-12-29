@@ -143,20 +143,22 @@ Design.EdgeSurface {
             }
         }
 
-        // Ultra-compact single-line V4L2 sliders (label | slider | value) + anti-flicker
+        // Auto-distributed single-line V4L2 sliders (fills vertical height evenly; scrolls if widget is very short)
         Flickable {
+            id: slidersFlick
             Layout.fillWidth: true
             Layout.fillHeight: true
             contentWidth: width
-            contentHeight: slidersCol.implicitHeight + 2
+            contentHeight: Math.max(height, slidersCol.implicitHeight)
             clip: true
             boundsBehavior: Flickable.StopAtBounds
             visible: root.isOnline
 
             ColumnLayout {
                 id: slidersCol
-                width: parent.width
-                spacing: 7
+                width: slidersFlick.width
+                height: Math.max(slidersFlick.height, implicitHeight)
+                spacing: 4
 
                 Repeater {
                     model: [
@@ -176,6 +178,8 @@ Design.EdgeSurface {
                         readonly property var cinfo: root.camCtrls ? root.camCtrls[modelData.key] : null
                         visible: !!cinfo
                         Layout.fillWidth: true
+                        Layout.fillHeight: true
+                        Layout.minimumHeight: 22
                         implicitHeight: 26
                         spacing: 8
 
@@ -239,6 +243,8 @@ Design.EdgeSurface {
                 // Compact anti-flicker row (Off / 50 Hz / 60 Hz)
                 RowLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    Layout.minimumHeight: 26
                     visible: !!root.camCtrls.power_line_frequency
                     spacing: 6
                     Text {
