@@ -2,6 +2,24 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.15` (2026-12-29)
+
+### Lecteur de musique (`music_player`) — Refonte complète de l’interface, fonds animés réactifs & bulles d’aide harmonisées
+- **Nouvelle vue « Lecture en cours » plein cadre sans bordure (`modules/music/MusicNowPlayingView.qml`, `widgets/MusicPlayerWidget.qml`, `modules/music/MusicWaveformView.qml`)** :
+  - Grande jaquette carrée arrondie centrée verticalement à gauche (avec retournement 3D fluide toutes les 30 s et repli note de musique) et **waveform sans cadre pleine hauteur** à droite en arrière-plan (`z: 1`) sous les textes et contrôles.
+  - **Mode immersif fade-in / fade-out automatique (4 s)** : tous les éléments annexes (barre d’actions, titre adouci, temps, puce style, guide vertical de lecture) s’effacent en fondu doux après inactivité pour ne laisser que la jaquette et le waveform ; réapparition instantanée au moindre mouvement/tap ou changement de piste.
+  - Zone de scrub dédiée autour du guide vertical (`±18 px`), et **3 styles de repère de lecture** configurables dans Studio (*Aiguille centrale fondue*, *Aiguille collée à l’onde*, *Barre complète*).
+- **Barre de contrôle flottante déplaçable (`modules/music/MusicTransportBar.qml`, `core/MusicService.qml`, `backend/music_session.py`)** :
+  - Barre effet verre compacte avec **sabot de déplacement** (glisser pour repositionner librement, transparence accrue pendant le drag, double-clic pour recentrer) et **sauvegarde asynchrone** dans `music-state.json` (zéro freeze du waveform au relâchement).
+- **Moteur de fond d’écran multi-modes & 5 animations réactives (`modules/music/MusicBackdrop.qml`, `modules/music/MusicBackdropQuickMenu.qml`, `studio/StudioMusicPlayerProperties.qml`, `widgets/MusicPlayer.js`)** :
+  - Modes **Jaquette floutée (auto avec crossfade GPU `MultiEffect`)**, **Couleur unie**, **Dégradé**, **Image personnelle** (`backend/pick_image.py`) et **Fond animé** (utilisable aussi en fond de secours automatique si aucune jaquette n’est disponible).
+  - **5 animations audio-réactives** : *Aurore boréale fluide*, *Nébuleuse réactive*, *Ondes hi-fi (Sonar)*, *Bokeh & particules*, *Plasma doux*, avec 4 palettes, curseur **Réponse dynamique (`0–200 %`)** et curseur **Vitesse (`20–300 %`)** réglables en temps réel dans Studio et via le menu rapide sur le lecteur.
+- **Refonte verre de la Bibliothèque & Playlists (`modules/music/MusicPlaylistsSidebar.qml`, `MusicTrackListView.qml`, `MusicGroupsGridView.qml`, `MusicGroupsListView.qml`, `MusicGroupDetailView.qml`, `MusicPlaylistDrawer.qml`)** :
+  - Bibliothèque pleine hauteur (masquant la barre flottante) avec **colonne latérale verre des playlists** façon Spotify/Apple Music, **mini-carte « En cours de lecture »** en bas de la colonne latérale, retour automatique à la lecture au lancement d’une piste ou d’un album, barre segmentée **Pistes | Albums | Artistes | Dossiers** et cartes jaquettes en verre translucide.
+- **Harmonisation globale des bulles d’aide (`design/EdgeToolTip.qml`, `modules/music/*`, `studio/*`, `modules/streamdeck/StreamDeckPagesEditor.qml`)** :
+  - Composant Design System partagé `Design.EdgeToolTip` respectant le zoom global (`win.uiScale` / taille lisible `13–14 px`, marges proportionnelles, compatibilité thèmes sombres + *Arctic Light*), appliqué aux 36 bulles d’aide du lecteur, de Studio et de Stream Deck.
+- **Validation** : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`34 PASS, 1 SKIP` Pillow), `test_music_player.js` (`364`), `test_media.js` (`68`), `test_streamdeck.js` (`139`), `test_studio_catalog.js` (`431`), `test_i18n.js` **PASS**.
+
 ## `0.8.14` (2026-12-29)
 
 ### Lecteur de musique (`music_player`) — Optimisations de performance, vue Artistes & filtres rapides HD/Genre

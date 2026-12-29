@@ -1,19 +1,21 @@
-# État de développement — v0.8.14
+# État de développement — v0.8.15
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.14` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.14` — optimisations de performance du lecteur de musique (connexions SQLite chaudes, cache miniatures pochettes `320 px`, icônes SVG, cache/pré-chargement waveform), nouvelle vue **Artistes**, filtres rapides **HD** (Lossless) & **Genre** (`MusicGenrePicker.qml` + `list-genres`), et correctif de l’ajout de dossier via le sélecteur système Studio.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.15` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.15` — refonte complète de l’interface du lecteur de musique (vue *Lecture en cours* plein cadre sans bordure, jaquette centrée à retournement 3D 30 s, waveform pleine hauteur en arrière-plan, auto-fade immersif 4 s, barre flottante déplaçable à persistance asynchrone, fonds multi-modes + 5 animations audio-réactives avec réglages dynamique/vitesse, bibliothèque pleine hauteur avec colonne latérale verre des playlists) et harmonisation globale des bulles d’aide (`design/EdgeToolTip.qml`).
 
-## Dernier lot livré — Performances, vue Artistes & filtres HD/Genre (`0.8.14`)
-- **Musique (`perf/music-player-optimizations` + `feat/music-artists-and-filters` → `main`)** :
-  - **Performances** : pool persistant de connexions SQLite en lecture (`backend/music_index.py`), cache disque miniatures `320 px` (`backend/music_thumbs.py`), `MusicIconGlyph.qml` migré de `Canvas` vers `Image` SVG, cache mémoire 64 waveforms + `prefetchNextWaveform()` (`core/MusicService.qml`).
-  - **Vue Artistes & filtres** : mode `artists` (SQLite + JS + rail A–Z + menu contextuel *Voir l’artiste* + Studio), filtres combinables `HD` (`--hd`) & `Genre` (`--genre`, RPC `list-genres`, overlay paresseux `modules/music/MusicGenrePicker.qml`).
-  - **Correctif Studio** : découplage `_rpcBusy` / `pickerProc.running` dans `studio/StudioMusicPlayerProperties.qml` pour que *« + Ajouter un dossier… »* enregistre systématiquement le dossier choisi.
-  - Validation : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`34 PASS, 1 SKIP` Pillow), `test_music_player.js` (`319`), `test_media.js` (`68`), `test_i18n.js` **PASS**.
+## Dernier lot livré — Refonte UI lecteur de musique & `EdgeToolTip` (`0.8.15`)
+- **Musique (`feat/music-player-ui-redesign` → `main`)** :
+  - **Lecture en cours** : `modules/music/MusicNowPlayingView.qml` (jaquette centrée verticalement + flip 3D 30 s), `MusicWaveformView.qml` (sans cadre, pleine hauteur en `z: 1`, scrub localisé `±18 px` autour du guide vertical, 3 styles de repère `needle` / `wave_fit` / `full`), auto-fade 4 s sur tous les éléments annexes, barre de contrôle flottante déplaçable (`MusicTransportBar.qml`, sauvegarde asynchrone `dockPosX`/`dockPosY` dans `music-state.json`).
+  - **Fonds d’écran** : `modules/music/MusicBackdrop.qml` + `MusicBackdropQuickMenu.qml` + section Studio *Apparence & fond d’écran* (`cover_blur` GPU `MultiEffect` crossfade, `solid`, `gradient`, `image` via `pick_image.py`, et 5 animations audio-réactives `aurora_ribbons`, `audio_nebula`, `pulse_rings`, `starfield_bokeh`, `plasma` avec curseurs `backdropReactivity` `0–200 %` et `backdropAnimSpeed` `20–300 %`).
+  - **Bibliothèque & Playlists** : `modules/music/MusicPlaylistsSidebar.qml` (colonne verre + mini-lecteur retour en bas), vue Bibliothèque pleine hauteur masquant la barre flottante, retour automatique à la lecture au clic piste/album, barre segmentée Pistes/Albums/Artistes/Dossiers et cartes verre.
+  - **Design System** : `design/EdgeToolTip.qml` appliqué aux 36 bulles d’aide du lecteur, Studio et Stream Deck (respect du zoom `win.uiScale`).
+  - Validation : `python3 scripts/test-qml.py lint` (`0` erreur), `tests/test_music_*.py` (`34 PASS, 1 SKIP` Pillow), `test_music_player.js` (`364`), `test_media.js` (`68`), `test_streamdeck.js` (`139`), `test_studio_catalog.js` (`431`), `test_i18n.js` **PASS**.
 
-## Lots précédents — `0.8.13`, `0.8.12`, `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.14`, `0.8.13`, `0.8.12`, `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+- **`0.8.14`** : optimisations de performance du lecteur de musique (connexions SQLite chaudes, cache miniatures pochettes `320 px` Pillow, icônes SVG, cache/pré-chargement waveform), nouvelle vue **Artistes**, filtres rapides **HD** & **Genre** (`MusicGenrePicker.qml` + `list-genres`) et correctif de l’ajout de dossier via le sélecteur système Studio.
 - **`0.8.13`** : refactorisation modulaire complète du lecteur de musique dans `modules/music/` (`16` composants, `Loader` paresseux), worker Python persistant (`music_worker.py` + `MusicBackendClient.qml` + `MusicJobsController.qml`), découpage backend en 6 modules et synchronisation temps réel Deck ↔ Studio.
 - **`0.8.12`** : barre du haut Studio refondue (`StudioHeader.qml`, logo + profils à gauche, navigation centrée transparente au repos avec fade au survol), cartes d’aperçu unifiées Deck & Stream Deck, espacements `12 px`, grille Deck en pointillés activable/désactivable (`canvasGridVisible`) et groupe Copier/Coller/Transférer déplacé dans la barre d’aperçu.
 - **`0.8.11`** : mise en avant douce au survol (Deck + Stream Deck), réorganisation drag & drop animée du bandeau haut des périphériques (`scale 1.0 → 0.90 → 1.0`, persistance `deviceBarOrderJson`), et niveau de logs configurable dans `launch.sh` (`error` par défaut, `-l|--log-level`).
