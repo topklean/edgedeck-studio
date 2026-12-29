@@ -940,13 +940,21 @@ class CameraController:
                         if live_wb is not None:
                             st["wb_temp"] = int(live_wb)
                             ctrls["wb_temp"]["value"] = int(live_wb)
-                        self._schedule_auto_readback(cid, 0.4 if self.coalesce_sec > 0 else 0.0)
+                        if self.coalesce_sec > 0:
+                            self._schedule_auto_readback(cid, 0.4)
+                            self._schedule_auto_readback(cid, 0.9)
+                        else:
+                            self._schedule_auto_readback(cid, 0.0)
                     elif ctrl_name == "focus_auto" and bool(val) and "focus" in ctrls:
                         live_f = self.backend.get_control(dev["devicePath"], "focus")
                         if live_f is not None:
                             st["focus"] = int(live_f)
                             ctrls["focus"]["value"] = int(live_f)
-                        self._schedule_auto_readback(cid, 0.4 if self.coalesce_sec > 0 else 0.0)
+                        if self.coalesce_sec > 0:
+                            self._schedule_auto_readback(cid, 0.4)
+                            self._schedule_auto_readback(cid, 0.9)
+                        else:
+                            self._schedule_auto_readback(cid, 0.0)
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "control": ctrl_name, "value": st.get(ctrl_name)}
 

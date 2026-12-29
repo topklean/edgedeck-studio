@@ -242,6 +242,36 @@ class CameraWorkerTests(unittest.TestCase):
         ctrl.handle_command({"type": "check_busy"})
         self.assertEqual(ctrl.snapshot()[0]["state"]["wb_temp"], 5800)
 
+    def test_focus_auto_syncs_live_focus(self):
+        events = []
+        backend = MockCameraBackend()
+        ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
+        ctrl.rescan()
+
+        # Switch to manual focus 25
+        ctrl.handle_command({"type": "set_control", "control": "focus", "value": 25})
+        self.assertFalse(ctrl.snapshot()[0]["state"]["focus_auto"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["focus"], 25)
+
+        # Simulate hardware AF converging to 68 when focus_auto is re-enabled
+        orig_set = backend.set_control
+        def _set_with_af(dev_path, ctrl_name, value):
+            res = orig_set(dev_path, ctrl_name, value)
+            if ctrl_name == "focus_auto" and int(value) == 1:
+                backend.controls["focus"]["value"] = 68
+            return res
+        backend.set_control = _set_with_af
+
+        res = ctrl.handle_command({"type": "set_control", "control": "focus_auto", "value": True})
+        self.assertTrue(res["ok"])
+        self.assertTrue(ctrl.snapshot()[0]["state"]["focus_auto"])
+        self.assertEqual(ctrl.snapshot()[0]["state"]["focus"], 68)
+
+        # Subsequent periodic poll picks up AF movement to 74
+        backend.controls["focus"]["value"] = 74
+        ctrl.handle_command({"type": "check_busy"})
+        self.assertEqual(ctrl.snapshot()[0]["state"]["focus"], 74)
+
 
 class CameraConfigTests(unittest.TestCase):
     def test_atomic_save_and_load_presets(self):
