@@ -2963,10 +2963,16 @@ SplitView {
                                             }
 
                                             GridLayout {
-                                                Layout.fillWidth: true
-                                                columns: editor.catalogCompactMode
-                                                    ? (sdSectionsCol.width >= 460 ? 2 : 1)
-                                                    : Math.max(1, Math.floor((sdSectionsCol.width + 8) / 172))
+                                                id: sdCatGrid
+                                                readonly property real availW: Math.max(168, sdSectionsCol.width)
+                                                readonly property int gridCols: editor.catalogCompactMode
+                                                    ? Math.max(1, Math.floor((availW + 8) / 240))
+                                                    : Math.max(1, Math.floor((availW + 8) / 176))
+                                                readonly property int cardWidth: editor.catalogCompactMode
+                                                    ? Math.max(120, Math.floor((availW - (gridCols - 1) * 8) / gridCols))
+                                                    : 168
+                                                Layout.alignment: Qt.AlignLeft
+                                                columns: gridCols
                                                 columnSpacing: 8
                                                 rowSpacing: editor.catalogCompactMode ? 4 : 8
 
@@ -2984,9 +2990,12 @@ SplitView {
                                                         readonly property bool onPage: onPageCount > 0
                                                         readonly property bool isCurrentAction: editor.hasSelection && editor.activeKeyCfg.actionType === modelData.id
 
-                                                        Layout.fillWidth: true
-                                                        Layout.minimumWidth: 0
+                                                        Layout.fillWidth: false
+                                                        Layout.preferredWidth: sdCatGrid.cardWidth
+                                                        Layout.minimumWidth: sdCatGrid.cardWidth
+                                                        Layout.maximumWidth: sdCatGrid.cardWidth
                                                         Layout.preferredHeight: editor.catalogCompactMode ? 36 : 86
+                                                        implicitWidth: sdCatGrid.cardWidth
                                                         implicitHeight: editor.catalogCompactMode ? 36 : 86
                                                         radius: editor.catalogCompactMode ? 7 : 10
                                                         color: cardArea.pressed ? editor.colors.pressed

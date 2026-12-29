@@ -510,10 +510,14 @@ ColumnLayout {
         }
         readonly property bool onPage: pageCount > 0
 
+        property int fixedWidth: 168
         objectName: "catalogCard_" + spec.kind
-        Layout.fillWidth: true
-        Layout.minimumWidth: 0
+        Layout.fillWidth: false
+        Layout.preferredWidth: fixedWidth
+        Layout.minimumWidth: fixedWidth
+        Layout.maximumWidth: fixedWidth
         Layout.preferredHeight: compact ? 36 : 86
+        implicitWidth: fixedWidth
         implicitHeight: compact ? 36 : 86
         padding: compact ? 6 : 10
         hoverEnabled: true
@@ -3224,10 +3228,16 @@ ColumnLayout {
                                         }
 
                                         GridLayout {
-                                            Layout.fillWidth: true
-                                            columns: canvasPanel.catalogCompactMode
-                                                ? (catalogSectionsColumn.width >= 460 ? 2 : 1)
-                                                : Math.max(1, Math.floor((catalogSectionsColumn.width + 8) / 172))
+                                            id: widgetCatGrid
+                                            readonly property real availW: Math.max(168, catalogSectionsColumn.width)
+                                            readonly property int gridCols: canvasPanel.catalogCompactMode
+                                                ? Math.max(1, Math.floor((availW + 8) / 240))
+                                                : Math.max(1, Math.floor((availW + 8) / 176))
+                                            readonly property int cardWidth: canvasPanel.catalogCompactMode
+                                                ? Math.max(120, Math.floor((availW - (gridCols - 1) * 8) / gridCols))
+                                                : 168
+                                            Layout.alignment: Qt.AlignLeft
+                                            columns: gridCols
                                             columnSpacing: 8
                                             rowSpacing: canvasPanel.catalogCompactMode ? 4 : 8
 
@@ -3238,6 +3248,7 @@ ColumnLayout {
                                                     spec: modelData
                                                     singleCategory: canvasPanel.selectedCategoryId.length > 0 && canvasPanel.selectedCategoryId !== "summary"
                                                     compact: canvasPanel.catalogCompactMode
+                                                    fixedWidth: widgetCatGrid.cardWidth
                                                     pageCount: canvasPanel.pageKindCounts[modelData.kind] || 0
                                                     onClicked:canvasPanel.addCatalogWidget(modelData.kind)
                                                 }
