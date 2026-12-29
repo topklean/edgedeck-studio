@@ -1559,7 +1559,7 @@ ColumnLayout {
                     const inc = majorOnly ? 1 : 2
                     const isLightBg = StudioPalette.luminance(win.store.theme.bg) > 0.45
                     const dotColor = isLightBg ? Qt.darker(lineColor, 1.3) : Qt.lighter(lineColor, 1.35)
-                    const vertexColor = isLightBg ? Qt.darker(lineColor, 1.5) : Qt.lighter(lineColor, 1.6)
+                    const vertexColor = isLightBg ? Qt.darker(lineColor, 1.35) : Qt.lighter(lineColor, 1.35)
                     ctx.lineWidth = 1
                     ctx.setLineDash([1, 5])
                     // Minor sparse dotted lines (when gridStep < 1)
@@ -1591,7 +1591,7 @@ ColumnLayout {
 
                     // Brighter vertex dots at major grid intersections (no crosses)
                     ctx.setLineDash([])
-                    ctx.fillStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.78)
+                    ctx.fillStyle = Qt.rgba(vertexColor.r, vertexColor.g, vertexColor.b, 0.58)
                     for (let c = inc; c < cols; c += inc) {
                         const x = Math.round(c * dx)
                         for (let r = inc; r < rows; r += inc) {
