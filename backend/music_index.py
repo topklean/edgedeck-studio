@@ -811,11 +811,15 @@ def _row_to_track(row, original_index=None, cache_root=None):
     return out
 
 
-def _build_where(search='', lossless_only=False):
+def _build_where(search='', lossless_only=False, genre=''):
     clauses = []
     params = []
     if lossless_only:
         clauses.append('lossless = 1')
+    g_clean = str(genre or '').strip()
+    if g_clean:
+        clauses.append('LOWER(genre) = LOWER(?)')
+        params.append(g_clean)
     norm_q = normalize_search_text(search)
     if norm_q:
         for term in norm_q.split():
@@ -891,7 +895,7 @@ def _normalize_jump_letter(letter):
     return ''
 
 
-def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, limit=300, letter='', cache_root=None):
+def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, limit=300, letter='', genre='', cache_root=None):
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file():
         return {'ok': True, 'totalCount': 0, 'totalDuration': 0.0, 'offset': 0, 'limit': limit, 'letter': '', 'hasPrev': False, 'hasMore': False, 'tracks': []}
@@ -901,7 +905,7 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
     eff_sort = sort_mode
     if jump_letter and eff_sort not in ('title', 'artist', 'album'):
         eff_sort = 'title'
-    where, params = _build_where(search=search, lossless_only=lossless_only)
+    where, params = _build_where(search=search, lossless_only=lossless_only, genre=genre)
     order_sql = _order_by_sql(eff_sort)
 
     conn = get_read_db(db_path)
@@ -944,20 +948,26 @@ def query_tracks(search='', sort_mode='custom', lossless_only=False, offset=0, l
         release_read_db(conn)
 
 
-def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=160, letter='', cache_root=None):
+def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=160, letter='', genre='', cache_root=None):
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file():
         return {'ok': True, 'mode': mode, 'totalCount': 0, 'offset': 0, 'limit': limit, 'letter': '', 'hasPrev': False, 'hasMore': False, 'groups': []}
     off = max(0, int(offset or 0))
     lim = max(1, min(1000, int(limit or 160)))
     jump_letter = _normalize_jump_letter(letter)
-    where, params = _build_where(search=search, lossless_only=lossless_only)
+    where, params = _build_where(search=search, lossless_only=lossless_only, genre=genre)
     is_folders = (mode == 'folders')
-    group_col = 'folder_path' if is_folders else 'album_key'
+    is_artists = (mode == 'artists')
+    artist_expr = "LOWER(COALESCE(NULLIF(album_artist, ''), NULLIF(artist, ''), 'artiste inconnu'))"
+    group_col = 'folder_path' if is_folders else (artist_expr if is_artists else 'album_key')
     sort_label_expr = (
         'folder_basename(MAX(folder_path))'
         if is_folders
-        else "COALESCE(NULLIF(MAX(CASE WHEN album != '' THEN album ELSE '' END), ''), folder_basename(MAX(album_folder)))"
+        else (
+            "COALESCE(NULLIF(MAX(COALESCE(NULLIF(album_artist, ''), artist)), ''), 'Artiste inconnu')"
+            if is_artists
+            else "COALESCE(NULLIF(MAX(CASE WHEN album != '' THEN album ELSE '' END), ''), folder_basename(MAX(album_folder)))"
+        )
     )
 
     conn = get_read_db(db_path)
@@ -972,6 +982,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
                 MAX(album_folder) AS album_folder,
                 MAX(folder_path) AS folder_path,
                 COUNT(*) AS cnt,
+                COUNT(DISTINCT album_key) AS album_cnt,
                 COALESCE(SUM(duration), 0) AS total_dur,
                 COALESCE(SUM(lossless), 0) AS lossless_cnt,
                 MAX(CASE WHEN cover_path != '' THEN cover_path ELSE '' END) AS cover_path,
@@ -1012,6 +1023,11 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
                 title = os.path.basename(r['folder_path'].rstrip(os.sep)) or 'Dossier racine'
                 subtitle = r['sample_artist'] if int(r['artist_cnt'] or 0) == 1 and r['sample_artist'] else (r['folder_path'] or '')
                 key = 'dir:' + gkey.lower()
+            elif is_artists:
+                title = r['sample_artist'] or 'Artiste inconnu'
+                alb_cnt = int(r['album_cnt'] or 0)
+                subtitle = f'{alb_cnt} album' + ('s' if alb_cnt > 1 else '') if alb_cnt > 0 else ''
+                key = 'art:' + gkey.lower()
             else:
                 title = r['album_title'] or os.path.basename((r['album_folder'] or '').rstrip(os.sep)) or 'Singles / Sans album'
                 year = r['year_min'] or ''
@@ -1027,13 +1043,14 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
             cover_path = r['cover_path'] or ''
             cnt = int(r['cnt'] or 0)
             lcnt = int(r['lossless_cnt'] or 0)
+            eff_mode = 'folders' if is_folders else ('artists' if is_artists else 'albums')
             groups.append({
                 'key': key,
                 'rawKey': gkey,
-                'mode': 'folders' if is_folders else 'albums',
+                'mode': eff_mode,
                 'title': title,
                 'subtitle': subtitle,
-                'folderPath': r['folder_path'] if is_folders else (r['album_folder'] or r['folder_path']),
+                'folderPath': '' if is_artists else (r['folder_path'] if is_folders else (r['album_folder'] or r['folder_path'])),
                 'coverUrl': music_thumbs.thumbnail_url(cover_path, cache_root=cache_root) if cover_path else '',
                 'year': r['year_min'] or '',
                 'count': cnt,
@@ -1044,7 +1061,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
 
         return {
             'ok': True,
-            'mode': 'folders' if is_folders else 'albums',
+            'mode': 'folders' if is_folders else ('artists' if is_artists else 'albums'),
             'totalCount': total_count,
             'offset': off,
             'limit': lim,
@@ -1058,35 +1075,49 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
         release_read_db(conn)
 
 
-def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_root=None):
+def query_group_tracks(mode='albums', group_key='', lossless_only=False, genre='', cache_root=None):
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file() or not group_key:
         return {'ok': True, 'mode': mode, 'groupKey': group_key, 'count': 0, 'totalDuration': 0.0, 'tracks': []}
     is_folders = (mode == 'folders')
+    is_artists = (mode == 'artists')
     conn = get_read_db(db_path)
     try:
         if is_folders:
             raw_dir = group_key[4:] if group_key.startswith('dir:') else group_key
             clauses = ['LOWER(folder_path) = ?']
             params = [raw_dir.lower()]
+        elif is_artists:
+            raw_art = group_key[4:] if group_key.startswith('art:') else group_key
+            clauses = ["LOWER(COALESCE(NULLIF(album_artist, ''), NULLIF(artist, ''), 'artiste inconnu')) = ?"]
+            params = [raw_art.lower()]
         else:
             clauses = ['album_key = ?']
             params = [group_key]
         if lossless_only:
             clauses.append('lossless = 1')
+        g_clean = str(genre or '').strip()
+        if g_clean:
+            clauses.append('LOWER(genre) = LOWER(?)')
+            params.append(g_clean)
         where = 'WHERE ' + ' AND '.join(clauses)
-        rows = conn.execute(
-            f'''SELECT * FROM tracks {where}
-                ORDER BY disc_number ASC,
-                         CASE WHEN track_number <= 0 THEN 999999 ELSE track_number END ASC,
-                         title COLLATE NOCASE ASC,
-                         path ASC''',
-            params,
-        ).fetchall()
+        order_sql = (
+            '''album COLLATE NOCASE ASC,
+               disc_number ASC,
+               CASE WHEN track_number <= 0 THEN 999999 ELSE track_number END ASC,
+               title COLLATE NOCASE ASC,
+               path ASC'''
+            if is_artists
+            else '''disc_number ASC,
+                    CASE WHEN track_number <= 0 THEN 999999 ELSE track_number END ASC,
+                    title COLLATE NOCASE ASC,
+                    path ASC'''
+        )
+        rows = conn.execute(f'SELECT * FROM tracks {where} ORDER BY {order_sql}', params).fetchall()
         tracks = [_row_to_track(r, original_index=i, cache_root=cache_root) for i, r in enumerate(rows)]
         return {
             'ok': True,
-            'mode': 'folders' if is_folders else 'albums',
+            'mode': 'folders' if is_folders else ('artists' if is_artists else 'albums'),
             'groupKey': group_key,
             'count': len(tracks),
             'totalDuration': round(sum(t.get('duration', 0) for t in tracks), 1),
@@ -1096,13 +1127,13 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, cache_r
         release_read_db(conn)
 
 
-def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='', cache_root=None):
+def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='', genre='', cache_root=None):
     """Return a random sample of tracks across the entire SQLite library (50K+ safe)."""
     db_path = default_index_path(cache_root=cache_root)
     if not db_path.is_file():
         return {'ok': True, 'totalCount': 0, 'tracks': []}
     lim = max(1, min(500, int(limit or 50)))
-    where, params = _build_where(search=search, lossless_only=lossless_only)
+    where, params = _build_where(search=search, lossless_only=lossless_only, genre=genre)
     excl = os.path.normpath(os.path.abspath(exclude_path)) if exclude_path else ''
     conn = get_read_db(db_path)
     try:
@@ -1124,6 +1155,34 @@ def query_random_tracks(search='', lossless_only=False, limit=50, exclude_path='
             'ok': True,
             'totalCount': total_count,
             'tracks': tracks,
+        }
+    finally:
+        release_read_db(conn)
+
+
+def list_genres(lossless_only=False, limit=40, cache_root=None):
+    """Return distinct genres present in the SQLite library ordered by track count."""
+    db_path = default_index_path(cache_root=cache_root)
+    if not db_path.is_file():
+        return {'ok': True, 'genres': []}
+    lim = max(1, min(200, int(limit or 40)))
+    clauses = ["TRIM(genre) != ''"]
+    if lossless_only:
+        clauses.append('lossless = 1')
+    where = 'WHERE ' + ' AND '.join(clauses)
+    conn = get_read_db(db_path)
+    try:
+        rows = conn.execute(
+            f'''SELECT MIN(TRIM(genre)) AS name, COUNT(*) AS cnt
+                FROM tracks {where}
+                GROUP BY LOWER(TRIM(genre))
+                ORDER BY cnt DESC, name COLLATE NOCASE ASC
+                LIMIT ?''',
+            [lim],
+        ).fetchall()
+        return {
+            'ok': True,
+            'genres': [{'name': r['name'], 'count': int(r['cnt'] or 0)} for r in rows if r['name']],
         }
     finally:
         release_read_db(conn)

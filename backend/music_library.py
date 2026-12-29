@@ -841,20 +841,20 @@ def _ensure_index_ready(source_folders, effective_excluded, pl_dir=None, cache_r
     return stats
 
 
-def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom', offset=0, limit=300, folder_path='', letter='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom', offset=0, limit=300, folder_path='', letter='', hd_only=False, genre='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
         excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
-    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID) or bool(hd_only)
     res = music_index.query_tracks(
         search=search, sort_mode=sort_mode, lossless_only=lossless_only,
-        offset=offset, limit=limit, letter=letter, cache_root=croot,
+        offset=offset, limit=limit, letter=letter, genre=genre, cache_root=croot,
     )
-    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
-    if lossless_only:
+    res['playlistId'] = SMART_LOSSLESS_ID if (playlist_id == SMART_LOSSLESS_ID) else '__folder__'
+    if playlist_id == SMART_LOSSLESS_ID:
         res['name'] = tr('backend.music.smartLossless', 'Lossless')
     elif len(source_folders) > 1:
         res['name'] = tr('backend.music.libraryFoldersCount', f'Bibliothèque ({len(source_folders)} dossiers)', count=len(source_folders))
@@ -863,55 +863,66 @@ def query_library_tracks(playlist_id='__folder__', search='', sort_mode='custom'
     else:
         res['name'] = tr('backend.music.libraryNoFolders', 'Bibliothèque (aucun dossier)')
     res['editable'] = False
-    res['isSmart'] = lossless_only
+    res['isSmart'] = (playlist_id == SMART_LOSSLESS_ID)
     res['favoritesPaths'] = favorites_paths(pl_dir=pl_dir)
     return res
 
 
-def query_library_groups(playlist_id='__folder__', mode='albums', search='', offset=0, limit=160, folder_path='', letter='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def query_library_groups(playlist_id='__folder__', mode='albums', search='', offset=0, limit=160, folder_path='', letter='', hd_only=False, genre='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
         excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
-    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID) or bool(hd_only)
     res = music_index.query_groups(
         mode=mode, search=search, lossless_only=lossless_only,
-        offset=offset, limit=limit, letter=letter, cache_root=croot,
+        offset=offset, limit=limit, letter=letter, genre=genre, cache_root=croot,
     )
-    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    res['playlistId'] = SMART_LOSSLESS_ID if (playlist_id == SMART_LOSSLESS_ID) else '__folder__'
     return res
 
 
-def query_library_group_tracks(playlist_id='__folder__', mode='albums', group_key='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def query_library_group_tracks(playlist_id='__folder__', mode='albums', group_key='', folder_path='', hd_only=False, genre='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
         excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
-    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID) or bool(hd_only)
     res = music_index.query_group_tracks(
-        mode=mode, group_key=group_key, lossless_only=lossless_only, cache_root=croot,
+        mode=mode, group_key=group_key, lossless_only=lossless_only, genre=genre, cache_root=croot,
     )
-    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    res['playlistId'] = SMART_LOSSLESS_ID if (playlist_id == SMART_LOSSLESS_ID) else '__folder__'
     return res
 
 
-def query_library_random_tracks(playlist_id='__folder__', search='', limit=50, exclude_path='', folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+def query_library_random_tracks(playlist_id='__folder__', search='', limit=50, exclude_path='', folder_path='', hd_only=False, genre='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
     croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
     _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
         folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
         excluded_folders=excluded_folders, use_default_dir=use_default_dir,
     )
     _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
-    lossless_only = (playlist_id == SMART_LOSSLESS_ID)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID) or bool(hd_only)
     res = music_index.query_random_tracks(
-        search=search, lossless_only=lossless_only, limit=limit, exclude_path=exclude_path, cache_root=croot,
+        search=search, lossless_only=lossless_only, limit=limit, exclude_path=exclude_path, genre=genre, cache_root=croot,
     )
-    res['playlistId'] = SMART_LOSSLESS_ID if lossless_only else '__folder__'
+    res['playlistId'] = SMART_LOSSLESS_ID if (playlist_id == SMART_LOSSLESS_ID) else '__folder__'
     return res
+
+
+def list_library_genres(playlist_id='__folder__', hd_only=False, limit=40, folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None):
+    croot = _effective_cache_root(pl_dir=pl_dir, cache_root=cache_root)
+    _single_pl, source_folders, effective_excluded, _lib_cfg = _resolve_effective_sources(
+        folder_path, pl_dir=pl_dir, extra_folders=extra_folders,
+        excluded_folders=excluded_folders, use_default_dir=use_default_dir,
+    )
+    _ensure_index_ready(source_folders, effective_excluded, pl_dir=pl_dir, cache_root=croot)
+    lossless_only = (playlist_id == SMART_LOSSLESS_ID) or bool(hd_only)
+    return music_index.list_genres(lossless_only=lossless_only, limit=limit, cache_root=croot)
 
 
 def list_playlists(folder_path='', pl_dir=None, cache_root=None, extra_folders=None, excluded_folders=None, use_default_dir=None, fast=False):
@@ -1582,7 +1593,7 @@ def _extract_sources_option(args):
     sources = {
         'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None,
         'fast': False, 'progress': False, 'force': False, 'fingerprint': False,
-        'clearOverrides': False, 'limit': 200, 'letter': '',
+        'clearOverrides': False, 'limit': 200, 'letter': '', 'hd': False, 'genre': '',
     }
     cleaned = []
     i = 0
@@ -1616,6 +1627,14 @@ def _extract_sources_option(args):
             continue
         if args[i] == '--letter' and i + 1 < len(args):
             sources['letter'] = str(args[i + 1] or '')
+            i += 2
+            continue
+        if args[i] == '--hd':
+            sources['hd'] = True
+            i += 1
+            continue
+        if args[i] == '--genre' and i + 1 < len(args):
+            sources['genre'] = str(args[i + 1] or '')
             i += 2
             continue
         if args[i] == '--sources' and i + 1 < len(args):

@@ -102,7 +102,7 @@ ListView {
                     visible: gListCoverImg.status !== Image.Ready
                     anchors.centerIn: parent
                     width: 20; height: 20
-                    name: host.viewMode === "folders" ? "folder" : "grid"
+                    name: host.viewMode === "folders" ? "folder" : (host.viewMode === "artists" ? "artist" : "grid")
                     ink: host.theme.accent
                     opacity: 0.55
                 }

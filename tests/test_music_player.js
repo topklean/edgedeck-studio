@@ -271,11 +271,14 @@ eq(normSession.queuePaths, ['/a.flac']);
 
 // Wave 4 helpers: viewMode, album/folder grouping, batch enqueue, technical summary
 eq(M.contract.rules.viewMode('invalid'), undefined);
+eq(M.contract.rules.viewMode('artists'), 'artists');
 eq(M.contract.rules.viewMode('folders'), 'folders');
 eq(M.cycleViewMode('tracks'), 'albums');
-eq(M.cycleViewMode('albums'), 'folders');
+eq(M.cycleViewMode('albums'), 'artists');
+eq(M.cycleViewMode('artists'), 'folders');
 eq(M.cycleViewMode('folders'), 'tracks');
 eq(M.viewModeShortLabel('albums'), 'Albums');
+eq(M.viewModeShortLabel('artists'), 'Artistes');
 
 const tech = M.trackTechnicalSummary({ format: 'FLAC', lossless: true, bitDepth: 24, sampleRate: 96000, channels: 2, year: '2025', genre: 'Ambient', duration: 245 });
 ok(tech.includes('FLAC · 24b/96k') && tech.includes('Stéréo') && tech.includes('2025') && tech.includes('Ambient') && tech.includes('4:05'), 'trackTechnicalSummary formats all fields');
@@ -420,7 +423,25 @@ ok(shellQml.includes('defaultShuffle: _activePrefs.shuffle') && shellQml.include
 ok(widgetQml.includes('id: nowPlayingFormatPill') && widgetQml.includes('id: nowPlayingLocateBtn') && widgetQml.includes('id: artistAlbumClickArea') && musicUiQml.includes('mipmap: true') && musicUiQml.includes('sourceSize: Qt.size(512, 512)') && widgetQml.includes('function isGroupCurrent(') && musicUiQml.includes('id: cardPlayBadge') && musicUiQml.includes('id: detailPlayPauseBtn') && widgetQml.includes('inGroupBackMode'), 'Inline format pill right after artist/album, locate-current-album/folder controls, HD mipmapped covers, synchronized Play/Pause badges and R2 top-bar back pill present');
 ok(widgetQml.includes('id: albumFolderListView') && widgetQml.includes('id: groupsLayoutToggleBtn') && widgetQml.includes('id: zoomControlPill') && widgetQml.includes('function zFont(') && propsQml.includes('id: groupsLayoutCombo') && propsQml.includes('id: contentZoomSlider'), 'Grid/List toggle for Albums/Folders and cover/text zoom controls wired on Deck and Studio');
 ok(widgetQml.includes('MusicMod.MusicTransportBar') && widgetQml.includes('MusicMod.MusicTrackListView') && widgetQml.includes('MusicMod.MusicGroupsGridView') && widgetQml.includes('MusicMod.MusicGroupsListView') && widgetQml.includes('MusicMod.MusicGroupDetailView'), 'Transport bar and list/grid/detail views extracted under modules/music/');
-ok(widgetQml.includes('MusicMod.MusicTrackContextMenu') && widgetQml.includes('MusicMod.MusicQueuePanel') && widgetQml.includes('MusicMod.MusicTargetPlaylistPicker') && widgetQml.includes('MusicMod.MusicPlaylistDrawer'), 'Modular overlays and playlist drawer extracted under modules/music/ and lazy-loaded via Loader');
+ok(widgetQml.includes('MusicMod.MusicTrackContextMenu') && widgetQml.includes('MusicMod.MusicQueuePanel') && widgetQml.includes('MusicMod.MusicTargetPlaylistPicker') && widgetQml.includes('MusicMod.MusicGenrePicker') && widgetQml.includes('MusicMod.MusicPlaylistDrawer'), 'Modular overlays and playlist drawer extracted under modules/music/ and lazy-loaded via Loader');
+ok(widgetQml.includes('id: hdFilterPill') && widgetQml.includes('id: genreFilterPill') && serviceQml.includes('"list-genres"') && musicUiQml.includes('music.ctxViewArtist'), 'HD lossless filter, Genre picker overlay and Artists view wired across UI and MusicService');
+ok(M.VIEW_MODES.some(m => m.id === 'artists') && M.normalizeViewMode('artists') === 'artists', 'VIEW_MODES includes artists mode');
+const artistGroups = M.groupTracksByArtist([
+    { path: '/a/1.flac', title: 'T1', artist: 'Daft Punk', album: 'RAM', codec: 'FLAC', lossless: true, genre: 'Electronic' },
+    { path: '/a/2.mp3', title: 'T2', artist: 'Daft Punk', album: 'Discovery', codec: 'MP3', lossless: false, genre: 'Electronic' },
+    { path: '/b/1.flac', title: 'T3', artist: 'Miles Davis', album: 'Kind of Blue', codec: 'FLAC', lossless: true, genre: 'Jazz' }
+]);
+eq(artistGroups.length, 2);
+ok(artistGroups[0].key.startsWith('art:'));
+eq(M.filterTracks([
+    { path: '/a/1.flac', title: 'T1', artist: 'Daft Punk', codec: 'FLAC', lossless: true, genre: 'Electronic' },
+    { path: '/a/2.mp3', title: 'T2', artist: 'Daft Punk', codec: 'MP3', lossless: false, genre: 'Electronic' },
+    { path: '/b/1.flac', title: 'T3', artist: 'Miles Davis', codec: 'FLAC', lossless: true, genre: 'Jazz' }
+], '', true, '').length, 2);
+eq(M.filterTracks([
+    { path: '/a/1.flac', title: 'T1', artist: 'Daft Punk', codec: 'FLAC', lossless: true, genre: 'Electronic' },
+    { path: '/b/1.flac', title: 'T3', artist: 'Miles Davis', codec: 'FLAC', lossless: true, genre: 'Jazz' }
+], '', false, 'Jazz').length, 1);
 ok(propsQml.includes('musicSvc.callBackend(') && propsQml.includes('musicSvc.callBackendLatest(') && !propsQml.includes('id: plListProc') && !propsQml.includes('id: enrichStatusProc'), 'StudioMusicPlayerProperties routes library & enrichment calls through MusicService persistent worker');
 eq(M.contract.rules.groupsLayout('list'), 'list');
 eq(M.contract.rules.groupsLayout('grid'), 'grid');

@@ -78,6 +78,8 @@ Item {
             return `<g fill="${c}" stroke="none"><circle cx="6.5" cy="12" r="1.5"/><circle cx="12" cy="12" r="1.5"/><circle cx="17.5" cy="12" r="1.5"/></g>`
         } else if (iconName === "grid") {
             return `<rect x="5" y="5" width="5.5" height="5.5"/><rect x="13.5" y="5" width="5.5" height="5.5"/><rect x="5" y="13.5" width="5.5" height="5.5"/><rect x="13.5" y="13.5" width="5.5" height="5.5"/>`
+        } else if (iconName === "artist") {
+            return `<circle cx="12" cy="8.2" r="3.4"/><path d="M5.2 19.2 C5.6 15.2 8.4 13.4 12 13.4 C15.6 13.4 18.4 15.2 18.8 19.2"/>`
         } else if (iconName === "folder") {
             return `<path d="M4.5 7.2 H9.8 L11.6 9.2 H19.5 V17.8 H4.5 Z"/>`
         } else if (iconName === "eyeOff") {

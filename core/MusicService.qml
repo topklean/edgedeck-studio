@@ -99,6 +99,9 @@ Item {
     property string enrichCurrentItem: ""
     property bool enrichingSingleTrack: false
     property string activeSearchQuery: ""
+    property bool hdOnlyFilter: false
+    property string genreFilter: ""
+    property var availableGenres: []
     readonly property string indexShortBadge: {
         if (indexing) {
             if (indexPhase === "discovering") return indexDiscovered > 0 ? (indexDiscovered + "…") : "…"
@@ -458,6 +461,7 @@ Item {
                 svc.startBackgroundIndexScan()
             }
             svc.loadPlaylistById(chosen, false)
+            svc.refreshGenres()
         } else {
             svc.statusMessage = svc.tr("musicService.libraryReadError", null, "Impossible de lire la bibliothèque.")
         }
@@ -1019,6 +1023,12 @@ Item {
         if (!_groupsBusy && !groupPageFetchTimer.running) groupPageFetchTimer.start()
     }
 
+    function _appendFilterFlags(args) {
+        if (hdOnlyFilter) args.push("--hd")
+        if (genreFilter && genreFilter.length > 0) args.push("--genre", genreFilter)
+        return args
+    }
+
     function _fetchTracksPageNow(pageIdx) {
         if (!enabled || !isIndexedPlaylist || pageIdx < 0) return
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
@@ -1027,9 +1037,9 @@ Item {
         _tracksAppendBusy = true
         _tracksRequestedPage = pageIdx
         loadingMoreTracks = true
-        backendClient.call("query-tracks", [
+        backendClient.call("query-tracks", _appendFilterFlags([
             plId, String(off), String(tracksPageSize), sortMode || "custom", activeSearchQuery || "", effectiveFolder
-        ], null, function(data) {
+        ]), null, function(data) {
             svc._tracksBusy = false
             svc._tracksAppendBusy = false
             svc._applyQueryTracksResult(data, true, false, false)
@@ -1049,9 +1059,9 @@ Item {
         _groupsAppendBusy = true
         _groupsRequestedPage = pageIdx
         loadingMoreGroups = true
-        backendClient.call("query-groups", [
+        backendClient.call("query-groups", _appendFilterFlags([
             plId, viewMode, String(off), String(groupsPageSize), activeSearchQuery || "", effectiveFolder
-        ], null, function(data) {
+        ]), null, function(data) {
             svc._groupsBusy = false
             svc._groupsAppendBusy = false
             svc._applyQueryGroupsResult(data, true, false)
@@ -1063,9 +1073,9 @@ Item {
         })
     }
 
-    // M1 view cache & scroll position memory across Albums <-> Folders <-> Tracks <-> Detail
+    // M1 view cache & scroll position memory across Albums <-> Artists <-> Folders <-> Tracks <-> Detail
     function _groupsCacheKey(mode) {
-        return (currentPlaylistId || "__folder__") + "|" + (activeSearchQuery || "") + "|" + (mode || viewMode)
+        return (currentPlaylistId || "__folder__") + "|" + (activeSearchQuery || "") + "|" + (hdOnlyFilter ? "1" : "0") + "|" + (genreFilter || "") + "|" + (mode || viewMode)
     }
 
     function saveScrollPosition(key, y) {
@@ -1079,7 +1089,7 @@ Item {
     }
 
     function _saveCurrentGroupsCache() {
-        if (!isIndexedPlaylist || (viewMode !== "albums" && viewMode !== "folders")) return
+        if (!isIndexedPlaylist || (viewMode !== "albums" && viewMode !== "artists" && viewMode !== "folders")) return
         if (totalGroupsCount <= 0 && loadedGroupsCount <= 0) return
         _groupsViewCache[_groupsCacheKey(viewMode)] = {
             pages: Object.assign({}, _groupsPages),
@@ -1095,7 +1105,7 @@ Item {
     }
 
     function _restoreGroupsCache(mode) {
-        if (!isIndexedPlaylist || (mode !== "albums" && mode !== "folders")) return false
+        if (!isIndexedPlaylist || (mode !== "albums" && mode !== "artists" && mode !== "folders")) return false
         const entry = _groupsViewCache[_groupsCacheKey(mode)]
         if (!entry || (entry.totalCount <= 0 && (!entry.items || entry.items.length === 0))) return false
         _groupsPages = Object.assign({}, entry.pages || ({}))
@@ -1152,9 +1162,9 @@ Item {
         _tracksAppendBusy = false
         _tracksRequestedPage = 0
         loadingTracksView = true
-        let args = [
+        let args = _appendFilterFlags([
             plId, "0", String(tracksPageSize), sortMode || "custom", activeSearchQuery || "", effectiveFolder
-        ]
+        ])
         if (letter) args.push("--letter", String(letter))
         backendClient.callLatest("query-tracks-view", "query-tracks", args, null, function(data) {
             svc._tracksBusy = false
@@ -1186,9 +1196,9 @@ Item {
         _groupsAppendBusy = false
         _groupsRequestedPage = 0
         loadingGroupsView = true
-        let args = [
+        let args = _appendFilterFlags([
             plId, viewMode, "0", String(groupsPageSize), activeSearchQuery || "", effectiveFolder
-        ]
+        ])
         if (letter) args.push("--letter", String(letter))
         backendClient.callLatest("query-groups-view", "query-groups", args, null, function(data) {
             svc._groupsBusy = false
@@ -1244,11 +1254,52 @@ Item {
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
         const playOnLoad = !!autoPlay
         loadingGroupDetail = true
-        backendClient.callLatest("query-group-tracks", "query-group-tracks", [
+        backendClient.callLatest("query-group-tracks", "query-group-tracks", _appendFilterFlags([
             plId, viewMode, groupKey, effectiveFolder
-        ], null, function(data) {
+        ]), null, function(data) {
             svc._applyQueryGroupTracksResult(data, playOnLoad)
         })
+    }
+
+    function refreshGenres() {
+        if (!enabled || !isIndexedPlaylist) return
+        const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
+        let args = [plId, effectiveFolder]
+        if (hdOnlyFilter) args.push("--hd")
+        backendClient.callLatest("list-genres", "list-genres", args, null, function(data) {
+            if (data && data.ok && Array.isArray(data.genres)) {
+                svc.availableGenres = data.genres
+            }
+        })
+    }
+
+    function setHdOnlyFilter(active) {
+        const next = !!active
+        if (hdOnlyFilter === next) return
+        hdOnlyFilter = next
+        _invalidateViewCache()
+        _randomBuffer = []
+        _randomHistory = []
+        if (isIndexedPlaylist) {
+            loadIndexedTracks(false, false)
+            if (viewMode !== "tracks") loadIndexedGroups(false)
+            if (selectedGroupKey) loadIndexedGroupTracks(selectedGroupKey, false)
+            refreshGenres()
+        }
+    }
+
+    function setGenreFilter(genreName) {
+        const next = String(genreName || "").trim()
+        if (genreFilter === next) return
+        genreFilter = next
+        _invalidateViewCache()
+        _randomBuffer = []
+        _randomHistory = []
+        if (isIndexedPlaylist) {
+            loadIndexedTracks(false, false)
+            if (viewMode !== "tracks") loadIndexedGroups(false)
+            if (selectedGroupKey) loadIndexedGroupTracks(selectedGroupKey, false)
+        }
     }
 
     function playGroupByKey(groupKey) {
@@ -1523,13 +1574,16 @@ Item {
         if (!track || !track.path) return
         const norm = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase().replace(/\s+/g, " ")
         const trackDir = String(track.folderPath || MusicLogic.parentFolderPath(track.path) || "")
-        let targetMode = (mode === "folders" || mode === "albums")
+        let targetMode = (mode === "folders" || mode === "albums" || mode === "artists")
             ? mode
-            : (viewMode === "folders" ? "folders" : ((track.album || track.albumKey) ? "albums" : "folders"))
+            : (viewMode === "folders" ? "folders" : (viewMode === "artists" ? "artists" : ((track.album || track.albumKey) ? "albums" : "folders")))
 
         let key = ""
         if (targetMode === "folders") {
             key = trackDir ? ("dir:" + trackDir.toLowerCase()) : MusicLogic.findGroupKeyForTrack(tracks, track, "folders")
+        } else if (targetMode === "artists") {
+            const artName = String(track.albumArtist || track.artist || "").trim()
+            key = artName ? ("art:" + norm(artName)) : MusicLogic.findGroupKeyForTrack(tracks, track, "artists")
         } else {
             if (track.albumKey) key = String(track.albumKey)
             else if (track.album) key = "alb:" + norm(track.album)
@@ -1548,7 +1602,9 @@ Item {
         }
         const fallbackTitle = targetMode === "folders"
             ? (MusicLogic.folderBaseName(trackDir) || "Dossier")
-            : (track.album || MusicLogic.folderBaseName(trackDir) || "Album")
+            : (targetMode === "artists"
+                ? (track.albumArtist || track.artist || "Artiste inconnu")
+                : (track.album || MusicLogic.folderBaseName(trackDir) || "Album"))
         const meta = findCachedGroupByKey(key) || {
             key: key,
             mode: targetMode,
@@ -1645,9 +1701,9 @@ Item {
         _randomBusy = true
         const plId = currentPlaylistId === "smart:lossless" ? "smart:lossless" : "__folder__"
         const curPath = currentTrack ? (currentTrack.path || "") : ""
-        backendClient.call("query-random", [
+        backendClient.call("query-random", _appendFilterFlags([
             plId, "50", activeSearchQuery || "", curPath, effectiveFolder
-        ], null, function(data) {
+        ]), null, function(data) {
             svc._randomBusy = false
             svc._applyRandomResult(data)
         })

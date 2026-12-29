@@ -179,6 +179,11 @@ Rectangle {
                     onTriggered: host.jumpToTrackGroup(host.contextTrack, "albums")
                 }
                 CtxActionRow {
+                    visible: !!(host.contextTrack && (host.contextTrack.albumArtist || host.contextTrack.artist))
+                    iconName: "artist"; label: host.tr("music.ctxViewArtist", { artist: host.contextTrack ? (host.contextTrack.albumArtist || host.contextTrack.artist || "") : "" }, "Voir l’artiste « " + (host.contextTrack ? (host.contextTrack.albumArtist || host.contextTrack.artist || "") : "") + " »")
+                    onTriggered: host.jumpToTrackGroup(host.contextTrack, "artists")
+                }
+                CtxActionRow {
                     visible: !!(host.contextTrack && host.contextTrack.path)
                     iconName: "folder"; label: host.tr("music.ctxViewFolder", null, "Voir le dossier")
                     onTriggered: host.jumpToTrackGroup(host.contextTrack, "folders")

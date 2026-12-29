@@ -167,6 +167,68 @@ class TestMusicWorker(unittest.TestCase):
         self.assertTrue(uri.startswith('file://'))
         self.assertTrue(uri.endswith('/tiny.jpg'))
 
+    def test_artists_view_and_hd_genre_filters(self):
+        cache_root = os.path.join(self.tmp.name, 'cache-artists')
+        db_path = music_index.default_index_path(cache_root=cache_root)
+        conn = music_index.open_db(db_path)
+        rows = [
+            ('/m/dp/ram/01.flac', '/m', '/m/dp/ram', 'ram', '01.flac', 'Give Life Back to Music', 'Daft Punk', 'Daft Punk', 'Random Access Memories', 'daft punk::random access memories', 1, 1, '2013', 'Electronic', 274.0, 'FLAC', 'FLAC', 1, 96000, 24, 0, 2, 'give life back to music daft punk random access memories electronic'),
+            ('/m/dp/disc/01.mp3', '/m', '/m/dp/disc', 'disc', '01.mp3', 'One More Time', 'Daft Punk', 'Daft Punk', 'Discovery', 'daft punk::discovery', 1, 1, '2001', 'Electronic', 320.0, 'MP3', 'MP3', 0, 44100, 16, 320, 2, 'one more time daft punk discovery electronic'),
+            ('/m/md/kob/01.flac', '/m', '/m/md/kob', 'kob', '01.flac', 'So What', 'Miles Davis', 'Miles Davis', 'Kind of Blue', 'miles davis::kind of blue', 1, 1, '1959', 'Jazz', 562.0, 'FLAC', 'FLAC', 1, 44100, 16, 0, 2, 'so what miles davis kind of blue jazz'),
+        ]
+        conn.executemany(
+            '''INSERT INTO tracks(
+                path, source_root, folder_path, album_folder, file_name,
+                title, artist, album_artist, album, album_key,
+                disc_number, track_number, year, genre, duration,
+                format, codec, lossless, sample_rate, bit_depth, bitrate_kbps, channels, search_blob
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+            rows,
+        )
+        conn.commit()
+        conn.close()
+
+        # 1. Artists grouping
+        groups = music_index.query_groups(mode='artists', cache_root=cache_root)
+        self.assertTrue(groups['ok'])
+        self.assertEqual(groups['totalCount'], 2)
+        by_title = {g['title']: g for g in groups['groups']}
+        self.assertIn('Daft Punk', by_title)
+        self.assertIn('Miles Davis', by_title)
+        self.assertEqual(by_title['Daft Punk']['count'], 2)
+        self.assertTrue(by_title['Daft Punk']['key'].startswith('art:'))
+        self.assertIn('2', by_title['Daft Punk']['subtitle'])
+
+        # 2. Artist detail tracks
+        dp_tracks = music_index.query_group_tracks(
+            mode='artists',
+            group_key=by_title['Daft Punk']['key'],
+            cache_root=cache_root,
+        )
+        self.assertTrue(dp_tracks['ok'])
+        self.assertEqual(dp_tracks['count'], 2)
+
+        # 3. HD (lossless) filter
+        hd_tracks = music_index.query_tracks(lossless_only=True, cache_root=cache_root)
+        self.assertEqual(hd_tracks['totalCount'], 2)
+        self.assertTrue(all(t.get('lossless') for t in hd_tracks['tracks']))
+
+        # 4. Genre filter + combined HD & Genre
+        jazz_tracks = music_index.query_tracks(genre='Jazz', cache_root=cache_root)
+        self.assertEqual(jazz_tracks['totalCount'], 1)
+        self.assertEqual(jazz_tracks['tracks'][0]['title'], 'So What')
+
+        elec_hd = music_index.query_tracks(lossless_only=True, genre='Electronic', cache_root=cache_root)
+        self.assertEqual(elec_hd['totalCount'], 1)
+        self.assertEqual(elec_hd['tracks'][0]['title'], 'Give Life Back to Music')
+
+        # 5. Genre catalog
+        genres_res = music_index.list_genres(cache_root=cache_root)
+        self.assertTrue(genres_res['ok'])
+        genre_map = {g['name']: g['count'] for g in genres_res['genres']}
+        self.assertEqual(genre_map.get('Electronic'), 2)
+        self.assertEqual(genre_map.get('Jazz'), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

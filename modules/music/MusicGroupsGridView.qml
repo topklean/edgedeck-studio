@@ -108,7 +108,7 @@ GridView {
                         visible: gCoverImg.status !== Image.Ready
                         anchors.centerIn: parent
                         width: 30; height: 30
-                        name: host.viewMode === "folders" ? "folder" : "grid"
+                        name: host.viewMode === "folders" ? "folder" : (host.viewMode === "artists" ? "artist" : "grid")
                         ink: host.theme.accent
                         opacity: 0.55
                     }

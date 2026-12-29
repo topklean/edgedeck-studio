@@ -51,7 +51,7 @@ ColumnLayout {
                     visible: detailCoverImg.status !== Image.Ready
                     anchors.centerIn: parent
                     width: 18; height: 18
-                    name: host.viewMode === "folders" ? "folder" : "grid"
+                    name: host.viewMode === "folders" ? "folder" : (host.viewMode === "artists" ? "artist" : "grid")
                     ink: host.theme.accent
                 }
             }

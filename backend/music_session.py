@@ -39,7 +39,7 @@ def normalize_session_state(raw, *, clean_path_fn, max_queue_paths=200):
     if isinstance(pos, (int, float)) and not isinstance(pos, bool) and math.isfinite(pos) and pos >= 0:
         base['positionMs'] = int(round(pos))
     vm = raw.get('viewMode')
-    if vm in ('tracks', 'albums', 'folders'):
+    if vm in ('tracks', 'albums', 'artists', 'folders'):
         base['viewMode'] = vm
     gk = raw.get('selectedGroupKey')
     if isinstance(gk, str) and len(gk) <= 1024 and not any(ord(ch) < 32 for ch in gk):

@@ -75,7 +75,7 @@ def dispatch_command(cmd, args=None, payload=None):
         return music_library.query_library_tracks(
             playlist_id=pl_id, search=search, sort_mode=sort_mode,
             offset=off, limit=lim, folder_path=folder,
-            letter=src_opts['letter'], **src_kw,
+            letter=src_opts['letter'], hd_only=src_opts['hd'], genre=src_opts['genre'], **src_kw,
         )
 
     if cmd == 'query-groups':
@@ -88,7 +88,7 @@ def dispatch_command(cmd, args=None, payload=None):
         return music_library.query_library_groups(
             playlist_id=pl_id, mode=mode, search=search,
             offset=off, limit=lim, folder_path=folder,
-            letter=src_opts['letter'], **src_kw,
+            letter=src_opts['letter'], hd_only=src_opts['hd'], genre=src_opts['genre'], **src_kw,
         )
 
     if cmd == 'query-group-tracks':
@@ -98,7 +98,7 @@ def dispatch_command(cmd, args=None, payload=None):
         folder = rest[3] if len(rest) > 3 else ''
         return music_library.query_library_group_tracks(
             playlist_id=pl_id, mode=mode, group_key=gkey,
-            folder_path=folder, **src_kw,
+            folder_path=folder, hd_only=src_opts['hd'], genre=src_opts['genre'], **src_kw,
         )
 
     if cmd == 'query-random':
@@ -109,7 +109,15 @@ def dispatch_command(cmd, args=None, payload=None):
         folder = rest[4] if len(rest) > 4 else ''
         return music_library.query_library_random_tracks(
             playlist_id=pl_id, search=search, limit=lim,
-            exclude_path=exclude_path, folder_path=folder, **src_kw,
+            exclude_path=exclude_path, folder_path=folder,
+            hd_only=src_opts['hd'], genre=src_opts['genre'], **src_kw,
+        )
+
+    if cmd == 'list-genres':
+        pl_id = rest[0] if len(rest) > 0 else '__folder__'
+        folder = rest[1] if len(rest) > 1 else ''
+        return music_library.list_library_genres(
+            playlist_id=pl_id, hd_only=src_opts['hd'], folder_path=folder, **src_kw,
         )
 
     if cmd == 'waveform':

@@ -76,6 +76,18 @@ Design.EdgeSurface {
     property bool scrubbing: false
     property real scrubRatio: 0
     property bool queuePanelOpen: false
+    property bool genrePickerOpen: false
+    readonly property bool hdOnlyFilter: liveServiceBound ? musicService.hdOnlyFilter : false
+    readonly property string genreFilter: liveServiceBound ? musicService.genreFilter : ""
+    readonly property var availableGenres: liveServiceBound ? musicService.availableGenres : []
+    function toggleHdFilterAction() {
+        if (!liveBound) return
+        musicService.setHdOnlyFilter(!musicService.hdOnlyFilter)
+    }
+    function setGenreFilterAction(genreName) {
+        if (!liveBound) return
+        musicService.setGenreFilter(genreName)
+    }
     property var contextTrack: null
     property int contextTrackIndex: -1
     property bool creatingPlaylist: false
@@ -204,20 +216,25 @@ Design.EdgeSurface {
     }
     readonly property var filteredLibraryTracks: MusicLogic.filterTracks(libraryTracks, addSearchQuery)
     readonly property var filteredTracks: {
-        if (demoPreview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), ""), sortMode)
+        if (demoPreview) return MusicLogic.sortTracks(MusicLogic.filterTracks(MusicLogic.demoTracks(), "", hdOnlyFilter, genreFilter), sortMode)
         if (isIndexedPlaylist) return tracks
-        return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery), sortMode)
+        return MusicLogic.sortTracks(MusicLogic.filterTracks(tracks, searchQuery, hdOnlyFilter, genreFilter), sortMode)
     }
     readonly property var groupedCollections: {
         if (demoPreview) {
-            const src = MusicLogic.demoTracks()
+            const src = MusicLogic.filterTracks(MusicLogic.demoTracks(), "", hdOnlyFilter, genreFilter)
             if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(src, searchQuery)
+            if (viewMode === "artists") return MusicLogic.groupTracksByArtist(src, searchQuery)
             if (viewMode === "folders") return MusicLogic.groupTracksByFolder(src, searchQuery)
             return []
         }
         if (isIndexedPlaylist && indexedGroups.length > 0) return indexedGroups
-        if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(tracks, searchQuery)
-        if (viewMode === "folders") return MusicLogic.groupTracksByFolder(tracks, searchQuery)
+        const src = (hdOnlyFilter || genreFilter.length > 0)
+            ? MusicLogic.filterTracks(tracks, "", hdOnlyFilter, genreFilter)
+            : tracks
+        if (viewMode === "albums") return MusicLogic.groupTracksByAlbum(src, searchQuery)
+        if (viewMode === "artists") return MusicLogic.groupTracksByArtist(src, searchQuery)
+        if (viewMode === "folders") return MusicLogic.groupTracksByFolder(src, searchQuery)
         return []
     }
     readonly property var activeGroup: {
@@ -325,6 +342,12 @@ Design.EdgeSurface {
         if (gDir.length > 0 && (trackDir === gDir || trackDir.indexOf(gDir + "/") === 0))
             return true
         const norm = s => String(s || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").trim().toLowerCase()
+        if (mode === "artists") {
+            const curArt = norm(currentTrack.albumArtist || currentTrack.artist || "")
+            if (curArt && groupObj.key === ("art:" + curArt)) return true
+            if (curArt && norm(groupObj.title || "") === curArt) return true
+            return false
+        }
         const curAlb = norm(currentTrack.album || "")
         if (curAlb && groupObj.key === ("alb:" + curAlb)) return true
         if (curAlb && norm(groupObj.title || "") === curAlb) return true
@@ -1234,7 +1257,9 @@ Design.EdgeSurface {
                                         width: 15; height: 15
                                         name: viewModePill.inGroupBackMode
                                             ? "back"
-                                            : (root.viewMode === "albums" ? "grid" : (root.viewMode === "folders" ? "folder" : "playlist"))
+                                            : (root.viewMode === "albums" ? "grid"
+                                                : (root.viewMode === "artists" ? "artist"
+                                                    : (root.viewMode === "folders" ? "folder" : "playlist")))
                                         ink: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
                                     }
                                     Text {
@@ -1657,9 +1682,11 @@ Design.EdgeSurface {
                                         verticalAlignment: Text.AlignVCenter
                                         text: root.viewMode === "folders"
                                             ? root.tr("music.searchFoldersPlaceholder", null, "Rechercher un dossier, artiste, style…")
-                                            : (root.viewMode === "albums"
-                                                ? root.tr("music.searchAlbumsPlaceholder", null, "Rechercher un album, artiste, style…")
-                                                : root.tr("music.searchTracksPlaceholder", null, "Filtrer les pistes (titre, artiste, FLAC…)"))
+                                            : (root.viewMode === "artists"
+                                                ? root.tr("music.searchArtistsPlaceholder", null, "Rechercher un artiste, style…")
+                                                : (root.viewMode === "albums"
+                                                    ? root.tr("music.searchAlbumsPlaceholder", null, "Rechercher un album, artiste, style…")
+                                                    : root.tr("music.searchTracksPlaceholder", null, "Filtrer les pistes (titre, artiste, FLAC…)")))
                                         color: root.theme.muted
                                         font.pixelSize: 11
                                         visible: !trackFilterInput.text
@@ -1680,6 +1707,31 @@ Design.EdgeSurface {
                                         onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
                                     }
                                 }
+                            }
+                        }
+                        PlayerBtn {
+                            id: hdFilterPill
+                            visible: root.currentPlaylistId !== "smart:lossless"
+                            btnSize: 27
+                            activeState: root.hdOnlyFilter
+                            caption: "HD"
+                            captionSize: 10
+                            tip: root.tr("music.hdFilterTip", null, "Filtrer uniquement les pistes Lossless / Hi-Res")
+                            onClicked: root.toggleHdFilterAction()
+                        }
+                        PlayerBtn {
+                            id: genreFilterPill
+                            visible: root.availableGenres.length > 0 || root.genreFilter.length > 0
+                            btnSize: 27
+                            activeState: root.genreFilter.length > 0 || root.genrePickerOpen
+                            caption: root.genreFilter.length > 0 ? root.genreFilter : root.tr("music.genreFilterAll", null, "Genre")
+                            captionSize: 10
+                            tip: root.tr("music.genreFilterTip", null, "Filtrer par genre musical")
+                            onClicked: {
+                                root.queuePanelOpen = false
+                                root.targetPickerOpen = false
+                                root.genrePickerOpen = !root.genrePickerOpen
+                                if (root.genrePickerOpen && root.liveBound) root.musicService.refreshGenres()
                             }
                         }
                         PlayerBtn {
@@ -1732,10 +1784,11 @@ Design.EdgeSurface {
                             anchors.fill: parent
                         }
 
-                        // Empty-results message when search returns 0 items (keeps search input visible + 1-tap clear)
+                        // Empty-results message when search/filters return 0 items (keeps filter bar visible + 1-tap clear)
                         ColumnLayout {
                             id: searchEmptyState
-                            visible: !root.preview && !root.addingTracksMode && !root.viewReloadFrozen && root.searchQuery.length > 0
+                            visible: !root.preview && !root.addingTracksMode && !root.viewReloadFrozen
+                                && (root.searchQuery.length > 0 || root.hdOnlyFilter || root.genreFilter.length > 0)
                                 && ((root.viewMode === "tracks" && root.tracksListCount === 0)
                                     || (root.viewMode !== "tracks" && !root.activeGroup && root.groupsGridCount === 0))
                             anchors.centerIn: parent
@@ -1745,7 +1798,9 @@ Design.EdgeSurface {
                             Text {
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                text: root.tr("music.noSearchResults", { query: root.searchQuery }, "Aucun résultat pour « " + root.searchQuery + " »")
+                                text: root.searchQuery.length > 0
+                                    ? root.tr("music.noSearchResults", { query: root.searchQuery }, "Aucun résultat pour « " + root.searchQuery + " »")
+                                    : root.tr("music.noFilterResults", null, "Aucune piste ne correspond aux filtres actifs")
                                 color: root.theme.muted
                                 font.pixelSize: 12
                                 font.bold: true
@@ -1757,7 +1812,12 @@ Design.EdgeSurface {
                                 btnSize: 26
                                 activeState: true
                                 caption: root.tr("music.clearSearch", null, "Effacer la recherche")
-                                onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
+                                onClicked: {
+                                    trackFilterInput.text = ""
+                                    root.searchQuery = ""
+                                    if (root.hdOnlyFilter) root.toggleHdFilterAction()
+                                    if (root.genreFilter.length > 0) root.setGenreFilterAction("")
+                                }
                             }
                         }
 
@@ -1833,9 +1893,11 @@ Design.EdgeSurface {
                                             ? root.tr("music.loadingTracks", null, "Chargement des pistes…")
                                             : (root.viewMode === "folders"
                                                 ? root.tr("music.loadingFolders", null, "Chargement des dossiers…")
-                                                : (root.viewMode === "albums"
-                                                    ? root.tr("music.loadingAlbums", null, "Chargement des albums…")
-                                                    : root.tr("music.loadingTracks", null, "Chargement des pistes…")))
+                                                : (root.viewMode === "artists"
+                                                    ? root.tr("music.loadingArtists", null, "Chargement des artistes…")
+                                                    : (root.viewMode === "albums"
+                                                        ? root.tr("music.loadingAlbums", null, "Chargement des albums…")
+                                                        : root.tr("music.loadingTracks", null, "Chargement des pistes…"))))
                                         color: root.theme.text
                                         font.pixelSize: 11
                                         font.bold: true
@@ -1895,8 +1957,17 @@ Design.EdgeSurface {
                             }
                         }
 
+                        Loader {
+                            anchors.fill: parent
+                            z: 9
+                            active: !root.preview && root.genrePickerOpen
+                            sourceComponent: MusicMod.MusicGenrePicker {
+                                host: root
+                            }
+                        }
+
                         Text {
-                            visible: !root.preview && !root.targetPickerOpen && !root.queuePanelOpen && !root.contextTrack && (
+                            visible: !root.preview && !root.targetPickerOpen && !root.queuePanelOpen && !root.genrePickerOpen && !root.contextTrack && (
                                 root.addingTracksMode
                                     ? root.filteredLibraryTracks.length === 0
                                     : (root.viewMode === "tracks" ? root.filteredTracks.length === 0 : root.groupedCollections.length === 0)
