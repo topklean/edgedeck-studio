@@ -109,13 +109,15 @@ def icon_file(folder, name):
 
 def action_contribution(folder, plugin_id, item):
     fields(item, {"id", "name", "category"},
-           {"icon", "targets", "handler", "params", "settingsView", "serviceCommand"})
+           {"description", "icon", "targets", "handler", "params", "settingsView", "serviceCommand"})
     if not isinstance(item["id"], str) or not ACTION_ID.fullmatch(item["id"]):
         raise Invalid("action-id")
     if not item["id"].startswith(plugin_id + "."):
         raise Invalid("action-prefix")
     label(item["name"])
     label(item["category"])
+    if "description" in item:
+        label(item["description"])
     if "icon" in item:
         icon_file(folder, item["icon"])
     targets = item.setdefault("targets", ["streamdeck"])

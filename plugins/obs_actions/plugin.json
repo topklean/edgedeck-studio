@@ -14,7 +14,7 @@
       "description": "Rendre visible une source OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
-      "targets": ["streamdeck", "deck"],
+      "targets": ["streamdeck"],
       "serviceCommand": "obs.show_source",
       "params": [
         { "key": "sceneName", "type": "string", "label": "Scène OBS", "required": true, "source": "obs_scenes", "placeholder": "Nom exact de la scène…" },
@@ -27,7 +27,7 @@
       "description": "Cacher une source OBS",
       "category": "OBS Studio",
       "icon": "studio/icons/pages/video.svg",
-      "targets": ["streamdeck", "deck"],
+      "targets": ["streamdeck"],
       "serviceCommand": "obs.hide_source",
       "params": [
         { "key": "sceneName", "type": "string", "label": "Scène OBS", "required": true, "source": "obs_scenes", "placeholder": "Nom exact de la scène…" },
@@ -40,7 +40,7 @@
       "description": "Activer un filtre sur une source",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/sliders.svg",
-      "targets": ["streamdeck", "deck"],
+      "targets": ["streamdeck"],
       "serviceCommand": "obs.enable_filter",
       "params": [
         { "key": "sourceName", "type": "string", "label": "Source OBS", "required": true, "source": "obs_sources", "placeholder": "Nom de la source…" },
@@ -53,7 +53,7 @@
       "description": "Couper un filtre sur une source",
       "category": "OBS Studio",
       "icon": "studio/icons/actions/sliders.svg",
-      "targets": ["streamdeck", "deck"],
+      "targets": ["streamdeck"],
       "serviceCommand": "obs.disable_filter",
       "params": [
         { "key": "sourceName", "type": "string", "label": "Source OBS", "required": true, "source": "obs_sources", "placeholder": "Nom de la source…" },
