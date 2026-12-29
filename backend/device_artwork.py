@@ -17,6 +17,7 @@ from pathlib import Path
 import re
 import sys
 import tempfile
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -84,7 +85,8 @@ def load_index(root_override: str | Path | None = None) -> dict[str, str]:
 def _safe_filename(device_key: str) -> str:
     slug = re.sub(r"[^A-Za-z0-9_.-]+", "_", device_key.strip())[:32].strip("_") or "device"
     digest = hashlib.sha1(device_key.encode("utf-8")).hexdigest()[:10]
-    return f"{slug}-{digest}.png"
+    stamp = int(time.time() * 1000)
+    return f"{slug}-{digest}-{stamp}.png"
 
 
 def _detect_image_ext(raw_bytes: bytes) -> str:
@@ -287,12 +289,23 @@ def search_hybrid(query: str, limit: int = 8) -> tuple[list[dict], list[str]]:
     return combined[:limit], warnings
 
 
+def _replace_index_entry(device_key: str, dest: Path, root_override: str | Path | None = None) -> None:
+    key = device_key.strip()
+    idx = load_index(root_override)
+    old = idx.get(key)
+    idx[key] = str(dest)
+    _write_json_atomic(index_path(root_override), idx)
+    if old and old != str(dest):
+        try:
+            Path(old).unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 def set_from_url(device_key: str, url: str, root_override: str | Path | None = None) -> Path:
     raw = _http_get_bytes(url.strip())
     dest = _save_image_bytes(raw, artworks_dir(root_override) / _safe_filename(device_key))
-    idx = load_index(root_override)
-    idx[device_key.strip()] = str(dest)
-    _write_json_atomic(index_path(root_override), idx)
+    _replace_index_entry(device_key, dest, root_override)
     return dest
 
 
@@ -307,9 +320,7 @@ def set_from_file(device_key: str, src_path: str, root_override: str | Path | No
         dest.write_bytes(src.read_bytes())
     else:
         dest = _save_image_bytes(src.read_bytes(), dest)
-    idx = load_index(root_override)
-    idx[device_key.strip()] = str(dest)
-    _write_json_atomic(index_path(root_override), idx)
+    _replace_index_entry(device_key, dest, root_override)
     return dest
 
 

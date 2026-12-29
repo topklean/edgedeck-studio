@@ -532,6 +532,19 @@ class StreamDeckTests(unittest.TestCase):
             msg_list = json.loads(res_list.stdout.strip().splitlines()[-1])
             self.assertEqual(msg_list["artworks"]["sd:XL-1"], msg_set["path"])
 
+            # Second replacement must generate a fresh filename (so QML Image reloads) and remove the old file
+            import time as _t
+            _t.sleep(0.01)
+            res_set2 = subprocess.run(
+                [sys.executable, str(art_script), "set-file", "--device", "sd:XL-1", "--path", str(src), "--root", tmp],
+                text=True, capture_output=True, env=env, check=True,
+            )
+            msg_set2 = json.loads(res_set2.stdout.strip().splitlines()[-1])
+            self.assertTrue(msg_set2["ok"])
+            self.assertNotEqual(msg_set2["path"], msg_set["path"])
+            self.assertTrue(Path(msg_set2["path"]).is_file())
+            self.assertFalse(Path(msg_set["path"]).exists())
+
             res_clr = subprocess.run(
                 [sys.executable, str(art_script), "clear", "--device", "sd:XL-1", "--root", tmp],
                 text=True, capture_output=True, env=env, check=True,
