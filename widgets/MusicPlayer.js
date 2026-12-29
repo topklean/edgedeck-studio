@@ -344,6 +344,79 @@ function normalizeFolderListJson(v, maxItems) {
     return JSON.stringify(arr);
 }
 
+function normalizeVolumeNormMode(value) {
+    if (typeof value !== "string") return undefined;
+    const s = value.trim().toLowerCase();
+    return (s === "track" || s === "album") ? s : undefined;
+}
+
+function normalizeVolumeNormTargetLufs(value) {
+    const n = Math.round(Number(value));
+    if (!Number.isFinite(n)) return undefined;
+    return Math.max(-18, Math.min(-11, n));
+}
+
+function computeNormalizationGain(info, enabled, mode, targetLufs) {
+    if (!enabled) {
+        return { enabled: false, applied: false, gainDb: 0, factor: 1.0, source: "none" };
+    }
+    const target = normalizeVolumeNormTargetLufs(targetLufs);
+    const tgt = target !== undefined ? target : -14;
+    const normMode = normalizeVolumeNormMode(mode) || "track";
+    const data = info && typeof info === "object" ? info : null;
+    if (!data) {
+        return { enabled: true, applied: false, gainDb: 0, factor: 1.0, source: "none" };
+    }
+
+    let gainDb = null;
+    let peakLinear = null;
+    let source = "none";
+
+    // Prefer album ReplayGain in album mode if present; otherwise prefer EBU R128 LUFS or track ReplayGain
+    if (normMode === "album" && Number.isFinite(Number(data.rgAlbumGain)) && data.rgAlbumGain !== null) {
+        gainDb = Number(data.rgAlbumGain) + (tgt - (-18.0));
+        if (Number.isFinite(Number(data.rgAlbumPeak)) && Number(data.rgAlbumPeak) > 0)
+            peakLinear = Number(data.rgAlbumPeak);
+        source = "rg_album";
+    } else if (Number.isFinite(Number(data.lufsIntegrated)) && data.lufsIntegrated !== null) {
+        gainDb = tgt - Number(data.lufsIntegrated);
+        if (Number.isFinite(Number(data.lufsTruePeak)) && data.lufsTruePeak !== null)
+            peakLinear = Math.pow(10, Number(data.lufsTruePeak) / 20.0);
+        source = "lufs";
+    } else if (Number.isFinite(Number(data.rgTrackGain)) && data.rgTrackGain !== null) {
+        gainDb = Number(data.rgTrackGain) + (tgt - (-18.0));
+        if (Number.isFinite(Number(data.rgTrackPeak)) && Number(data.rgTrackPeak) > 0)
+            peakLinear = Number(data.rgTrackPeak);
+        source = "rg_track";
+    } else if (Number.isFinite(Number(data.rgAlbumGain)) && data.rgAlbumGain !== null) {
+        gainDb = Number(data.rgAlbumGain) + (tgt - (-18.0));
+        if (Number.isFinite(Number(data.rgAlbumPeak)) && Number(data.rgAlbumPeak) > 0)
+            peakLinear = Number(data.rgAlbumPeak);
+        source = "rg_album";
+    }
+
+    if (gainDb === null || !Number.isFinite(gainDb)) {
+        return { enabled: true, applied: false, gainDb: 0, factor: 1.0, source: "none" };
+    }
+
+    // Clamp gain to safe [-18 dB, +6 dB] range
+    gainDb = Math.max(-18.0, Math.min(6.0, gainDb));
+    let factor = Math.pow(10, gainDb / 20.0);
+
+    // Anti-clipping ceiling (-0.5 dBFS = 0.944 linear)
+    if (peakLinear !== null && peakLinear > 0) {
+        const maxFactor = 0.944 / peakLinear;
+        if (factor > maxFactor) {
+            factor = Math.max(0.125, maxFactor);
+            gainDb = 20.0 * Math.log(factor) / Math.LN10;
+        }
+    }
+
+    factor = Math.max(0.125, Math.min(2.0, Math.round(factor * 1000) / 1000));
+    gainDb = Math.round(gainDb * 10) / 10;
+    return { enabled: true, applied: true, gainDb: gainDb, factor: factor, source: source };
+}
+
 function preferences(value) {
     let p = {};
     try {
@@ -383,7 +456,10 @@ function preferences(value) {
         backdropReactivity: normalizeBackdropReactivity(p.backdropReactivity) !== undefined ? normalizeBackdropReactivity(p.backdropReactivity) : 100,
         backdropAnimSpeed: normalizeBackdropAnimSpeed(p.backdropAnimSpeed) !== undefined ? normalizeBackdropAnimSpeed(p.backdropAnimSpeed) : 100,
         dockPosX: normalizeDockPos(p.dockPosX) !== undefined ? normalizeDockPos(p.dockPosX) : -1,
-        dockPosY: normalizeDockPos(p.dockPosY) !== undefined ? normalizeDockPos(p.dockPosY) : -1
+        dockPosY: normalizeDockPos(p.dockPosY) !== undefined ? normalizeDockPos(p.dockPosY) : -1,
+        volumeNormEnabled: typeof p.volumeNormEnabled === "boolean" ? p.volumeNormEnabled : false,
+        volumeNormMode: normalizeVolumeNormMode(p.volumeNormMode) || "track",
+        volumeNormTargetLufs: normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) !== undefined ? normalizeVolumeNormTargetLufs(p.volumeNormTargetLufs) : -14
     });
 }
 
@@ -422,7 +498,10 @@ var contract = {
         backdropReactivity: v => normalizeBackdropReactivity(v),
         backdropAnimSpeed: v => normalizeBackdropAnimSpeed(v),
         dockPosX: v => normalizeDockPos(v),
-        dockPosY: v => normalizeDockPos(v)
+        dockPosY: v => normalizeDockPos(v),
+        volumeNormEnabled: v => typeof v === "boolean" ? v : undefined,
+        volumeNormMode: v => normalizeVolumeNormMode(v),
+        volumeNormTargetLufs: v => normalizeVolumeNormTargetLufs(v)
     }
 };
 

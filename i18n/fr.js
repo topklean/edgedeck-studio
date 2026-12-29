@@ -2835,5 +2835,11 @@ var data = {
   "streamdeck.pluginAction.camera_actions.tracking_speed_cycle": "Vitesse du Suivi IA",
   "streamdeck.pluginActionDesc.camera_actions.tracking_speed_cycle": "Alterner entre Lent, Normal et Rapide",
   "streamdeck.pluginAction.camera_actions.tracking_framing_cycle": "Cadrage du Suivi IA",
-  "streamdeck.pluginActionDesc.camera_actions.tracking_framing_cycle": "Alterner entre Tête, Buste et Corps entier"
+  "streamdeck.pluginActionDesc.camera_actions.tracking_framing_cycle": "Alterner entre Tête, Buste et Corps entier",
+  "studio.music.volumeNormEnabled": "Harmoniser le volume (ReplayGain / LUFS)",
+  "studio.music.volumeNormMode": "Mode d’harmonisation",
+  "studio.music.volumeNormTrack": "Par piste",
+  "studio.music.volumeNormAlbum": "Par album",
+  "studio.music.volumeNormTarget": "Niveau cible (LUFS)",
+  "studio.music.volumeNormNote": "Lecture seule : utilise les tags ReplayGain existants ou calcule le niveau EBU R128 en cache SQLite (aucune écriture sur tes fichiers audio)."
 }

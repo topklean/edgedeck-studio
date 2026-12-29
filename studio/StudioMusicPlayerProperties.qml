@@ -1141,6 +1141,72 @@ ColumnLayout {
             checked: panel.prefs.continueOffPage
             onToggled: panel.setSetting("continueOffPage", checked)
         }
+
+        // Volume normalization (ReplayGain / EBU R128 LUFS — read-only, zero file writes)
+        StudioSwitch {
+            objectName: "musicVolumeNormSwitch"
+            text: panel.tr("studio.music.volumeNormEnabled", null, "Harmoniser le volume (ReplayGain / LUFS)")
+            enabled: panel.editable
+            checked: !!panel.prefs.volumeNormEnabled
+            onToggled: panel.setSetting("volumeNormEnabled", checked)
+        }
+        RowLayout {
+            Layout.fillWidth: true
+            visible: !!panel.prefs.volumeNormEnabled
+            spacing: 8
+            StudioFieldLabel {
+                theme: panel.editorColors
+                text: panel.tr("studio.music.volumeNormMode", null, "Mode d’harmonisation")
+                Layout.fillWidth: true
+            }
+            StudioComboBox {
+                Layout.preferredWidth: 150
+                popupZoom: panel.win ? panel.win.uiScale : 1
+                enabled: panel.editable
+                readonly property var modes: ["track", "album"]
+                model: [
+                    panel.tr("studio.music.volumeNormTrack", null, "Par piste"),
+                    panel.tr("studio.music.volumeNormAlbum", null, "Par album")
+                ]
+                currentIndex: Math.max(0, modes.indexOf(String(panel.prefs.volumeNormMode || "track")))
+                onActivated: idx => {
+                    if (idx >= 0 && idx < modes.length) panel.setSetting("volumeNormMode", modes[idx])
+                }
+            }
+        }
+        ColumnLayout {
+            Layout.fillWidth: true
+            visible: !!panel.prefs.volumeNormEnabled
+            spacing: 4
+            RowLayout {
+                Layout.fillWidth: true
+                StudioFieldLabel {
+                    theme: panel.editorColors
+                    text: panel.tr("studio.music.volumeNormTarget", null, "Niveau cible (LUFS)")
+                    Layout.fillWidth: true
+                }
+                Text {
+                    text: String(panel.prefs.volumeNormTargetLufs !== undefined ? panel.prefs.volumeNormTargetLufs : -14) + " LUFS"
+                    font.pixelSize: 12
+                    font.bold: true
+                    color: panel.editorColors.text
+                    textFormat: Text.PlainText
+                }
+            }
+            StudioSlider {
+                Layout.fillWidth: true
+                enabled: panel.editable
+                from: -18
+                to: -11
+                stepSize: 1
+                value: panel.prefs.volumeNormTargetLufs !== undefined ? panel.prefs.volumeNormTargetLufs : -14
+                onMoved: panel.setSetting("volumeNormTargetLufs", Math.round(value))
+            }
+            StudioSmallText {
+                theme: panel.editorColors
+                text: panel.tr("studio.music.volumeNormNote", null, "Lecture seule : utilise les tags ReplayGain existants ou calcule le niveau EBU R128 en cache SQLite (aucune écriture sur tes fichiers audio).")
+            }
+        }
         StudioSwitch {
             id: resumeSessionSwitch
             text: panel.tr("studio.music.resumeSession", null, "Reprendre la session précédente (piste, position, file)")

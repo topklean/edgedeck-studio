@@ -2835,5 +2835,11 @@ var data = {
   "streamdeck.pluginAction.camera_actions.tracking_speed_cycle": "AI Tracking speed",
   "streamdeck.pluginActionDesc.camera_actions.tracking_speed_cycle": "Cycle between Slow, Normal and Fast",
   "streamdeck.pluginAction.camera_actions.tracking_framing_cycle": "AI Tracking framing",
-  "streamdeck.pluginActionDesc.camera_actions.tracking_framing_cycle": "Cycle between Head, Half body and Full body"
+  "streamdeck.pluginActionDesc.camera_actions.tracking_framing_cycle": "Cycle between Head, Half body and Full body",
+  "studio.music.volumeNormEnabled": "Normalize volume (ReplayGain / LUFS)",
+  "studio.music.volumeNormMode": "Normalization mode",
+  "studio.music.volumeNormTrack": "Per track",
+  "studio.music.volumeNormAlbum": "Per album",
+  "studio.music.volumeNormTarget": "Target loudness (LUFS)",
+  "studio.music.volumeNormNote": "Read-only: uses existing ReplayGain tags or caches EBU R128 analysis in SQLite (never writes to your audio files)."
 }

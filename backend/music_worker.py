@@ -24,6 +24,7 @@ from backend_protocol import emit  # noqa: E402
 import music_enrich  # noqa: E402
 import music_index  # noqa: E402
 import music_library  # noqa: E402
+import music_loudness  # noqa: E402
 
 
 def _parse_int(val, default):
@@ -125,6 +126,14 @@ def dispatch_command(cmd, args=None, payload=None):
             return {'ok': False, 'error': 'missing-path'}
         bars = _parse_int(rest[1], 120) if len(rest) >= 2 else 120
         return music_library.extract_waveform(rest[0], bar_count=bars)
+
+    if cmd == 'analyze-loudness':
+        if not rest:
+            return {'ok': False, 'error': 'missing-path'}
+        measure = (len(rest) < 2) or (str(rest[1]).strip().lower() not in ('0', 'false', 'tags-only'))
+        return music_loudness.analyze_track_loudness(
+            rest[0], db_path=music_library.index_db_path(), measure_if_missing=measure
+        )
 
     if cmd == 'record-play':
         if not rest:

@@ -518,4 +518,27 @@ for (const [name, content] of fontCheckFiles) {
     eq(decimalFont, null, `${name} must use integer font.pixelSize`);
 }
 
+// Volume normalization (ReplayGain / EBU R128 LUFS)
+const normDefaults = JSON.parse(M.preferences('{}'));
+eq(normDefaults.volumeNormEnabled, false, 'volumeNormEnabled defaults to false');
+eq(normDefaults.volumeNormMode, 'track', 'volumeNormMode defaults to track');
+eq(normDefaults.volumeNormTargetLufs, -14, 'volumeNormTargetLufs defaults to -14');
+
+const normOff = M.computeNormalizationGain({ lufsIntegrated: -8 }, false, 'track', -14);
+eq(normOff.factor, 1.0, 'disabled normalization returns unity factor');
+
+const normLufs = M.computeNormalizationGain({ lufsIntegrated: -8, lufsTruePeak: -0.5 }, true, 'track', -14);
+eq(normLufs.source, 'lufs', 'uses EBU R128 LUFS when available');
+eq(normLufs.gainDb, -6, 'attenuates -8 LUFS track by -6 dB to reach -14 LUFS');
+ok(normLufs.factor > 0.49 && normLufs.factor < 0.51, 'linear factor for -6 dB is ~0.501');
+
+// Anti-clipping ceiling on loud peak
+const normClip = M.computeNormalizationGain({ lufsIntegrated: -20, lufsTruePeak: -1.0 }, true, 'track', -14);
+ok(normClip.gainDb < 6.0 && normClip.factor <= 1.06, 'anti-clipping caps positive gain to avoid saturation');
+
+// Album mode prefers rgAlbumGain over rgTrackGain
+const normAlbum = M.computeNormalizationGain({ rgTrackGain: -8.0, rgAlbumGain: -4.0, rgAlbumPeak: 0.9 }, true, 'album', -18);
+eq(normAlbum.source, 'rg_album', 'album mode selects rgAlbumGain');
+eq(normAlbum.gainDb, -4.0, 'rgAlbumGain at -18 LUFS target applies exact dB');
+
 console.log(`music player ok (${checks} assertions)`);

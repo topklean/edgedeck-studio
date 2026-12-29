@@ -28,6 +28,19 @@ Item {
     property string defaultMusicDir: ""
     property bool resumeSession: true
     property bool continueOffPage: true
+    property bool volumeNormEnabled: false
+    property string volumeNormMode: "track"
+    property int volumeNormTargetLufs: -14
+    property real currentNormGainDb: 0
+    property real currentNormFactor: 1.0
+    property string currentNormSource: "none"
+    property var _loudnessCache: ({})
+    property string _loudnessForPath: ""
+    property string _prefetchedLoudnessPath: ""
+    onVolumeNormEnabledChanged: _refreshCurrentLoudness()
+    onVolumeNormModeChanged: _refreshCurrentLoudness()
+    onVolumeNormTargetLufsChanged: _refreshCurrentLoudness()
+    onCurrentTrackChanged: _refreshCurrentLoudness()
     property bool defaultShuffle: false
     property string defaultRepeatMode: "all"
     property bool anyWidgetActivePage: false
@@ -318,6 +331,7 @@ Item {
                     audioRouting: svc.audioRouting,
                     widgetId: svc.activeWidgetId,
                     volume: svc.volumeLevel,
+                    gainFactor: svc.currentNormFactor,
                     userMuted: svc.muted
                 })
             } else {
@@ -328,6 +342,7 @@ Item {
             item.audioRouting = Qt.binding(() => svc.audioRouting)
             item.widgetId = Qt.binding(() => svc.activeWidgetId)
             item.volume = svc.volumeLevel
+            item.gainFactor = Qt.binding(() => svc.currentNormFactor)
             item.userMuted = svc.muted
             if (svc.currentTrack && svc.currentTrack.url && !item.sourceUrl) {
                 item.loadAtPosition(svc.currentTrack.url, svc._restoredPreviewPosMs, false)
@@ -1845,6 +1860,79 @@ Item {
             } else {
                 svc.prefetchNextWaveform()
             }
+        })
+    }
+
+    function _applyLoudnessData(trackPath, info) {
+        if (!volumeNormEnabled) {
+            currentNormGainDb = 0
+            currentNormFactor = 1.0
+            currentNormSource = "none"
+            return
+        }
+        const res = MusicLogic.computeNormalizationGain(info, true, volumeNormMode, volumeNormTargetLufs)
+        currentNormGainDb = res.gainDb
+        currentNormFactor = res.factor
+        currentNormSource = res.source
+    }
+
+    function _cacheLoudness(trackPath, info) {
+        if (!trackPath || !info) return
+        const keys = Object.keys(_loudnessCache)
+        if (keys.length >= 256) _loudnessCache = ({})
+        _loudnessCache[trackPath] = info
+    }
+
+    function _prefetchNextLoudness() {
+        if (!enabled || !volumeNormEnabled) return
+        const info = upNextInfo
+        const nextPath = (info && info.track && info.track.path) ? String(info.track.path) : ""
+        if (!nextPath || nextPath === _loudnessForPath || nextPath === _prefetchedLoudnessPath) return
+        if (_loudnessCache[nextPath]) return
+        _prefetchedLoudnessPath = nextPath
+        backendClient.call("analyze-loudness", [nextPath, "1"], null, function(data) {
+            if (data && data.ok) {
+                svc._cacheLoudness(data.path || nextPath, data)
+            }
+        })
+    }
+
+    function _refreshCurrentLoudness() {
+        if (!volumeNormEnabled) {
+            currentNormGainDb = 0
+            currentNormFactor = 1.0
+            currentNormSource = "none"
+            return
+        }
+        const track = currentTrack
+        const trackPath = track && track.path ? String(track.path) : ""
+        if (!trackPath) {
+            currentNormGainDb = 0
+            currentNormFactor = 1.0
+            currentNormSource = "none"
+            return
+        }
+        _loudnessForPath = trackPath
+        const cached = _loudnessCache[trackPath]
+        if (cached) {
+            _applyLoudnessData(trackPath, cached)
+            _prefetchNextLoudness()
+            return
+        }
+        // Keep unity gain while background analysis runs, then fade smoothly once ready
+        currentNormGainDb = 0
+        currentNormFactor = 1.0
+        currentNormSource = "none"
+        const reqPath = trackPath
+        backendClient.callLatest("loudness", "analyze-loudness", [trackPath, "1"], null, function(data) {
+            if (data && data.ok) {
+                const resolved = data.path || reqPath
+                svc._cacheLoudness(resolved, data)
+                if (svc.currentTrack && svc.currentTrack.path === reqPath) {
+                    svc._applyLoudnessData(reqPath, data)
+                }
+            }
+            svc._prefetchNextLoudness()
         })
     }
 

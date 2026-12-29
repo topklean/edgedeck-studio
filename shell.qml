@@ -553,6 +553,9 @@ ShellRoot {
         fallbackFolderPath: _activeMeta.path
         resumeSession: _activePrefs.resumeSession
         continueOffPage: _activePrefs.continueOffPage
+        volumeNormEnabled: _activePrefs.volumeNormEnabled
+        volumeNormMode: _activePrefs.volumeNormMode
+        volumeNormTargetLufs: _activePrefs.volumeNormTargetLufs
         defaultShuffle: _activePrefs.shuffle
         defaultRepeatMode: _activePrefs.repeatMode
         anyWidgetActivePage: _anyOnCurrentPage
