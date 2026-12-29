@@ -242,12 +242,14 @@ ColumnLayout {
 
     onVisibleChanged: if (!visible) {
         editingPageTitle = false
+        preview.hoveredWidgetId = ""
         preview.resetDragVisual()
     }
     Connections {
         target: win.store
         function onCurrentPageChanged() {
             canvasPanel.editingPageTitle = false
+            preview.hoveredWidgetId = ""
             preview.resetDragVisual()
         }
     }
@@ -1450,6 +1452,7 @@ ColumnLayout {
                 return fgFallback || bgSelected || bgFallback
             }
             property string hoveredHandleId: ""
+            property string hoveredWidgetId: ""
             property string activeHandleId: ""
             function cursorForHandle(hid) {
                 switch (hid) {
@@ -1593,6 +1596,7 @@ ColumnLayout {
                     readonly property bool isSelected: win.store.selectedWidgets.indexOf(wid) >= 0
                     readonly property bool isSingleSelected: win.store.selectedWidgets.length === 1 && win.store.selectedWidget === wid
                     readonly property bool isDraggedBlock: preview.dragVisualActive && !!preview.dragMovingIds[wid]
+                    readonly property bool isHovered: !isSelected && !isDraggedBlock && !preview.dragVisualActive && !preview.marqueeActive && preview.hoveredWidgetId === wid
                     readonly property var pushedPos: preview.dragVisualActive ? preview.dragPushedMap[wid] : null
                     visible:pid===win.store.currentPage
                     x: isDraggedBlock ? (gx * preview.cell + preview.dragOffsetX) : ((pushedPos ? pushedPos.gx : gx) * preview.cell)
@@ -1863,11 +1867,21 @@ ColumnLayout {
                         horizontalAlignment:Text.AlignHCenter; textFormat:Text.PlainText
                     }
                     Rectangle {
-                        anchors.fill:parent
-                        color: block.isSelected ? Qt.rgba(canvasPanel.editorColors.accent.r, canvasPanel.editorColors.accent.g, canvasPanel.editorColors.accent.b, 0.12) : "transparent"
-                        radius:3
-                        border.width:block.isSelected?2:0
-                        border.color:canvasPanel.editorColors.accent
+                        anchors.fill: parent
+                        readonly property color accentTint: canvasPanel.editorColors.accent
+                        readonly property bool lightSurface: StudioPalette.luminance(win.store.theme.bg) > 0.45
+                        color: block.isSelected
+                            ? Qt.rgba(accentTint.r, accentTint.g, accentTint.b, 0.12)
+                            : block.isHovered
+                                ? (lightSurface ? Qt.rgba(0, 0, 0, 0.05) : Qt.rgba(1, 1, 1, 0.06))
+                                : "transparent"
+                        radius: 3
+                        border.width: block.isSelected ? 2 : (block.isHovered ? 1.5 : 0)
+                        border.color: block.isSelected
+                            ? accentTint
+                            : Qt.rgba(accentTint.r, accentTint.g, accentTint.b, 0.68)
+                        Behavior on color { ColorAnimation { duration: 110 } }
+                        Behavior on border.color { ColorAnimation { duration: 110 } }
                     }
                 }
             }
@@ -2054,12 +2068,14 @@ ColumnLayout {
                 onExited: {
                     if (!pressed) {
                         preview.hoveredHandleId = ""
+                        preview.hoveredWidgetId = ""
                         hoverCursor = Qt.ArrowCursor
                     }
                 }
 
                 onPressed: mouse => {
                     canvasMouse.forceActiveFocus()
+                    preview.hoveredWidgetId = ""
                     if (preview.dragSettling) {
                         canvasSettleAnim.stop()
                         preview.finishDragSettle()
@@ -2136,10 +2152,13 @@ ColumnLayout {
                         const rHit = preview.hitResizeHandle(px, py)
                         if (rHit) {
                             preview.hoveredHandleId = rHit.handleId
+                            preview.hoveredWidgetId = rHit.wid || ""
                             hoverCursor = rHit.cursor
                         } else {
                             preview.hoveredHandleId = ""
-                            hoverCursor = preview.hitWidgetAt(px, py) ? Qt.SizeAllCursor : Qt.ArrowCursor
+                            const wHit = preview.hitWidgetAt(px, py)
+                            preview.hoveredWidgetId = wHit ? wHit.wid : ""
+                            hoverCursor = wHit ? Qt.SizeAllCursor : Qt.ArrowCursor
                         }
                         return
                     }

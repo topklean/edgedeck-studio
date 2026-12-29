@@ -2364,17 +2364,34 @@ SplitView {
                                             readonly property bool isDragOrigin: editor.dragActive && editor.dragSourceIndex === index
                                             readonly property bool isDragTarget: editor.dragActive && editor.dragTargetIndex === index && editor.dragSourceIndex !== index
                                             readonly property bool isSettling: editor.justDroppedIndex === index
+                                            readonly property bool isHovered: keyHover.hovered && !isSelected && !isDragOrigin && !isDragTarget && !editor.dragActive && !editor.marqueeActive
 
                                             color: vis.bg
                                             opacity: isDragOrigin ? 0.32 : 1.0
                                             scale: isDragTarget ? 1.06 : (isSettling ? 1.05 : 1.0)
-                                            border.width: (isDragTarget || isSelected || vis.active) ? 2 : 1
+                                            border.width: (isDragTarget || isSelected || vis.active) ? 2 : (isHovered ? 1.5 : 1)
                                             border.color: isDragTarget ? editor.colors.accent
                                                 : isSelected ? editor.colors.accent
+                                                : isHovered ? Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.68)
                                                 : (vis.active ? vis.accent : "#2a3045")
 
                                             Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
                                             Behavior on scale { NumberAnimation { duration: 140; easing.type: Easing.OutBack } }
+                                            Behavior on border.color { ColorAnimation { duration: 110 } }
+
+                                            HoverHandler {
+                                                id: keyHover
+                                                enabled: !editor.dragActive && !editor.marqueeActive
+                                            }
+
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                radius: keyTile.radius
+                                                z: 2
+                                                color: "#ffffff"
+                                                opacity: keyTile.isHovered ? 0.07 : 0.0
+                                                Behavior on opacity { NumberAnimation { duration: 110 } }
+                                            }
 
                                             Design.EdgeRoundedClip {
                                                 anchors.fill: parent
@@ -2513,7 +2530,25 @@ SplitView {
                                                 objectName: "sdTouchSlot_" + index
                                                 width: touchStripPreview.width / Math.max(1, editor.dialCount)
                                                 height: touchStripPreview.height
-                                                color: editor.selectedDialIndex === index ? Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.14) : "transparent"
+                                                readonly property bool isHovered: touchSegHover.hovered && editor.selectedDialIndex !== index && !editor.dragActive && !editor.marqueeActive
+                                                color: editor.selectedDialIndex === index
+                                                    ? Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.14)
+                                                    : isHovered ? Qt.rgba(1, 1, 1, 0.07) : "transparent"
+                                                Behavior on color { ColorAnimation { duration: 110 } }
+
+                                                HoverHandler {
+                                                    id: touchSegHover
+                                                    enabled: !editor.dragActive && !editor.marqueeActive
+                                                }
+
+                                                Rectangle {
+                                                    anchors.fill: parent
+                                                    radius: 6
+                                                    z: 2
+                                                    color: "transparent"
+                                                    border.width: touchSeg.isHovered ? 1.5 : 0
+                                                    border.color: Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.65)
+                                                }
 
                                                 readonly property var dCfg: {
                                                     void editor.configRevision
@@ -2583,12 +2618,26 @@ SplitView {
                                             readonly property int knobSize: Math.max(30, Math.min(46, Math.round(Math.min(width - 10, height - 4))))
 
                                             Rectangle {
+                                                id: dialKnob
                                                 objectName: "sdDialBtn_" + dialCell.index
                                                 anchors.centerIn: parent
                                                 width: dialCell.knobSize; height: dialCell.knobSize; radius: width / 2
-                                                color: editor.selectedDialIndex === dialCell.index ? "#22273a" : "#151926"
-                                                border.width: editor.selectedDialIndex === dialCell.index ? 2 : 1.5
-                                                border.color: editor.selectedDialIndex === dialCell.index ? editor.colors.accent : "#343b54"
+                                                readonly property bool isDialSelected: editor.selectedDialIndex === dialCell.index
+                                                readonly property bool isDialHovered: dialHover.hovered && !isDialSelected && !editor.dragActive && !editor.marqueeActive
+                                                color: isDialSelected ? "#22273a" : (isDialHovered ? "#1d2233" : "#151926")
+                                                border.width: isDialSelected ? 2 : 1.5
+                                                border.color: isDialSelected
+                                                    ? editor.colors.accent
+                                                    : isDialHovered
+                                                        ? Qt.rgba(editor.colors.accent.r, editor.colors.accent.g, editor.colors.accent.b, 0.68)
+                                                        : "#343b54"
+                                                Behavior on color { ColorAnimation { duration: 110 } }
+                                                Behavior on border.color { ColorAnimation { duration: 110 } }
+
+                                                HoverHandler {
+                                                    id: dialHover
+                                                    enabled: !editor.dragActive && !editor.marqueeActive
+                                                }
 
                                                 Rectangle {
                                                     anchors { horizontalCenter: parent.horizontalCenter; top: parent.top; topMargin: 4 }
