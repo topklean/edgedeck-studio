@@ -13,6 +13,9 @@
 - **UI Studio (`ui/CameraDevicesSection.qml`, `ui/CameraHardwarePanel.qml`)** :
   - Intégré dans `plugins/devices/DevicesView.qml` : détection auto, badge `Libre` / `Aperçu direct` / `Occupée` / `Hors ligne`, source OBS miroir optionnelle, délai d’auto-libération, contrôles rapides sans flux vidéo, presets nommés et diagnostic V4L2 / UVC XU repliable.
 - **Actions M07 (`plugins/camera_actions/plugin.json` + molettes Stream Deck+)** :
-  - 6 actions : `camera_actions.tracking_toggle`, `camera_actions.privacy_toggle`, `camera_actions.preset_recall`, `camera_actions.ptz_step`, `camera_actions.mode_set`, `camera_actions.preview_release`.
+  - 6 actions : `camera_actions.tracking_toggle`, `camera_actions.privacy_toggle`, `camera_actions.preset_recall`, `camera_actions.ptz_step`, `camera_actions.mode_set` (`cycle` par défaut), `camera_actions.preview_release`.
   - 3 actions molette Stream Deck+ : `camera_pan`, `camera_tilt`, `camera_zoom` (appui = Centrer ou Basculer Suivi IA).
+- **Widget natif Deck (`widgets/CameraControlWidget.qml`, `widgets/CameraControl.js`, `modules/camera/ui/CameraDirectPreview.qml`, `studio/StudioCameraControlProperties.qml`)** :
+  - Kind natif `camera_control` (catégorie `Caméra`), D-pad Pan/Tilt (tap + appui maintenu continu), Centrer, Zoom, toggles Suivi IA / cadrage / Privacy / Mode, barre Presets 1-tap.
+  - Aperçu fermé par défaut : mode **Direct** (`QtMultimedia` chargé paresseusement via `Loader`, libéré immédiatement sur `Libérer`, changement de page, Overview ou timeout) + fallback **Miroir OBS** (`GetSourceScreenshot` ~5 FPS via `backend/obs_stream.py`). Aperçu Studio strictement passif.
 - **Validation** : `python3 -m unittest tests/test_camera.py` · `node tests/test_camera.js` · `python3 scripts/test-qml.py lint` · `node tests/test_i18n.js` · `node tests/test_streamdeck.js`.

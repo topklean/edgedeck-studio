@@ -40,6 +40,10 @@ ShellRoot {
     function setObsSourceFilter(sourceName, filterName, enabled) { return collectors.setObsSourceFilter(sourceName, filterName, enabled) }
     function toggleObsSourceFilter(sourceName, filterName) { return collectors.toggleObsSourceFilter(sourceName, filterName) }
     function sendObsAction(action, payload) { return collectors.sendObsAction(action, payload) }
+    function requestObsPreviewFrame(sourceName, width) { return collectors.requestObsPreviewFrame(sourceName, width) }
+    property alias obsScreenshotSource: collectors.obsScreenshotSource
+    property alias obsScreenshotData: collectors.obsScreenshotData
+    property alias obsScreenshotRevision: collectors.obsScreenshotRevision
     function runObsMacro(wid, steps) { return obsMacroRunner.run(wid, steps) }
     function cancelObsMacro() { return obsMacroRunner.cancel("") }
     function reconnectObs() { return collectors.reconnectObs() }

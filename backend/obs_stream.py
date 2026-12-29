@@ -644,6 +644,28 @@ def _execute_command_on_socket(sock, req, seq, current_scene, scene_items=None, 
         except ObsProtocolError as exc:
             emit({'type': 'obs_command', 'ok': False, 'message': str(exc)})
             return False
+    if action == 'get_source_screenshot':
+        src = str(req.get('sourceName') or '').strip()
+        if not valid_scene_name(src):
+            emit({'type': 'obs_screenshot', 'ok': False, 'source': src, 'message': 'invalid_source'})
+            return False
+        try:
+            width = max(160, min(960, int(req.get('imageWidth') or 480)))
+        except (TypeError, ValueError):
+            width = 480
+        try:
+            res = rpc_request(sock, 'GetSourceScreenshot', f'cmd-{seq}', {
+                'sourceName': src,
+                'imageFormat': 'jpg',
+                'imageWidth': width,
+                'imageCompressionQuality': 70,
+            })
+            img_data = str((res or {}).get('imageData') or '')
+            emit({'type': 'obs_screenshot', 'ok': bool(img_data), 'source': src, 'imageData': img_data})
+            return bool(img_data)
+        except ObsProtocolError as exc:
+            emit({'type': 'obs_screenshot', 'ok': False, 'source': src, 'message': str(exc)})
+            return False
     if action == 'save_screenshot':
         src = str(req.get('sourceName') or '').strip() or current_scene
         if not valid_scene_name(src):

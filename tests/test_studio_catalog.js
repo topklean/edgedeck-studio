@@ -25,9 +25,9 @@ const rail = StudioCatalog.buildRailEntries(catalog, '');
 eq(rail.all.count, catalog.length, 'all count matches catalog length');
 eq(rail.all.matchCount, catalog.length, 'all matchCount with empty search');
 eq(rail.creationCount + rail.monitoringCount, catalog.length, 'creation + monitoring = total');
-ok(rail.creation.length === 6, '6 creation groups');
+ok(rail.creation.length === 7, '7 creation groups');
 ok(rail.monitoring.length === 8, '8 monitoring groups (Synthèse + 7 hardware/system)');
-eq(rail.creation.map(r => r.id), ['Twitch', 'Streaming', 'OBS', 'Audio', 'Multimédia', 'Utilitaires'], 'creation order');
+eq(rail.creation.map(r => r.id), ['Twitch', 'Streaming', 'OBS', 'Caméra', 'Audio', 'Multimédia', 'Utilitaires'], 'creation order');
 eq(rail.monitoring.map(r => r.id), ['summary', 'CPU', 'RAM', 'GPU', 'Stockage', 'Réseau', 'Matériel', 'Linux'], 'monitoring order');
 
 const summaryRow = rail.monitoring.find(r => r.id === 'summary');

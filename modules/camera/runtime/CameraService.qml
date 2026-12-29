@@ -25,6 +25,8 @@ QtObject {
     property string previewOwnerId: ""
     property string previewMode: "none" // "none" | "direct" | "obs"
     property int previewRemainingSec: 0
+    property string obsPreviewImageData: ""
+    property int obsPreviewRevision: 0
 
     property bool _configDirty: false
     property bool _configSaving: false
@@ -40,6 +42,7 @@ QtObject {
 
     function shutdown() {
         autoReleaseTimer.stop()
+        obsMirrorTimer.stop()
         busyPollTimer.stop()
         saveDebounce.stop()
         releasePreview()
@@ -338,14 +341,37 @@ QtObject {
     function acquirePreview(cameraId, ownerId, mode) {
         const cam = cameraById(cameraId)
         if (!cam || !cam.online) return false
+        const requested = String(mode || "auto")
+        let resolvedMode = requested
+        if (requested === "auto") {
+            const obsOk = !!(host && host.obs && host.obs.obs_connected === true && cam.obsSource)
+            resolvedMode = (cam.status === "busy" && obsOk) ? "obs" : "direct"
+        }
         previewCameraId = cam.id
         previewOwnerId = String(ownerId || "default")
-        previewMode = String(mode || "direct")
+        previewMode = resolvedMode
         previewRemainingSec = cam.autoReleaseSec || Cam.DEFAULT_AUTO_RELEASE_SEC
-        if (previewMode === "direct") autoReleaseTimer.restart()
-        else autoReleaseTimer.stop()
+        obsPreviewImageData = ""
+        if (previewMode === "direct") {
+            obsMirrorTimer.stop()
+            autoReleaseTimer.restart()
+        } else if (previewMode === "obs") {
+            autoReleaseTimer.stop()
+            obsMirrorTimer.restart()
+            _requestObsMirrorFrame()
+        } else {
+            autoReleaseTimer.stop()
+            obsMirrorTimer.stop()
+        }
         liveRevision += 1
         return true
+    }
+
+    function _requestObsMirrorFrame() {
+        if (previewMode !== "obs" || !previewCameraId || !host || typeof host.requestObsPreviewFrame !== "function") return
+        const cam = cameraById(previewCameraId)
+        if (!cam || !cam.obsSource) return
+        host.requestObsPreviewFrame(cam.obsSource, 480)
     }
 
     function touchPreviewActivity() {
@@ -358,10 +384,12 @@ QtObject {
         if (cameraId && previewCameraId && cameraId !== previewCameraId) return false
         if (!previewCameraId && previewMode === "none") return false
         autoReleaseTimer.stop()
+        obsMirrorTimer.stop()
         previewCameraId = ""
         previewOwnerId = ""
         previewMode = "none"
         previewRemainingSec = 0
+        obsPreviewImageData = ""
         liveRevision += 1
         if (worker.running) _sendWorker({ type: "check_busy" })
         return true
@@ -474,6 +502,32 @@ QtObject {
             } else {
                 service.previewRemainingSec -= 1
                 service.liveRevision += 1
+            }
+        }
+    }
+
+    property var _obsMirrorTimer: Timer {
+        id: obsMirrorTimer
+        interval: 200
+        repeat: true
+        onTriggered: service._requestObsMirrorFrame()
+    }
+
+    property var _hostConns: Connections {
+        target: service.host
+        ignoreUnknownSignals: true
+        function onOverviewOpenChanged() {
+            if (service.host && service.host.overviewOpen && service.previewMode === "direct") {
+                service.releasePreview()
+            }
+        }
+        function onObsScreenshotRevisionChanged() {
+            if (service.previewMode !== "obs" || !service.previewCameraId || !service.host) return
+            const cam = service.cameraById(service.previewCameraId)
+            if (!cam || !cam.obsSource) return
+            if (service.host.obsScreenshotSource === cam.obsSource && service.host.obsScreenshotData) {
+                service.obsPreviewImageData = service.host.obsScreenshotData
+                service.obsPreviewRevision += 1
             }
         }
     }

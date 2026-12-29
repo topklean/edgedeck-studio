@@ -18,6 +18,10 @@ QtObject {
     property var obs: ({status:"disconnected",obs_connected:false,streaming:false,reconnecting:false,bitrate_kbps:null,fps:null,dropped_frames:null,total_frames:null,duration_ms:null,scenes:[],current_scene:"",preview_scene:"",scene_items:({}),source_filters:({}),reconnect_attempt:0,reconnect_max:0,reconnect_exhausted:false,message:tr("collectors.obsConnecting", "Connexion à OBS…")})
     property bool obsBusy: false
     property string obsCommandError: ""
+    property string obsScreenshotSource: ""
+    property string obsScreenshotData: ""
+    property int obsScreenshotRevision: 0
+    signal obsScreenshotReady(string sourceName, string imageData)
     signal obsCommandFinished(bool ok, string message)
 
     function acceptSystemLine(line) {
@@ -52,6 +56,15 @@ QtObject {
             const sample = JSON.parse(line)
             if (!sample || typeof sample !== "object" || Array.isArray(sample))
                 throw new Error("Invalid sample")
+            if (sample.type === "obs_screenshot") {
+                if (sample.ok === true && typeof sample.imageData === "string" && sample.imageData.length > 0) {
+                    obsScreenshotSource = typeof sample.source === "string" ? sample.source : ""
+                    obsScreenshotData = sample.imageData
+                    obsScreenshotRevision += 1
+                    obsScreenshotReady(obsScreenshotSource, obsScreenshotData)
+                }
+                return
+            }
             if (sample.type === "obs_command") {
                 if (typeof sample.ok !== "boolean")
                     throw new Error("Invalid OBS command response")
@@ -207,6 +220,18 @@ QtObject {
         obsBusy = true
         obsCommandError = ""
         obsProc.write(JSON.stringify({action: "toggle_source_filter", source: sourceName, filter: filterName}) + "\n")
+        return true
+    }
+
+    function requestObsPreviewFrame(sourceName, width) {
+        if (typeof sourceName !== "string" || sourceName.trim().length === 0)
+            return false
+        if (!obs || obs.obs_connected !== true)
+            return false
+        if (!obsProc || !obsProc.running)
+            return false
+        const w = Math.max(160, Math.min(960, Math.round(Number(width) || 480)))
+        obsProc.write(JSON.stringify({ action: "get_source_screenshot", sourceName: sourceName.trim(), imageWidth: w }) + "\n")
         return true
     }
 
