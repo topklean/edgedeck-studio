@@ -35,12 +35,6 @@ Flickable {
     signal togglePrivacyRequested(string cameraId)
     signal toggleGesturesRequested(string cameraId)
     signal gestureMaskChanged(string cameraId, int mask)
-    signal setHdrRequested(string cameraId, bool enabled)
-    signal setMirrorRequested(string cameraId, bool enabled)
-    signal setFlipRequested(string cameraId, bool enabled)
-    signal trackingSpeedChanged(string cameraId, string speed)
-    signal setAutoSleepRequested(string cameraId, bool enabled)
-    signal audioModeChanged(string cameraId, string audioMode)
     signal centerPtzRequested(string cameraId)
     signal stepPtzRequested(string cameraId, string axis, int delta)
     signal setControlRequested(string cameraId, string control, var value)
@@ -986,114 +980,6 @@ Flickable {
                         ]
                         currentIndex: Math.max(0, Math.min(2, Number(panel.st.power_line_frequency !== undefined ? panel.st.power_line_frequency : 1)))
                         onActivated: idx => { if (panel.cam) scroller.setControlRequested(panel.cam.id, "power_line_frequency", idx) }
-                    }
-                }
-            }
-        }
-
-        // 3 ter. Advanced UVC XU extensions (HDR, Mirror/Flip, Tracking speed, Auto-Sleep, Audio AI)
-        Design.EdgeSurface {
-            Layout.fillWidth: true
-            visible: panel.isOnline && !!panel.caps.xuAvailable
-            implicitHeight: xuExtCol.implicitHeight + 24
-            radius: Tokens.cardRadius
-            color: scroller.colors.panel
-            border.color: scroller.colors.border
-
-            ColumnLayout {
-                id: xuExtCol
-                anchors.fill: parent
-                anchors.margins: 12
-                spacing: 10
-
-                Text {
-                    text: scroller.tr("camera.xu.title", null, "Extensions avancées (UVC XU)")
-                    font.pixelSize: 14
-                    font.bold: true
-                    color: scroller.colors.text
-                    textFormat: Text.PlainText
-                }
-
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: 8
-                    columnSpacing: 16
-
-                    Studio.StudioSwitch {
-                        Layout.fillWidth: true
-                        text: scroller.tr("camera.xu.hdr", null, "HDR matériel")
-                        checked: !!panel.st.hdr
-                        onToggled: if (panel.cam) scroller.setHdrRequested(panel.cam.id, checked)
-                    }
-                    Studio.StudioSwitch {
-                        Layout.fillWidth: true
-                        text: scroller.tr("camera.xu.autoSleep", null, "Veille auto (10 s)")
-                        checked: panel.st.autoSleep !== undefined ? !!panel.st.autoSleep : true
-                        onToggled: if (panel.cam) scroller.setAutoSleepRequested(panel.cam.id, checked)
-                    }
-                    Studio.StudioSwitch {
-                        Layout.fillWidth: true
-                        text: scroller.tr("camera.xu.mirror", null, "Miroir horizontal")
-                        checked: !!panel.st.mirror
-                        onToggled: if (panel.cam) scroller.setMirrorRequested(panel.cam.id, checked)
-                    }
-                    Studio.StudioSwitch {
-                        Layout.fillWidth: true
-                        text: scroller.tr("camera.xu.flip", null, "Retournement vertical")
-                        checked: !!panel.st.flip
-                        onToggled: if (panel.cam) scroller.setFlipRequested(panel.cam.id, checked)
-                    }
-                }
-
-                RowLayout {
-                    Layout.fillWidth: true
-                    spacing: 10
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 4
-                        Text {
-                            text: scroller.tr("camera.xu.trackingSpeed", null, "Vitesse du Suivi IA")
-                            font.pixelSize: 11
-                            color: scroller.colors.muted
-                            textFormat: Text.PlainText
-                        }
-                        Studio.StudioComboBox {
-                            Layout.fillWidth: true
-                            popupZoom: scroller.zoom
-                            readonly property var speeds: ["slow", "normal", "fast"]
-                            model: [
-                                scroller.tr("camera.xu.speedSlow", null, "Lent"),
-                                scroller.tr("camera.xu.speedNormal", null, "Normal"),
-                                scroller.tr("camera.xu.speedFast", null, "Rapide")
-                            ]
-                            currentIndex: Math.max(0, speeds.indexOf(String(panel.st.trackingSpeed || "normal")))
-                            onActivated: idx => { if (panel.cam && idx >= 0 && idx < speeds.length) scroller.trackingSpeedChanged(panel.cam.id, speeds[idx]) }
-                        }
-                    }
-
-                    ColumnLayout {
-                        Layout.fillWidth: true
-                        visible: !!panel.caps.audioModes
-                        spacing: 4
-                        Text {
-                            text: scroller.tr("camera.xu.audioMode", null, "Mode micro IA")
-                            font.pixelSize: 11
-                            color: scroller.colors.muted
-                            textFormat: Text.PlainText
-                        }
-                        Studio.StudioComboBox {
-                            Layout.fillWidth: true
-                            popupZoom: scroller.zoom
-                            readonly property var modes: ["voice_focus", "voice_suppression", "music_balance"]
-                            model: [
-                                scroller.tr("camera.xu.audioVoiceFocus", null, "Focus voix"),
-                                scroller.tr("camera.xu.audioVoiceSuppress", null, "Réduction bruit"),
-                                scroller.tr("camera.xu.audioMusic", null, "Équilibre musique")
-                            ]
-                            currentIndex: Math.max(0, modes.indexOf(String(panel.st.audioMode || "voice_focus")))
-                            onActivated: idx => { if (panel.cam && idx >= 0 && idx < modes.length) scroller.audioModeChanged(panel.cam.id, modes[idx]) }
-                        }
                     }
                 }
             }

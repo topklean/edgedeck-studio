@@ -358,48 +358,6 @@ QtObject {
         return _sendWorker({ type: "toggle_gestures", cameraId: cid })
     }
 
-    function setHdr(cameraId, enabled) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "set_hdr", cameraId: cid, enabled: !!enabled })
-    }
-
-    function toggleHdr(cameraId) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "toggle_hdr", cameraId: cid })
-    }
-
-    function setMirror(cameraId, enabled) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "set_mirror", cameraId: cid, enabled: !!enabled })
-    }
-
-    function setFlip(cameraId, enabled) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "set_flip", cameraId: cid, enabled: !!enabled })
-    }
-
-    function setTrackingSpeed(cameraId, speed) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "set_tracking_speed", cameraId: cid, speed: String(speed || "normal") })
-    }
-
-    function setAutoSleep(cameraId, enabled) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "set_auto_sleep", cameraId: cid, enabled: !!enabled })
-    }
-
-    function setAudioMode(cameraId, audioMode) {
-        const cid = cameraId || defaultCameraId()
-        if (!cid) return false
-        return _sendWorker({ type: "set_audio_mode", cameraId: cid, audioMode: String(audioMode || "voice_focus") })
-    }
-
     function setControl(cameraId, control, value) {
         const cid = cameraId || defaultCameraId()
         if (!cid || !control) return false
@@ -508,7 +466,6 @@ QtObject {
         if (command === "camera.toggle_tracking") return toggleTracking(cid)
         if (command === "camera.toggle_privacy") return togglePrivacy(cid)
         if (command === "camera.toggle_gestures") return toggleGestures(cid)
-        if (command === "camera.toggle_hdr") return toggleHdr(cid)
         if (command === "camera.recall_preset") return recallPreset(cid, String(p.presetId || ""))
         if (command === "camera.save_preset") return saveOrUpdatePreset(cid, String(p.presetId || p.presetName || ""))
         if (command === "camera.ptz_step") {

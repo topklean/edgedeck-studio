@@ -251,29 +251,12 @@ KNOWN_XU_GUIDS = (
     "24b04923-5130-4f7c-b39d-933f3b3c3c9d",
 )
 
-# UVC XU selector/payload map (Insta360 Link series)
+# UVC XU selector/payload map (Insta360 Link series — verified selectors only)
 XU_SELECTORS = {
     "mode": 0x02,
     "framing": 0x03,
     "privacy": 0x04,
     "gesture": 0x05,
-    "hdr": 0x06,
-    "orientation": 0x07,
-    "audio_mode": 0x08,
-    "tracking_speed": 0x09,
-    "auto_sleep": 0x0A,
-}
-
-TRACKING_SPEED_PAYLOADS = {
-    "slow": bytes([0x00]),
-    "normal": bytes([0x01]),
-    "fast": bytes([0x02]),
-}
-
-AUDIO_MODE_PAYLOADS = {
-    "voice_focus": bytes([0x00]),
-    "voice_suppression": bytes([0x01]),
-    "music_balance": bytes([0x02]),
 }
 
 GESTURE_BIT_TRACKING = 0x02
@@ -718,14 +701,8 @@ class CameraController:
                     "saturation": int(ctrls.get("saturation", {}).get("value", prev.get("saturation", 0))),
                     "tracking": bool(prev.get("tracking", False)),
                     "framing": str(prev.get("framing", "half_body")),
-                    "trackingSpeed": str(prev.get("trackingSpeed", "normal")),
                     "mode": str(prev.get("mode", "normal")),
                     "privacy": bool(prev.get("privacy", False)),
-                    "hdr": bool(prev.get("hdr", False)),
-                    "mirror": bool(ctrls.get("hflip", {}).get("value", prev.get("mirror", False))),
-                    "flip": bool(ctrls.get("vflip", {}).get("value", prev.get("flip", False))),
-                    "autoSleep": bool(prev.get("autoSleep", True)),
-                    "audioMode": str(prev.get("audioMode", "voice_focus")),
                     "gestureMask": g_mask,
                     "lastGestureMask": int(prev.get("lastGestureMask", g_mask or GESTURE_ALL_MASK)) & GESTURE_ALL_MASK or GESTURE_ALL_MASK,
                     "gesturesEnabled": g_mask != 0,
@@ -1057,71 +1034,6 @@ class CameraController:
                     st["gestureWhiteboard"] = bool(target_mask & GESTURE_BIT_WHITEBOARD)
                     self._emit_camera_update(cid)
                 return {"ok": ok, "error": err, "cameraId": cid, "gestureMask": st.get("gestureMask", 0), "gesturesEnabled": st.get("gesturesEnabled", False)}
-
-            if cmd in ("set_hdr", "toggle_hdr"):
-                desired = (not bool(st.get("hdr", False))) if cmd == "toggle_hdr" else bool(msg.get("enabled", False))
-                ok, err = self.backend.send_xu(
-                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["hdr"], bytes([0x01 if desired else 0x00])
-                )
-                if ok:
-                    st["hdr"] = desired
-                    self._emit_camera_update(cid)
-                return {"ok": ok, "error": err, "cameraId": cid, "hdr": st.get("hdr", False)}
-
-            if cmd in ("set_mirror", "set_flip"):
-                is_mirror = (cmd == "set_mirror")
-                desired = bool(msg.get("enabled", False))
-                ctrls = dev.get("controls") or {}
-                v4l_key = "hflip" if is_mirror else "vflip"
-                if v4l_key in ctrls:
-                    ok, err = self.backend.set_control(dev["devicePath"], v4l_key, 1 if desired else 0)
-                    if ok:
-                        ctrls[v4l_key]["value"] = 1 if desired else 0
-                else:
-                    next_m = desired if is_mirror else bool(st.get("mirror", False))
-                    next_f = desired if not is_mirror else bool(st.get("flip", False))
-                    orient_byte = (0x01 if next_m else 0x00) | (0x02 if next_f else 0x00)
-                    ok, err = self.backend.send_xu(
-                        dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["orientation"], bytes([orient_byte])
-                    )
-                if ok:
-                    st["mirror" if is_mirror else "flip"] = desired
-                    self._emit_camera_update(cid)
-                return {"ok": ok, "error": err, "cameraId": cid, "mirror": st.get("mirror", False), "flip": st.get("flip", False)}
-
-            if cmd == "set_tracking_speed":
-                spd = str(msg.get("speed") or "normal").strip().lower()
-                if spd not in TRACKING_SPEED_PAYLOADS:
-                    return {"ok": False, "error": f"invalid_tracking_speed:{spd}"}
-                ok, err = self.backend.send_xu(
-                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["tracking_speed"], TRACKING_SPEED_PAYLOADS[spd]
-                )
-                if ok:
-                    st["trackingSpeed"] = spd
-                    self._emit_camera_update(cid)
-                return {"ok": ok, "error": err, "cameraId": cid, "trackingSpeed": spd}
-
-            if cmd == "set_auto_sleep":
-                desired = bool(msg.get("enabled", True))
-                ok, err = self.backend.send_xu(
-                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["auto_sleep"], bytes([0x01 if desired else 0x00])
-                )
-                if ok:
-                    st["autoSleep"] = desired
-                    self._emit_camera_update(cid)
-                return {"ok": ok, "error": err, "cameraId": cid, "autoSleep": desired}
-
-            if cmd == "set_audio_mode":
-                amode = str(msg.get("audioMode") or "voice_focus").strip().lower()
-                if amode not in AUDIO_MODE_PAYLOADS:
-                    return {"ok": False, "error": f"invalid_audio_mode:{amode}"}
-                ok, err = self.backend.send_xu(
-                    dev["devicePath"], int(dev.get("xuUnitId") or 0), XU_SELECTORS["audio_mode"], AUDIO_MODE_PAYLOADS[amode]
-                )
-                if ok:
-                    st["audioMode"] = amode
-                    self._emit_camera_update(cid)
-                return {"ok": ok, "error": err, "cameraId": cid, "audioMode": amode}
 
             if cmd == "set_control":
                 ctrl_name = str(msg.get("control") or "").strip().lower()

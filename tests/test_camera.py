@@ -333,7 +333,7 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertTrue(r3["gesturesEnabled"])
         self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["gesture"], bytes([0x06])))
 
-    def test_exposure_gain_antiflicker_and_xu_extensions(self):
+    def test_exposure_gain_antiflicker_and_backlight(self):
         events = []
         backend = MockCameraBackend()
         ctrl = cam_w.CameraController(backend, coalesce_sec=0.0, emit_fn=events.append)
@@ -355,20 +355,6 @@ class CameraWorkerTests(unittest.TestCase):
         self.assertEqual(st["sharpness"], 70)
         self.assertEqual(st["power_line_frequency"], 2)
         self.assertEqual(st["backlight_compensation"], 1)
-
-        # XU extensions: HDR, mirror, flip, tracking speed, auto-sleep, audio mode
-        self.assertTrue(ctrl.handle_command({"type": "toggle_hdr"})["hdr"])
-        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["hdr"], bytes([0x01])))
-        self.assertTrue(ctrl.handle_command({"type": "set_mirror", "enabled": True})["mirror"])
-        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["orientation"], bytes([0x01])))
-        self.assertTrue(ctrl.handle_command({"type": "set_flip", "enabled": True})["flip"])
-        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["orientation"], bytes([0x03])))
-        self.assertTrue(ctrl.handle_command({"type": "set_tracking_speed", "speed": "fast"})["ok"])
-        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["tracking_speed"], cam_w.TRACKING_SPEED_PAYLOADS["fast"]))
-        self.assertTrue(ctrl.handle_command({"type": "set_auto_sleep", "enabled": False})["ok"])
-        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["auto_sleep"], bytes([0x00])))
-        self.assertTrue(ctrl.handle_command({"type": "set_audio_mode", "audioMode": "music_balance"})["ok"])
-        self.assertEqual(backend.xu_calls[-1], ("/dev/video2", 9, cam_w.XU_SELECTORS["audio_mode"], cam_w.AUDIO_MODE_PAYLOADS["music_balance"]))
 
 
 class CameraConfigTests(unittest.TestCase):
