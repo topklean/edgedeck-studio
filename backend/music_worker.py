@@ -290,6 +290,30 @@ def dispatch_command(cmd, args=None, payload=None):
     if cmd == 'enrich-reset-cache':
         return music_enrich.reset_enrich_cache(clear_overrides=src_opts['clearOverrides'])
 
+    if cmd == 'cover-candidates':
+        if not rest:
+            return {'ok': False, 'error': 'missing-path'}
+        local_only = '--local-only' in rest[1:]
+        return music_enrich.list_cover_candidates(rest[0], include_online=not local_only)
+
+    if cmd == 'set-album-cover':
+        if len(rest) < 2:
+            return {'ok': False, 'error': 'missing-args'}
+        tpath = rest[0]
+        mode = rest[1]
+        val = rest[2] if len(rest) > 2 else ''
+        if mode == 'reset':
+            return music_enrich.apply_album_cover(tpath, reset=True)
+        if mode == 'local':
+            return music_enrich.apply_album_cover(tpath, local_path=val)
+        if mode == 'url':
+            return music_enrich.apply_album_cover(tpath, image_url=val)
+        return {'ok': False, 'error': 'invalid-mode'}
+
+    if cmd == 'pick-cover-image':
+        start_dir = rest[0] if rest else ''
+        return music_library.pick_cover_image(start_dir)
+
     return {'ok': False, 'error': 'unknown-command', 'cmd': cmd}
 
 
