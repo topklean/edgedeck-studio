@@ -1345,8 +1345,7 @@ Item {
                                 }
                             }
 
-                            StudioCheckBox {
-                                theme: root.colors
+                            StudioSwitch {
                                 text: root.tr("macroEditor.stepEnabledCheckbox", null, "Étape activée")
                                 checked: root.selectedStep ? (root.selectedStep.enabled !== false) : true
                                 onToggled: {
@@ -1444,9 +1443,8 @@ Item {
                                         }
                                     }
 
-                                    StudioCheckBox {
+                                    StudioSwitch {
                                         visible: pRow.pType === "bool"
-                                        theme: root.colors
                                         text: SD.paramLabel(pRow.modelData, root.i18n)
                                         checked: !!pRow.curVal
                                         onToggled: root.updateSelectedStepParam(pRow.pKey, checked)
