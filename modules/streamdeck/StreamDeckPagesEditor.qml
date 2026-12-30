@@ -4099,6 +4099,100 @@ SplitView {
                                 }
                             }
 
+                            // SD Weather (live Tenor weather key)
+                            ColumnLayout {
+                                id: sdWeatherParamsBox
+                                visible: editor.activeKeyCfg.actionType === "sd_weather"
+                                Layout.fillWidth: true; spacing: 6
+                                property var searchResults: []
+                                property bool searching: false
+
+                                Studio.StudioFieldLabel {
+                                    theme: editor.colors
+                                    text: editor.tr("streamdeck.param.weatherCity", null, "Ville (Open-Meteo)")
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    Studio.StudioPropertyInput {
+                                        id: sdWeatherCityInput
+                                        Layout.fillWidth: true
+                                        placeholderText: editor.tr("studio.weather.citySearchPlaceholder", null, "Ex. Paris, Lyon, Montréal…")
+                                        text: String(editor.activeKeyCfg.params.cityName || "Paris")
+                                        Keys.onReturnPressed: sdWeatherSearchBtn.clicked()
+                                    }
+                                    Studio.StudioButton {
+                                        id: sdWeatherSearchBtn
+                                        enabled: !!editor.runtime && !sdWeatherParamsBox.searching && sdWeatherCityInput.text.trim().length >= 2
+                                        text: sdWeatherParamsBox.searching
+                                            ? editor.tr("studio.weather.searching", null, "…")
+                                            : editor.tr("studio.weather.searchBtn", null, "Chercher")
+                                        onClicked: {
+                                            if (!editor.runtime || typeof editor.runtime.searchWeatherCity !== "function") return
+                                            sdWeatherParamsBox.searching = true
+                                            const lang = (editor.i18n && editor.i18n.effectiveLocale && editor.i18n.effectiveLocale.startsWith("fr")) ? "fr" : "en"
+                                            editor.runtime.searchWeatherCity(sdWeatherCityInput.text.trim(), lang, function(list) {
+                                                sdWeatherParamsBox.searching = false
+                                                sdWeatherParamsBox.searchResults = Array.isArray(list) ? list : []
+                                            })
+                                        }
+                                    }
+                                }
+                                ColumnLayout {
+                                    visible: sdWeatherParamsBox.searchResults.length > 0
+                                    Layout.fillWidth: true; spacing: 4
+                                    Repeater {
+                                        model: sdWeatherParamsBox.searchResults
+                                        delegate: Studio.StudioButton {
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            text: modelData.name
+                                                + (modelData.admin1 ? (" · " + modelData.admin1) : "")
+                                                + (modelData.country ? (" (" + modelData.country + ")") : "")
+                                            onClicked: {
+                                                const label = modelData.name + (modelData.countryCode ? (", " + modelData.countryCode) : "")
+                                                editor.updateSelectedKey({
+                                                    params: {
+                                                        cityName: label,
+                                                        lat: Number(modelData.lat),
+                                                        lon: Number(modelData.lon)
+                                                    }
+                                                })
+                                                sdWeatherCityInput.text = label
+                                                sdWeatherParamsBox.searchResults = []
+                                            }
+                                        }
+                                    }
+                                }
+                                Studio.StudioFieldLabel {
+                                    theme: editor.colors
+                                    text: editor.tr("streamdeck.param.weatherUnits", null, "Unités")
+                                }
+                                Studio.StudioComboBox {
+                                    id: sdWeatherUnitsCombo
+                                    Layout.fillWidth: true
+                                    popupZoom: editor.zoom
+                                    readonly property var ids: ["metric", "imperial"]
+                                    model: [
+                                        editor.tr("studio.weather.unitsMetric", null, "Métrique (°C, km/h)"),
+                                        editor.tr("studio.weather.unitsImperial", null, "Impérial (°F, mph)")
+                                    ]
+                                    currentIndex: editor.activeKeyCfg.params.units === "imperial" ? 1 : 0
+                                    onActivated: editor.updateSelectedKey({ params: { units: ids[currentIndex] } })
+                                }
+                                Studio.StudioSwitch {
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.weatherShowCity", null, "Afficher le nom de la ville")
+                                    checked: editor.activeKeyCfg.params.showCity !== false
+                                    onToggled: editor.updateSelectedKey({ params: { showCity: checked } })
+                                }
+                                Studio.StudioSwitch {
+                                    Layout.fillWidth: true
+                                    text: editor.tr("streamdeck.param.weatherShowMinMax", null, "Afficher min / max en badge")
+                                    checked: !!editor.activeKeyCfg.params.showMinMax
+                                    onToggled: editor.updateSelectedKey({ params: { showMinMax: checked } })
+                                }
+                            }
+
                             // Shared profile Macro / Macro Switch (Lot 3 unified editor)
                             Studio.StudioMacroEditor {
                                 objectName: "sdSharedMacroEditor"

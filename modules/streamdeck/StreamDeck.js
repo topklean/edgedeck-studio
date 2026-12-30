@@ -58,6 +58,7 @@ var ACTION_TYPES = [
     { id: "sd_multi_switch",   group: "sd",      legacy: true, labelKey: "streamdeck.action.sdMultiSwitch",    fallback: "Multi-action bascule",     descFallback: "Alterner entre séquence A et B",       defaultIcon: "studio/icons/actions/transfer.svg" },
     { id: "sd_timer",          group: "sd",      labelKey: "streamdeck.action.sdTimer",          fallback: "Minuterie",                descFallback: "Compte à rebours en direct",           defaultIcon: "studio/icons/pages/clock.svg" },
     { id: "sd_clock",          group: "sd",      labelKey: "streamdeck.action.sdClock",          fallback: "Horloge / Date",           descFallback: "Heure et date en direct sur LCD",      defaultIcon: "studio/icons/pages/clock.svg" },
+    { id: "sd_weather",        group: "sd",      labelKey: "streamdeck.action.sdWeather",        fallback: "Météo en direct",          descFallback: "Température et conditions sur LCD",    defaultIcon: "studio/icons/pages/weather.svg" },
     { id: "sd_separator",      group: "sd",      labelKey: "streamdeck.action.sdSeparator",      fallback: "Séparateur / Étiquette",   descFallback: "Touche visuelle passive",              defaultIcon: "studio/icons/pages/star.svg" },
     { id: "sys_hotkey",        group: "system",  labelKey: "streamdeck.action.sysHotkey",        fallback: "Raccourci clavier",        descFallback: "Envoyer un raccourci clavier",         defaultIcon: "studio/icons/pages/shortcuts.svg" },
     { id: "sys_hotkey_switch", group: "system",  labelKey: "streamdeck.action.sysHotkeySwitch",  fallback: "Bascule raccourci",        descFallback: "Alterner entre deux raccourcis",       defaultIcon: "studio/icons/actions/transfer.svg" },
@@ -98,6 +99,7 @@ var NATIVE_PARAM_ACTIONS = {
     macro_switch: true,
     sd_timer: true,
     sd_clock: true,
+    sd_weather: true,
     sd_multi_action: true,
     sd_multi_switch: true,
     sys_hotkey: true,
@@ -1377,6 +1379,50 @@ function resolveKeyVisual(keyCfg, live, palette, i18n, pluginActions, slotKey) {
         if (!label) label = timeStr
         else sublabel = timeStr
         if (k.params.showDate) badge = formatShortDate(nowMs)
+    } else if (k.actionType === "sd_weather") {
+        const rawLat = Number(k.params.lat)
+        const rawLon = Number(k.params.lon)
+        const lat = Number.isFinite(rawLat) ? Math.round(Math.max(-90, Math.min(90, rawLat)) * 10000) / 10000 : 48.8566
+        const lon = Number.isFinite(rawLon) ? Math.round(Math.max(-180, Math.min(180, rawLon)) * 10000) / 10000 : 2.3522
+        const units = k.params.units === "imperial" ? "imperial" : "metric"
+        const city = String(k.params.cityName || "Paris").trim()
+        const wKey = String(lat) + "," + String(lon) + "|" + units
+        const forecasts = st.weatherForecasts || {}
+        const fc = forecasts[wKey]
+        const showCity = k.params.showCity !== false
+        const showMinMax = !!k.params.showMinMax
+        if (fc && fc.ok && fc.current) {
+            const tempNum = Math.round(Number(fc.current.temp))
+            const tempStr = Number.isFinite(tempNum) ? (String(tempNum) + (units === "imperial" ? "°F" : "°C")) : "--°"
+            if (!label) {
+                label = tempStr
+                if (showCity && city) sublabel = city.slice(0, 14)
+            } else {
+                sublabel = tempStr
+            }
+            if (showMinMax && Array.isArray(fc.daily) && fc.daily.length > 0 && fc.daily[0]) {
+                const mn = Math.round(Number(fc.daily[0].min))
+                const mx = Math.round(Number(fc.daily[0].max))
+                if (Number.isFinite(mn) && Number.isFinite(mx)) badge = String(mn) + "°/" + String(mx) + "°"
+            }
+            const code = Number(fc.current.code) || 0
+            if (!k.activeColor) {
+                if (code === 0) accent = "#f59e0b"
+                else if (code >= 95) accent = "#a855f7"
+                else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) accent = "#38bdf8"
+                else if ((code >= 71 && code <= 77) || code === 85 || code === 86) accent = "#93c5fd"
+                else accent = "#38bdf8"
+            }
+            if (!k.bgColor) {
+                if (code === 0) bg = "#2b2110"
+                else if (code >= 95) bg = "#261736"
+                else if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) bg = "#102436"
+                else bg = "#142030"
+            }
+        } else {
+            if (!label) label = "--°"
+            if (showCity && city && !sublabel) sublabel = city.slice(0, 14)
+        }
     } else if (k.actionType === "sd_separator") {
         if (!label) label = "—"
         bg = k.bgColor || "#121520"

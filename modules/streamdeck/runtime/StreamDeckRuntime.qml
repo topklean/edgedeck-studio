@@ -386,6 +386,9 @@ Singleton {
     function setKey(serial, pageId, keyIndex, keyPatch) {
         if (!config.devices || !config.devices[serial]) return false
         _commitConfig(SD.setKeyConfig(config, serial, pageId, keyIndex, keyPatch))
+        if (keyPatch && (keyPatch.actionType === "sd_weather" || (keyPatch.params && (keyPatch.params.lat !== undefined || keyPatch.params.units !== undefined)))) {
+            _ensureWeatherKeysFetched(false)
+        }
         return true
     }
 
@@ -479,10 +482,48 @@ Singleton {
             sdSleeping: !!(serial && _sleepingBySerial[serial]),
             sdAllSleeping: _allDevicesSleeping(),
             cameras: h && h.cameraService && typeof h.cameraService.allCameras === "function" ? h.cameraService.allCameras() : [],
+            weatherForecasts: h && h.weatherService ? (h.weatherService.revision, h.weatherService._forecasts || ({})) : ({}),
             activeProfileId: h && h.profiles ? String(h.profiles.activeId || "") : "",
             switchStates: _switchStateByKey,
             timers: _timersByKey,
             nowMs: Date.now()
+        }
+    }
+
+    function searchWeatherCity(query, lang, callback) {
+        const ws = host && host.weatherService ? host.weatherService : null
+        if (!ws || typeof ws.searchCity !== "function") {
+            if (callback) callback([])
+            return
+        }
+        ws.searchCity(query, lang, callback)
+    }
+
+    function _ensureWeatherKeysFetched(forceRefresh) {
+        const ws = host && host.weatherService ? host.weatherService : null
+        if (!ws || typeof ws.fetchWeather !== "function" || !config || !config.devices) return
+        const seen = {}
+        const serials = Object.keys(config.devices)
+        for (let i = 0; i < serials.length; ++i) {
+            const dev = config.devices[serials[i]]
+            if (!dev || !Array.isArray(dev.pages)) continue
+            for (let pi = 0; pi < dev.pages.length; ++pi) {
+                const pg = dev.pages[pi]
+                if (!pg || !pg.keys) continue
+                const keyIds = Object.keys(pg.keys)
+                for (let ki = 0; ki < keyIds.length; ++ki) {
+                    const k = pg.keys[keyIds[ki]]
+                    if (!k || k.actionType !== "sd_weather") continue
+                    const p = k.params || {}
+                    const lat = Number.isFinite(Number(p.lat)) ? Number(p.lat) : 48.8566
+                    const lon = Number.isFinite(Number(p.lon)) ? Number(p.lon) : 2.3522
+                    const units = p.units === "imperial" ? "imperial" : "metric"
+                    const dedup = lat + "," + lon + "|" + units
+                    if (seen[dedup]) continue
+                    seen[dedup] = true
+                    ws.fetchWeather(lat, lon, units, 15, !!forceRefresh)
+                }
+            }
         }
     }
 
@@ -851,6 +892,16 @@ Singleton {
             return true
         }
         if (t === "sd_separator" || t === "sd_clock") {
+            return true
+        }
+        if (t === "sd_weather") {
+            const ws = h && h.weatherService ? h.weatherService : null
+            if (!ws || typeof ws.fetchWeather !== "function") return false
+            const lat = Number.isFinite(Number(p.lat)) ? Number(p.lat) : 48.8566
+            const lon = Number.isFinite(Number(p.lon)) ? Number(p.lon) : 2.3522
+            const units = p.units === "imperial" ? "imperial" : "metric"
+            ws.fetchWeather(lat, lon, units, 15, true)
+            scheduleSyncKeys()
             return true
         }
         if (t === "sd_timer") {
@@ -1547,6 +1598,19 @@ Singleton {
         function onRevisionChanged() { runtime.scheduleSyncKeys() }
     }
 
+    Connections {
+        target: runtime.host && runtime.host.weatherService ? runtime.host.weatherService : null
+        ignoreUnknownSignals: true
+        function onRevisionChanged() { runtime.scheduleSyncKeys() }
+    }
+
+    Timer {
+        interval: 15 * 60 * 1000
+        repeat: true
+        running: runtime.available && runtime.configLoaded && (runtime.physicalDevices.length > 0 || (runtime.host && runtime.host.studioOpen))
+        onTriggered: runtime._ensureWeatherKeysFetched(false)
+    }
+
     // Periodic lightweight sync for PipeWire mute state, live clocks & countdown timers
     Timer {
         interval: 500
@@ -1595,6 +1659,7 @@ Singleton {
                     runtime.config = SD.normalizeConfig(msg.config)
                     runtime.configLoaded = true
                     runtime.configRevision += 1
+                    runtime._ensureWeatherKeysFetched(false)
                     runtime.scheduleSyncKeys()
                 }
             } catch (_) {}
