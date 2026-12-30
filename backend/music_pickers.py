@@ -142,6 +142,68 @@ def pick_playlist(start_dir='', *, clean_path_fn, default_music_dir_fn, is_playl
     return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
 
 
+def pick_cover_image(start_dir='', *, clean_path_fn, default_music_dir_fn, is_cover_fn, runner=None, which=None):
+    initial = clean_path_fn(start_dir) if start_dir else default_music_dir_fn()
+    if not initial or not os.path.isdir(initial):
+        initial = os.path.expanduser('~')
+    run_cmd = _run_picker if runner is None else runner
+    find_bin = shutil.which if which is None else which
+    initial_slash = initial.rstrip('/') + '/'
+    img_patterns = '*.jpg *.jpeg *.png *.webp *.bmp *.gif *.JPG *.JPEG *.PNG *.WEBP'
+
+    chosen = ''
+    tried = False
+    cancelled = False
+    last_err = ''
+    dlg_title = tr('backend.music.pickCoverTitle', 'Choisir une jaquette (image locale)')
+    img_lbl = tr('backend.music.imageFilesFilter', 'Images')
+    all_files_lbl = tr('backend.music.allFilesFilter', 'Tous les fichiers')
+    for tool, cmd in (
+        ('zenity', ['zenity', '--file-selection', f'--title={dlg_title}', f'--filename={initial_slash}', f'--file-filter={img_lbl} | {img_patterns}', f'--file-filter={all_files_lbl} | *']),
+        ('kdialog', ['kdialog', '--title', dlg_title, '--getopenfilename', initial, f'{img_patterns}|{img_lbl}']),
+        ('yad', ['yad', '--file', f'--title={dlg_title}', f'--filename={initial_slash}', f'--file-filter={img_lbl} | {img_patterns}']),
+    ):
+        if not find_bin(tool):
+            continue
+        tried = True
+        rc, out, err = _unpack_picker_result(run_cmd(cmd))
+        if rc == 0 and out:
+            chosen = out
+            break
+        if rc == 1 and not err:
+            cancelled = True
+            break
+        last_err = err or f'{tool} exit {rc}'
+
+    if not chosen and not cancelled and not tried:
+        try:
+            import tkinter as tk
+            from tkinter import filedialog
+            root = tk.Tk()
+            root.withdraw()
+            try:
+                chosen = filedialog.askopenfilename(
+                    title=dlg_title,
+                    initialdir=initial,
+                    filetypes=[(img_lbl, '*.jpg *.jpeg *.png *.webp *.bmp *.gif')],
+                ) or ''
+                if not chosen:
+                    cancelled = True
+            finally:
+                root.destroy()
+        except Exception:
+            return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': tr('backend.music.noPicker', 'Aucun sélecteur graphique disponible.')}
+
+    cleaned = clean_path_fn(chosen)
+    if not cleaned:
+        if cancelled:
+            return {'ok': True, 'cancelled': True, 'unavailable': False, 'path': '', 'message': ''}
+        return {'ok': False, 'cancelled': False, 'unavailable': True, 'path': '', 'message': last_err or tr('backend.music.filePickerUnavailable', 'Sélecteur de fichier indisponible.')}
+    if not os.path.isfile(cleaned) or not is_cover_fn(cleaned):
+        return {'ok': False, 'cancelled': False, 'unavailable': False, 'path': '', 'message': tr('backend.music.unsupportedImageFormat', 'Format d’image non supporté.')}
+    return {'ok': True, 'cancelled': False, 'unavailable': False, 'path': cleaned, 'message': ''}
+
+
 def pick_audio_files(start_dir='', *, audio_formats, clean_path_fn, default_music_dir_fn, is_audio_file_fn, runner=None, which=None):
     initial = clean_path_fn(start_dir) if start_dir else default_music_dir_fn()
     if not initial or not os.path.isdir(initial):

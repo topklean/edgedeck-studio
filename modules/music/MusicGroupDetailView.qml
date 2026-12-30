@@ -114,6 +114,18 @@ ColumnLayout {
                 onClicked: if (host.activeGroup) host.requestAddTracks(host.activeGroup.tracks.map(t => t.path), host.activeGroup.title)
             }
             MusicPlayerBtn {
+                theme: host.theme
+                preview: host.preview
+                visible: !host.preview && !!(host.activeGroup && host.activeGroup.tracks && host.activeGroup.tracks.length > 0 && host.activeGroup.tracks[0].path)
+                btnSize: 34
+                glyph: "backdrop"; glyphSize: 17; glyphColor: host.theme.text
+                tip: host.tr("music.changeCoverTip", null, "Changer la jaquette (image locale ou en ligne)")
+                onClicked: {
+                    if (host.activeGroup && host.activeGroup.tracks && host.activeGroup.tracks.length > 0)
+                        host.openCoverPickerForTrack(host.activeGroup.tracks[0].path)
+                }
+            }
+            MusicPlayerBtn {
                 id: hideGroupFolderBtn
                 theme: host.theme
                 preview: host.preview

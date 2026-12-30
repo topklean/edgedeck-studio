@@ -63,7 +63,7 @@ Design.EdgeSurface {
     property real _liveDockX: -1
     property real _liveDockY: -1
     property bool chromeAwake: true
-    readonly property bool chromeActive: preview || libraryOpen || queuePanelOpen || backdropMenuOpen || scrubbing || dockDragging || playlistDrawerItem.opened || chromeAwake
+    readonly property bool chromeActive: preview || libraryOpen || queuePanelOpen || backdropMenuOpen || coverPickerOpen || scrubbing || dockDragging || playlistDrawerItem.opened || chromeAwake
     function wakeChrome() {
         chromeAwake = true
         if (!preview) chromeIdleTimer.restart()
@@ -122,6 +122,14 @@ Design.EdgeSurface {
     property real scrubRatio: 0
     property bool queuePanelOpen: false
     property bool genrePickerOpen: false
+    property bool coverPickerOpen: false
+    readonly property bool coverPickerLoading: liveServiceBound ? musicService.coverCandidatesLoading : false
+    readonly property bool coverPickerApplying: liveServiceBound ? musicService.coverApplying : false
+    readonly property string coverPickerAlbum: liveServiceBound ? musicService.coverPickerAlbum : ""
+    readonly property string coverPickerArtist: liveServiceBound ? musicService.coverPickerArtist : ""
+    readonly property string coverPickerCurrentPath: liveServiceBound ? musicService.coverPickerCurrentPath : ""
+    readonly property var coverLocalCandidates: liveServiceBound ? musicService.coverLocalCandidates : []
+    readonly property var coverOnlineCandidates: liveServiceBound ? musicService.coverOnlineCandidates : []
     readonly property bool hdOnlyFilter: liveServiceBound ? musicService.hdOnlyFilter : false
     readonly property string genreFilter: liveServiceBound ? musicService.genreFilter : ""
     readonly property var availableGenres: liveServiceBound ? musicService.availableGenres : []
@@ -241,6 +249,8 @@ Design.EdgeSurface {
     readonly property string displayArtist: demoPreview ? "EdgeDeck Audio · Playlist Studio" : (liveServiceBound ? musicService.displayArtist : tr("music.musicFolderFallback", null, "Dossier musical"))
     readonly property string formatTag: MusicLogic.formatTrackBadge(currentTrack)
     readonly property string currentCoverUrl: demoPreview ? "" : (liveServiceBound ? musicService.currentCoverUrl : "")
+    readonly property string currentFullCoverUrl: demoPreview ? "" : (liveServiceBound ? (musicService.currentFullCoverUrl || musicService.currentCoverUrl) : "")
+    readonly property string currentBackCoverUrl: demoPreview ? "" : (liveServiceBound ? (musicService.currentBackCoverUrl || "") : "")
     readonly property bool currentTrackIsFavorite: !preview && liveBound && musicService.currentTrackIsFavorite
     readonly property var upNextInfo: {
         if (demoPreview) return MusicLogic.peekNextTrack(MusicLogic.demoTracks(), 0, "all", false, [], [])
@@ -556,6 +566,35 @@ Design.EdgeSurface {
         if (!liveBound || !trackPath) return
         closeTrackMenu()
         musicService.enrichSingleTrack(trackPath, !!useFingerprint)
+    }
+    function openCoverPickerForTrack(trackPath) {
+        if (!liveBound || !trackPath) return
+        closeTrackMenu()
+        queuePanelOpen = false
+        backdropMenuOpen = false
+        targetPickerOpen = false
+        genrePickerOpen = false
+        coverPickerOpen = true
+        musicService.fetchCoverCandidates(trackPath, true)
+    }
+    function closeCoverPicker() {
+        coverPickerOpen = false
+    }
+    function reloadCoverCandidates(includeOnline) {
+        if (!liveBound || !musicService.coverPickerTrackPath) return
+        musicService.fetchCoverCandidates(musicService.coverPickerTrackPath, includeOnline !== false)
+    }
+    function applyCoverCandidate(mode, value) {
+        if (!liveBound || !musicService.coverPickerTrackPath) return
+        musicService.applyAlbumCover(musicService.coverPickerTrackPath, mode, value, function(ok) {
+            if (ok) coverPickerOpen = false
+        })
+    }
+    function browseLocalCoverAction() {
+        if (!liveBound || !musicService.coverPickerTrackPath) return
+        musicService.pickLocalCoverFile(musicService.coverPickerFolderPath, musicService.coverPickerTrackPath, function(ok) {
+            if (ok) coverPickerOpen = false
+        })
     }
     function loadMoreTracks() { if (liveBound) musicService.loadMoreTracks() }
     function loadMoreGroups() { if (liveBound) musicService.loadMoreGroups() }
@@ -1835,6 +1874,16 @@ Design.EdgeSurface {
                 z: 18
                 active: !root.preview && root.backdropMenuOpen
                 sourceComponent: MusicMod.MusicBackdropQuickMenu {
+                    host: root
+                }
+            }
+
+            // ALBUM COVER PICKER OVERLAY (local folder images + online candidates + file picker + reset)
+            Loader {
+                anchors.fill: parent
+                z: 22
+                active: !root.preview && root.coverPickerOpen
+                sourceComponent: MusicMod.MusicCoverPicker {
                     host: root
                 }
             }

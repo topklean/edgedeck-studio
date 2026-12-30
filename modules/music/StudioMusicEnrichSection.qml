@@ -171,6 +171,12 @@ StudioUi.StudioFold {
         checked: panel.enrichConfig.useItunes !== false
         onToggled: panel.saveEnrichConfigPatch({ useItunes: checked })
     }
+    StudioUi.StudioSwitch {
+        text: panel.tr("studio.music.srcWikimedia", null, "Wikipedia / Wikimedia (jaquettes d’albums & BO en repli)")
+        enabled: panel.editable
+        checked: panel.enrichConfig.useWikimedia !== false
+        onToggled: panel.saveEnrichConfigPatch({ useWikimedia: checked })
+    }
 
     StudioUi.StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.music.advancedSourcesHeading", null, "Sources avancées (clés optionnelles en chmod 0600)") }
     StudioUi.StudioSwitch {
