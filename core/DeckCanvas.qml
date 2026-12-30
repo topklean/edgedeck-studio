@@ -592,6 +592,15 @@ Item {
             }
         }
         WidgetDrawer { id:drawer; anchors.fill:parent; z:120; service:canvasRoot.service; store:canvasRoot.deckStore; navigation:canvas; onShownChanged: canvas.wakeChrome() }
+        FileBrowserOverlay {
+            id: deckFileBrowser
+            z: 130
+            browserService: canvasRoot.service ? canvasRoot.service.fileBrowser : null
+            theme: canvasRoot.deckStore ? canvasRoot.deckStore.theme : null
+            i18n: canvasRoot.i18n
+            targetName: "deck"
+            uiScale: 1.0
+        }
         // Small alternative entry point for mice or compositor-intercepted gestures.
         Button {
             objectName: "overviewEntryButton"

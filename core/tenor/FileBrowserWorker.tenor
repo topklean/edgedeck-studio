@@ -1,0 +1,453 @@
+import tenor.io.BufferedReader;
+import tenor.io.InputStreamReader;
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.util.ArrayList;
+import tenor.util.List;
+
+/**
+ * EdgeDeck Studio — Native Tenor Core File Browser Worker (M06).
+ *
+ * Persistent JSON-lines RPC worker (also supports `--once '<json>'`) for
+ * browsing local directories and files directly from QML (Deck fullscreen
+ * PanelWindow & StudioWindow) without external OS dialogs.
+ *
+ * Commands:
+ *   - {"id": N, "cmd": "ping"}
+ *   - {"id": N, "cmd": "list", "dir": "...", "mode": "file|files|folder",
+ *      "extensions": [".jpg",".png"], "showHidden": false, "search": "",
+ *      "statePath": "...", "contextKey": "..."}
+ *   - {"id": N, "cmd": "save-state", "statePath": "...", "contextKey": "...", "dir": "..."}
+ */
+public class FileBrowserWorker {
+    private static final uint64 MAX_ENTRIES = 1000;
+
+    public static void main(String[] args) throws Exception {
+        if (args.length >= 2 and args[0].equals("--once")) {
+            JSONObject req = JSON.parse(args[1]).asObject();
+            JSONObject resp = handleRequest(req);
+            System.out.println(resp.toString());
+            System.out.flush();
+            return;
+        }
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        String line = reader.readLine();
+        while (line != None) {
+            String trimmed = line.trim();
+            if (not trimmed.isEmpty()) {
+                JSONObject resp;
+                try {
+                    JSONObject req = JSON.parse(trimmed).asObject();
+                    resp = handleRequest(req);
+                } catch (Exception e) {
+                    resp = new JSONObject()
+                            .put("ok", false)
+                            .put("error", safeMessage(e));
+                }
+                System.out.println(resp.toString());
+                System.out.flush();
+            }
+            line = reader.readLine();
+        }
+    }
+
+    private static JSONObject handleRequest(JSONObject req) {
+        int32 id = readInt32(req, "id", 0);
+        String cmd = req.optString("cmd", "");
+        if (cmd.equals("ping")) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("engine", "tenor")
+                    .put("version", "1");
+        }
+        if (cmd.equals("list")) {
+            return handleList(id, req);
+        }
+        if (cmd.equals("save-state")) {
+            return handleSaveState(id, req);
+        }
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", false)
+                .put("error", "unknown_command: " + cmd);
+    }
+
+    private static JSONObject handleList(int32 id, JSONObject req) {
+        String rawDir = req.optString("dir", "").trim();
+        String mode = req.optString("mode", "file").trim().toLowerCase();
+        boolean folderOnly = mode.equals("folder");
+        boolean showHidden = req.optBoolean("showHidden", false);
+        String search = req.optString("search", "").trim().toLowerCase();
+        String statePath = req.optString("statePath", "").trim();
+        String contextKey = req.optString("contextKey", "").trim();
+
+        ArrayList<String> exts = new ArrayList<String>();
+        if (req.has("extensions") and (not req.isNull("extensions"))) {
+            try {
+                JSONArray arr = req.getJSONArray("extensions");
+                for (uint64 i = 0; i < arr.size(); i = i + 1) {
+                    String e = arr.optString(i, "").trim().toLowerCase();
+                    if (not e.isEmpty()) {
+                        if (not e.startsWith(".")) {
+                            e = "." + e;
+                        }
+                        exts.add(e);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
+        String homeDir = resolveHomeDir();
+        Path target = resolveStartDir(rawDir, statePath, contextKey, homeDir);
+        if (target == None) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", false)
+                    .put("error", "directory_unavailable");
+        }
+
+        String currentDir = target.toString();
+        Path parent = target.getParent();
+        String parentDir = parent != None ? parent.toString() : "";
+
+        ArrayList<JSONObject> dirs = new ArrayList<JSONObject>();
+        ArrayList<JSONObject> files = new ArrayList<JSONObject>();
+        boolean truncated = false;
+        String readError = "";
+
+        try {
+            List<Path> children = Files.list(target);
+            for (uint64 i = 0; i < children.size(); i = i + 1) {
+                Path child = children.get(i);
+                Path fn = child.getFileName();
+                if (fn == None) {
+                    continue;
+                }
+                String name = fn.toString();
+                if (name.isEmpty()) {
+                    continue;
+                }
+                if ((not showHidden) and name.startsWith(".")) {
+                    continue;
+                }
+                if ((not search.isEmpty()) and (not containsIgnoreCase(name, search))) {
+                    continue;
+                }
+
+                boolean isDir = false;
+                try {
+                    isDir = Files.isDirectory(child);
+                } catch (Exception ignored) {
+                    continue;
+                }
+
+                if (isDir) {
+                    if (dirs.size() + files.size() >= MAX_ENTRIES) {
+                        truncated = true;
+                        break;
+                    }
+                    JSONObject entry = new JSONObject()
+                            .put("name", name)
+                            .put("path", child.toString())
+                            .put("isDir", true)
+                            .put("size", (int64) 0)
+                            .put("ext", "")
+                            .put("isImage", false)
+                            .put("fileUrl", "");
+                    dirs.add(entry);
+                } else if (not folderOnly) {
+                    String ext = extractExtension(name);
+                    if ((exts.size() > 0) and (not listContains(exts, ext))) {
+                        continue;
+                    }
+                    if (dirs.size() + files.size() >= MAX_ENTRIES) {
+                        truncated = true;
+                        break;
+                    }
+                    int64 sz = 0;
+                    try {
+                        sz = (int64) Files.size(child);
+                    } catch (Exception ignored) {
+                    }
+                    String uri = "";
+                    try {
+                        uri = child.toUri().toString();
+                    } catch (Exception ignored) {
+                    }
+                    JSONObject entry = new JSONObject()
+                            .put("name", name)
+                            .put("path", child.toString())
+                            .put("isDir", false)
+                            .put("size", sz)
+                            .put("ext", ext)
+                            .put("isImage", isQtNativeImageExt(ext))
+                            .put("fileUrl", uri);
+                    files.add(entry);
+                }
+            }
+        } catch (Exception e) {
+            readError = safeMessage(e);
+        }
+
+        JSONArray entries = new JSONArray();
+        for (uint64 i = 0; i < dirs.size(); i = i + 1) {
+            entries.add(dirs.get(i));
+        }
+        for (uint64 i = 0; i < files.size(); i = i + 1) {
+            entries.add(files.get(i));
+        }
+
+        JSONObject resp = new JSONObject()
+                .put("id", id)
+                .put("ok", readError.isEmpty())
+                .put("currentDir", currentDir)
+                .put("parentDir", parentDir)
+                .put("breadcrumbs", buildBreadcrumbs(target))
+                .put("shortcuts", buildShortcuts(homeDir))
+                .put("entries", entries)
+                .put("truncated", truncated);
+        if (not readError.isEmpty()) {
+            resp.put("error", readError);
+        }
+        return resp;
+    }
+
+    private static JSONObject handleSaveState(int32 id, JSONObject req) {
+        String statePath = req.optString("statePath", "").trim();
+        String contextKey = req.optString("contextKey", "").trim();
+        String dir = req.optString("dir", "").trim();
+        if (statePath.isEmpty() or contextKey.isEmpty() or dir.isEmpty()) {
+            return new JSONObject().put("id", id).put("ok", false).put("error", "missing_args");
+        }
+        try {
+            Path p = Path.of(statePath);
+            JSONObject root = readStateJson(p);
+            root.put(contextKey, dir);
+            Path parent = p.getParent();
+            if (parent != None) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(p, root.toString() + "\n");
+            return new JSONObject().put("id", id).put("ok", true);
+        } catch (Exception e) {
+            return new JSONObject().put("id", id).put("ok", false).put("error", safeMessage(e));
+        }
+    }
+
+    private static String resolveHomeDir() {
+        String h = System.getenv("HOME");
+        if (h != None and (not h.trim().isEmpty())) {
+            return h.trim();
+        }
+        String up = System.getenv("USERPROFILE");
+        if (up != None and (not up.trim().isEmpty())) {
+            return up.trim();
+        }
+        return "/";
+    }
+
+    private static Path resolveStartDir(String rawDir, String statePath, String contextKey, String homeDir) {
+        Path p = tryExistingDir(rawDir);
+        if (p != None) {
+            return p;
+        }
+        if ((not statePath.isEmpty()) and (not contextKey.isEmpty())) {
+            try {
+                JSONObject st = readStateJson(Path.of(statePath));
+                String saved = st.optString(contextKey, "").trim();
+                Path sp = tryExistingDir(saved);
+                if (sp != None) {
+                    return sp;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        Path hp = tryExistingDir(homeDir);
+        if (hp != None) {
+            return hp;
+        }
+        return tryExistingDir("/");
+    }
+
+    private static Path tryExistingDirStrict(String raw) {
+        if (raw == None or raw.trim().isEmpty()) {
+            return None;
+        }
+        try {
+            String cleaned = raw.trim();
+            if (cleaned.startsWith("~/")) {
+                cleaned = resolveHomeDir() + cleaned.substring(1);
+            } else if (cleaned.equals("~")) {
+                cleaned = resolveHomeDir();
+            }
+            Path p = Path.of(cleaned).toAbsolutePath().normalize();
+            if (Files.isDirectory(p)) {
+                return p;
+            }
+        } catch (Exception ignored) {
+        }
+        return None;
+    }
+
+    private static Path tryExistingDir(String raw) {
+        Path direct = tryExistingDirStrict(raw);
+        if (direct != None) {
+            return direct;
+        }
+        if (raw == None or raw.trim().isEmpty()) {
+            return None;
+        }
+        try {
+            String cleaned = raw.trim();
+            if (cleaned.startsWith("~/")) {
+                cleaned = resolveHomeDir() + cleaned.substring(1);
+            }
+            Path p = Path.of(cleaned).toAbsolutePath().normalize();
+            Path parent = p.getParent();
+            if (parent != None and Files.isDirectory(parent)) {
+                return parent;
+            }
+        } catch (Exception ignored) {
+        }
+        return None;
+    }
+
+    private static JSONObject readStateJson(Path p) {
+        try {
+            if (Files.exists(p) and (not Files.isDirectory(p))) {
+                return JSON.parse(Files.readString(p)).asObject();
+            }
+        } catch (Exception ignored) {
+        }
+        return new JSONObject();
+    }
+
+    private static JSONArray buildBreadcrumbs(Path target) {
+        JSONArray out = new JSONArray();
+        Path root = target.getRoot();
+        Path acc = root != None ? root : Path.of("/");
+        out.add(new JSONObject().put("label", acc.toString()).put("path", acc.toString()));
+        uint64 count = target.getNameCount();
+        for (uint64 i = 0; i < count; i = i + 1) {
+            Path seg = target.getName(i);
+            acc = acc.resolve(seg);
+            out.add(new JSONObject().put("label", seg.toString()).put("path", acc.toString()));
+        }
+        return out;
+    }
+
+    private static JSONArray buildShortcuts(String homeDir) {
+        JSONArray out = new JSONArray();
+        addShortcutIfDir(out, "home", "Accueil", homeDir);
+        if (not addShortcutIfDir(out, "pictures", "Images", homeDir + "/Images")) {
+            addShortcutIfDir(out, "pictures", "Images", homeDir + "/Pictures");
+        }
+        if (not addShortcutIfDir(out, "music", "Musique", homeDir + "/Musique")) {
+            addShortcutIfDir(out, "music", "Musique", homeDir + "/Music");
+        }
+        if (not addShortcutIfDir(out, "downloads", "Téléchargements", homeDir + "/Téléchargements")) {
+            addShortcutIfDir(out, "downloads", "Téléchargements", homeDir + "/Downloads");
+        }
+        addShortcutIfDir(out, "documents", "Documents", homeDir + "/Documents");
+
+        String user = System.getenv("USER");
+        if (user != None and (not user.trim().isEmpty())) {
+            addMountChildren(out, "/run/media/" + user.trim());
+        }
+        addMountChildren(out, "/mnt");
+        return out;
+    }
+
+    private static boolean addShortcutIfDir(JSONArray out, String key, String label, String dirStr) {
+        Path p = tryExistingDirStrict(dirStr);
+        if (p == None) {
+            return false;
+        }
+        out.add(new JSONObject()
+                .put("key", key)
+                .put("label", label)
+                .put("path", p.toString()));
+        return true;
+    }
+
+    private static void addMountChildren(JSONArray out, String mountBase) {
+        Path base = tryExistingDirStrict(mountBase);
+        if (base == None) {
+            return;
+        }
+        try {
+            List<Path> list = Files.list(base);
+            uint64 added = 0;
+            for (uint64 i = 0; i < list.size() and added < 6; i = i + 1) {
+                Path child = list.get(i);
+                if (Files.isDirectory(child)) {
+                    Path fn = child.getFileName();
+                    if (fn != None) {
+                        out.add(new JSONObject()
+                                .put("key", "volume")
+                                .put("label", fn.toString())
+                                .put("path", child.toString()));
+                        added = added + 1;
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static String extractExtension(String name) {
+        (boolean found, uint64 dot) = name.lastIndexOf(".");
+        if ((not found) or dot == 0 or (dot + 1) >= name.length()) {
+            return "";
+        }
+        return name.substring(dot).toLowerCase();
+    }
+
+    private static boolean isQtNativeImageExt(String ext) {
+        return ext.equals(".jpg")
+                or ext.equals(".jpeg")
+                or ext.equals(".png")
+                or ext.equals(".gif")
+                or ext.equals(".bmp")
+                or ext.equals(".ico")
+                or ext.equals(".svg");
+    }
+
+    private static boolean listContains(ArrayList<String> list, String value) {
+        for (uint64 i = 0; i < list.size(); i = i + 1) {
+            if (list.get(i).equals(value)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean containsIgnoreCase(String haystack, String needleLower) {
+        String h = haystack.toLowerCase();
+        (boolean found, uint64 idx) = h.indexOf(needleLower);
+        return found;
+    }
+
+    private static int32 readInt32(JSONObject obj, String key, int32 fallback) {
+        if ((not obj.has(key)) or obj.isNull(key)) {
+            return fallback;
+        }
+        try {
+            return (int32) obj.getInt64(key);
+        } catch (Exception e) {
+            return fallback;
+        }
+    }
+
+    private static String safeMessage(Exception e) {
+        String msg = e.getMessage();
+        return msg != None ? msg : "error";
+    }
+}

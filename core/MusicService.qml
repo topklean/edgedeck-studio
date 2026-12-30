@@ -11,6 +11,7 @@ Item {
     visible: false
 
     property var audioRouting: null
+    property var fileBrowser: null
     property var i18n: null
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
     function tr(key, params, fallbackText) {
@@ -1095,7 +1096,25 @@ Item {
     }
 
     function pickLocalCoverFile(startDir, trackPath, onDone) {
-        jobsController.pickLocalCoverFile(startDir, trackPath, onDone)
+        const dir = startDir || svc.coverPickerFolderPath || svc.effectiveFolder || ""
+        const targetTrack = trackPath || svc.coverPickerTrackPath || ""
+        if (svc.fileBrowser && typeof svc.fileBrowser.open === "function") {
+            svc.fileBrowser.open({
+                target: "deck",
+                mode: "file",
+                title: svc.tr("music.coverPickerBrowseLocalTitle", null, "Choisir une jaquette (image locale)"),
+                startDir: dir,
+                extensions: [".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"],
+                thumbnails: true,
+                contextKey: "music_cover"
+            }, function(paths) {
+                if (Array.isArray(paths) && paths.length > 0 && paths[0]) {
+                    svc.applyAlbumCover(targetTrack, "local", paths[0], onDone)
+                }
+            })
+            return
+        }
+        jobsController.pickLocalCoverFile(dir, targetTrack, onDone)
     }
 
     // Sparse bidirectional page cache accessors (O(1) lookup, never resets ListView/GridView)

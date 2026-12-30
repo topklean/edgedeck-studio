@@ -731,5 +731,14 @@ FloatingWindow {
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         i18n: win.i18n
     }
+    Dashboard.FileBrowserOverlay {
+        id: studioFileBrowser
+        z: 130
+        browserService: win.service ? win.service.fileBrowser : null
+        theme: editorTheme.colors
+        i18n: win.i18n
+        targetName: "studio"
+        uiScale: win.uiScale
+    }
     Dialog { id:resetDialog; palette:studioRoot.palette; scale: win.uiScale; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

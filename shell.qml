@@ -474,6 +474,7 @@ ShellRoot {
     }
     function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
         weatherSvc.profileDir = profileDir || ""
+        fileBrowserService.profileDir = profileDir || ""
         dashboard.allowEmptyPages = false
         dashboard.reloadFromPath(dashboardPath)
         if (profileManager.lastMessage) dashboard.status = profileManager.lastMessage
@@ -506,10 +507,13 @@ ShellRoot {
     MediaService { id: media; enabledMedia: root.needsMedia }
     property alias weatherService: weatherSvc
     WeatherMod.WeatherService { id: weatherSvc }
+    property alias fileBrowser: fileBrowserService
+    FileBrowserService { id: fileBrowserService; i18n: i18nService }
     property alias musicService: musicPlayerService
     MusicService {
         id: musicPlayerService
         i18n: i18nService
+        fileBrowser: fileBrowserService
         readonly property var _activeMeta: {
             dashboard.revision
             secondaryStores.revision
