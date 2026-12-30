@@ -576,13 +576,111 @@ Rectangle {
         }
     }
 
-    // Right cluster: save status badge + hide-to-tray button (unified height & radius)
+    // Right cluster: global Studio zoom pill + save status badge + hide-to-tray button (unified height & radius)
     RowLayout {
         id: headerActions
         anchors { right: parent.right; verticalCenter: parent.verticalCenter; rightMargin: 12 }
         width: implicitWidth
         height: studioHeader.controlHeight
         spacing: Math.round(8 * win.uiScale)
+
+        // Global Studio Zoom control (− XXX % +), always accessible across all Studio tabs
+        Rectangle {
+            id: headerZoomPill
+            objectName: "headerZoomPill"
+            visible: !!(win && typeof win.changeZoom === "function")
+            Layout.preferredHeight: studioHeader.controlHeight
+            implicitHeight: studioHeader.controlHeight
+            implicitWidth: headerZoomRow.implicitWidth + Math.round(8 * win.uiScale)
+            radius: studioHeader.controlRadius
+            color: studioHeader.colors.surface
+            border.width: 1
+            border.color: studioHeader.colors.border
+
+            readonly property int btnSize: Math.max(22, Math.round(24 * win.uiScale))
+            readonly property int btnRadius: Math.max(5, Math.round(6 * win.uiScale))
+
+            RowLayout {
+                id: headerZoomRow
+                anchors.centerIn: parent
+                spacing: Math.max(1, Math.round(2 * win.uiScale))
+
+                Button {
+                    id: headerZoomOutBtn
+                    objectName: "headerZoomOutButton"
+                    width: headerZoomPill.btnSize; height: headerZoomPill.btnSize
+                    implicitWidth: headerZoomPill.btnSize; implicitHeight: headerZoomPill.btnSize
+                    padding: 0
+                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    enabled: !!(win && win.zoomPercent > 75)
+                    Accessible.name: studioHeader.tr("studio.catalog.zoomOut", null, "Réduire le zoom")
+                    onClicked: if (win && win.changeZoom) win.changeZoom(Math.max(75, win.zoomPercent - 10))
+                    background: Rectangle {
+                        radius: headerZoomPill.btnRadius
+                        color: headerZoomOutBtn.down ? studioHeader.colors.pressed
+                            : headerZoomOutBtn.hovered ? studioHeader.colors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: "−"
+                        font.pixelSize: Math.max(13, Math.round(14 * win.uiScale))
+                        font.bold: true
+                        color: headerZoomOutBtn.enabled ? studioHeader.colors.text : studioHeader.colors.disabled
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Button {
+                    id: headerZoomResetBtn
+                    objectName: "headerZoomResetButton"
+                    implicitHeight: headerZoomPill.btnSize
+                    leftPadding: Math.max(4, Math.round(6 * win.uiScale))
+                    rightPadding: Math.max(4, Math.round(6 * win.uiScale))
+                    topPadding: 0; bottomPadding: 0
+                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    Accessible.name: studioHeader.tr("studio.catalog.zoomReset", null, "Réinitialiser le zoom à 100 %")
+                    onClicked: if (win && win.changeZoom) win.changeZoom(100)
+                    background: Rectangle {
+                        radius: headerZoomPill.btnRadius
+                        color: headerZoomResetBtn.down ? studioHeader.colors.pressed
+                            : headerZoomResetBtn.hovered ? studioHeader.colors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: (win ? win.zoomPercent : 100) + " %"
+                        font.pixelSize: Math.max(11, Math.round(12 * win.uiScale))
+                        font.bold: true
+                        color: studioHeader.colors.text
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+
+                Button {
+                    id: headerZoomInBtn
+                    objectName: "headerZoomInButton"
+                    width: headerZoomPill.btnSize; height: headerZoomPill.btnSize
+                    implicitWidth: headerZoomPill.btnSize; implicitHeight: headerZoomPill.btnSize
+                    padding: 0
+                    hoverEnabled: true; focusPolicy: Qt.NoFocus
+                    enabled: !!(win && win.zoomPercent < 200)
+                    Accessible.name: studioHeader.tr("studio.catalog.zoomIn", null, "Augmenter le zoom")
+                    onClicked: if (win && win.changeZoom) win.changeZoom(Math.min(200, win.zoomPercent + 10))
+                    background: Rectangle {
+                        radius: headerZoomPill.btnRadius
+                        color: headerZoomInBtn.down ? studioHeader.colors.pressed
+                            : headerZoomInBtn.hovered ? studioHeader.colors.hover : "transparent"
+                    }
+                    contentItem: Text {
+                        text: "+"
+                        font.pixelSize: Math.max(13, Math.round(14 * win.uiScale))
+                        font.bold: true
+                        color: headerZoomInBtn.enabled ? studioHeader.colors.text : studioHeader.colors.disabled
+                        horizontalAlignment: Text.AlignHCenter; verticalAlignment: Text.AlignVCenter
+                        textFormat: Text.PlainText
+                    }
+                }
+            }
+        }
 
         // Live auto-save status pill (matches the green "Sauvegardé" pill UX).
         Rectangle {
