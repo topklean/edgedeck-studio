@@ -195,6 +195,25 @@ ColumnLayout {
             onActivated: panel.setSetting("displayMode", ids[currentIndex])
         }
 
+        StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.weather.hourlyStyle", null, "Style des prévisions horaires") }
+        StudioComboBox {
+            id: hourlyStyleCombo
+            Layout.fillWidth: true
+            popupZoom: panel.win ? panel.win.uiScale : 1
+            enabled: panel.editable
+            readonly property var ids: ["bars", "gradient"]
+            model: [
+                panel.tr("studio.weather.hourlyBars", null, "Barres graduées"),
+                panel.tr("studio.weather.hourlyGradient", null, "Barre dégradée")
+            ]
+            Binding {
+                target: hourlyStyleCombo
+                property: "currentIndex"
+                value: Math.max(0, hourlyStyleCombo.ids.indexOf(panel.prefs.hourlyStyle))
+            }
+            onActivated: panel.setSetting("hourlyStyle", ids[currentIndex])
+        }
+
         StudioFieldLabel { theme: panel.editorColors; text: panel.tr("studio.weather.refreshInterval", null, "Intervalle de mise à jour") }
         StudioComboBox {
             id: refreshCombo

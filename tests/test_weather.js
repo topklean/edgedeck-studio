@@ -31,6 +31,7 @@ eq(defs.lat, 48.8566);
 eq(defs.lon, 2.3522);
 eq(defs.units, "metric");
 eq(defs.displayMode, "auto");
+eq(defs.hourlyStyle, "bars");
 eq(defs.refreshMinutes, 15);
 eq(defs.showDetails, true);
 eq(defs.showApparent, true);
@@ -46,6 +47,9 @@ eq(W.contract.rules.units("imperial"), "imperial");
 eq(W.contract.rules.units("kelvin"), undefined);
 eq(W.contract.rules.displayMode("hourly"), "hourly");
 eq(W.contract.rules.displayMode("invalid"), undefined);
+eq(W.contract.rules.hourlyStyle("gradient"), "gradient");
+eq(W.contract.rules.hourlyStyle("bars"), "bars");
+eq(W.contract.rules.hourlyStyle("other"), undefined);
 eq(W.contract.rules.refreshMinutes(30), 30);
 eq(W.contract.rules.showDetails(false), false);
 
@@ -74,6 +78,16 @@ eq(flatBounds.span, 1);
 const mFlat = W.dailyBarMetrics({ min: 10, max: 10 }, flatBounds);
 ok(mFlat.widthRatio >= 0.14 && mFlat.startRatio + mFlat.widthRatio <= 1, "dailyBarMetrics enforces minimum visible bar width");
 
+eq(W.tempColorHex(-2, "metric"), "#60a5fa");
+eq(W.tempColorHex(5, "metric"), "#38bdf8");
+eq(W.tempColorHex(18, "metric"), "#a3e635");
+eq(W.tempColorHex(30, "metric"), "#ef4444");
+eq(W.tempColorHex(32, "imperial"), "#60a5fa");
+const hBounds = W.hourlyTempBounds(demo.hourly);
+eq(hBounds.min, 13);
+eq(hBounds.max, 19);
+ok(W.hourlyHeightRatio(13, hBounds) >= 0.21 && W.hourlyHeightRatio(19, hBounds) === 1, "hourlyHeightRatio spans 0.22..1.0");
+
 // 3. Integration wiring checks
 const tenorSrc = fs.readFileSync(path.join(root, "modules/weather/tenor/WeatherWorker.tenor"), "utf8");
 const svcQml = fs.readFileSync(path.join(root, "modules/weather/WeatherService.qml"), "utf8");
@@ -90,6 +104,6 @@ ok(widgetQml.includes("Layout.fillWidth: false") && widgetQml.includes("dailyUse
 ok(hostQml.includes('host.kind==="weather"?weatherComp') && hostQml.includes("WeatherWidget {"), "WidgetHost mounts WeatherWidget");
 ok(shellQml.includes("WeatherMod.WeatherService") && shellQml.includes("property alias weatherService"), "shell.qml exposes singleton weatherService");
 ok(catalogJs.includes("kind:'weather'"), "LayoutCatalog registers weather widget");
-ok(propsQml.includes("citySearchInput") && propsQml.includes("displayModeCombo"), "StudioWeatherProperties exposes city search and display options");
+ok(propsQml.includes("citySearchInput") && propsQml.includes("displayModeCombo") && propsQml.includes("hourlyStyleCombo"), "StudioWeatherProperties exposes city search, display mode and hourly style");
 
 console.log(`test_weather.js: ${passed}/${passed} PASS`);

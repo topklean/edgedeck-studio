@@ -361,7 +361,9 @@ Design.EdgeSurface {
                 }
             }
 
-            // Hybrid adaptive forecast area (Hourly cards, Daily horizontal thermal-range rows, or flat Daily columns)
+            // Hybrid adaptive forecast area:
+            // - Hourly: graduated temperature bars ("bars") or continuous thermal gradient bar ("gradient")
+            // - Daily: horizontal thermal-range rows (height >= 148) or compact columns (< 148)
             Item {
                 id: forecastArea
                 Layout.fillWidth: true
@@ -369,38 +371,99 @@ Design.EdgeSurface {
                 clip: true
 
                 readonly property bool dailyUseList: height >= 148
-                readonly property int hourlyCount: Math.max(3, Math.min(6, Math.floor((width + 6) / 56)))
+                readonly property int hourlyCount: Math.max(4, Math.min(8, Math.floor((width + 6) / 54)))
+                readonly property var visibleHourlyList: root.hourlyList.slice(0, hourlyCount)
+                readonly property var hourlyBounds: WeatherLogic.hourlyTempBounds(visibleHourlyList)
                 readonly property int dailyListCount: Math.max(3, Math.min(5, Math.floor((height + 4) / 30)))
                 readonly property int dailyColCount: Math.max(3, Math.min(5, Math.floor((width + 6) / 60)))
                 readonly property var visibleDailyList: root.dailyList.slice(0, dailyListCount)
                 readonly property var weekBounds: WeatherLogic.dailyTempBounds(visibleDailyList)
 
-                // 1) Hourly cards (capped height, uniform width, aligned precipitation row)
+                // 1a) Hourly: graduated vertical temperature bars by hour
                 RowLayout {
-                    visible: root.effectiveTab === "hourly"
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.verticalCenter: parent.verticalCenter
-                    height: Math.min(parent.height, 138)
+                    visible: root.effectiveTab === "hourly" && root.prefs.hourlyStyle !== "gradient"
+                    anchors.fill: parent
                     spacing: 6
 
                     Repeater {
-                        model: root.hourlyList.slice(0, forecastArea.hourlyCount)
-                        delegate: Rectangle {
+                        model: forecastArea.visibleHourlyList
+                        delegate: Item {
                             required property var modelData
+                            readonly property real barRatio: WeatherLogic.hourlyHeightRatio(modelData.temp, forecastArea.hourlyBounds)
+                            readonly property color tempCol: Qt.color(WeatherLogic.tempColorHex(modelData.temp, root.prefs.units))
                             Layout.fillWidth: true
                             Layout.preferredWidth: 0
                             Layout.fillHeight: true
-                            radius: 10
                             clip: true
-                            color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
-                            border.width: 1
-                            border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.08)
 
                             ColumnLayout {
-                                anchors.centerIn: parent
-                                width: Math.max(20, parent.width - 8)
-                                spacing: 5
+                                anchors.fill: parent
+                                anchors.topMargin: 2
+                                anchors.bottomMargin: 2
+                                spacing: 4
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: WeatherLogic.formatTempShort(modelData.temp)
+                                    color: root.theme.text
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+
+                                WeatherMod.WeatherIconGlyph {
+                                    visible: forecastArea.height >= 120
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                    name: WeatherLogic.wmoIcon(modelData.code, modelData.isDay)
+                                    ink: root.prefs.showAmbientTint
+                                        ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, modelData.isDay))
+                                        : root.theme.accent
+                                }
+
+                                // Graduated vertical bar track + filled bar
+                                Item {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 16
+                                    Layout.fillHeight: true
+                                    Layout.minimumHeight: 28
+
+                                    // Track background
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 8
+                                        color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.55)
+                                        border.width: 1
+                                        border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.10)
+                                    }
+
+                                    // Graduation ticks (25%, 50%, 75%)
+                                    Repeater {
+                                        model: [0.25, 0.5, 0.75]
+                                        delegate: Rectangle {
+                                            required property real modelData
+                                            anchors.horizontalCenter: parent.horizontalCenter
+                                            width: parent.width - 4
+                                            height: 1
+                                            y: Math.round(parent.height * modelData)
+                                            color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.16)
+                                        }
+                                    }
+
+                                    // Temperature bar rising from bottom
+                                    Rectangle {
+                                        anchors.left: parent.left
+                                        anchors.right: parent.right
+                                        anchors.bottom: parent.bottom
+                                        anchors.margins: 2
+                                        height: Math.max(8, Math.round((parent.height - 4) * barRatio))
+                                        radius: 6
+                                        color: tempCol
+                                    }
+                                }
 
                                 Text {
                                     Layout.fillWidth: true
@@ -412,10 +475,47 @@ Design.EdgeSurface {
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
                                 }
+
+                                Text {
+                                    visible: forecastArea.height >= 140
+                                    opacity: (modelData.precipProb || 0) > 0 ? 1.0 : 0.0
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: String(modelData.precipProb || 0) + "%"
+                                    color: "#38bdf8"
+                                    font.pixelSize: 10
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // 1b) Hourly: continuous horizontal color-gradient temperature bar across hours
+                ColumnLayout {
+                    visible: root.effectiveTab === "hourly" && root.prefs.hourlyStyle === "gradient"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Math.min(parent.height, 136)
+                    spacing: 8
+
+                    // Top row: icon + temperature aligned above each hour graduation
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Repeater {
+                            model: forecastArea.visibleHourlyList
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                spacing: 3
                                 WeatherMod.WeatherIconGlyph {
+                                    visible: forecastArea.height >= 100
                                     Layout.alignment: Qt.AlignHCenter
-                                    Layout.preferredWidth: 22
-                                    Layout.preferredHeight: 22
+                                    Layout.preferredWidth: 20
+                                    Layout.preferredHeight: 20
                                     name: WeatherLogic.wmoIcon(modelData.code, modelData.isDay)
                                     ink: root.prefs.showAmbientTint
                                         ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, modelData.isDay))
@@ -431,14 +531,104 @@ Design.EdgeSurface {
                                     elide: Text.ElideRight
                                     textFormat: Text.PlainText
                                 }
+                            }
+                        }
+                    }
+
+                    // Middle: continuous thermal gradient bar with hour graduation marks
+                    Canvas {
+                        id: hourlyGradCanvas
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: 18
+                        property var slots: forecastArea.visibleHourlyList
+                        property string unitsMode: root.prefs.units
+                        onSlotsChanged: requestPaint()
+                        onUnitsModeChanged: requestPaint()
+                        onWidthChanged: requestPaint()
+                        onHeightChanged: requestPaint()
+                        onVisibleChanged: if (visible) requestPaint()
+
+                        onPaint: {
+                            const ctx = getContext("2d")
+                            ctx.clearRect(0, 0, width, height)
+                            const n = slots ? slots.length : 0
+                            if (n <= 0 || width <= 4 || height <= 4) return
+
+                            const barH = Math.min(14, height - 2)
+                            const y0 = Math.round((height - barH) / 2)
+                            const r = Math.min(7, barH / 2)
+
+                            // Rounded bar path
+                            ctx.save()
+                            ctx.beginPath()
+                            ctx.moveTo(r, y0)
+                            ctx.lineTo(width - r, y0)
+                            ctx.arcTo(width, y0, width, y0 + r, r)
+                            ctx.lineTo(width, y0 + barH - r)
+                            ctx.arcTo(width, y0 + barH, width - r, y0 + barH, r)
+                            ctx.lineTo(r, y0 + barH)
+                            ctx.arcTo(0, y0 + barH, 0, y0 + barH - r, r)
+                            ctx.lineTo(0, y0 + r)
+                            ctx.arcTo(0, y0, r, y0, r)
+                            ctx.closePath()
+                            ctx.clip()
+
+                            const grad = ctx.createLinearGradient(0, 0, width, 0)
+                            if (n === 1) {
+                                const c0 = WeatherLogic.tempColorHex(slots[0].temp, unitsMode)
+                                grad.addColorStop(0, c0)
+                                grad.addColorStop(1, c0)
+                            } else {
+                                for (let i = 0; i < n; i++) {
+                                    const pos = (i + 0.5) / n
+                                    const col = WeatherLogic.tempColorHex(slots[i].temp, unitsMode)
+                                    if (i === 0) grad.addColorStop(0, col)
+                                    grad.addColorStop(pos, col)
+                                    if (i === n - 1) grad.addColorStop(1, col)
+                                }
+                            }
+                            ctx.fillStyle = grad
+                            ctx.fillRect(0, y0, width, barH)
+
+                            // Subtle graduation ticks at each hour center
+                            ctx.fillStyle = "rgba(255,255,255,0.45)"
+                            for (let j = 0; j < n; j++) {
+                                const tx = Math.round(((j + 0.5) / n) * width)
+                                ctx.fillRect(tx, y0 + 2, 1, barH - 4)
+                            }
+                            ctx.restore()
+                        }
+                    }
+
+                    // Bottom row: hours + precipitation aligned under each graduation
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 0
+                        Repeater {
+                            model: forecastArea.visibleHourlyList
+                            delegate: ColumnLayout {
+                                required property var modelData
+                                Layout.fillWidth: true
+                                Layout.preferredWidth: 0
+                                spacing: 2
                                 Text {
-                                    visible: forecastArea.height >= 104
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: String(modelData.time || "")
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    visible: forecastArea.height >= 112
                                     opacity: (modelData.precipProb || 0) > 0 ? 1.0 : 0.0
                                     Layout.fillWidth: true
                                     horizontalAlignment: Text.AlignHCenter
                                     text: String(modelData.precipProb || 0) + "%"
                                     color: "#38bdf8"
-                                    font.pixelSize: 11
+                                    font.pixelSize: 10
                                     textFormat: Text.PlainText
                                 }
                             }
@@ -527,8 +717,8 @@ Design.EdgeSurface {
                                         radius: 3
                                         gradient: Gradient {
                                             orientation: Gradient.Horizontal
-                                            GradientStop { position: 0.0; color: "#38bdf8" }
-                                            GradientStop { position: 1.0; color: "#f59e0b" }
+                                            GradientStop { position: 0.0; color: WeatherLogic.tempColorHex(modelData.min, root.prefs.units) }
+                                            GradientStop { position: 1.0; color: WeatherLogic.tempColorHex(modelData.max, root.prefs.units) }
                                         }
                                     }
                                 }
@@ -674,28 +864,105 @@ Design.EdgeSurface {
             }
         }
 
-        // Hourly horizontal strip
-        RowLayout {
-            id: tallHourlyRow
+        // Hourly horizontal strip (follows configured hourlyStyle: graduated bars or thermal gradient bar)
+        Item {
+            id: tallHourlyArea
             Layout.fillWidth: true
-            Layout.preferredHeight: 86
-            spacing: 6
-            readonly property int slotCount: Math.max(4, Math.min(6, Math.floor((width + 6) / 56)))
-            Repeater {
-                model: root.hourlyList.slice(0, tallHourlyRow.slotCount)
-                delegate: Rectangle {
-                    required property var modelData
-                    Layout.fillWidth: true; Layout.preferredWidth: 0; Layout.fillHeight: true; radius: 8; clip: true
-                    color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.50)
-                    ColumnLayout {
-                        anchors.centerIn: parent; width: Math.max(20, parent.width - 6); spacing: 3
-                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: String(modelData.time || ""); color: root.theme.muted; font.pixelSize: 11; elide: Text.ElideRight; textFormat: Text.PlainText }
-                        WeatherMod.WeatherIconGlyph {
-                            Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 20; Layout.preferredHeight: 20
-                            name: WeatherLogic.wmoIcon(modelData.code, modelData.isDay)
-                            ink: root.prefs.showAmbientTint ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, modelData.isDay)) : root.theme.accent
+            Layout.preferredHeight: 98
+            clip: true
+            readonly property int slotCount: Math.max(4, Math.min(6, Math.floor((width + 6) / 54)))
+            readonly property var slots: root.hourlyList.slice(0, slotCount)
+            readonly property var bounds: WeatherLogic.hourlyTempBounds(slots)
+
+            RowLayout {
+                visible: root.prefs.hourlyStyle !== "gradient"
+                anchors.fill: parent
+                spacing: 6
+                Repeater {
+                    model: tallHourlyArea.slots
+                    delegate: ColumnLayout {
+                        required property var modelData
+                        readonly property real barRatio: WeatherLogic.hourlyHeightRatio(modelData.temp, tallHourlyArea.bounds)
+                        Layout.fillWidth: true; Layout.preferredWidth: 0; Layout.fillHeight: true; spacing: 3
+                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: WeatherLogic.formatTempShort(modelData.temp); color: root.theme.text; font.pixelSize: 11; font.bold: true; textFormat: Text.PlainText }
+                        Item {
+                            Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 14; Layout.fillHeight: true
+                            Rectangle { anchors.fill: parent; radius: 7; color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.55) }
+                            Rectangle {
+                                anchors.left: parent.left; anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 2
+                                height: Math.max(6, Math.round((parent.height - 4) * barRatio)); radius: 5
+                                color: WeatherLogic.tempColorHex(modelData.temp, root.prefs.units)
+                            }
                         }
-                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: WeatherLogic.formatTempShort(modelData.temp); color: root.theme.text; font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText }
+                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: String(modelData.time || ""); color: root.theme.muted; font.pixelSize: 10; elide: Text.ElideRight; textFormat: Text.PlainText }
+                    }
+                }
+            }
+
+            ColumnLayout {
+                visible: root.prefs.hourlyStyle === "gradient"
+                anchors.fill: parent
+                spacing: 6
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 0
+                    Repeater {
+                        model: tallHourlyArea.slots
+                        delegate: ColumnLayout {
+                            required property var modelData
+                            Layout.fillWidth: true; Layout.preferredWidth: 0; spacing: 2
+                            WeatherMod.WeatherIconGlyph {
+                                Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 16; Layout.preferredHeight: 16
+                                name: WeatherLogic.wmoIcon(modelData.code, modelData.isDay)
+                                ink: root.prefs.showAmbientTint ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, modelData.isDay)) : root.theme.accent
+                            }
+                            Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: WeatherLogic.formatTempShort(modelData.temp); color: root.theme.text; font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText }
+                        }
+                    }
+                }
+                Canvas {
+                    id: tallGradCanvas
+                    Layout.fillWidth: true; Layout.preferredHeight: 14
+                    property var slots: tallHourlyArea.slots
+                    property string unitsMode: root.prefs.units
+                    onSlotsChanged: requestPaint()
+                    onUnitsModeChanged: requestPaint()
+                    onWidthChanged: requestPaint()
+                    onVisibleChanged: if (visible) requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d")
+                        ctx.clearRect(0, 0, width, height)
+                        const n = slots ? slots.length : 0
+                        if (n <= 0 || width <= 4 || height <= 4) return
+                        const r = Math.min(6, height / 2)
+                        ctx.save()
+                        ctx.beginPath()
+                        ctx.moveTo(r, 0); ctx.lineTo(width - r, 0); ctx.arcTo(width, 0, width, r, r)
+                        ctx.lineTo(width, height - r); ctx.arcTo(width, height, width - r, height, r)
+                        ctx.lineTo(r, height); ctx.arcTo(0, height, 0, height - r, r)
+                        ctx.lineTo(0, r); ctx.arcTo(0, 0, r, 0, r); ctx.closePath(); ctx.clip()
+                        const grad = ctx.createLinearGradient(0, 0, width, 0)
+                        for (let i = 0; i < n; i++) {
+                            const col = WeatherLogic.tempColorHex(slots[i].temp, unitsMode)
+                            if (i === 0) grad.addColorStop(0, col)
+                            grad.addColorStop((i + 0.5) / n, col)
+                            if (i === n - 1) grad.addColorStop(1, col)
+                        }
+                        ctx.fillStyle = grad; ctx.fillRect(0, 0, width, height)
+                        ctx.fillStyle = "rgba(255,255,255,0.45)"
+                        for (let j = 0; j < n; j++) ctx.fillRect(Math.round(((j + 0.5) / n) * width), 2, 1, height - 4)
+                        ctx.restore()
+                    }
+                }
+                RowLayout {
+                    Layout.fillWidth: true; spacing: 0
+                    Repeater {
+                        model: tallHourlyArea.slots
+                        delegate: Text {
+                            required property var modelData
+                            Layout.fillWidth: true; Layout.preferredWidth: 0
+                            horizontalAlignment: Text.AlignHCenter
+                            text: String(modelData.time || ""); color: root.theme.muted; font.pixelSize: 10; elide: Text.ElideRight; textFormat: Text.PlainText
+                        }
                     }
                 }
             }

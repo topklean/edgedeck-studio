@@ -24,6 +24,11 @@ var DISPLAY_MODES = [
     { id: "daily", label: "Actuel + Jours" }
 ];
 
+var HOURLY_STYLES = [
+    { id: "bars", label: "Barres graduées" },
+    { id: "gradient", label: "Barre dégradée" }
+];
+
 var REFRESH_INTERVALS = [10, 15, 30, 60];
 
 function normalizeCityName(v) {
@@ -53,6 +58,10 @@ function normalizeDisplayMode(v) {
     return ["auto", "current", "hourly", "daily"].indexOf(v) >= 0 ? v : undefined;
 }
 
+function normalizeHourlyStyle(v) {
+    return (v === "bars" || v === "gradient") ? v : undefined;
+}
+
 function normalizeRefreshMinutes(v) {
     const n = Math.round(Number(v));
     if (!Number.isFinite(n)) return undefined;
@@ -72,6 +81,7 @@ function preferences(value) {
         lon: normalizeLon(p.lon) !== undefined ? normalizeLon(p.lon) : 2.3522,
         units: normalizeUnits(p.units) || "metric",
         displayMode: normalizeDisplayMode(p.displayMode) || "auto",
+        hourlyStyle: normalizeHourlyStyle(p.hourlyStyle) || "bars",
         refreshMinutes: normalizeRefreshMinutes(p.refreshMinutes) || 15,
         showDetails: typeof p.showDetails === "boolean" ? p.showDetails : true,
         showApparent: typeof p.showApparent === "boolean" ? p.showApparent : true,
@@ -88,6 +98,7 @@ var contract = {
         lon: v => normalizeLon(v),
         units: v => normalizeUnits(v),
         displayMode: v => normalizeDisplayMode(v),
+        hourlyStyle: v => normalizeHourlyStyle(v),
         refreshMinutes: v => normalizeRefreshMinutes(v),
         showDetails: v => typeof v === "boolean" ? v : undefined,
         showApparent: v => typeof v === "boolean" ? v : undefined,
@@ -210,6 +221,42 @@ function dailyBarMetrics(day, bounds) {
     const widthRatio = Math.min(1, Math.max(0.14, rawEnd - rawStart));
     const startRatio = Math.min(rawStart, Math.max(0, 1 - widthRatio));
     return { startRatio: startRatio, widthRatio: widthRatio };
+}
+
+function tempColorHex(val, units) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return "#38bdf8";
+    const c = units === "imperial" ? ((n - 32) * 5 / 9) : n;
+    if (c <= 0) return "#60a5fa";
+    if (c <= 8) return "#38bdf8";
+    if (c <= 15) return "#2dd4bf";
+    if (c <= 21) return "#a3e635";
+    if (c <= 27) return "#f59e0b";
+    return "#ef4444";
+}
+
+function hourlyTempBounds(list) {
+    if (!Array.isArray(list) || list.length === 0) return { min: 0, max: 1, span: 1 };
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < list.length; i++) {
+        const h = list[i];
+        if (!h) continue;
+        const t = Number(h.temp);
+        if (Number.isFinite(t)) {
+            if (t < lo) lo = t;
+            if (t > hi) hi = t;
+        }
+    }
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { min: 0, max: 1, span: 1 };
+    return { min: lo, max: hi, span: Math.max(1, hi - lo) };
+}
+
+function hourlyHeightRatio(temp, bounds) {
+    const t = Number(temp);
+    if (!Number.isFinite(t) || !bounds || !Number.isFinite(bounds.span) || bounds.span <= 0) return 0.55;
+    const norm = Math.max(0, Math.min(1, (t - bounds.min) / bounds.span));
+    return 0.22 + norm * 0.78;
 }
 
 function demoForecast(units) {
