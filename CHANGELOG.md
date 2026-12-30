@@ -2,6 +2,20 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.24` (2026-12-30)
+
+### Lecteur musical (`music_player`) — Correctifs résiduels, miniatures Qt6 natives & reprise de session
+- **Jaquettes & miniatures (`backend/music_thumbs.py`, `backend/music_index.py`, `core/MusicService.qml`)** :
+  - Génération des miniatures de jaquettes en **JPEG / PNG natifs Qt6** (au lieu de `.webp`, non décodé sans `qt6-imageformats`), rendant visibles toutes les jaquettes > 48 Ko dans les vues *Dossiers / Albums / Artistes / Pistes*.
+  - Correction du crash silencieux sur `svc.currentTrack` (`readonly`) dans `applyAlbumCover()` : mise à jour de `activeQueuedTrack` / `activeTrackObj`, fermeture du sélecteur et rafraîchissement immédiat.
+  - Priorité SQLite aux jaquettes manuelles (`cover_source = 'manual'`) dans `query_groups` et rafraîchissement systématique de `selectedGroupMeta.coverUrl`.
+- **Reprise de session & navigation (`core/MusicService.qml`, `widgets/MusicPlayerWidget.qml`, `modules/music/`)** :
+  - Restauration du contexte de lecture d'album / artiste / dossier (`_groupContextTracks`, `_groupContextIndex`, `selectedGroupMeta` au-delà de la page 0) et protection contre l'écrasement par `externalActivePlaylist` au démarrage.
+  - **Lire maintenant** depuis `⋯` dans un album/artiste/dossier lance la piste dans son contexte de groupe (`playGroupTracks`).
+  - Surlignage et clic Play/Pause dans *Pistes* basés sur le chemin réel (`modelData.path === host.currentTrack.path`) lors d'une lecture d'album, file « À suivre » ou shuffle indexé.
+  - Recherche d'artiste accentué (`norm_sort_key`) dans `query_groups` / `query_group_tracks`, suppression de la superposition d'états vides, masquage du drag-reorder sur la bibliothèque indexée (`__folder__`) et filtres HD/Genre, pause du timer auto-fade pendant `coverPickerOpen`, et 5 clés i18n EN/FR ajoutées.
+- **Validation** : `unittest` musique (`44` PASS, `1` SKIP), `tests/test_music_player.js` (`393` assertions), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS**.
+
 ## `0.8.23` (2026-12-30)
 
 ### Studio — Contrôle de zoom global permanent dans l'en-tête (`StudioHeader.qml`)
