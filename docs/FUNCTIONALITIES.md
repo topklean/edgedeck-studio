@@ -1,6 +1,6 @@
-# Référentiel fonctionnel — EdgeDeck Studio (`0.6.10`)
+# Référentiel fonctionnel — EdgeDeck Studio (`0.8.22`)
 
-> Version compacte synchronisée avec `core/LayoutCatalog.js` (`131` kinds natifs). Spécification longue archivée : [backup intégral](history/v0.6.10-full-2026-12-26/docs/FUNCTIONALITIES.md).
+> Version compacte synchronisée avec `core/LayoutCatalog.js` (`135` kinds natifs). Spécification longue archivée : [backup intégral](history/v0.6.10-full-2026-12-26/docs/FUNCTIONALITIES.md).
 
 ## 1. Domaines fonctionnels actifs
 | Domaine | Périmètre & invariants | Modules clés |
@@ -18,7 +18,7 @@
 | **OBS WebSocket v5** | Connexion persistante unique (`obs.json` `0600`, `auto_reconnect`), 9 widgets (scène individuelle, matrice automatique de scènes `obs_scene_grid` avec Programme/Preview Mode Studio, objets afficher/masquer/basculer, filtres afficher/masquer/basculer, macros séquentielles `ObsMacroRunner`), état déconnecté désaturé + badge. | `backend/obs_*.py`, `core/Obs*.qml`, `widgets/Obs*`, `studio/StudioObs*.qml` |
 | **Extensions M03** | Registre hors ligne API 1 (`core/plugin_registry.py`), onglet `Devices` (`plugins/devices/`, 2 colonnes : rail gauche avec barre d’icônes d’actions rapides + liste des écrans détectés en cadres cliquables, droite contextuelle à l’écran sélectionné dans le profil actif sans sélecteur de profil par écran, switch indépendant **Mode Deck** multi-écrans en parallèle + switch **Mode plein écran** par écran (`PanelWindow` vs `FloatingWindow` avec auto-OFF à la fermeture) intégrés à chaque profil `profiles/<id>/displays.json` + `displays/<output>.json` vide `0 page / 0 widget` par défaut, grille adaptative `canvasCols × canvasRows`, `StudioComboBox` zoomées/thématisées via `studioContext.zoom`, EDID/DDC/CI, commandes réversibles 20 s). | `plugins/*`, `studio/StudioTabHost.qml`, `core/DeckCanvas.qml`, `core/DeckSecondaryStore.qml` |
 
-## 2. Catalogue des `131` widgets natifs (`core/LayoutCatalog.js`)
+## 2. Catalogue des `135` widgets natifs (`core/LayoutCatalog.js`)
 - **CPU (`12`)** : `cpu`, `cpu_core`, `cpu_cores`, `cpu_freq`, `cpu_power`, `load1`, `load5`, `load15`, `cpu_iowait`, `top_cpu`, `temp`, `psi_cpu`
 - **RAM (`13`)** : `ram`, `ram_used`, `ram_total`, `ram_available`, `ram_cache`, `ram_buffers`, `swap`, `swap_used`, `swap_total`, `zram_used`, `zram_ratio`, `psi_memory`, `top_ram`
 - **GPU (`15`)** : `gpu`, `vram`, `vram_total`, `vram_pct`, `gpu_temp`, `gpu_hotspot`, `gpu_mem_temp`, `gpu_clock`, `gpu_mem_clock`, `gpu_power`, `gpu_fan`, `gpu_fan_pct`, `gpu_encoder`, `gpu_decoder`, `gpu_mem_busy`
@@ -34,7 +34,7 @@
 - **OBS (`9`)** : `obs_scene`, `obs_scene_grid`, `obs_source_show`, `obs_source_hide`, `obs_source`, `obs_filter_show`, `obs_filter_hide`, `obs_filter_toggle`, `obs_macro`
 - **Caméra (`2`)** : `camera_control` *(Insta360 Link / Link 2 / Link 2C : D-pad PTZ, Zoom, Suivi IA + cadrage, Privacy, Modes, Presets 1-tap, aperçu direct libérable + fallback miroir OBS WebSocket)*, `camera_image` *(Image, Exposition, Focus, Balance des blancs, Gain, Netteté, Anti-scintillement V4L2)*
 - **Multimédia (`7`)** : `media_previous`, `media_play`, `media_next`, `media_controls`, `media_info`, `video`, `music_player`
-- **Utilitaires (`6`)** : `clock`, `date`, `text`, `group_frame` *(backdrop)*, `image`, `plugin_action` *(M07)*
+- **Utilitaires (`7`)** : `clock`, `date`, `weather` *(Météo & prévisions Open-Meteo, worker natif Tenor)*, `text`, `group_frame` *(backdrop)*, `image`, `plugin_action` *(M07)*
 
 ## 3. Paramètres de référence (schéma 1)
 - **Pages (`pages[]`)** : `pid`, `name` (`<=80`), `icon` (`^[a-z0-9][a-z0-9_-]{0,63}$`, défaut `""`).
