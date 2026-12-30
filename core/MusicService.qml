@@ -1,6 +1,5 @@
 import QtQuick
 import Quickshell
-import Quickshell.Io
 import "../widgets/MusicPlayer.js" as MusicLogic
 import "../modules/music" as MusicMod
 
@@ -1029,41 +1028,8 @@ Item {
         })
     }
 
-    property var _coverPickCallback: null
-    property string _coverPickTrackPath: ""
-
-    Process {
-        id: coverFilePickerProc
-        running: false
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const raw = (text || "").trim()
-                const cb = svc._coverPickCallback
-                const tpath = svc._coverPickTrackPath
-                svc._coverPickCallback = null
-                svc._coverPickTrackPath = ""
-                if (!raw) return
-                try {
-                    const data = JSON.parse(raw)
-                    if (data && data.ok && !data.cancelled && data.path) {
-                        svc.applyAlbumCover(tpath || svc.coverPickerTrackPath, "local", data.path, cb)
-                    } else if (data && !data.ok && !data.cancelled && data.message) {
-                        svc.showFeedback(data.message)
-                    }
-                } catch (e) {}
-            }
-        }
-    }
-
     function pickLocalCoverFile(startDir, trackPath, onDone) {
-        if (coverFilePickerProc.running) return
-        const dir = startDir || svc.coverPickerFolderPath || svc.effectiveFolder || ""
-        svc._coverPickCallback = onDone || null
-        svc._coverPickTrackPath = trackPath || svc.coverPickerTrackPath || ""
-        let cmd = ["python3", "-u", svc.backendScript, "pick-cover-image"]
-        if (dir) cmd.push(dir)
-        coverFilePickerProc.command = cmd
-        coverFilePickerProc.running = true
+        jobsController.pickLocalCoverFile(startDir, trackPath, onDone)
     }
 
     // Sparse bidirectional page cache accessors (O(1) lookup, never resets ListView/GridView)

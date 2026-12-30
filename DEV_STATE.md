@@ -1,18 +1,19 @@
-# État de développement — v0.8.17
+# État de développement — v0.8.18
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.17` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.17` — harmonisation du volume sonore du lecteur musical (**ReplayGain / EBU R128 LUFS**, lecture seule avec cache SQLite `track_loudness`, pré-analyse piste suivante, anti-clipping `-0,5 dBFS`, transition douce `180 ms`, contrôles Studio *Par piste / Par album* et cible `-18..-11 LUFS`, EN/FR).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.18` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.18` — enrichissement de pochettes v2 (nettoyage tags, passes souples, repli piste, source Wikipédia/Wikimedia), rendu HD des pochettes (`512 px` miniatures / originale HD `768×768` sans flou `MultiEffect`), dos de pochette (`back.jpg`) au retournement 3D + rafraîchissement léger au *Ré-indexer*, et sélecteur de pochette manuel/en ligne (`MusicCoverPicker.qml` + **Fichier local…** non bloquant + **Réinitialiser**, EN/FR).
 
-## Dernier lot livré — Harmonisation du volume musical (`0.8.17`)
-- **Musique (`feat/music-volume-normalization` → `main`)** :
-  - `backend/music_loudness.py` + RPC `analyze-loudness` dans `backend/music_worker.py` (tags ReplayGain/R128 via `ffprobe` + mesure `ffmpeg ebur128` en cache SQLite `track_loudness`, zéro écriture sur les fichiers audio).
-  - `widgets/MusicPlayer.js` (`computeNormalizationGain`, préférences M04 `volumeNormEnabled`/`volumeNormMode`/`volumeNormTargetLufs`), `core/MusicService.qml` (cache + pré-analyse piste suivante), `widgets/MusicPlayerEngine.qml` (`gainFactor` animé `180 ms`), `studio/StudioMusicPlayerProperties.qml` + `i18n/en.js` / `i18n/fr.js`.
-  - Validation : `tests/test_music_loudness.py` (`3/3`), `tests/test_music_player.js` (`374`), `tests/test_i18n.js`, `scripts/test-qml.py lint` **PASS**.
+## Dernier lot livré — Pochettes HD, dos 3D, enrichissement v2 & sélecteur manuel (`0.8.18`)
+- **Musique (`feat/music-cover-enrich-v2` → `main`)** :
+  - `backend/music_enrich.py` + `modules/music/StudioMusicEnrichSection.qml` (nettoyage titres/artistes, 2e passe souple, repli piste, `lookup_wikimedia`, `list_cover_candidates`, `apply_album_cover`).
+  - `backend/music_thumbs.py` (`512 px` WebP Q90), `backend/music_index.py` (`coverFullUrl`, `back_cover_path`, rafraîchissement léger des covers manuelles, préservation `source == 'manual'`), `backend/music_pickers.py` (`pick_cover_image`), `backend/music_worker.py` (RPC `cover-candidates`, `set-album-cover`), `core/MusicService.qml` (`Process` dédié non bloquant), `modules/music/MusicCoverPicker.qml`, `modules/music/MusicNowPlayingView.qml` (ombre `MultiEffect` découplée + `backCoverArtImage`), `i18n/en.js` & `i18n/fr.js`.
+  - Validation : `test_music_index.py` + `test_music_enrich.py` + `test_music_worker.py` (`19 PASS, 1 SKIP` Pillow), `test_music_player.js` (`375`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS**.
 
-## Lots précédents — `0.8.16`, `0.8.15`, `0.8.14`, `0.8.13`, `0.8.12`, `0.8.11`, `0.8.10`, `0.8.9`, `0.8.8`, `0.8.7`, `0.8.6`, `0.8.5`, `0.8.4`, `0.8.3` & `0.8.2`
+## Lots précédents — `0.8.17` à `0.8.2`
+- **`0.8.17`** : harmonisation du volume sonore du lecteur musical (**ReplayGain / EBU R128 LUFS**, lecture seule avec cache SQLite `track_loudness`, pré-analyse piste suivante, anti-clipping `-0,5 dBFS`, transition douce `180 ms`, contrôles Studio *Par piste / Par album* et cible `-18..-11 LUFS`, EN/FR).
 - **`0.8.16`** : intégration complète de la caméra **Insta360 Link / Link 2 / Link 2C** (worker stdlib M06 V4L2 + UVC XU Read-Modify-Write, `CameraService` M05, `profiles/<id>/cameras.json`, `Périphériques → Caméras`, catégorie **Caméra**, `10` actions M07 + `3` molettes Stream Deck+, widgets natifs `camera_control` avec aperçu direct libérable + fallback miroir OBS WebSocket et `camera_image` V4L2 auto-réparti, synchro live des gestes physiques, localisation intégrale EN/FR + règle permanente i18n dans `AGENTS.md`).
 - **`0.8.15`** : refonte complète UI lecteur de musique (`MusicNowPlayingView.qml`, `MusicWaveformView.qml` sans bordure, auto-fade 4 s, barre flottante déplaçable, `MusicBackdrop.qml` + 5 animations audio-réactives, `MusicPlaylistsSidebar.qml`) et harmonisation des 36 bulles d’aide (`design/EdgeToolTip.qml`).
 - **`0.8.14`** : optimisations de performance du lecteur de musique (connexions SQLite chaudes, cache miniatures pochettes `320 px` Pillow, icônes SVG, cache/pré-chargement waveform), nouvelle vue **Artistes**, filtres rapides **HD** & **Genre** (`MusicGenrePicker.qml` + `list-genres`) et correctif de l’ajout de dossier via le sélecteur système Studio.

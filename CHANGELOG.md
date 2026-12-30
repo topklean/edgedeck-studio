@@ -2,6 +2,22 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.18` (2026-12-30)
+
+### Lecteur de musique (`music_player`) — Enrichissement de pochettes v2, rendu HD, dos de pochette 3D & sélecteur manuel/en ligne
+- **Enrichissement de pochettes v2 (`backend/music_enrich.py`, `modules/music/StudioMusicEnrichSection.qml`)** :
+  - Nettoyage automatique des titres/artistes (`CD1`, `Deluxe Edition`, `Remastered`, `OST`, `FLAC`, `Various Artists`), 2e passe souple sans guillemets et repli par titre de piste sur **MusicBrainz / Cover Art Archive**, **Deezer** et **iTunes**.
+  - Nouvelle source publique gratuite **Wikipédia / Wikimedia** (`lookup_wikimedia`, filtrage SVG et images non carrées/`< 200 px`), activable dans Studio (`useWikimedia`, EN/FR).
+- **Rendu HD des pochettes (`backend/music_thumbs.py`, `backend/music_index.py`, `modules/music/MusicNowPlayingView.qml`)** :
+  - Miniatures de bibliothèque relevées à **`512 px` WebP Q90** (JPEG Q92 en repli) et utilisation de l’image originale HD (`coverFullUrl`, `768×768`) dans *Lecture en cours* avec ombre portée `MultiEffect` découplée sur une plaque dédiée (suppression du flou de re-rastérisation).
+- **Dos de pochette sur retournement 3D & rafraîchissement léger (`backend/music_index.py`, `modules/music/MusicNowPlayingView.qml`)** :
+  - Détection automatique des visuels verso (`back`, `rear`, `verso`, `backcover`, `inlay`, `tray`, etc.) dans le dossier de l’album, `Scans/`/`Covers/`/`Artwork/` et dossiers parents (colonne SQLite `back_cover_path`, migration douce) affichés au dos lors du retournement 3D.
+  - Rafraîchissement léger par dossier lors de *Ré-indexer* pour détecter immédiatement les fichiers `cover.jpg` / `back.jpg` ajoutés manuellement sans relire les tags audio, tout en préservant les surcharges manuelles.
+- **Sélecteur de pochette d’album (`modules/music/MusicCoverPicker.qml`, `backend/music_enrich.py`, `backend/music_pickers.py`, `backend/music_worker.py`, `core/MusicService.qml`)** :
+  - Overlay paresseux accessible depuis l’en-tête d’un album ou le menu contextuel `⋯` d’une piste (**Changer la pochette…**) : images locales du répertoire, jusqu’à 8 propositions en ligne (Deezer/iTunes/MusicBrainz/Wikipédia), bouton **Fichier local…** (sélecteur système lancé via `Process` dédié non bloquant) et bouton **Réinitialiser**.
+  - Localisation intégrale EN/FR (`+21` clés) et fiche d’idées futures [music-enrich-privacy-sources.md](docs/ideas/music-enrich-privacy-sources.md).
+- **Validation** : `tests/test_music_index.py`, `tests/test_music_enrich.py`, `tests/test_music_worker.py` (`19 PASS, 1 SKIP` Pillow), `tests/test_music_player.js` (`375`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS**.
+
 ## `0.8.17` (2026-12-30)
 
 ### Lecteur de musique (`music_player`) — Harmonisation du volume sonore (ReplayGain / EBU R128 LUFS)

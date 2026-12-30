@@ -48,6 +48,44 @@ Item {
         svc.enrichFinished()
     }
 
+    property var _coverPickCallback: null
+    property string _coverPickTrackPath: ""
+
+    function pickLocalCoverFile(startDir, trackPath, onDone) {
+        if (coverFilePickerProc.running) return
+        const dir = startDir || svc.coverPickerFolderPath || svc.effectiveFolder || ""
+        jobs._coverPickCallback = onDone || null
+        jobs._coverPickTrackPath = trackPath || svc.coverPickerTrackPath || ""
+        let cmd = ["python3", "-u", svc.backendScript, "pick-cover-image"]
+        if (dir) cmd.push(dir)
+        coverFilePickerProc.command = cmd
+        coverFilePickerProc.running = true
+    }
+
+    // Dedicated non-blocking Process for native OS image file picker
+    Process {
+        id: coverFilePickerProc
+        running: false
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = (text || "").trim()
+                const cb = jobs._coverPickCallback
+                const tpath = jobs._coverPickTrackPath
+                jobs._coverPickCallback = null
+                jobs._coverPickTrackPath = ""
+                if (!raw) return
+                try {
+                    const data = JSON.parse(raw)
+                    if (data && data.ok && !data.cancelled && data.path) {
+                        svc.applyAlbumCover(tpath || svc.coverPickerTrackPath, "local", data.path, cb)
+                    } else if (data && !data.ok && !data.cancelled && data.message) {
+                        svc.showFeedback(data.message)
+                    }
+                } catch (e) {}
+            }
+        }
+    }
+
     // Background incremental SQLite index scan with streaming --progress (supports 50K+ tracks + Stop)
     Process {
         id: scanIndexProc
