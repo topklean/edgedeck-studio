@@ -305,6 +305,30 @@ class TestMusicIndex(unittest.TestCase):
             self.assertEqual(res['count'], 1, f'Expected 1 track for {qkey}')
             self.assertEqual(res['tracks'][0]['artist'], 'Édith Piaf')
 
+    def test_manual_cover_prioritized_in_artist_groups(self):
+        import music_enrich as me
+        alb1 = self.music / 'Daft Punk' / 'Album A'
+        alb2 = self.music / 'Daft Punk' / 'Album Z'
+        alb1.mkdir(parents=True, exist_ok=True)
+        alb2.mkdir(parents=True, exist_ok=True)
+        t1 = alb1 / '01 - Track A.wav'
+        t2 = alb2 / '01 - Track Z.wav'
+        _write_wav(t1)
+        _write_wav(t2)
+        old_cover = alb2 / 'zzz_cover.jpg'
+        old_cover.write_bytes(b'\xff\xd8\xff\xe0OLD')
+        manual_cover = self.cache / 'aaa_manual.jpg'
+        manual_cover.parent.mkdir(parents=True, exist_ok=True)
+        manual_cover.write_bytes(b'\xff\xd8\xff\xe0MANUAL')
+
+        ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
+        res = me.apply_album_cover(str(t1), local_path=str(manual_cover), cache_root=self.cache)
+        self.assertTrue(res['ok'])
+
+        groups = mi.query_groups(mode='artists', cache_root=self.cache)
+        self.assertEqual(len(groups['groups']), 1)
+        self.assertTrue(groups['groups'][0]['coverUrl'].endswith('aaa_manual.jpg'))
+
 
 if __name__ == '__main__':
     unittest.main()

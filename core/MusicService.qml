@@ -783,12 +783,14 @@ Item {
         if (!data || !data.ok || !Array.isArray(data.tracks)) return
         svc.indexedGroupTracks = data.tracks
         if (svc.selectedGroupMeta && svc.selectedGroupMeta.key === data.groupKey) {
-            let cov = svc.selectedGroupMeta.coverUrl || ""
-            if (!cov) {
-                for (let i = 0; i < data.tracks.length; i++) {
-                    if (data.tracks[i] && data.tracks[i].coverUrl) { cov = data.tracks[i].coverUrl; break }
+            let cov = ""
+            for (let i = 0; i < data.tracks.length; i++) {
+                if (data.tracks[i] && data.tracks[i].coverUrl) {
+                    if (data.tracks[i].coverSource === "manual") { cov = data.tracks[i].coverUrl; break }
+                    if (!cov) cov = data.tracks[i].coverUrl
                 }
             }
+            if (!cov) cov = svc.selectedGroupMeta.coverUrl || ""
             svc.selectedGroupMeta = Object.assign({}, svc.selectedGroupMeta, {
                 count: Number(data.count) || data.tracks.length,
                 totalDuration: Number(data.totalDuration) || 0,

@@ -1136,7 +1136,10 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
                 COUNT(DISTINCT album_key) AS album_cnt,
                 COALESCE(SUM(duration), 0) AS total_dur,
                 COALESCE(SUM(lossless), 0) AS lossless_cnt,
-                MAX(CASE WHEN cover_path != '' THEN cover_path ELSE '' END) AS cover_path,
+                COALESCE(
+                    NULLIF(MAX(CASE WHEN cover_source = 'manual' AND cover_path != '' THEN cover_path ELSE '' END), ''),
+                    MAX(CASE WHEN cover_path != '' THEN cover_path ELSE '' END)
+                ) AS cover_path,
                 MIN(CASE WHEN year != '' THEN year ELSE NULL END) AS year_min,
                 COUNT(DISTINCT NULLIF(LOWER(COALESCE(NULLIF(album_artist, ''), artist)), '')) AS artist_cnt,
                 MAX(COALESCE(NULLIF(album_artist, ''), artist)) AS sample_artist,

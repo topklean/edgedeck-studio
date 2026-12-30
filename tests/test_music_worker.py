@@ -149,6 +149,7 @@ class TestMusicWorker(unittest.TestCase):
         uri1 = music_thumbs.thumbnail_url(cover_path, max_size=256, cache_root=cache_root)
         self.assertTrue(uri1.startswith('file://'))
         self.assertIn('/thumbs/', uri1)
+        self.assertTrue(uri1.endswith('.jpg') or uri1.endswith('.png'), f'Thumbnail must be Qt6-native jpg/png, got {uri1}')
         thumb_file = uri1[len('file://'):]
         self.assertTrue(os.path.isfile(thumb_file))
         with Image.open(thumb_file) as t_img:
