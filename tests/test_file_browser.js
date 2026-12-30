@@ -49,7 +49,7 @@ ok(studioWindowQml.includes('id: studioFileBrowserPopup') && studioWindowQml.inc
 ok(overlayQml.includes('id: headerDragHandle') && overlayQml.includes('card._hasCustomPos'), 'FileBrowserOverlay dialog card supports drag-and-drop repositioning');
 ok(musicPropsQml.includes('contextKey = "music_folder"') && musicPropsQml.includes('contextKey: "music_backdrop"'), 'StudioMusicPlayerProperties uses FileBrowserService for folders, playlists, audio files and backdrop');
 ok(obsAppQml.includes('contextKey: "obs_appearance"'), 'StudioObsAppearance uses FileBrowserService for widget images');
-ok(sdRuntimeQml.includes('contextKey: "streamdeck_image"') && sdRuntimeQml.includes('_applyPickedImagePath'), 'StreamDeckRuntime uses FileBrowserService for key/device images');
+ok(sdRuntimeQml.includes('contextKey: "streamdeck_image"') && sdRuntimeQml.includes('_applyPickedImagePath') && !sdRuntimeQml.includes('runtime.tr('), 'StreamDeckRuntime uses FileBrowserService for key/device images without undefined runtime.tr()');
 ok(profileMgrQml.includes('contextKey: "profile_avatar"') && shellQml.includes('fileBrowser: fileBrowserService'), 'ProfileManager uses FileBrowserService for profile avatars');
 
 const decimalFont = overlayQml.match(/font\.pixelSize\s*:\s*\d+\.\d+/g);

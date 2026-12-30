@@ -1388,10 +1388,12 @@ Singleton {
         const startDir = slash > 0 ? cur.slice(0, slash) : ""
         const fb = (runtime.host && runtime.host.fileBrowser) ? runtime.host.fileBrowser : null
         if (fb && typeof fb.open === "function") {
+            const i18n = (runtime.host && runtime.host.i18n && typeof runtime.host.i18n.t === "function") ? runtime.host.i18n : null
+            const titleStr = i18n ? i18n.t("streamdeck.pickImageTitle", null, "Choisir une image ou icône") : "Choisir une image ou icône"
             fb.open({
                 target: "studio",
                 mode: "file",
-                title: runtime.tr("streamdeck.pickImageTitle", null, "Choisir une image ou icône"),
+                title: titleStr,
                 startDir: startDir,
                 extensions: [".png", ".jpg", ".jpeg", ".webp", ".svg"],
                 thumbnails: true,
