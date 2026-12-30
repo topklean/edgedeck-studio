@@ -25,15 +25,24 @@ Item {
     property string viewLayout: "grid"   // "grid" | "list" | "details"
     property bool showHidden: false
     property string searchQuery: ""
+    property string sortBy: "name"       // "name" | "type" | "size" | "modified"
+    property bool sortAsc: true
 
     // Current directory listing
     property string currentDir: ""
     property string parentDir: ""
     property var breadcrumbs: []
     property var shortcuts: []
+    property var _rawEntries: []
     property var entries: []
     property bool truncated: false
     property var selectedPaths: []
+
+    // Navigation history (Back / Forward)
+    property var _history: []
+    property int _historyIndex: -1
+    readonly property bool canGoBack: _historyIndex > 0
+    readonly property bool canGoForward: _historyIndex >= 0 && _historyIndex < (_history.length - 1)
 
     // Worker & loading state
     property bool loading: false
@@ -65,12 +74,17 @@ Item {
             : (svc.thumbnails ? "grid" : "list")
         svc.showHidden = !!opts.showHidden
         svc.searchQuery = ""
+        svc.sortBy = "name"
+        svc.sortAsc = true
         svc.selectedPaths = []
+        svc._rawEntries = []
         svc.entries = []
         svc.breadcrumbs = []
+        svc._history = []
+        svc._historyIndex = -1
         svc.errorMessage = ""
         svc.opened = true
-        svc.navigate(String(opts.startDir || ""))
+        svc.navigate(String(opts.startDir || ""), true)
     }
 
     function _hasImageExtensions(exts) {
@@ -83,7 +97,47 @@ Item {
         return false
     }
 
-    function navigate(dirPath) {
+    function _sortEntries(list) {
+        if (!Array.isArray(list) || list.length <= 1) return Array.isArray(list) ? list.slice() : []
+        const by = svc.sortBy || "name"
+        const mul = svc.sortAsc ? 1 : -1
+        const copy = list.slice()
+        copy.sort(function(a, b) {
+            const ad = a && a.isDir ? 0 : 1
+            const bd = b && b.isDir ? 0 : 1
+            if (ad !== bd) return ad - bd
+            if (by === "size") {
+                const diff = (Number(a.size) || 0) - (Number(b.size) || 0)
+                if (diff !== 0) return diff * mul
+            } else if (by === "modified") {
+                const diff = (Number(a.modifiedMs) || 0) - (Number(b.modifiedMs) || 0)
+                if (diff !== 0) return diff * mul
+            } else if (by === "type") {
+                const ae = String(a.ext || "").toLowerCase()
+                const be = String(b.ext || "").toLowerCase()
+                if (ae !== be) return (ae < be ? -1 : 1) * mul
+            }
+            const an = String(a.name || "").toLowerCase()
+            const bn = String(b.name || "").toLowerCase()
+            if (an !== bn) return (an < bn ? -1 : 1) * mul
+            return 0
+        })
+        return copy
+    }
+
+    function setSort(column) {
+        const col = (column === "type" || column === "size" || column === "modified") ? column : "name"
+        if (svc.sortBy === col) {
+            svc.sortAsc = !svc.sortAsc
+        } else {
+            svc.sortBy = col
+            svc.sortAsc = (col === "name" || col === "type")
+        }
+        svc.entries = svc._sortEntries(svc._rawEntries)
+    }
+
+    function navigate(dirPath, recordHistory) {
+        const shouldRecord = recordHistory !== false
         svc.loading = true
         svc.errorMessage = ""
         svc.selectedPaths = []
@@ -101,13 +155,26 @@ Item {
             if (reqId !== svc._latestListReqId) return
             svc.loading = false
             if (resp && resp.ok) {
-                svc.currentDir = String(resp.currentDir || "")
+                const resolvedDir = String(resp.currentDir || "")
+                svc.currentDir = resolvedDir
                 svc.parentDir = String(resp.parentDir || "")
                 svc.breadcrumbs = Array.isArray(resp.breadcrumbs) ? resp.breadcrumbs : []
                 svc.shortcuts = Array.isArray(resp.shortcuts) ? resp.shortcuts : []
-                svc.entries = Array.isArray(resp.entries) ? resp.entries : []
+                svc._rawEntries = Array.isArray(resp.entries) ? resp.entries : []
+                svc.entries = svc._sortEntries(svc._rawEntries)
                 svc.truncated = !!resp.truncated
                 svc.errorMessage = ""
+                if (shouldRecord && resolvedDir) {
+                    const curInHist = (svc._historyIndex >= 0 && svc._historyIndex < svc._history.length)
+                        ? svc._history[svc._historyIndex] : ""
+                    if (curInHist !== resolvedDir) {
+                        const nextHist = svc._history.slice(0, svc._historyIndex + 1)
+                        nextHist.push(resolvedDir)
+                        if (nextHist.length > 50) nextHist.shift()
+                        svc._history = nextHist
+                        svc._historyIndex = nextHist.length - 1
+                    }
+                }
             } else {
                 const err = (resp && resp.error) ? String(resp.error) : "read_error"
                 if (err === "worker_missing" && !svc._autoBuildAttempted) {
@@ -120,13 +187,25 @@ Item {
         svc._latestListReqId = reqId
     }
 
+    function goBack() {
+        if (!canGoBack) return
+        _historyIndex = _historyIndex - 1
+        navigate(_history[_historyIndex], false)
+    }
+
+    function goForward() {
+        if (!canGoForward) return
+        _historyIndex = _historyIndex + 1
+        navigate(_history[_historyIndex], false)
+    }
+
     function goParent() {
         if (parentDir && parentDir.length > 0 && parentDir !== currentDir)
-            navigate(parentDir)
+            navigate(parentDir, true)
     }
 
     function refresh() {
-        navigate(currentDir)
+        navigate(currentDir, false)
     }
 
     function setSearch(q) {
@@ -138,7 +217,7 @@ Item {
 
     function toggleShowHidden() {
         showHidden = !showHidden
-        navigate(currentDir)
+        navigate(currentDir, false)
     }
 
     function setViewLayout(layout) {

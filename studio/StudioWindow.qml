@@ -745,6 +745,10 @@ FloatingWindow {
         closePolicy: Popup.NoAutoClose
         background: Item {}
         visible: !!(win.service && win.service.fileBrowser && win.service.fileBrowser.opened && win.service.fileBrowser.target === "studio")
+        Keys.onEscapePressed: event => {
+            event.accepted = true
+            if (win.service && win.service.fileBrowser) win.service.fileBrowser.cancel()
+        }
         contentItem: Dashboard.FileBrowserOverlay {
             id: studioFileBrowser
             browserService: win.service ? win.service.fileBrowser : null

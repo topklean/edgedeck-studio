@@ -77,8 +77,109 @@ Item {
     readonly property bool showSidebar: card.width >= 520
     readonly property bool compactDeck: height < 440
 
+    property bool editingPath: false
+
+    function openPathEditor() {
+        if (!browserService) return
+        editingPath = true
+        pathEditInput.text = browserService.currentDir || ""
+        Qt.callLater(() => {
+            pathEditInput.forceActiveFocus()
+            pathEditInput.selectAll()
+        })
+    }
+
+    function closePathEditor() {
+        editingPath = false
+        overlay.forceActiveFocus()
+    }
+
+    function sortIndicator(col) {
+        if (!browserService || browserService.sortBy !== col) return ""
+        return browserService.sortAsc ? " ▲" : " ▼"
+    }
+
+    function extensionsSummary() {
+        if (!browserService || browserService.mode === "folder") return ""
+        const exts = browserService.extensions
+        if (!Array.isArray(exts) || exts.length === 0) return ""
+        return exts.slice(0, 6).map(e => "*" + e).join(", ") + (exts.length > 6 ? "…" : "")
+    }
+
     onIsOpenChanged: {
-        if (isOpen) card._hasCustomPos = false
+        if (isOpen) {
+            card._hasCustomPos = false
+            editingPath = false
+            Qt.callLater(() => overlay.forceActiveFocus())
+        }
+    }
+
+    focus: isOpen
+    Keys.onEscapePressed: event => {
+        event.accepted = true
+        if (editingPath) {
+            closePathEditor()
+            return
+        }
+        if (filterInput.activeFocus && filterInput.text.length > 0) {
+            filterInput.text = ""
+            if (browserService) browserService.setSearch("")
+            overlay.forceActiveFocus()
+            return
+        }
+        if (browserService) browserService.cancel()
+    }
+    Keys.onReturnPressed: event => {
+        if (editingPath || filterInput.activeFocus) return
+        if (browserService && confirmBtn.canConfirm) {
+            event.accepted = true
+            browserService.confirmSelection()
+        }
+    }
+    Keys.onEnterPressed: event => {
+        if (editingPath || filterInput.activeFocus) return
+        if (browserService && confirmBtn.canConfirm) {
+            event.accepted = true
+            browserService.confirmSelection()
+        }
+    }
+    Keys.onPressed: event => {
+        if (!browserService || !isOpen) return
+        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_L) {
+            event.accepted = true
+            openPathEditor()
+            return
+        }
+        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_F) {
+            event.accepted = true
+            filterInput.forceActiveFocus()
+            filterInput.selectAll()
+            return
+        }
+        if ((event.modifiers & Qt.ControlModifier) && event.key === Qt.Key_H) {
+            event.accepted = true
+            browserService.toggleShowHidden()
+            return
+        }
+        if (event.key === Qt.Key_F5) {
+            event.accepted = true
+            browserService.refresh()
+            return
+        }
+        if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Left) {
+            event.accepted = true
+            browserService.goBack()
+            return
+        }
+        if ((event.modifiers & Qt.AltModifier) && event.key === Qt.Key_Right) {
+            event.accepted = true
+            browserService.goForward()
+            return
+        }
+        if (event.key === Qt.Key_Backspace && !editingPath && !filterInput.activeFocus) {
+            event.accepted = true
+            browserService.goParent()
+        }
     }
 
     // Dimmed click-outside backdrop
@@ -284,18 +385,78 @@ Item {
                 }
             }
 
-            // NAVIGATION BAR: Parent button + clickable breadcrumbs + search filter
+            // NAVIGATION BAR: Back / Forward / Parent / Refresh + breadcrumbs (or direct path edit) + filter
             RowLayout {
                 Layout.fillWidth: true
-                spacing: 6
+                spacing: 5
+
+                // Back button
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 34
+                    radius: 8
+                    readonly property bool canAct: !!overlay.browserService && overlay.browserService.canGoBack
+                    opacity: canAct ? 1.0 : 0.38
+                    color: (canAct && backBtnArea.containsMouse)
+                        ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
+                        : overlay.surfaceCol
+                    border.width: 1
+                    border.color: (canAct && backBtnArea.containsMouse) ? overlay.accentCol : overlay.borderCol
+                    Text {
+                        anchors.centerIn: parent
+                        text: "←"
+                        color: overlay.textCol
+                        font.pixelSize: overlay.fontPx(14)
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                    MouseArea {
+                        id: backBtnArea
+                        anchors.fill: parent
+                        enabled: parent.canAct
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: overlay.browserService.goBack()
+                    }
+                }
+
+                // Forward button
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 34
+                    radius: 8
+                    readonly property bool canAct: !!overlay.browserService && overlay.browserService.canGoForward
+                    opacity: canAct ? 1.0 : 0.38
+                    color: (canAct && fwdBtnArea.containsMouse)
+                        ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
+                        : overlay.surfaceCol
+                    border.width: 1
+                    border.color: (canAct && fwdBtnArea.containsMouse) ? overlay.accentCol : overlay.borderCol
+                    Text {
+                        anchors.centerIn: parent
+                        text: "→"
+                        color: overlay.textCol
+                        font.pixelSize: overlay.fontPx(14)
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                    MouseArea {
+                        id: fwdBtnArea
+                        anchors.fill: parent
+                        enabled: parent.canAct
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: overlay.browserService.goForward()
+                    }
+                }
 
                 // Parent folder button
                 Rectangle {
-                    Layout.preferredWidth: 34
+                    Layout.preferredWidth: 32
                     Layout.preferredHeight: 34
                     radius: 8
                     readonly property bool canUp: !!overlay.browserService && overlay.browserService.parentDir.length > 0
-                    opacity: canUp ? 1.0 : 0.4
+                    opacity: canUp ? 1.0 : 0.38
                     color: (canUp && upBtnArea.containsMouse)
                         ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
                         : overlay.surfaceCol
@@ -305,7 +466,7 @@ Item {
                         anchors.centerIn: parent
                         text: "↑"
                         color: overlay.textCol
-                        font.pixelSize: overlay.fontPx(15)
+                        font.pixelSize: overlay.fontPx(14)
                         font.bold: true
                         textFormat: Text.PlainText
                     }
@@ -319,73 +480,159 @@ Item {
                     }
                 }
 
-                // Breadcrumbs strip
+                // Refresh button
+                Rectangle {
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 34
+                    radius: 8
+                    color: refreshBtnArea.containsMouse
+                        ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
+                        : overlay.surfaceCol
+                    border.width: 1
+                    border.color: refreshBtnArea.containsMouse ? overlay.accentCol : overlay.borderCol
+                    Text {
+                        anchors.centerIn: parent
+                        text: "↻"
+                        color: overlay.textCol
+                        font.pixelSize: overlay.fontPx(15)
+                        font.bold: true
+                        textFormat: Text.PlainText
+                    }
+                    MouseArea {
+                        id: refreshBtnArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: if (overlay.browserService) overlay.browserService.refresh()
+                    }
+                }
+
+                // Breadcrumbs strip + direct path editor toggle (Ctrl+L)
                 Rectangle {
                     Layout.fillWidth: true
                     Layout.preferredHeight: 34
                     radius: 8
                     color: overlay.surfaceCol
                     border.width: 1
-                    border.color: overlay.borderCol
+                    border.color: overlay.editingPath ? overlay.accentCol : overlay.borderCol
                     clip: true
 
-                    Flickable {
-                        id: crumbFlick
+                    RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 6
-                        anchors.rightMargin: 6
-                        contentWidth: crumbRow.implicitWidth
-                        contentHeight: height
-                        boundsBehavior: Flickable.StopAtBounds
-                        onContentWidthChanged: {
-                            if (contentWidth > width) contentX = contentWidth - width
-                            else contentX = 0
+                        anchors.rightMargin: 4
+                        spacing: 4
+
+                        TextInput {
+                            id: pathEditInput
+                            visible: overlay.editingPath
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            verticalAlignment: TextInput.AlignVCenter
+                            color: overlay.textCol
+                            font.pixelSize: overlay.fontPx(12)
+                            clip: true
+                            maximumLength: 1024
+                            Keys.onReturnPressed: {
+                                const target = text.trim()
+                                overlay.closePathEditor()
+                                if (target.length > 0 && overlay.browserService)
+                                    overlay.browserService.navigate(target)
+                            }
+                            Keys.onEscapePressed: overlay.closePathEditor()
                         }
 
-                        Row {
-                            id: crumbRow
-                            height: parent.height
-                            spacing: 2
-                            Repeater {
-                                model: overlay.browserService ? overlay.browserService.breadcrumbs : []
-                                delegate: Row {
-                                    required property int index
-                                    required property var modelData
-                                    height: crumbRow.height
-                                    spacing: 2
+                        Flickable {
+                            id: crumbFlick
+                            visible: !overlay.editingPath
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            contentWidth: crumbRow.implicitWidth
+                            contentHeight: height
+                            boundsBehavior: Flickable.StopAtBounds
+                            onContentWidthChanged: {
+                                if (contentWidth > width) contentX = contentWidth - width
+                                else contentX = 0
+                            }
 
-                                    Text {
-                                        visible: index > 1
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        text: "/"
-                                        color: overlay.mutedCol
-                                        font.pixelSize: overlay.fontPx(11)
-                                        textFormat: Text.PlainText
-                                    }
-                                    Rectangle {
-                                        anchors.verticalCenter: parent.verticalCenter
-                                        height: 24
-                                        width: crumbLbl.implicitWidth + 12
-                                        radius: 6
-                                        color: crumbArea.containsMouse
-                                            ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
-                                            : "transparent"
+                            Row {
+                                id: crumbRow
+                                height: parent.height
+                                spacing: 2
+                                Repeater {
+                                    model: overlay.browserService ? overlay.browserService.breadcrumbs : []
+                                    delegate: Row {
+                                        required property int index
+                                        required property var modelData
+                                        height: crumbRow.height
+                                        spacing: 2
+
                                         Text {
-                                            id: crumbLbl
-                                            anchors.centerIn: parent
-                                            text: modelData.label || "/"
-                                            color: (index === (overlay.browserService.breadcrumbs.length - 1)) ? overlay.accentCol : overlay.textCol
+                                            visible: index > 1
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            text: "/"
+                                            color: overlay.mutedCol
                                             font.pixelSize: overlay.fontPx(11)
-                                            font.bold: index === (overlay.browserService.breadcrumbs.length - 1)
                                             textFormat: Text.PlainText
                                         }
-                                        MouseArea {
-                                            id: crumbArea
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: overlay.browserService.navigate(modelData.path)
+                                        Rectangle {
+                                            anchors.verticalCenter: parent.verticalCenter
+                                            height: 24
+                                            width: crumbLbl.implicitWidth + 12
+                                            radius: 6
+                                            color: crumbArea.containsMouse
+                                                ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
+                                                : "transparent"
+                                            Text {
+                                                id: crumbLbl
+                                                anchors.centerIn: parent
+                                                text: modelData.label || "/"
+                                                color: (index === (overlay.browserService.breadcrumbs.length - 1)) ? overlay.accentCol : overlay.textCol
+                                                font.pixelSize: overlay.fontPx(11)
+                                                font.bold: index === (overlay.browserService.breadcrumbs.length - 1)
+                                                textFormat: Text.PlainText
+                                            }
+                                            MouseArea {
+                                                id: crumbArea
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: overlay.browserService.navigate(modelData.path)
+                                            }
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Toggle direct path editing (Ctrl+L)
+                        Rectangle {
+                            Layout.preferredWidth: 26
+                            Layout.preferredHeight: 26
+                            radius: 6
+                            color: editPathArea.containsMouse
+                                ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.20)
+                                : "transparent"
+                            Text {
+                                anchors.centerIn: parent
+                                text: overlay.editingPath ? "✓" : "✎"
+                                color: overlay.editingPath || editPathArea.containsMouse ? overlay.accentCol : overlay.mutedCol
+                                font.pixelSize: overlay.fontPx(12)
+                                textFormat: Text.PlainText
+                            }
+                            MouseArea {
+                                id: editPathArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    if (overlay.editingPath) {
+                                        const target = pathEditInput.text.trim()
+                                        overlay.closePathEditor()
+                                        if (target.length > 0 && overlay.browserService)
+                                            overlay.browserService.navigate(target)
+                                    } else {
+                                        overlay.openPathEditor()
                                     }
                                 }
                             }
@@ -750,44 +997,84 @@ Item {
                                 anchors.rightMargin: 10
                                 spacing: 8
 
-                                Text {
+                                Item {
                                     Layout.fillWidth: true
-                                    text: overlay.tr("fileBrowser.colName", null, "Nom")
-                                    color: overlay.mutedCol
-                                    font.pixelSize: overlay.fontPx(11)
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.fill: parent
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: overlay.tr("fileBrowser.colName", null, "Nom") + overlay.sortIndicator("name")
+                                        color: (overlay.browserService && overlay.browserService.sortBy === "name") ? overlay.accentCol : overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: if (overlay.browserService) overlay.browserService.setSort("name")
+                                    }
                                 }
-                                Text {
-                                    Layout.preferredWidth: Math.round(68 * overlay.uiScale)
-                                    text: overlay.tr("fileBrowser.colType", null, "Type")
-                                    color: overlay.mutedCol
-                                    font.pixelSize: overlay.fontPx(11)
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
+                                Item {
+                                    Layout.preferredWidth: Math.round(74 * overlay.uiScale)
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.fill: parent
+                                        verticalAlignment: Text.AlignVCenter
+                                        text: overlay.tr("fileBrowser.colType", null, "Type") + overlay.sortIndicator("type")
+                                        color: (overlay.browserService && overlay.browserService.sortBy === "type") ? overlay.accentCol : overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: if (overlay.browserService) overlay.browserService.setSort("type")
+                                    }
                                 }
-                                Text {
-                                    Layout.preferredWidth: Math.round(72 * overlay.uiScale)
-                                    horizontalAlignment: Text.AlignRight
-                                    text: overlay.tr("fileBrowser.colSize", null, "Taille")
-                                    color: overlay.mutedCol
-                                    font.pixelSize: overlay.fontPx(11)
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
+                                Item {
+                                    Layout.preferredWidth: Math.round(78 * overlay.uiScale)
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.fill: parent
+                                        verticalAlignment: Text.AlignVCenter
+                                        horizontalAlignment: Text.AlignRight
+                                        text: overlay.tr("fileBrowser.colSize", null, "Taille") + overlay.sortIndicator("size")
+                                        color: (overlay.browserService && overlay.browserService.sortBy === "size") ? overlay.accentCol : overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: if (overlay.browserService) overlay.browserService.setSort("size")
+                                    }
                                 }
-                                Text {
+                                Item {
                                     visible: overlay.width >= 560
-                                    Layout.preferredWidth: Math.round(122 * overlay.uiScale)
-                                    horizontalAlignment: Text.AlignRight
-                                    text: overlay.tr("fileBrowser.colModified", null, "Modifié")
-                                    color: overlay.mutedCol
-                                    font.pixelSize: overlay.fontPx(11)
-                                    font.bold: true
-                                    elide: Text.ElideRight
-                                    textFormat: Text.PlainText
+                                    Layout.preferredWidth: Math.round(128 * overlay.uiScale)
+                                    Layout.fillHeight: true
+                                    Text {
+                                        anchors.fill: parent
+                                        verticalAlignment: Text.AlignVCenter
+                                        horizontalAlignment: Text.AlignRight
+                                        text: overlay.tr("fileBrowser.colModified", null, "Modifié") + overlay.sortIndicator("modified")
+                                        color: (overlay.browserService && overlay.browserService.sortBy === "modified") ? overlay.accentCol : overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: if (overlay.browserService) overlay.browserService.setSort("modified")
+                                    }
                                 }
                             }
                         }
@@ -940,7 +1227,10 @@ Item {
                         if (overlay.browserService.mode === "folder")
                             return overlay.browserService.currentDir || ""
                         const n = overlay.browserService.selectedPaths.length
-                        if (n === 0) return overlay.tr("fileBrowser.selectHint", null, "Sélectionne un fichier (double-clic pour valider)")
+                        const extInfo = overlay.extensionsSummary()
+                        if (n === 0) return extInfo
+                            ? (overlay.tr("fileBrowser.selectHint", null, "Sélectionne un fichier (double-clic pour valider)") + " · " + extInfo)
+                            : overlay.tr("fileBrowser.selectHint", null, "Sélectionne un fichier (double-clic pour valider)")
                         if (n === 1) return overlay.browserService.selectedPaths[0].split("/").pop()
                         return overlay.tr("fileBrowser.selectedCount", { count: n }, n + " fichiers sélectionnés")
                     }
