@@ -129,6 +129,7 @@ var catalog = [
  {kind:'camera_image',name:'Image & Focus caméra',group:'Caméra',w:22,h:14,mw:14,mh:8},
  {kind:'clock',name:'Horloge',group:'Utilitaires',w:14,h:6,mw:6,mh:3},
  {kind:'date',name:'Date',group:'Utilitaires',w:18,h:5,mw:8,mh:3},
+ {kind:'weather',name:'Météo & prévisions',group:'Utilitaires',w:28,h:12,mw:10,mh:6},
  {kind:'text',name:'Texte / note',group:'Utilitaires',w:16,h:6,mw:4,mh:3},
  {kind:'group_frame',name:'Cadre de regroupement',group:'Utilitaires',backdrop:true,w:24,h:12,mw:6,mh:4},
  {kind:'image',name:'Image locale',group:'Utilitaires',w:20,h:12,mw:4,mh:3},

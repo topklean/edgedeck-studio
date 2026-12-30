@@ -11,6 +11,7 @@
   - `0.8.2` : support complet **Elgato Stream Deck+** (`4×2` touches `120×120`, 4 molettes rotatives, bande tactile LCD `800×100` 4 zones, 6 actions molette), option **Éteindre tous les Stream Deck** (`sd_sleep` `allDevices`) + **réveil groupé**, documentation active compactée (`2 412` clés `en`/`fr`).
 - **0.8.x (ouvert)** : qualification matérielle complète (`smoke` Wayland + `tst_AudioRouting.qml` avec `QtMultimedia`), suivi de [TECH_DEBT.md](TECH_DEBT.md) au fil de l’eau, et refonte UX du lecteur musical ci-dessous.
 - **Lot 17 (reporté, non engagé)** : Android Wi-Fi/USB, IPC supplémentaire, renderers alternatifs, plugins tiers.
+- **Refonte Tenor & Multiplateforme (cadrée, non engagée)** : voir [ROADMAP_TENOR.md](ROADMAP_TENOR.md) (daemon natif `edgedeck-core`, bus WebSocket `tenor-web.folio`, HAL OS via FFI C, sortie de Quickshell en 6 phases).
 
 ## Prochaines étapes — Refonte UX du lecteur musical (`music_player`)
 - **Lots A & B (clos sur `main` en `0.8.19`)** : sélecteur de playlists unique (`MusicPlaylistListContent.qml`), navigation retour clarifiée (`←` unique + **▶ Lecture**), barre supérieure fixe (tri + Grille/Liste dans la barre filtres), purge doublons & overlays unifiés, cibles tactiles `32–42 px`, polices `≥ 11/13 px`, bandeau d’album fusionné, titre `0.95` ombré + pilules temps + 1er tap pochette = réveil chrome, option Studio retournement 3D 30 s, bouton Recentrer dock & icône `refresh` symétrique.

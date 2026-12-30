@@ -1,0 +1,353 @@
+import tenor.io.BufferedReader;
+import tenor.io.InputStreamReader;
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.net.http.HttpClient;
+import tenor.net.http.Request;
+import tenor.net.http.Response;
+
+/**
+ * EdgeDeck Studio — Native Tenor Weather Worker (M06).
+ *
+ * Persistent JSON-lines RPC worker backed by Open-Meteo (zero API key):
+ *   - {"id": N, "cmd": "ping"}
+ *   - {"id": N, "cmd": "search-city", "query": "Paris", "lang": "fr"}
+ *   - {"id": N, "cmd": "fetch", "lat": 48.85, "lon": 2.35, "units": "metric", "cachePath": "..."}
+ */
+public class WeatherWorker {
+    public static void main(String[] args) throws Exception {
+        try (HttpClient client = new HttpClient()) {
+            if (args.length >= 2 and args[0].equals("--once")) {
+                JSONObject req = JSON.parse(args[1]).asObject();
+                JSONObject resp = handleRequest(client, req);
+                System.out.println(resp.toString());
+                System.out.flush();
+                return;
+            }
+            BufferedReader reader = new BufferedReader(
+                    new InputStreamReader(System.in, StandardCharsets.UTF_8));
+            String line = reader.readLine();
+            while (line != None) {
+                String trimmed = line.trim();
+                if (not trimmed.isEmpty()) {
+                    JSONObject resp;
+                    try {
+                        JSONObject req = JSON.parse(trimmed).asObject();
+                        resp = handleRequest(client, req);
+                    } catch (Exception e) {
+                        resp = new JSONObject()
+                                .put("ok", false)
+                                .put("error", safeMessage(e));
+                    }
+                    System.out.println(resp.toString());
+                    System.out.flush();
+                }
+                line = reader.readLine();
+            }
+        }
+    }
+
+    private static JSONObject handleRequest(HttpClient client, JSONObject req) {
+        int32 id = readInt32(req, "id", 0);
+        String cmd = req.optString("cmd", "");
+        if (cmd.equals("ping")) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("engine", "tenor")
+                    .put("version", "1");
+        }
+        if (cmd.equals("search-city")) {
+            return handleSearchCity(client, id, req);
+        }
+        if (cmd.equals("fetch")) {
+            return handleFetch(client, id, req);
+        }
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", false)
+                .put("error", "unknown command: " + cmd);
+    }
+
+    private static JSONObject handleSearchCity(HttpClient client, int32 id, JSONObject req) {
+        String query = req.optString("query", "").trim();
+        String lang = req.optString("lang", "en").trim();
+        if (not lang.equals("fr")) {
+            lang = "en";
+        }
+        if (query.length() < 2) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("results", new JSONArray());
+        }
+        try {
+            String url = "https://geocoding-api.open-meteo.com/v1/search?name="
+                    + urlEncode(query)
+                    + "&count=8&language=" + lang + "&format=json";
+            Response resp = client.send(Request.get(url));
+            if (resp.getCode() != 200) {
+                return new JSONObject()
+                        .put("id", id)
+                        .put("ok", false)
+                        .put("error", "HTTP " + resp.getCode());
+            }
+            JSONObject root = JSON.parse(resp.getText()).asObject();
+            JSONArray out = new JSONArray();
+            if (root.has("results") and (not root.isNull("results"))) {
+                JSONArray raw = root.getJSONArray("results");
+                for (uint64 i = 0; i < raw.size(); i = i + 1) {
+                    JSONObject item = raw.getJSONObject(i);
+                    JSONObject city = new JSONObject()
+                            .put("name", item.optString("name", ""))
+                            .put("admin1", item.optString("admin1", ""))
+                            .put("country", item.optString("country", ""))
+                            .put("countryCode", item.optString("country_code", ""))
+                            .put("timezone", item.optString("timezone", "auto"));
+                    copyField(item, "latitude", city, "lat");
+                    copyField(item, "longitude", city, "lon");
+                    out.add(city);
+                }
+            }
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("results", out);
+        } catch (Exception e) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", false)
+                    .put("error", safeMessage(e));
+        }
+    }
+
+    private static JSONObject handleFetch(HttpClient client, int32 id, JSONObject req) {
+        String latStr = readCoordStr(req, "lat", "48.8566");
+        String lonStr = readCoordStr(req, "lon", "2.3522");
+        String units = req.optString("units", "metric");
+        boolean imperial = units.equals("imperial");
+        String cachePath = req.optString("cachePath", "").trim();
+
+        String url = "https://api.open-meteo.com/v1/forecast?latitude=" + latStr
+                + "&longitude=" + lonStr
+                + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day,precipitation"
+                + "&hourly=temperature_2m,weather_code,precipitation_probability,is_day"
+                + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,uv_index_max"
+                + "&forecast_days=6&timezone=auto";
+        if (imperial) {
+            url = url + "&temperature_unit=fahrenheit&wind_speed_unit=mph";
+        }
+
+        try {
+            Response resp = client.send(Request.get(url));
+            if (resp.getCode() != 200) {
+                return fallbackCache(id, cachePath, "HTTP " + resp.getCode());
+            }
+            JSONObject raw = JSON.parse(resp.getText()).asObject();
+            JSONObject normalized = normalizeForecast(raw, imperial ? "imperial" : "metric");
+            if (not cachePath.isEmpty()) {
+                saveCache(cachePath, normalized);
+            }
+            normalized.put("id", id);
+            normalized.put("ok", true);
+            normalized.put("offline", false);
+            return normalized;
+        } catch (Exception e) {
+            return fallbackCache(id, cachePath, safeMessage(e));
+        }
+    }
+
+    private static JSONObject normalizeForecast(JSONObject raw, String units) {
+        JSONObject curRaw = raw.getJSONObject("current");
+        String curTime = curRaw.optString("time", "");
+        JSONObject current = new JSONObject()
+                .put("humidity", readInt32(curRaw, "relative_humidity_2m", 0))
+                .put("code", readInt32(curRaw, "weather_code", 0))
+                .put("isDay", readInt32(curRaw, "is_day", 1) != 0);
+        copyField(curRaw, "temperature_2m", current, "temp");
+        copyField(curRaw, "apparent_temperature", current, "apparent");
+        copyField(curRaw, "wind_speed_10m", current, "wind");
+        copyField(curRaw, "precipitation", current, "precip");
+
+        // Hourly: pick next 8 hourly slots starting from current local hour
+        JSONArray hourlyOut = new JSONArray();
+        if (raw.has("hourly") and (not raw.isNull("hourly"))) {
+            JSONObject hRaw = raw.getJSONObject("hourly");
+            JSONArray hTimes = hRaw.getJSONArray("time");
+            JSONArray hTemps = hRaw.getJSONArray("temperature_2m");
+            JSONArray hCodes = hRaw.getJSONArray("weather_code");
+            JSONArray hProbs = hRaw.getJSONArray("precipitation_probability");
+            JSONArray hDays = hRaw.getJSONArray("is_day");
+
+            String curHourPrefix = curTime.length() >= 13 ? curTime.substring(0, 13) : "";
+            uint64 startIdx = 0;
+            if (not curHourPrefix.isEmpty()) {
+                for (uint64 i = 0; i < hTimes.size(); i = i + 1) {
+                    String ht = hTimes.getString(i);
+                    if (ht.compareTo(curHourPrefix) >= 0) {
+                        startIdx = i;
+                        break;
+                    }
+                }
+            }
+            uint64 added = 0;
+            for (uint64 i = startIdx; i < hTimes.size() and added < 8; i = i + 1) {
+                String fullT = hTimes.getString(i);
+                String shortT = fullT.length() >= 16 ? fullT.substring(11, 16) : fullT;
+                JSONObject slot = new JSONObject()
+                        .put("time", shortT)
+                        .put("iso", fullT)
+                        .put("code", readArrInt32(hCodes, i, 0))
+                        .put("precipProb", readArrInt32(hProbs, i, 0))
+                        .put("isDay", readArrInt32(hDays, i, 1) != 0);
+                copyArrField(hTemps, i, slot, "temp");
+                hourlyOut.add(slot);
+                added = added + 1;
+            }
+        }
+
+        // Daily: next 5 days
+        JSONArray dailyOut = new JSONArray();
+        if (raw.has("daily") and (not raw.isNull("daily"))) {
+            JSONObject dRaw = raw.getJSONObject("daily");
+            JSONArray dTimes = dRaw.getJSONArray("time");
+            JSONArray dCodes = dRaw.getJSONArray("weather_code");
+            JSONArray dMax = dRaw.getJSONArray("temperature_2m_max");
+            JSONArray dMin = dRaw.getJSONArray("temperature_2m_min");
+            JSONArray dProb = dRaw.getJSONArray("precipitation_probability_max");
+            JSONArray dUv = dRaw.getJSONArray("uv_index_max");
+
+            uint64 count = dTimes.size() < 5 ? dTimes.size() : (uint64) 5;
+            for (uint64 i = 0; i < count; i = i + 1) {
+                JSONObject day = new JSONObject()
+                        .put("date", dTimes.getString(i))
+                        .put("code", readArrInt32(dCodes, i, 0))
+                        .put("precipProb", readArrInt32(dProb, i, 0));
+                copyArrField(dMax, i, day, "max");
+                copyArrField(dMin, i, day, "min");
+                copyArrField(dUv, i, day, "uvMax");
+                dailyOut.add(day);
+            }
+        }
+
+        return new JSONObject()
+                .put("updatedAt", curTime)
+                .put("timezone", raw.optString("timezone", "auto"))
+                .put("units", units)
+                .put("current", current)
+                .put("hourly", hourlyOut)
+                .put("daily", dailyOut);
+    }
+
+    private static void copyField(JSONObject src, String srcKey, JSONObject dst, String dstKey) {
+        if (src.has(srcKey) and (not src.isNull(srcKey))) {
+            dst.put(dstKey, src.get(srcKey));
+        } else {
+            dst.put(dstKey, 0);
+        }
+    }
+
+    private static void copyArrField(JSONArray arr, uint64 idx, JSONObject dst, String dstKey) {
+        if (idx < arr.size() and (not arr.isNull(idx))) {
+            dst.put(dstKey, arr.get(idx));
+        } else {
+            dst.put(dstKey, 0);
+        }
+    }
+
+    private static String readCoordStr(JSONObject obj, String key, String fallback) {
+        if (obj.has(key) and (not obj.isNull(key))) {
+            String s = obj.get(key).toString().trim();
+            if (not s.isEmpty()) {
+                return s;
+            }
+        }
+        return fallback;
+    }
+
+    private static int32 readInt32(JSONObject obj, String key, int32 fallback) {
+        if (obj.has(key) and (not obj.isNull(key))) {
+            try {
+                return obj.get(key).asInt32();
+            } catch (Exception ignored) {
+            }
+        }
+        return fallback;
+    }
+
+    private static int32 readArrInt32(JSONArray arr, uint64 idx, int32 fallback) {
+        if (idx < arr.size() and (not arr.isNull(idx))) {
+            try {
+                return arr.get(idx).asInt32();
+            } catch (Exception ignored) {
+            }
+        }
+        return fallback;
+    }
+
+    private static void saveCache(String cachePath, JSONObject data) {
+        try {
+            Path p = Path.of(cachePath);
+            Path parent = p.getParent();
+            if (parent != None) {
+                Files.createDirectories(parent);
+            }
+            Files.writeString(p, data.toString(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            // Cache write failure is non-fatal
+        }
+    }
+
+    private static JSONObject fallbackCache(int32 id, String cachePath, String errMsg) {
+        if (not cachePath.isEmpty()) {
+            try {
+                Path p = Path.of(cachePath);
+                if (Files.exists(p)) {
+                    String cachedText = Files.readString(p, StandardCharsets.UTF_8);
+                    JSONObject cached = JSON.parse(cachedText).asObject();
+                    cached.put("id", id);
+                    cached.put("ok", true);
+                    cached.put("offline", true);
+                    cached.put("warning", errMsg);
+                    return cached;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", false)
+                .put("offline", true)
+                .put("error", errMsg);
+    }
+
+    private static String urlEncode(String s) {
+        StringBuilder out = new StringBuilder();
+        uint8[] bytes = s.getBytes(StandardCharsets.UTF_8);
+        String hex = "0123456789ABCDEF";
+        for (uint64 i = 0; i < bytes.length; i = i + 1) {
+            int32 b = ((int32) bytes[i]) & 255;
+            boolean safe = (b >= 65 and b <= 90)
+                    or (b >= 97 and b <= 122)
+                    or (b >= 48 and b <= 57)
+                    or b == 45 or b == 95 or b == 46 or b == 126;
+            if (safe) {
+                out.append((char) b);
+            } else {
+                out.append('%');
+                out.append(hex.charAt((uint64) ((b >> 4) & 15)));
+                out.append(hex.charAt((uint64) (b & 15)));
+            }
+        }
+        return out.toString();
+    }
+
+    private static String safeMessage(Exception e) {
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}

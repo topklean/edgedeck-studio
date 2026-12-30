@@ -66,6 +66,7 @@ VALID_ACTIONS = frozenset({
     "sd_multi_switch",
     "sd_timer",
     "sd_clock",
+    "sd_weather",
     "sd_separator",
     "sys_hotkey",
     "sys_hotkey_switch",

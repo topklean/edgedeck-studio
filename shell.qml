@@ -7,6 +7,7 @@ import "core"
 import "modules/audio" as Audio
 import "widgets/MusicPlayer.js" as MusicPlayer
 import "modules/twitch" as Twitch
+import "modules/weather" as WeatherMod
 import "studio"
 import qs.plugins.devices.runtime as DevicePlugin
 import qs.modules.streamdeck.runtime as StreamDeckPlugin
@@ -472,6 +473,7 @@ ShellRoot {
         if (message) dashboard.status = message
     }
     function applyActivatedProfile(profileId, profileDir, dashboardPath, initialLoad) {
+        weatherSvc.profileDir = profileDir || ""
         dashboard.allowEmptyPages = false
         dashboard.reloadFromPath(dashboardPath)
         if (profileManager.lastMessage) dashboard.status = profileManager.lastMessage
@@ -502,6 +504,8 @@ ShellRoot {
     readonly property bool needsMedia: requirements.needsMedia
     property alias mediaService: media
     MediaService { id: media; enabledMedia: root.needsMedia }
+    property alias weatherService: weatherSvc
+    WeatherMod.WeatherService { id: weatherSvc }
     property alias musicService: musicPlayerService
     MusicService {
         id: musicPlayerService

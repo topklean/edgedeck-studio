@@ -2,6 +2,24 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.22` (2026-12-30)
+
+### Météo & prévisions (`weather`) — Worker natif Tenor, widget adaptatif & touche Stream Deck (`sd_weather`)
+- **Worker natif Tenor M06 (`modules/weather/tenor/WeatherWorker.tenor`, `modules/weather/build-tenor.sh`, `modules/weather/WeatherService.qml`)** :
+  - Premier worker natif compilé en **Tenor** (JSON-lines persistant + `--once`, ~3,1 Mo `RssAnon` et `0 %` CPU au repos), interrogeant **Open-Meteo** (zéro clé API, géocodage ville + prévisions actuelles/horaires/5 jours) avec cache disque par profil.
+  - Service unique `WeatherService` dans `shell.qml` partagé par tous les périphériques du profil (Xeneon Edge, écrans secondaires, Stream Deck, Studio) sans duplication de processus.
+  - Script de compilation relatif `modules/weather/build-tenor.sh` (`tenor/bin/tenorc --fast`).
+- **Widget Deck `weather` (`widgets/WeatherWidget.qml`, `modules/weather/Weather.js`, `modules/weather/WeatherIconGlyph.qml`, `studio/StudioWeatherProperties.qml`)** :
+  - Mises en page adaptatives **Compact**, **Panoramique Xeneon Edge** et **Vertical** (`height ≥ 360`), avec aperçu Studio passif lecture seule.
+  - **2 styles de prévisions horaires configurables dans Studio** (`hourlyStyle`) : **Barres graduées** (repères 25/50/75 %, hauteur & couleur selon la température) ou **Barre dégradée continue** (`Canvas`, graduations centrées par heure), avec échelle de couleurs thermiques réelle (°C et °F).
+  - Onglet **Jours** hybride : lignes horizontales avec barre de plage thermique `min° → max°` (hauteur standard) ou cartes compactes à températures empilées (bandeau plat).
+  - Recherche de ville Open-Meteo, latitude/longitude, unités métrique/impérial, intervalle de rafraîchissement et teinte d'ambiance.
+- **Touche Stream Deck `Météo en direct` (`sd_weather`, `modules/streamdeck/`, `studio/icons/pages/weather.svg`)** :
+  - Affichage temps réel sur LCD (température, ville, badge `min°/max°`, teinte selon la météo), appui pour forcer l'actualisation, recherche de ville et coordonnées dans l'éditeur Stream Deck.
+- **Documentation & localisation (`i18n/fr.js`, `i18n/en.js`, `docs/ROADMAP_TENOR.md`, `docs/FUNCTIONALITIES.md`)** :
+  - Localisation intégrale EN/FR, catalogue porté à `135` kinds natifs, et nouvelle roadmap d'architecture Tenor & multiplateforme (`docs/ROADMAP_TENOR.md`).
+- **Validation** : `tests/test_weather.js` (`57/57`), `tests/test_streamdeck.js` (`140`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS** ; build natif Tenor & recette matérielle conduits sur machine cible avant fusion.
+
 ## `0.8.21` (2026-12-30)
 
 ### Caméra Insta360 (`camera_control`) — Panneau PTZ épuré & boutons carrés `55×55 px`

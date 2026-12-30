@@ -210,7 +210,7 @@ check(pgCfg.devices["v-pg"].pages[0].id === p3Id, "moveDevicePageTo(0) moves pag
 
 // 10. buildCategoryPills & describeAction
 const pills = SD.buildCategoryPills(SD.allActions([]), "", null);
-check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 35, "buildCategoryPills computes counts excluding legacy macro duplicates");
+check(pills.length >= 6 && pills[0].id === "all" && pills[0].count === 36, "buildCategoryPills computes counts excluding legacy macro duplicates");
 const pillsSearch = SD.buildCategoryPills(SD.allActions([]), "obs", null);
 check(pillsSearch[0].matchCount === 3, "buildCategoryPills computes search matchCount");
 const desc = SD.describeAction(SD.actionInfo("obs_scene"), null);
@@ -253,6 +253,13 @@ const timerVis = SD.resolveKeyVisual(
 check(timerVis.label === "00:45" && timerVis.badge === "RUN" && timerVis.active === true, "sd_timer displays live remaining time");
 const clockVis = SD.resolveKeyVisual({ actionType: "sd_clock", params: { showSeconds: false, showDate: true } }, { nowMs: sampleDate }, null, null);
 check(clockVis.label === "09:05" && clockVis.badge === "28/12", "sd_clock displays live time and date");
+const weatherVis = SD.resolveKeyVisual(
+    { actionType: "sd_weather", params: { cityName: "Paris", lat: 48.8566, lon: 2.3522, units: "metric", showCity: true, showMinMax: true } },
+    { weatherForecasts: { "48.8566,2.3522|metric": { ok: true, current: { temp: 18.6, code: 0 }, daily: [{ min: 11, max: 19 }] } } },
+    null,
+    null
+);
+check(weatherVis.label === "19°C" && weatherVis.sublabel === "Paris" && weatherVis.badge === "11°/19°", "sd_weather displays live temp, city and min/max badge");
 const urlVis = SD.resolveKeyVisual({ actionType: "sys_url", params: { url: "https://obsproject.com/docs" } }, {}, null, null);
 check(urlVis.label === "obsproject.com", "sys_url derives domain label");
 const hkSwVis = SD.resolveKeyVisual(
