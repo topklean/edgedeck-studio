@@ -731,15 +731,28 @@ FloatingWindow {
         profileManager: win.service && win.service.profiles ? win.service.profiles : null
         i18n: win.i18n
     }
-    Dashboard.FileBrowserOverlay {
-        id: studioFileBrowser
-        parent: win.Overlay.overlay ? win.Overlay.overlay : studioRoot
+    Popup {
+        id: studioFileBrowserPopup
+        parent: Overlay.overlay
+        anchors.centerIn: parent
+        width: win.width
+        height: win.height
+        padding: 0
+        margins: 0
         z: 10000
-        browserService: win.service ? win.service.fileBrowser : null
-        theme: editorTheme.colors
-        i18n: win.i18n
-        targetName: "studio"
-        uiScale: win.uiScale
+        modal: true
+        focus: true
+        closePolicy: Popup.NoAutoClose
+        background: Item {}
+        visible: !!(win.service && win.service.fileBrowser && win.service.fileBrowser.opened && win.service.fileBrowser.target === "studio")
+        contentItem: Dashboard.FileBrowserOverlay {
+            id: studioFileBrowser
+            browserService: win.service ? win.service.fileBrowser : null
+            theme: editorTheme.colors
+            i18n: win.i18n
+            targetName: "studio"
+            uiScale: win.uiScale
+        }
     }
     Dialog { id:resetDialog; palette:studioRoot.palette; scale: win.uiScale; title:win.tr("studio.resetInvalidTitle", null, "Remplacer la configuration invalide ?"); standardButtons:Dialog.Yes|Dialog.No; modal:true; anchors.centerIn:parent; onAccepted:win.store.resetBroken() }
 }

@@ -77,6 +77,10 @@ Item {
     readonly property bool showSidebar: card.width >= 520
     readonly property bool compactDeck: height < 440
 
+    onIsOpenChanged: {
+        if (isOpen) card._hasCustomPos = false
+    }
+
     // Dimmed click-outside backdrop
     Rectangle {
         anchors.fill: parent
@@ -89,9 +93,17 @@ Item {
 
     Rectangle {
         id: card
-        anchors.centerIn: parent
+        property bool _hasCustomPos: false
+        property real _dragX: 0
+        property real _dragY: 0
         width: Math.min(parent.width - 16, Math.round(880 * overlay.uiScale))
         height: Math.min(parent.height - 16, Math.round(560 * overlay.uiScale))
+        x: _hasCustomPos
+            ? Math.max(8, Math.min(Math.max(8, parent.width - width - 8), Math.round(_dragX)))
+            : Math.round((parent.width - width) / 2)
+        y: _hasCustomPos
+            ? Math.max(8, Math.min(Math.max(8, parent.height - height - 8), Math.round(_dragY)))
+            : Math.round((parent.height - height) / 2)
         radius: 14
         color: Qt.rgba(overlay.panelCol.r, overlay.panelCol.g, overlay.panelCol.b, 0.98)
         border.width: 1
@@ -105,23 +117,66 @@ Item {
             anchors.margins: overlay.compactDeck ? 8 : 12
             spacing: overlay.compactDeck ? 6 : 8
 
-            // TOP HEADER: Title + Grid/List toggle + Hidden files toggle + Close
+            // TOP HEADER: Draggable title bar + 3-mode view switcher + Hidden files toggle + Close
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 6
 
-                Text {
+                Item {
+                    id: headerDragHandle
                     Layout.fillWidth: true
-                    text: (overlay.browserService && overlay.browserService.title)
-                        ? overlay.browserService.title
-                        : (overlay.browserService && overlay.browserService.mode === "folder"
-                            ? overlay.tr("fileBrowser.titleFolder", null, "Choisir un dossier")
-                            : overlay.tr("fileBrowser.titleFile", null, "Choisir un fichier"))
-                    color: overlay.accentCol
-                    font.pixelSize: overlay.fontPx(14)
-                    font.bold: true
-                    elide: Text.ElideRight
-                    textFormat: Text.PlainText
+                    Layout.preferredHeight: 32
+
+                    RowLayout {
+                        anchors.fill: parent
+                        spacing: 6
+                        Text {
+                            text: "⋮⋮"
+                            color: headerDragArea.pressed ? overlay.accentCol : overlay.mutedCol
+                            opacity: headerDragArea.containsMouse || headerDragArea.pressed ? 0.95 : 0.55
+                            font.pixelSize: overlay.fontPx(12)
+                            font.bold: true
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            text: (overlay.browserService && overlay.browserService.title)
+                                ? overlay.browserService.title
+                                : (overlay.browserService && overlay.browserService.mode === "folder"
+                                    ? overlay.tr("fileBrowser.titleFolder", null, "Choisir un dossier")
+                                    : overlay.tr("fileBrowser.titleFile", null, "Choisir un fichier"))
+                            color: overlay.accentCol
+                            font.pixelSize: overlay.fontPx(14)
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                    }
+
+                    MouseArea {
+                        id: headerDragArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        preventStealing: true
+                        cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
+                        property real grabOffsetX: 0
+                        property real grabOffsetY: 0
+                        onPressed: mouse => {
+                            const pt = mapToItem(overlay, mouse.x, mouse.y)
+                            grabOffsetX = pt.x - card.x
+                            grabOffsetY = pt.y - card.y
+                            card._dragX = card.x
+                            card._dragY = card.y
+                            card._hasCustomPos = true
+                        }
+                        onPositionChanged: mouse => {
+                            if (!pressed) return
+                            const pt = mapToItem(overlay, mouse.x, mouse.y)
+                            card._dragX = pt.x - grabOffsetX
+                            card._dragY = pt.y - grabOffsetY
+                        }
+                        onDoubleClicked: card._hasCustomPos = false
+                    }
                 }
 
                 // Segmented 3-mode view switcher (Grille | Liste | Détails)

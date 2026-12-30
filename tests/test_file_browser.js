@@ -45,7 +45,8 @@ const obsAppQml = fs.readFileSync(path.join(root, 'studio/StudioObsAppearance.qm
 const sdRuntimeQml = fs.readFileSync(path.join(root, 'modules/streamdeck/runtime/StreamDeckRuntime.qml'), 'utf8');
 const profileMgrQml = fs.readFileSync(path.join(root, 'core/ProfileManager.qml'), 'utf8');
 
-ok(studioWindowQml.includes('win.Overlay.overlay'), 'StudioWindow mounts FileBrowserOverlay above modal dialogs via Overlay.overlay');
+ok(studioWindowQml.includes('id: studioFileBrowserPopup') && studioWindowQml.includes('parent: Overlay.overlay'), 'StudioWindow mounts FileBrowserOverlay inside a high-z Popup on Overlay.overlay above modal dialogs');
+ok(overlayQml.includes('id: headerDragHandle') && overlayQml.includes('card._hasCustomPos'), 'FileBrowserOverlay dialog card supports drag-and-drop repositioning');
 ok(musicPropsQml.includes('contextKey = "music_folder"') && musicPropsQml.includes('contextKey: "music_backdrop"'), 'StudioMusicPlayerProperties uses FileBrowserService for folders, playlists, audio files and backdrop');
 ok(obsAppQml.includes('contextKey: "obs_appearance"'), 'StudioObsAppearance uses FileBrowserService for widget images');
 ok(sdRuntimeQml.includes('contextKey: "streamdeck_image"') && sdRuntimeQml.includes('_applyPickedImagePath'), 'StreamDeckRuntime uses FileBrowserService for key/device images');
