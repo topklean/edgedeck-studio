@@ -347,15 +347,15 @@ Design.EdgeSurface {
             ColumnLayout {
                 visible: !root._showImageControls
                 Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
-                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 176
+                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 186
                 Layout.fillHeight: true
                 spacing: 8
 
                 Item { Layout.fillHeight: true }
 
-                // D-pad 3x3 grid (Pan / Tilt / Center) — 1:1 square buttons (42x42 px)
+                // D-pad 3x3 grid (Pan / Tilt / Center) — 1:1 square buttons (46x46 px)
                 GridLayout {
-                    readonly property int padBtnSize: 42
+                    readonly property int padBtnSize: 46
                     Layout.alignment: Qt.AlignHCenter
                     columns: 3
                     rowSpacing: 6
@@ -412,11 +412,11 @@ Design.EdgeSurface {
                     Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                 }
 
-                // Zoom row — 1:1 square buttons (40x40 px)
+                // Zoom row — 1:1 square buttons (44x44 px)
                 RowLayout {
-                    readonly property int zoomBtnSize: 40
+                    readonly property int zoomBtnSize: 44
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: 164
+                    Layout.preferredWidth: 176
                     spacing: 6
                     CamBtn {
                         Layout.preferredWidth: parent.zoomBtnSize; Layout.preferredHeight: parent.zoomBtnSize
