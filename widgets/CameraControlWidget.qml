@@ -11,7 +11,7 @@ import "CameraControl.js" as CamCtrl
 // - Auto-release on page change, Overview open, or configurable timeout
 // - Strictly passive in Studio preview (never opens camera stream or sends commands)
 // - Touch D-pad PTZ (tap = step, press-and-hold = continuous), Center, Zoom,
-//   AI Tracking + framing, Privacy, Smart Modes, and 1-tap Presets.
+//   V4L2 Image tab, and 1-tap Presets.
 Design.EdgeSurface {
     id: root
     required property var theme
@@ -124,15 +124,6 @@ Design.EdgeSurface {
         _holdDelta = 0
     }
 
-    function cycleFraming() {
-        if (preview || !camService || !cam || !cam.online) return
-        _touchActivity()
-        const order = ["head", "half_body", "full_body"]
-        const cur = String(camState.framing || "half_body")
-        const idx = order.indexOf(cur)
-        camService.setFraming(cam.id, order[(idx + 1) % order.length])
-    }
-
     Timer {
         id: holdTimer
         interval: 75
@@ -152,6 +143,7 @@ Design.EdgeSurface {
         id: cbtn
         property bool activeState: false
         property bool dangerState: false
+        property int textSize: 13
         hoverEnabled: !root.preview
         focusPolicy: Qt.NoFocus
         padding: 5
@@ -169,7 +161,7 @@ Design.EdgeSurface {
         }
         contentItem: Text {
             text: cbtn.text
-            font.pixelSize: 13
+            font.pixelSize: cbtn.textSize
             font.bold: cbtn.activeState || cbtn.dangerState
             color: cbtn.enabled ? root.theme.text : root.theme.muted
             horizontalAlignment: Text.AlignHCenter
@@ -351,68 +343,75 @@ Design.EdgeSurface {
                 }
             }
 
-            // Right control cluster: D-pad + Zoom + Quick Toggles (or V4L2 Image panel)
+            // Right control cluster: Large tactile D-pad (Pan / Tilt / Center) + Zoom (or V4L2 Image panel)
             ColumnLayout {
                 visible: !root._showImageControls
                 Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
                 Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 210
                 Layout.fillHeight: true
-                spacing: 6
+                spacing: 8
 
-                // D-pad 3x3 grid (Pan / Tilt / Center)
+                // D-pad 3x3 grid (Pan / Tilt / Center) — expanded touch height
                 GridLayout {
                     Layout.fillWidth: true
+                    Layout.fillHeight: true
                     columns: 3
-                    rowSpacing: 5
-                    columnSpacing: 5
+                    rowSpacing: 6
+                    columnSpacing: 6
 
-                    Item { Layout.fillWidth: true; implicitHeight: 34 }
+                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34; text: "▲"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
+                        text: "▲"; textSize: 16
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.fillWidth: true; implicitHeight: 34 }
+                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
 
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34; text: "◀"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
+                        text: "◀"; textSize: 16
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34; text: "◎"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
+                        text: "◎"; textSize: 18
                         enabled: !root.preview && root.isOnline
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.centerPtz(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34; text: "▶"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
+                        text: "▶"; textSize: 16
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
 
-                    Item { Layout.fillWidth: true; implicitHeight: 34 }
+                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
                     CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34; text: "▼"
+                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
+                        text: "▼"; textSize: 16
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.fillWidth: true; implicitHeight: 34 }
+                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
                 }
 
-                // Zoom row
+                // Zoom row — expanded touch height
                 RowLayout {
                     Layout.fillWidth: true
-                    spacing: 5
+                    spacing: 6
                     CamBtn {
-                        Layout.preferredWidth: 42; implicitHeight: 32; text: "−"
+                        Layout.preferredWidth: 52; Layout.preferredHeight: 46; implicitHeight: 46
+                        text: "−"; textSize: 18
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", -1)
                         onReleased: root.stopHold()
@@ -421,66 +420,19 @@ Design.EdgeSurface {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 12
+                        font.pixelSize: 13
+                        font.bold: true
                         color: root.theme.muted
                         textFormat: Text.PlainText
                         text: root.tr("widget.cameraControl.zoom", null, "Zoom") + " " + Cam.formatAxisPercent(root.camCtrls.zoom, root.camState.zoom)
                     }
                     CamBtn {
-                        Layout.preferredWidth: 42; implicitHeight: 32; text: "+"
+                        Layout.preferredWidth: 52; Layout.preferredHeight: 46; implicitHeight: 46
+                        text: "+"; textSize: 18
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
-                    }
-                }
-
-                // Quick toggles: AI Tracking (+ framing), Privacy, Mode cycle
-                GridLayout {
-                    Layout.fillWidth: true
-                    columns: 2
-                    rowSpacing: 5
-                    columnSpacing: 5
-
-                    CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34
-                        activeState: !!root.camState.tracking
-                        enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
-                        text: root.camState.tracking
-                            ? root.tr("widget.cameraControl.trackingOn", null, "Suivi IA ON")
-                            : root.tr("widget.cameraControl.trackingOff", null, "Suivi IA")
-                        onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.toggleTracking(root.cam.id) }
-                    }
-                    CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34
-                        dangerState: !!root.camState.privacy
-                        enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
-                        text: root.tr("camera.badge.privacyOn", null, "Privacy")
-                        onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.togglePrivacy(root.cam.id) }
-                    }
-                    CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34
-                        activeState: !!(root.camState.mode && root.camState.mode !== "normal" && root.camState.mode !== "tracking")
-                        enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
-                        text: {
-                            const m = String(root.camState.mode || "normal")
-                            if (m === "deskview") return root.tr("camera.mode.deskview", null, "DeskView")
-                            if (m === "whiteboard") return root.tr("camera.mode.whiteboard", null, "Whiteboard")
-                            if (m === "overhead") return root.tr("camera.mode.overhead", null, "Overhead")
-                            return root.tr("camera.mode.normal", null, "Normal")
-                        }
-                        onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.cycleMode(root.cam.id) }
-                    }
-                    CamBtn {
-                        Layout.fillWidth: true; implicitHeight: 34
-                        enabled: !root.preview && root.isOnline && !!root.camCaps.xuAvailable
-                        text: {
-                            const f = String(root.camState.framing || "half_body")
-                            if (f === "head") return root.tr("camera.framing.head", null, "Tête")
-                            if (f === "full_body") return root.tr("camera.framing.fullBody", null, "Corps entier")
-                            return root.tr("camera.framing.halfBody", null, "Buste")
-                        }
-                        onClicked: root.cycleFraming()
                     }
                 }
             }
