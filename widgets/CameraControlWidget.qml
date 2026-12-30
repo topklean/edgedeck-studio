@@ -343,75 +343,85 @@ Design.EdgeSurface {
                 }
             }
 
-            // Right control cluster: Large tactile D-pad (Pan / Tilt / Center) + Zoom (or V4L2 Image panel)
+            // Right control cluster: Square 1:1 D-pad (Pan / Tilt / Center) + Square Zoom buttons (or V4L2 Image panel)
             ColumnLayout {
                 visible: !root._showImageControls
                 Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
-                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 210
+                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 176
                 Layout.fillHeight: true
                 spacing: 8
 
-                // D-pad 3x3 grid (Pan / Tilt / Center) — expanded touch height
+                Item { Layout.fillHeight: true }
+
+                // D-pad 3x3 grid (Pan / Tilt / Center) — 1:1 square buttons (42x42 px)
                 GridLayout {
-                    Layout.fillWidth: true
-                    Layout.fillHeight: true
+                    readonly property int padBtnSize: 42
+                    Layout.alignment: Qt.AlignHCenter
                     columns: 3
                     rowSpacing: 6
                     columnSpacing: 6
 
-                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                     CamBtn {
-                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
-                        text: "▲"; textSize: 16
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "▲"; textSize: 15
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
 
                     CamBtn {
-                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
-                        text: "◀"; textSize: 16
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "◀"; textSize: 15
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
                     CamBtn {
-                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
-                        text: "◎"; textSize: 18
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "◎"; textSize: 17
                         enabled: !root.preview && root.isOnline
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.centerPtz(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
-                        text: "▶"; textSize: 16
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "▶"; textSize: 15
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
 
-                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                     CamBtn {
-                        Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44; implicitHeight: 50
-                        text: "▼"; textSize: 16
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "▼"; textSize: 15
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.fillWidth: true; Layout.fillHeight: true; Layout.minimumHeight: 44 }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                 }
 
-                // Zoom row — expanded touch height
+                // Zoom row — 1:1 square buttons (40x40 px)
                 RowLayout {
-                    Layout.fillWidth: true
+                    readonly property int zoomBtnSize: 40
+                    Layout.alignment: Qt.AlignHCenter
+                    Layout.preferredWidth: 164
                     spacing: 6
                     CamBtn {
-                        Layout.preferredWidth: 52; Layout.preferredHeight: 46; implicitHeight: 46
-                        text: "−"; textSize: 18
+                        Layout.preferredWidth: parent.zoomBtnSize; Layout.preferredHeight: parent.zoomBtnSize
+                        implicitWidth: parent.zoomBtnSize; implicitHeight: parent.zoomBtnSize
+                        text: "−"; textSize: 17
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", -1)
                         onReleased: root.stopHold()
@@ -420,21 +430,25 @@ Design.EdgeSurface {
                     Text {
                         Layout.fillWidth: true
                         horizontalAlignment: Text.AlignHCenter
-                        font.pixelSize: 13
+                        font.pixelSize: 12
                         font.bold: true
                         color: root.theme.muted
+                        elide: Text.ElideRight
                         textFormat: Text.PlainText
                         text: root.tr("widget.cameraControl.zoom", null, "Zoom") + " " + Cam.formatAxisPercent(root.camCtrls.zoom, root.camState.zoom)
                     }
                     CamBtn {
-                        Layout.preferredWidth: 52; Layout.preferredHeight: 46; implicitHeight: 46
-                        text: "+"; textSize: 18
+                        Layout.preferredWidth: parent.zoomBtnSize; Layout.preferredHeight: parent.zoomBtnSize
+                        implicitWidth: parent.zoomBtnSize; implicitHeight: parent.zoomBtnSize
+                        text: "+"; textSize: 17
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
                 }
+
+                Item { Layout.fillHeight: true }
             }
 
             // Alternate right panel: V4L2 Image, Focus & White Balance sliders
