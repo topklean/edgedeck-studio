@@ -344,95 +344,85 @@ Design.EdgeSurface {
                 }
             }
 
-            // Right control cluster: Auto-maximized 1:1 square D-pad + Zoom buttons
-            // Bounded strictly by bodyRow.height (preview height) and available width so nothing ever overflows.
+            // Right control cluster: Fixed 1:1 square D-pad (55x55 px) + Zoom buttons (55x55 px)
             ColumnLayout {
-                id: ptzCol
                 visible: !root._showImageControls
-                readonly property bool fullWidthMode: root.compactMode || root.prefs.showPreviewArea === false
-                readonly property int availRightW: fullWidthMode
-                    ? Math.max(120, Math.floor(bodyRow.width))
-                    : Math.max(126, Math.min(Math.floor(bodyRow.width) - 118, Math.round(bodyRow.width * 0.50)))
-                readonly property int maxByH: Math.floor((Math.max(148, bodyRow.height) - 20) / 4)
-                readonly property int maxByW: Math.floor((availRightW - 12) / 3)
-                readonly property int btnSize: Math.max(32, Math.min(maxByH, maxByW))
-                readonly property int glyphPx: Math.max(13, Math.min(22, Math.round(btnSize * 0.34)))
-                readonly property int clusterW: Math.min(availRightW, Math.max(btnSize * 3 + 12, btnSize * 2 + 86))
-
-                Layout.fillWidth: fullWidthMode
-                Layout.preferredWidth: fullWidthMode ? -1 : clusterW
+                Layout.fillWidth: root.compactMode || root.prefs.showPreviewArea === false
+                Layout.preferredWidth: (root.compactMode || root.prefs.showPreviewArea === false) ? -1 : 196
                 Layout.fillHeight: true
                 spacing: 8
 
                 Item { Layout.fillHeight: true }
 
-                // D-pad 3x3 grid (Pan / Tilt / Center) — strict 1:1 square buttons
+                // D-pad 3x3 grid (Pan / Tilt / Center) — strict 1:1 square buttons (55x55 px)
                 GridLayout {
+                    readonly property int padBtnSize: 55
                     Layout.alignment: Qt.AlignHCenter
                     columns: 3
                     rowSpacing: 6
                     columnSpacing: 6
 
-                    Item { Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "▲"; textSize: ptzCol.glyphPx
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "▲"; textSize: 17
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
 
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "◀"; textSize: ptzCol.glyphPx
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "◀"; textSize: 17
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "◎"; textSize: ptzCol.glyphPx + 2
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "◎"; textSize: 19
                         enabled: !root.preview && root.isOnline
                         onClicked: { root._touchActivity(); if (root.camService && root.cam) root.camService.centerPtz(root.cam.id) }
                     }
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "▶"; textSize: ptzCol.glyphPx
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "▶"; textSize: 17
                         enabled: !root.preview && root.isOnline && !!root.camCaps.pan
                         onPressed: root.startHold("pan", 1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
 
-                    Item { Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "▼"; textSize: ptzCol.glyphPx
+                        Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize
+                        implicitWidth: parent.padBtnSize; implicitHeight: parent.padBtnSize
+                        text: "▼"; textSize: 17
                         enabled: !root.preview && root.isOnline && !!root.camCaps.tilt
                         onPressed: root.startHold("tilt", -1)
                         onReleased: root.stopHold()
                         onCanceled: root.stopHold()
                     }
-                    Item { Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize }
+                    Item { Layout.preferredWidth: parent.padBtnSize; Layout.preferredHeight: parent.padBtnSize }
                 }
 
-                // Zoom row — strict 1:1 square buttons matching D-pad size
+                // Zoom row — strict 1:1 square buttons (55x55 px)
                 RowLayout {
+                    readonly property int zoomBtnSize: 55
                     Layout.alignment: Qt.AlignHCenter
-                    Layout.preferredWidth: ptzCol.clusterW
+                    Layout.preferredWidth: 188
                     spacing: 6
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "−"; textSize: ptzCol.glyphPx + 2
+                        Layout.preferredWidth: parent.zoomBtnSize; Layout.preferredHeight: parent.zoomBtnSize
+                        implicitWidth: parent.zoomBtnSize; implicitHeight: parent.zoomBtnSize
+                        text: "−"; textSize: 19
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", -1)
                         onReleased: root.stopHold()
@@ -449,9 +439,9 @@ Design.EdgeSurface {
                         text: root.tr("widget.cameraControl.zoom", null, "Zoom") + " " + Cam.formatAxisPercent(root.camCtrls.zoom, root.camState.zoom)
                     }
                     CamBtn {
-                        Layout.preferredWidth: ptzCol.btnSize; Layout.preferredHeight: ptzCol.btnSize
-                        implicitWidth: ptzCol.btnSize; implicitHeight: ptzCol.btnSize
-                        text: "+"; textSize: ptzCol.glyphPx + 2
+                        Layout.preferredWidth: parent.zoomBtnSize; Layout.preferredHeight: parent.zoomBtnSize
+                        implicitWidth: parent.zoomBtnSize; implicitHeight: parent.zoomBtnSize
+                        text: "+"; textSize: 19
                         enabled: !root.preview && root.isOnline && !!root.camCaps.zoom
                         onPressed: root.startHold("zoom", 1)
                         onReleased: root.stopHold()
