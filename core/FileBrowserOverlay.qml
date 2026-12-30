@@ -78,6 +78,24 @@ Item {
     readonly property bool compactDeck: height < 440
 
     property bool editingPath: false
+    property bool filterMenuOpen: false
+
+    function filterOptionLabel(opt) {
+        if (!opt) return ""
+        if (opt.label && opt.label.length > 0) return opt.label
+        const k = opt.key || ""
+        const exts = Array.isArray(opt.extensions) ? opt.extensions : []
+        const extTxt = exts.length > 0
+            ? (" (" + exts.slice(0, 4).map(e => "*" + e).join(", ") + (exts.length > 4 ? "…" : "") + ")")
+            : ""
+        if (k === "all") return tr("fileBrowser.filterAllFiles", null, "Tous les fichiers (*)")
+        if (k === "images") return tr("fileBrowser.filterImages", null, "Images") + extTxt
+        if (k === "images_svg") return tr("fileBrowser.filterImagesSvg", null, "Images & SVG") + extTxt
+        if (k === "images_jpg_png") return tr("fileBrowser.filterImagesJpgPng", null, "Images JPG / PNG") + extTxt
+        if (k === "playlists") return tr("fileBrowser.filterPlaylists", null, "Playlists") + extTxt
+        if (k === "audio") return tr("fileBrowser.filterAudio", null, "Fichiers audio") + extTxt
+        return tr("fileBrowser.filterMatching", null, "Fichiers compatibles") + extTxt
+    }
 
     function openPathEditor() {
         if (!browserService) return
@@ -110,13 +128,20 @@ Item {
         if (isOpen) {
             card._hasCustomPos = false
             editingPath = false
+            filterMenuOpen = false
             Qt.callLater(() => overlay.forceActiveFocus())
+        } else {
+            filterMenuOpen = false
         }
     }
 
     focus: isOpen
     Keys.onEscapePressed: event => {
         event.accepted = true
+        if (filterMenuOpen) {
+            filterMenuOpen = false
+            return
+        }
         if (editingPath) {
             closePathEditor()
             return
@@ -1215,7 +1240,7 @@ Item {
                 }
             }
 
-            // FOOTER: Selection summary + Cancel + Confirm
+            // FOOTER: Selection summary + File type filter dropdown + Cancel + Confirm
             RowLayout {
                 Layout.fillWidth: true
                 spacing: 8
@@ -1227,10 +1252,7 @@ Item {
                         if (overlay.browserService.mode === "folder")
                             return overlay.browserService.currentDir || ""
                         const n = overlay.browserService.selectedPaths.length
-                        const extInfo = overlay.extensionsSummary()
-                        if (n === 0) return extInfo
-                            ? (overlay.tr("fileBrowser.selectHint", null, "Sélectionne un fichier (double-clic pour valider)") + " · " + extInfo)
-                            : overlay.tr("fileBrowser.selectHint", null, "Sélectionne un fichier (double-clic pour valider)")
+                        if (n === 0) return overlay.tr("fileBrowser.selectHint", null, "Sélectionne un fichier (double-clic pour valider)")
                         if (n === 1) return overlay.browserService.selectedPaths[0].split("/").pop()
                         return overlay.tr("fileBrowser.selectedCount", { count: n }, n + " fichiers sélectionnés")
                     }
@@ -1238,6 +1260,56 @@ Item {
                     font.pixelSize: overlay.fontPx(11)
                     elide: Text.ElideMiddle
                     textFormat: Text.PlainText
+                }
+
+                // Context-aware file-type filter selector
+                Rectangle {
+                    id: typeFilterBtn
+                    visible: !!overlay.browserService && overlay.browserService.mode !== "folder" && overlay.browserService.filters.length > 0
+                    Layout.preferredHeight: 34
+                    Layout.maximumWidth: Math.round(240 * overlay.uiScale)
+                    implicitWidth: Math.min(Layout.maximumWidth, typeFilterRow.implicitWidth + 20)
+                    radius: 8
+                    color: overlay.filterMenuOpen || typeFilterArea.containsMouse
+                        ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.16)
+                        : overlay.surfaceCol
+                    border.width: 1
+                    border.color: overlay.filterMenuOpen || typeFilterArea.containsMouse ? overlay.accentCol : overlay.borderCol
+
+                    RowLayout {
+                        id: typeFilterRow
+                        anchors.fill: parent
+                        anchors.leftMargin: 10
+                        anchors.rightMargin: 8
+                        spacing: 6
+                        Text {
+                            Layout.fillWidth: true
+                            text: {
+                                if (!overlay.browserService || overlay.browserService.filters.length === 0) return ""
+                                const idx = Math.max(0, Math.min(overlay.browserService.filters.length - 1, overlay.browserService.activeFilterIndex))
+                                return overlay.filterOptionLabel(overlay.browserService.filters[idx])
+                            }
+                            color: overlay.textCol
+                            font.pixelSize: overlay.fontPx(11)
+                            font.bold: true
+                            elide: Text.ElideRight
+                            textFormat: Text.PlainText
+                        }
+                        Text {
+                            text: overlay.filterMenuOpen ? "▴" : "▾"
+                            color: overlay.accentCol
+                            font.pixelSize: overlay.fontPx(11)
+                            textFormat: Text.PlainText
+                        }
+                    }
+
+                    MouseArea {
+                        id: typeFilterArea
+                        anchors.fill: parent
+                        hoverEnabled: true
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: overlay.filterMenuOpen = !overlay.filterMenuOpen
+                    }
                 }
 
                 Rectangle {
@@ -1294,6 +1366,75 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: overlay.browserService.confirmSelection()
+                    }
+                }
+            }
+        }
+
+        // Floating file-type filter dropdown menu (opens upward above footer button)
+        Item {
+            visible: overlay.filterMenuOpen && !!overlay.browserService && overlay.browserService.filters.length > 0
+            anchors.fill: parent
+            z: 20
+
+            MouseArea {
+                anchors.fill: parent
+                onClicked: overlay.filterMenuOpen = false
+            }
+
+            Rectangle {
+                anchors.right: parent.right
+                anchors.rightMargin: overlay.compactDeck ? 160 : 185
+                anchors.bottom: parent.bottom
+                anchors.bottomMargin: overlay.compactDeck ? 48 : 54
+                width: Math.min(parent.width - 24, Math.round(280 * overlay.uiScale))
+                height: filterMenuCol.implicitHeight + 12
+                radius: 10
+                color: Qt.rgba(overlay.panelCol.r, overlay.panelCol.g, overlay.panelCol.b, 0.99)
+                border.width: 1
+                border.color: overlay.accentCol
+
+                ColumnLayout {
+                    id: filterMenuCol
+                    anchors.fill: parent
+                    anchors.margins: 6
+                    spacing: 3
+
+                    Repeater {
+                        model: overlay.browserService ? overlay.browserService.filters : []
+                        delegate: Rectangle {
+                            required property int index
+                            required property var modelData
+                            readonly property bool isCur: !!overlay.browserService && overlay.browserService.activeFilterIndex === index
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 32
+                            radius: 7
+                            color: isCur
+                                ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.24)
+                                : (fOptArea.containsMouse ? Qt.rgba(overlay.textCol.r, overlay.textCol.g, overlay.textCol.b, 0.08) : "transparent")
+                            Text {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                verticalAlignment: Text.AlignVCenter
+                                text: overlay.filterOptionLabel(modelData)
+                                color: parent.isCur ? overlay.accentCol : overlay.textCol
+                                font.pixelSize: overlay.fontPx(11)
+                                font.bold: parent.isCur
+                                elide: Text.ElideRight
+                                textFormat: Text.PlainText
+                            }
+                            MouseArea {
+                                id: fOptArea
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    overlay.filterMenuOpen = false
+                                    if (overlay.browserService) overlay.browserService.setActiveFilter(index)
+                                }
+                            }
+                        }
                     }
                 }
             }

@@ -49,6 +49,7 @@ ok(studioWindowQml.includes('id: studioFileBrowserPopup') && studioWindowQml.inc
 ok(overlayQml.includes('id: headerDragHandle') && overlayQml.includes('card._hasCustomPos'), 'FileBrowserOverlay dialog card supports drag-and-drop repositioning');
 ok(overlayQml.includes('Keys.onEscapePressed') && overlayQml.includes('Keys.onReturnPressed') && overlayQml.includes('openPathEditor'), 'FileBrowserOverlay supports Esc, Enter, Backspace, Ctrl+L path edit, and keyboard shortcuts');
 ok(serviceQml.includes('function goBack()') && serviceQml.includes('function goForward()') && serviceQml.includes('function setSort('), 'FileBrowserService supports Back/Forward history and column sorting');
+ok(serviceQml.includes('_buildFiltersForContext') && serviceQml.includes('function setActiveFilter(') && overlayQml.includes('id: typeFilterBtn'), 'FileBrowser provides context-aware file-type filter selector with All files switch');
 ok(musicPropsQml.includes('contextKey = "music_folder"') && musicPropsQml.includes('contextKey: "music_backdrop"'), 'StudioMusicPlayerProperties uses FileBrowserService for folders, playlists, audio files and backdrop');
 ok(obsAppQml.includes('contextKey: "obs_appearance"'), 'StudioObsAppearance uses FileBrowserService for widget images');
 ok(sdRuntimeQml.includes('contextKey: "streamdeck_image"') && sdRuntimeQml.includes('_applyPickedImagePath') && !sdRuntimeQml.includes('runtime.tr('), 'StreamDeckRuntime uses FileBrowserService for key/device images without undefined runtime.tr()');

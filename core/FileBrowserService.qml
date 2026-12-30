@@ -21,6 +21,8 @@ Item {
     property string title: ""
     property string contextKey: ""
     property var extensions: []
+    property var filters: []             // [{ label, key, extensions: [...] }]
+    property int activeFilterIndex: 0
     property bool thumbnails: true
     property string viewLayout: "grid"   // "grid" | "list" | "details"
     property bool showHidden: false
@@ -67,7 +69,14 @@ Item {
         svc.mode = (opts.mode === "folder" || opts.mode === "files") ? opts.mode : "file"
         svc.title = String(opts.title || "")
         svc.contextKey = String(opts.contextKey || "")
-        svc.extensions = Array.isArray(opts.extensions) ? opts.extensions.slice() : []
+        const baseExts = Array.isArray(opts.extensions) ? opts.extensions.slice() : []
+        svc.filters = svc._buildFiltersForContext(opts.filters, baseExts, svc.contextKey, svc.mode)
+        const defIdx = (typeof opts.defaultFilterIndex === "number" && opts.defaultFilterIndex >= 0 && opts.defaultFilterIndex < svc.filters.length)
+            ? Math.floor(opts.defaultFilterIndex) : 0
+        svc.activeFilterIndex = defIdx
+        svc.extensions = (svc.filters.length > 0 && Array.isArray(svc.filters[defIdx].extensions))
+            ? svc.filters[defIdx].extensions.slice()
+            : baseExts
         svc.thumbnails = opts.thumbnails !== undefined ? !!opts.thumbnails : (svc.mode !== "folder" && svc._hasImageExtensions(svc.extensions))
         svc.viewLayout = (opts.layout === "list" || opts.layout === "grid" || opts.layout === "details")
             ? opts.layout
@@ -85,6 +94,38 @@ Item {
         svc.errorMessage = ""
         svc.opened = true
         svc.navigate(String(opts.startDir || ""), true)
+    }
+
+    function _buildFiltersForContext(customFilters, exts, ctxKey, mode) {
+        if (mode === "folder") return []
+        if (Array.isArray(customFilters) && customFilters.length > 0) {
+            return customFilters.map(f => ({
+                key: String(f.key || ""),
+                label: String(f.label || ""),
+                extensions: Array.isArray(f.extensions) ? f.extensions.slice() : []
+            }))
+        }
+        const out = []
+        if (Array.isArray(exts) && exts.length > 0) {
+            let filterKey = "matching"
+            if (ctxKey === "music_playlist") filterKey = "playlists"
+            else if (ctxKey === "music_audio_files") filterKey = "audio"
+            else if (ctxKey === "obs_appearance") filterKey = "images_jpg_png"
+            else if (ctxKey === "streamdeck_image" || ctxKey === "music_backdrop") filterKey = "images_svg"
+            else if (svc._hasImageExtensions(exts)) filterKey = "images"
+            out.push({ key: filterKey, label: "", extensions: exts.slice() })
+        }
+        out.push({ key: "all", label: "", extensions: [] })
+        return out
+    }
+
+    function setActiveFilter(idx) {
+        const i = Math.floor(Number(idx))
+        if (!Array.isArray(svc.filters) || i < 0 || i >= svc.filters.length) return
+        if (svc.activeFilterIndex === i) return
+        svc.activeFilterIndex = i
+        svc.extensions = Array.isArray(svc.filters[i].extensions) ? svc.filters[i].extensions.slice() : []
+        svc.navigate(svc.currentDir, false)
     }
 
     function _hasImageExtensions(exts) {
