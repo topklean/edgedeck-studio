@@ -1510,3 +1510,371 @@ def enrich_batch(
         }
     finally:
         conn.close()
+
+
+def _collect_local_folder_images(folder_path: str, source_root: str = '') -> list[dict]:
+    """List all image files in the album folder, artwork subdirs, and parent folder."""
+    if not folder_path or not os.path.isdir(folder_path):
+        return []
+    img_exts = {'.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif'}
+    seen: set[str] = set()
+    out: list[dict] = []
+
+    def _scan_dir(dpath: str, scope_label: str) -> None:
+        try:
+            with os.scandir(dpath) as it:
+                entries = sorted(it, key=lambda e: e.name.lower())
+        except OSError:
+            return
+        for de in entries:
+            if de.name.startswith('.'):
+                continue
+            ext = os.path.splitext(de.name)[1].lower()
+            if ext not in img_exts:
+                continue
+            try:
+                if not de.is_file() or de.stat().st_size <= 0:
+                    continue
+            except OSError:
+                continue
+            ap = os.path.normpath(os.path.abspath(de.path))
+            if ap in seen:
+                continue
+            seen.add(ap)
+            out.append({
+                'id': f'local:{ap}',
+                'source': 'local',
+                'label': de.name if not scope_label else f'{scope_label}/{de.name}',
+                'previewUrl': Path(ap).as_uri(),
+                'localPath': ap,
+                'imageUrl': '',
+            })
+
+    _scan_dir(folder_path, '')
+    # Artwork subfolders (Scans/, Covers/, Artwork/...)
+    try:
+        with os.scandir(folder_path) as it:
+            subdirs = sorted(
+                (de for de in it if not de.name.startswith('.') and de.name.lower() in music_index.COVER_SUBDIR_NAMES and de.is_dir()),
+                key=lambda e: e.name.lower(),
+            )
+    except OSError:
+        subdirs = []
+    for sd in subdirs:
+        _scan_dir(sd.path, sd.name)
+
+    # Immediate parent folder (for multi-disc CD1/CD2), strictly below source_root
+    parent = os.path.normpath(os.path.dirname(folder_path))
+    if parent and parent != folder_path and (not source_root or music_index._strictly_below_root(parent, source_root)):
+        _scan_dir(parent, '..')
+
+    return out[:24]
+
+
+def _collect_online_cover_candidates(http, cfg: dict, artist: str, album: str, title: str, max_items: int = 8) -> list[dict]:
+    """Gather candidate cover art URLs from public sources without downloading them yet."""
+    c_artist = '' if _is_generic_artist(artist) else _clean_artist_term(artist)
+    c_album = _clean_album_term(album)
+    c_title = _clean_query_term(title)
+    if not c_album and not c_title:
+        return []
+
+    seen_urls: set[str] = set()
+    candidates: list[dict] = []
+
+    def _add(source: str, label: str, url: str) -> None:
+        if not url or url in seen_urls or len(candidates) >= max_items:
+            return
+        if not re.match(r'^https?://', url, re.IGNORECASE) or 'spacer.gif' in url.lower():
+            return
+        seen_urls.add(url)
+        candidates.append({
+            'id': f'{source}:{len(candidates)}',
+            'source': source,
+            'label': label or source,
+            'previewUrl': url,
+            'localPath': '',
+            'imageUrl': url,
+        })
+
+    # 1. Deezer (fast, reliable HD covers)
+    if cfg.get('useDeezer', True) and len(candidates) < max_items:
+        q_str = ' '.join(p for p in (c_artist, c_album or c_title) if p)
+        if c_album:
+            data = http.get_json('https://api.deezer.com/search/album?limit=5&q=' + urllib.parse.quote(q_str))
+            for it in (data.get('data') if isinstance(data, dict) else None) or []:
+                if not isinstance(it, dict):
+                    continue
+                url = str(it.get('cover_xl') or it.get('cover_big') or it.get('cover_medium') or '').strip()
+                lbl = str(it.get('title') or '').strip()
+                _add('deezer', f'Deezer · {lbl}' if lbl else 'Deezer', url)
+                if len(candidates) >= 3:
+                    break
+        if c_title and len(candidates) < 3:
+            data = http.get_json('https://api.deezer.com/search?limit=5&q=' + urllib.parse.quote(f'{c_artist} {c_title}'.strip()))
+            for it in (data.get('data') if isinstance(data, dict) else None) or []:
+                if not isinstance(it, dict):
+                    continue
+                alb = it.get('album') if isinstance(it.get('album'), dict) else {}
+                url = str(alb.get('cover_xl') or alb.get('cover_big') or alb.get('cover_medium') or '').strip()
+                lbl = str(alb.get('title') or it.get('title') or '').strip()
+                _add('deezer', f'Deezer · {lbl}' if lbl else 'Deezer', url)
+                if len(candidates) >= 3:
+                    break
+
+    # 2. iTunes Search (1000x1000 HD covers)
+    if cfg.get('useItunes', True) and len(candidates) < max_items:
+        term = ' '.join(p for p in (c_artist, c_album or c_title) if p)
+        entity = 'album' if c_album else 'song'
+        data = http.get_json('https://itunes.apple.com/search?media=music&limit=5&entity=' + entity + '&term=' + urllib.parse.quote(term))
+        added_it = 0
+        for it in (data.get('results') if isinstance(data, dict) else None) or []:
+            if not isinstance(it, dict):
+                continue
+            art_url = str(it.get('artworkUrl100') or it.get('artworkUrl60') or '').strip()
+            if not art_url:
+                continue
+            hd_url = re.sub(r'/\d+x\d+bb\.', '/600x600bb.', art_url)
+            lbl = str(it.get('collectionName') or it.get('trackName') or '').strip()
+            _add('itunes', f'iTunes · {lbl}' if lbl else 'iTunes', hd_url)
+            added_it += 1
+            if added_it >= 3 or len(candidates) >= max_items:
+                break
+
+    # 3. MusicBrainz / Cover Art Archive
+    if cfg.get('useMusicBrainz', True) and c_album and len(candidates) < max_items:
+        parts = [f'release:({c_album})']
+        if c_artist:
+            parts.append(f'artist:({c_artist})')
+        q = urllib.parse.quote(' AND '.join(parts))
+        data = http.get_json(f'https://musicbrainz.org/ws/2/release/?query={q}&fmt=json&limit=4')
+        added_mb = 0
+        for rel in (data.get('releases') if isinstance(data, dict) else None) or []:
+            if not isinstance(rel, dict) or int(rel.get('score') or 0) < 70:
+                continue
+            rid = str(rel.get('id') or '').strip()
+            if not rid:
+                continue
+            lbl = str(rel.get('title') or '').strip()
+            _add('musicbrainz', f'MusicBrainz · {lbl}' if lbl else 'MusicBrainz', f'https://coverartarchive.org/release/{rid}/front-500')
+            added_mb += 1
+            if added_mb >= 2 or len(candidates) >= max_items:
+                break
+
+    # 4. Wikipedia / Wikimedia fallback
+    if cfg.get('useWikimedia', True) and c_album and len(candidates) < max_items:
+        query_str = ' '.join(p for p in (c_album, c_artist, 'album') if p)
+        for lang in ('en', 'fr'):
+            sdata = http.get_json(
+                f'https://{lang}.wikipedia.org/w/api.php?'
+                + urllib.parse.urlencode({'action': 'query', 'list': 'search', 'srsearch': query_str, 'srlimit': 3, 'format': 'json'})
+            )
+            hits = ((sdata.get('query') or {}).get('search')) if isinstance(sdata, dict) else None
+            if not isinstance(hits, list) or not hits:
+                continue
+            ptitle = str((hits[0] or {}).get('title') or '').strip()
+            if not ptitle or not _name_matches(c_album, _clean_query_term(ptitle)):
+                continue
+            idata = http.get_json(
+                f'https://{lang}.wikipedia.org/w/api.php?'
+                + urllib.parse.urlencode({'action': 'query', 'prop': 'pageimages', 'piprop': 'thumbnail', 'pithumbsize': 600, 'titles': ptitle, 'format': 'json'})
+            )
+            pages = ((idata.get('query') or {}).get('pages')) if isinstance(idata, dict) else None
+            if isinstance(pages, dict):
+                for page in pages.values():
+                    thumb = page.get('thumbnail') if isinstance(page, dict) else None
+                    if not isinstance(thumb, dict):
+                        continue
+                    src = str(thumb.get('source') or '').strip()
+                    w = int(thumb.get('width') or 0)
+                    h = int(thumb.get('height') or 0)
+                    if src and not src.lower().endswith('.svg') and '.svg/' not in src.lower():
+                        if w <= 0 or h <= 0 or (min(w, h) >= 200 and 0.72 <= (w / float(h)) <= 1.38):
+                            _add('wikimedia', f'Wikipedia ({lang.upper()}) · {ptitle}', src)
+                            break
+            if any(c['source'] == 'wikimedia' for c in candidates):
+                break
+
+    return candidates[:max_items]
+
+
+def list_cover_candidates(
+    track_path: str,
+    *,
+    include_online: bool = True,
+    pl_dir=None,
+    cache_root=None,
+    http_client=None,
+) -> dict:
+    """Return local folder images + optional online cover candidates for an album/track."""
+    ap = os.path.normpath(os.path.abspath(track_path)) if track_path else ''
+    if not ap or not os.path.isfile(ap):
+        return {'ok': False, 'error': 'track-not-found'}
+
+    cfg = load_config(pl_dir=pl_dir)
+    http = http_client if http_client is not None else RateLimitedHttp()
+    db_path = music_index.default_index_path(cache_root=cache_root)
+    conn = music_index.open_db(db_path)
+    try:
+        row = conn.execute('SELECT * FROM tracks WHERE path = ?', (ap,)).fetchone()
+        if row is None:
+            return {'ok': False, 'error': 'track-not-indexed'}
+        folder_path = row['folder_path'] or os.path.dirname(ap)
+        source_root = row['source_root'] or ''
+        artist = row['album_artist'] or row['artist'] or ''
+        album = row['album'] or ''
+        title = row['title'] or ''
+        cur_cov = row['cover_path'] or ''
+
+        local_cands = _collect_local_folder_images(folder_path, source_root)
+        online_cands = _collect_online_cover_candidates(http, cfg, artist, album, title) if include_online else []
+        return {
+            'ok': True,
+            'trackPath': ap,
+            'folderPath': folder_path,
+            'albumTitle': album or title or os.path.basename(folder_path),
+            'artistName': artist,
+            'currentCoverPath': cur_cov,
+            'currentCoverUrl': Path(cur_cov).as_uri() if cur_cov and os.path.isfile(cur_cov) else '',
+            'localCandidates': local_cands,
+            'onlineCandidates': online_cands,
+        }
+    finally:
+        conn.close()
+
+
+def apply_album_cover(
+    track_path: str,
+    *,
+    local_path: str = '',
+    image_url: str = '',
+    reset: bool = False,
+    pl_dir=None,
+    cache_root=None,
+    http_client=None,
+) -> dict:
+    """Force a chosen local/online cover (or reset to auto detection) across all tracks of the album."""
+    ap = os.path.normpath(os.path.abspath(track_path)) if track_path else ''
+    if not ap or not os.path.isfile(ap):
+        return {'ok': False, 'error': 'track-not-found'}
+
+    db_path = music_index.default_index_path(cache_root=cache_root)
+    conn = music_index.open_db(db_path)
+    try:
+        row = conn.execute('SELECT * FROM tracks WHERE path = ?', (ap,)).fetchone()
+        if row is None:
+            return {'ok': False, 'error': 'track-not-indexed'}
+
+        if row['album_key'] and row['album_key'] != 'alb:__singles__':
+            target_rows = conn.execute('SELECT * FROM tracks WHERE album_key = ?', (row['album_key'],)).fetchall()
+        else:
+            target_rows = [row]
+
+        now = int(time.time())
+        if reset:
+            # Clear manual cover override and restore automatic embedded/folder cover
+            with conn:
+                for tr in target_rows:
+                    p = tr['path']
+                    conn.execute(
+                        "UPDATE enrich_overrides SET cover_path = '', source = CASE WHEN source = 'manual' THEN '' ELSE source END, updated_at = ? WHERE path = ?",
+                        (now, p),
+                    )
+                    # Try embedded cover first, then local folder cover
+                    new_cov = ''
+                    new_src = ''
+                    try:
+                        raw_meta = music_metadata.extract_file_metadata(p, cache_root=cache_root)
+                        emb = str(raw_meta.get('embeddedCoverPath') or '')
+                        if emb and os.path.isfile(emb):
+                            new_cov, new_src = emb, 'embedded'
+                    except Exception:
+                        pass
+                    if not new_cov:
+                        import music_library as _ml
+                        new_cov, new_src = music_index.find_cover_with_parents(
+                            p, tr['source_root'] or '', _ml.is_cover_image_file,
+                            _ml.COVER_PRIORITY_STEMS, _ml.COVER_KEYWORDS,
+                        )
+                    conn.execute(
+                        'UPDATE tracks SET cover_path = ?, cover_source = ? WHERE path = ?',
+                        (new_cov, new_src, p),
+                    )
+                if row['album_key']:
+                    conn.execute('DELETE FROM enrich_cache WHERE cache_key = ?', ('alb:' + row['album_key'],))
+            refreshed = conn.execute('SELECT cover_path, cover_source FROM tracks WHERE path = ?', (ap,)).fetchone()
+            cp = refreshed['cover_path'] if refreshed else ''
+            return {
+                'ok': True,
+                'reset': True,
+                'updated': len(target_rows),
+                'coverPath': cp,
+                'coverUrl': Path(cp).as_uri() if cp and os.path.isfile(cp) else '',
+                'coverFullUrl': Path(cp).as_uri() if cp and os.path.isfile(cp) else '',
+                'coverSource': refreshed['cover_source'] if refreshed else '',
+            }
+
+        chosen_path = ''
+        if local_path:
+            lp = os.path.normpath(os.path.abspath(local_path))
+            if not os.path.isfile(lp):
+                return {'ok': False, 'error': 'cover-file-not-found'}
+            chosen_path = lp
+        elif image_url:
+            http = http_client if http_client is not None else RateLimitedHttp()
+            # Prefer 1000x1000 on iTunes URLs when actually downloading the chosen cover
+            dl_url = re.sub(r'/600x600bb\.', '/1000x1000bb.', image_url)
+            chosen_path = _save_online_cover(http, dl_url, cache_root=cache_root) or _save_online_cover(http, image_url, cache_root=cache_root)
+            if not chosen_path:
+                return {'ok': False, 'error': 'cover-download-failed'}
+        else:
+            return {'ok': False, 'error': 'missing-cover-source'}
+
+        with conn:
+            for tr in target_rows:
+                p = tr['path']
+                existing_ov = conn.execute('SELECT * FROM enrich_overrides WHERE path = ?', (p,)).fetchone()
+                conn.execute(
+                    '''
+                    INSERT OR REPLACE INTO enrich_overrides(
+                        path, title, artist, album_artist, album, year, genre,
+                        cover_path, mbid, source, override_tags, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ''',
+                    (
+                        p,
+                        existing_ov['title'] if existing_ov else '',
+                        existing_ov['artist'] if existing_ov else '',
+                        existing_ov['album_artist'] if existing_ov else '',
+                        existing_ov['album'] if existing_ov else '',
+                        existing_ov['year'] if existing_ov else '',
+                        existing_ov['genre'] if existing_ov else '',
+                        chosen_path,
+                        existing_ov['mbid'] if existing_ov else '',
+                        'manual',
+                        existing_ov['override_tags'] if existing_ov else 0,
+                        now,
+                    ),
+                )
+                conn.execute(
+                    "UPDATE tracks SET cover_path = ?, cover_source = 'manual' WHERE path = ?",
+                    (chosen_path, p),
+                )
+            if row['album_key']:
+                conn.execute(
+                    "INSERT OR REPLACE INTO enrich_cache(cache_key, status, source, payload, attempted_at) VALUES (?, 'ok', 'manual', '', ?)",
+                    ('alb:' + row['album_key'], now),
+                )
+
+        import music_thumbs as _mt
+        return {
+            'ok': True,
+            'reset': False,
+            'updated': len(target_rows),
+            'coverPath': chosen_path,
+            'coverUrl': _mt.thumbnail_url(chosen_path, cache_root=cache_root),
+            'coverFullUrl': Path(chosen_path).as_uri(),
+            'coverSource': 'manual',
+        }
+    finally:
+        conn.close()

@@ -111,6 +111,15 @@ Item {
     property int enrichCoversAdded: 0
     property string enrichCurrentItem: ""
     property bool enrichingSingleTrack: false
+    property bool coverCandidatesLoading: false
+    property bool coverApplying: false
+    property string coverPickerTrackPath: ""
+    property string coverPickerFolderPath: ""
+    property string coverPickerAlbum: ""
+    property string coverPickerArtist: ""
+    property string coverPickerCurrentPath: ""
+    property var coverLocalCandidates: []
+    property var coverOnlineCandidates: []
     property string activeSearchQuery: ""
     property bool hdOnlyFilter: false
     property string genreFilter: ""
@@ -958,6 +967,75 @@ Item {
         if (fp) args.push("--fingerprint")
         backendClient.call("enrich-track", args, null, function(data) {
             svc._applyEnrichTrackResult(data, fp)
+        })
+    }
+
+    function fetchCoverCandidates(trackPath, includeOnline) {
+        if (!trackPath) return
+        svc.coverPickerTrackPath = trackPath
+        svc.coverCandidatesLoading = true
+        svc.coverLocalCandidates = []
+        svc.coverOnlineCandidates = []
+        let args = [trackPath]
+        if (includeOnline === false) args.push("--local-only")
+        backendClient.call("cover-candidates", args, null, function(data) {
+            svc.coverCandidatesLoading = false
+            if (data && data.ok) {
+                svc.coverPickerFolderPath = data.folderPath || ""
+                svc.coverPickerAlbum = data.albumTitle || ""
+                svc.coverPickerArtist = data.artistName || ""
+                svc.coverPickerCurrentPath = data.currentCoverPath || ""
+                svc.coverLocalCandidates = Array.isArray(data.localCandidates) ? data.localCandidates : []
+                svc.coverOnlineCandidates = Array.isArray(data.onlineCandidates) ? data.onlineCandidates : []
+            } else if (data && data.error) {
+                svc.showFeedback(svc.tr("musicService.coverCandidatesFailed", { error: data.error }, "Impossible de lister les jaquettes : " + data.error))
+            }
+        })
+    }
+
+    function applyAlbumCover(trackPath, mode, value, onDone) {
+        if (!trackPath || svc.coverApplying) return
+        svc.coverApplying = true
+        let args = [trackPath, mode]
+        if (value !== undefined && value !== null && String(value).length > 0)
+            args.push(String(value))
+        backendClient.call("set-album-cover", args, null, function(data) {
+            svc.coverApplying = false
+            if (data && data.ok) {
+                svc.coverPickerCurrentPath = data.coverPath || ""
+                // Immediately refresh currentTrack cover URLs if currently playing track belongs to this album
+                if (svc.currentTrack && svc.currentTrack.path) {
+                    const updatedCur = Object.assign({}, svc.currentTrack)
+                    if (svc.currentTrack.path === trackPath || (svc.currentTrack.album && svc.currentTrack.album === svc.coverPickerAlbum)) {
+                        updatedCur.coverPath = data.coverPath || ""
+                        updatedCur.coverUrl = data.coverUrl || ""
+                        updatedCur.coverFullUrl = data.coverFullUrl || data.coverUrl || ""
+                        updatedCur.coverSource = data.coverSource || ""
+                        svc.currentTrack = updatedCur
+                    }
+                }
+                svc.showFeedback(data.reset
+                    ? svc.tr("musicService.coverResetOk", null, "Jaquette réinitialisée en mode automatique.")
+                    : svc.tr("musicService.coverAppliedOk", null, "Jaquette mise à jour pour l’album."))
+                svc.refreshLibrary()
+                svc.notifySharedLibraryChanged()
+                if (typeof onDone === "function") onDone(true)
+            } else {
+                const err = (data && data.error) ? data.error : "unknown"
+                svc.showFeedback(svc.tr("musicService.coverApplyFailed", { error: err }, "Impossible d’appliquer la jaquette : " + err))
+                if (typeof onDone === "function") onDone(false)
+            }
+        })
+    }
+
+    function pickLocalCoverFile(startDir, trackPath, onDone) {
+        const dir = startDir || svc.coverPickerFolderPath || svc.effectiveFolder || ""
+        backendClient.call("pick-cover-image", dir ? [dir] : [], null, function(data) {
+            if (data && data.ok && !data.cancelled && data.path) {
+                svc.applyAlbumCover(trackPath || svc.coverPickerTrackPath, "local", data.path, onDone)
+            } else if (data && !data.ok && !data.cancelled && data.message) {
+                svc.showFeedback(data.message)
+            }
         })
     }
 

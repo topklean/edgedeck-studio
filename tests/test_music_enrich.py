@@ -474,6 +474,80 @@ class MusicEnrichTests(unittest.TestCase):
                 {},
             )
 
+    def test_cover_candidates_and_manual_local_or_online_override_and_reset(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            music_dir = root / 'Music'
+            cache_root = root / 'cache'
+            pl_dir = root / 'pl'
+            pl_dir.mkdir()
+
+            alb = music_dir / 'Daft Punk' / 'Alive 2007'
+            t1 = alb / '01 - Robot Rock.wav'
+            t2 = alb / '02 - Touch It.wav'
+            _write_wav(t1)
+            _write_wav(t2)
+            default_cov = alb / 'cover.jpg'
+            default_cov.write_bytes(TINY_PNG)
+            scans = alb / 'Scans'
+            scans.mkdir()
+            alt_cov = scans / 'vinyl_front.png'
+            alt_cov.write_bytes(TINY_PNG)
+
+            self._index_dir(music_dir, cache_root)
+            music_enrich.save_config({'enabled': True, 'useMusicBrainz': False, 'useItunes': False, 'useWikimedia': False}, pl_dir=pl_dir)
+
+            fake_http = FakeHttp(
+                json_map={
+                    'api.deezer.com/search/album': {
+                        'data': [{
+                            'title': 'Alive 2007',
+                            'cover_xl': 'https://cdn.example/alive2007.png',
+                        }],
+                    },
+                },
+                bytes_map={'cdn.example/alive2007.png': TINY_PNG},
+            )
+
+            # 1) List candidates returns both local images (cover.jpg + Scans/vinyl_front.png) and online candidate
+            cands = music_enrich.list_cover_candidates(str(t1), pl_dir=pl_dir, cache_root=cache_root, http_client=fake_http)
+            self.assertTrue(cands['ok'])
+            local_paths = [c['localPath'] for c in cands['localCandidates']]
+            self.assertIn(str(default_cov), local_paths)
+            self.assertIn(str(alt_cov), local_paths)
+            self.assertEqual(len(cands['onlineCandidates']), 1)
+            self.assertEqual(cands['onlineCandidates'][0]['source'], 'deezer')
+
+            # 2) Force the local alternate image from Scans/ across all tracks of the album
+            ap_loc = music_enrich.apply_album_cover(str(t1), local_path=str(alt_cov), pl_dir=pl_dir, cache_root=cache_root)
+            self.assertTrue(ap_loc['ok'])
+            self.assertEqual(ap_loc['updated'], 2)
+            self.assertEqual(ap_loc['coverSource'], 'manual')
+            tracks = music_index.query_tracks(cache_root=cache_root)['tracks']
+            self.assertTrue(all(tr['coverPath'] == str(alt_cov) and tr['coverSource'] == 'manual' for tr in tracks))
+
+            # Survives a Re-index (sync_index) even though cover.jpg exists in the folder!
+            self._index_dir(music_dir, cache_root)
+            tracks_after = music_index.query_tracks(cache_root=cache_root)['tracks']
+            self.assertTrue(all(tr['coverPath'] == str(alt_cov) and tr['coverSource'] == 'manual' for tr in tracks_after))
+
+            # 3) Force an online candidate URL
+            ap_url = music_enrich.apply_album_cover(
+                str(t1), image_url='https://cdn.example/alive2007.png',
+                pl_dir=pl_dir, cache_root=cache_root, http_client=fake_http,
+            )
+            self.assertTrue(ap_url['ok'])
+            self.assertEqual(ap_url['updated'], 2)
+            self.assertTrue(os.path.isfile(ap_url['coverPath']))
+
+            # 4) Reset restores automatic detection (cover.jpg)
+            rst = music_enrich.apply_album_cover(str(t1), reset=True, pl_dir=pl_dir, cache_root=cache_root)
+            self.assertTrue(rst['ok'])
+            self.assertTrue(rst['reset'])
+            self.assertEqual(rst['coverPath'], str(default_cov))
+            tracks_rst = music_index.query_tracks(cache_root=cache_root)['tracks']
+            self.assertTrue(all(tr['coverPath'] == str(default_cov) and tr['coverSource'] == 'folder' for tr in tracks_rst))
+
 
 if __name__ == '__main__':
     unittest.main()

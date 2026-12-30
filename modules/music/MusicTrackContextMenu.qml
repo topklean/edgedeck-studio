@@ -190,6 +190,11 @@ Rectangle {
                 }
                 CtxActionRow {
                     visible: !!(host.contextTrack && host.contextTrack.path)
+                    iconName: "backdrop"; label: host.tr("music.ctxChangeCover", null, "Changer la jaquette…")
+                    onTriggered: if (host.contextTrack && host.contextTrack.path) host.openCoverPickerForTrack(host.contextTrack.path)
+                }
+                CtxActionRow {
+                    visible: !!(host.contextTrack && host.contextTrack.path)
                     iconName: "spark"; label: host.tr("music.ctxEnrichOnline", null, "Rechercher jaquette & genre en ligne")
                     onTriggered: if (host.contextTrack && host.contextTrack.path) host.enrichTrackAction(host.contextTrack.path, false)
                 }

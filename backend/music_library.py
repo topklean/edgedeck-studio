@@ -1589,6 +1589,17 @@ def pick_export_path(default_name="playlist", fmt="m3u8", start_dir="", runner=N
     )
 
 
+def pick_cover_image(start_dir="", runner=None, which=None):
+    return music_pickers.pick_cover_image(
+        start_dir=start_dir,
+        clean_path_fn=clean_path,
+        default_music_dir_fn=default_music_dir,
+        is_cover_fn=is_cover_image_file,
+        runner=runner,
+        which=which,
+    )
+
+
 def _extract_sources_option(args):
     sources = {
         'provided': False, 'extra': None, 'excluded': None, 'useDefaultDir': None,
@@ -1700,6 +1711,30 @@ def main(argv=None):
             res = music_enrich.enrich_single_track(rest[0], use_fingerprint=src_opts['fingerprint'])
     elif cmd == 'enrich-reset-cache':
         res = music_enrich.reset_enrich_cache(clear_overrides=src_opts['clearOverrides'])
+    elif cmd == 'cover-candidates':
+        if not rest:
+            res = {'ok': False, 'error': 'missing-path'}
+        else:
+            local_only = '--local-only' in rest[1:]
+            res = music_enrich.list_cover_candidates(rest[0], include_online=not local_only)
+    elif cmd == 'set-album-cover':
+        if len(rest) < 2:
+            res = {'ok': False, 'error': 'missing-args'}
+        else:
+            tpath = rest[0]
+            mode = rest[1]
+            val = rest[2] if len(rest) > 2 else ''
+            if mode == 'reset':
+                res = music_enrich.apply_album_cover(tpath, reset=True)
+            elif mode == 'local':
+                res = music_enrich.apply_album_cover(tpath, local_path=val)
+            elif mode == 'url':
+                res = music_enrich.apply_album_cover(tpath, image_url=val)
+            else:
+                res = {'ok': False, 'error': 'invalid-mode'}
+    elif cmd == 'pick-cover-image':
+        start_dir = rest[0] if rest else ''
+        res = pick_cover_image(start_dir)
     elif cmd == 'query-tracks':
         pl_id = rest[0] if len(rest) > 0 else '__folder__'
         try:

@@ -705,6 +705,7 @@ def sync_index(
                 new_cov, new_src = prev_cov, prev_src
                 # Lightweight folder cover refresh (cached per-directory in dir_img_cache):
                 # lets manually dropped cover.jpg / folder.jpg be picked up on Re-index without re-reading audio tags.
+                # Never overwrites a manual cover override chosen in the Cover Picker (prev_src == 'manual').
                 if prev_src in ('', 'folder', 'parent', 'online'):
                     f_cov, f_src = find_cover_with_parents(
                         fpath, src_root, is_cover_fn, cover_priority_stems, cover_keywords,
@@ -807,9 +808,14 @@ def sync_index(
             if ov.get('genre') and (force_tags or not genre):
                 genre = ov['genre']
             ov_cov = ov.get('cover_path') or ''
-            if ov_cov and not cover_path and os.path.isfile(ov_cov):
-                cover_path = ov_cov
-                cover_source = 'online'
+            ov_src = str(ov.get('source') or '').strip()
+            if ov_cov and os.path.isfile(ov_cov):
+                if ov_src == 'manual':
+                    cover_path = ov_cov
+                    cover_source = 'manual'
+                elif not cover_path:
+                    cover_path = ov_cov
+                    cover_source = 'online'
 
         search_blob = normalize_search_text(' '.join((
             title_val,
