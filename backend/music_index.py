@@ -1109,7 +1109,7 @@ def query_groups(mode='albums', search='', lossless_only=False, offset=0, limit=
     where, params = _build_where(search=search, lossless_only=lossless_only, genre=genre)
     is_folders = (mode == 'folders')
     is_artists = (mode == 'artists')
-    artist_expr = "LOWER(COALESCE(NULLIF(album_artist, ''), NULLIF(artist, ''), 'artiste inconnu'))"
+    artist_expr = "norm_sort_key(COALESCE(NULLIF(album_artist, ''), NULLIF(artist, ''), 'artiste inconnu'))"
     group_col = 'folder_path' if is_folders else (artist_expr if is_artists else 'album_key')
     sort_label_expr = (
         'folder_basename(MAX(folder_path))'
@@ -1240,8 +1240,8 @@ def query_group_tracks(mode='albums', group_key='', lossless_only=False, genre='
             params = [raw_dir.lower()]
         elif is_artists:
             raw_art = group_key[4:] if group_key.startswith('art:') else group_key
-            clauses = ["LOWER(COALESCE(NULLIF(album_artist, ''), NULLIF(artist, ''), 'artiste inconnu')) = ?"]
-            params = [raw_art.lower()]
+            clauses = ["norm_sort_key(COALESCE(NULLIF(album_artist, ''), NULLIF(artist, ''), 'artiste inconnu')) = ?"]
+            params = [normalize_search_text(raw_art)]
         else:
             clauses = ['album_key = ?']
             params = [group_key]

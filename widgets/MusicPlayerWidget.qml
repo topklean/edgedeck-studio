@@ -72,7 +72,7 @@ Design.EdgeSurface {
         id: chromeIdleTimer
         interval: 4000
         repeat: false
-        running: !root.preview && !root.libraryOpen && !root.queuePanelOpen && !root.backdropMenuOpen && !root.scrubbing && !root.dockDragging && !playlistDrawerItem.opened && root.chromeAwake
+        running: !root.preview && !root.libraryOpen && !root.queuePanelOpen && !root.backdropMenuOpen && !root.coverPickerOpen && !root.scrubbing && !root.dockDragging && !playlistDrawerItem.opened && root.chromeAwake
         onTriggered: root.chromeAwake = false
     }
     onCurrentTrackChanged: wakeChrome()
@@ -260,7 +260,7 @@ Design.EdgeSurface {
         return MusicLogic.formatUpNext(upNextInfo, i18n)
     }
 
-    readonly property bool canReorderTracks: !preview && !addingTracksMode && viewMode === "tracks" && !currentPlaylistIsSmart && searchQuery.length === 0 && sortMode === "custom" && tracks.length > 1
+    readonly property bool canReorderTracks: !preview && !addingTracksMode && viewMode === "tracks" && !isIndexedPlaylist && !currentPlaylistIsSmart && searchQuery.length === 0 && !hdOnlyFilter && genreFilter.length === 0 && sortMode === "custom" && tracks.length > 1
     readonly property var currentTrackPathsSet: {
         const s = {}
         for (let i = 0; i < tracks.length; i++) {
@@ -1901,10 +1901,10 @@ Design.EdgeSurface {
                         }
 
                         Text {
-                            visible: !root.preview && !root.targetPickerOpen && !root.queuePanelOpen && !root.genrePickerOpen && !root.contextTrack && (
+                            visible: !root.preview && !root.viewReloadFrozen && !searchEmptyState.visible && !root.targetPickerOpen && !root.queuePanelOpen && !root.genrePickerOpen && !root.contextTrack && (
                                 root.addingTracksMode
                                     ? root.filteredLibraryTracks.length === 0
-                                    : (root.viewMode === "tracks" ? root.filteredTracks.length === 0 : root.groupedCollections.length === 0)
+                                    : (root.viewMode === "tracks" ? root.filteredTracks.length === 0 : (!root.activeGroup && root.groupedCollections.length === 0))
                             )
                             anchors.centerIn: parent
                             width: parent.width - 16

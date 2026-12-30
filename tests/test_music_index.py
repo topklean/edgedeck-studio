@@ -276,6 +276,35 @@ class TestMusicIndex(unittest.TestCase):
         self.assertTrue(tr3['coverFullUrl'].startswith('file://'))
         self.assertEqual(tr3['backCoverPath'], str(back_file))
 
+    def test_accented_artist_group_lookup(self):
+        alb1 = self.music / 'Céline Dion' / 'D’eux'
+        alb2 = self.music / 'Édith Piaf' / 'La Vie en rose'
+        alb1.mkdir(parents=True, exist_ok=True)
+        alb2.mkdir(parents=True, exist_ok=True)
+        _write_wav(alb1 / '01 - Pour que tu m’aimes encore.wav')
+        _write_wav(alb2 / '01 - La Vie en rose.wav')
+
+        ml.sync_library_index(str(self.music), pl_dir=self.pl_dir, cache_root=self.cache, use_default_dir=False)
+
+        groups = mi.query_groups(mode='artists', cache_root=self.cache)
+        self.assertTrue(groups['ok'])
+        keys = {g['key'] for g in groups['groups']}
+        self.assertIn('art:celine dion', keys)
+        self.assertIn('art:edith piaf', keys)
+
+        # Lookup works both with accent-stripped key (from QML jumpToTrackGroup) and accented key
+        for qkey in ('art:celine dion', 'art:céline dion'):
+            res = mi.query_group_tracks(mode='artists', group_key=qkey, cache_root=self.cache)
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['count'], 1, f'Expected 1 track for {qkey}')
+            self.assertEqual(res['tracks'][0]['artist'], 'Céline Dion')
+
+        for qkey in ('art:edith piaf', 'art:édith piaf'):
+            res = mi.query_group_tracks(mode='artists', group_key=qkey, cache_root=self.cache)
+            self.assertTrue(res['ok'])
+            self.assertEqual(res['count'], 1, f'Expected 1 track for {qkey}')
+            self.assertEqual(res['tracks'][0]['artist'], 'Édith Piaf')
+
 
 if __name__ == '__main__':
     unittest.main()

@@ -95,7 +95,13 @@ Item {
             onIsPlaceholderChanged: if (isPlaceholder) host.ensureTrackForIndex(index)
             Component.onCompleted: if (isPlaceholder) host.ensureTrackForIndex(index)
             readonly property int origIdx: modelData.originalIndex !== undefined ? modelData.originalIndex : index
-            readonly property bool isCurrent: host.demoPreview ? (index === 0) : (!host.addingTracksMode && origIdx === host.currentIndex)
+            readonly property bool isCurrent: host.demoPreview
+                ? (index === 0)
+                : (!host.addingTracksMode && !isPlaceholder && (
+                    (host.activeQueuedTrack || host.currentIndex < 0)
+                        ? !!(host.currentTrack && host.currentTrack.path && modelData.path === host.currentTrack.path)
+                        : (origIdx === host.currentIndex && (!host.currentTrack || !host.currentTrack.path || modelData.path === host.currentTrack.path))
+                ))
             readonly property bool isDragSource: host.trackDragActive && host.dragTrackFrom === row.origIdx
             readonly property bool alreadyInPlaylist: host.addingTracksMode && !!(modelData && modelData.path && host.currentTrackPathsSet[modelData.path])
             readonly property bool isFavorite: !host.preview && MusicLogic.isFavoriteTrack(host.favoritesMap, modelData)

@@ -23,7 +23,7 @@ Item {
         svc.indexPhase = ""
         svc.indexPercent = -1
         svc.indexCurrentFolder = ""
-        svc.showFeedback("Indexation interrompue")
+        svc.showFeedback(svc.tr("musicService.indexingStopped", null, "Indexation interrompue"))
         svc.refreshLibrary()
     }
 

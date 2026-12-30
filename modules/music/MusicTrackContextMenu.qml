@@ -145,7 +145,14 @@ Rectangle {
                     onTriggered: {
                         const tr = host.contextTrack; const idx = host.contextTrackIndex
                         host.closeTrackMenu()
-                        if (idx >= 0 && idx < host.tracksListCount) host.playIndex(idx, true)
+                        if (host.activeGroup && Array.isArray(host.activeGroup.tracks) && tr && tr.path) {
+                            const gIdx = host.activeGroup.tracks.findIndex(t => t && t.path === tr.path)
+                            if (gIdx >= 0) {
+                                host.playGroupTracks(host.activeGroup.tracks, gIdx)
+                                return
+                            }
+                        }
+                        if (!host.activeGroup && idx >= 0 && idx < host.tracksListCount) host.playIndex(idx, true)
                         else if (tr) host.playQueuedTrack(tr, true)
                     }
                 }

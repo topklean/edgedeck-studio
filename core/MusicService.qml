@@ -962,7 +962,9 @@ Item {
         if (!trackPath || enrichingSingleTrack) return
         const fp = !!useFingerprint
         enrichingSingleTrack = true
-        showFeedback(fp ? "Analyse empreinte audio (fpcalc / AcoustID)…" : "Recherche en ligne (jaquette & genre)…")
+        showFeedback(fp
+            ? tr("musicService.analyzingFingerprint", null, "Analyse empreinte audio (fpcalc / AcoustID)…")
+            : tr("musicService.searchingOnline", null, "Recherche en ligne (jaquette & genre)…"))
         let args = [trackPath]
         if (fp) args.push("--fingerprint")
         backendClient.call("enrich-track", args, null, function(data) {
@@ -1005,13 +1007,18 @@ Item {
                 svc.coverPickerCurrentPath = data.coverPath || ""
                 // Immediately refresh currentTrack cover URLs if currently playing track belongs to this album
                 if (svc.currentTrack && svc.currentTrack.path) {
-                    const updatedCur = Object.assign({}, svc.currentTrack)
                     if (svc.currentTrack.path === trackPath || (svc.currentTrack.album && svc.currentTrack.album === svc.coverPickerAlbum)) {
-                        updatedCur.coverPath = data.coverPath || ""
-                        updatedCur.coverUrl = data.coverUrl || ""
-                        updatedCur.coverFullUrl = data.coverFullUrl || data.coverUrl || ""
-                        updatedCur.coverSource = data.coverSource || ""
-                        svc.currentTrack = updatedCur
+                        const updatedCur = Object.assign({}, svc.currentTrack, {
+                            coverPath: data.coverPath || "",
+                            coverUrl: data.coverUrl || "",
+                            coverFullUrl: data.coverFullUrl || data.coverUrl || "",
+                            coverSource: data.coverSource || ""
+                        })
+                        if (svc.activeQueuedTrack && svc.activeQueuedTrack.path === svc.currentTrack.path) {
+                            svc.activeQueuedTrack = updatedCur
+                        } else {
+                            svc.activeTrackObj = updatedCur
+                        }
                     }
                 }
                 svc.showFeedback(data.reset
@@ -2024,7 +2031,9 @@ Item {
 
     function playQueuedTrack(track, startImmediately) {
         if (!track || !track.url) {
-            statusMessage = track && track.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
+            statusMessage = track && track.empty
+                ? tr("musicService.emptyAudioFile", null, "Fichier audio vide (0 octet).")
+                : tr("musicService.fileNotFound", null, "Fichier introuvable.")
             return
         }
         skipBrokenTimer.stop()
@@ -2061,7 +2070,9 @@ Item {
             return
         }
         if (!tr.url) {
-            statusMessage = tr.empty ? "Fichier audio vide (0 octet)." : "Fichier introuvable."
+            statusMessage = tr.empty
+                ? tr("musicService.emptyAudioFile", null, "Fichier audio vide (0 octet).")
+                : tr("musicService.fileNotFound", null, "Fichier introuvable.")
             return
         }
         skipBrokenTimer.stop()

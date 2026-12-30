@@ -551,4 +551,14 @@ const normAlbum = M.computeNormalizationGain({ rgTrackGain: -8.0, rgAlbumGain: -
 eq(normAlbum.source, 'rg_album', 'album mode selects rgAlbumGain');
 eq(normAlbum.gainDb, -4.0, 'rgAlbumGain at -18 LUFS target applies exact dB');
 
+// Residual bug regression guards
+ok(!serviceQml.includes('svc.currentTrack ='), 'MusicService never assigns to readonly currentTrack property');
+const ctxMenuQml = fs.readFileSync(path.join(musicModuleDir, 'MusicTrackContextMenu.qml'), 'utf8');
+ok(ctxMenuQml.includes('host.activeGroup && Array.isArray(host.activeGroup.tracks)') && ctxMenuQml.includes('host.playGroupTracks(host.activeGroup.tracks, gIdx)'), 'MusicTrackContextMenu plays track in activeGroup context instead of raw library index');
+const trackListQml = fs.readFileSync(path.join(musicModuleDir, 'MusicTrackListView.qml'), 'utf8');
+ok(trackListQml.includes('host.activeQueuedTrack || host.currentIndex < 0') && trackListQml.includes('modelData.path === host.currentTrack.path'), 'MusicTrackListView highlights currentTrack by path when activeQueuedTrack is playing');
+ok(widgetQml.includes('!root.viewReloadFrozen && !searchEmptyState.visible'), 'MusicPlayerWidget prevents empty-folder text from overlapping searchEmptyState or viewReloadFrozen');
+ok(widgetQml.includes('!root.coverPickerOpen && !root.scrubbing'), 'MusicPlayerWidget pauses chromeIdleTimer while coverPickerOpen is active');
+ok(widgetQml.includes('!isIndexedPlaylist && !currentPlaylistIsSmart && searchQuery.length === 0 && !hdOnlyFilter && genreFilter.length === 0'), 'MusicPlayerWidget disables track drag-reorder on indexed library and active HD/Genre filters');
+
 console.log(`music player ok (${checks} assertions)`);
