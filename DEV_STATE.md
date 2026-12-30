@@ -1,17 +1,18 @@
-# État de développement — v0.8.20
+# État de développement — v0.8.21
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.20` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.20` — 6 nouveaux fonds animés audio-réactifs pour le lecteur musical (*Grille Synthwave*, *Vagues liquides*, *Faisceaux de scène*, *Courbes fluides*, *Pluie néon*, *Lucioles & braises*, total `11`), 3 nouvelles palettes (*Cyberpunk*, *Forêt émeraude*, *Ambre & Or*, total `7`), menu rapide fond élargi/scrollable (`460 px`) et traduction intégrale EN/FR.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.21` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.21` — simplification du widget caméra `camera_control` (retrait des 4 toggles *Suivi IA / Privacy / Normal / Buste* et boutons Pan/Tilt/Centrage/Zoom agrandis en carrés fixes `55×55 px` `1:1`).
 
-## Dernier lot livré — Nouveaux fonds animés & palettes lecteur musical (`0.8.20`)
-- **Musique (`feat/music-backdrop-styles` → `main`)** :
-  - `modules/music/MusicBackdrop.qml`, `widgets/MusicPlayer.js`, `modules/music/MusicBackdropQuickMenu.qml`, `i18n/en.js`, `i18n/fr.js`, `tests/test_music_player.js`.
-  - Validation : `test_music_player.js` (`386`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS** ; validation matérielle effectuée avant fusion.
+## Dernier lot livré — Widget `camera_control` épuré & PTZ `55×55 px` (`0.8.21`)
+- **Caméra (`feat/camera-control-clean-ptz` → `main`)** :
+  - `widgets/CameraControlWidget.qml`.
+  - Validation : `test_camera.js` (`5/5`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS** ; validation matérielle effectuée avant fusion.
 
-## Lots précédents — `0.8.19` à `0.8.2`
+## Lots précédents — `0.8.20` à `0.8.2`
+- **`0.8.20`** : 6 nouveaux fonds animés audio-réactifs pour le lecteur musical (*Grille Synthwave*, *Vagues liquides*, *Faisceaux de scène*, *Courbes fluides*, *Pluie néon*, *Lucioles & braises*, total `11`), 3 nouvelles palettes (*Cyberpunk*, *Forêt émeraude*, *Ambre & Or*, total `7`), menu rapide fond élargi/scrollable (`460 px`), EN/FR.
 - **`0.8.19`** : refonte UX du lecteur musical Lots A & B — sélecteur de playlists unique (`MusicPlaylistListContent.qml`), navigation retour clarifiée (`←` unique + **▶ Lecture**), barre supérieure fixe (tri + Grille/Liste dans la barre filtres), bandeau d’album fusionné (`~75–90 px` regagnés), cibles tactiles `32–42 px` & polices `≥ 11/13 px`, titre `0.95` ombré + pilules temps + 1er tap pochette = réveil chrome, option Studio retournement 3D 30 s (`coverFlip3d`), bouton Recentrer dock, icône `refresh` symétrique, EN/FR.
 - **`0.8.18`** : enrichissement de pochettes v2 (nettoyage tags, passes souples, repli piste, source Wikipédia/Wikimedia), rendu HD des pochettes (`512 px` miniatures / originale HD `768×768` sans flou `MultiEffect`), dos de pochette (`back.jpg`) au retournement 3D + rafraîchissement léger au *Ré-indexer*, et sélecteur de pochette manuel/en ligne (`MusicCoverPicker.qml` + **Fichier local…** non bloquant + **Réinitialiser**, EN/FR).
 - **`0.8.17`** : harmonisation du volume sonore du lecteur musical (**ReplayGain / EBU R128 LUFS**, lecture seule avec cache SQLite `track_loudness`, pré-analyse piste suivante, anti-clipping `-0,5 dBFS`, transition douce `180 ms`, contrôles Studio *Par piste / Par album* et cible `-18..-11 LUFS`, EN/FR).

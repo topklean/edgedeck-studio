@@ -2,6 +2,14 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.21` (2026-12-30)
+
+### Caméra Insta360 (`camera_control`) — Panneau PTZ épuré & boutons carrés `55×55 px`
+- **Simplification du widget `camera_control` (`widgets/CameraControlWidget.qml`)** :
+  - Retrait des 4 boutons rapides redondants (*Suivi IA*, *Privacy*, *Mode / Normal*, *Cadrage / Buste*) du panneau PTZ (conservés en actions individuelles *Caméra* et dans *Périphériques → Caméras*).
+  - Agrandissement de la croix directionnelle **Pan / Tilt / Centrage (`▲ ◀ ◎ ▶ ▼`)** et des boutons **Zoom (`−` / `+`)** en carrés stricts **`55×55 px`** (`1:1`) pour un meilleur confort tactile.
+- **Validation** : `tests/test_camera.js` (`5/5`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS** ; validation matérielle effectuée avant fusion.
+
 ## `0.8.20` (2026-12-30)
 
 ### Lecteur de musique (`music_player`) — 6 nouveaux fonds animés audio-réactifs & 3 palettes bonus
