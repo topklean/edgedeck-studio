@@ -147,6 +147,10 @@ ColumnLayout {
                 if (panel.sdRuntime && typeof panel.sdRuntime.deleteMacro === "function")
                     panel.sdRuntime.deleteMacro(mid)
             }
+            onOpenFullEditorRequested: mid => {
+                if (panel.win && typeof panel.win.openMacroEditor === "function")
+                    panel.win.openMacroEditor(mid)
+            }
         }
 
         Repeater {

@@ -27,12 +27,32 @@ Singleton {
     property int macrosRevision: 0
     property bool macrosLoaded: false
     property bool macrosDirty: false
+    property string profileDir: ""
+    property bool macroWorkerReady: false
+    property bool macroWorkerBuilding: false
+    property bool _macroAutoBuildAttempted: false
+    property int _macroRpcNextId: 1
+    property var _macroRpcPending: ({})
+    property var _macroRpcQueue: []
+    property string _activeRunId: ""
+    property var _activeRunCtx: ({})
+    readonly property string macroEngine: macroWorkerReady ? "tenor" : "fallback"
+    readonly property string macroWorkerBinary: Quickshell.shellDir + "/core/bin/macro_worker"
+    readonly property string macroBuildScript: Quickshell.shellDir + "/core/build-tenor.sh"
     property var deviceArtworks: ({})
     property int deviceArtworksRevision: 0
     property string _runningMacroId: ""
     property int _runningMacroStep: 0
+    property int _runningMacroOrigIndex: -1
     property int _runningMacroTotal: 0
     property double _runningMacroWaitUntilMs: 0
+    property bool _runningMacroStateB: false
+    readonly property string runningMacroId: _runningMacroId
+    readonly property int runningMacroStep: _runningMacroStep
+    readonly property int runningMacroOrigIndex: _runningMacroOrigIndex
+    readonly property int runningMacroTotal: _runningMacroTotal
+    readonly property double runningMacroWaitUntilMs: _runningMacroWaitUntilMs
+    readonly property bool runningMacroStateB: _runningMacroStateB
 
     property var _undoStack: []
     property var _redoStack: []
@@ -80,6 +100,7 @@ Singleton {
             artworkListProc.running = true
             reloadForProfile()
             worker.running = true
+            _ensureMacroWorker()
         }
     }
 
@@ -88,6 +109,74 @@ Singleton {
         if (worker.running) {
             try { worker.write(JSON.stringify({ type: "shutdown" }) + "\n") } catch (_) {}
         }
+        if (macroWorker.running) {
+            try { macroWorker.write(JSON.stringify({ id: 0, cmd: "cancel" }) + "\n") } catch (_) {}
+            macroWorker.running = false
+        }
+    }
+
+    function _macrosFilePath() {
+        const dir = profileDir || (host && host.fileBrowser ? host.fileBrowser.profileDir : "")
+        return dir ? (dir + "/macros.json") : ""
+    }
+
+    function _ensureMacroWorker() {
+        if (lab) return
+        if (!macroWorker.running && !macroWorkerBuilding) {
+            macroWorker.running = true
+            _sendMacroRpc({ cmd: "ping" }, function(resp) {
+                if (resp && resp.ok) {
+                    macroWorkerReady = true
+                    const p = _macrosFilePath()
+                    if (p && !macrosDirty) _loadMacrosViaTenor(p)
+                }
+            })
+        }
+    }
+
+    function _sendMacroRpc(payload, callback) {
+        const id = _macroRpcNextId
+        _macroRpcNextId = id + 1
+        const req = Object.assign({ id: id }, payload)
+        if (typeof callback === "function") {
+            const p = Object.assign({}, _macroRpcPending)
+            p[id] = callback
+            _macroRpcPending = p
+        }
+        const line = JSON.stringify(req) + "\n"
+        if (macroWorker.running) {
+            try {
+                macroWorker.write(line)
+                return id
+            } catch (_) {}
+        }
+        const q = _macroRpcQueue.slice()
+        q.push(line)
+        _macroRpcQueue = q
+        if (!macroWorker.running && !macroWorkerBuilding) macroWorker.running = true
+        return id
+    }
+
+    function _flushMacroRpcQueue() {
+        if (!macroWorker.running || _macroRpcQueue.length === 0) return
+        const q = _macroRpcQueue.slice()
+        _macroRpcQueue = []
+        for (let i = 0; i < q.length; ++i) {
+            try { macroWorker.write(q[i]) } catch (_) {}
+        }
+    }
+
+    function _loadMacrosViaTenor(path) {
+        if (!path || !macroWorkerReady) return false
+        _sendMacroRpc({ cmd: "load", path: path }, function(resp) {
+            if (resp && resp.ok && resp.macros) {
+                runtime.macrosConfig = MacroReg.normalizeStore(resp.macros)
+                runtime.macrosLoaded = true
+                runtime.macrosRevision += 1
+                runtime.scheduleSyncKeys()
+            }
+        })
+        return true
     }
 
     function reloadForProfile() {
@@ -100,8 +189,13 @@ Singleton {
         _redoStack = []
         configLoader.running = false
         configLoader.running = true
-        macrosLoader.running = false
-        macrosLoader.running = true
+        const mPath = _macrosFilePath()
+        if (macroWorkerReady && mPath) {
+            _loadMacrosViaTenor(mPath)
+        } else {
+            macrosLoader.running = false
+            macrosLoader.running = true
+        }
     }
 
     function flushConfig() {
@@ -127,6 +221,11 @@ Singleton {
     function _runSaveMacros() {
         if (!macrosDirty || lab) return
         macrosDirty = false
+        const mPath = _macrosFilePath()
+        if (macroWorkerReady && mPath) {
+            _sendMacroRpc({ cmd: "save", path: mPath, macros: macrosConfig })
+            return
+        }
         macrosSaver.payload = JSON.stringify(macrosConfig) + "\n"
         macrosSaver.running = false
         macrosSaver.running = true
@@ -143,6 +242,27 @@ Singleton {
         return res.macro
     }
 
+    function duplicateMacro(macroId, copySuffix) {
+        if (!macroId) return null
+        const res = MacroReg.duplicateMacro(macrosConfig, macroId, copySuffix)
+        if (!res.macro) return null
+        _commitMacros(res.store)
+        return res.macro
+    }
+
+    function convertObsMacroToShared(title, obsSteps) {
+        const convertedSteps = MacroReg.convertObsMacroSteps(obsSteps)
+        const name = (typeof title === "string" && title.trim()) ? title.trim() : "Macro OBS"
+        const res = MacroReg.createMacro(macrosConfig, name, "sequence")
+        const enriched = Object.assign({}, res.macro, {
+            category: "obs",
+            color: "#6366f1",
+            steps: convertedSteps
+        })
+        _commitMacros(MacroReg.upsertMacro(res.store, enriched))
+        return enriched
+    }
+
     function updateMacro(macroObj) {
         if (!macroObj || !macroObj.id) return false
         _commitMacros(MacroReg.upsertMacro(macrosConfig, macroObj))
@@ -151,8 +271,73 @@ Singleton {
 
     function deleteMacro(macroId) {
         if (!macroId) return false
+        if (_runningMacroId === macroId) stopRunningMacro()
         _commitMacros(MacroReg.removeMacro(macrosConfig, macroId))
         return true
+    }
+
+    function macroUsageSummary(macroId) {
+        void configRevision
+        void macrosRevision
+        const id = String(macroId || "")
+        if (!id) return { total: 0, streamDeckKeys: 0, deckWidgets: 0 }
+        let sdCount = 0
+        const devs = config && config.devices ? config.devices : {}
+        const serials = Object.keys(devs)
+        for (let i = 0; i < serials.length; ++i) {
+            const dev = devs[serials[i]]
+            const pages = dev && Array.isArray(dev.pages) ? dev.pages : []
+            for (let p = 0; p < pages.length; ++p) {
+                const keys = pages[p] && pages[p].keys ? pages[p].keys : {}
+                const kIds = Object.keys(keys)
+                for (let k = 0; k < kIds.length; ++k) {
+                    const kc = keys[kIds[k]]
+                    if (!kc) continue
+                    if ((kc.actionType === "macro_run" || kc.actionType === "macro_switch") && kc.params && String(kc.params.macroId || "") === id)
+                        sdCount += 1
+                }
+            }
+        }
+        let deckCount = 0
+        const st = host && host.store ? host.store : null
+        if (st && st.pages && typeof st.pages.count === "number") {
+            for (let p = 0; p < st.pages.count; ++p) {
+                const pg = st.pages.get(p)
+                const widgets = pg && pg.widgets ? pg.widgets : null
+                if (!widgets || typeof widgets.count !== "number") continue
+                for (let w = 0; w < widgets.count; ++w) {
+                    const wg = widgets.get(w)
+                    if (!wg || wg.kind !== "plugin_action") continue
+                    const rawPrefs = wg.pluginSettingsJson || ""
+                    if (rawPrefs.indexOf(id) >= 0) {
+                        try {
+                            const parsed = JSON.parse(rawPrefs)
+                            const pa = parsed && parsed.plugin_action ? parsed.plugin_action : parsed
+                            if (pa && (pa.actionId === "macro_run" || pa.actionId === "macro_switch") && pa.paramsJson) {
+                                const pp = JSON.parse(pa.paramsJson)
+                                if (pp && String(pp.macroId || "") === id) deckCount += 1
+                            }
+                        } catch (_) {}
+                    }
+                }
+            }
+        }
+        return { total: sdCount + deckCount, streamDeckKeys: sdCount, deckWidgets: deckCount }
+    }
+
+    function testMacro(macroId, stateB) {
+        const m = MacroReg.findMacro(macrosConfig, macroId)
+        if (!m) return false
+        const useB = m.mode === "switch" && !!stateB
+        const steps = useB ? m.stepsB : m.steps
+        if (!Array.isArray(steps) || steps.length === 0) return false
+        _runningMacroStateB = useB
+        _enqueueMultiSteps(steps, { source: "studio_test" }, m.id)
+        return true
+    }
+
+    function stopRunningMacro() {
+        return _cancelRunningMacro()
     }
 
     function rescan() {
@@ -939,7 +1124,8 @@ Singleton {
             map[slotKey] = nextB
             _switchStateByKey = map
             const steps = nextB ? m.stepsB : m.steps
-            if (Array.isArray(steps) && steps.length > 0) _enqueueMultiSteps(steps, ctx)
+            _runningMacroStateB = nextB
+            if (Array.isArray(steps) && steps.length > 0) _enqueueMultiSteps(steps, ctx, m.id)
             scheduleSyncKeys()
             return true
         }
@@ -1033,21 +1219,52 @@ Singleton {
     }
 
     function _cancelRunningMacro() {
+        const had = _runningMacroId !== "" || _multiQueue.length > 0 || _activeRunId !== ""
+        if (macroWorkerReady && _activeRunId) {
+            _sendMacroRpc({ cmd: "cancel", runId: _activeRunId })
+        }
         multiActionTimer.stop()
         _multiQueue = []
+        _activeRunId = ""
+        _activeRunCtx = ({})
         _runningMacroId = ""
         _runningMacroStep = 0
+        _runningMacroOrigIndex = -1
         _runningMacroTotal = 0
         _runningMacroWaitUntilMs = 0
+        _runningMacroStateB = false
         liveRevision += 1
         scheduleSyncKeys()
+        return had
     }
 
     function _enqueueMultiSteps(steps, ctx, macroId) {
-        const q = _multiQueue.slice()
         const mid = macroId ? String(macroId) : ""
-        for (let i = 0; i < steps.length; ++i)
-            q.push({ step: steps[i], ctx: ctx, macroId: mid, stepIndex: i + 1, totalSteps: steps.length })
+        if (macroWorkerReady && mid && !lab) {
+            const runId = "run-" + Date.now() + "-" + _macroRpcNextId
+            _activeRunId = runId
+            _activeRunCtx = ctx || ({})
+            _runningMacroId = mid
+            _runningMacroStep = 0
+            _runningMacroOrigIndex = -1
+            _runningMacroTotal = MacroReg.activeStepsCount(steps)
+            _runningMacroWaitUntilMs = 0
+            liveRevision += 1
+            _sendMacroRpc({ cmd: "run", runId: runId, macroId: mid, steps: steps }, function(resp) {
+                if (!resp || !resp.ok) {
+                    if (_activeRunId === runId) _cancelRunningMacro()
+                }
+            })
+            return
+        }
+        const activeItems = []
+        for (let i = 0; i < steps.length; ++i) {
+            if (steps[i] && steps[i].enabled !== false)
+                activeItems.push({ step: steps[i], origIndex: i })
+        }
+        const q = _multiQueue.slice()
+        for (let j = 0; j < activeItems.length; ++j)
+            q.push({ step: activeItems[j].step, origIndex: activeItems[j].origIndex, ctx: ctx, macroId: mid, stepIndex: j + 1, totalSteps: activeItems.length })
         _multiQueue = q
         if (!multiActionTimer.running) _drainMultiQueue()
     }
@@ -1062,6 +1279,7 @@ Singleton {
                 if (item.macroId) {
                     _runningMacroId = item.macroId
                     _runningMacroStep = item.stepIndex || 1
+                    _runningMacroOrigIndex = item.origIndex !== undefined ? item.origIndex : -1
                     _runningMacroTotal = item.totalSteps || 1
                     liveRevision += 1
                 }
@@ -1091,10 +1309,67 @@ Singleton {
         if (_runningMacroId) {
             _runningMacroId = ""
             _runningMacroStep = 0
+            _runningMacroOrigIndex = -1
             _runningMacroTotal = 0
             _runningMacroWaitUntilMs = 0
+            _runningMacroStateB = false
             liveRevision += 1
             scheduleSyncKeys()
+        }
+    }
+
+    function _handleMacroWorkerLine(line) {
+        if (!line || !line.trim()) return
+        let msg = null
+        try { msg = JSON.parse(line) } catch (_) { return }
+        if (!msg || typeof msg !== "object") return
+        if (msg.event) {
+            if (msg.runId && _activeRunId && msg.runId !== _activeRunId) return
+            if (msg.event === "macro_started") {
+                _runningMacroId = String(msg.macroId || _runningMacroId)
+                _runningMacroTotal = Number(msg.totalSteps) || 0
+                _runningMacroStep = 0
+                _runningMacroOrigIndex = -1
+                _runningMacroWaitUntilMs = 0
+                liveRevision += 1
+                scheduleSyncKeys()
+            } else if (msg.event === "macro_step") {
+                _runningMacroId = String(msg.macroId || _runningMacroId)
+                _runningMacroStep = Number(msg.stepIndex) || 1
+                _runningMacroOrigIndex = msg.origIndex !== undefined ? Number(msg.origIndex) : -1
+                _runningMacroTotal = Number(msg.totalSteps) || _runningMacroTotal
+                _runningMacroWaitUntilMs = 0
+                liveRevision += 1
+                triggerAction(String(msg.actionType || ""), msg.params || ({}), _activeRunCtx)
+            } else if (msg.event === "macro_wait") {
+                _runningMacroId = String(msg.macroId || _runningMacroId)
+                _runningMacroStep = Number(msg.stepIndex) || 1
+                _runningMacroOrigIndex = msg.origIndex !== undefined ? Number(msg.origIndex) : -1
+                _runningMacroTotal = Number(msg.totalSteps) || _runningMacroTotal
+                _runningMacroWaitUntilMs = Date.now() + (Number(msg.waitMs) || 0)
+                liveRevision += 1
+                scheduleSyncKeys()
+            } else if (msg.event === "macro_done") {
+                _activeRunId = ""
+                _activeRunCtx = ({})
+                _runningMacroId = ""
+                _runningMacroStep = 0
+                _runningMacroOrigIndex = -1
+                _runningMacroTotal = 0
+                _runningMacroWaitUntilMs = 0
+                _runningMacroStateB = false
+                liveRevision += 1
+                scheduleSyncKeys()
+            }
+            return
+        }
+        const id = msg.id
+        if (id !== undefined && _macroRpcPending[id]) {
+            const cb = _macroRpcPending[id]
+            const next = Object.assign({}, _macroRpcPending)
+            delete next[id]
+            _macroRpcPending = next
+            try { cb(msg) } catch (_) {}
         }
     }
 
@@ -1562,7 +1837,38 @@ Singleton {
         onTriggered: runtime._runSaveMacros()
     }
 
-    // One-shot profile macros loader / saver (profiles/<id>/macros.json)
+    // Persistent native Tenor macro worker (core/bin/macro_worker) with fallback
+    Process {
+        id: macroWorker
+        command: [runtime.macroWorkerBinary]
+        stdinEnabled: true
+        onRunningChanged: {
+            if (running) runtime._flushMacroRpcQueue()
+            else runtime.macroWorkerReady = false
+        }
+        stdout: SplitParser {
+            onRead: line => runtime._handleMacroWorkerLine(line)
+        }
+        onExited: (code, status) => {
+            runtime.macroWorkerReady = false
+            if (code !== 0 && !runtime._macroAutoBuildAttempted && !runtime.lab) {
+                runtime._macroAutoBuildAttempted = true
+                runtime.macroWorkerBuilding = true
+                macroWorkerBuilder.running = true
+            }
+        }
+    }
+
+    Process {
+        id: macroWorkerBuilder
+        command: ["bash", runtime.macroBuildScript]
+        onExited: (code, status) => {
+            runtime.macroWorkerBuilding = false
+            if (code === 0) runtime._ensureMacroWorker()
+        }
+    }
+
+    // Fallback one-shot profile macros loader / saver (profiles/<id>/macros.json)
     Process {
         id: macrosLoader
         command: ["python3", "-B", Quickshell.shellDir + "/modules/streamdeck/streamdeck_config.py", "load-macros"]

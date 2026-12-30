@@ -302,6 +302,8 @@ ColumnLayout {
             createMacroReal: editorPage.sdRuntime ? ((n, m) => editorPage.sdRuntime.createMacro(n, m)) : null
             updateMacroReal: editorPage.sdRuntime ? (obj => editorPage.sdRuntime.updateMacro(obj)) : null
             deleteMacroReal: editorPage.sdRuntime ? (id => editorPage.sdRuntime.deleteMacro(id)) : null
+            openMacroEditorReal: (editorPage.win && typeof editorPage.win.openMacroEditor === "function")
+                ? (mid => editorPage.win.openMacroEditor(mid)) : null
             audioNodesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.sdRuntime.audioNodesList()) : []
             deckPagesList: editorPage.sdRuntime ? (editorPage.sdRuntime.liveRevision, editorPage.win && editorPage.win.store ? editorPage.win.store.revision : 0, editorPage.sdRuntime.deckPagesList()) : []
             profilesList: editorPage.sdRuntime ? (editorPage.win && editorPage.win.service && editorPage.win.service.profiles ? editorPage.win.service.profiles.revision : 0, editorPage.sdRuntime.profilesList()) : []

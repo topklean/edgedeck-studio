@@ -1,0 +1,554 @@
+import tenor.io.BufferedReader;
+import tenor.io.InputStreamReader;
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.io.file.StandardCopyOption;
+import tenor.json.JSON;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.json.JSONValue;
+import tenor.time.Duration;
+import tenor.util.ArrayList;
+import tenor.util.Equalities;
+import tenor.util.HashMap;
+
+/**
+ * EdgeDeck Studio — Native Tenor Core Macro Worker (M06).
+ *
+ * Persistent JSON-lines RPC worker handling:
+ *   - Atomic profile macro store persistence (`load`, `save`)
+ *   - Schema v1 validation & normalization (backwards-compatible)
+ *   - Native threaded macro sequencing with interruptible millisecond timing (`run`, `cancel`)
+ */
+public class MacroWorker {
+    private static final int32 SCHEMA_VERSION = 1;
+    private static final uint64 MAX_MACROS = 128;
+    private static final uint64 MAX_STEPS = 32;
+    private static final int32 MIN_DELAY_MS = 50;
+    private static final int32 MAX_DELAY_MS = 600000;
+    private static final int32 MAX_STEP_DELAY_MS = 60000;
+
+    private static final Object STDOUT_LOCK = new Object();
+    private static final Object RUN_LOCK = new Object();
+
+    private static volatile RunHandle activeRun = None;
+
+    private static final class RunHandle implements Runnable {
+        final String runId;
+        final String macroId;
+        final ArrayList<JSONObject> steps;
+        volatile boolean cancelled = false;
+        Thread workerThread = None;
+
+        RunHandle(String runId, String macroId, ArrayList<JSONObject> steps) {
+            this.runId = runId;
+            this.macroId = macroId;
+            this.steps = steps;
+        }
+
+        void start() {
+            Thread t = new Thread(this, "macro-run-" + runId);
+            t.setDaemon(true);
+            this.workerThread = t;
+            t.start();
+        }
+
+        void requestCancel() {
+            this.cancelled = true;
+            Thread t = this.workerThread;
+            if (t != None) {
+                t.interrupt();
+            }
+        }
+
+        private boolean sleepInterruptible(int32 totalMs) {
+            int32 remaining = totalMs;
+            while (remaining > 0) {
+                if (this.cancelled) {
+                    return false;
+                }
+                int32 slice = remaining > 50 ? 50 : remaining;
+                try {
+                    Thread.sleep(Duration.ofMillis((int64) slice));
+                } catch (InterruptedException ie) {
+                    if (this.cancelled) {
+                        return false;
+                    }
+                }
+                remaining = remaining - slice;
+            }
+            return not this.cancelled;
+        }
+
+        public void run() {
+            uint64 total = this.steps.size();
+            emitLine(new JSONObject()
+                    .put("event", "macro_started")
+                    .put("runId", this.runId)
+                    .put("macroId", this.macroId)
+                    .put("totalSteps", (int32) total));
+
+            for (uint64 i = 0; i < total; i = i + 1) {
+                if (this.cancelled) {
+                    break;
+                }
+                JSONObject item = this.steps.get(i);
+                int32 origIndex = readInt32(item, "origIndex", (int32) i);
+                JSONObject step = item.optJSONObject("step");
+                if (step == None) {
+                    continue;
+                }
+                String actionType = step.optString("actionType", "");
+                JSONObject params = step.optJSONObject("params");
+                if (params == None) {
+                    params = new JSONObject();
+                }
+                int32 delayMs = clampInt32(readInt32(step, "delayMs", 0), 0, MAX_STEP_DELAY_MS);
+                int32 stepNum = (int32) (i + 1);
+
+                if (actionType.equals("macro_delay")) {
+                    int32 waitMs = clampInt32(readInt32(params, "ms", 1000), MIN_DELAY_MS, MAX_DELAY_MS);
+                    emitLine(new JSONObject()
+                            .put("event", "macro_wait")
+                            .put("runId", this.runId)
+                            .put("macroId", this.macroId)
+                            .put("stepIndex", stepNum)
+                            .put("origIndex", origIndex)
+                            .put("totalSteps", (int32) total)
+                            .put("waitMs", waitMs));
+                    if (not sleepInterruptible(waitMs)) {
+                        break;
+                    }
+                    continue;
+                }
+
+                emitLine(new JSONObject()
+                        .put("event", "macro_step")
+                        .put("runId", this.runId)
+                        .put("macroId", this.macroId)
+                        .put("stepIndex", stepNum)
+                        .put("origIndex", origIndex)
+                        .put("totalSteps", (int32) total)
+                        .put("actionType", actionType)
+                        .put("params", cloneObject(params)));
+
+                if (delayMs > 0 and (i + 1 < total)) {
+                    emitLine(new JSONObject()
+                            .put("event", "macro_wait")
+                            .put("runId", this.runId)
+                            .put("macroId", this.macroId)
+                            .put("stepIndex", stepNum)
+                            .put("origIndex", origIndex)
+                            .put("totalSteps", (int32) total)
+                            .put("waitMs", delayMs));
+                    if (not sleepInterruptible(delayMs)) {
+                        break;
+                    }
+                }
+            }
+
+            synchronized (RUN_LOCK) {
+                if (activeRun == this) {
+                    activeRun = None;
+                }
+            }
+
+            emitLine(new JSONObject()
+                    .put("event", "macro_done")
+                    .put("runId", this.runId)
+                    .put("macroId", this.macroId)
+                    .put("cancelled", this.cancelled));
+        }
+    }
+
+    public static void main(String[] args) throws Exception {
+        if (args.length >= 2 and args[0].equals("--once")) {
+            JSONObject req = JSON.parse(args[1]).asObject();
+            JSONObject resp = handleRequest(req);
+            emitLine(resp);
+            return;
+        }
+        BufferedReader reader = new BufferedReader(
+                new InputStreamReader(System.in, StandardCharsets.UTF_8));
+        String line = reader.readLine();
+        while (line != None) {
+            String trimmed = line.trim();
+            if (not trimmed.isEmpty()) {
+                JSONObject resp;
+                try {
+                    JSONObject req = JSON.parse(trimmed).asObject();
+                    resp = handleRequest(req);
+                } catch (Exception e) {
+                    resp = new JSONObject()
+                            .put("ok", false)
+                            .put("error", safeMessage(e));
+                }
+                emitLine(resp);
+            }
+            line = reader.readLine();
+        }
+        cancelActiveRun("");
+    }
+
+    private static void emitLine(JSONObject obj) {
+        synchronized (STDOUT_LOCK) {
+            System.out.println(obj.toString());
+            System.out.flush();
+        }
+    }
+
+    private static JSONObject handleRequest(JSONObject req) {
+        int32 id = readInt32(req, "id", 0);
+        String cmd = req.optString("cmd", "");
+        if (cmd.equals("ping")) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("engine", "tenor")
+                    .put("version", "1");
+        }
+        if (cmd.equals("load")) {
+            return handleLoad(id, req);
+        }
+        if (cmd.equals("save")) {
+            return handleSave(id, req);
+        }
+        if (cmd.equals("run")) {
+            return handleRun(id, req);
+        }
+        if (cmd.equals("cancel")) {
+            String targetRunId = req.optString("runId", "");
+            boolean cancelled = cancelActiveRun(targetRunId);
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("cancelled", cancelled);
+        }
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", false)
+                .put("error", "unknown_command: " + cmd);
+    }
+
+    private static JSONObject handleLoad(int32 id, JSONObject req) {
+        String rawPath = req.optString("path", "").trim();
+        if (rawPath.isEmpty()) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", false)
+                    .put("error", "missing_path");
+        }
+        Path p = Path.of(rawPath);
+        if (not Files.exists(p)) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("macros", defaultStore());
+        }
+        try {
+            uint8[] bytes = Files.readAllBytes(p);
+            String text = new String(bytes, StandardCharsets.UTF_8);
+            JSONObject parsed = JSON.parse(text).asObject();
+            JSONObject normalized = normalizeStore(parsed);
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("macros", normalized);
+        } catch (Exception e) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("macros", defaultStore())
+                    .put("warning", safeMessage(e));
+        }
+    }
+
+    private static JSONObject handleSave(int32 id, JSONObject req) {
+        String rawPath = req.optString("path", "").trim();
+        if (rawPath.isEmpty()) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", false)
+                    .put("error", "missing_path");
+        }
+        JSONObject rawStore = req.optJSONObject("macros");
+        JSONObject normalized = normalizeStore(rawStore);
+        try {
+            Path target = Path.of(rawPath);
+            Path parent = target.getParent();
+            if (parent != None and (not Files.exists(parent))) {
+                Files.createDirectories(parent);
+            }
+            Path tmp = Path.of(rawPath + ".tmp");
+            uint8[] data = (normalized.toString() + "\n").toUtf8();
+            Files.write(tmp, data);
+            try {
+                StandardCopyOption[] atomicOpts = new StandardCopyOption[] [
+                    StandardCopyOption.ATOMIC_MOVE,
+                    StandardCopyOption.REPLACE_EXISTING
+                ];
+                Files.move(tmp, target, atomicOpts);
+            } catch (Exception moveEx) {
+                StandardCopyOption[] replaceOpts = new StandardCopyOption[] [
+                    StandardCopyOption.REPLACE_EXISTING
+                ];
+                Files.move(tmp, target, replaceOpts);
+            }
+            JSONArray list = normalized.optJSONArray("macros");
+            int32 count = list != None ? (int32) list.size() : 0;
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", true)
+                    .put("count", count);
+        } catch (Exception e) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", false)
+                    .put("error", safeMessage(e));
+        }
+    }
+
+    private static JSONObject handleRun(int32 id, JSONObject req) {
+        String runId = req.optString("runId", "").trim();
+        if (runId.isEmpty()) {
+            runId = "run-1";
+        }
+        String macroId = req.optString("macroId", "").trim();
+        JSONArray rawSteps = req.optJSONArray("steps");
+        ArrayList<JSONObject> activeSteps = new ArrayList<JSONObject>();
+        if (rawSteps != None) {
+            uint64 n = rawSteps.size();
+            for (uint64 i = 0; i < n and activeSteps.size() < MAX_STEPS; i = i + 1) {
+                JSONObject rawStep = rawSteps.optJSONObject(i);
+                JSONObject clean = normalizeStep(rawStep);
+                if (clean == None) {
+                    continue;
+                }
+                if (not clean.optBoolean("enabled", true)) {
+                    continue;
+                }
+                JSONObject wrapped = new JSONObject()
+                        .put("origIndex", (int32) i)
+                        .put("step", clean);
+                activeSteps.add(wrapped);
+            }
+        }
+        if (activeSteps.isEmpty()) {
+            return new JSONObject()
+                    .put("id", id)
+                    .put("ok", false)
+                    .put("error", "no_active_steps");
+        }
+
+        cancelActiveRun("");
+        RunHandle handle = new RunHandle(runId, macroId, activeSteps);
+        synchronized (RUN_LOCK) {
+            activeRun = handle;
+        }
+        handle.start();
+
+        return new JSONObject()
+                .put("id", id)
+                .put("ok", true)
+                .put("runId", runId)
+                .put("totalSteps", (int32) activeSteps.size());
+    }
+
+    private static boolean cancelActiveRun(String targetRunId) {
+        RunHandle cur;
+        synchronized (RUN_LOCK) {
+            cur = activeRun;
+            if (cur == None) {
+                return false;
+            }
+            if ((not targetRunId.isEmpty()) and (not cur.runId.equals(targetRunId))) {
+                return false;
+            }
+            activeRun = None;
+        }
+        cur.requestCancel();
+        return true;
+    }
+
+    private static JSONObject defaultStore() {
+        return new JSONObject()
+                .put("schemaVersion", SCHEMA_VERSION)
+                .put("macros", new JSONArray());
+    }
+
+    private static boolean isBlockedStepAction(String act) {
+        return act.isEmpty()
+                or act.equals("none")
+                or act.equals("macro_run")
+                or act.equals("macro_switch")
+                or act.equals("sd_multi_action")
+                or act.equals("sd_multi_switch");
+    }
+
+    private static JSONObject normalizeStep(JSONObject raw) {
+        if (raw == None) {
+            return None;
+        }
+        String act = trimSlice(raw.optString("actionType", ""), 64);
+        if (isBlockedStepAction(act)) {
+            return None;
+        }
+        JSONObject rawParams = raw.optJSONObject("params");
+        JSONObject p = rawParams != None ? cloneObject(rawParams) : new JSONObject();
+        if (act.equals("macro_delay")) {
+            p.put("ms", clampInt32(readInt32(p, "ms", 1000), MIN_DELAY_MS, MAX_DELAY_MS));
+        } else if (act.equals("obs_source_pulse")) {
+            p.put("ms", clampInt32(readInt32(p, "ms", 2000), MIN_DELAY_MS, MAX_DELAY_MS));
+        }
+        int32 delayMs = clampInt32(readInt32(raw, "delayMs", 0), 0, MAX_STEP_DELAY_MS);
+        boolean enabled = raw.optBoolean("enabled", true);
+        String note = trimSlice(raw.optString("note", ""), 120);
+
+        JSONObject out = new JSONObject()
+                .put("actionType", act)
+                .put("params", p)
+                .put("delayMs", delayMs)
+                .put("enabled", enabled);
+        if (not note.isEmpty()) {
+            out.put("note", note);
+        }
+        return out;
+    }
+
+    private static JSONArray normalizeSteps(JSONArray rawList) {
+        JSONArray out = new JSONArray();
+        if (rawList == None) {
+            return out;
+        }
+        uint64 n = rawList.size();
+        for (uint64 i = 0; i < n and out.size() < MAX_STEPS; i = i + 1) {
+            JSONObject clean = normalizeStep(rawList.optJSONObject(i));
+            if (clean != None) {
+                out.add(clean);
+            }
+        }
+        return out;
+    }
+
+    private static JSONObject normalizeMacro(JSONObject raw, uint64 fallbackIdx) {
+        JSONObject src = raw != None ? raw : new JSONObject();
+        String id = trimSlice(src.optString("id", ""), 48);
+        if (id.isEmpty()) {
+            id = "macro-" + fallbackIdx;
+        }
+        String name = trimSlice(src.optString("name", ""), 64);
+        if (name.isEmpty()) {
+            name = "Macro " + fallbackIdx;
+        }
+        String mode = src.optString("mode", "sequence").equals("switch") ? "switch" : "sequence";
+        String labelA = trimSlice(src.optString("labelA", ""), 32);
+        String labelB = trimSlice(src.optString("labelB", ""), 32);
+        String icon = trimSlice(src.optString("icon", ""), 160);
+        String color = trimSlice(src.optString("color", ""), 16);
+        String category = trimSlice(src.optString("category", ""), 40);
+        String description = trimSlice(src.optString("description", ""), 180);
+
+        JSONArray steps = normalizeSteps(src.optJSONArray("steps"));
+        JSONArray stepsB = mode.equals("switch") ? normalizeSteps(src.optJSONArray("stepsB")) : new JSONArray();
+
+        JSONObject out = new JSONObject()
+                .put("id", id)
+                .put("name", name)
+                .put("mode", mode)
+                .put("labelA", labelA)
+                .put("labelB", labelB)
+                .put("icon", icon)
+                .put("color", color)
+                .put("category", category)
+                .put("description", description)
+                .put("steps", steps)
+                .put("stepsB", stepsB);
+        return out;
+    }
+
+    private static JSONObject normalizeStore(JSONObject raw) {
+        JSONArray out = new JSONArray();
+        if (raw == None) {
+            return defaultStore();
+        }
+        JSONArray list = raw.optJSONArray("macros");
+        if (list == None) {
+            return defaultStore();
+        }
+        HashMap<String, boolean> seen = new HashMap<String, boolean>(Equalities.forString());
+        uint64 n = list.size();
+        for (uint64 i = 0; i < n and out.size() < MAX_MACROS; i = i + 1) {
+            JSONObject m = normalizeMacro(list.optJSONObject(i), i + 1);
+            String mid = m.optString("id", "");
+            if (seen.containsKey(mid)) {
+                continue;
+            }
+            seen.put(mid, true);
+            out.add(m);
+        }
+        return new JSONObject()
+                .put("schemaVersion", SCHEMA_VERSION)
+                .put("macros", out);
+    }
+
+    private static JSONObject cloneObject(JSONObject src) {
+        JSONObject copy = new JSONObject();
+        if (src == None) {
+            return copy;
+        }
+        uint64 n = src.length();
+        for (uint64 i = 0; i < n; i = i + 1) {
+            String k = src.nameAt(i);
+            JSONValue v = src.valueAt(i);
+            if (v != None) {
+                copy.put(k, v);
+            }
+        }
+        return copy;
+    }
+
+    private static String trimSlice(String s, uint64 maxLen) {
+        if (s == None) {
+            return "";
+        }
+        String t = s.trim();
+        if (t.length() <= maxLen) {
+            return t;
+        }
+        return t.substring(0, maxLen);
+    }
+
+    private static int32 clampInt32(int32 value, int32 minVal, int32 maxVal) {
+        if (value < minVal) {
+            return minVal;
+        }
+        if (value > maxVal) {
+            return maxVal;
+        }
+        return value;
+    }
+
+    private static int32 readInt32(JSONObject obj, String key, int32 fallback) {
+        if (obj == None or (not obj.has(key)) or obj.isNull(key)) {
+            return fallback;
+        }
+        try {
+            return obj.getInt32(key);
+        } catch (Exception e1) {
+            try {
+                return (int32) obj.getFp64(key);
+            } catch (Exception e2) {
+                return fallback;
+            }
+        }
+    }
+
+    private static String safeMessage(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}

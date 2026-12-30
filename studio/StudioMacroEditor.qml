@@ -23,6 +23,7 @@ ColumnLayout {
     signal createMacroRequested(string mode)
     signal updateMacroRequested(var macroObj)
     signal deleteMacroRequested(string macroId)
+    signal openFullEditorRequested(string macroId)
 
     readonly property var colors: StudioPalette.forItem(root)
     readonly property string activeLocale: i18n ? i18n.effectiveLocale : ""
@@ -109,6 +110,13 @@ ColumnLayout {
                 text: "+ " + root.tr("streamdeck.macro.newBtn", null, "Nouvelle")
                 onClicked: root.createMacroRequested(root.isSwitch ? "switch" : "sequence")
             }
+        }
+        StudioButton {
+            objectName: "sharedMacroOpenFullEditorBtn"
+            Layout.fillWidth: true
+            implicitHeight: 30; font.pixelSize: 12
+            text: root.tr("macroEditor.openInFullEditor", null, "Ouvrir dans l'éditeur de macros ↗")
+            onClicked: root.openFullEditorRequested(root.selectedMacroId || "")
         }
     }
 

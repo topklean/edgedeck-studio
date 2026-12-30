@@ -55,6 +55,24 @@ function clampDelayMs(value, fallbackMs) {
     return Math.max(MIN_DELAY_MS, Math.min(MAX_DELAY_MS, Math.round(n)))
 }
 
+var DEFAULT_MACRO_COLORS = [
+    "#6366f1", "#8b5cf6", "#ec4899", "#ef4444",
+    "#f59e0b", "#10b981", "#06b6d4", "#3b82f6"
+]
+
+var STEP_CATEGORIES = [
+    { id: "all",    labelKey: "macroEditor.cat.all",    fallback: "Toutes" },
+    { id: "timing", labelKey: "macroEditor.cat.timing", fallback: "Temporisation" },
+    { id: "obs",    labelKey: "macroEditor.cat.obs",    fallback: "OBS Studio" },
+    { id: "camera", labelKey: "macroEditor.cat.camera", fallback: "Caméra" },
+    { id: "audio",  labelKey: "macroEditor.cat.audio",  fallback: "Audio" },
+    { id: "music",  labelKey: "macroEditor.cat.music",  fallback: "Multimédia" },
+    { id: "deck",   labelKey: "macroEditor.cat.deck",   fallback: "Deck" },
+    { id: "sd",     labelKey: "macroEditor.cat.sd",     fallback: "Stream Deck" },
+    { id: "system", labelKey: "macroEditor.cat.system", fallback: "Système" },
+    { id: "plugin", labelKey: "macroEditor.cat.plugin", fallback: "Extensions" }
+]
+
 function normalizeStep(raw) {
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null
     const act = typeof raw.actionType === "string" ? raw.actionType.trim().slice(0, 64) : ""
@@ -64,7 +82,11 @@ function normalizeStep(raw) {
     if (act === "macro_delay") p.ms = clampDelayMs(p.ms, 1000)
     else if (act === "obs_source_pulse") p.ms = clampDelayMs(p.ms, 2000)
     const delayMs = Math.max(0, Math.min(60000, Math.round(Number(raw.delayMs) || 0)))
-    return { actionType: act, params: p, delayMs: delayMs }
+    const enabled = raw.enabled === false ? false : true
+    const note = typeof raw.note === "string" ? raw.note.trim().slice(0, 120) : ""
+    const out = { actionType: act, params: p, delayMs: delayMs, enabled: enabled }
+    if (note) out.note = note
+    return out
 }
 
 function normalizeSteps(list) {
@@ -93,6 +115,10 @@ function normalizeMacro(raw, fallbackIdx) {
         mode: mode,
         labelA: typeof src.labelA === "string" ? src.labelA.trim().slice(0, 32) : "",
         labelB: typeof src.labelB === "string" ? src.labelB.trim().slice(0, 32) : "",
+        icon: typeof src.icon === "string" ? src.icon.trim().slice(0, 160) : "",
+        color: typeof src.color === "string" ? src.color.trim().slice(0, 16) : "",
+        category: typeof src.category === "string" ? src.category.trim().slice(0, 40) : "",
+        description: typeof src.description === "string" ? src.description.trim().slice(0, 180) : "",
         steps: normalizeSteps(src.steps),
         stepsB: mode === "switch" ? normalizeSteps(src.stepsB) : []
     }
@@ -162,6 +188,62 @@ function upsertMacro(store, macroObj) {
     return { schemaVersion: SCHEMA_VERSION, macros: nextList }
 }
 
+function duplicateMacro(store, macroId, copySuffix) {
+    const base = normalizeStore(store)
+    const orig = findMacro(base, macroId)
+    if (!orig) return { store: base, macro: null }
+    const id = nextMacroId(base)
+    const suffix = (typeof copySuffix === "string" && copySuffix.trim()) ? copySuffix.trim() : " (copie)"
+    const cloned = normalizeMacro({
+        id: id,
+        name: (orig.name + " " + suffix).trim().slice(0, 64),
+        mode: orig.mode,
+        labelA: orig.labelA,
+        labelB: orig.labelB,
+        icon: orig.icon,
+        color: orig.color,
+        category: orig.category,
+        description: orig.description,
+        steps: JSON.parse(JSON.stringify(orig.steps || [])),
+        stepsB: JSON.parse(JSON.stringify(orig.stepsB || []))
+    }, base.macros.length + 1)
+    const next = { schemaVersion: SCHEMA_VERSION, macros: base.macros.concat([cloned]) }
+    return { store: next, macro: cloned }
+}
+
+function convertObsMacroSteps(obsSteps) {
+    if (!Array.isArray(obsSteps)) return []
+    const out = []
+    for (let i = 0; i < obsSteps.length && out.length < MAX_STEPS; ++i) {
+        const s = obsSteps[i]
+        if (!s || typeof s !== "object") continue
+        const t = String(s.type || "")
+        if (t === "delay") {
+            out.push(normalizeStep({ actionType: "macro_delay", params: { ms: clampDelayMs(s.ms, 1000) }, delayMs: 0, enabled: true }))
+        } else if (t === "scene") {
+            out.push(normalizeStep({ actionType: "obs_scene", params: { sceneName: String(s.scene || "") }, delayMs: 0, enabled: true }))
+        } else if (t === "source_show") {
+            out.push(normalizeStep({ actionType: "obs_actions.source_show", params: { sceneName: String(s.scene || ""), sourceName: String(s.source || "") }, delayMs: 0, enabled: true }))
+        } else if (t === "source_hide") {
+            out.push(normalizeStep({ actionType: "obs_actions.source_hide", params: { sceneName: String(s.scene || ""), sourceName: String(s.source || "") }, delayMs: 0, enabled: true }))
+        } else if (t === "source_toggle") {
+            out.push(normalizeStep({ actionType: "obs_source_toggle", params: { sceneName: String(s.scene || ""), sourceName: String(s.source || "") }, delayMs: 0, enabled: true }))
+        } else if (t === "source_pulse") {
+            out.push(normalizeStep({ actionType: "obs_source_pulse", params: { sceneName: String(s.scene || ""), sourceName: String(s.source || ""), ms: clampDelayMs(s.ms, 2000) }, delayMs: 0, enabled: true }))
+        }
+    }
+    return out.filter(Boolean)
+}
+
+function activeStepsCount(steps) {
+    if (!Array.isArray(steps)) return 0
+    let c = 0
+    for (let i = 0; i < steps.length; ++i) {
+        if (steps[i] && steps[i].enabled !== false) c += 1
+    }
+    return c
+}
+
 function removeMacro(store, macroId) {
     const base = normalizeStore(store)
     const id = String(macroId || "")
@@ -211,7 +293,7 @@ function totalDelayMs(steps) {
     let total = 0
     for (let i = 0; i < steps.length; ++i) {
         const s = steps[i]
-        if (!s) continue
+        if (!s || s.enabled === false) continue
         if (s.actionType === "macro_delay" || s.actionType === "obs_source_pulse")
             total += clampDelayMs(s.params && s.params.ms, 1000)
         if (Number(s.delayMs) > 0) total += Math.round(Number(s.delayMs))
@@ -245,6 +327,7 @@ function stepCandidates(allActionsList, i18n) {
         out.push({
             id: sp.id,
             title: _tr(i18n, sp.labelKey, null, sp.fallback),
+            category: sp.id === "obs_source_pulse" ? "obs" : "timing",
             params: sp.params,
             isSpecial: true
         })
@@ -255,9 +338,11 @@ function stepCandidates(allActionsList, i18n) {
         if (!a || !a.id || BLOCKED_STEP_ACTIONS[a.id]) continue
         if (a.id === "sd_separator" || a.id === "sd_clock" || a.id === "sd_page_indicator") continue
         const title = a.labelKey ? _tr(i18n, a.labelKey, null, a.fallback) : String(a.fallback || a.id)
+        const cat = String(a.group || (a.isPlugin ? "plugin" : "system"))
         out.push({
             id: a.id,
             title: title,
+            category: cat,
             actionDef: a,
             isSpecial: false
         })

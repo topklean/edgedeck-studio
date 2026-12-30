@@ -115,6 +115,23 @@ StudioFold {
         }
     }
 
+    StudioButton {
+        objectName: "obsMacroConvertToSharedBtn"
+        Layout.fillWidth: true
+        implicitHeight: 32; font.pixelSize: 12
+        visible: !!(panel.win && panel.win.service && panel.win.service.streamDeckRuntime)
+        enabled: panel.editable && panel.steps.length > 0
+        text: panel.tr("macroEditor.convertObsToSharedBtn", null, "Convertir en macro partagée ↗")
+        onClicked: {
+            const rt = panel.win && panel.win.service ? panel.win.service.streamDeckRuntime : null
+            if (!rt || typeof rt.convertObsMacroToShared !== "function") return
+            const title = (panel.win && panel.win.selected && panel.win.selected.title) ? panel.win.selected.title : "Macro OBS"
+            const created = rt.convertObsMacroToShared(title, panel.steps)
+            if (created && created.id && panel.win && typeof panel.win.openMacroEditor === "function")
+                panel.win.openMacroEditor(created.id)
+        }
+    }
+
     StudioSmallText {
         theme: panel.editorColors
         text: panel.steps.length === 0

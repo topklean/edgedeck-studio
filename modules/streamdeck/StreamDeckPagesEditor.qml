@@ -54,6 +54,7 @@ SplitView {
     property var createMacroReal: null
     property var updateMacroReal: null
     property var deleteMacroReal: null
+    property var openMacroEditorReal: null
     property var confirmDeleteHandler: null
     property var audioNodesList: []
     property var deckPagesList: []
@@ -4260,6 +4261,9 @@ SplitView {
                                 }
                                 onDeleteMacroRequested: mid => {
                                     if (typeof editor.deleteMacroReal === "function") editor.deleteMacroReal(mid)
+                                }
+                                onOpenFullEditorRequested: mid => {
+                                    if (typeof editor.openMacroEditorReal === "function") editor.openMacroEditorReal(mid)
                                 }
                             }
 
