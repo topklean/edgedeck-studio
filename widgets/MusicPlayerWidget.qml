@@ -1288,36 +1288,6 @@ Design.EdgeSurface {
                                 }
                             }
 
-                            // Grid <-> List layout toggle when browsing Albums / Folders
-                            Rectangle {
-                                id: groupsLayoutToggleBtn
-                                visible: !root.addingTracksMode && root.viewMode !== "tracks" && !root.activeGroup && (root.preview || root.totalGroupsCount > 0 || root.groupedCollections.length > 0)
-                                Layout.preferredWidth: 34
-                                Layout.preferredHeight: 34
-                                radius: 17
-                                color: root.groupsLayout === "list"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                    : (layoutToggleArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
-                                border.width: 1
-                                border.color: root.groupsLayout === "list"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
-                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
-                                IconGlyph {
-                                    anchors.centerIn: parent
-                                    width: 16; height: 16
-                                    name: root.groupsLayout === "list" ? "grid" : "playlist"
-                                    ink: (root.groupsLayout === "list" || layoutToggleArea.containsMouse) ? root.theme.accent : root.theme.muted
-                                }
-                                MouseArea {
-                                    id: layoutToggleArea
-                                    anchors.fill: parent
-                                    enabled: !root.preview
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.toggleGroupsLayoutAction()
-                                }
-                            }
-
                             // Play Queue ("À suivre") toggle button with live counter badge
                             Rectangle {
                                 id: queueToggleBtn
@@ -1359,54 +1329,6 @@ Design.EdgeSurface {
                                         const next = !root.queuePanelOpen
                                         root.closeAllOverlays("queue")
                                         root.queuePanelOpen = next
-                                    }
-                                }
-                            }
-
-                            // Reversible quick sort pill (never alters saved drag-and-drop order)
-                            Rectangle {
-                                id: sortModePill
-                                visible: !root.addingTracksMode && root.viewMode === "tracks" && (root.preview || root.totalTracksCount > 1 || root.tracks.length > 1 || root.searchQuery.length > 0)
-                                Layout.preferredHeight: 34
-                                implicitWidth: sortPillRow.implicitWidth + 16
-                                radius: 17
-                                color: root.sortMode !== "custom"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                    : (sortPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
-                                border.width: 1
-                                border.color: root.sortMode !== "custom"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
-                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
-                                RowLayout {
-                                    id: sortPillRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    IconGlyph {
-                                        width: 16; height: 16
-                                        name: "sort"
-                                        ink: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
-                                    }
-                                    Text {
-                                        text: {
-                                            void root.activeLocale
-                                            return MusicLogic.sortModeShortLabel(root.sortMode, root.i18n)
-                                        }
-                                        color: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
-                                        font.pixelSize: 12
-                                        font.bold: root.sortMode !== "custom"
-                                        textFormat: Text.PlainText
-                                    }
-                                }
-                                MouseArea {
-                                    id: sortPillArea
-                                    anchors.fill: parent
-                                    enabled: !root.preview
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: mouse => {
-                                        if (mouse.button === Qt.RightButton) root.resetSortModeAction()
-                                        else root.cycleSortModeAction()
                                     }
                                 }
                             }
@@ -1652,6 +1574,84 @@ Design.EdgeSurface {
                                 }
                             }
                         }
+                        // Reversible quick sort pill (Tracks view — placed in filter bar so top tabs never shift)
+                        Rectangle {
+                            id: sortModePill
+                            visible: root.viewMode === "tracks" && (root.totalTracksCount > 1 || root.tracks.length > 1 || root.searchQuery.length > 0)
+                            Layout.preferredHeight: 34
+                            implicitWidth: sortPillRow.implicitWidth + 16
+                            radius: 8
+                            color: root.sortMode !== "custom"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                : (sortPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.55))
+                            border.width: 1
+                            border.color: root.sortMode !== "custom"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                : root.theme.border
+                            RowLayout {
+                                id: sortPillRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                IconGlyph {
+                                    width: 15; height: 15
+                                    name: "sort"
+                                    ink: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
+                                }
+                                Text {
+                                    text: {
+                                        void root.activeLocale
+                                        return MusicLogic.sortModeShortLabel(root.sortMode, root.i18n)
+                                    }
+                                    color: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
+                                    font.pixelSize: 12
+                                    font.bold: root.sortMode !== "custom"
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                            MouseArea {
+                                id: sortPillArea
+                                anchors.fill: parent
+                                enabled: !root.preview
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) root.resetSortModeAction()
+                                    else root.cycleSortModeAction()
+                                }
+                            }
+                        }
+
+                        // Grid <-> List layout toggle (Albums / Artists / Folders — placed in filter bar so top tabs never shift)
+                        Rectangle {
+                            id: groupsLayoutToggleBtn
+                            visible: root.viewMode !== "tracks" && !root.activeGroup && (root.totalGroupsCount > 0 || root.groupedCollections.length > 0)
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 8
+                            color: root.groupsLayout === "list"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                : (layoutToggleArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.55))
+                            border.width: 1
+                            border.color: root.groupsLayout === "list"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                : root.theme.border
+                            IconGlyph {
+                                anchors.centerIn: parent
+                                width: 16; height: 16
+                                name: root.groupsLayout === "list" ? "grid" : "playlist"
+                                ink: (root.groupsLayout === "list" || layoutToggleArea.containsMouse) ? root.theme.accent : root.theme.muted
+                            }
+                            MouseArea {
+                                id: layoutToggleArea
+                                anchors.fill: parent
+                                enabled: !root.preview
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleGroupsLayoutAction()
+                            }
+                        }
+
                         PlayerBtn {
                             id: hdFilterPill
                             visible: root.currentPlaylistId !== "smart:lossless"
