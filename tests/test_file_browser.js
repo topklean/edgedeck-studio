@@ -32,7 +32,8 @@ ok(buildSh.includes('core/bin/file_browser_worker') && buildSh.includes('core/te
 ok(gitignore.includes('core/bin/'), '.gitignore excludes compiled core/bin/ binaries');
 
 ok(serviceQml.includes('core/bin/file_browser_worker') && serviceQml.includes('function open(') && serviceQml.includes('_triggerAutoBuild'), 'FileBrowserService exposes open() backed by native Tenor worker with auto-build fallback');
-ok(overlayQml.includes('required property var browserService') && overlayQml.includes('targetName') && overlayQml.includes('entriesGrid') && overlayQml.includes('entriesList'), 'FileBrowserOverlay supports grid/list views and Deck/Studio targets');
+ok(overlayQml.includes('required property var browserService') && overlayQml.includes('targetName') && overlayQml.includes('entriesGrid') && overlayQml.includes('entriesList') && overlayQml.includes('entriesDetails'), 'FileBrowserOverlay supports grid/list/details views and Deck/Studio targets');
+ok(workerTenor.includes('getLastModifiedMillis') && workerTenor.includes('"modifiedMs"'), 'FileBrowserWorker exposes modifiedMs for Details view');
 ok(shellQml.includes('property alias fileBrowser: fileBrowserService') && shellQml.includes('fileBrowserService.profileDir = profileDir'), 'shell.qml instantiates singleton FileBrowserService and syncs profileDir');
 ok(deckCanvasQml.includes('FileBrowserOverlay {') && deckCanvasQml.includes('targetName: "deck"'), 'DeckCanvas mounts FileBrowserOverlay for fullscreen Deck');
 ok(studioWindowQml.includes('Dashboard.FileBrowserOverlay {') && studioWindowQml.includes('targetName: "studio"'), 'StudioWindow mounts FileBrowserOverlay for Studio');

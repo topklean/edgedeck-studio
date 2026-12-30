@@ -48,6 +48,22 @@ Item {
         return (b / (1024 * 1024)).toFixed(1) + " Mo"
     }
 
+    function formatModified(ms) {
+        const n = Number(ms) || 0
+        if (n <= 0) return "—"
+        const d = new Date(n)
+        if (isNaN(d.getTime())) return "—"
+        const pad = v => (v < 10 ? ("0" + v) : String(v))
+        return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + " " + pad(d.getHours()) + ":" + pad(d.getMinutes())
+    }
+
+    function entryTypeLabel(entry) {
+        if (!entry) return ""
+        if (entry.isDir) return tr("fileBrowser.typeFolder", null, "Dossier")
+        const ext = String(entry.ext || "").replace(".", "").toUpperCase()
+        return ext.length > 0 ? ext : tr("fileBrowser.typeFile", null, "Fichier")
+    }
+
     function fontPx(base) {
         return Math.max(10, Math.round(base * uiScale))
     }
@@ -108,34 +124,53 @@ Item {
                     textFormat: Text.PlainText
                 }
 
-                // Grid / List layout toggle
+                // Segmented 3-mode view switcher (Grille | Liste | Détails)
                 Rectangle {
-                    visible: !!overlay.browserService && overlay.browserService.mode !== "folder"
                     Layout.preferredHeight: 32
-                    implicitWidth: layoutToggleTxt.implicitWidth + 16
+                    implicitWidth: viewModeSegRow.implicitWidth + 6
                     radius: 8
-                    color: layoutToggleArea.containsMouse
-                        ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
-                        : overlay.surfaceCol
+                    color: overlay.surfaceCol
                     border.width: 1
-                    border.color: layoutToggleArea.containsMouse ? overlay.accentCol : overlay.borderCol
-                    Text {
-                        id: layoutToggleTxt
+                    border.color: overlay.borderCol
+
+                    Row {
+                        id: viewModeSegRow
                         anchors.centerIn: parent
-                        text: (overlay.browserService && overlay.browserService.viewLayout === "grid")
-                            ? overlay.tr("fileBrowser.viewList", null, "Liste")
-                            : overlay.tr("fileBrowser.viewGrid", null, "Grille")
-                        color: overlay.textCol
-                        font.pixelSize: overlay.fontPx(11)
-                        font.bold: true
-                        textFormat: Text.PlainText
-                    }
-                    MouseArea {
-                        id: layoutToggleArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: overlay.browserService.toggleViewLayout()
+                        spacing: 2
+
+                        Repeater {
+                            model: [
+                                { id: "grid", key: "fileBrowser.viewGrid", fb: "Grille" },
+                                { id: "list", key: "fileBrowser.viewList", fb: "Liste" },
+                                { id: "details", key: "fileBrowser.viewDetails", fb: "Détails" }
+                            ]
+                            delegate: Rectangle {
+                                required property var modelData
+                                readonly property bool isCur: !!overlay.browserService && overlay.browserService.viewLayout === modelData.id
+                                height: 26
+                                width: segTxt.implicitWidth + 14
+                                radius: 6
+                                color: isCur
+                                    ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.24)
+                                    : (segBtnArea.containsMouse ? Qt.rgba(overlay.textCol.r, overlay.textCol.g, overlay.textCol.b, 0.08) : "transparent")
+                                Text {
+                                    id: segTxt
+                                    anchors.centerIn: parent
+                                    text: overlay.tr(modelData.key, null, modelData.fb)
+                                    color: parent.isCur ? overlay.accentCol : overlay.mutedCol
+                                    font.pixelSize: overlay.fontPx(11)
+                                    font.bold: parent.isCur
+                                    textFormat: Text.PlainText
+                                }
+                                MouseArea {
+                                    id: segBtnArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: if (overlay.browserService) overlay.browserService.setViewLayout(modelData.id)
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -547,7 +582,7 @@ Item {
                     // LIST VIEW
                     ListView {
                         id: entriesList
-                        visible: !!overlay.browserService && overlay.browserService.viewLayout !== "grid" && !overlay.browserService.loading && overlay.browserService.entries.length > 0
+                        visible: !!overlay.browserService && overlay.browserService.viewLayout === "list" && !overlay.browserService.loading && overlay.browserService.entries.length > 0
                         anchors.fill: parent
                         anchors.margins: 6
                         spacing: 3
@@ -633,6 +668,183 @@ Item {
                                     }
                                 }
                                 onDoubleClicked: overlay.browserService.activateEntry(lRow.modelData)
+                            }
+                        }
+                    }
+
+                    // DETAILS VIEW (tabular: Name | Type | Size | Modified)
+                    ColumnLayout {
+                        id: entriesDetails
+                        visible: !!overlay.browserService && overlay.browserService.viewLayout === "details" && !overlay.browserService.loading && overlay.browserService.entries.length > 0
+                        anchors.fill: parent
+                        anchors.margins: 6
+                        spacing: 4
+
+                        // Column headers
+                        Rectangle {
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: 28
+                            radius: 6
+                            color: Qt.rgba(overlay.panelCol.r, overlay.panelCol.g, overlay.panelCol.b, 0.72)
+                            border.width: 1
+                            border.color: overlay.borderCol
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 10
+                                anchors.rightMargin: 10
+                                spacing: 8
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: overlay.tr("fileBrowser.colName", null, "Nom")
+                                    color: overlay.mutedCol
+                                    font.pixelSize: overlay.fontPx(11)
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.preferredWidth: Math.round(68 * overlay.uiScale)
+                                    text: overlay.tr("fileBrowser.colType", null, "Type")
+                                    color: overlay.mutedCol
+                                    font.pixelSize: overlay.fontPx(11)
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.preferredWidth: Math.round(72 * overlay.uiScale)
+                                    horizontalAlignment: Text.AlignRight
+                                    text: overlay.tr("fileBrowser.colSize", null, "Taille")
+                                    color: overlay.mutedCol
+                                    font.pixelSize: overlay.fontPx(11)
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    visible: overlay.width >= 560
+                                    Layout.preferredWidth: Math.round(122 * overlay.uiScale)
+                                    horizontalAlignment: Text.AlignRight
+                                    text: overlay.tr("fileBrowser.colModified", null, "Modifié")
+                                    color: overlay.mutedCol
+                                    font.pixelSize: overlay.fontPx(11)
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                        }
+
+                        ListView {
+                            id: detailsList
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            spacing: 2
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            model: overlay.browserService ? overlay.browserService.entries : []
+                            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+                            delegate: Rectangle {
+                                id: dRow
+                                required property var modelData
+                                readonly property bool isSel: !!overlay.browserService && overlay.browserService.isSelected(modelData.path)
+                                width: Math.max(0, detailsList.width - 6)
+                                height: 36
+                                radius: 6
+                                color: isSel
+                                    ? Qt.rgba(overlay.accentCol.r, overlay.accentCol.g, overlay.accentCol.b, 0.22)
+                                    : (dArea.containsMouse ? Qt.rgba(overlay.textCol.r, overlay.textCol.g, overlay.textCol.b, 0.08) : overlay.surfaceCol)
+                                border.width: isSel ? 1.5 : 1
+                                border.color: (isSel || dArea.containsMouse) ? overlay.accentCol : "transparent"
+
+                                RowLayout {
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 8
+                                    anchors.rightMargin: 10
+                                    spacing: 8
+
+                                    Rectangle {
+                                        Layout.preferredWidth: 24
+                                        Layout.preferredHeight: 24
+                                        radius: 4
+                                        color: overlay.panelCol
+                                        clip: true
+                                        Image {
+                                            id: detImg
+                                            anchors.fill: parent
+                                            visible: !dRow.modelData.isDir && !!dRow.modelData.isImage && status === Image.Ready
+                                            source: (!dRow.modelData.isDir && dRow.modelData.isImage && dRow.modelData.fileUrl) ? dRow.modelData.fileUrl : ""
+                                            fillMode: Image.PreserveAspectCrop
+                                            sourceSize: Qt.size(48, 48)
+                                            asynchronous: true
+                                            cache: true
+                                        }
+                                        Text {
+                                            visible: dRow.modelData.isDir || !dRow.modelData.isImage || detImg.status !== Image.Ready
+                                            anchors.centerIn: parent
+                                            text: dRow.modelData.isDir ? "📁" : "•"
+                                            color: dRow.modelData.isDir ? overlay.accentCol : overlay.mutedCol
+                                            font.pixelSize: overlay.fontPx(12)
+                                            textFormat: Text.PlainText
+                                        }
+                                    }
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: dRow.modelData.name || ""
+                                        color: dRow.isSel ? overlay.accentCol : overlay.textCol
+                                        font.pixelSize: overlay.fontPx(12)
+                                        font.bold: dRow.modelData.isDir || dRow.isSel
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    Text {
+                                        Layout.preferredWidth: Math.round(68 * overlay.uiScale)
+                                        text: overlay.entryTypeLabel(dRow.modelData)
+                                        color: overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        elide: Text.ElideRight
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    Text {
+                                        Layout.preferredWidth: Math.round(72 * overlay.uiScale)
+                                        horizontalAlignment: Text.AlignRight
+                                        text: dRow.modelData.isDir ? "—" : overlay.formatSize(dRow.modelData.size)
+                                        color: overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        textFormat: Text.PlainText
+                                    }
+
+                                    Text {
+                                        visible: overlay.width >= 560
+                                        Layout.preferredWidth: Math.round(122 * overlay.uiScale)
+                                        horizontalAlignment: Text.AlignRight
+                                        text: overlay.formatModified(dRow.modelData.modifiedMs)
+                                        color: overlay.mutedCol
+                                        font.pixelSize: overlay.fontPx(11)
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+
+                                MouseArea {
+                                    id: dArea
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: {
+                                        if (dRow.modelData.isDir) {
+                                            overlay.browserService.navigate(dRow.modelData.path)
+                                        } else {
+                                            overlay.browserService.toggleSelect(dRow.modelData.path)
+                                        }
+                                    }
+                                    onDoubleClicked: overlay.browserService.activateEntry(dRow.modelData)
+                                }
                             }
                         }
                     }

@@ -22,7 +22,7 @@ Item {
     property string contextKey: ""
     property var extensions: []
     property bool thumbnails: true
-    property string viewLayout: "grid"   // "grid" | "list"
+    property string viewLayout: "grid"   // "grid" | "list" | "details"
     property bool showHidden: false
     property string searchQuery: ""
 
@@ -60,7 +60,7 @@ Item {
         svc.contextKey = String(opts.contextKey || "")
         svc.extensions = Array.isArray(opts.extensions) ? opts.extensions.slice() : []
         svc.thumbnails = opts.thumbnails !== undefined ? !!opts.thumbnails : (svc.mode !== "folder" && svc._hasImageExtensions(svc.extensions))
-        svc.viewLayout = (opts.layout === "list" || opts.layout === "grid")
+        svc.viewLayout = (opts.layout === "list" || opts.layout === "grid" || opts.layout === "details")
             ? opts.layout
             : (svc.thumbnails ? "grid" : "list")
         svc.showHidden = !!opts.showHidden
@@ -141,8 +141,15 @@ Item {
         navigate(currentDir)
     }
 
+    function setViewLayout(layout) {
+        if (layout === "grid" || layout === "list" || layout === "details")
+            viewLayout = layout
+    }
+
     function toggleViewLayout() {
-        viewLayout = (viewLayout === "grid") ? "list" : "grid"
+        if (viewLayout === "grid") viewLayout = "list"
+        else if (viewLayout === "list") viewLayout = "details"
+        else viewLayout = "grid"
     }
 
     function isSelected(pathStr) {

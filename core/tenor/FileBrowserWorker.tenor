@@ -153,11 +153,17 @@ public class FileBrowserWorker {
                         truncated = true;
                         break;
                     }
+                    int64 mtime = 0;
+                    try {
+                        mtime = Files.getLastModifiedMillis(child);
+                    } catch (Exception ignored) {
+                    }
                     JSONObject entry = new JSONObject()
                             .put("name", name)
                             .put("path", child.toString())
                             .put("isDir", true)
                             .put("size", (int64) 0)
+                            .put("modifiedMs", mtime)
                             .put("ext", "")
                             .put("isImage", false)
                             .put("fileUrl", "");
@@ -176,6 +182,11 @@ public class FileBrowserWorker {
                         sz = (int64) Files.size(child);
                     } catch (Exception ignored) {
                     }
+                    int64 mtime = 0;
+                    try {
+                        mtime = Files.getLastModifiedMillis(child);
+                    } catch (Exception ignored) {
+                    }
                     String uri = "";
                     try {
                         uri = child.toUri().toString();
@@ -186,6 +197,7 @@ public class FileBrowserWorker {
                             .put("path", child.toString())
                             .put("isDir", false)
                             .put("size", sz)
+                            .put("modifiedMs", mtime)
                             .put("ext", ext)
                             .put("isImage", isQtNativeImageExt(ext))
                             .put("fileUrl", uri);
