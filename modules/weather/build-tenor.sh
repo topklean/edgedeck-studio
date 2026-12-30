@@ -17,6 +17,6 @@ if [[ ! -w "${TMPDIR:-/tmp}" ]]; then
     mkdir -p "$TMPDIR"
     trap 'rm -rf "$TMPDIR"' EXIT
 fi
-"$TENORC" --target-cpu=x86-64 --opt-level=2 -o "$OUT" "modules/weather/tenor"
+"$TENORC" --fast -o "$OUT" "modules/weather/tenor"
 chmod +x "$OUT"
 ls -lh "$OUT"
