@@ -2,6 +2,14 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.23` (2026-12-30)
+
+### Studio — Contrôle de zoom global permanent dans l'en-tête (`StudioHeader.qml`)
+- **Zoom global accessible partout (`studio/StudioHeader.qml`, `studio/StudioCanvasCatalog.qml`)** :
+  - Déplacement de la pilule de zoom **`− XXX % +`** de la barre locale de *Pages & widgets* vers la **barre d'en-tête globale Studio**, juste à gauche du badge de sauvegarde (`Enregistré` / `Saved`).
+  - Désormais disponible en permanence quel que soit l'onglet actif (*Pages & widgets*, *Périphériques*, *Réglages globaux*, *Tiroir*, *Comptes*).
+- **Validation** : `tests/test_studio_catalog.js` (`439`), `tests/test_studio_minimal.js` (`3339`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS**.
+
 ## `0.8.22` (2026-12-30)
 
 ### Météo & prévisions (`weather`) — Worker natif Tenor, widget adaptatif & touche Stream Deck (`sd_weather`)

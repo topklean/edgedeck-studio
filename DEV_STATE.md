@@ -1,17 +1,18 @@
-# État de développement — v0.8.22
+# État de développement — v0.8.23
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.22` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.22` — widget **Météo & prévisions** (`weather`, `135` kinds natifs) propulsé par le worker natif **Tenor** (`WeatherWorker.tenor`, Open-Meteo sans clé, ~3,1 Mo `RssAnon`), 2 styles horaires configurables (barres graduées / barre dégradée thermique), touche Stream Deck `sd_weather` et roadmap `docs/ROADMAP_TENOR.md`.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.23` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.23` — pilule de zoom global **`− XXX % +`** déplacée dans la barre d'en-tête globale Studio (`StudioHeader.qml`) à gauche du badge de sauvegarde, accessible en permanence sur tous les onglets.
 
-## Dernier lot livré — Météo & prévisions Tenor + touche Stream Deck `sd_weather` (`0.8.22`)
-- **Météo & Stream Deck (`feat/weather-tenor` → `main`)** :
-  - `modules/weather/` (`WeatherWorker.tenor`, `build-tenor.sh`, `Weather.js`, `WeatherService.qml`, `WeatherIconGlyph.qml`, `MODULE_CONTEXT.md`), `widgets/WeatherWidget.qml`, `studio/StudioWeatherProperties.qml`, `studio/icons/pages/weather.svg`, `modules/streamdeck/` (`sd_weather`), `i18n/fr.js` & `i18n/en.js`, `docs/ROADMAP_TENOR.md`, `tests/test_weather.js`.
-  - Validation : `test_weather.js` (`57/57`), `test_streamdeck.js` (`140`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS** ; compilation native Tenor & recette matérielle effectuées avant fusion.
+## Dernier lot livré — Zoom global permanent dans l'en-tête Studio (`0.8.23`)
+- **Studio (`feat/studio-header-global-zoom` → `main`)** :
+  - `studio/StudioHeader.qml`, `studio/StudioCanvasCatalog.qml`.
+  - Validation : `test_studio_catalog.js` (`439`), `test_studio_minimal.js` (`3339`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS**.
 
-## Lots précédents — `0.8.21` à `0.8.2`
+## Lots précédents — `0.8.22` à `0.8.2`
+- **`0.8.22`** : widget **Météo & prévisions** (`weather`, `135` kinds natifs) propulsé par le worker natif **Tenor** (`WeatherWorker.tenor`, Open-Meteo sans clé, ~3,1 Mo `RssAnon`), 2 styles horaires configurables (barres graduées / barre dégradée thermique), touche Stream Deck `sd_weather` et roadmap `docs/ROADMAP_TENOR.md`.
 - **`0.8.21`** : simplification du widget caméra `camera_control` (retrait des 4 toggles *Suivi IA / Privacy / Normal / Buste* et boutons Pan/Tilt/Centrage/Zoom agrandis en carrés fixes `55×55 px` `1:1`).
 - **`0.8.20`** : 6 nouveaux fonds animés audio-réactifs pour le lecteur musical (*Grille Synthwave*, *Vagues liquides*, *Faisceaux de scène*, *Courbes fluides*, *Pluie néon*, *Lucioles & braises*, total `11`), 3 nouvelles palettes (*Cyberpunk*, *Forêt émeraude*, *Ambre & Or*, total `7`), menu rapide fond élargi/scrollable (`460 px`), EN/FR.
 - **`0.8.19`** : refonte UX du lecteur musical Lots A & B — sélecteur de playlists unique (`MusicPlaylistListContent.qml`), navigation retour clarifiée (`←` unique + **▶ Lecture**), barre supérieure fixe (tri + Grille/Liste dans la barre filtres), bandeau d’album fusionné (`~75–90 px` regagnés), cibles tactiles `32–42 px` & polices `≥ 11/13 px`, titre `0.95` ombré + pilules temps + 1er tap pochette = réveil chrome, option Studio retournement 3D 30 s (`coverFlip3d`), bouton Recentrer dock, icône `refresh` symétrique, EN/FR.
@@ -52,5 +53,5 @@
 ## Dettes & points ouverts
 1. **Qualification machine cible complète** : `python3 scripts/test-qml.py components|smoke` (`QtMultimedia` + Wayland) et `./scripts/test-release.sh`.
 2. **Suite `./scripts/test.sh` préexistante** : `test_shell_contracts.py` (`streamDeckRuntime` dans `test_facade`), `test_audio_routing.js` (`5 !== 4`) et `test_store_settings.js` (`EACCES` `/tmp` en sandbox).
-3. **Curseur `SplitView` sous Wayland** : piste `fix/splitview-drag-cursor-lock` non retenue (`QQuickSplitView`).
+3. **Curseur `SplitView` sous Wayland** : limitation `QQuickSplitView` (branche exploratoire `fix/splitview-drag-cursor-lock` supprimée).
 4. **Backlog cadré non engagé** : widget quota Google Cloud / Gemini API (Option A, ADC) ; pistes exploratoires [docs/IDEAS.md](docs/IDEAS.md) (Android Deck — Lot 17).
