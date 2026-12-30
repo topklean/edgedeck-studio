@@ -33,6 +33,7 @@ ColumnLayout {
 
     property var searchResults: []
     property bool searching: false
+    property bool searchedOnce: false
 
     Layout.fillWidth: true
     spacing: 8
@@ -81,13 +82,21 @@ ColumnLayout {
                 onClicked: {
                     if (!panel.weatherSvc) return
                     panel.searching = true
+                    panel.searchedOnce = false
                     const lang = panel.activeLocale.startsWith("fr") ? "fr" : "en"
                     panel.weatherSvc.searchCity(citySearchInput.text.trim(), lang, function(list) {
                         panel.searching = false
+                        panel.searchedOnce = true
                         panel.searchResults = Array.isArray(list) ? list : []
                     })
                 }
             }
+        }
+
+        StudioSmallText {
+            visible: panel.searchedOnce && !panel.searching && panel.searchResults.length === 0
+            theme: panel.editorColors
+            text: panel.tr("studio.weather.noCityResults", null, "Aucune ville trouvée.")
         }
 
         // Search results list

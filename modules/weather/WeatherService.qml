@@ -48,7 +48,7 @@ Item {
             if (callback) callback({ ok: false, error: "worker_missing" })
             return
         }
-        if (workerProc.running) {
+        if (svc.ready && workerProc.running) {
             try {
                 workerProc.write(line)
             } catch (e) {

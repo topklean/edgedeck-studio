@@ -4104,8 +4104,18 @@ SplitView {
                                 id: sdWeatherParamsBox
                                 visible: editor.activeKeyCfg.actionType === "sd_weather"
                                 Layout.fillWidth: true; spacing: 6
+                                readonly property var weatherSvc: (editor.win && editor.win.service && editor.win.service.weatherService) ? editor.win.service.weatherService : null
                                 property var searchResults: []
                                 property bool searching: false
+                                property bool searchedOnce: false
+
+                                Connections {
+                                    target: editor
+                                    function onSelectedKeyIndexChanged() {
+                                        sdWeatherParamsBox.searchResults = []
+                                        sdWeatherParamsBox.searchedOnce = false
+                                    }
+                                }
 
                                 Studio.StudioFieldLabel {
                                     theme: editor.colors
@@ -4122,20 +4132,27 @@ SplitView {
                                     }
                                     Studio.StudioButton {
                                         id: sdWeatherSearchBtn
-                                        enabled: !!editor.runtime && !sdWeatherParamsBox.searching && sdWeatherCityInput.text.trim().length >= 2
+                                        enabled: !!sdWeatherParamsBox.weatherSvc && !sdWeatherParamsBox.searching && sdWeatherCityInput.text.trim().length >= 2
                                         text: sdWeatherParamsBox.searching
                                             ? editor.tr("studio.weather.searching", null, "…")
                                             : editor.tr("studio.weather.searchBtn", null, "Chercher")
                                         onClicked: {
-                                            if (!editor.runtime || typeof editor.runtime.searchWeatherCity !== "function") return
+                                            if (!sdWeatherParamsBox.weatherSvc) return
                                             sdWeatherParamsBox.searching = true
+                                            sdWeatherParamsBox.searchedOnce = false
                                             const lang = (editor.i18n && editor.i18n.effectiveLocale && editor.i18n.effectiveLocale.startsWith("fr")) ? "fr" : "en"
-                                            editor.runtime.searchWeatherCity(sdWeatherCityInput.text.trim(), lang, function(list) {
+                                            sdWeatherParamsBox.weatherSvc.searchCity(sdWeatherCityInput.text.trim(), lang, function(list) {
                                                 sdWeatherParamsBox.searching = false
+                                                sdWeatherParamsBox.searchedOnce = true
                                                 sdWeatherParamsBox.searchResults = Array.isArray(list) ? list : []
                                             })
                                         }
                                     }
+                                }
+                                Studio.StudioSmallText {
+                                    visible: sdWeatherParamsBox.searchedOnce && !sdWeatherParamsBox.searching && sdWeatherParamsBox.searchResults.length === 0
+                                    theme: editor.colors
+                                    text: editor.tr("studio.weather.noCityResults", null, "Aucune ville trouvée.")
                                 }
                                 ColumnLayout {
                                     visible: sdWeatherParamsBox.searchResults.length > 0
@@ -4159,6 +4176,34 @@ SplitView {
                                                 })
                                                 sdWeatherCityInput.text = label
                                                 sdWeatherParamsBox.searchResults = []
+                                                sdWeatherParamsBox.searchedOnce = false
+                                            }
+                                        }
+                                    }
+                                }
+                                RowLayout {
+                                    Layout.fillWidth: true; spacing: 6
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; spacing: 3
+                                        Studio.StudioFieldLabel { theme: editor.colors; text: editor.tr("studio.weather.latitude", null, "Latitude") }
+                                        Studio.StudioPropertyInput {
+                                            Layout.fillWidth: true
+                                            text: String(editor.activeKeyCfg.params.lat !== undefined ? editor.activeKeyCfg.params.lat : 48.8566)
+                                            onEditingFinished: {
+                                                const v = Number(text)
+                                                if (Number.isFinite(v)) editor.updateSelectedKey({ params: { lat: Math.max(-90, Math.min(90, v)) } })
+                                            }
+                                        }
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true; spacing: 3
+                                        Studio.StudioFieldLabel { theme: editor.colors; text: editor.tr("studio.weather.longitude", null, "Longitude") }
+                                        Studio.StudioPropertyInput {
+                                            Layout.fillWidth: true
+                                            text: String(editor.activeKeyCfg.params.lon !== undefined ? editor.activeKeyCfg.params.lon : 2.3522)
+                                            onEditingFinished: {
+                                                const v = Number(text)
+                                                if (Number.isFinite(v)) editor.updateSelectedKey({ params: { lon: Math.max(-180, Math.min(180, v)) } })
                                             }
                                         }
                                     }

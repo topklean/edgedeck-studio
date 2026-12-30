@@ -2899,6 +2899,7 @@ var data = {
   "studio.weather.citySearchPlaceholder": "Ex. Paris, Lyon, Montréal…",
   "studio.weather.searching": "…",
   "studio.weather.searchBtn": "Chercher",
+  "studio.weather.noCityResults": "Aucune ville trouvée.",
   "studio.weather.latitude": "Latitude",
   "studio.weather.longitude": "Longitude",
   "studio.weather.workerHint": "Compile le worker Tenor une fois avec : ./modules/weather/build-tenor.sh",
