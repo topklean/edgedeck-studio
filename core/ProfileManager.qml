@@ -49,6 +49,7 @@ Item {
 
     property string scriptPath: Quickshell.shellDir + "/backend/profiles.py"
     property string imagePickerScriptPath: Quickshell.shellDir + "/backend/pick_image.py"
+    property var fileBrowser: null
     property var _queued: null
     property string _pendingStdin: ""
     property var _inspectQueue: []
@@ -184,8 +185,28 @@ Item {
     }
 
     function pickAvatarPhoto(targetKey) {
+        const key = String(targetKey || "")
+        if (manager.fileBrowser && typeof manager.fileBrowser.open === "function") {
+            manager.fileBrowser.open({
+                target: "studio",
+                mode: "file",
+                title: manager.tr("studio.profiles.pickAvatarTitle", null, "Choisir une photo de profil"),
+                startDir: "",
+                extensions: [".jpg", ".jpeg", ".png", ".webp"],
+                thumbnails: true,
+                contextKey: "profile_avatar"
+            }, function(paths) {
+                if (Array.isArray(paths) && paths.length > 0 && paths[0])
+                    manager.avatarPhotoPicked(key, true, paths[0], "")
+                else
+                    manager.avatarPhotoPicked(key, false, "", "")
+            }, function() {
+                manager.avatarPhotoPicked(key, false, "", "")
+            })
+            return true
+        }
         if (avatarPicker.running) return false
-        avatarPicker.targetKey = String(targetKey || "")
+        avatarPicker.targetKey = key
         avatarPicker.command = ["python3", imagePickerScriptPath]
         avatarPicker.running = true
         return true

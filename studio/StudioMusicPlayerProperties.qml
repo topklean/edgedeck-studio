@@ -238,6 +238,55 @@ ColumnLayout {
     function _launchPicker(mode, cmd, startDir, targetPlId) {
         if (!editable || busy || pickerProc.running) return
         pickerMessage = ""
+        const fb = (win && win.service && win.service.fileBrowser) ? win.service.fileBrowser : null
+        if (fb && typeof fb.open === "function") {
+            const plId = targetPlId || ""
+            let opts = { target: "studio", startDir: startDir || "" }
+            if (mode === "pick-folder") {
+                opts.mode = "folder"
+                opts.title = tr("studio.music.pickFolderTitle", null, "Ajouter un dossier musical")
+                opts.thumbnails = false
+                opts.contextKey = "music_folder"
+            } else if (mode === "pick-exclude-folder") {
+                opts.mode = "folder"
+                opts.title = tr("studio.music.pickExcludeFolderTitle", null, "Masquer un sous-dossier")
+                opts.thumbnails = false
+                opts.contextKey = "music_exclude"
+            } else if (mode === "pick-playlist") {
+                opts.mode = "file"
+                opts.title = tr("studio.music.pickPlaylistTitle", null, "Importer une playlist")
+                opts.extensions = [".m3u", ".m3u8", ".pls", ".xspf"]
+                opts.thumbnails = false
+                opts.contextKey = "music_playlist"
+            } else if (mode === "pick-files") {
+                opts.mode = "files"
+                opts.title = tr("studio.music.pickAudioFilesTitle", null, "Ajouter des pistes audio")
+                opts.extensions = [".mp3", ".wav", ".flac", ".alac", ".m4a", ".aac", ".ogg", ".oga", ".opus", ".aiff", ".aif", ".wv", ".ape", ".wma", ".dsf", ".dff"]
+                opts.thumbnails = false
+                opts.contextKey = "music_audio_files"
+            }
+            fb.open(opts, function(paths) {
+                if (!Array.isArray(paths) || paths.length === 0) return
+                if (mode === "pick-folder" && panel.editable) {
+                    panel.runLibraryConfigMutation(
+                        "lib-config",
+                        ["add-folder", paths[0], panel.primaryPath],
+                        panel.tr("studio.music.folderAdded", { path: paths[0] }, "Dossier ajouté au profil : " + paths[0])
+                    )
+                } else if (mode === "pick-exclude-folder" && panel.editable) {
+                    panel.runLibraryConfigMutation(
+                        "lib-config",
+                        ["exclude-folder", paths[0], panel.primaryPath],
+                        panel.tr("studio.music.subfolderHidden", null, "Sous-dossier masqué pour ce profil (fichiers locaux conservés).")
+                    )
+                } else if (mode === "pick-playlist") {
+                    panel._runImportPlaylist(paths[0])
+                } else if (mode === "pick-files" && plId) {
+                    panel._runAddTracks(plId, paths)
+                }
+            })
+            return
+        }
         pickerProc.mode = mode
         pickerProc.targetPlaylistId = targetPlId || ""
         pickerProc.command = ["python3", backendScript, cmd, startDir || ""]
@@ -247,6 +296,24 @@ ColumnLayout {
     function _launchBackdropImagePicker() {
         if (!editable || busy || pickerProc.running) return
         pickerMessage = ""
+        const fb = (win && win.service && win.service.fileBrowser) ? win.service.fileBrowser : null
+        if (fb && typeof fb.open === "function") {
+            const cur = panel.prefs.backdropImage || ""
+            const slash = cur.lastIndexOf("/")
+            fb.open({
+                target: "studio",
+                mode: "file",
+                title: tr("studio.music.pickBackdropImageTitle", null, "Choisir une image de fond"),
+                startDir: slash > 0 ? cur.slice(0, slash) : "",
+                extensions: [".png", ".jpg", ".jpeg", ".webp", ".svg"],
+                thumbnails: true,
+                contextKey: "music_backdrop"
+            }, function(paths) {
+                if (Array.isArray(paths) && paths.length > 0 && paths[0] && panel.editable)
+                    panel.setSetting("backdropImage", paths[0])
+            })
+            return
+        }
         pickerProc.mode = "pick-backdrop-image"
         pickerProc.targetPlaylistId = ""
         pickerProc.command = ["python3", Quickshell.shellDir + "/backend/pick_image.py", "--allow-svg"]

@@ -39,6 +39,18 @@ ok(deckCanvasQml.includes('FileBrowserOverlay {') && deckCanvasQml.includes('tar
 ok(studioWindowQml.includes('Dashboard.FileBrowserOverlay {') && studioWindowQml.includes('targetName: "studio"'), 'StudioWindow mounts FileBrowserOverlay for Studio');
 ok(musicServiceQml.includes('svc.fileBrowser.open(') && musicServiceQml.includes('contextKey: "music_cover"'), 'MusicService pickLocalCoverFile uses core FileBrowserService');
 
+// Lot 2: Studio & Stream Deck pickers migrated to core FileBrowserService
+const musicPropsQml = fs.readFileSync(path.join(root, 'studio/StudioMusicPlayerProperties.qml'), 'utf8');
+const obsAppQml = fs.readFileSync(path.join(root, 'studio/StudioObsAppearance.qml'), 'utf8');
+const sdRuntimeQml = fs.readFileSync(path.join(root, 'modules/streamdeck/runtime/StreamDeckRuntime.qml'), 'utf8');
+const profileMgrQml = fs.readFileSync(path.join(root, 'core/ProfileManager.qml'), 'utf8');
+
+ok(studioWindowQml.includes('win.Overlay.overlay'), 'StudioWindow mounts FileBrowserOverlay above modal dialogs via Overlay.overlay');
+ok(musicPropsQml.includes('contextKey = "music_folder"') && musicPropsQml.includes('contextKey: "music_backdrop"'), 'StudioMusicPlayerProperties uses FileBrowserService for folders, playlists, audio files and backdrop');
+ok(obsAppQml.includes('contextKey: "obs_appearance"'), 'StudioObsAppearance uses FileBrowserService for widget images');
+ok(sdRuntimeQml.includes('contextKey: "streamdeck_image"') && sdRuntimeQml.includes('_applyPickedImagePath'), 'StreamDeckRuntime uses FileBrowserService for key/device images');
+ok(profileMgrQml.includes('contextKey: "profile_avatar"') && shellQml.includes('fileBrowser: fileBrowserService'), 'ProfileManager uses FileBrowserService for profile avatars');
+
 const decimalFont = overlayQml.match(/font\.pixelSize\s*:\s*\d+\.\d+/g);
 ok(decimalFont === null, 'FileBrowserOverlay uses integer font.pixelSize');
 

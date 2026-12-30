@@ -733,7 +733,8 @@ FloatingWindow {
     }
     Dashboard.FileBrowserOverlay {
         id: studioFileBrowser
-        z: 130
+        parent: win.Overlay.overlay ? win.Overlay.overlay : studioRoot
+        z: 10000
         browserService: win.service ? win.service.fileBrowser : null
         theme: editorTheme.colors
         i18n: win.i18n

@@ -1365,10 +1365,45 @@ Singleton {
         return _startImagePicker(currentPath)
     }
 
+    function _applyPickedImagePath(pickedPath) {
+        if (!pickedPath) return
+        if (typeof imagePickerProc.customCallback === "function") {
+            const cb = imagePickerProc.customCallback
+            imagePickerProc.customCallback = null
+            cb(pickedPath)
+            return
+        }
+        const dev = runtime.config && runtime.config.devices ? runtime.config.devices[imagePickerProc.targetSerial] : null
+        if (dev) {
+            const existing = SD.getKeyConfig(dev, imagePickerProc.targetPageId, imagePickerProc.targetKeyIndex)
+            const merged = Object.assign({}, existing)
+            merged[imagePickerProc.targetField] = pickedPath
+            runtime.setKey(imagePickerProc.targetSerial, imagePickerProc.targetPageId, imagePickerProc.targetKeyIndex, merged)
+        }
+    }
+
     function _startImagePicker(currentPath) {
         const cur = typeof currentPath === "string" ? currentPath : ""
         const slash = cur.startsWith("/") ? cur.lastIndexOf("/") : -1
         const startDir = slash > 0 ? cur.slice(0, slash) : ""
+        const fb = (runtime.host && runtime.host.fileBrowser) ? runtime.host.fileBrowser : null
+        if (fb && typeof fb.open === "function") {
+            fb.open({
+                target: "studio",
+                mode: "file",
+                title: runtime.tr("streamdeck.pickImageTitle", null, "Choisir une image ou icône"),
+                startDir: startDir,
+                extensions: [".png", ".jpg", ".jpeg", ".webp", ".svg"],
+                thumbnails: true,
+                contextKey: "streamdeck_image"
+            }, function(paths) {
+                if (Array.isArray(paths) && paths.length > 0 && paths[0])
+                    runtime._applyPickedImagePath(paths[0])
+            }, function() {
+                imagePickerProc.customCallback = null
+            })
+            return true
+        }
         const script = Quickshell.shellDir + "/backend/pick_image.py"
         imagePickerProc.command = startDir
             ? ["python3", script, "--allow-svg", startDir]

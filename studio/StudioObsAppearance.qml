@@ -110,10 +110,28 @@ ColumnLayout {
             onClicked: {
                 if (!appearance.editable || !appearance.win.selected) return
                 appearance.feedback = ""
-                pickerProc.targetWid = appearance.win.selected.wid
+                const targetWid = appearance.win.selected.wid
                 const cur = appearance.imagePath
                 const slash = cur.lastIndexOf("/")
                 const startDir = slash > 0 ? cur.slice(0, slash) : ""
+                const fb = (appearance.win && appearance.win.service && appearance.win.service.fileBrowser) ? appearance.win.service.fileBrowser : null
+                if (fb && typeof fb.open === "function") {
+                    fb.open({
+                        target: "studio",
+                        mode: "file",
+                        title: appearance.tr("studio.obs.browseImageTitle", null, "Choisir une image (.jpg / .png)"),
+                        startDir: startDir,
+                        extensions: [".jpg", ".jpeg", ".png"],
+                        thumbnails: true,
+                        contextKey: "obs_appearance"
+                    }, function(paths) {
+                        if (!appearance.editable || !appearance.win || !appearance.win.selected || appearance.win.selected.wid !== targetWid) return
+                        if (Array.isArray(paths) && paths.length > 0 && paths[0])
+                            appearance.commitPath(paths[0])
+                    })
+                    return
+                }
+                pickerProc.targetWid = targetWid
                 pickerProc.command = startDir
                     ? ["python3", Quickshell.shellDir + "/backend/pick_image.py", startDir]
                     : ["python3", Quickshell.shellDir + "/backend/pick_image.py"]

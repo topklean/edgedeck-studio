@@ -414,6 +414,7 @@ ShellRoot {
     ProfileManager {
         id: profileManager
         i18n: i18nService
+        fileBrowser: fileBrowserService
         rootDir: root.configDir
         onAboutToFlushActiveProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState(); StreamDeckPlugin.StreamDeckRuntime.instance.flushConfig(); CameraPlugin.CameraService.instance.flushConfig() }
         onAboutToSwitchProfile: { dashboard.flushToDisk(); secondaryStores.flushAll(); musicPlayerService.flushSessionState(); StreamDeckPlugin.StreamDeckRuntime.instance.flushConfig(); CameraPlugin.CameraService.instance.flushConfig() }
