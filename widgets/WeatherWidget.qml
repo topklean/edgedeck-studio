@@ -172,9 +172,12 @@ Design.EdgeSurface {
         anchors.margins: 12
         spacing: 14
 
-        // Left: Current weather summary
+        // Left: Current weather summary (fixed share, never steals right pane width)
         ColumnLayout {
-            Layout.preferredWidth: Math.max(150, Math.min(220, Math.round(root.width * 0.34)))
+            Layout.fillWidth: false
+            Layout.preferredWidth: Math.max(150, Math.min(220, Math.round(root.width * 0.32)))
+            Layout.minimumWidth: Layout.preferredWidth
+            Layout.maximumWidth: Layout.preferredWidth
             Layout.fillHeight: true
             spacing: 4
 
@@ -256,6 +259,7 @@ Design.EdgeSurface {
                 Layout.fillWidth: true
                 spacing: 10
                 RowLayout {
+                    Layout.fillWidth: false
                     spacing: 4
                     WeatherMod.WeatherIconGlyph { width: 14; height: 14; name: "wind"; ink: root.theme.muted }
                     Text {
@@ -264,6 +268,7 @@ Design.EdgeSurface {
                     }
                 }
                 RowLayout {
+                    Layout.fillWidth: false
                     spacing: 4
                     WeatherMod.WeatherIconGlyph { width: 14; height: 14; name: "droplet"; ink: root.theme.muted }
                     Text {
@@ -271,11 +276,13 @@ Design.EdgeSurface {
                         color: root.theme.muted; font.pixelSize: 11; textFormat: Text.PlainText
                     }
                 }
+                Item { Layout.fillWidth: true }
             }
         }
 
         // Vertical divider
         Rectangle {
+            Layout.fillWidth: false
             Layout.preferredWidth: 1
             Layout.fillHeight: true
             color: root.theme.border
@@ -285,10 +292,13 @@ Design.EdgeSurface {
         // Right: Hourly / Daily forecast strip + controls
         ColumnLayout {
             Layout.fillWidth: true
+            Layout.preferredWidth: 0
+            Layout.minimumWidth: 100
             Layout.fillHeight: true
             spacing: 8
 
             RowLayout {
+                visible: root.prefs.displayMode === "auto" || !root.preview
                 Layout.fillWidth: true
                 spacing: 6
 

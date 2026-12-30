@@ -86,6 +86,7 @@ const propsQml = fs.readFileSync(path.join(root, "studio/StudioWeatherProperties
 ok(tenorSrc.includes("public class WeatherWorker") && tenorSrc.includes("open-meteo.com"), "Tenor weather worker implements Open-Meteo RPC");
 ok(svcQml.includes("modules/weather/bin/weather_worker") && svcQml.includes("function searchCity("), "WeatherService wraps native Tenor binary");
 ok(widgetQml.includes("isPanoramic") && widgetQml.includes("isTallLayout") && widgetQml.includes("isCompact"), "WeatherWidget supports compact, panoramic Edge and tall layouts");
+ok(widgetQml.includes("Layout.fillWidth: false") && widgetQml.includes("dailyUseList"), "WeatherWidget pins left summary width and keeps hybrid daily layout");
 ok(hostQml.includes('host.kind==="weather"?weatherComp') && hostQml.includes("WeatherWidget {"), "WidgetHost mounts WeatherWidget");
 ok(shellQml.includes("WeatherMod.WeatherService") && shellQml.includes("property alias weatherService"), "shell.qml exposes singleton weatherService");
 ok(catalogJs.includes("kind:'weather'"), "LayoutCatalog registers weather widget");
