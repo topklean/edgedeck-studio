@@ -42,7 +42,7 @@ Item {
         } else if (iconName === "trash") {
             return `<path d="M5.5 7 H18.5 M9.5 7 V5.2 Q9.5 4.5 10.2 4.5 H13.8 Q14.5 4.5 14.5 5.2 V7 M7.5 7 L8.2 18 Q8.3 19.2 9.5 19.2 H14.5 Q15.7 19.2 15.8 18 L16.5 7"/>`
         } else if (iconName === "refresh") {
-            return `<path d="M7.2 7.2 A6.8 6.8 0 1 1 10.1 18.5 M17.5 5.5 L17.8 9.2 L14.1 8.9"/>`
+            return `<path d="M5.9 8.5 A7 7 0 0 1 18.6 9.2 M18.6 5.5 V9.2 H14.9 M18.1 15.5 A7 7 0 0 1 5.4 14.8 M5.4 18.5 V14.8 H9.1"/>`
         } else if (iconName === "back") {
             return `<path d="M14.5 6.5 L9 12 L14.5 17.5"/>`
         } else if (iconName === "up") {

@@ -6,7 +6,7 @@ Rectangle {
     id: genrePicker
     required property var host
 
-    radius: 6
+    radius: 12
     color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.97)
     border.width: 1
     border.color: host.theme.accent
@@ -14,7 +14,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 10
         spacing: 6
 
         RowLayout {
@@ -25,7 +25,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: host.tr("music.genrePickerHeading", { count: host.availableGenres.length }, "FILTRER PAR GENRE · " + host.availableGenres.length)
                 color: host.theme.accent
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
@@ -34,9 +34,10 @@ Rectangle {
                 theme: host.theme
                 preview: host.preview
                 visible: host.genreFilter.length > 0
-                btnSize: 24
+                btnSize: 32
                 danger: true
                 caption: host.tr("music.genreFilterAll", null, "Tous")
+                captionSize: 11
                 onClicked: {
                     host.setGenreFilterAction("")
                     host.genrePickerOpen = false
@@ -45,8 +46,8 @@ Rectangle {
             MusicPlayerBtn {
                 theme: host.theme
                 preview: host.preview
-                btnSize: 24
-                glyph: "close"; glyphSize: 13
+                btnSize: 32
+                glyph: "close"; glyphSize: 15
                 tip: host.tr("music.close", null, "Fermer")
                 onClicked: host.genrePickerOpen = false
             }
@@ -62,8 +63,8 @@ Rectangle {
                 required property var modelData
                 readonly property bool selected: host.genreFilter.toLowerCase() === String(modelData.name || "").toLowerCase()
                 width: ListView.view.width
-                height: 32
-                radius: 5
+                height: 38
+                radius: 8
                 color: selected
                     ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22)
                     : gArea.containsMouse
@@ -79,7 +80,7 @@ Rectangle {
                         Layout.fillWidth: true
                         text: modelData.name || ""
                         color: selected ? host.theme.accent : host.theme.text
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         font.bold: selected
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
@@ -87,7 +88,7 @@ Rectangle {
                     Text {
                         text: String(modelData.count || 0)
                         color: host.theme.muted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         textFormat: Text.PlainText
                     }
                 }

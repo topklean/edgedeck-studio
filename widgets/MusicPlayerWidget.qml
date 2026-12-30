@@ -76,7 +76,10 @@ Design.EdgeSurface {
         onTriggered: root.chromeAwake = false
     }
     onCurrentTrackChanged: wakeChrome()
-    onLibraryOpenChanged: wakeChrome()
+    onLibraryOpenChanged: {
+        closeAllOverlays()
+        wakeChrome()
+    }
     function updateDockDrag(rawX, rawY, barW, barH) {
         const m = splitHost.dockMargin
         const maxX = Math.max(0, splitHost.width - barW - m * 2)
@@ -96,10 +99,6 @@ Design.EdgeSurface {
         if (preview) return
         if (liveBound) musicService.setDockPosition(-1, -1)
     }
-    property bool playlistOpen: false
-    property bool userToggledPlaylist: false
-    readonly property bool showSidePlaylist: false
-    readonly property bool showOverlayPlaylist: libraryOpen
     readonly property string currentTitle: displayTitle
     readonly property string currentSubtitle: statusMessage.length > 0 ? statusMessage : displayArtist
     readonly property string currentFormatLabel: formatTag
@@ -110,11 +109,11 @@ Design.EdgeSurface {
     property string groupsLayout: prefs.groupsLayout
     property int contentZoom: prefs.contentZoom
     readonly property real zf: contentZoom / 100.0
-    function zFont(base) { return Math.max(8, Math.round(base * zf)) }
+    function zFont(base) { return Math.max(11, Math.round(base * zf)) }
     function zPx(base) { return Math.max(12, Math.round(base * zf)) }
-    readonly property int trackRowHeight: zPx(44)
+    readonly property int trackRowHeight: zPx(46)
     readonly property int trackRowPitch: trackRowHeight + 3
-    readonly property int groupListRowHeight: zPx(56)
+    readonly property int groupListRowHeight: zPx(58)
     readonly property int groupListPitch: groupListRowHeight + 4
 
     property string searchQuery: ""
@@ -309,16 +308,10 @@ Design.EdgeSurface {
 
     property bool _prefsInitialized: false
     property real _lastPrefSplitRatio: -1
-    property bool _lastPrefShowPlaylist: true
     onPrefsChanged: {
         if (!_prefsInitialized || Math.abs(prefs.splitRatio - _lastPrefSplitRatio) > 0.0005) {
             splitRatio = prefs.splitRatio
             _lastPrefSplitRatio = prefs.splitRatio
-        }
-        if (!_prefsInitialized || prefs.showPlaylist !== _lastPrefShowPlaylist) {
-            playlistOpen = prefs.showPlaylist
-            userToggledPlaylist = false
-            _lastPrefShowPlaylist = prefs.showPlaylist
         }
         _prefsInitialized = true
         activeWaveformStyle = prefs.waveformStyle
@@ -567,13 +560,26 @@ Design.EdgeSurface {
         closeTrackMenu()
         musicService.enrichSingleTrack(trackPath, !!useFingerprint)
     }
+    function closeAllOverlays(exceptName) {
+        if (exceptName !== "context") closeTrackMenu()
+        if (exceptName !== "queue") queuePanelOpen = false
+        if (exceptName !== "target") targetPickerOpen = false
+        if (exceptName !== "genre") genrePickerOpen = false
+        if (exceptName !== "backdrop") backdropMenuOpen = false
+        if (exceptName !== "cover") coverPickerOpen = false
+        if (exceptName !== "drawer" && playlistDrawerItem) playlistDrawerItem.opened = false
+    }
+    function openNewPlaylistForm() {
+        confirmDeleteId = ""
+        renamingPlaylistId = ""
+        closeAllOverlays("drawer")
+        if (!playlistPane.showSidebar && playlistDrawerItem) playlistDrawerItem.opened = true
+        creatingPlaylist = true
+        if (playlistPane.showSidebar && playlistsSidebar) playlistsSidebar.focusNewPlaylistInput()
+    }
     function openCoverPickerForTrack(trackPath) {
         if (!liveBound || !trackPath) return
-        closeTrackMenu()
-        queuePanelOpen = false
-        backdropMenuOpen = false
-        targetPickerOpen = false
-        genrePickerOpen = false
+        closeAllOverlays("cover")
         coverPickerOpen = true
         musicService.fetchCoverCandidates(trackPath, true)
     }
@@ -633,10 +639,7 @@ Design.EdgeSurface {
         if (clean.length === 0) return
         const targets = managedPlaylists
         if (targets.length === 0) {
-            playlistDrawerItem.opened = true
-            creatingPlaylist = true
-            confirmDeleteId = ""
-            renamingPlaylistId = ""
+            openNewPlaylistForm()
             musicService.showFeedback(root.tr("music.createPlaylistHint", null, "Crée une playlist (.m3u8) pour y ajouter des pistes."))
             return
         }
@@ -644,6 +647,7 @@ Design.EdgeSurface {
             addTracksToPlaylist(targets[0].id, clean)
             return
         }
+        closeAllOverlays("target")
         pendingAddPaths = clean
         pendingAddLabel = label || root.trn("music.tracksCount", clean.length, { count: clean.length }, "{count} piste", "{count} pistes")
         targetPickerOpen = true
@@ -673,22 +677,20 @@ Design.EdgeSurface {
     function cycleSortModeAction() { if (liveBound) musicService.cycleSortMode() }
     function resetSortModeAction() { if (liveBound) musicService.setSortMode("custom") }
     function setViewModeAction(mode) {
-        closeTrackMenu()
-        queuePanelOpen = false
-        targetPickerOpen = false
-        if (liveBound) musicService.setViewMode(mode)
+        closeAllOverlays()
+        if (liveBound) {
+            if (mode === viewMode && activeGroup) musicService.selectGroup("")
+            else musicService.setViewMode(mode)
+        }
     }
     function cycleViewModeAction() {
-        closeTrackMenu()
-        queuePanelOpen = false
-        targetPickerOpen = false
+        closeAllOverlays()
         if (liveBound) musicService.cycleViewMode()
     }
     function selectGroupAction(groupKey, groupMeta) { if (liveBound) musicService.selectGroup(groupKey, groupMeta) }
     function openTrackMenu(track, origIdx) {
         if (!liveBound || !track || !track.path) return
-        targetPickerOpen = false
-        queuePanelOpen = false
+        closeAllOverlays("context")
         contextTrack = track
         contextTrackIndex = (typeof origIdx === "number") ? origIdx : -1
     }
@@ -696,30 +698,21 @@ Design.EdgeSurface {
         contextTrack = null
         contextTrackIndex = -1
     }
-    function openPlaylistDrawer() {
-        if (preview) return
-        backdropMenuOpen = false
-        libraryOpen = true
-        playlistDrawerItem.opened = true
-    }
     function setBackdropSetting(key, value) {
         if (preview) return
         settingRequested(key, value)
     }
     function locateCurrentTrackInLibrary() {
         if (preview || !currentTrack || !currentTrack.path) return
-        backdropMenuOpen = false
+        closeAllOverlays()
         libraryOpen = true
         jumpToCurrentTrackGroup("")
     }
 
     function jumpToTrackGroup(track, mode) {
-        closeTrackMenu()
+        closeAllOverlays()
         searchQuery = ""
         addingTracksMode = false
-        queuePanelOpen = false
-        targetPickerOpen = false
-        backdropMenuOpen = false
         libraryOpen = true
         if (liveBound) musicService.jumpToTrackGroup(track, mode)
     }
@@ -866,7 +859,7 @@ Design.EdgeSurface {
             }
 
             readonly property int dockMargin: root.compactHeight ? 6 : 10
-            readonly property int dockHeight: root.compactHeight ? 42 : 48
+            readonly property int dockHeight: root.compactHeight ? 46 : 52
             readonly property int dockReserved: dockHeight + dockMargin * 2
 
             // PRIMARY VIEW: Clean Full-Frame Now Playing (Vertically centered Cover left + Full-height Waveform right)
@@ -898,6 +891,7 @@ Design.EdgeSurface {
                 Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
 
                 readonly property bool showSidebar: width >= 580
+                readonly property bool inGroupDetail: !root.preview && !root.addingTracksMode && root.viewMode !== "tracks" && !!root.activeGroup
 
                 RowLayout {
                     anchors.fill: parent
@@ -944,19 +938,169 @@ Design.EdgeSurface {
                             }
                         }
 
+                        // Merged header when inside an Album / Artist / Folder group (regains ~75px on 1280x360)
                         RowLayout {
+                            id: mergedGroupHeader
+                            visible: playlistPane.inGroupDetail
                             Layout.fillWidth: true
                             spacing: 8
 
                             PlayerBtn {
-                                visible: root.showOverlayPlaylist
-                                btnSize: 28
-                                tip: root.tr("music.backToPlayer", null, "Retour au lecteur")
-                                onClicked: root.libraryOpen = false
+                                id: groupBackBtn
+                                btnSize: 34
+                                activeState: true
+                                tip: root.tr("music.backToGroupsTip", null, "Revenir à la liste")
+                                onClicked: root.selectGroupAction("")
                                 contentItem: Item {
-                                    IconGlyph { anchors.centerIn: parent; width: 16; height: 16; name: "back"; ink: root.theme.text }
+                                    IconGlyph { anchors.centerIn: parent; width: 17; height: 17; name: "back"; ink: root.theme.accent }
                                 }
                             }
+
+                            Rectangle {
+                                Layout.preferredWidth: 42
+                                Layout.preferredHeight: 42
+                                radius: 8
+                                color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.6)
+                                clip: true
+                                Design.EdgeRoundedClip {
+                                    anchors.fill: parent
+                                    radius: 8
+                                    Image {
+                                        id: detailCoverImg
+                                        anchors.fill: parent
+                                        source: (!root.demoPreview && root.activeGroup && root.activeGroup.coverUrl) ? root.activeGroup.coverUrl : ""
+                                        fillMode: Image.PreserveAspectCrop
+                                        asynchronous: true
+                                        smooth: true
+                                        mipmap: true
+                                        cache: true
+                                        sourceSize: Qt.size(192, 192)
+                                        visible: status === Image.Ready
+                                    }
+                                }
+                                IconGlyph {
+                                    visible: detailCoverImg.status !== Image.Ready
+                                    anchors.centerIn: parent
+                                    width: 18; height: 18
+                                    name: root.viewMode === "folders" ? "folder" : (root.viewMode === "artists" ? "artist" : "grid")
+                                    ink: root.theme.accent
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 1
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.activeGroup ? root.activeGroup.title : ""
+                                    color: root.theme.text
+                                    font.pixelSize: root.zFont(14)
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    text: root.activeGroup
+                                        ? ((root.activeGroup.subtitle ? (root.activeGroup.subtitle + " · ") : "") + MusicLogic.formatPlaylistMeta(root.activeGroup.count, root.activeGroup.totalDuration, ""))
+                                        : ""
+                                    color: root.theme.muted
+                                    font.pixelSize: root.zFont(11)
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                            }
+
+                            PlayerBtn {
+                                id: detailPlayPauseBtn
+                                readonly property bool isDetailCurrent: root.isGroupCurrent(root.activeGroup)
+                                readonly property bool isDetailPlaying: isDetailCurrent && root.isPlaying
+                                btnSize: 36
+                                primary: true
+                                glyph: isDetailPlaying ? "pause" : "play"; glyphSize: 18
+                                tip: isDetailPlaying
+                                    ? root.tr("music.pauseGroupTip", null, "Mettre en pause")
+                                    : root.tr("music.playGroupTip", null, "Lire tout l'album / dossier")
+                                onClicked: {
+                                    if (isDetailCurrent) root.togglePlayPause()
+                                    else if (root.activeGroup) root.playGroupTracks(root.activeGroup.tracks)
+                                }
+                            }
+                            PlayerBtn {
+                                btnSize: 34
+                                glyph: "queue"; glyphSize: 17; glyphColor: root.theme.accent
+                                tip: root.tr("music.enqueueGroupTip", null, "Ajouter tout à la file « À suivre »")
+                                onClicked: if (root.activeGroup) root.enqueueGroupTracks(root.activeGroup.tracks)
+                            }
+                            PlayerBtn {
+                                btnSize: 34
+                                glyph: "addTracks"; glyphSize: 17; glyphColor: root.theme.text
+                                tip: root.tr("music.addGroupToPlaylistTip", null, "Ajouter tout à une playlist")
+                                onClicked: if (root.activeGroup) root.requestAddTracks(root.activeGroup.tracks.map(t => t.path), root.activeGroup.title)
+                            }
+                            PlayerBtn {
+                                visible: !root.preview && !!(root.activeGroup && root.activeGroup.tracks && root.activeGroup.tracks.length > 0 && root.activeGroup.tracks[0].path)
+                                btnSize: 34
+                                glyph: "backdrop"; glyphSize: 17; glyphColor: root.theme.text
+                                tip: root.tr("music.changeCoverTip", null, "Changer la jaquette (image locale ou en ligne)")
+                                onClicked: {
+                                    if (root.activeGroup && root.activeGroup.tracks && root.activeGroup.tracks.length > 0)
+                                        root.openCoverPickerForTrack(root.activeGroup.tracks[0].path)
+                                }
+                            }
+                            PlayerBtn {
+                                id: hideGroupFolderBtn
+                                visible: !root.preview && !!(root.activeGroup && root.activeGroup.folderPath)
+                                btnSize: 34
+                                glyph: "eyeOff"; glyphSize: 17
+                                tip: root.tr("music.hideFolderLibraryTip", null, "Masquer ce dossier de la bibliothèque (sans supprimer les fichiers)")
+                                onClicked: if (root.activeGroup && root.activeGroup.folderPath) root.excludeFolderAction(root.activeGroup.folderPath)
+                            }
+
+                            // Explicit "Lecture" / "Now Playing" pill button (also available inside group detail)
+                            Rectangle {
+                                Layout.preferredHeight: 34
+                                implicitWidth: Math.max(36, grpBackNowRow.implicitWidth + 16)
+                                radius: 17
+                                color: grpBackNowArea.containsMouse
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.28)
+                                    : Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                                border.width: 1
+                                border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, grpBackNowArea.containsMouse ? 0.85 : 0.55)
+                                RowLayout {
+                                    id: grpBackNowRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    IconGlyph {
+                                        Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                                        name: "play"
+                                        ink: root.theme.accent
+                                    }
+                                    Text {
+                                        visible: playlistPane.width >= 600
+                                        text: root.tr("music.nowPlayingBtn", null, "Lecture")
+                                        color: root.theme.accent
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
+                                }
+                                MouseArea {
+                                    id: grpBackNowArea
+                                    anchors.fill: parent
+                                    enabled: !root.preview
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.libraryOpen = false
+                                }
+                            }
+                        }
+
+                        // Standard Library header (hidden when mergedGroupHeader is active)
+                        RowLayout {
+                            visible: !playlistPane.inGroupDetail
+                            Layout.fillWidth: true
+                            spacing: 8
 
                             ColumnLayout {
                                 Layout.fillWidth: true
@@ -994,18 +1138,18 @@ Design.EdgeSurface {
                             Rectangle {
                                 id: indexBadgePill
                                 visible: !root.preview && root.indexing
-                                Layout.preferredHeight: 22
-                                implicitWidth: indexBadgeRow.implicitWidth + 10
-                                radius: 11
+                                Layout.preferredHeight: 28
+                                implicitWidth: indexBadgeRow.implicitWidth + 12
+                                radius: 14
                                 color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
                                 border.width: 1
                                 border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
                                 RowLayout {
                                     id: indexBadgeRow
                                     anchors.centerIn: parent
-                                    spacing: 4
+                                    spacing: 5
                                     Rectangle {
-                                        width: 6; height: 6; radius: 3
+                                        width: 7; height: 7; radius: 4
                                         color: root.theme.accent
                                         SequentialAnimation on opacity {
                                             running: indexBadgePill.visible
@@ -1017,17 +1161,17 @@ Design.EdgeSurface {
                                     Text {
                                         text: root.indexShortBadge
                                         color: root.theme.accent
-                                        font.pixelSize: 10
+                                        font.pixelSize: 11
                                         font.bold: true
                                         textFormat: Text.PlainText
                                     }
                                     Rectangle {
                                         id: deckStopIndexBtn
-                                        width: 16; height: 16; radius: 8
+                                        width: 22; height: 22; radius: 11
                                         color: stopIdxDeckArea.containsMouse ? Qt.rgba(0.94, 0.47, 0.47, 0.25) : "transparent"
                                         IconGlyph {
                                             anchors.centerIn: parent
-                                            width: 10; height: 10
+                                            width: 12; height: 12
                                             name: "close"
                                             ink: stopIdxDeckArea.containsMouse ? "#ef7777" : root.theme.muted
                                         }
@@ -1045,11 +1189,11 @@ Design.EdgeSurface {
                             // Segmented glass view-mode switcher (Pistes | Albums | Artistes | Dossiers) on wide screens
                             Rectangle {
                                 id: viewModeSegmentedBar
-                                visible: !root.addingTracksMode && playlistPane.width >= 680 && !viewModePill.inGroupBackMode
+                                visible: !root.addingTracksMode && playlistPane.width >= 680
                                     && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
-                                Layout.preferredHeight: 30
+                                Layout.preferredHeight: 34
                                 implicitWidth: segRow.implicitWidth + 6
-                                radius: 15
+                                radius: 17
                                 color: Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.48)
                                 border.width: 1
                                 border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.10)
@@ -1062,9 +1206,9 @@ Design.EdgeSurface {
                                         delegate: Rectangle {
                                             required property var modelData
                                             readonly property bool isSel: root.viewMode === modelData.id
-                                            height: 24
-                                            width: segLbl.implicitWidth + 16
-                                            radius: 12
+                                            height: 28
+                                            width: segLbl.implicitWidth + 18
+                                            radius: 14
                                             color: isSel
                                                 ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.24)
                                                 : (segArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.08) : "transparent")
@@ -1076,7 +1220,7 @@ Design.EdgeSurface {
                                                     return MusicLogic.viewModeShortLabel(modelData.id, root.i18n)
                                                 }
                                                 color: isSel ? root.theme.accent : root.theme.muted
-                                                font.pixelSize: 11
+                                                font.pixelSize: 12
                                                 font.bold: isSel
                                                 textFormat: Text.PlainText
                                             }
@@ -1093,47 +1237,40 @@ Design.EdgeSurface {
                                 }
                             }
 
-                            // R2: View mode switcher pill (back button when inside a group, or compact cycler on narrow screens)
+                            // Compact view-mode switcher pill on narrow screens (< 680 px)
                             Rectangle {
                                 id: viewModePill
-                                readonly property bool inGroupBackMode: !root.preview && !!root.activeGroup && root.viewMode !== "tracks"
-                                visible: !root.addingTracksMode && (inGroupBackMode || !viewModeSegmentedBar.visible)
+                                visible: !root.addingTracksMode && !viewModeSegmentedBar.visible
                                     && (root.preview || root.totalTracksCount > 0 || root.tracks.length > 0 || root.searchQuery.length > 0)
-                                Layout.preferredHeight: 30
-                                implicitWidth: viewPillRow.implicitWidth + 16
-                                radius: 15
-                                color: inGroupBackMode
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, viewPillArea.containsMouse ? 0.32 : 0.24)
-                                    : (root.viewMode !== "tracks"
-                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                        : (viewPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent"))
+                                Layout.preferredHeight: 34
+                                implicitWidth: viewPillRow.implicitWidth + 18
+                                radius: 17
+                                color: root.viewMode !== "tracks"
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                    : (viewPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
                                 border.width: 1
-                                border.color: inGroupBackMode
-                                    ? root.theme.accent
-                                    : (root.viewMode !== "tracks"
-                                        ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
-                                        : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55))
+                                border.color: root.viewMode !== "tracks"
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
                                 RowLayout {
                                     id: viewPillRow
                                     anchors.centerIn: parent
                                     spacing: 5
                                     IconGlyph {
-                                        width: 15; height: 15
-                                        name: viewModePill.inGroupBackMode
-                                            ? "back"
-                                            : (root.viewMode === "albums" ? "grid"
-                                                : (root.viewMode === "artists" ? "artist"
-                                                    : (root.viewMode === "folders" ? "folder" : "playlist")))
-                                        ink: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
+                                        width: 16; height: 16
+                                        name: root.viewMode === "albums" ? "grid"
+                                            : (root.viewMode === "artists" ? "artist"
+                                                : (root.viewMode === "folders" ? "folder" : "playlist"))
+                                        ink: root.viewMode !== "tracks" ? root.theme.accent : root.theme.muted
                                     }
                                     Text {
                                         text: {
                                             void root.activeLocale
                                             return MusicLogic.viewModeShortLabel(root.viewMode, root.i18n)
                                         }
-                                        color: (viewModePill.inGroupBackMode || root.viewMode !== "tracks") ? root.theme.accent : root.theme.muted
-                                        font.pixelSize: 11
-                                        font.bold: viewModePill.inGroupBackMode || root.viewMode !== "tracks"
+                                        color: root.viewMode !== "tracks" ? root.theme.accent : root.theme.muted
+                                        font.pixelSize: 12
+                                        font.bold: root.viewMode !== "tracks"
                                         textFormat: Text.PlainText
                                     }
                                 }
@@ -1145,116 +1282,8 @@ Design.EdgeSurface {
                                     acceptedButtons: Qt.LeftButton | Qt.RightButton
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: mouse => {
-                                        if (mouse.button === Qt.RightButton) {
-                                            root.setViewModeAction("tracks")
-                                        } else if (viewModePill.inGroupBackMode) {
-                                            root.selectGroupAction("")
-                                        } else {
-                                            root.cycleViewModeAction()
-                                        }
-                                    }
-                                }
-                            }
-
-                            // Grid <-> List layout toggle when browsing Albums / Folders
-                            Rectangle {
-                                id: groupsLayoutToggleBtn
-                                visible: !root.addingTracksMode && root.viewMode !== "tracks" && !root.activeGroup && (root.preview || root.totalGroupsCount > 0 || root.groupedCollections.length > 0)
-                                Layout.preferredWidth: 30
-                                Layout.preferredHeight: 30
-                                radius: 15
-                                color: root.groupsLayout === "list"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                    : (layoutToggleArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
-                                border.width: 1
-                                border.color: root.groupsLayout === "list"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
-                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
-                                IconGlyph {
-                                    anchors.centerIn: parent
-                                    width: 15; height: 15
-                                    name: root.groupsLayout === "list" ? "grid" : "playlist"
-                                    ink: (root.groupsLayout === "list" || layoutToggleArea.containsMouse) ? root.theme.accent : root.theme.muted
-                                }
-                                MouseArea {
-                                    id: layoutToggleArea
-                                    anchors.fill: parent
-                                    enabled: !root.preview
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: root.toggleGroupsLayoutAction()
-                                }
-                            }
-
-                            // Content zoom control pill (- / 100% / +) to enlarge covers & text
-                            Rectangle {
-                                id: zoomControlPill
-                                visible: !root.addingTracksMode && !root.compactHeight
-                                Layout.preferredHeight: 30
-                                implicitWidth: zoomPillRow.implicitWidth + 8
-                                radius: 15
-                                color: root.contentZoom !== 100
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.14)
-                                    : "transparent"
-                                border.width: 1
-                                border.color: root.contentZoom !== 100
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.50)
-                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
-                                RowLayout {
-                                    id: zoomPillRow
-                                    anchors.centerIn: parent
-                                    spacing: 1
-                                    Rectangle {
-                                        width: 22; height: 24; radius: 12
-                                        color: zoomOutArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.12) : "transparent"
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "−"
-                                            color: root.contentZoom <= 85 ? root.theme.border : root.theme.text
-                                            font.pixelSize: 13; font.bold: true
-                                            textFormat: Text.PlainText
-                                        }
-                                        MouseArea {
-                                            id: zoomOutArea
-                                            anchors.fill: parent
-                                            enabled: !root.preview && root.contentZoom > 85
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.stepContentZoomAction(-15)
-                                        }
-                                    }
-                                    Text {
-                                        visible: root.contentZoom !== 100
-                                        text: root.contentZoom + "%"
-                                        color: root.theme.accent
-                                        font.pixelSize: 10
-                                        font.bold: true
-                                        textFormat: Text.PlainText
-                                        MouseArea {
-                                            anchors.fill: parent
-                                            enabled: !root.preview
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.resetContentZoomAction()
-                                        }
-                                    }
-                                    Rectangle {
-                                        width: 22; height: 24; radius: 12
-                                        color: zoomInArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.12) : "transparent"
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "+"
-                                            color: root.contentZoom >= 160 ? root.theme.border : root.theme.text
-                                            font.pixelSize: 13; font.bold: true
-                                            textFormat: Text.PlainText
-                                        }
-                                        MouseArea {
-                                            id: zoomInArea
-                                            anchors.fill: parent
-                                            enabled: !root.preview && root.contentZoom < 160
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: root.stepContentZoomAction(15)
-                                        }
+                                        if (mouse.button === Qt.RightButton) root.setViewModeAction("tracks")
+                                        else root.cycleViewModeAction()
                                     }
                                 }
                             }
@@ -1263,9 +1292,9 @@ Design.EdgeSurface {
                             Rectangle {
                                 id: queueToggleBtn
                                 visible: !root.preview && !root.addingTracksMode
-                                Layout.preferredHeight: 30
-                                implicitWidth: queueBtnRow.implicitWidth + 14
-                                radius: 15
+                                Layout.preferredHeight: 34
+                                implicitWidth: Math.max(34, queueBtnRow.implicitWidth + 16)
+                                radius: 17
                                 color: (root.queuePanelOpen || root.playQueue.length > 0)
                                     ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, root.queuePanelOpen ? 0.24 : 0.14)
                                     : (queueBtnArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
@@ -1278,7 +1307,7 @@ Design.EdgeSurface {
                                     anchors.centerIn: parent
                                     spacing: 4
                                     IconGlyph {
-                                        width: 15; height: 15
+                                        width: 16; height: 16
                                         name: "queue"
                                         ink: (root.queuePanelOpen || root.playQueue.length > 0) ? root.theme.accent : root.theme.muted
                                     }
@@ -1286,7 +1315,7 @@ Design.EdgeSurface {
                                         visible: root.playQueue.length > 0
                                         text: String(root.playQueue.length)
                                         color: root.theme.accent
-                                        font.pixelSize: 11
+                                        font.pixelSize: 12
                                         font.bold: true
                                         textFormat: Text.PlainText
                                     }
@@ -1297,102 +1326,73 @@ Design.EdgeSurface {
                                     hoverEnabled: true
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: {
-                                        root.targetPickerOpen = false
-                                        root.queuePanelOpen = !root.queuePanelOpen
+                                        const next = !root.queuePanelOpen
+                                        root.closeAllOverlays("queue")
+                                        root.queuePanelOpen = next
                                     }
                                 }
                             }
 
-                            // Reversible quick sort pill (never alters saved drag-and-drop order)
-                            Rectangle {
-                                id: sortModePill
-                                visible: !root.addingTracksMode && root.viewMode === "tracks" && (root.preview || root.totalTracksCount > 1 || root.tracks.length > 1 || root.searchQuery.length > 0)
-                                Layout.preferredHeight: 30
-                                implicitWidth: sortPillRow.implicitWidth + 14
-                                radius: 15
-                                color: root.sortMode !== "custom"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
-                                    : (sortPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : "transparent")
-                                border.width: 1
-                                border.color: root.sortMode !== "custom"
-                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
-                                    : Qt.rgba(root.borderCol.r, root.borderCol.g, root.borderCol.b, 0.55)
-                                RowLayout {
-                                    id: sortPillRow
-                                    anchors.centerIn: parent
-                                    spacing: 5
-                                    IconGlyph {
-                                        width: 15; height: 15
-                                        name: "sort"
-                                        ink: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
-                                    }
-                                    Text {
-                                        text: {
-                                            void root.activeLocale
-                                            return MusicLogic.sortModeShortLabel(root.sortMode, root.i18n)
-                                        }
-                                        color: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
-                                        font.pixelSize: 11
-                                        font.bold: root.sortMode !== "custom"
-                                        textFormat: Text.PlainText
-                                    }
-                                }
-                                MouseArea {
-                                    id: sortPillArea
-                                    anchors.fill: parent
-                                    enabled: !root.preview
-                                    hoverEnabled: true
-                                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: mouse => {
-                                        if (mouse.button === Qt.RightButton) root.resetSortModeAction()
-                                        else root.cycleSortModeAction()
-                                    }
-                                }
-                            }
-
+                            // Narrow-screen playlist drawer trigger (hidden when wide sidebar is shown)
                             PlayerBtn {
-                                btnSize: 30
+                                id: drawerToggleBtn
+                                visible: !playlistPane.showSidebar
+                                btnSize: 34
                                 enabled: !root.preview
                                 activeState: playlistDrawerItem.opened
                                 tip: root.tr("music.openDrawerTip", null, "Ouvrir le tiroir des playlists (glisser vers le bas)")
-                                onClicked: playlistDrawerItem.opened = !playlistDrawerItem.opened
+                                onClicked: {
+                                    const next = !playlistDrawerItem.opened
+                                    if (next) root.closeAllOverlays("drawer")
+                                    playlistDrawerItem.opened = next
+                                }
                                 contentItem: Item {
                                     IconGlyph {
-                                        anchors.centerIn: parent; width: 17; height: 17
+                                        anchors.centerIn: parent; width: 18; height: 18
                                         name: playlistDrawerItem.opened ? "up" : "down"
                                         ink: playlistDrawerItem.opened ? root.theme.accent : root.theme.muted
                                     }
                                 }
                             }
-                        }
 
-                        // D3 thin progress bar right under playlist header
-                        Item {
-                            id: headerIndexBar
-                            visible: !root.preview && root.indexing
-                            Layout.fillWidth: true
-                            Layout.preferredHeight: 3
-                            clip: true
+                            // Explicit "Lecture" / "Now Playing" pill button to return to Now Playing view
                             Rectangle {
-                                anchors.fill: parent
-                                radius: 2
-                                color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
-                            }
-                            Rectangle {
-                                id: headerIndexFill
-                                height: parent.height
-                                radius: 2
-                                width: root.indexPercent >= 0 ? Math.max(8, parent.width * (root.indexPercent / 100.0)) : Math.max(32, parent.width * 0.28)
-                                x: root.indexPercent >= 0 ? 0 : indetX
-                                color: root.theme.accent
-                                property real indetX: 0
-                                SequentialAnimation on indetX {
-                                    running: headerIndexBar.visible && root.indexPercent < 0
-                                    loops: Animation.Infinite
-                                    NumberAnimation { from: -headerIndexFill.width; to: headerIndexBar.width; duration: 1050; easing.type: Easing.InOutQuad }
+                                id: backToNowPlayingBtn
+                                visible: root.libraryOpen
+                                Layout.preferredHeight: 34
+                                implicitWidth: Math.max(36, backNowRow.implicitWidth + 16)
+                                radius: 17
+                                color: backNowArea.containsMouse
+                                    ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.28)
+                                    : Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.16)
+                                border.width: 1
+                                border.color: Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, backNowArea.containsMouse ? 0.85 : 0.55)
+                                RowLayout {
+                                    id: backNowRow
+                                    anchors.centerIn: parent
+                                    spacing: 5
+                                    IconGlyph {
+                                        Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                                        name: "play"
+                                        ink: root.theme.accent
+                                    }
+                                    Text {
+                                        visible: playlistPane.width >= 480
+                                        text: root.tr("music.nowPlayingBtn", null, "Lecture")
+                                        color: root.theme.accent
+                                        font.pixelSize: 12
+                                        font.bold: true
+                                        textFormat: Text.PlainText
+                                    }
                                 }
-                                Behavior on width { enabled: root.indexPercent >= 0; NumberAnimation { duration: 180; easing.type: Easing.OutCubic } }
+                                MouseArea {
+                                    id: backNowArea
+                                    anchors.fill: parent
+                                    enabled: !root.preview
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: root.libraryOpen = false
+                                }
                             }
                         }
                     }
@@ -1457,14 +1457,14 @@ Design.EdgeSurface {
 
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 27
-                            radius: 4
+                            Layout.preferredHeight: 34
+                            radius: 8
                             color: root.theme.panel
                             border.width: 1
                             border.color: addSearchInput.activeFocus ? root.theme.accent : root.theme.border
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 7; anchors.rightMargin: 5
+                                anchors.leftMargin: 10; anchors.rightMargin: 3
                                 spacing: 4
                                 TextInput {
                                     id: addSearchInput
@@ -1472,7 +1472,7 @@ Design.EdgeSurface {
                                     Layout.fillHeight: true
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: root.theme.text
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     clip: true
                                     maximumLength: 80
                                     text: root.addSearchQuery
@@ -1483,21 +1483,21 @@ Design.EdgeSurface {
                                         verticalAlignment: Text.AlignVCenter
                                         text: root.tr("music.searchToAddPlaceholder", null, "Chercher un titre à ajouter…")
                                         color: root.theme.muted
-                                        font.pixelSize: 11
+                                        font.pixelSize: 12
                                         visible: !addSearchInput.text
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
                                 }
-                                Text {
+                                Rectangle {
                                     visible: root.addSearchQuery.length > 0
-                                    text: "×"
-                                    color: root.theme.muted
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    textFormat: Text.PlainText
+                                    Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15
+                                    color: addClearArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.14) : "transparent"
+                                    IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "close"; ink: root.theme.muted }
                                     MouseArea {
+                                        id: addClearArea
                                         anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: { addSearchInput.text = ""; root.addSearchQuery = "" }
                                     }
@@ -1506,22 +1506,22 @@ Design.EdgeSurface {
                         }
                     }
 
-                    // Quick search bar + batch "+ Tout" button (always visible even with 0 results so user can edit/clear search)
+                    // Quick search bar + HD/Genre filters + batch "+ Tout" button (hidden inside group detail to maximize track list height)
                     RowLayout {
                         id: trackFilterBar
-                        visible: !root.preview && !root.addingTracksMode && (!root.compactHeight || root.searchQuery.length > 0)
+                        visible: !root.preview && !root.addingTracksMode && !playlistPane.inGroupDetail && (!root.compactHeight || root.searchQuery.length > 0)
                         Layout.fillWidth: true
-                        spacing: 5
+                        spacing: 6
                         Rectangle {
                             Layout.fillWidth: true
-                            Layout.preferredHeight: 27
-                            radius: 4
+                            Layout.preferredHeight: 34
+                            radius: 8
                             color: root.theme.panel
                             border.width: 1
                             border.color: trackFilterInput.activeFocus ? root.theme.accent : root.theme.border
                             RowLayout {
                                 anchors.fill: parent
-                                anchors.leftMargin: 7; anchors.rightMargin: 5
+                                anchors.leftMargin: 10; anchors.rightMargin: 3
                                 spacing: 4
                                 TextInput {
                                     id: trackFilterInput
@@ -1529,7 +1529,7 @@ Design.EdgeSurface {
                                     Layout.fillHeight: true
                                     verticalAlignment: TextInput.AlignVCenter
                                     color: root.theme.text
-                                    font.pixelSize: 12
+                                    font.pixelSize: 13
                                     clip: true
                                     maximumLength: 80
                                     onTextChanged: if (root.searchQuery !== text) root.searchQuery = text
@@ -1552,58 +1552,138 @@ Design.EdgeSurface {
                                                     ? root.tr("music.searchAlbumsPlaceholder", null, "Rechercher un album, artiste, style…")
                                                     : root.tr("music.searchTracksPlaceholder", null, "Filtrer les pistes (titre, artiste, FLAC…)")))
                                         color: root.theme.muted
-                                        font.pixelSize: 11
+                                        font.pixelSize: 12
                                         visible: !trackFilterInput.text
                                         elide: Text.ElideRight
                                         textFormat: Text.PlainText
                                     }
                                 }
-                                Text {
+                                Rectangle {
+                                    id: searchClearBtn
                                     visible: root.searchQuery.length > 0
-                                    text: "×"
-                                    color: root.theme.muted
-                                    font.pixelSize: 13
-                                    font.bold: true
-                                    textFormat: Text.PlainText
+                                    Layout.preferredWidth: 30; Layout.preferredHeight: 30; radius: 15
+                                    color: searchClearArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.14) : "transparent"
+                                    IconGlyph { anchors.centerIn: parent; width: 14; height: 14; name: "close"; ink: root.theme.muted }
                                     MouseArea {
+                                        id: searchClearArea
                                         anchors.fill: parent
+                                        hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: { trackFilterInput.text = ""; root.searchQuery = "" }
                                     }
                                 }
                             }
                         }
+                        // Reversible quick sort pill (Tracks view — placed in filter bar so top tabs never shift)
+                        Rectangle {
+                            id: sortModePill
+                            visible: root.viewMode === "tracks" && (root.totalTracksCount > 1 || root.tracks.length > 1 || root.searchQuery.length > 0)
+                            Layout.preferredHeight: 34
+                            implicitWidth: sortPillRow.implicitWidth + 16
+                            radius: 8
+                            color: root.sortMode !== "custom"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                : (sortPillArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.55))
+                            border.width: 1
+                            border.color: root.sortMode !== "custom"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                : root.theme.border
+                            RowLayout {
+                                id: sortPillRow
+                                anchors.centerIn: parent
+                                spacing: 5
+                                IconGlyph {
+                                    width: 15; height: 15
+                                    name: "sort"
+                                    ink: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
+                                }
+                                Text {
+                                    text: {
+                                        void root.activeLocale
+                                        return MusicLogic.sortModeShortLabel(root.sortMode, root.i18n)
+                                    }
+                                    color: root.sortMode !== "custom" ? root.theme.accent : root.theme.muted
+                                    font.pixelSize: 12
+                                    font.bold: root.sortMode !== "custom"
+                                    textFormat: Text.PlainText
+                                }
+                            }
+                            MouseArea {
+                                id: sortPillArea
+                                anchors.fill: parent
+                                enabled: !root.preview
+                                hoverEnabled: true
+                                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: mouse => {
+                                    if (mouse.button === Qt.RightButton) root.resetSortModeAction()
+                                    else root.cycleSortModeAction()
+                                }
+                            }
+                        }
+
+                        // Grid <-> List layout toggle (Albums / Artists / Folders — placed in filter bar so top tabs never shift)
+                        Rectangle {
+                            id: groupsLayoutToggleBtn
+                            visible: root.viewMode !== "tracks" && !root.activeGroup && (root.totalGroupsCount > 0 || root.groupedCollections.length > 0)
+                            Layout.preferredWidth: 34
+                            Layout.preferredHeight: 34
+                            radius: 8
+                            color: root.groupsLayout === "list"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.18)
+                                : (layoutToggleArea.containsMouse ? Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.09) : Qt.rgba(root.panelCol.r, root.panelCol.g, root.panelCol.b, 0.55))
+                            border.width: 1
+                            border.color: root.groupsLayout === "list"
+                                ? Qt.rgba(root.accentCol.r, root.accentCol.g, root.accentCol.b, 0.55)
+                                : root.theme.border
+                            IconGlyph {
+                                anchors.centerIn: parent
+                                width: 16; height: 16
+                                name: root.groupsLayout === "list" ? "grid" : "playlist"
+                                ink: (root.groupsLayout === "list" || layoutToggleArea.containsMouse) ? root.theme.accent : root.theme.muted
+                            }
+                            MouseArea {
+                                id: layoutToggleArea
+                                anchors.fill: parent
+                                enabled: !root.preview
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: root.toggleGroupsLayoutAction()
+                            }
+                        }
+
                         PlayerBtn {
                             id: hdFilterPill
                             visible: root.currentPlaylistId !== "smart:lossless"
-                            btnSize: 27
+                            btnSize: 34
                             activeState: root.hdOnlyFilter
                             caption: "HD"
-                            captionSize: 10
+                            captionSize: 11
                             tip: root.tr("music.hdFilterTip", null, "Filtrer uniquement les pistes Lossless / Hi-Res")
                             onClicked: root.toggleHdFilterAction()
                         }
                         PlayerBtn {
                             id: genreFilterPill
                             visible: root.availableGenres.length > 0 || root.genreFilter.length > 0
-                            btnSize: 27
+                            btnSize: 34
                             activeState: root.genreFilter.length > 0 || root.genrePickerOpen
                             caption: root.genreFilter.length > 0 ? root.genreFilter : root.tr("music.genreFilterAll", null, "Genre")
-                            captionSize: 10
+                            captionSize: 11
                             tip: root.tr("music.genreFilterTip", null, "Filtrer par genre musical")
                             onClicked: {
-                                root.queuePanelOpen = false
-                                root.targetPickerOpen = false
-                                root.genrePickerOpen = !root.genrePickerOpen
+                                const next = !root.genrePickerOpen
+                                root.closeAllOverlays("genre")
+                                root.genrePickerOpen = next
                                 if (root.genrePickerOpen && root.liveBound) root.musicService.refreshGenres()
                             }
                         }
                         PlayerBtn {
                             id: batchAddFilteredBtn
                             visible: root.searchQuery.length > 0 && root.filteredTracks.length > 0
-                            btnSize: 27
+                            btnSize: 34
                             activeState: true
                             caption: root.tr("music.addAllShownCaption", { count: root.filteredTracks.length }, "+ Tout (" + root.filteredTracks.length + ")")
+                            captionSize: 11
                             tip: root.tr("music.addAllFilteredTip", null, "Ajouter toutes les pistes filtrées dans une playlist")
                             onClicked: root.requestAddTracks(
                                 root.filteredTracks.map(t => t.path),
@@ -1806,8 +1886,7 @@ Design.EdgeSurface {
                                 host: root
                                 onCreateNewRequested: {
                                     root.targetPickerOpen = false
-                                    playlistDrawerItem.opened = true
-                                    root.creatingPlaylist = true
+                                    root.openNewPlaylistForm()
                                 }
                             }
                         }
@@ -1836,7 +1915,9 @@ Design.EdgeSurface {
                             text: root.addingTracksMode
                                 ? root.tr("music.emptyFolderAddMode", null, "Aucune piste disponible dans le dossier musical.\nClique sur « Fichiers… » ou configure un dossier dans Studio.")
                                 : root.currentPlaylistEditable
-                                    ? root.tr("music.emptyPlaylistHint", null, "Playlist vide. Glisse vers le bas en haut de cette colonne pour ouvrir le tiroir des playlists et ajouter des musiques.")
+                                    ? (playlistPane.showSidebar
+                                        ? root.tr("music.emptyPlaylistSidebarHint", null, "Playlist vide. Clique sur + à côté de cette playlist dans la colonne de gauche pour ajouter des musiques.")
+                                        : root.tr("music.emptyPlaylistHint", null, "Playlist vide. Glisse vers le bas en haut de cette colonne pour ouvrir le tiroir des playlists et ajouter des musiques."))
                                     : root.tr("music.emptyFolderNoAudio", null, "Aucun fichier audio trouvé dans ce dossier.\nConfigure le chemin dans Studio (MP3, FLAC, WAV, OPUS, OGG, ALAC…).")
                             textFormat: Text.PlainText
                         }
@@ -1845,13 +1926,14 @@ Design.EdgeSurface {
                 }
             }
 
-            // TOP-DOWN PLAYLIST MANAGEMENT DRAWER (extracted component with lazy sheet Loader)
+            // TOP-DOWN PLAYLIST MANAGEMENT DRAWER (narrow screens < 580px only; disabled when sidebar is visible)
             MusicMod.MusicPlaylistDrawer {
                 id: playlistDrawerItem
                 anchors.fill: playlistPane
                 z: 6
                 host: root
-                paneVisible: playlistPane.visible
+                paneVisible: playlistPane.visible && !playlistPane.showSidebar
+                onOpenedChanged: if (opened) root.closeAllOverlays("drawer")
             }
 
             // GLOBAL PLAY QUEUE OVERLAY (accessible from both Now Playing and Library views)
@@ -1860,7 +1942,10 @@ Design.EdgeSurface {
                 anchors.right: parent.right
                 anchors.top: parent.top
                 anchors.bottom: parent.bottom
-                anchors.bottomMargin: splitHost.dockReserved - 2
+                anchors.leftMargin: 10
+                anchors.rightMargin: 10
+                anchors.topMargin: 10
+                anchors.bottomMargin: root.libraryOpen ? 10 : splitHost.dockReserved
                 z: 15
                 active: !root.preview && root.queuePanelOpen
                 sourceComponent: MusicMod.MusicQueuePanel {
@@ -1896,6 +1981,7 @@ Design.EdgeSurface {
                 readonly property real savedDockY: liveServiceBound && musicService.dockPosY >= 0 ? musicService.dockPosY : root.prefs.dockPosY
                 readonly property real effDockX: root.dockDragging ? root._liveDockX : savedDockX
                 readonly property real effDockY: root.dockDragging ? root._liveDockY : savedDockY
+                dockMoved: effDockX >= 0 || effDockY >= 0
                 readonly property real maxX: Math.max(0, splitHost.width - width - splitHost.dockMargin * 2)
                 readonly property real maxY: Math.max(0, splitHost.height - height - splitHost.dockMargin * 2)
                 width: Math.min(parent.width - splitHost.dockMargin * 2, transportBar.implicitWidth)

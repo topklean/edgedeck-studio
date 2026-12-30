@@ -8,7 +8,7 @@ Rectangle {
     id: trackContextMenu
     required property var host
 
-    radius: 6
+    radius: 12
     color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.97)
     border.width: 1
     border.color: host.theme.accent
@@ -18,7 +18,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 10
         spacing: 5
 
         // Track header + technical summary
@@ -51,7 +51,7 @@ Rectangle {
                     Layout.fillWidth: true
                     text: host.contextTrack ? (host.contextTrack.title || host.contextTrack.fileName || host.tr("music.defaultTrack", null, "Piste")) : ""
                     color: host.theme.text
-                    font.pixelSize: 12; font.bold: true
+                    font.pixelSize: 13; font.bold: true
                     elide: Text.ElideRight; textFormat: Text.PlainText
                 }
                 Text {
@@ -60,7 +60,7 @@ Rectangle {
                         ? ([host.contextTrack.artist || "", host.contextTrack.album || ""].filter(Boolean).join(" · ") || MusicLogic.folderBaseName(MusicLogic.parentFolderPath(host.contextTrack.path || "")))
                         : ""
                     color: host.theme.muted
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     elide: Text.ElideRight; textFormat: Text.PlainText
                 }
                 Text {
@@ -68,18 +68,18 @@ Rectangle {
                     Layout.fillWidth: true
                     text: MusicLogic.trackTechnicalSummary(host.contextTrack)
                     color: host.theme.accent
-                    font.pixelSize: 9; font.bold: true
+                    font.pixelSize: 11; font.bold: true
                     elide: Text.ElideRight; textFormat: Text.PlainText
                 }
             }
             MusicPlayerBtn {
                 theme: host.theme
                 preview: host.preview
-                btnSize: 24
+                btnSize: 32
                 tip: host.tr("music.close", null, "Fermer")
                 onClicked: host.closeTrackMenu()
                 contentItem: Item {
-                    MusicIconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: host.theme.muted }
+                    MusicIconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "close"; ink: host.theme.muted }
                 }
             }
         }
@@ -106,8 +106,8 @@ Rectangle {
                     property bool accentInk: false
                     signal triggered()
                     Layout.fillWidth: true
-                    Layout.preferredHeight: 30
-                    radius: 5
+                    Layout.preferredHeight: 36
+                    radius: 8
                     color: crowArea.containsMouse
                         ? (danger ? Qt.rgba(0.94, 0.47, 0.47, 0.20) : Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.16))
                         : host.theme.surface
@@ -115,10 +115,10 @@ Rectangle {
                     border.color: crowArea.containsMouse ? (danger ? "#ef7777" : host.theme.accent) : host.theme.border
                     RowLayout {
                         anchors.fill: parent
-                        anchors.leftMargin: 9; anchors.rightMargin: 9
+                        anchors.leftMargin: 10; anchors.rightMargin: 10
                         spacing: 8
                         MusicIconGlyph {
-                            width: 14; height: 14
+                            width: 16; height: 16
                             name: crow.iconName
                             ink: crow.danger ? "#ef7777" : (crow.accentInk ? host.theme.accent : host.theme.text)
                         }
@@ -126,7 +126,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: crow.label
                             color: crow.danger ? "#ef7777" : host.theme.text
-                            font.pixelSize: 11
+                            font.pixelSize: 12
                             font.bold: crow.accentInk || crow.danger
                             elide: Text.ElideRight; textFormat: Text.PlainText
                         }

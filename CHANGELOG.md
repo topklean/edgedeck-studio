@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.19` (2026-12-30)
+
+### Lecteur de musique (`music_player`) — Refonte UX Lots A & B (navigation, confort tactile & lisibilité)
+- **Lot A — Nettoyage & cohérence de navigation (`widgets/MusicPlayerWidget.qml`, `modules/music/MusicPlaylistListContent.qml`, `modules/music/MusicPlaylistsSidebar.qml`, `modules/music/MusicPlaylistDrawer.qml`)** :
+  - **Sélecteur de playlists unique selon la largeur** : colonne latérale uniquement sur écran large (`≥ 580 px`, bouton `↓` masqué et tiroir coulissant désactivé), tiroir uniquement sur écran étroit (`< 580 px`), avec composant partagé `MusicPlaylistListContent.qml` (correction des appels de création/suppression et ajout de *Dupliquer* dans la colonne latérale).
+  - **Navigation retour clarifiée** : une seule flèche `←` en haut à gauche à l’intérieur d’un album/artiste/dossier pour remonter d’un niveau, et bouton pilule explicite **▶ Lecture** pour revenir à la vue *Lecture en cours* (suppression de l’ancienne seconde flèche `←`).
+  - **Purge des doublons & harmonisation** : suppression de `miniNowPlayingPill` (`MusicTransportBar.qml`), du bouton grille redondant `nowPlayingLocateBtn` (`MusicNowPlayingView.qml`) et de la seconde barre d’indexation `headerIndexBar` ; actions par ligne alignées sur `cœur` + `⋯` entre *Pistes* et *Détail album* ; exclusion mutuelle centralisée (`closeAllOverlays`) et marges/rayons (`12 px`) unifiés sur tous les overlays.
+- **Lot B — Confort tactile & lisibilité (`1280×360`) (`modules/music/MusicNowPlayingView.qml`, `modules/music/MusicTransportBar.qml`, `modules/music/MusicGroupDetailView.qml`, `modules/music/MusicIconGlyph.qml`, `studio/StudioMusicPlayerProperties.qml`, `widgets/MusicPlayer.js`)** :
+  - **En-tête bibliothèque allégé & bandeau d’album fusionné** : retrait du zoom `− / +` de la barre permanente (conservé dans Studio), fusion de l’en-tête avec le bandeau de l’album ouvert (`~75–90 px` de hauteur utile regagnés), et déplacement du tri (`Ordre`) + bascule Grille/Liste dans la barre de recherche & filtres pour éliminer tout décalage des onglets supérieurs.
+  - **Vue *Lecture en cours* & dock flottant** : titre à `opacity: 0.95` avec ombre douce, pilules translucides derrière les temps écoulé/total, 1er tap sur la pochette = réveil du chrome (2e tap = ouvrir l’album), option Studio **Retournement 3D de la jaquette (toutes les 30 s)** (`coverFlip3d`, EN/FR), poignée du dock élargie à `30×36 px` + bouton **Recentrer** 1-tap.
+  - **Cibles tactiles & polices** : boutons relevés à `32–42 px`, croix d’effacement de recherche `30×30 px`, polices secondaires `≥ 11 px` et titres `≥ 13 px`, icône SVG `refresh` redessinée en deux arcs fléchés symétriques (style Lucide), localisation intégrale EN/FR (`i18n/en.js`, `i18n/fr.js`).
+- **Validation** : `tests/test_music_player.js` (`381`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS** ; validation matérielle conduite avant fusion.
+
 ## `0.8.18` (2026-12-30)
 
 ### Lecteur de musique (`music_player`) — Enrichissement de pochettes v2, rendu HD, dos de pochette 3D & sélecteur manuel/en ligne

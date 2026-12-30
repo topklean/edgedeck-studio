@@ -151,11 +151,11 @@ ListView {
 
             Rectangle {
                 visible: !host.preview && !gListRow.isPlaceholder && host.viewMode === "folders" && !!(gListRow.modelData.folderPath)
-                Layout.preferredWidth: 32; Layout.preferredHeight: 32; radius: 16
+                Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18
                 color: hideListFolderArea.containsMouse ? Qt.rgba(0.94, 0.47, 0.47, 0.16) : "transparent"
                 MusicIconGlyph {
                     anchors.centerIn: parent
-                    width: 17; height: 17
+                    width: 18; height: 18
                     name: "eyeOff"
                     ink: hideListFolderArea.containsMouse ? "#ef7777" : host.theme.muted
                     opacity: hideListFolderArea.containsMouse || gListArea.containsMouse ? 0.92 : 0.45
@@ -171,7 +171,7 @@ ListView {
 
             Rectangle {
                 visible: !host.preview && !gListRow.isPlaceholder
-                Layout.preferredWidth: 34; Layout.preferredHeight: 34; radius: 17
+                Layout.preferredWidth: 36; Layout.preferredHeight: 36; radius: 18
                 color: gListRow.isGroupNow
                     ? host.theme.accent
                     : (gListPlayArea.containsMouse ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22) : host.theme.surface)
@@ -179,7 +179,7 @@ ListView {
                 border.color: (gListRow.isGroupNow || gListPlayArea.containsMouse) ? host.theme.accent : host.theme.border
                 MusicIconGlyph {
                     anchors.centerIn: parent
-                    width: 17; height: 17
+                    width: 18; height: 18
                     name: gListRow.isGroupPlaying ? "pause" : "play"
                     ink: gListRow.isGroupNow ? (host.theme.black || "#070a10") : host.theme.accent
                 }

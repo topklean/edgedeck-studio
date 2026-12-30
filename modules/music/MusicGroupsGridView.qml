@@ -15,10 +15,10 @@ GridView {
     opacity: host.viewReloadFrozen ? 0.38 : 1.0
     Behavior on opacity { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
     boundsBehavior: Flickable.StopAtBounds
-    readonly property int targetTileW: Math.max(96, Math.round(118 * host.zf))
+    readonly property int targetTileW: Math.max(100, Math.round(122 * host.zf))
     readonly property int cols: Math.max(1, Math.floor((width - 8) / targetTileW))
-    cellWidth: Math.max(96, Math.floor((width - 8) / cols))
-    cellHeight: cellWidth + host.zPx(38)
+    cellWidth: Math.max(100, Math.floor((width - 8) / cols))
+    cellHeight: cellWidth + host.zPx(44)
     model: host.groupsGridCount
     onContentYChanged: {
         if (!host._restoringScroll && host.liveBound && host.viewMode !== "tracks" && !host.activeGroup && host.groupsLayout !== "list" && contentHeight > 0) {
@@ -185,7 +185,7 @@ GridView {
                     Layout.fillWidth: true
                     text: gCell.isPlaceholder ? "…" : (gCell.modelData.title || "")
                     color: host.theme.text
-                    font.pixelSize: host.zFont(11)
+                    font.pixelSize: host.zFont(13)
                     font.bold: true
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
@@ -194,7 +194,7 @@ GridView {
                     Layout.fillWidth: true
                     text: gCell.isPlaceholder ? "" : ((gCell.modelData.subtitle ? (gCell.modelData.subtitle + " · ") : "") + MusicLogic.formatPlaylistMeta(gCell.modelData.count, gCell.modelData.totalDuration, ""))
                     color: host.theme.muted
-                    font.pixelSize: host.zFont(9)
+                    font.pixelSize: host.zFont(11)
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
                 }

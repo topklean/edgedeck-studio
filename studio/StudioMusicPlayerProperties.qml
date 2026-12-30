@@ -1227,6 +1227,13 @@ ColumnLayout {
             onToggled: panel.setSetting("showFormatBadge", checked)
         }
         StudioSwitch {
+            id: coverFlip3dSwitch
+            text: panel.tr("studio.music.coverFlip3d", null, "Retournement 3D de la jaquette (toutes les 30 s)")
+            enabled: panel.editable
+            checked: panel.prefs.coverFlip3d
+            onToggled: panel.setSetting("coverFlip3d", checked)
+        }
+        StudioSwitch {
             text: panel.tr("studio.music.defaultShuffle", null, "Lecture aléatoire par défaut (Shuffle)")
             enabled: panel.editable
             checked: panel.prefs.shuffle
