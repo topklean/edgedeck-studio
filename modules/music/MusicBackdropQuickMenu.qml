@@ -18,20 +18,28 @@ Item {
         id: card
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: host.compactHeight ? 48 : 54
-        width: Math.min(parent.width - 24, 300)
-        height: contentCol.implicitHeight + 22
+        anchors.bottomMargin: host.compactHeight ? 52 : 58
+        width: Math.min(parent.width - 24, 460)
+        height: Math.min(parent.height - (host.compactHeight ? 64 : 74), contentCol.implicitHeight + 22)
         radius: 14
         color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.94)
         border.width: 1
         border.color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.85)
+        clip: true
 
         MouseArea { anchors.fill: parent }
 
-        ColumnLayout {
-            id: contentCol
+        Flickable {
             anchors.fill: parent
             anchors.margins: 11
+            clip: true
+            contentWidth: width
+            contentHeight: contentCol.implicitHeight
+            boundsBehavior: Flickable.StopAtBounds
+
+        ColumnLayout {
+            id: contentCol
+            width: parent.width
             spacing: 8
 
             RowLayout {
@@ -312,6 +320,7 @@ Item {
                     }
                 }
             }
+        }
         }
     }
 }
