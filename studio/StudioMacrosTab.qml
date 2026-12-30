@@ -173,14 +173,23 @@ Item {
     function insertStep(actionType, defaultParams) {
         if (!activeMacro || currentSteps.length >= MacroReg.MAX_STEPS) return
         const next = currentSteps.slice()
+        const insertAt = (selectedStepIndex >= 0 && selectedStepIndex < next.length)
+            ? (selectedStepIndex + 1) : next.length
+        let uiPos
+        if (insertAt > 0 && next[insertAt - 1] && next[insertAt - 1].ui) {
+            uiPos = { x: next[insertAt - 1].ui.x + 288, y: next[insertAt - 1].ui.y }
+        } else {
+            const col = insertAt % 3
+            const row = Math.floor(insertAt / 3)
+            uiPos = { x: 212 + col * 288, y: 72 + row * 164 }
+        }
         const newStep = {
             actionType: String(actionType || "macro_delay"),
             params: defaultParams ? Object.assign({}, defaultParams) : ({}),
             delayMs: 0,
-            enabled: true
+            enabled: true,
+            ui: uiPos
         }
-        const insertAt = (selectedStepIndex >= 0 && selectedStepIndex < next.length)
-            ? (selectedStepIndex + 1) : next.length
         next.splice(insertAt, 0, newStep)
         commitSteps(next)
         selectedStepIndex = insertAt
@@ -191,9 +200,38 @@ Item {
         if (!activeMacro || index < 0 || index >= currentSteps.length || currentSteps.length >= MacroReg.MAX_STEPS) return
         const next = currentSteps.slice()
         const clone = JSON.parse(JSON.stringify(next[index]))
+        if (clone.ui && typeof clone.ui.x === "number" && typeof clone.ui.y === "number") {
+            clone.ui = { x: clone.ui.x + 48, y: clone.ui.y + 48 }
+        }
         next.splice(index + 1, 0, clone)
         commitSteps(next)
         selectedStepIndex = index + 1
+    }
+
+    function rechainStep(sourceIndex, targetIndex) {
+        if (!activeMacro || targetIndex < 0 || targetIndex >= currentSteps.length) return
+        if (sourceIndex === targetIndex) return
+        const next = currentSteps.slice()
+        const moved = next.splice(targetIndex, 1)[0]
+        let dest = 0
+        if (sourceIndex === -1) {
+            dest = 0
+        } else {
+            const adjustedSource = targetIndex < sourceIndex ? (sourceIndex - 1) : sourceIndex
+            dest = Math.min(next.length, adjustedSource + 1)
+        }
+        next.splice(dest, 0, moved)
+        commitSteps(next)
+        selectedStepIndex = dest
+    }
+
+    function applyAutoLayout(positionsList) {
+        if (!activeMacro || !Array.isArray(positionsList)) return
+        const next = currentSteps.map((s, idx) => {
+            const pos = positionsList[idx]
+            return pos ? Object.assign({}, s, { ui: { x: Math.round(pos.x), y: Math.round(pos.y) } }) : s
+        })
+        commitSteps(next)
     }
 
     function moveStep(fromIndex, toIndex) {
@@ -866,261 +904,45 @@ Item {
                     }
                 }
 
-                // Visual vertical timeline
-                Flickable {
-                    id: timelineFlick
-                    objectName: "macroTimelineFlick"
+                // Interactive Node-Graph Canvas
+                StudioMacroNodeCanvas {
+                    id: nodeCanvas
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    clip: true
-                    contentWidth: width
-                    contentHeight: Math.max(height, timelineCol.implicitHeight + 16)
-                    boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-                    ColumnLayout {
-                        id: timelineCol
-                        width: timelineFlick.width - 10
-                        spacing: 6
-
-                        Repeater {
-                            model: root.currentSteps
-                            delegate: Item {
-                                id: stepRow
-                                required property var modelData
-                                required property int index
-                                Layout.fillWidth: true
-                                implicitHeight: stepCardRect.implicitHeight
-
-                                readonly property bool isSelected: root.selectedStepIndex === index
-                                readonly property bool isEnabled: modelData.enabled !== false
-                                readonly property bool isLiveStep: root.activeMacroRunning
-                                    && root.runningMacroOrigIndex === index
-                                    && (root.activeMacro.mode !== "switch" || root.runningMacroStateB === root.editingStateB)
-                                readonly property string catId: root.categoryForAction(modelData.actionType)
-                                readonly property color catCol: root.categoryColor(catId)
-
-                                // Drop indicator bar
-                                Rectangle {
-                                    visible: root.dragFromIndex >= 0 && root.dragHoverIndex === stepRow.index && root.dragFromIndex !== stepRow.index
-                                    anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: -3 }
-                                    height: 3; radius: 2
-                                    color: root.colors.accent
-                                    z: 10
-                                }
-
-                                // Vertical connector line between steps
-                                Rectangle {
-                                    visible: stepRow.index < root.currentSteps.length - 1
-                                    x: 20
-                                    y: stepCardRect.height
-                                    width: 2
-                                    height: 6
-                                    color: root.colors.border
-                                }
-
-                                Rectangle {
-                                    id: stepCardRect
-                                    anchors { left: parent.left; right: parent.right }
-                                    implicitHeight: stepContentCol.implicitHeight + 14
-                                    radius: 8
-                                    opacity: stepRow.isEnabled ? 1.0 : 0.48
-                                    color: stepRow.isLiveStep ? Qt.rgba(0.13, 0.77, 0.37, 0.14)
-                                        : stepRow.isSelected ? root.colors.selected
-                                        : stepArea.containsMouse ? root.colors.hover : root.colors.surface
-                                    border.width: (stepRow.isSelected || stepRow.isLiveStep) ? 1.5 : 1
-                                    border.color: stepRow.isLiveStep ? "#22c55e"
-                                        : stepRow.isSelected ? root.colors.accent : root.colors.border
-
-                                    MouseArea {
-                                        id: stepArea
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: {
-                                            root.selectedStepIndex = stepRow.index
-                                            root.rightPanelTab = "inspector"
-                                        }
-                                    }
-
-                                    ColumnLayout {
-                                        id: stepContentCol
-                                        anchors { left: parent.left; right: parent.right; top: parent.top; margins: 8 }
-                                        spacing: 5
-
-                                        RowLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 8
-
-                                            // Drag handle
-                                            Text {
-                                                text: "⋮⋮"
-                                                color: root.colors.muted
-                                                font.pixelSize: 13
-                                                textFormat: Text.PlainText
-                                                MouseArea {
-                                                    anchors.fill: parent
-                                                    anchors.margins: -4
-                                                    cursorShape: pressed ? Qt.ClosedHandCursor : Qt.OpenHandCursor
-                                                    onPressed: {
-                                                        root.dragFromIndex = stepRow.index
-                                                        root.dragHoverIndex = stepRow.index
-                                                    }
-                                                    onPositionChanged: mouse => {
-                                                        if (root.dragFromIndex < 0) return
-                                                        const pt = mapToItem(timelineCol, mouse.x, mouse.y)
-                                                        const estH = Math.max(44, stepCardRect.height + 6)
-                                                        const target = Math.max(0, Math.min(root.currentSteps.length - 1, Math.floor(pt.y / estH)))
-                                                        root.dragHoverIndex = target
-                                                    }
-                                                    onReleased: {
-                                                        if (root.dragFromIndex >= 0 && root.dragHoverIndex >= 0 && root.dragFromIndex !== root.dragHoverIndex) {
-                                                            root.moveStep(root.dragFromIndex, root.dragHoverIndex)
-                                                        }
-                                                        root.dragFromIndex = -1
-                                                        root.dragHoverIndex = -1
-                                                    }
-                                                    onCanceled: {
-                                                        root.dragFromIndex = -1
-                                                        root.dragHoverIndex = -1
-                                                    }
-                                                }
-                                            }
-
-                                            // Step number badge
-                                            Rectangle {
-                                                width: 24; height: 24; radius: 12
-                                                color: stepRow.isLiveStep ? "#22c55e" : stepRow.catCol
-                                                Text {
-                                                    anchors.centerIn: parent
-                                                    text: String(stepRow.index + 1)
-                                                    color: "#ffffff"
-                                                    font.pixelSize: 11
-                                                    font.bold: true
-                                                    textFormat: Text.PlainText
-                                                }
-                                            }
-
-                                            // Summary + category + note
-                                            ColumnLayout {
-                                                Layout.fillWidth: true
-                                                spacing: 2
-                                                RowLayout {
-                                                    Layout.fillWidth: true
-                                                    spacing: 6
-                                                    Text {
-                                                        Layout.fillWidth: true
-                                                        text: {
-                                                            void root.activeLocale
-                                                            return MacroReg.stepSummary(stepRow.modelData, root.allCandidates, root.i18n)
-                                                        }
-                                                        color: root.colors.text
-                                                        font.pixelSize: 13
-                                                        font.bold: true
-                                                        elide: Text.ElideRight
-                                                        textFormat: Text.PlainText
-                                                    }
-                                                    Rectangle {
-                                                        implicitHeight: 18
-                                                        implicitWidth: catPillTxt.implicitWidth + 10
-                                                        radius: 9
-                                                        color: Qt.rgba(stepRow.catCol.r, stepRow.catCol.g, stepRow.catCol.b, 0.16)
-                                                        Text {
-                                                            id: catPillTxt
-                                                            anchors.centerIn: parent
-                                                            text: root.categoryLabel(stepRow.catId)
-                                                            color: stepRow.catCol
-                                                            font.pixelSize: 10
-                                                            font.bold: true
-                                                            textFormat: Text.PlainText
-                                                        }
-                                                    }
-                                                }
-                                                Text {
-                                                    visible: !!(stepRow.modelData.note || stepRow.modelData.delayMs > 0 || !stepRow.isEnabled)
-                                                    Layout.fillWidth: true
-                                                    text: {
-                                                        const parts = []
-                                                        if (!stepRow.isEnabled) parts.push(root.tr("macroEditor.stepDisabledTag", null, "Désactivée"))
-                                                        if (stepRow.modelData.delayMs > 0) parts.push("+" + MacroReg.formatDuration(stepRow.modelData.delayMs))
-                                                        if (stepRow.modelData.note) parts.push(String(stepRow.modelData.note))
-                                                        return parts.join(" · ")
-                                                    }
-                                                    color: root.colors.muted
-                                                    font.pixelSize: 11
-                                                    elide: Text.ElideRight
-                                                    textFormat: Text.PlainText
-                                                }
-                                            }
-
-                                            // Step quick actions: enable/disable, duplicate, up, down, delete
-                                            StudioButton {
-                                                implicitWidth: 26; implicitHeight: 26; font.pixelSize: 11
-                                                leftPadding: 0; rightPadding: 0
-                                                text: stepRow.isEnabled ? "●" : "○"
-                                                ToolTip.visible: hovered
-                                                ToolTip.text: stepRow.isEnabled
-                                                    ? root.tr("macroEditor.disableStep", null, "Désactiver l'étape")
-                                                    : root.tr("macroEditor.enableStep", null, "Activer l'étape")
-                                                onClicked: root.updateStepAt(stepRow.index, { enabled: !stepRow.isEnabled })
-                                            }
-                                            StudioButton {
-                                                implicitWidth: 26; implicitHeight: 26; font.pixelSize: 11
-                                                leftPadding: 0; rightPadding: 0
-                                                text: "⧉"
-                                                enabled: root.currentSteps.length < MacroReg.MAX_STEPS
-                                                ToolTip.visible: hovered
-                                                ToolTip.text: root.tr("macroEditor.duplicateStep", null, "Dupliquer l'étape")
-                                                onClicked: root.duplicateStep(stepRow.index)
-                                            }
-                                            StudioButton {
-                                                implicitWidth: 24; implicitHeight: 26; font.pixelSize: 11
-                                                leftPadding: 0; rightPadding: 0
-                                                text: "↑"
-                                                enabled: stepRow.index > 0
-                                                onClicked: root.moveStep(stepRow.index, stepRow.index - 1)
-                                            }
-                                            StudioButton {
-                                                implicitWidth: 24; implicitHeight: 26; font.pixelSize: 11
-                                                leftPadding: 0; rightPadding: 0
-                                                text: "↓"
-                                                enabled: stepRow.index < root.currentSteps.length - 1
-                                                onClicked: root.moveStep(stepRow.index, stepRow.index + 1)
-                                            }
-                                            StudioButton {
-                                                implicitWidth: 24; implicitHeight: 26; font.pixelSize: 12
-                                                leftPadding: 0; rightPadding: 0
-                                                text: "×"
-                                                onClicked: root.removeStep(stepRow.index)
-                                            }
-                                        }
-
-                                        // Quick delay preset chips directly on macro_delay cards
-                                        RowLayout {
-                                            visible: stepRow.modelData.actionType === "macro_delay"
-                                            Layout.fillWidth: true
-                                            Layout.leftMargin: 44
-                                            spacing: 4
-                                            Repeater {
-                                                model: MacroReg.DELAY_PRESETS
-                                                delegate: StudioButton {
-                                                    required property var modelData
-                                                    implicitHeight: 22; font.pixelSize: 11
-                                                    highlighted: stepRow.modelData.params && Number(stepRow.modelData.params.ms) === modelData.ms
-                                                    text: modelData.label
-                                                    onClicked: {
-                                                        const p = Object.assign({}, stepRow.modelData.params || ({}), { ms: modelData.ms })
-                                                        root.updateStepAt(stepRow.index, { params: p })
-                                                    }
-                                                }
-                                            }
-                                            Item { Layout.fillWidth: true }
-                                        }
-                                    }
-                                }
-                            }
-                        }
+                    colors: root.colors
+                    i18n: root.i18n
+                    activeLocale: root.activeLocale
+                    steps: root.currentSteps
+                    allCandidates: root.allCandidates
+                    selectedStepIndex: root.selectedStepIndex
+                    isSwitchMode: !!(root.activeMacro && root.activeMacro.mode === "switch")
+                    editingStateB: root.editingStateB
+                    activeMacroRunning: root.activeMacroRunning
+                    runningMacroOrigIndex: root.runningMacroOrigIndex
+                    runningMacroStateB: root.runningMacroStateB
+                    categoryForActionFn: act => root.categoryForAction(act)
+                    categoryColorFn: cat => root.categoryColor(cat)
+                    categoryLabelFn: cat => root.categoryLabel(cat)
+                    onSelectStepRequested: idx => {
+                        root.selectedStepIndex = idx
+                        if (idx >= 0) root.rightPanelTab = "inspector"
                     }
+                    onMoveNodePositionRequested: (idx, nx, ny) => {
+                        root.updateStepAt(idx, { ui: { x: nx, y: ny } })
+                    }
+                    onRechainRequested: (srcIdx, dstIdx) => {
+                        root.rechainStep(srcIdx, dstIdx)
+                    }
+                    onAutoLayoutRequested: positions => {
+                        root.applyAutoLayout(positions)
+                    }
+                    onToggleStepEnabledRequested: (idx, en) => {
+                        root.updateStepAt(idx, { enabled: en })
+                    }
+                    onDuplicateStepRequested: idx => root.duplicateStep(idx)
+                    onRemoveStepRequested: idx => root.removeStep(idx)
+                    onUpdateStepParamsRequested: (idx, p) => root.updateStepAt(idx, { params: p })
+                    onOpenCatalogRequested: root.rightPanelTab = "catalog"
                 }
 
                 // Bottom quick-add bar

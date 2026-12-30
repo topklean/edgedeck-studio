@@ -297,6 +297,14 @@ def _normalize_macro_steps(raw_steps: object) -> list[dict]:
         step_obj = {"actionType": act, "params": params, "delayMs": delay_ms, "enabled": enabled}
         if note:
             step_obj["note"] = note
+        raw_ui = item.get("ui")
+        if isinstance(raw_ui, dict) and "x" in raw_ui and "y" in raw_ui:
+            try:
+                ux = max(-4000, min(12000, int(round(float(raw_ui["x"])))))
+                uy = max(-4000, min(12000, int(round(float(raw_ui["y"])))))
+                step_obj["ui"] = {"x": ux, "y": uy}
+            except (TypeError, ValueError):
+                pass
         out.append(step_obj)
     return out
 

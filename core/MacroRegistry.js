@@ -86,6 +86,16 @@ function normalizeStep(raw) {
     const note = typeof raw.note === "string" ? raw.note.trim().slice(0, 120) : ""
     const out = { actionType: act, params: p, delayMs: delayMs, enabled: enabled }
     if (note) out.note = note
+    if (raw.ui && typeof raw.ui === "object" && !Array.isArray(raw.ui)) {
+        const ux = Number(raw.ui.x)
+        const uy = Number(raw.ui.y)
+        if (Number.isFinite(ux) && Number.isFinite(uy)) {
+            out.ui = {
+                x: Math.max(-4000, Math.min(12000, Math.round(ux))),
+                y: Math.max(-4000, Math.min(12000, Math.round(uy)))
+            }
+        }
+    }
     return out
 }
 

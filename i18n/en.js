@@ -3036,5 +3036,12 @@ var data = {
   "macroEditor.cat.deck": "Deck",
   "macroEditor.cat.sd": "Stream Deck",
   "macroEditor.cat.system": "System",
-  "macroEditor.cat.plugin": "Plugins"
+  "macroEditor.cat.plugin": "Plugins",
+  "macroEditor.node.start": "Start",
+  "macroEditor.node.startA": "State A",
+  "macroEditor.node.startB": "State B",
+  "macroEditor.node.emptyHint": "Add an action from the catalog on the right or below, then connect cards together by dragging from their ports.",
+  "macroEditor.node.autoLayout": "Auto-align",
+  "macroEditor.node.resetView": "Center",
+  "macroEditor.node.dragTip": "Drag header to move · Drag from ● port to a card to re-chain"
 }

@@ -140,9 +140,25 @@ test("Studio Macros tab, contextual links and OBS conversion are wired", () => {
     assert.ok(obsProp.includes("convertObsMacroToShared"));
     const tab = fs.readFileSync(path.join(ROOT, "studio/StudioMacrosTab.qml"), "utf8");
     assert.ok(tab.includes("macroLibraryPane"));
-    assert.ok(tab.includes("macroTimelinePane"));
+    assert.ok(tab.includes("StudioMacroNodeCanvas"));
     assert.ok(tab.includes("macroRightPane"));
     assert.ok(tab.includes("browseFileForStepParam"));
+    const canvas = fs.readFileSync(path.join(ROOT, "studio/StudioMacroNodeCanvas.qml"), "utf8");
+    assert.ok(canvas.includes("macroNodeCanvas"));
+    assert.ok(canvas.includes("drawBezierLink"));
+    assert.ok(canvas.includes("rechainRequested"));
+    assert.ok(canvas.includes("moveNodePositionRequested"));
+});
+
+test("normalizeStep preserves node canvas ui coordinates", () => {
+    const step = MacroReg.normalizeStep({
+        actionType: "obs_scene",
+        params: { sceneName: "Live" },
+        ui: { x: 320.4, y: 144.8 }
+    });
+    assert.ok(step.ui);
+    assert.strictEqual(step.ui.x, 320);
+    assert.strictEqual(step.ui.y, 145);
 });
 
 console.log(`PASS test_macro_editor (${passed} tests)`);

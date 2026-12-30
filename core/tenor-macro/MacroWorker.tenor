@@ -413,6 +413,12 @@ public class MacroWorker {
         if (not note.isEmpty()) {
             out.put("note", note);
         }
+        JSONObject rawUi = raw.optJSONObject("ui");
+        if (rawUi != None and rawUi.has("x") and rawUi.has("y")) {
+            int32 ux = clampInt32(readInt32(rawUi, "x", 0), -4000, 12000);
+            int32 uy = clampInt32(readInt32(rawUi, "y", 0), -4000, 12000);
+            out.put("ui", new JSONObject().put("x", ux).put("y", uy));
+        }
         return out;
     }
 

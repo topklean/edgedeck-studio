@@ -3036,5 +3036,12 @@ var data = {
   "macroEditor.cat.deck": "Deck",
   "macroEditor.cat.sd": "Stream Deck",
   "macroEditor.cat.system": "Système",
-  "macroEditor.cat.plugin": "Extensions"
+  "macroEditor.cat.plugin": "Extensions",
+  "macroEditor.node.start": "Départ",
+  "macroEditor.node.startA": "État A",
+  "macroEditor.node.startB": "État B",
+  "macroEditor.node.emptyHint": "Ajoute une action depuis le catalogue à droite ou ci-dessous, puis relie les cartes entre elles en glissant depuis leurs ports.",
+  "macroEditor.node.autoLayout": "Aligner",
+  "macroEditor.node.resetView": "Centrer",
+  "macroEditor.node.dragTip": "Glisse l’en-tête pour déplacer · Tire d’un port ● vers une carte pour ré-enchaîner"
 }
