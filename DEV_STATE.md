@@ -1,17 +1,18 @@
-# État de développement — v0.8.24
+# État de développement — v0.8.25
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.24` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.24` — correctifs résiduels du lecteur musical (miniatures JPEG/PNG natives Qt6, changement de jaquette sur piste en cours, reprise de session album/dossier/artiste/playlist, menu contextuel, surlignage Pistes, artistes accentués, états vides & i18n EN/FR).
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.25` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.25` — explorateur de fichiers/dossiers Core natif **Tenor** (`FileBrowserWorker.tenor`, `FileBrowserService.qml`, `FileBrowserOverlay.qml`) unifié sur le Deck tactile plein écran et dans tout Studio (Grille/Liste/Détails triable, raccourcis clavier `Esc`/`Entrée`/`Ctrl+L`/`Alt+←→`, drag & drop dialogue, filtre par type selon contexte, EN/FR).
 
-## Dernier lot livré — Correctifs résiduels lecteur musical (`0.8.24`)
-- **Musique (`fix/music-player-residual-bugs` → `main`)** :
-  - `backend/music_thumbs.py`, `backend/music_index.py`, `core/MusicService.qml`, `widgets/MusicPlayerWidget.qml`, `modules/music/MusicTrackContextMenu.qml`, `modules/music/MusicTrackListView.qml`, `modules/music/MusicJobsController.qml`, `i18n/en.js`, `i18n/fr.js`.
-  - Validation : `unittest` musique (`44` PASS, `1` SKIP), `test_music_player.js` (`393`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS**.
+## Dernier lot livré — Explorateur de fichiers Core natif Tenor (`0.8.25`)
+- **Core / Deck / Studio (`feat/core-file-browser-tenor` → `main`)** :
+  - `core/tenor/FileBrowserWorker.tenor`, `core/build-tenor.sh`, `core/FileBrowserService.qml`, `core/FileBrowserOverlay.qml`, `shell.qml`, `core/DeckCanvas.qml`, `studio/StudioWindow.qml`, `core/MusicService.qml`, `core/ProfileManager.qml`, `studio/StudioMusicPlayerProperties.qml`, `studio/StudioObsAppearance.qml`, `modules/streamdeck/runtime/StreamDeckRuntime.qml`, `i18n/en.js`, `i18n/fr.js`.
+  - Validation : `test_file_browser.js` (`22`), `test_music_player.js` (`393`), `test_streamdeck.js` (`140`), `test_i18n.js`, `scripts/test-qml.py lint`, `tenorc --emit-ll-only` **PASS**.
 
-## Lots précédents — `0.8.23` à `0.8.2`
+## Lots précédents — `0.8.24` à `0.8.2`
+- **`0.8.24`** : correctifs résiduels du lecteur musical (miniatures JPEG/PNG natives Qt6, changement de jaquette sur piste en cours, reprise de session album/dossier/artiste/playlist, menu contextuel, surlignage Pistes, artistes accentués, états vides & i18n EN/FR).
 - **`0.8.23`** : pilule de zoom global **`− XXX % +`** déplacée dans la barre d'en-tête globale Studio (`StudioHeader.qml`) à gauche du badge de sauvegarde, accessible en permanence sur tous les onglets.
 - **`0.8.22`** : widget **Météo & prévisions** (`weather`, `135` kinds natifs) propulsé par le worker natif **Tenor** (`WeatherWorker.tenor`, Open-Meteo sans clé, ~3,1 Mo `RssAnon`), 2 styles horaires configurables (barres graduées / barre dégradée thermique), touche Stream Deck `sd_weather` et roadmap `docs/ROADMAP_TENOR.md`.
 - **`0.8.21`** : simplification du widget caméra `camera_control` (retrait des 4 toggles *Suivi IA / Privacy / Normal / Buste* et boutons Pan/Tilt/Centrage/Zoom agrandis en carrés fixes `55×55 px` `1:1`).

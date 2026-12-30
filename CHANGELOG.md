@@ -2,6 +2,19 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.25` (2026-12-30)
+
+### Explorateur de fichiers / dossiers Core natif Tenor (`FileBrowserService` + `FileBrowserOverlay`)
+- **Worker natif Tenor (`core/tenor/FileBrowserWorker.tenor`, `core/build-tenor.sh`)** :
+  - Worker JSON-lines natif compilé vers `core/bin/file_browser_worker` (auto-compilé à la demande si absent), sans dépendance Python/zenity/kdialog, listant dossiers, fichiers, horodatages (`Files.getLastModifiedMillis`), raccourcis (`Accueil`, `Images`, `Musique`, `Téléchargements`, `Documents`, volumes `/run/media` & `/mnt`), fil d'Ariane et mémorisation du dernier répertoire par contexte (`file-browser-state.json`).
+- **Service singleton & overlay Design System (`core/FileBrowserService.qml`, `core/FileBrowserOverlay.qml`, `shell.qml`, `core/DeckCanvas.qml`, `studio/StudioWindow.qml`)** :
+  - Monté dans `DeckCanvas.qml` (`z: 130`, fonctionnel sur l'écran tactile plein écran `PanelWindow` `WlrLayer.Top`) et dans `StudioWindow.qml` via un `Popup` haute priorité (`Overlay.overlay`, `z: 10000`, toujours au premier plan au-dessus des dialogues modaux).
+  - **3 modes d'affichage** (*Grille* miniatures, *Liste*, *Détails* triable par **Nom · Type · Taille · Modifié**), glisser-déposer de la boîte de dialogue (double-clic pour recentrer), historique **Précédent / Suivant**, **Parent**, **Rafraîchir**, saisie directe du chemin (`✎` / `Ctrl+L`), sélecteur de **filtre par type de fichier pré-sélectionné selon le contexte** (+ bascule `Tous les fichiers (*)`), et raccourcis clavier complets (`Esc`, `Entrée`, `Backspace`, `Alt+←/→`, `Ctrl+L`, `Ctrl+F`, `Ctrl+H`, `F5`).
+- **Unification Deck & Studio (Lots 1 & 2)** :
+  - Branché sur le sélecteur de jaquette locale du lecteur musical (`MusicCoverPicker`), tous les sélecteurs de `StudioMusicPlayerProperties` (dossiers, sous-dossiers masqués, playlists, pistes audio multiples, image de fond), `StudioObsAppearance`, `StreamDeckRuntime` (touches & `StudioDeviceArtworkDialog`) et `ProfileManager` (photo de profil).
+  - Localisation intégrale EN / FR (`43` clés ajoutées dans `i18n/en.js` et `i18n/fr.js`).
+- **Validation** : `tests/test_file_browser.js` (`22`), `tests/test_music_player.js` (`393`), `tests/test_streamdeck.js` (`140`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint`, et émission LLVM IR `tenorc --fast --emit-ll-only` **PASS** ; recette complète Deck + Studio validée sur machine cible.
+
 ## `0.8.24` (2026-12-30)
 
 ### Lecteur musical (`music_player`) — Correctifs résiduels, miniatures Qt6 natives & reprise de session
