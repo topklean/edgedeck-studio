@@ -13,14 +13,7 @@
 - **Lot 17 (reporté, non engagé)** : Android Wi-Fi/USB, IPC supplémentaire, renderers alternatifs, plugins tiers.
 
 ## Prochaines étapes — Refonte UX du lecteur musical (`music_player`)
-- **Lot A — Nettoyage & cohérence de navigation** :
-  - Un seul sélecteur de playlists selon la largeur : colonne latérale uniquement sur écran large (`≥ 580 px`, masquer le bouton `↓` et désactiver le tiroir coulissant), tiroir uniquement sur écran étroit (`< 580 px`), avec logique mutualisée entre [MusicPlaylistsSidebar.qml](../modules/music/MusicPlaylistsSidebar.qml) et [MusicPlaylistDrawer.qml](../modules/music/MusicPlaylistDrawer.qml).
-  - Clarifier la navigation retour : dans un album/artiste/dossier, un seul bouton `←` en haut à gauche pour remonter d’un niveau ; bouton explicite « Lecture » (ou mini-carte) pour revenir à la vue Lecture en cours (plus jamais deux flèches `←` sur la même barre).
-  - Purge des doublons et du code mort : retirer `miniNowPlayingPill` (masqué en Bibliothèque) dans [MusicTransportBar.qml](../modules/music/MusicTransportBar.qml), le bouton grille `22 px` redondant dans [MusicNowPlayingView.qml](../modules/music/MusicNowPlayingView.qml) et la seconde barre d’indexation (`headerIndexBar`) ; harmoniser les actions par ligne entre vue *Pistes* et *Détail album* (`cœur` + `⋯`) ; unifier l’exclusion mutuelle et les marges des overlays (file d’attente, menu piste, genre, playlist cible).
-- **Lot B — Confort tactile & lisibilité (Xeneon Edge `1280×360`)** :
-  - Rehausser les cibles tactiles à `32–40 px` minimum (poignée du dock flottant élargie à `28–32 px` + bouton « Recentrer » accessible sans double-clic, boutons sidebar/file d’attente/filtres/croix `×` de recherche) et relever les polices trop petites (`≥ 11 px` secondaire, `≥ 13 px` titres).
-  - Alléger l’en-tête de la bibliothèque et regagner `~50–60 px` de hauteur utile : sortir le contrôle Zoom `− / +` de la barre permanente et fusionner l’en-tête de la bibliothèque avec le bandeau d’album lorsqu’un groupe est ouvert.
-  - Améliorer la vue *Lecture en cours* : titre à `opacity: 0.95` avec ombre douce, pilule translucide derrière les temps écoulé/total, 1er tap sur la pochette = réveil du chrome (2e tap = ouvrir l’album), et option Studio pour activer/désactiver le retournement 3D 30 s.
+- **Lots A & B (clos sur `main` en `0.8.19`)** : sélecteur de playlists unique (`MusicPlaylistListContent.qml`), navigation retour clarifiée (`←` unique + **▶ Lecture**), barre supérieure fixe (tri + Grille/Liste dans la barre filtres), purge doublons & overlays unifiés, cibles tactiles `32–42 px`, polices `≥ 11/13 px`, bandeau d’album fusionné, titre `0.95` ombré + pilules temps + 1er tap pochette = réveil chrome, option Studio retournement 3D 30 s, bouton Recentrer dock & icône `refresh` symétrique.
 - **Lot C — Mini-lecteur complet dans la Bibliothèque** :
   - Enrichir la mini-carte en bas de la colonne latérale (ou barre compacte en bas de la bibliothèque) avec **Précédent / Lecture-Pause / Suivant + accès Volume** pour piloter la lecture sans quitter la navigation.
 
