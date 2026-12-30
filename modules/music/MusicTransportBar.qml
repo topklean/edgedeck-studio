@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 
 // Full-width floating glassmorphic transport dock bar:
-// Left: Favorite + compact mini-track return pill (when Library is open)
+// Left: Drag grip + Favorite heart
 // Center: Shuffle, Prev, Play/Pause, Next, Repeat
 // Right: Volume, Play Queue, Quick Backdrop menu, Library toggle
 Rectangle {
@@ -86,7 +86,7 @@ Rectangle {
             }
         }
 
-        // LEFT: Favorite heart + mini now-playing return pill when Library is open
+        // LEFT: Favorite heart
         RowLayout {
             spacing: 5
 
@@ -109,64 +109,6 @@ Rectangle {
                         name: host.isCurrentFavorite ? "heartFilled" : "heart"
                         ink: host.isCurrentFavorite ? "#ff5b7f" : host.theme.muted
                     }
-                }
-            }
-
-            // Compact mini now-playing pill visible when browsing Library to return to Now Playing
-            Rectangle {
-                id: miniNowPlayingPill
-                visible: host.libraryOpen && !transportBar.compactBar && !!host.currentTrack
-                Layout.maximumWidth: 175
-                implicitHeight: 30
-                implicitWidth: Math.min(175, miniRow.implicitWidth + 12)
-                radius: 15
-                color: miniArea.containsMouse
-                    ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.12)
-                    : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.45)
-                border.width: 1
-                border.color: Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.40)
-                RowLayout {
-                    id: miniRow
-                    anchors.fill: parent
-                    anchors.leftMargin: 4
-                    anchors.rightMargin: 8
-                    spacing: 6
-                    Rectangle {
-                        width: 22; height: 22; radius: 5
-                        color: host.theme.panel
-                        clip: true
-                        Image {
-                            anchors.fill: parent
-                            source: host.currentCoverUrl
-                            fillMode: Image.PreserveAspectCrop
-                            sourceSize: Qt.size(64, 64)
-                            visible: status === Image.Ready
-                        }
-                        MusicIconGlyph {
-                            anchors.centerIn: parent
-                            width: 11; height: 11
-                            name: "playlist"
-                            ink: host.theme.accent
-                            visible: !host.currentCoverUrl
-                        }
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: host.currentTitle
-                        color: host.theme.text
-                        font.pixelSize: 11
-                        font.bold: true
-                        elide: Text.ElideRight
-                        textFormat: Text.PlainText
-                    }
-                }
-                MouseArea {
-                    id: miniArea
-                    anchors.fill: parent
-                    enabled: !host.preview
-                    hoverEnabled: true
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: host.libraryOpen = false
                 }
             }
 
@@ -409,10 +351,9 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        host.backdropMenuOpen = false
-                        host.targetPickerOpen = false
-                        host.genrePickerOpen = false
-                        host.queuePanelOpen = !host.queuePanelOpen
+                        const next = !host.queuePanelOpen
+                        host.closeAllOverlays("queue")
+                        host.queuePanelOpen = next
                     }
                 }
             }
@@ -428,10 +369,9 @@ Rectangle {
                 activeState: host.backdropMenuOpen
                 Accessible.name: host.tr("music.backdropQuickTip", null, "Changer le fond d’écran")
                 onClicked: {
-                    host.queuePanelOpen = false
-                    host.targetPickerOpen = false
-                    host.genrePickerOpen = false
-                    host.backdropMenuOpen = !host.backdropMenuOpen
+                    const next = !host.backdropMenuOpen
+                    host.closeAllOverlays("backdrop")
+                    host.backdropMenuOpen = next
                 }
                 contentItem: Item {
                     MusicIconGlyph {
@@ -483,7 +423,7 @@ Rectangle {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        host.backdropMenuOpen = false
+                        host.closeAllOverlays()
                         host.libraryOpen = !host.libraryOpen
                     }
                 }

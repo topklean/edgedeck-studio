@@ -308,17 +308,6 @@ Item {
                     opacity: 0.85
                     textFormat: Text.PlainText
                 }
-                MusicPlayerBtn {
-                    id: nowPlayingLocateBtn
-                    theme: nowPlayingRoot.host.theme
-                    preview: nowPlayingRoot.host.preview
-                    visible: !host.preview && !!host.currentTrack
-                    btnSize: 22
-                    glyph: "grid"
-                    glyphSize: 11
-                    tip: host.tr("music.locateCurrentTip", null, "Afficher cet album dans la bibliothèque")
-                    onClicked: host.locateCurrentTrackInLibrary()
-                }
             }
         }
 

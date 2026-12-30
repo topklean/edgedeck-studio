@@ -277,37 +277,6 @@ Item {
                     Layout.preferredWidth: 32
                     Layout.preferredHeight: 32
                     radius: 16
-                    color: queueRowArea.containsMouse
-                        ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.18)
-                        : "transparent"
-                    MusicIconGlyph {
-                        anchors.centerIn: parent
-                        width: 18; height: 18
-                        name: "queue"
-                        ink: queueRowArea.containsMouse ? host.theme.accent : host.theme.muted
-                        opacity: queueRowArea.containsMouse || rowMouse.containsMouse ? 0.92 : 0.48
-                    }
-                    MouseArea {
-                        id: queueRowArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        acceptedButtons: Qt.LeftButton | Qt.RightButton
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: mouse => {
-                            if (!row.modelData || !row.modelData.path) return
-                            if (mouse.button === Qt.RightButton)
-                                host.enqueueTrackNext(row.modelData)
-                            else
-                                host.enqueueTrackLast(row.modelData)
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: !host.preview && !host.addingTracksMode && !!(row.modelData && row.modelData.path)
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    radius: 16
                     color: favRowArea.containsMouse
                         ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.16)
                         : "transparent"
@@ -326,36 +295,6 @@ Item {
                         onClicked: {
                             if (row.modelData && row.modelData.path)
                                 host.toggleFavoriteTrack(row.modelData.path)
-                        }
-                    }
-                }
-
-                Rectangle {
-                    visible: !host.preview && !host.addingTracksMode && !!(row.modelData && row.modelData.path)
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    radius: 16
-                    color: quickAddArea.containsMouse
-                        ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.20)
-                        : "transparent"
-                    border.width: quickAddArea.containsMouse ? 1 : 0
-                    border.color: host.theme.accent
-                    MusicIconGlyph {
-                        anchors.centerIn: parent
-                        width: 18; height: 18
-                        name: "plus"
-                        ink: quickAddArea.containsMouse ? host.theme.accent : host.theme.muted
-                    }
-                    MouseArea {
-                        id: quickAddArea
-                        anchors.fill: parent
-                        hoverEnabled: true
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            if (row.modelData && row.modelData.path) {
-                                const lbl = row.modelData.title || row.modelData.fileName || host.tr("music.ctxOneTrack", null, "1 piste")
-                                host.requestAddTracks([row.modelData.path], lbl)
-                            }
                         }
                     }
                 }

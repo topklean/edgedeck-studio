@@ -8,7 +8,7 @@ Rectangle {
     required property var host
     signal createNewRequested()
 
-    radius: 6
+    radius: 12
     color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.96)
     border.width: 1
     border.color: host.theme.accent
@@ -16,7 +16,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 10
         spacing: 6
 
         RowLayout {

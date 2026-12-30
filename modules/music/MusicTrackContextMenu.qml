@@ -8,7 +8,7 @@ Rectangle {
     id: trackContextMenu
     required property var host
 
-    radius: 6
+    radius: 12
     color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.97)
     border.width: 1
     border.color: host.theme.accent
@@ -18,7 +18,7 @@ Rectangle {
 
     ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 8
+        anchors.margins: 10
         spacing: 5
 
         // Track header + technical summary
