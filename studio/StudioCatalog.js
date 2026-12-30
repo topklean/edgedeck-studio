@@ -187,6 +187,7 @@ function styleLabel(spec, t) {
     if (spec.group === "OBS") return _tr(t, "catalog.style.obsAction", null, "Action OBS");
     if (spec.kind === "camera_control") return _tr(t, "catalog.style.cameraControl", null, "Caméra PTZ");
     if (spec.kind === "camera_image") return _tr(t, "catalog.style.cameraImage", null, "Image V4L2");
+    if (spec.kind === "weather") return _tr(t, "catalog.style.weather", null, "Météo");
     if (spec.group === "Caméra") return _tr(t, "catalog.style.cameraAction", null, "Action caméra");
     if (spec.kind === "audio") return _tr(t, "catalog.style.audio", null, "Mixeur");
     if (spec.kind === "audio_waveform") return _tr(t, "catalog.style.audioWaveform", null, "Visualiseur");

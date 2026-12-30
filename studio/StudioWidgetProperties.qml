@@ -803,6 +803,7 @@ StudioSection {
                 StudioPluginActionProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "plugin_action" }
                 StudioCameraControlProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "camera_control" }
                 StudioCameraImageProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "camera_image" }
+                StudioWeatherProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "weather" }
                 StudioGroupFrameProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "group_frame" }
                 StudioMusicPlayerProperties { win: propertiesPanel.win; visible: !!win.selected && win.selected.kind === "music_player" }
                 StudioTwitchAccountProperties { win: propertiesPanel.win; visible: !!win.selected && LayoutLogic.isTwitchWidget(win.selected.kind) }

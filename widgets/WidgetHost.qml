@@ -145,7 +145,7 @@ Item {
         id: loader;
         active: host.nativeKind; anchors.fill:parent
         anchors.margins: host.monitorSpec && (host.monitorSpec.monitor || host.monitorSpec.summary) ? 2 : 0
-        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="obs_scene_grid"?obsSceneGridComp:host.kind==="obs_source_show"||host.kind==="obs_source_hide"||host.kind==="obs_source"?obsSourceComp:host.kind==="obs_filter_show"||host.kind==="obs_filter_hide"||host.kind==="obs_filter_toggle"?obsFilterComp:host.kind==="obs_macro"?obsMacroComp:host.kind==="group_frame"?groupFrameComp:host.kind==="plugin_action"?pluginActionComp:host.kind==="camera_control"?cameraControlComp:host.kind==="camera_image"?cameraImageComp:host.kind==="music_player"?musicPlayerComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
+        sourceComponent: host.monitorSpec && host.monitorSpec.media ? mediaComp : host.kind==="audio"?audioComp:host.kind==="audio_waveform"?waveformComp:host.kind==="favorites"?favComp:host.kind==="twitch_favorites"?favoriteListComp:host.kind==="twitch"?twitchComp:host.kind==="stream_status"?streamStatusComp:host.kind==="obs_scene"?obsSceneComp:host.kind==="obs_scene_grid"?obsSceneGridComp:host.kind==="obs_source_show"||host.kind==="obs_source_hide"||host.kind==="obs_source"?obsSourceComp:host.kind==="obs_filter_show"||host.kind==="obs_filter_hide"||host.kind==="obs_filter_toggle"?obsFilterComp:host.kind==="obs_macro"?obsMacroComp:host.kind==="group_frame"?groupFrameComp:host.kind==="plugin_action"?pluginActionComp:host.kind==="camera_control"?cameraControlComp:host.kind==="camera_image"?cameraImageComp:host.kind==="weather"?weatherComp:host.kind==="music_player"?musicPlayerComp:host.kind==="video"?videoComp:host.kind==="system"?systemComp:host.kind==="chat"?chatComp:host.kind==="image"?imageComp:host.monitorSpec && host.monitorSpec.summary?summaryComp:host.monitorSpec && host.monitorSpec.monitor?monitorComp:metricComp
     }
     Component { id:mediaComp
         MediaWidget { frameless:host.frameless; media:host.service.mediaService; theme:host.theme; i18n:host.i18n; kind:host.kind; label:host.label; valueSize:host.valueSize; navigation:host.navigation }
@@ -242,6 +242,9 @@ Item {
     }
     Component { id:cameraImageComp
         CameraImageWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; i18n:host.i18n }
+    }
+    Component { id:weatherComp
+        WeatherWidget { theme:host.theme; service:host.service; store:host.store; widgetId:host.widgetId; title:host.label; preview:false; activePage:host.activePage; i18n:host.i18n }
     }
     // Composite legacy widgets retain the original coordinate system and native player.
     Component { id:favoriteListComp
