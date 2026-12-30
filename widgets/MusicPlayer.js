@@ -117,7 +117,10 @@ var BACKDROP_PLASMA_PALETTES = [
     { id: "theme", label: "Couleurs du thème" },
     { id: "aurora", label: "Aurore boréale" },
     { id: "sunset", label: "Crépuscule" },
-    { id: "ocean", label: "Océan profond" }
+    { id: "ocean", label: "Océan profond" },
+    { id: "cyberpunk", label: "Cyberpunk (Néon)" },
+    { id: "emerald", label: "Forêt émeraude" },
+    { id: "amber_gold", label: "Ambre & Or" }
 ];
 
 var BACKDROP_ANIM_STYLES = [
@@ -125,7 +128,13 @@ var BACKDROP_ANIM_STYLES = [
     { id: "audio_nebula", label: "Nébuleuse réactive" },
     { id: "pulse_rings", label: "Ondes hi-fi (Sonar)" },
     { id: "starfield_bokeh", label: "Bokeh & particules" },
-    { id: "plasma", label: "Plasma doux" }
+    { id: "plasma", label: "Plasma doux" },
+    { id: "synthwave_grid", label: "Grille Synthwave" },
+    { id: "liquid_waves", label: "Vagues liquides" },
+    { id: "stage_beams", label: "Faisceaux de scène" },
+    { id: "flow_contours", label: "Courbes fluides" },
+    { id: "neon_rain", label: "Pluie néon (Lo-fi)" },
+    { id: "ember_drift", label: "Lucioles & braises" }
 ];
 
 function backdropAnimStyleLabel(id, t) {
@@ -134,7 +143,10 @@ function backdropAnimStyleLabel(id, t) {
 }
 
 function normalizeBackdropAnimStyle(v) {
-    return ["aurora_ribbons", "audio_nebula", "pulse_rings", "starfield_bokeh", "plasma"].indexOf(v) >= 0 ? v : undefined;
+    return [
+        "aurora_ribbons", "audio_nebula", "pulse_rings", "starfield_bokeh", "plasma",
+        "synthwave_grid", "liquid_waves", "stage_beams", "flow_contours", "neon_rain", "ember_drift"
+    ].indexOf(v) >= 0 ? v : undefined;
 }
 
 function backdropModeLabel(id, t) {
@@ -166,7 +178,7 @@ function normalizeBackdropFallback(v) {
 }
 
 function normalizeBackdropPlasmaPalette(v) {
-    return ["theme", "aurora", "sunset", "ocean"].indexOf(v) >= 0 ? v : undefined;
+    return ["theme", "aurora", "sunset", "ocean", "cyberpunk", "emerald", "amber_gold"].indexOf(v) >= 0 ? v : undefined;
 }
 
 function normalizeBackdropBlur(v) {

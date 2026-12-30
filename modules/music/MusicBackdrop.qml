@@ -124,6 +124,21 @@ Item {
                     ? ["#60a5fa", "#2dd4bf", "#818cf8", "#38bdf8"]
                     : ["#2563eb", "#0d9488", "#4338ca", "#0284c7"]
             }
+            if (backdrop.plasmaPalette === "cyberpunk") {
+                return backdrop.isLightTheme
+                    ? ["#f472b6", "#22d3ee", "#c084fc", "#38bdf8"]
+                    : ["#ec4899", "#06b6d4", "#a855f7", "#22d3ee"]
+            }
+            if (backdrop.plasmaPalette === "emerald") {
+                return backdrop.isLightTheme
+                    ? ["#34d399", "#2dd4bf", "#10b981", "#6ee7b7"]
+                    : ["#10b981", "#14b8a6", "#059669", "#34d399"]
+            }
+            if (backdrop.plasmaPalette === "amber_gold") {
+                return backdrop.isLightTheme
+                    ? ["#fbbf24", "#f59e0b", "#fcd34d", "#fb923c"]
+                    : ["#f59e0b", "#d97706", "#fbbf24", "#ea580c"]
+            }
             // "theme": harmonizes with active EdgeDeck theme
             const c1 = backdrop.resolvedColor1
             const c2 = backdrop.accentCol
@@ -289,6 +304,238 @@ Item {
                     ctx.beginPath()
                     ctx.arc(px, py, pr, 0, Math.PI * 2)
                     ctx.fillStyle = rgbaStr(cols[(p + 1) % 4], pa)
+                    ctx.fill()
+                }
+                return
+            }
+
+            if (style === "synthwave_grid") {
+                // Retro-futuristic glowing horizon + scrolling perspective grid + pulsing solar halo
+                const horizonY = h * 0.48
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, horizonY)
+                skyGrad.addColorStop(0.0, rgbaStr(cols[2], 0.14))
+                skyGrad.addColorStop(1.0, rgbaStr(cols[0], 0.34 + energy * 0.22))
+                ctx.fillStyle = skyGrad
+                ctx.fillRect(0, 0, w, horizonY)
+
+                // Pulsing sun halo centered on horizon
+                const sunR = Math.min(w, h) * (0.28 + energy * 0.08)
+                const sunGrad = ctx.createRadialGradient(w * 0.5, horizonY, 0, w * 0.5, horizonY, sunR * 1.9)
+                sunGrad.addColorStop(0.0, rgbaStr(cols[1], 0.48 + energy * 0.28))
+                sunGrad.addColorStop(0.45, rgbaStr(cols[0], 0.22 + energy * 0.14))
+                sunGrad.addColorStop(1.0, rgbaStr(cols[0], 0.0))
+                ctx.fillStyle = sunGrad
+                ctx.fillRect(0, 0, w, h)
+
+                // Horizon glow line
+                ctx.strokeStyle = rgbaStr(cols[1], 0.55 + energy * 0.35)
+                ctx.lineWidth = 1.6 + energy * 0.8
+                ctx.beginPath()
+                ctx.moveTo(0, horizonY)
+                ctx.lineTo(w, horizonY)
+                ctx.stroke()
+
+                // Perspective vertical grid lines radiating from vanishing point
+                const vx = w * 0.5
+                const colsCount = 16
+                ctx.strokeStyle = rgbaStr(cols[1], 0.24 + energy * 0.22)
+                ctx.lineWidth = 1.1
+                for (let cIdx = -colsCount; cIdx <= colsCount; cIdx++) {
+                    const bx = vx + (cIdx / colsCount) * w * 1.65
+                    ctx.beginPath()
+                    ctx.moveTo(vx + cIdx * 6, horizonY)
+                    ctx.lineTo(bx, h)
+                    ctx.stroke()
+                }
+
+                // Scrolling horizontal depth lines accelerating toward viewer
+                const rowCount = 9
+                const scroll = (t * 0.45) % 1.0
+                for (let rIdx = 0; rIdx < rowCount; rIdx++) {
+                    const f = (rIdx + scroll) / rowCount
+                    const y = horizonY + Math.pow(f, 2.05) * (h - horizonY)
+                    ctx.strokeStyle = rgbaStr(cols[0], (0.14 + f * 0.36) * (0.75 + energy * 0.4))
+                    ctx.lineWidth = 0.9 + f * 1.4
+                    ctx.beginPath()
+                    ctx.moveTo(0, y)
+                    ctx.lineTo(w, y)
+                    ctx.stroke()
+                }
+                return
+            }
+
+            if (style === "liquid_waves") {
+                // Layered translucent silk-like ocean waves undulating across the full width
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, h)
+                bgGrad.addColorStop(0.0, rgbaStr(cols[2], 0.18))
+                bgGrad.addColorStop(1.0, rgbaStr(cols[0], 0.26))
+                ctx.fillStyle = bgGrad
+                ctx.fillRect(0, 0, w, h)
+
+                const layers = 5
+                const segs = 32
+                for (let l = 0; l < layers; l++) {
+                    const frac = l / (layers - 1)
+                    const baseY = h * (0.30 + frac * 0.48)
+                    const amp = h * (0.06 + 0.07 * energy) * (1.0 - frac * 0.25)
+                    const freq1 = 2.6 + l * 0.55
+                    const freq2 = 5.1 - l * 0.42
+                    const spd1 = 0.72 + l * 0.16
+                    const spd2 = 0.48 + l * 0.12
+                    ctx.beginPath()
+                    ctx.moveTo(0, h)
+                    for (let i = 0; i <= segs; i++) {
+                        const u = i / segs
+                        const x = u * w
+                        const y = baseY
+                            + Math.sin(u * freq1 * Math.PI + t * spd1 + l * 1.4) * amp
+                            + Math.cos(u * freq2 * Math.PI - t * spd2 + l * 0.9) * (amp * 0.45)
+                        ctx.lineTo(x, y)
+                    }
+                    ctx.lineTo(w, h)
+                    ctx.closePath()
+                    const wg = ctx.createLinearGradient(0, baseY - amp, 0, h)
+                    wg.addColorStop(0.0, rgbaStr(cols[l % 4], 0.28 + energy * 0.18))
+                    wg.addColorStop(0.55, rgbaStr(cols[(l + 1) % 4], 0.18 + energy * 0.10))
+                    wg.addColorStop(1.0, rgbaStr(cols[(l + 2) % 4], 0.04))
+                    ctx.fillStyle = wg
+                    ctx.fill()
+                }
+                return
+            }
+
+            if (style === "stage_beams") {
+                // Soft volumetric concert/studio spotlights sweeping diagonally with audio intensity
+                const beamCount = 5
+                for (let b = 0; b < beamCount; b++) {
+                    const anchorX = w * (0.10 + b * 0.20)
+                    const anchorY = -h * 0.08
+                    const swing = Math.sin(t * (0.42 + (b % 3) * 0.14) + b * 1.45) * 0.48
+                    const spread = (0.14 + 0.05 * energy) * w
+                    const targetX = anchorX + Math.sin(swing) * w * 0.48
+                    const targetY = h * 1.12
+
+                    const bg = ctx.createLinearGradient(anchorX, anchorY, targetX, targetY)
+                    const alpha = (0.20 + energy * 0.24) * (0.72 + 0.28 * Math.cos(t * 0.9 + b * 1.8))
+                    bg.addColorStop(0.0, rgbaStr(cols[b % 4], alpha * 1.25))
+                    bg.addColorStop(0.55, rgbaStr(cols[b % 4], alpha * 0.42))
+                    bg.addColorStop(1.0, rgbaStr(cols[b % 4], 0.0))
+
+                    ctx.beginPath()
+                    ctx.moveTo(anchorX - 10, anchorY)
+                    ctx.lineTo(anchorX + 10, anchorY)
+                    ctx.lineTo(targetX + spread, targetY)
+                    ctx.lineTo(targetX - spread, targetY)
+                    ctx.closePath()
+                    ctx.fillStyle = bg
+                    ctx.fill()
+                }
+                // Subtle floor haze reflection
+                const floorGrad = ctx.createLinearGradient(0, h * 0.65, 0, h)
+                floorGrad.addColorStop(0.0, rgbaStr(cols[1], 0.0))
+                floorGrad.addColorStop(1.0, rgbaStr(cols[0], 0.22 + energy * 0.16))
+                ctx.fillStyle = floorGrad
+                ctx.fillRect(0, h * 0.65, w, h * 0.35)
+                return
+            }
+
+            if (style === "flow_contours") {
+                // Minimalist organic topographic contour curves breathing smoothly
+                const bgGrad = ctx.createRadialGradient(w * 0.5, h * 0.5, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.72)
+                bgGrad.addColorStop(0.0, rgbaStr(cols[1], 0.16 + energy * 0.12))
+                bgGrad.addColorStop(1.0, rgbaStr(cols[0], 0.04))
+                ctx.fillStyle = bgGrad
+                ctx.fillRect(0, 0, w, h)
+
+                const lines = 11
+                const pts = 36
+                for (let l = 0; l < lines; l++) {
+                    const f = l / (lines - 1)
+                    const baseY = h * (0.08 + f * 0.84)
+                    const amp = h * (0.05 + 0.06 * energy) * Math.sin(f * Math.PI * 0.85 + 0.25)
+                    ctx.beginPath()
+                    for (let i = 0; i <= pts; i++) {
+                        const u = i / pts
+                        const x = u * w
+                        const y = baseY
+                            + Math.sin(u * 5.2 + t * 0.62 + f * 2.8) * amp
+                            + Math.cos(u * 9.4 - t * 0.44 + f * 4.1) * (amp * 0.38)
+                        if (i === 0) ctx.moveTo(x, y)
+                        else ctx.lineTo(x, y)
+                    }
+                    const edgeFade = 0.35 + 0.65 * Math.sin(f * Math.PI)
+                    ctx.strokeStyle = rgbaStr(cols[l % 4], edgeFade * (0.24 + energy * 0.28))
+                    ctx.lineWidth = 1.2 + energy * 0.7
+                    ctx.stroke()
+                }
+                return
+            }
+
+            if (style === "neon_rain") {
+                // Lo-fi luminous slanted rain streaks with soft glow trails reactive to audio
+                const bgGrad = ctx.createLinearGradient(0, 0, 0, h)
+                bgGrad.addColorStop(0.0, rgbaStr(cols[2], 0.22))
+                bgGrad.addColorStop(1.0, rgbaStr(cols[0], 0.14))
+                ctx.fillStyle = bgGrad
+                ctx.fillRect(0, 0, w, h)
+
+                const dropCount = 34
+                const tiltX = -14
+                for (let d = 0; d < dropCount; d++) {
+                    const seed = (d * 0.6180339887) % 1.0
+                    const spd = 0.28 + (d % 5) * 0.11
+                    const prog = (seed * 3.7 + t * spd) % 1.35
+                    const headY = (prog - 0.18) * h
+                    const len = (28 + (d % 4) * 18) * (0.85 + energy * 0.45)
+                    const headX = ((d * 0.137 + seed * 0.31) % 1.0) * w + prog * tiltX
+                    const tailX = headX - tiltX * (len / Math.max(1, h))
+                    const tailY = headY - len
+
+                    const g = ctx.createLinearGradient(tailX, tailY, headX, headY)
+                    const alpha = (0.28 + energy * 0.38) * (0.55 + (d % 3) * 0.22)
+                    g.addColorStop(0.0, rgbaStr(cols[d % 4], 0.0))
+                    g.addColorStop(0.85, rgbaStr(cols[d % 4], alpha * 0.75))
+                    g.addColorStop(1.0, rgbaStr(cols[(d + 1) % 4], Math.min(0.95, alpha * 1.2)))
+
+                    ctx.strokeStyle = g
+                    ctx.lineWidth = 1.2 + (d % 3) * 0.55
+                    ctx.lineCap = "round"
+                    ctx.beginPath()
+                    ctx.moveTo(tailX, tailY)
+                    ctx.lineTo(headX, headY)
+                    ctx.stroke()
+                }
+                return
+            }
+
+            if (style === "ember_drift") {
+                // Warm bottom hearth glow + gently rising twinkling fireflies / embers
+                const hearth = ctx.createLinearGradient(0, h, 0, h * 0.15)
+                hearth.addColorStop(0.0, rgbaStr(cols[0], 0.42 + energy * 0.24))
+                hearth.addColorStop(0.45, rgbaStr(cols[1], 0.18 + energy * 0.12))
+                hearth.addColorStop(1.0, rgbaStr(cols[2], 0.0))
+                ctx.fillStyle = hearth
+                ctx.fillRect(0, 0, w, h)
+
+                const emberCount = 32
+                for (let e = 0; e < emberCount; e++) {
+                    const seed = (e * 0.7548776) % 1.0
+                    const rise = (seed + t * (0.09 + (e % 5) * 0.028)) % 1.15
+                    const ey = (1.08 - rise) * h
+                    const drift = Math.sin(t * (1.1 + (e % 4) * 0.3) + e * 2.1) * (16 + (e % 3) * 10)
+                    const ex = (((e * 0.193 + seed * 0.41) % 1.0) * w + drift + w) % w
+                    const fade = Math.sin(Math.max(0, Math.min(1, rise / 1.15)) * Math.PI)
+                    const twinkle = 0.55 + 0.45 * Math.sin(t * (2.8 + (e % 3) * 1.1) + e * 1.7)
+                    const r = (1.8 + (e % 4) * 1.0) * (0.85 + energy * 0.55)
+                    const alpha = fade * twinkle * (0.45 + energy * 0.45)
+
+                    const halo = ctx.createRadialGradient(ex, ey, 0, ex, ey, r * 3.8)
+                    halo.addColorStop(0.0, rgbaStr(cols[e % 4], Math.min(1.0, alpha * 1.2)))
+                    halo.addColorStop(0.45, rgbaStr(cols[e % 4], alpha * 0.42))
+                    halo.addColorStop(1.0, rgbaStr(cols[e % 4], 0.0))
+                    ctx.fillStyle = halo
+                    ctx.beginPath()
+                    ctx.arc(ex, ey, r * 3.8, 0, Math.PI * 2)
                     ctx.fill()
                 }
                 return
