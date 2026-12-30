@@ -50,8 +50,8 @@ Design.EdgeSurface {
     property string _activeTab: "hourly"
     readonly property string effectiveTab: prefs.displayMode === "hourly" ? "hourly"
         : (prefs.displayMode === "daily" ? "daily" : _activeTab)
-    readonly property bool isCompact: width < 240 || height < 130 || prefs.displayMode === "current"
-    readonly property bool isTallLayout: !isCompact && height >= 260 && width <= height * 1.45 && prefs.displayMode === "auto"
+    readonly property bool isCompact: width < 260 || height < 130 || prefs.displayMode === "current"
+    readonly property bool isTallLayout: !isCompact && height >= 360 && width <= height * 1.1 && prefs.displayMode === "auto"
     readonly property bool isPanoramic: !isCompact && !isTallLayout
     readonly property string iconName: cur ? WeatherLogic.wmoIcon(cur.code, cur.isDay) : "partlyCloudyDay"
     readonly property color tintCol: cur ? Qt.color(WeatherLogic.wmoTintHex(cur.code, cur.isDay)) : theme.accent
@@ -174,7 +174,7 @@ Design.EdgeSurface {
 
         // Left: Current weather summary
         ColumnLayout {
-            Layout.preferredWidth: Math.max(155, Math.min(230, Math.round(root.width * 0.36)))
+            Layout.preferredWidth: Math.max(150, Math.min(220, Math.round(root.width * 0.34)))
             Layout.fillHeight: true
             spacing: 4
 
@@ -351,65 +351,264 @@ Design.EdgeSurface {
                 }
             }
 
-            // Forecast cards row (Hourly or Daily)
-            RowLayout {
+            // Hybrid adaptive forecast area (Hourly cards, Daily horizontal thermal-range rows, or flat Daily columns)
+            Item {
+                id: forecastArea
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-                spacing: 6
+                clip: true
 
-                Repeater {
-                    model: root.effectiveTab === "daily" ? root.dailyList.slice(0, 5) : root.hourlyList.slice(0, 6)
-                    delegate: Rectangle {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        Layout.fillHeight: true
-                        radius: 10
-                        color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
-                        border.width: 1
-                        border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.08)
+                readonly property bool dailyUseList: height >= 148
+                readonly property int hourlyCount: Math.max(3, Math.min(6, Math.floor((width + 6) / 56)))
+                readonly property int dailyListCount: Math.max(3, Math.min(5, Math.floor((height + 4) / 30)))
+                readonly property int dailyColCount: Math.max(3, Math.min(5, Math.floor((width + 6) / 60)))
+                readonly property var visibleDailyList: root.dailyList.slice(0, dailyListCount)
+                readonly property var weekBounds: WeatherLogic.dailyTempBounds(visibleDailyList)
 
-                        ColumnLayout {
-                            anchors.fill: parent
-                            anchors.margins: 6
-                            spacing: 4
+                // 1) Hourly cards (capped height, uniform width, aligned precipitation row)
+                RowLayout {
+                    visible: root.effectiveTab === "hourly"
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Math.min(parent.height, 138)
+                    spacing: 6
 
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: root.effectiveTab === "daily"
-                                    ? WeatherLogic.formatDayShort(modelData.date, root.i18n)
-                                    : String(modelData.time || "")
-                                color: root.theme.muted
-                                font.pixelSize: 11
-                                font.bold: true
-                                textFormat: Text.PlainText
+                    Repeater {
+                        model: root.hourlyList.slice(0, forecastArea.hourlyCount)
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            Layout.fillHeight: true
+                            radius: 10
+                            clip: true
+                            color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
+                            border.width: 1
+                            border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.08)
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: Math.max(20, parent.width - 8)
+                                spacing: 5
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: String(modelData.time || "")
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                WeatherMod.WeatherIconGlyph {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 22
+                                    Layout.preferredHeight: 22
+                                    name: WeatherLogic.wmoIcon(modelData.code, modelData.isDay)
+                                    ink: root.prefs.showAmbientTint
+                                        ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, modelData.isDay))
+                                        : root.theme.accent
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: WeatherLogic.formatTempShort(modelData.temp)
+                                    color: root.theme.text
+                                    font.pixelSize: 13
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    visible: forecastArea.height >= 104
+                                    opacity: (modelData.precipProb || 0) > 0 ? 1.0 : 0.0
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: String(modelData.precipProb || 0) + "%"
+                                    color: "#38bdf8"
+                                    font.pixelSize: 11
+                                    textFormat: Text.PlainText
+                                }
                             }
-                            Item { Layout.fillHeight: true }
-                            WeatherMod.WeatherIconGlyph {
-                                Layout.alignment: Qt.AlignHCenter
-                                Layout.preferredWidth: 24; Layout.preferredHeight: 24
-                                name: WeatherLogic.wmoIcon(modelData.code, root.effectiveTab === "daily" ? true : modelData.isDay)
-                                ink: root.prefs.showAmbientTint
-                                    ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, root.effectiveTab === "daily" ? true : modelData.isDay))
-                                    : root.theme.accent
+                        }
+                    }
+                }
+
+                // 2) Daily horizontal rows with min->max thermal range bar (standard Edge height >= 148 px)
+                ColumnLayout {
+                    visible: root.effectiveTab === "daily" && forecastArea.dailyUseList
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Math.min(parent.height, forecastArea.dailyListCount * 38 + Math.max(0, forecastArea.dailyListCount - 1) * 4)
+                    spacing: 4
+
+                    Repeater {
+                        model: forecastArea.visibleDailyList
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property var barMetrics: WeatherLogic.dailyBarMetrics(modelData, forecastArea.weekBounds)
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            Layout.minimumHeight: 24
+                            Layout.maximumHeight: 38
+                            radius: 8
+                            clip: true
+                            color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.48)
+                            border.width: 1
+                            border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.07)
+
+                            RowLayout {
+                                anchors.fill: parent
+                                anchors.leftMargin: 8
+                                anchors.rightMargin: 8
+                                spacing: 6
+
+                                Text {
+                                    Layout.preferredWidth: 32
+                                    text: WeatherLogic.formatDayShort(modelData.date, root.i18n)
+                                    color: root.theme.text
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                WeatherMod.WeatherIconGlyph {
+                                    Layout.preferredWidth: 18
+                                    Layout.preferredHeight: 18
+                                    name: WeatherLogic.wmoIcon(modelData.code, true)
+                                    ink: root.prefs.showAmbientTint
+                                        ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, true))
+                                        : root.theme.accent
+                                }
+                                Text {
+                                    visible: forecastArea.width >= 210
+                                    opacity: (modelData.precipProb || 0) > 0 ? 1.0 : 0.0
+                                    Layout.preferredWidth: 28
+                                    horizontalAlignment: Text.AlignRight
+                                    text: String(modelData.precipProb || 0) + "%"
+                                    color: "#38bdf8"
+                                    font.pixelSize: 11
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.preferredWidth: 28
+                                    horizontalAlignment: Text.AlignRight
+                                    text: WeatherLogic.formatTempShort(modelData.min)
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    textFormat: Text.PlainText
+                                }
+                                Item {
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 24
+                                    Layout.preferredHeight: 6
+                                    Rectangle {
+                                        anchors.fill: parent
+                                        radius: 3
+                                        color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.14)
+                                    }
+                                    Rectangle {
+                                        x: Math.round(parent.width * barMetrics.startRatio)
+                                        width: Math.max(8, Math.round(parent.width * barMetrics.widthRatio))
+                                        height: parent.height
+                                        radius: 3
+                                        gradient: Gradient {
+                                            orientation: Gradient.Horizontal
+                                            GradientStop { position: 0.0; color: "#38bdf8" }
+                                            GradientStop { position: 1.0; color: "#f59e0b" }
+                                        }
+                                    }
+                                }
+                                Text {
+                                    Layout.preferredWidth: 28
+                                    horizontalAlignment: Text.AlignRight
+                                    text: WeatherLogic.formatTempShort(modelData.max)
+                                    color: root.theme.text
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
                             }
-                            Item { Layout.fillHeight: true }
-                            Text {
-                                Layout.alignment: Qt.AlignHCenter
-                                text: root.effectiveTab === "daily"
-                                    ? (WeatherLogic.formatTempShort(modelData.max) + " / " + WeatherLogic.formatTempShort(modelData.min))
-                                    : WeatherLogic.formatTempShort(modelData.temp)
-                                color: root.theme.text
-                                font.pixelSize: 13
-                                font.bold: true
-                                textFormat: Text.PlainText
-                            }
-                            Text {
-                                visible: (modelData.precipProb || 0) > 0
-                                Layout.alignment: Qt.AlignHCenter
-                                text: String(modelData.precipProb) + "%"
-                                color: "#38bdf8"
-                                font.pixelSize: 11
-                                textFormat: Text.PlainText
+                        }
+                    }
+                }
+
+                // 3) Daily compact columns with stacked max/min (flat banner height < 148 px)
+                RowLayout {
+                    visible: root.effectiveTab === "daily" && !forecastArea.dailyUseList
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.verticalCenter: parent.verticalCenter
+                    height: Math.min(parent.height, 132)
+                    spacing: 6
+
+                    Repeater {
+                        model: root.dailyList.slice(0, forecastArea.dailyColCount)
+                        delegate: Rectangle {
+                            required property var modelData
+                            Layout.fillWidth: true
+                            Layout.preferredWidth: 0
+                            Layout.fillHeight: true
+                            radius: 10
+                            clip: true
+                            color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.52)
+                            border.width: 1
+                            border.color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.08)
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                width: Math.max(20, parent.width - 6)
+                                spacing: 2
+
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: WeatherLogic.formatDayShort(modelData.date, root.i18n)
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    elide: Text.ElideRight
+                                    textFormat: Text.PlainText
+                                }
+                                WeatherMod.WeatherIconGlyph {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    Layout.preferredWidth: 20
+                                    Layout.preferredHeight: 20
+                                    name: WeatherLogic.wmoIcon(modelData.code, true)
+                                    ink: root.prefs.showAmbientTint
+                                        ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, true))
+                                        : root.theme.accent
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: WeatherLogic.formatTempShort(modelData.max)
+                                    color: root.theme.text
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: WeatherLogic.formatTempShort(modelData.min)
+                                    color: root.theme.muted
+                                    font.pixelSize: 11
+                                    textFormat: Text.PlainText
+                                }
+                                Text {
+                                    visible: forecastArea.height >= 112
+                                    opacity: (modelData.precipProb || 0) > 0 ? 1.0 : 0.0
+                                    Layout.fillWidth: true
+                                    horizontalAlignment: Text.AlignHCenter
+                                    text: String(modelData.precipProb || 0) + "%"
+                                    color: "#38bdf8"
+                                    font.pixelSize: 10
+                                    textFormat: Text.PlainText
+                                }
                             }
                         }
                     }
@@ -467,46 +666,55 @@ Design.EdgeSurface {
 
         // Hourly horizontal strip
         RowLayout {
+            id: tallHourlyRow
             Layout.fillWidth: true
             Layout.preferredHeight: 86
             spacing: 6
+            readonly property int slotCount: Math.max(4, Math.min(6, Math.floor((width + 6) / 56)))
             Repeater {
-                model: root.hourlyList.slice(0, 6)
+                model: root.hourlyList.slice(0, tallHourlyRow.slotCount)
                 delegate: Rectangle {
                     required property var modelData
-                    Layout.fillWidth: true; Layout.fillHeight: true; radius: 8
+                    Layout.fillWidth: true; Layout.preferredWidth: 0; Layout.fillHeight: true; radius: 8; clip: true
                     color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.50)
                     ColumnLayout {
-                        anchors.fill: parent; anchors.margins: 5; spacing: 3
-                        Text { Layout.alignment: Qt.AlignHCenter; text: String(modelData.time || ""); color: root.theme.muted; font.pixelSize: 11; textFormat: Text.PlainText }
+                        anchors.centerIn: parent; width: Math.max(20, parent.width - 6); spacing: 3
+                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: String(modelData.time || ""); color: root.theme.muted; font.pixelSize: 11; elide: Text.ElideRight; textFormat: Text.PlainText }
                         WeatherMod.WeatherIconGlyph {
                             Layout.alignment: Qt.AlignHCenter; Layout.preferredWidth: 20; Layout.preferredHeight: 20
                             name: WeatherLogic.wmoIcon(modelData.code, modelData.isDay)
                             ink: root.prefs.showAmbientTint ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, modelData.isDay)) : root.theme.accent
                         }
-                        Text { Layout.alignment: Qt.AlignHCenter; text: WeatherLogic.formatTempShort(modelData.temp); color: root.theme.text; font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText }
+                        Text { Layout.fillWidth: true; horizontalAlignment: Text.AlignHCenter; text: WeatherLogic.formatTempShort(modelData.temp); color: root.theme.text; font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText }
                     }
                 }
             }
         }
 
-        // 5-day vertical forecast list
+        // 5-day vertical forecast list with min->max thermal range bar
         ColumnLayout {
+            id: tallDailyCol
             Layout.fillWidth: true
             Layout.fillHeight: true
             spacing: 4
+            readonly property var visibleDays: root.dailyList.slice(0, 5)
+            readonly property var bounds: WeatherLogic.dailyTempBounds(visibleDays)
             Repeater {
-                model: root.dailyList.slice(0, 5)
+                model: tallDailyCol.visibleDays
                 delegate: Rectangle {
                     required property var modelData
+                    readonly property var barMetrics: WeatherLogic.dailyBarMetrics(modelData, tallDailyCol.bounds)
                     Layout.fillWidth: true
                     Layout.fillHeight: true
+                    Layout.minimumHeight: 28
+                    Layout.maximumHeight: 42
                     radius: 8
-                    color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.36)
+                    clip: true
+                    color: Qt.rgba(root.surfaceCol.r, root.surfaceCol.g, root.surfaceCol.b, 0.42)
                     RowLayout {
                         anchors.fill: parent; anchors.leftMargin: 10; anchors.rightMargin: 10; spacing: 8
                         Text {
-                            Layout.preferredWidth: 42
+                            Layout.preferredWidth: 36
                             text: WeatherLogic.formatDayShort(modelData.date, root.i18n)
                             color: root.theme.text; font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText
                         }
@@ -516,17 +724,43 @@ Design.EdgeSurface {
                             ink: root.prefs.showAmbientTint ? Qt.color(WeatherLogic.wmoTintHex(modelData.code, true)) : root.theme.accent
                         }
                         Text {
-                            Layout.fillWidth: true
-                            text: WeatherLogic.wmoLabel(modelData.code, root.i18n)
-                            color: root.theme.muted; font.pixelSize: 11; elide: Text.ElideRight; textFormat: Text.PlainText
-                        }
-                        Text {
-                            visible: (modelData.precipProb || 0) > 0
-                            text: String(modelData.precipProb) + "%"
+                            opacity: (modelData.precipProb || 0) > 0 ? 1.0 : 0.0
+                            Layout.preferredWidth: 30
+                            horizontalAlignment: Text.AlignRight
+                            text: String(modelData.precipProb || 0) + "%"
                             color: "#38bdf8"; font.pixelSize: 11; textFormat: Text.PlainText
                         }
                         Text {
-                            text: WeatherLogic.formatTempShort(modelData.min) + " / " + WeatherLogic.formatTempShort(modelData.max)
+                            Layout.preferredWidth: 28
+                            horizontalAlignment: Text.AlignRight
+                            text: WeatherLogic.formatTempShort(modelData.min)
+                            color: root.theme.muted; font.pixelSize: 11; textFormat: Text.PlainText
+                        }
+                        Item {
+                            Layout.fillWidth: true
+                            Layout.minimumWidth: 32
+                            Layout.preferredHeight: 6
+                            Rectangle {
+                                anchors.fill: parent
+                                radius: 3
+                                color: Qt.rgba(root.textCol.r, root.textCol.g, root.textCol.b, 0.14)
+                            }
+                            Rectangle {
+                                x: Math.round(parent.width * barMetrics.startRatio)
+                                width: Math.max(8, Math.round(parent.width * barMetrics.widthRatio))
+                                height: parent.height
+                                radius: 3
+                                gradient: Gradient {
+                                    orientation: Gradient.Horizontal
+                                    GradientStop { position: 0.0; color: "#38bdf8" }
+                                    GradientStop { position: 1.0; color: "#f59e0b" }
+                                }
+                            }
+                        }
+                        Text {
+                            Layout.preferredWidth: 28
+                            horizontalAlignment: Text.AlignRight
+                            text: WeatherLogic.formatTempShort(modelData.max)
                             color: root.theme.text; font.pixelSize: 12; font.bold: true; textFormat: Text.PlainText
                         }
                     }

@@ -15,5 +15,6 @@ audio.ini
 studio.ini
 dashboard.json
 dashboard.*.json
-tenor-sdk-2026-12-44/
+tenor/
+tenor-sdk-*/
 modules/weather/bin/

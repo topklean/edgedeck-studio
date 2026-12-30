@@ -183,6 +183,35 @@ function formatDayShort(isoDate, t) {
     return _tr(t, "weather.day." + keys[idx], null, fallbacks[idx]);
 }
 
+function dailyTempBounds(list) {
+    if (!Array.isArray(list) || list.length === 0) return { min: 0, max: 1, span: 1 };
+    let lo = Infinity;
+    let hi = -Infinity;
+    for (let i = 0; i < list.length; i++) {
+        const d = list[i];
+        if (!d) continue;
+        const mn = Number(d.min);
+        const mx = Number(d.max);
+        if (Number.isFinite(mn) && mn < lo) lo = mn;
+        if (Number.isFinite(mx) && mx > hi) hi = mx;
+    }
+    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return { min: 0, max: 1, span: 1 };
+    return { min: lo, max: hi, span: Math.max(1, hi - lo) };
+}
+
+function dailyBarMetrics(day, bounds) {
+    if (!day || !bounds || !Number.isFinite(bounds.span) || bounds.span <= 0) {
+        return { startRatio: 0, widthRatio: 1 };
+    }
+    const mn = Number.isFinite(Number(day.min)) ? Number(day.min) : bounds.min;
+    const mx = Number.isFinite(Number(day.max)) ? Number(day.max) : bounds.max;
+    const rawStart = Math.max(0, Math.min(1, (mn - bounds.min) / bounds.span));
+    const rawEnd = Math.max(rawStart, Math.min(1, (mx - bounds.min) / bounds.span));
+    const widthRatio = Math.min(1, Math.max(0.14, rawEnd - rawStart));
+    const startRatio = Math.min(rawStart, Math.max(0, 1 - widthRatio));
+    return { startRatio: startRatio, widthRatio: widthRatio };
+}
+
 function demoForecast(units) {
     const imp = units === "imperial";
     const t = c => imp ? Math.round(c * 9 / 5 + 32) : c;

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
-SDK="${TENOR_SDK:-$ROOT/tenor-sdk-2026-12-44}"
+SDK="${TENOR_SDK:-$ROOT/tenor}"
 TENORC="$SDK/bin/tenorc"
 OUT="$ROOT/modules/weather/bin/weather_worker"
 

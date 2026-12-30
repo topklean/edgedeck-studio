@@ -63,6 +63,17 @@ eq(W.locationKey(48.85661, 2.35221, "metric"), "48.8566,2.3522|metric");
 const demo = W.demoForecast("metric");
 ok(demo.ok && demo.demo && demo.hourly.length === 6 && demo.daily.length === 5, "Demo forecast has 6 hourly and 5 daily entries");
 
+const bounds = W.dailyTempBounds(demo.daily);
+eq(bounds.min, 8);
+eq(bounds.max, 21);
+eq(bounds.span, 13);
+const m0 = W.dailyBarMetrics(demo.daily[0], bounds);
+ok(m0.startRatio >= 0 && m0.startRatio < 0.3 && m0.widthRatio > 0.5 && m0.startRatio + m0.widthRatio <= 1.0001, "dailyBarMetrics produces valid normalized thermal range");
+const flatBounds = W.dailyTempBounds([{ min: 10, max: 10 }]);
+eq(flatBounds.span, 1);
+const mFlat = W.dailyBarMetrics({ min: 10, max: 10 }, flatBounds);
+ok(mFlat.widthRatio >= 0.14 && mFlat.startRatio + mFlat.widthRatio <= 1, "dailyBarMetrics enforces minimum visible bar width");
+
 // 3. Integration wiring checks
 const tenorSrc = fs.readFileSync(path.join(root, "modules/weather/tenor/WeatherWorker.tenor"), "utf8");
 const svcQml = fs.readFileSync(path.join(root, "modules/weather/WeatherService.qml"), "utf8");

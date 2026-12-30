@@ -13,7 +13,7 @@ Widget météo et prévisions locales (`weather`) reposant sur un **worker natif
 ```bash
 ./modules/weather/build-tenor.sh
 ```
-*(Nécessite `tenor-sdk-2026-12-44/` et `clang` + `llvm`.)*
+*(Nécessite `tenor/` et `clang` + `llvm`.)*
 
 ## Validation
 - `node tests/test_weather.js`
