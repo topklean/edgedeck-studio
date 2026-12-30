@@ -1,17 +1,18 @@
-# État de développement — v0.8.19
+# État de développement — v0.8.20
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.19` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.19` — refonte UX du lecteur musical Lots A & B : sélecteur de playlists unique selon la largeur (`MusicPlaylistListContent.qml`), navigation retour clarifiée (`←` unique + **▶ Lecture**), barre supérieure fixe (tri + Grille/Liste déplacés dans la barre filtres), bandeau d’album fusionné (`~75–90 px` regagnés), cibles tactiles `32–42 px` & polices `≥ 11/13 px`, titre `0.95` ombré + pilules temps + 1er tap pochette = réveil chrome, option Studio **Retournement 3D 30 s** (`coverFlip3d`), bouton **Recentrer** sur le dock, icône `refresh` symétrique, EN/FR.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.20` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.20` — 6 nouveaux fonds animés audio-réactifs pour le lecteur musical (*Grille Synthwave*, *Vagues liquides*, *Faisceaux de scène*, *Courbes fluides*, *Pluie néon*, *Lucioles & braises*, total `11`), 3 nouvelles palettes (*Cyberpunk*, *Forêt émeraude*, *Ambre & Or*, total `7`), menu rapide fond élargi/scrollable (`460 px`) et traduction intégrale EN/FR.
 
-## Dernier lot livré — Refonte UX lecteur musical Lots A & B (`0.8.19`)
-- **Musique (`feat/music-ux-lot-a` → `main`)** :
-  - `modules/music/MusicPlaylistListContent.qml` (partagé `MusicPlaylistsSidebar.qml` ≥ 580 px / `MusicPlaylistDrawer.qml` < 580 px), `widgets/MusicPlayerWidget.qml` (`closeAllOverlays`, `mergedGroupHeader`, `groupBackBtn`, `backToNowPlayingBtn`, tri & Grille/Liste dans `trackFilterBar`), `modules/music/MusicNowPlayingView.qml` (titre `0.95` + ombre, pilules temps, 2-tap pochette, `coverFlip3d`), `modules/music/MusicTransportBar.qml` (poignée `30×36 px` + `dockRecenterBtn`), `modules/music/MusicTrackListView.qml` + `MusicGroupDetailView.qml` (`cœur` + `⋯`), `modules/music/MusicIconGlyph.qml` (`refresh` symétrique), `widgets/MusicPlayer.js`, `studio/StudioMusicPlayerProperties.qml`, `i18n/en.js` & `i18n/fr.js`.
-  - Validation : `test_music_player.js` (`381`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS** ; validation matérielle effectuée avant fusion.
+## Dernier lot livré — Nouveaux fonds animés & palettes lecteur musical (`0.8.20`)
+- **Musique (`feat/music-backdrop-styles` → `main`)** :
+  - `modules/music/MusicBackdrop.qml`, `widgets/MusicPlayer.js`, `modules/music/MusicBackdropQuickMenu.qml`, `i18n/en.js`, `i18n/fr.js`, `tests/test_music_player.js`.
+  - Validation : `test_music_player.js` (`386`), `test_i18n.js`, `scripts/test-qml.py lint` **PASS** ; validation matérielle effectuée avant fusion.
 
-## Lots précédents — `0.8.18` à `0.8.2`
+## Lots précédents — `0.8.19` à `0.8.2`
+- **`0.8.19`** : refonte UX du lecteur musical Lots A & B — sélecteur de playlists unique (`MusicPlaylistListContent.qml`), navigation retour clarifiée (`←` unique + **▶ Lecture**), barre supérieure fixe (tri + Grille/Liste dans la barre filtres), bandeau d’album fusionné (`~75–90 px` regagnés), cibles tactiles `32–42 px` & polices `≥ 11/13 px`, titre `0.95` ombré + pilules temps + 1er tap pochette = réveil chrome, option Studio retournement 3D 30 s (`coverFlip3d`), bouton Recentrer dock, icône `refresh` symétrique, EN/FR.
 - **`0.8.18`** : enrichissement de pochettes v2 (nettoyage tags, passes souples, repli piste, source Wikipédia/Wikimedia), rendu HD des pochettes (`512 px` miniatures / originale HD `768×768` sans flou `MultiEffect`), dos de pochette (`back.jpg`) au retournement 3D + rafraîchissement léger au *Ré-indexer*, et sélecteur de pochette manuel/en ligne (`MusicCoverPicker.qml` + **Fichier local…** non bloquant + **Réinitialiser**, EN/FR).
 - **`0.8.17`** : harmonisation du volume sonore du lecteur musical (**ReplayGain / EBU R128 LUFS**, lecture seule avec cache SQLite `track_loudness`, pré-analyse piste suivante, anti-clipping `-0,5 dBFS`, transition douce `180 ms`, contrôles Studio *Par piste / Par album* et cible `-18..-11 LUFS`, EN/FR).
 - **`0.8.16`** : intégration complète de la caméra **Insta360 Link / Link 2 / Link 2C** (worker stdlib M06 V4L2 + UVC XU Read-Modify-Write, `CameraService` M05, `profiles/<id>/cameras.json`, `Périphériques → Caméras`, catégorie **Caméra**, `10` actions M07 + `3` molettes Stream Deck+, widgets natifs `camera_control` avec aperçu direct libérable + fallback miroir OBS WebSocket et `camera_image` V4L2 auto-réparti, synchro live des gestes physiques, localisation intégrale EN/FR + règle permanente i18n dans `AGENTS.md`).

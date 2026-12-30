@@ -2,6 +2,14 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.20` (2026-12-30)
+
+### Lecteur de musique (`music_player`) — 6 nouveaux fonds animés audio-réactifs & 3 palettes bonus
+- **Nouveaux styles animés (`modules/music/MusicBackdrop.qml`, `widgets/MusicPlayer.js`)** : ajout de **6 styles audio-réactifs** (total `11`) : *Grille Synthwave* (`synthwave_grid`), *Vagues liquides* (`liquid_waves`), *Faisceaux de scène* (`stage_beams`), *Courbes fluides* (`flow_contours`), *Pluie néon (Lo-fi)* (`neon_rain`) et *Lucioles & braises* (`ember_drift`), compatibles avec la réactivité (`0–200 %`) et la vitesse (`20–300 %`).
+- **3 nouvelles palettes (`modules/music/MusicBackdrop.qml`, `widgets/MusicPlayer.js`)** : *Cyberpunk (Néon)*, *Forêt émeraude* et *Ambre & Or* (total `7`, adaptées aux thèmes sombres et clair).
+- **Menu rapide Fond d’écran & i18n (`modules/music/MusicBackdropQuickMenu.qml`, `i18n/fr.js`, `i18n/en.js`)** : carte élargie jusqu’à `460 px` avec défilement intégré sur `1280×360` et localisation complète EN/FR (`+9` clés).
+- **Validation** : `tests/test_music_player.js` (`386`), `tests/test_i18n.js`, `python3 scripts/test-qml.py lint` **PASS** ; validation matérielle effectuée avant fusion.
+
 ## `0.8.19` (2026-12-30)
 
 ### Lecteur de musique (`music_player`) — Refonte UX Lots A & B (navigation, confort tactile & lisibilité)
