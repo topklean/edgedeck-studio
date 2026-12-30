@@ -207,12 +207,12 @@ Item {
 
                 ColumnLayout {
                     Layout.fillWidth: true
-                    spacing: 0
+                    spacing: 1
                     Text {
                         Layout.fillWidth: true
                         text: row.modelData.title || row.modelData.fileName || host.tr("music.defaultTrack", null, "Piste")
                         color: row.isCurrent ? host.theme.accent : host.theme.text
-                        font.pixelSize: host.zFont(12)
+                        font.pixelSize: host.zFont(13)
                         font.bold: row.isCurrent
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
@@ -222,7 +222,7 @@ Item {
                         Layout.fillWidth: true
                         text: row.modelData.artist || ""
                         color: host.theme.muted
-                        font.pixelSize: host.zFont(10)
+                        font.pixelSize: host.zFont(11)
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
@@ -232,7 +232,7 @@ Item {
                     visible: (row.modelData.playCount || 0) > 0
                     text: "×" + row.modelData.playCount
                     color: host.theme.accent
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.bold: true
                     textFormat: Text.PlainText
                 }
@@ -241,7 +241,7 @@ Item {
                     visible: host.prefs.showFormatBadge && !!(row.modelData.format)
                     text: row.modelData.format || ""
                     color: row.modelData.lossless ? host.theme.accent : host.theme.muted
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.bold: !!row.modelData.lossless
                     textFormat: Text.PlainText
                 }
@@ -250,15 +250,15 @@ Item {
                     visible: (row.modelData.duration || 0) > 0
                     text: MusicLogic.formatTime((row.modelData.duration || 0) * 1000)
                     color: host.theme.muted
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     textFormat: Text.PlainText
                 }
 
                 Rectangle {
                     visible: !host.preview && host.addingTracksMode
-                    Layout.preferredWidth: 24
-                    Layout.preferredHeight: 24
-                    radius: 12
+                    Layout.preferredWidth: 32
+                    Layout.preferredHeight: 32
+                    radius: 16
                     color: row.alreadyInPlaylist
                         ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22)
                         : "transparent"
@@ -266,7 +266,7 @@ Item {
                     border.color: row.alreadyInPlaylist ? host.theme.accent : Qt.rgba(host.borderCol.r, host.borderCol.g, host.borderCol.b, 0.6)
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 14; height: 14
+                        width: 16; height: 16
                         name: row.alreadyInPlaylist ? "check" : "plus"
                         ink: row.alreadyInPlaylist ? host.theme.accent : host.theme.text
                     }
@@ -274,18 +274,18 @@ Item {
 
                 Rectangle {
                     visible: !host.preview && !host.addingTracksMode && !!(row.modelData && row.modelData.path)
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    radius: 16
+                    Layout.preferredWidth: 36
+                    Layout.preferredHeight: 36
+                    radius: 18
                     color: favRowArea.containsMouse
                         ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.16)
                         : "transparent"
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 18; height: 18
+                        width: 19; height: 19
                         name: row.isFavorite ? "heartFilled" : "heart"
                         ink: row.isFavorite ? host.theme.accent : host.theme.muted
-                        opacity: row.isFavorite ? 1.0 : (favRowArea.containsMouse || rowMouse.containsMouse ? 0.88 : 0.44)
+                        opacity: row.isFavorite ? 1.0 : (favRowArea.containsMouse || rowMouse.containsMouse ? 0.88 : 0.48)
                     }
                     MouseArea {
                         id: favRowArea
@@ -301,18 +301,18 @@ Item {
 
                 Rectangle {
                     visible: !host.preview && !host.addingTracksMode && !!(row.modelData && row.modelData.path)
-                    Layout.preferredWidth: 32
-                    Layout.preferredHeight: 32
-                    radius: 16
+                    Layout.preferredWidth: 36
+                    Layout.preferredHeight: 36
+                    radius: 18
                     color: moreRowArea.containsMouse
                         ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.18)
                         : "transparent"
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 19; height: 19
+                        width: 20; height: 20
                         name: "more"
                         ink: moreRowArea.containsMouse ? host.theme.accent : host.theme.muted
-                        opacity: moreRowArea.containsMouse || rowMouse.containsMouse ? 0.95 : 0.50
+                        opacity: moreRowArea.containsMouse || rowMouse.containsMouse ? 0.95 : 0.52
                     }
                     MouseArea {
                         id: moreRowArea
@@ -326,8 +326,8 @@ Item {
                 Item {
                     id: dragHandle
                     visible: host.canReorderTracks
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 36
                     MusicIconGlyph {
                         anchors.centerIn: parent
                         width: 18; height: 18
@@ -373,8 +373,8 @@ Item {
 
                 Item {
                     visible: !host.preview && !host.addingTracksMode && host.currentPlaylistEditable
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 32
+                    Layout.preferredWidth: 34
+                    Layout.preferredHeight: 36
                     MusicIconGlyph {
                         anchors.centerIn: parent; width: 18; height: 18; name: "close"
                         ink: removeTrackArea.containsMouse ? "#ef7777" : host.theme.muted

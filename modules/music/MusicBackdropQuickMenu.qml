@@ -46,16 +46,17 @@ Item {
                     Layout.fillWidth: true
                     text: host.tr("music.backdropQuickTitle", null, "FOND D’ÉCRAN")
                     color: host.theme.accent
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.bold: true
-                    font.letterSpacing: 0.7
+                    font.letterSpacing: 1
                     textFormat: Text.PlainText
                 }
                 MusicPlayerBtn {
                     theme: quickOverlay.host.theme
                     preview: quickOverlay.host.preview
-                    btnSize: 22
+                    btnSize: 32
                     glyph: "close"
+                    glyphSize: 15
                     onClicked: quickOverlay.host.backdropMenuOpen = false
                 }
             }

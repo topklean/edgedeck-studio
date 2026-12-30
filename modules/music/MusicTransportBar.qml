@@ -8,12 +8,13 @@ import QtQuick.Layouts
 Rectangle {
     id: transportBar
     required property var host
+    property bool dockMoved: false
     readonly property real controlsImplicitWidth: transportControlsRow.implicitWidth
     readonly property bool compactBar: parent ? parent.width < 560 : width < 560
     readonly property bool ultraCompact: parent ? parent.width < 420 : width < 420
 
     implicitWidth: barContentRow.implicitWidth + (ultraCompact ? 16 : 26)
-    radius: Math.min(height / 2, 24)
+    radius: Math.min(height / 2, 26)
     clip: true
     color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.74)
     border.width: 1
@@ -24,24 +25,24 @@ Rectangle {
         anchors.centerIn: parent
         spacing: transportBar.ultraCompact ? 4 : 7
 
-        // DRAG GRIP ("sabot de déplacement") — first control, drag to reposition dock, double-click to recenter
+        // DRAG GRIP ("sabot de déplacement") — touch-friendly 30px target, drag to reposition dock, double-click to recenter
         Item {
             id: dockDragGrip
             visible: !host.preview
-            Layout.preferredWidth: 18
-            Layout.preferredHeight: 30
-            opacity: dockDragArea.containsMouse || dockDragArea.pressed ? 0.95 : 0.45
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 36
+            opacity: dockDragArea.containsMouse || dockDragArea.pressed ? 0.98 : 0.62
             Behavior on opacity { NumberAnimation { duration: 120 } }
 
             Grid {
                 anchors.centerIn: parent
                 columns: 2
-                rowSpacing: 3
-                columnSpacing: 3
+                rowSpacing: 4
+                columnSpacing: 4
                 Repeater {
                     model: 6
                     Rectangle {
-                        width: 2.5; height: 2.5; radius: 1.5
+                        width: 3; height: 3; radius: 1.5
                         color: dockDragArea.pressed ? host.theme.accent : host.theme.text
                     }
                 }
@@ -86,6 +87,19 @@ Rectangle {
             }
         }
 
+        // One-tap Recenter button (visible whenever dock has been dragged off-center)
+        MusicPlayerBtn {
+            id: dockRecenterBtn
+            visible: !host.preview && transportBar.dockMoved
+            theme: host.theme
+            preview: host.preview
+            btnSize: 32
+            glyph: "refresh"
+            glyphSize: 15
+            tip: host.tr("music.recenterDockTip", null, "Recentrer la barre de lecture")
+            onClicked: host.resetDockPosition()
+        }
+
         // LEFT: Favorite heart
         RowLayout {
             spacing: 5
@@ -95,7 +109,7 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "ghost"
-                btnSize: host.compactHeight ? 28 : 34
+                btnSize: host.compactHeight ? 32 : 36
                 activeState: host.isCurrentFavorite
                 enabled: !host.preview && !!host.currentTrack
                 Accessible.name: host.isCurrentFavorite
@@ -131,7 +145,7 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "ghost"
-                btnSize: host.compactHeight ? 28 : 34
+                btnSize: host.compactHeight ? 32 : 36
                 activeState: host.shuffle
                 enabled: !host.preview
                 Accessible.name: host.tr("music.shuffleAccessible", null, "Lecture aléatoire")
@@ -139,7 +153,7 @@ Rectangle {
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 16; height: 16
+                        width: 17; height: 17
                         name: "shuffle"
                         ink: host.shuffle ? host.theme.accent : host.theme.muted
                     }
@@ -150,14 +164,14 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "subtle"
-                btnSize: host.compactHeight ? 28 : 34
+                btnSize: host.compactHeight ? 32 : 36
                 enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
                 Accessible.name: host.tr("music.prevAccessible", null, "Piste précédente")
                 onClicked: host.playPrevious()
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 16; height: 16
+                        width: 17; height: 17
                         name: "prev"
                         ink: host.theme.text
                     }
@@ -168,7 +182,7 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "primary"
-                btnSize: host.compactHeight ? 34 : 40
+                btnSize: host.compactHeight ? 36 : 42
                 enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
                 Accessible.name: host.isPlaying
                     ? host.tr("music.pauseAccessible", null, "Pause")
@@ -177,7 +191,7 @@ Rectangle {
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: host.compactHeight ? 17 : 19
+                        width: host.compactHeight ? 18 : 20
                         height: width
                         name: host.isPlaying ? "pause" : "play"
                         ink: host.theme.black || "#070a10"
@@ -189,14 +203,14 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "subtle"
-                btnSize: host.compactHeight ? 28 : 34
+                btnSize: host.compactHeight ? 32 : 36
                 enabled: !host.preview && (host.totalTracksCount > 0 || host.tracks.length > 0 || !!host.currentTrack)
                 Accessible.name: host.tr("music.nextAccessible", null, "Piste suivante")
                 onClicked: host.playNext(false)
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 16; height: 16
+                        width: 17; height: 17
                         name: "next"
                         ink: host.theme.text
                     }
@@ -208,7 +222,7 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "ghost"
-                btnSize: host.compactHeight ? 28 : 34
+                btnSize: host.compactHeight ? 32 : 36
                 activeState: host.repeatMode !== "none"
                 enabled: !host.preview
                 Accessible.name: host.tr("music.repeatAccessible", null, "Répétition")
@@ -216,7 +230,7 @@ Rectangle {
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 16; height: 16
+                        width: 17; height: 17
                         name: "repeat"
                         ink: host.repeatMode !== "none" ? host.theme.accent : host.theme.muted
                     }
@@ -225,7 +239,7 @@ Rectangle {
                         anchors.centerIn: parent
                         text: "1"
                         color: host.theme.accent
-                        font.pixelSize: 9
+                        font.pixelSize: 10
                         font.bold: true
                         textFormat: Text.PlainText
                     }
@@ -250,7 +264,7 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "ghost"
-                btnSize: host.compactHeight ? 28 : 32
+                btnSize: host.compactHeight ? 32 : 34
                 activeState: host.muted
                 enabled: !host.preview
                 Accessible.name: host.muted
@@ -260,7 +274,7 @@ Rectangle {
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 16; height: 16
+                        width: 17; height: 17
                         name: "volume"
                         level: host.muted ? 0 : host.volumeLevel
                         ink: host.muted ? "#ef7777" : host.theme.text
@@ -272,8 +286,8 @@ Rectangle {
             Item {
                 id: volSlider
                 visible: !transportBar.compactBar
-                Layout.preferredWidth: host.compactHeight ? 54 : 70
-                Layout.preferredHeight: 28
+                Layout.preferredWidth: host.compactHeight ? 58 : 74
+                Layout.preferredHeight: 34
                 readonly property real visualVol: host.muted ? 0 : host.volumeLevel
                 Rectangle {
                     anchors.verticalCenter: parent.verticalCenter
@@ -319,9 +333,9 @@ Rectangle {
             Rectangle {
                 id: queueToggleBtn
                 visible: !host.preview
-                Layout.preferredHeight: 28
-                implicitWidth: queueToggleRow.implicitWidth + 12
-                radius: 14
+                Layout.preferredHeight: 34
+                implicitWidth: Math.max(34, queueToggleRow.implicitWidth + 14)
+                radius: 17
                 color: host.queuePanelOpen
                     ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.24)
                     : (queueBtnArea.containsMouse ? Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.10) : "transparent")
@@ -332,7 +346,7 @@ Rectangle {
                     anchors.centerIn: parent
                     spacing: 4
                     MusicIconGlyph {
-                        Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
                         name: "queue"
                         ink: (host.queuePanelOpen || host.playQueue.length > 0) ? host.theme.accent : host.theme.muted
                     }
@@ -340,7 +354,7 @@ Rectangle {
                         visible: host.playQueue.length > 0
                         text: String(host.playQueue.length)
                         color: host.theme.accent
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         font.bold: true
                         textFormat: Text.PlainText
                     }
@@ -365,7 +379,7 @@ Rectangle {
                 theme: host.theme
                 isPlaying: host.isPlaying
                 variant: "ghost"
-                btnSize: host.compactHeight ? 28 : 30
+                btnSize: host.compactHeight ? 32 : 34
                 activeState: host.backdropMenuOpen
                 Accessible.name: host.tr("music.backdropQuickTip", null, "Changer le fond d’écran")
                 onClicked: {
@@ -376,7 +390,7 @@ Rectangle {
                 contentItem: Item {
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 15; height: 15
+                        width: 16; height: 16
                         name: "backdrop"
                         ink: host.backdropMenuOpen ? host.theme.accent : host.theme.muted
                     }
@@ -386,9 +400,9 @@ Rectangle {
             // Library <-> Now Playing toggle pill
             Rectangle {
                 id: libraryToggleBtn
-                Layout.preferredHeight: 30
-                implicitWidth: libToggleRow.implicitWidth + (transportBar.compactBar ? 14 : 16)
-                radius: 15
+                Layout.preferredHeight: 34
+                implicitWidth: Math.max(36, libToggleRow.implicitWidth + (transportBar.compactBar ? 16 : 18))
+                radius: 17
                 color: host.libraryOpen
                     ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.28)
                     : (libBtnArea.containsMouse
@@ -399,9 +413,9 @@ Rectangle {
                 RowLayout {
                     id: libToggleRow
                     anchors.centerIn: parent
-                    spacing: 5
+                    spacing: 6
                     MusicIconGlyph {
-                        Layout.preferredWidth: 14; Layout.preferredHeight: 14
+                        Layout.preferredWidth: 16; Layout.preferredHeight: 16
                         name: host.libraryOpen ? "back" : "library"
                         ink: host.libraryOpen ? host.theme.accent : host.theme.text
                     }
@@ -411,7 +425,7 @@ Rectangle {
                             ? host.tr("music.nowPlayingBtn", null, "Lecture")
                             : host.tr("music.libraryBtn", null, "Bibliothèque")
                         color: host.libraryOpen ? host.theme.accent : host.theme.text
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         font.bold: true
                         textFormat: Text.PlainText
                     }

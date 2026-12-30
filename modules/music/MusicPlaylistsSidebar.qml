@@ -35,8 +35,8 @@ Rectangle {
                 Layout.fillWidth: true
                 text: host.tr("music.playlistsHeading", { count: host.playlists.length }, "PLAYLISTS · " + host.playlists.length)
                 color: host.theme.text
-                opacity: 0.78
-                font.pixelSize: 10
+                opacity: 0.82
+                font.pixelSize: 11
                 font.bold: true
                 font.letterSpacing: 1
                 elide: Text.ElideRight
@@ -45,9 +45,9 @@ Rectangle {
             MusicPlayerBtn {
                 theme: host.theme
                 preview: host.preview
-                btnSize: 26
+                btnSize: 32
                 glyph: "refresh"
-                glyphSize: 13
+                glyphSize: 15
                 tip: host.tr("music.refreshLibraryTip", null, "Actualiser la bibliothèque")
                 onClicked: host.refreshLibrary()
             }
@@ -65,8 +65,8 @@ Rectangle {
         // Bottom "+ Nouvelle playlist" subtle glass button
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 30
-            radius: 9
+            Layout.preferredHeight: 36
+            radius: 10
             color: newPlBtnArea.containsMouse
                 ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22)
                 : Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.42)
@@ -76,16 +76,16 @@ Rectangle {
                 : Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.10)
             RowLayout {
                 anchors.centerIn: parent
-                spacing: 5
+                spacing: 6
                 MusicIconGlyph {
-                    Layout.preferredWidth: 12; Layout.preferredHeight: 12
+                    Layout.preferredWidth: 14; Layout.preferredHeight: 14
                     name: "plus"
                     ink: newPlBtnArea.containsMouse ? host.theme.accent : host.theme.text
                 }
                 Text {
                     text: host.tr("music.newPlaylistShort", null, "Nouvelle playlist")
                     color: newPlBtnArea.containsMouse ? host.theme.accent : host.theme.text
-                    font.pixelSize: 11
+                    font.pixelSize: 12
                     font.bold: true
                     textFormat: Text.PlainText
                 }
@@ -109,7 +109,7 @@ Rectangle {
             id: sidebarNowPlayingCard
             visible: !!host.currentTrack
             Layout.fillWidth: true
-            Layout.preferredHeight: 46
+            Layout.preferredHeight: 54
             radius: 10
             color: sbNowArea.containsMouse
                 ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.22)
@@ -135,8 +135,8 @@ Rectangle {
                 spacing: 8
 
                 Rectangle {
-                    Layout.preferredWidth: 34; Layout.preferredHeight: 34
-                    radius: 7
+                    Layout.preferredWidth: 38; Layout.preferredHeight: 38
+                    radius: 8
                     color: host.theme.panel
                     clip: true
                     Image {
@@ -148,7 +148,7 @@ Rectangle {
                     }
                     MusicIconGlyph {
                         anchors.centerIn: parent
-                        width: 14; height: 14
+                        width: 16; height: 16
                         name: "playlist"
                         ink: host.theme.accent
                         visible: !host.currentCoverUrl
@@ -162,7 +162,7 @@ Rectangle {
                         Layout.fillWidth: true
                         text: host.currentTitle
                         color: host.theme.text
-                        font.pixelSize: 11
+                        font.pixelSize: 12
                         font.bold: true
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
@@ -171,7 +171,7 @@ Rectangle {
                         Layout.fillWidth: true
                         text: host.currentSubtitle
                         color: host.theme.muted
-                        font.pixelSize: 9
+                        font.pixelSize: 11
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
@@ -180,10 +180,10 @@ Rectangle {
                 MusicPlayerBtn {
                     theme: host.theme
                     preview: host.preview
-                    btnSize: 26
+                    btnSize: 34
                     primary: host.isPlaying
                     glyph: host.isPlaying ? "pause" : "play"
-                    glyphSize: 12
+                    glyphSize: 15
                     onClicked: host.togglePlayPause()
                 }
             }

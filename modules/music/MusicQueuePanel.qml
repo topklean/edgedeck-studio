@@ -25,7 +25,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: host.tr("music.queueHeading", { count: host.playQueue.length }, "FILE « À SUIVRE » · " + host.playQueue.length)
                 color: host.theme.accent
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
@@ -34,17 +34,18 @@ Rectangle {
                 theme: host.theme
                 preview: host.preview
                 visible: host.playQueue.length > 0
-                btnSize: 24
+                btnSize: 32
                 danger: true
                 caption: host.tr("music.queueClearCaption", null, "Vider")
+                captionSize: 11
                 tip: host.tr("music.queueClearTip", null, "Vider la file d'attente")
                 onClicked: host.clearQueue()
             }
             MusicPlayerBtn {
                 theme: host.theme
                 preview: host.preview
-                btnSize: 24
-                glyph: "close"; glyphSize: 13
+                btnSize: 32
+                glyph: "close"; glyphSize: 15
                 tip: host.tr("music.queueCloseTip", null, "Fermer la file")
                 onClicked: host.queuePanelOpen = false
             }
@@ -61,8 +62,8 @@ Rectangle {
                 required property int index
                 required property var modelData
                 width: ListView.view.width
-                height: 36
-                radius: 5
+                height: 44
+                radius: 8
                 color: qRowArea.containsMouse
                     ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.16)
                     : host.theme.surface
@@ -82,18 +83,18 @@ Rectangle {
                     Text {
                         text: String(qRow.index + 1)
                         color: host.theme.accent
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         font.bold: true
                         textFormat: Text.PlainText
                     }
                     ColumnLayout {
                         Layout.fillWidth: true
-                        spacing: 0
+                        spacing: 1
                         Text {
                             Layout.fillWidth: true
                             text: qRow.modelData.title || qRow.modelData.fileName || host.tr("music.defaultTrack", null, "Piste")
                             color: host.theme.text
-                            font.pixelSize: 12
+                            font.pixelSize: 13
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                         }
@@ -102,7 +103,7 @@ Rectangle {
                             Layout.fillWidth: true
                             text: qRow.modelData.artist || ""
                             color: host.theme.muted
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                         }
@@ -111,32 +112,32 @@ Rectangle {
                         theme: host.theme
                         preview: host.preview
                         visible: qRow.index > 0
-                        btnSize: 22
+                        btnSize: 32
                         tip: host.tr("music.queueMoveUpTip", null, "Monter dans la file")
                         onClicked: host.moveQueueAt(qRow.index, qRow.index - 1)
                         contentItem: Item {
-                            MusicIconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "up"; ink: host.theme.muted }
+                            MusicIconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "up"; ink: host.theme.muted }
                         }
                     }
                     MusicPlayerBtn {
                         theme: host.theme
                         preview: host.preview
                         visible: qRow.index + 1 < host.playQueue.length
-                        btnSize: 22
+                        btnSize: 32
                         tip: host.tr("music.queueMoveDownTip", null, "Descendre dans la file")
                         onClicked: host.moveQueueAt(qRow.index, qRow.index + 1)
                         contentItem: Item {
-                            MusicIconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "down"; ink: host.theme.muted }
+                            MusicIconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "down"; ink: host.theme.muted }
                         }
                     }
                     MusicPlayerBtn {
                         theme: host.theme
                         preview: host.preview
-                        btnSize: 22
+                        btnSize: 32
                         tip: host.tr("music.queueRemoveTip", null, "Retirer de la file")
                         onClicked: host.removeQueueAt(qRow.index)
                         contentItem: Item {
-                            MusicIconGlyph { anchors.centerIn: parent; width: 12; height: 12; name: "close"; ink: "#ef7777" }
+                            MusicIconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "close"; ink: "#ef7777" }
                         }
                     }
                 }

@@ -69,8 +69,15 @@ Item {
         id: coverFlipTimer
         interval: 30000
         repeat: true
-        running: !host.preview && host.activePage && !host.libraryOpen
+        running: !host.preview && host.activePage && !host.libraryOpen && host.prefs.coverFlip3d
         onTriggered: if (!coverFlipAnim.running) coverFlipAnim.start()
+        onRunningChanged: {
+            if (!host.prefs.coverFlip3d) {
+                coverFlipAnim.stop()
+                nowPlayingRoot.coverFlipAngle = 0
+                nowPlayingRoot.coverFlipScale = 1.0
+            }
+        }
     }
 
     // FULL-HEIGHT FRAMELESS WAVEFORM LAYER (z: 1 — underneath cover, text and dock, above backdrop only)
@@ -228,7 +235,13 @@ Item {
                 enabled: !host.preview && !!host.currentTrack
                 hoverEnabled: true
                 cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                property bool _chromeWasAwake: true
+                onPressed: _chromeWasAwake = host.chromeActive
                 onClicked: {
+                    if (!_chromeWasAwake) {
+                        host.wakeChrome()
+                        return
+                    }
                     host.wakeChrome()
                     host.locateCurrentTrackInLibrary()
                 }
@@ -260,17 +273,41 @@ Item {
                 }
             }
 
-            Text {
+            Item {
                 Layout.fillWidth: true
-                text: host.currentTitle
-                color: host.theme.text
-                opacity: 0.68
-                font.pixelSize: nowPlayingRoot.narrowLayout ? 16 : (host.compactHeight ? 18 : 24)
-                font.bold: true
-                maximumLineCount: 2
-                wrapMode: Text.WordWrap
-                elide: Text.ElideRight
-                textFormat: Text.PlainText
+                implicitHeight: titleMainTxt.implicitHeight
+
+                // Soft shadow behind track title for crisp legibility over any backdrop/waveform
+                Text {
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    anchors.topMargin: 2
+                    text: titleMainTxt.text
+                    color: "#000000"
+                    opacity: 0.52
+                    font.pixelSize: titleMainTxt.font.pixelSize
+                    font.bold: true
+                    maximumLineCount: 2
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
+                Text {
+                    id: titleMainTxt
+                    anchors.left: parent.left
+                    anchors.right: parent.right
+                    anchors.top: parent.top
+                    text: host.currentTitle
+                    color: host.theme.text
+                    opacity: 0.95
+                    font.pixelSize: nowPlayingRoot.narrowLayout ? 16 : (host.compactHeight ? 18 : 24)
+                    font.bold: true
+                    maximumLineCount: 2
+                    wrapMode: Text.WordWrap
+                    elide: Text.ElideRight
+                    textFormat: Text.PlainText
+                }
             }
 
             RowLayout {
@@ -285,7 +322,7 @@ Item {
                         anchors.right: parent.right
                         text: host.currentSubtitle
                         color: artistAlbumClickArea.containsMouse ? host.theme.accent : host.theme.muted
-                        font.pixelSize: nowPlayingRoot.narrowLayout ? 12 : (host.compactHeight ? 13 : 15)
+                        font.pixelSize: nowPlayingRoot.narrowLayout ? 13 : (host.compactHeight ? 13 : 15)
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
@@ -303,20 +340,20 @@ Item {
                     visible: host.prefs.showFormatBadge && host.currentFormatLabel.length > 0
                     text: host.currentFormatLabel
                     color: host.currentTrackLossless ? host.theme.accent : host.theme.muted
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.bold: host.currentTrackLossless
-                    opacity: 0.85
+                    opacity: 0.90
                     textFormat: Text.PlainText
                 }
             }
         }
 
-        // Bottom: Elapsed / Duration row (above floating dock, auto-fades on idle)
+        // Bottom: Elapsed / Duration pills (above floating dock, auto-fades on idle)
         RowLayout {
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.bottom: parent.bottom
-            anchors.bottomMargin: host.compactHeight ? 50 : 60
+            anchors.bottomMargin: host.compactHeight ? 54 : 64
             spacing: 8
             opacity: nowPlayingRoot.chromeTargetOpacity
             Behavior on opacity {
@@ -325,18 +362,42 @@ Item {
                     easing.type: Easing.InOutCubic
                 }
             }
-            Text {
-                text: MusicLogic.formatTime(host.positionMs)
-                color: host.theme.muted
-                font.pixelSize: 11
-                textFormat: Text.PlainText
+            Rectangle {
+                id: elapsedTimePill
+                implicitWidth: elapsedTimeTxt.implicitWidth + 14
+                implicitHeight: elapsedTimeTxt.implicitHeight + 6
+                radius: 10
+                color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.62)
+                border.width: 1
+                border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
+                Text {
+                    id: elapsedTimeTxt
+                    anchors.centerIn: parent
+                    text: MusicLogic.formatTime(host.positionMs)
+                    color: host.theme.text
+                    font.pixelSize: 12
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
             }
             Item { Layout.fillWidth: true }
-            Text {
-                text: MusicLogic.formatTime(host.durationMs)
-                color: host.theme.muted
-                font.pixelSize: 11
-                textFormat: Text.PlainText
+            Rectangle {
+                id: durationTimePill
+                implicitWidth: durationTimeTxt.implicitWidth + 14
+                implicitHeight: durationTimeTxt.implicitHeight + 6
+                radius: 10
+                color: Qt.rgba(host.panelCol.r, host.panelCol.g, host.panelCol.b, 0.62)
+                border.width: 1
+                border.color: Qt.rgba(host.textCol.r, host.textCol.g, host.textCol.b, 0.14)
+                Text {
+                    id: durationTimeTxt
+                    anchors.centerIn: parent
+                    text: MusicLogic.formatTime(host.durationMs)
+                    color: host.theme.text
+                    font.pixelSize: 12
+                    font.bold: true
+                    textFormat: Text.PlainText
+                }
             }
         }
     }

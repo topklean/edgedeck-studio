@@ -26,7 +26,7 @@ Rectangle {
                 Layout.fillWidth: true
                 text: host.tr("music.addTargetHeading", { label: host.pendingAddLabel }, "Ajouter « " + host.pendingAddLabel + " » à :")
                 color: host.theme.accent
-                font.pixelSize: 11
+                font.pixelSize: 12
                 font.bold: true
                 elide: Text.ElideRight
                 textFormat: Text.PlainText
@@ -34,7 +34,7 @@ Rectangle {
             MusicPlayerBtn {
                 theme: host.theme
                 preview: host.preview
-                btnSize: 24
+                btnSize: 32
                 tip: host.tr("music.cancel", null, "Annuler")
                 onClicked: {
                     host.targetPickerOpen = false
@@ -42,7 +42,7 @@ Rectangle {
                     host.pendingAddLabel = ""
                 }
                 contentItem: Item {
-                    MusicIconGlyph { anchors.centerIn: parent; width: 13; height: 13; name: "close"; ink: host.theme.muted }
+                    MusicIconGlyph { anchors.centerIn: parent; width: 15; height: 15; name: "close"; ink: host.theme.muted }
                 }
             }
         }
@@ -56,8 +56,8 @@ Rectangle {
             delegate: Rectangle {
                 required property var modelData
                 width: ListView.view.width
-                height: 34
-                radius: 5
+                height: 40
+                radius: 8
                 color: targetChoiceArea.containsMouse
                     ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.18)
                     : host.theme.surface
@@ -76,14 +76,14 @@ Rectangle {
                         Layout.fillWidth: true
                         text: modelData.name
                         color: host.theme.text
-                        font.pixelSize: 12
+                        font.pixelSize: 13
                         elide: Text.ElideRight
                         textFormat: Text.PlainText
                     }
                     Text {
                         text: MusicLogic.formatPlaylistMeta(modelData.count, modelData.totalDuration, "")
                         color: host.theme.muted
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         textFormat: Text.PlainText
                     }
                 }
@@ -101,10 +101,10 @@ Rectangle {
             theme: host.theme
             preview: host.preview
             Layout.fillWidth: true
-            btnSize: 28
+            btnSize: 34
             activeState: true
             caption: host.tr("music.createNewPlaylistBtn", null, "+ Créer une nouvelle playlist")
-            captionSize: 11
+            captionSize: 12
             onClicked: targetPlaylistPicker.createNewRequested()
         }
     }

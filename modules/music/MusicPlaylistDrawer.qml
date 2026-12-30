@@ -110,9 +110,9 @@ Item {
                         MusicPlayerBtn {
                             theme: host.theme
                             preview: host.preview
-                            btnSize: 28
+                            btnSize: 34
                             activeState: host.creatingPlaylist
-                            glyph: "plus"; glyphSize: 14
+                            glyph: "plus"; glyphSize: 16
                             glyphColor: host.creatingPlaylist ? host.theme.accent : host.theme.text
                             tip: host.tr("music.newPlaylistTip", null, "Nouvelle playlist (.m3u8)")
                             onClicked: {
@@ -125,8 +125,8 @@ Item {
                         MusicPlayerBtn {
                             theme: host.theme
                             preview: host.preview
-                            btnSize: 28
-                            glyph: "refresh"; glyphSize: 14
+                            btnSize: 34
+                            glyph: "refresh"; glyphSize: 16
                             tip: host.tr("music.refreshLibraryTip", null, "Actualiser la bibliothèque")
                             onClicked: host.refreshLibrary()
                         }
@@ -134,8 +134,8 @@ Item {
                         MusicPlayerBtn {
                             theme: host.theme
                             preview: host.preview
-                            btnSize: 28
-                            glyph: "up"; glyphSize: 14
+                            btnSize: 34
+                            glyph: "up"; glyphSize: 16
                             glyphColor: host.theme.text
                             tip: host.tr("music.closeDrawerTip", null, "Fermer le tiroir")
                             onClicked: drawer.opened = false

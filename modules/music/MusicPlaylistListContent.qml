@@ -25,8 +25,8 @@ ColumnLayout {
 
         Rectangle {
             Layout.fillWidth: true
-            Layout.preferredHeight: 28
-            radius: playlistContent.compact ? 8 : 5
+            Layout.preferredHeight: 34
+            radius: playlistContent.compact ? 8 : 6
             color: playlistContent.compact
                 ? Qt.rgba(host.surfaceCol.r, host.surfaceCol.g, host.surfaceCol.b, 0.72)
                 : host.theme.surface
@@ -41,7 +41,7 @@ ColumnLayout {
                 anchors.leftMargin: 8; anchors.rightMargin: 8
                 verticalAlignment: TextInput.AlignVCenter
                 color: host.theme.text
-                font.pixelSize: playlistContent.compact ? 11 : 12
+                font.pixelSize: 12
                 clip: true
                 maximumLength: 80
                 onVisibleChanged: if (visible) forceActiveFocus()
@@ -52,7 +52,7 @@ ColumnLayout {
                     verticalAlignment: TextInput.AlignVCenter
                     text: host.tr("music.newPlaylistPlaceholder", null, "Nom de la playlist (.m3u8)…")
                     color: host.theme.muted
-                    font.pixelSize: playlistContent.compact ? 11 : 12
+                    font.pixelSize: 12
                     visible: !newPlaylistInput.text
                     elide: Text.ElideRight
                     textFormat: Text.PlainText
@@ -64,11 +64,11 @@ ColumnLayout {
             id: createPlBtn
             theme: host.theme
             preview: host.preview
-            btnSize: 28
-            implicitWidth: playlistContent.compact ? 38 : 46
+            btnSize: 34
+            implicitWidth: playlistContent.compact ? 42 : 48
             primary: true
             caption: "OK"
-            captionSize: playlistContent.compact ? 10 : 11
+            captionSize: 11
             tip: host.tr("music.createPlaylistTip", null, "Créer la playlist")
             onClicked: {
                 const name = newPlaylistInput.text.trim()
@@ -121,8 +121,8 @@ ColumnLayout {
 
             width: Math.max(0, plListView.width - (playlistContent.compact ? 2 : 9))
             height: playlistContent.compact
-                ? (confirmingDelete ? 58 : (isRenaming ? 40 : 36))
-                : 46
+                ? (confirmingDelete ? 68 : (isRenaming ? 44 : 40))
+                : 50
             radius: playlistContent.compact ? 9 : 6
             color: active
                 ? Qt.rgba(host.accentCol.r, host.accentCol.g, host.accentCol.b, 0.20)
@@ -204,9 +204,9 @@ ColumnLayout {
                 MusicPlayerBtn {
                     theme: host.theme
                     preview: host.preview
-                    btnSize: 24
+                    btnSize: 30
                     primary: true
-                    glyph: "check"; glyphSize: 12
+                    glyph: "check"; glyphSize: 14
                     tip: host.tr("music.confirmRenameTip", null, "Valider le renommage")
                     onClicked: {
                         const v = renamePlInput.text.trim()
@@ -216,8 +216,8 @@ ColumnLayout {
                 MusicPlayerBtn {
                     theme: host.theme
                     preview: host.preview
-                    btnSize: 24
-                    glyph: "close"; glyphSize: 12
+                    btnSize: 30
+                    glyph: "close"; glyphSize: 14
                     tip: host.tr("music.cancel", null, "Annuler")
                     onClicked: host.renamingPlaylistId = ""
                 }
@@ -260,7 +260,7 @@ ColumnLayout {
                             color: plItem.active
                                 ? (playlistContent.compact ? host.theme.text : host.theme.accent)
                                 : (playlistContent.compact ? host.theme.muted : host.theme.text)
-                            font.pixelSize: 12
+                            font.pixelSize: 13
                             font.bold: plItem.active
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
@@ -270,7 +270,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                             text: MusicLogic.formatPlaylistMeta(plItem.modelData.count, plItem.modelData.totalDuration, plItem.modelData.format || "")
                             color: host.theme.muted
-                            font.pixelSize: 10
+                            font.pixelSize: 11
                             elide: Text.ElideRight
                             textFormat: Text.PlainText
                         }
@@ -281,22 +281,22 @@ ColumnLayout {
                         visible: playlistContent.compact && !(plItem.showCompactActions && (plItem.isManaged || plItemMouse.containsMouse))
                         text: String(plItem.modelData.count || 0)
                         color: plItem.active ? host.theme.accent : host.theme.muted
-                        opacity: 0.72
-                        font.pixelSize: 10
+                        opacity: 0.78
+                        font.pixelSize: 11
                         textFormat: Text.PlainText
                     }
 
                     // Inline actions (add tracks, rename, duplicate, delete)
                     RowLayout {
                         visible: !playlistContent.compact || (plItem.showCompactActions && !plItem.confirmingDelete && (plItem.isManaged || plItemMouse.containsMouse))
-                        spacing: playlistContent.compact ? 2 : 3
+                        spacing: playlistContent.compact ? 2 : 4
 
                         MusicPlayerBtn {
                             theme: host.theme; preview: host.preview
                             visible: plItem.isManaged && !plItem.confirmingDelete
-                            btnSize: playlistContent.compact ? 24 : 32
+                            btnSize: playlistContent.compact ? 30 : 34
                             glyph: playlistContent.compact ? "plus" : "addTracks"
-                            glyphSize: playlistContent.compact ? 12 : 17
+                            glyphSize: playlistContent.compact ? 14 : 17
                             glyphColor: host.theme.accent
                             tip: host.tr("music.addTracksToPlaylistTip", null, "Ajouter des pistes à cette playlist")
                             onClicked: host.openBuiltInTrackPickerFor(plItem.modelData.id)
@@ -305,9 +305,9 @@ ColumnLayout {
                         MusicPlayerBtn {
                             theme: host.theme; preview: host.preview
                             visible: plItem.isManaged && !plItem.isFavorites && !plItem.confirmingDelete
-                            btnSize: playlistContent.compact ? 24 : 32
+                            btnSize: playlistContent.compact ? 30 : 34
                             glyph: "edit"
-                            glyphSize: playlistContent.compact ? 12 : 17
+                            glyphSize: playlistContent.compact ? 14 : 17
                             tip: host.tr("music.renamePlaylistTip", null, "Renommer la playlist")
                             onClicked: {
                                 host.confirmDeleteId = ""
@@ -318,9 +318,9 @@ ColumnLayout {
                         MusicPlayerBtn {
                             theme: host.theme; preview: host.preview
                             visible: !plItem.confirmingDelete
-                            btnSize: playlistContent.compact ? 24 : 32
+                            btnSize: playlistContent.compact ? 30 : 34
                             glyph: "copy"
-                            glyphSize: playlistContent.compact ? 12 : 17
+                            glyphSize: playlistContent.compact ? 14 : 17
                             tip: host.tr("music.duplicatePlaylistTip", null, "Dupliquer en playlist .m3u8")
                             onClicked: host.duplicatePlaylistAction(plItem.modelData.id)
                         }
@@ -328,13 +328,13 @@ ColumnLayout {
                         MusicPlayerBtn {
                             theme: host.theme; preview: host.preview
                             visible: plItem.isManaged && (!playlistContent.compact || !plItem.confirmingDelete)
-                            btnSize: playlistContent.compact ? 24 : 32
-                            implicitWidth: (!playlistContent.compact && plItem.confirmingDelete) ? 68 : (playlistContent.compact ? 24 : 32)
+                            btnSize: playlistContent.compact ? 30 : 34
+                            implicitWidth: (!playlistContent.compact && plItem.confirmingDelete) ? 72 : (playlistContent.compact ? 30 : 34)
                             danger: playlistContent.compact || plItem.confirmingDelete
                             glyph: (!playlistContent.compact && plItem.confirmingDelete) ? "" : "trash"
-                            glyphSize: playlistContent.compact ? 12 : 17
+                            glyphSize: playlistContent.compact ? 14 : 17
                             caption: (!playlistContent.compact && plItem.confirmingDelete) ? host.tr("music.deleteConfirmCaption", null, "Suppr. ?") : ""
-                            captionSize: 10
+                            captionSize: 11
                             tip: plItem.confirmingDelete
                                 ? host.tr("music.deleteConfirmTip", null, "Cliquer pour supprimer la playlist")
                                 : host.tr("music.deletePlaylistTip", null, "Supprimer la playlist")
@@ -359,22 +359,22 @@ ColumnLayout {
                         Layout.fillWidth: true
                         text: host.tr("music.confirmDeleteShort", null, "Supprimer ?")
                         color: "#ef7777"
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         font.bold: true
                         textFormat: Text.PlainText
                     }
                     MusicPlayerBtn {
                         theme: host.theme; preview: host.preview
-                        btnSize: 22; danger: true
+                        btnSize: 28; danger: true
                         caption: host.tr("common.yes", null, "Oui")
-                        captionSize: 10
+                        captionSize: 11
                         onClicked: host.deleteManagedPlaylist(plItem.modelData.id)
                     }
                     MusicPlayerBtn {
                         theme: host.theme; preview: host.preview
-                        btnSize: 22
+                        btnSize: 28
                         caption: host.tr("common.no", null, "Non")
-                        captionSize: 10
+                        captionSize: 11
                         onClicked: host.confirmDeleteId = ""
                     }
                 }
