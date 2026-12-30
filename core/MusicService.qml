@@ -190,6 +190,7 @@ Item {
 
     // Session resume internal state
     property bool _sessionRestored: false
+    property bool _pendingResumeGroupRestore: false
     property string _pendingResumeTrackPath: ""
     property var _pendingResumeTrackObj: null
     property real _pendingResumePositionMs: 0
@@ -457,6 +458,7 @@ Item {
             const hasSavedSession = !!(data.session && typeof data.session === "object" && Number(data.session.updatedAt || 0) > 0)
             if (!svc._sessionRestored && svc.resumeSession && hasSavedSession) {
                 svc._sessionRestored = true
+                svc._lastExternalPlaylist = svc.externalActivePlaylist
                 const st = MusicLogic.normalizeSessionState(data.session)
                 if (st.playlistId) sessionPlId = st.playlistId
                 if (st.trackPath) {
@@ -466,6 +468,7 @@ Item {
                 }
                 svc.viewMode = st.viewMode || "tracks"
                 svc.selectedGroupKey = st.selectedGroupKey || ""
+                svc._pendingResumeGroupRestore = (svc.viewMode !== "tracks" && svc.selectedGroupKey.length > 0)
                 svc.sortMode = st.sortMode || "custom"
                 if (Array.isArray(st.queueTracks) && st.queueTracks.length > 0)
                     svc.playQueue = st.queueTracks
@@ -481,6 +484,7 @@ Item {
                 }
             } else if (!svc._sessionRestored) {
                 svc._sessionRestored = true
+                svc._lastExternalPlaylist = svc.externalActivePlaylist
                 svc.shuffle = !!svc.defaultShuffle
                 svc.repeatMode = svc.defaultRepeatMode || "all"
             }
@@ -548,6 +552,23 @@ Item {
                     const tr = data.tracks[resumedIdx]
                     if (svc.viewMode !== "tracks" && !svc.selectedGroupKey)
                         svc.selectedGroupKey = MusicLogic.findGroupKeyForTrack(data.tracks, tr, svc.viewMode)
+                    if (svc.viewMode !== "tracks" && svc.selectedGroupKey) {
+                        const groups = svc.viewMode === "folders"
+                            ? MusicLogic.groupTracksByFolder(data.tracks, "")
+                            : (svc.viewMode === "artists"
+                                ? MusicLogic.groupTracksByArtist(data.tracks, "")
+                                : MusicLogic.groupTracksByAlbum(data.tracks, ""))
+                        const grp = groups.find(g => g && g.key === svc.selectedGroupKey)
+                        if (grp && Array.isArray(grp.tracks) && grp.tracks.length > 0) {
+                            const gIdx = grp.tracks.findIndex(t => t && t.path === resumePath)
+                            if (gIdx >= 0) {
+                                svc._groupContextTracks = grp.tracks.slice()
+                                svc._groupContextIndex = gIdx
+                                svc._groupShuffleOrder = svc.shuffle ? MusicLogic.buildShuffleOrder(grp.tracks.length, gIdx) : []
+                            }
+                        }
+                    }
+                    svc._pendingResumeGroupRestore = false
                     svc.requestWaveformFor(tr)
                     if (svc.engine && tr && tr.url)
                         svc.engine.loadAtPosition(tr.url, resumePos, false)
@@ -782,7 +803,7 @@ Item {
         svc.loadingGroupDetail = false
         if (!data || !data.ok || !Array.isArray(data.tracks)) return
         svc.indexedGroupTracks = data.tracks
-        if (svc.selectedGroupMeta && svc.selectedGroupMeta.key === data.groupKey) {
+        if (svc.selectedGroupKey && data.groupKey === svc.selectedGroupKey) {
             let cov = ""
             for (let i = 0; i < data.tracks.length; i++) {
                 if (data.tracks[i] && data.tracks[i].coverUrl) {
@@ -790,12 +811,48 @@ Item {
                     if (!cov) cov = data.tracks[i].coverUrl
                 }
             }
-            if (!cov) cov = svc.selectedGroupMeta.coverUrl || ""
-            svc.selectedGroupMeta = Object.assign({}, svc.selectedGroupMeta, {
-                count: Number(data.count) || data.tracks.length,
-                totalDuration: Number(data.totalDuration) || 0,
-                coverUrl: cov
-            })
+            const existingMeta = (svc.selectedGroupMeta && svc.selectedGroupMeta.key === data.groupKey)
+                ? svc.selectedGroupMeta
+                : svc.findCachedGroupByKey(data.groupKey)
+            if (existingMeta) {
+                if (!cov) cov = existingMeta.coverUrl || ""
+                svc.selectedGroupMeta = Object.assign({}, existingMeta, {
+                    count: Number(data.count) || data.tracks.length,
+                    totalDuration: Number(data.totalDuration) || 0,
+                    coverUrl: cov
+                })
+            } else if (data.tracks.length > 0) {
+                const first = data.tracks[0]
+                const gMode = data.mode || svc.viewMode || "albums"
+                const fDir = first.folderPath || MusicLogic.parentFolderPath(first.path || "")
+                const title = gMode === "folders"
+                    ? (MusicLogic.folderBaseName(fDir) || "Dossier")
+                    : (gMode === "artists"
+                        ? (first.albumArtist || first.artist || "Artiste inconnu")
+                        : (first.album || MusicLogic.folderBaseName(fDir) || "Album"))
+                svc.selectedGroupMeta = {
+                    key: data.groupKey,
+                    mode: gMode,
+                    title: title,
+                    subtitle: gMode === "artists" ? "" : (first.albumArtist || first.artist || ""),
+                    folderPath: gMode === "artists" ? "" : fDir,
+                    coverUrl: cov,
+                    count: Number(data.count) || data.tracks.length,
+                    totalDuration: Number(data.totalDuration) || 0,
+                    allLossless: data.tracks.every(t => t && t.lossless)
+                }
+            }
+            if (svc._pendingResumeGroupRestore) {
+                svc._pendingResumeGroupRestore = false
+                const curPath = svc.currentTrack ? svc.currentTrack.path : ""
+                const gIdx = curPath ? data.tracks.findIndex(t => t && t.path === curPath) : -1
+                if (gIdx >= 0) {
+                    svc._groupContextTracks = data.tracks.slice()
+                    svc._groupContextIndex = gIdx
+                    svc._groupShuffleOrder = svc.shuffle ? MusicLogic.buildShuffleOrder(data.tracks.length, gIdx) : []
+                    svc.activeQueuedTrack = data.tracks[gIdx]
+                }
+            }
         }
         svc._saveCurrentGroupsCache()
         if (autoPlayOnLoad && data.tracks.length > 0) svc.playGroupTracks(data.tracks, 0)

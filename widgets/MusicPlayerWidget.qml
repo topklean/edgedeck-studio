@@ -735,10 +735,12 @@ Design.EdgeSurface {
     }
     function playGroupCard(groupObj) {
         if (!liveBound || !groupObj) return
-        if (Array.isArray(groupObj.tracks) && groupObj.tracks.length > 0)
+        if (Array.isArray(groupObj.tracks) && groupObj.tracks.length > 0) {
+            if (groupObj.key) musicService.selectGroup(groupObj.key, groupObj)
             musicService.playGroupTracks(groupObj.tracks, 0)
-        else if (groupObj.key)
+        } else if (groupObj.key) {
             musicService.playGroupByKey(groupObj.key)
+        }
         if (!addingTracksMode) libraryOpen = false
     }
     function enqueueGroupTracks(groupTracks) { if (liveBound) musicService.enqueueGroupTracks(groupTracks) }

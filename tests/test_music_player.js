@@ -560,5 +560,6 @@ ok(trackListQml.includes('host.activeQueuedTrack || host.currentIndex < 0') && t
 ok(widgetQml.includes('!root.viewReloadFrozen && !searchEmptyState.visible'), 'MusicPlayerWidget prevents empty-folder text from overlapping searchEmptyState or viewReloadFrozen');
 ok(widgetQml.includes('!root.coverPickerOpen && !root.scrubbing'), 'MusicPlayerWidget pauses chromeIdleTimer while coverPickerOpen is active');
 ok(widgetQml.includes('!isIndexedPlaylist && !currentPlaylistIsSmart && searchQuery.length === 0 && !hdOnlyFilter && genreFilter.length === 0'), 'MusicPlayerWidget disables track drag-reorder on indexed library and active HD/Genre filters');
+ok(serviceQml.includes('_pendingResumeGroupRestore') && serviceQml.includes('svc._lastExternalPlaylist = svc.externalActivePlaylist'), 'MusicService restores album/artist/folder playback context and prevents startup externalActivePlaylist override');
 
 console.log(`music player ok (${checks} assertions)`);
