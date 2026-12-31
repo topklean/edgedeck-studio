@@ -10,9 +10,10 @@ if [[ ! -x "$BIN" ]]; then
     ./core/edgedeck-core/build.sh
 fi
 
-echo "=== 1. One-shot CLI test (core.ping + plugin.call) ==="
+echo "=== 1. One-shot CLI test (core.ping + plugin.list + plugin.call) ==="
 "$BIN" --once '{"id":1,"method":"core.ping"}'
-"$BIN" --once '{"id":2,"method":"plugin.call","params":{"plugin":"hello_counter","method":"onTrigger","arg":"POC"}}'
+"$BIN" --once '{"id":2,"method":"plugin.list"}'
+"$BIN" --once '{"id":3,"method":"plugin.call","params":{"plugin":"hello_counter","method":"onTrigger","arg":"POC"}}'
 
 echo ""
 echo "=== 2. Daemon startup, RAM (VmRSS / RssAnon) & WebSocket JSON-RPC benchmark ==="

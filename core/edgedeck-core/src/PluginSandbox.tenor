@@ -141,9 +141,11 @@ public final class PluginSandbox {
     public JSONObject callPlugin(String pluginId, String methodName, String argText) {
         String pid = pluginId != None ? pluginId.trim() : "";
         String method = (methodName != None and (not methodName.trim().isEmpty())) ? methodName.trim() : "onTrigger";
-        LoadedPlugin lp;
+        LoadedPlugin lp = None;
         synchronized (this.lock) {
-            lp = this.plugins.get(pid);
+            if (this.plugins.containsKey(pid)) {
+                lp = this.plugins.get(pid);
+            }
         }
         if (lp == None) {
             return new JSONObject().put("ok", false).put("error", "plugin_not_found: " + pid);

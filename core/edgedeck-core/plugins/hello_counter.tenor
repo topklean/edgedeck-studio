@@ -2,7 +2,7 @@
  * EdgeDeck Core (Jalon 0) — Sample sandboxed M07 plugin in pure Tenor.
  * Demonstrates persistent static state across sub-millisecond calls.
  */
-public class HelloCounterPlugin {
+class HelloCounterPlugin {
     private static int64 counter = 0;
 
     public static String onTrigger(String label) {
