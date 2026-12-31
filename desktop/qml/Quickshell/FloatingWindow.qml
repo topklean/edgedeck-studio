@@ -20,6 +20,7 @@ Window {
     Component.onCompleted: Qt.callLater(_applyTargetScreen)
 
     onClosing: close => {
+        close.accepted = false
         closed()
     }
 }

@@ -236,10 +236,21 @@ void NativePwPeakMonitor::onUiTick() {
     const float rawL = m_rtPeakL.exchange(0.0f, std::memory_order_relaxed);
     const float rawR = m_rtPeakR.exchange(0.0f, std::memory_order_relaxed);
 
-    float nextL = std::max(rawL, m_displayL * 0.78f);
-    float nextR = std::max(rawR, m_displayR * 0.78f);
-    if (nextL < 0.002f) nextL = 0.0f;
-    if (nextR < 0.002f) nextR = 0.0f;
+    // Perceptual dBFS mapping (-48 dB .. 0 dB -> 0.0 .. 1.0) so meters match
+    // perceptual volume curves and stay readable across all 14 segments.
+    auto toPerceptual = [](float lin) -> float {
+        if (lin < 0.00398f) return 0.0f; // < -48 dB silence gate
+        const float db = 20.0f * std::log10(std::min(1.0f, lin));
+        return std::clamp((db + 48.0f) / 48.0f, 0.0f, 1.0f);
+    };
+
+    const float pL = toPerceptual(rawL);
+    const float pR = toPerceptual(rawR);
+
+    float nextL = std::max(pL, m_displayL * 0.80f);
+    float nextR = std::max(pR, m_displayR * 0.80f);
+    if (nextL < 0.015f) nextL = 0.0f;
+    if (nextR < 0.015f) nextR = 0.0f;
 
     if (std::fabs(nextL - m_displayL) > 0.004f || std::fabs(nextR - m_displayR) > 0.004f) {
         m_displayL = nextL;

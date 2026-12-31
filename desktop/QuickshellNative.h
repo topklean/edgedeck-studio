@@ -42,23 +42,30 @@ class QuickshellSingleton : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString shellDir READ shellDir CONSTANT)
     Q_PROPERTY(QVariantList screens READ screens NOTIFY screensChanged)
+    Q_PROPERTY(bool nativeTrayAvailable READ nativeTrayAvailable CONSTANT)
 public:
     explicit QuickshellSingleton(const QString &rootDir, QObject *parent = nullptr);
     QString shellDir() const { return m_rootDir; }
     QVariantList screens() const { return m_screens; }
+    bool nativeTrayAvailable() const { return m_nativeTrayAvailable; }
+    void setNativeTrayAvailable(bool available) { m_nativeTrayAvailable = available; }
 
     Q_INVOKABLE QString env(const QString &name) const;
     Q_INVOKABLE QString iconPath(const QString &name, bool fallback = true) const;
     Q_INVOKABLE void bindWindowToScreen(QWindow *win, QObject *screenWrapper, bool fullscreen) const;
+    Q_INVOKABLE void setTrayLocale(const QString &lang) { emit trayLocaleRequested(lang); }
 
 signals:
     void screensChanged();
+    void trayAction(const QString &action);
+    void trayLocaleRequested(const QString &lang);
 
 private:
     void refreshScreens();
     QString m_rootDir;
     QVariantList m_screens;
     QList<NativeScreenWrapper*> m_wrappers;
+    bool m_nativeTrayAvailable = false;
 };
 
 class NativeSplitParser : public QObject {

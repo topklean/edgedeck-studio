@@ -25,6 +25,7 @@ ShellRoot {
         configDir: root.configDir
         envLang: Quickshell.env("EDGE_LANG") || Quickshell.env("LC_ALL") || Quickshell.env("LC_MESSAGES") || Quickshell.env("LANG") || ""
         onEffectiveLocaleChanged: {
+            if (typeof Quickshell.setTrayLocale === "function") Quickshell.setTrayLocale(effectiveLocale)
             if (tray && tray.running) tray.write("lang:" + effectiveLocale + "\n")
         }
     }
@@ -627,19 +628,35 @@ ShellRoot {
         function onChangingChanged() { root.syncOwnChat() }
         function onRevisionChanged() { if (!root.twitchAccount.changing) root.syncOwnChat() }
     }
+    function handleTrayCommand(line) {
+        if (line === "toggle_studio") root.studioOpen = !root.studioOpen
+        else if (line === "studio") root.studioOpen = true
+        else if (line === "hide") root.studioOpen = false
+        else if (line === "overview") root.overviewOpen = !root.overviewOpen
+        else if (line === "prev") dashboard.nextPage(-1)
+        else if (line === "next") dashboard.nextPage(1)
+        else if (line === "quit") {
+            CameraPlugin.CameraService.instance.shutdown()
+            StreamDeckPlugin.StreamDeckRuntime.instance.shutdown()
+            secondaryStores.flushAll()
+            dashboard.save()
+            Qt.quit()
+        }
+        else if (line === "notray") {
+            console.warn("EdgeDeck: hôte tray indisponible")
+            root.studioOpen = true
+        }
+    }
+    Connections {
+        target: Quickshell
+        enabled: !!Quickshell.nativeTrayAvailable
+        function onTrayAction(action) { root.handleTrayCommand(action) }
+    }
     Process {
         id:tray; command:["python3","-u",Quickshell.shellDir+"/backend/tray.py","--lang",i18nService.effectiveLocale]
         stdinEnabled:true
-        running:true
-        stdout:SplitParser { onRead:line=>{
-            if(line==="studio")root.studioOpen=true
-            else if(line==="hide")root.studioOpen=false
-            else if(line==="overview")root.overviewOpen=!root.overviewOpen
-            else if(line==="prev")dashboard.nextPage(-1)
-            else if(line==="next")dashboard.nextPage(1)
-            else if(line==="quit"){CameraPlugin.CameraService.instance.shutdown();StreamDeckPlugin.StreamDeckRuntime.instance.shutdown();secondaryStores.flushAll();dashboard.save();Qt.quit()}
-            else if(line==="notray"){console.warn("EdgeDeck: hôte tray indisponible");root.studioOpen=true}
-        } }
+        running: !Quickshell.nativeTrayAvailable
+        stdout:SplitParser { onRead:line=> root.handleTrayCommand(line) }
         onExited:(code,status)=>{if(code!==0){console.warn("EdgeDeck: tray indisponible; configuration ouverte");root.studioOpen=true}}
     }
     IpcHandler {
@@ -655,6 +672,7 @@ ShellRoot {
         function audioReset(playerTarget:string):string { return audioRoutingService.setRoute(playerTarget, "") }
     }
     Component.onCompleted:{
+        if (typeof Quickshell.setTrayLocale === "function") Quickshell.setTrayLocale(i18nService.effectiveLocale)
         DevicePlugin.DeviceRuntime.instance.startup()
         CameraPlugin.CameraService.instance.startup(root)
         StreamDeckPlugin.StreamDeckRuntime.instance.startup(root)
@@ -663,7 +681,7 @@ ShellRoot {
         collectors.checkCollectors()
         if(needsChat)syncOwnChat()
     }
-    StudioWindow { store:root.studioStore(); service:root; screen:root.editorScreen; visible:root.studioOpen; onHideRequested:root.studioOpen=false }
+    StudioWindow { store:root.studioStore(); service:root; screen:root.editorScreen; visible:root.studioOpen; onHideRequested:root.studioOpen=false; onClosed:root.studioOpen=false }
     Variants {
         model: root.targets.filter(s => root.isDisplayFullscreen(s.name))
         PanelWindow {

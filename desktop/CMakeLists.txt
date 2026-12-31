@@ -5,7 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Gui Quick Qml QuickControls2)
+find_package(Qt6 REQUIRED COMPONENTS Gui Quick Qml QuickControls2 Widgets)
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
     pkg_check_modules(PIPEWIRE IMPORTED_TARGET libpipewire-0.3)
@@ -17,6 +17,8 @@ add_executable(edgedeck-desktop
     QuickshellNative.cpp
     PipewirePeakMonitor.h
     PipewirePeakMonitor.cpp
+    NativeSystemTray.h
+    NativeSystemTray.cpp
 )
 
 target_link_libraries(edgedeck-desktop PRIVATE
@@ -24,6 +26,7 @@ target_link_libraries(edgedeck-desktop PRIVATE
     Qt6::Quick
     Qt6::Qml
     Qt6::QuickControls2
+    Qt6::Widgets
 )
 
 if(PIPEWIRE_FOUND)

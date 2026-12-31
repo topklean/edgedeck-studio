@@ -1,9 +1,10 @@
 #include "QuickshellNative.h"
 #include "PipewirePeakMonitor.h"
+#include "NativeSystemTray.h"
 
+#include <QApplication>
 #include <QCoreApplication>
 #include <QDir>
-#include <QGuiApplication>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlEngine>
@@ -16,9 +17,10 @@ int main(int argc, char *argv[]) {
     if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) {
         qputenv("QSG_RENDER_LOOP", "threaded");
     }
-    QGuiApplication app(argc, argv);
+    QApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("EdgeDeck Studio"));
     app.setOrganizationName(QStringLiteral("EdgeDeck"));
+    app.setQuitOnLastWindowClosed(false);
 
     const QString rootDir = qEnvironmentVariableIsSet("EDGEDECK_ROOT")
         ? qEnvironmentVariable("EDGEDECK_ROOT")
@@ -29,6 +31,10 @@ int main(int argc, char *argv[]) {
     }
 
     auto *qsSingleton = new QuickshellSingleton(rootDir, &app);
+    auto *nativeTray = new NativeSystemTray(rootDir, &app);
+    qsSingleton->setNativeTrayAvailable(true);
+    QObject::connect(nativeTray, &NativeSystemTray::actionTriggered, qsSingleton, &QuickshellSingleton::trayAction);
+    QObject::connect(qsSingleton, &QuickshellSingleton::trayLocaleRequested, nativeTray, &NativeSystemTray::setLocale);
     qmlRegisterSingletonInstance("Quickshell", 1, 0, "Quickshell", qsSingleton);
     qmlRegisterType<NativeProcess>("Quickshell.Io", 1, 0, "Process");
     qmlRegisterType<NativeFileView>("Quickshell.Io", 1, 0, "FileView");
