@@ -1,0 +1,265 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.util.List;
+
+/**
+ * EdgeDeck Core (Jalon 4) — Multi-OS Hardware & System HAL module (0% Python).
+ *
+ * Native zero-subprocess Linux collectors (`/proc/stat`, `/proc/meminfo`, `/proc/uptime`,
+ * `/sys/class/thermal`, `/sys/class/video4linux`, `/sys/class/drm`) with OS abstraction
+ * layer prepared for Windows (PDH/WASAPI/DirectShow) and macOS (sysctl/CoreAudio/AVFoundation).
+ */
+public final class SystemHalModule {
+    private final Object cpuLock = new Object();
+    private int64 prevCpuTotal = 0;
+    private int64 prevCpuIdle = 0;
+
+    public JSONObject halInfo() {
+        String osName = System.getProperty("os.name", "Linux");
+        String osArch = System.getProperty("os.arch", "amd64");
+        String osVer = System.getProperty("os.version", "");
+        String platform = StreamDeckModule.detectPlatform(osName);
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", platform)
+                .put("osName", osName)
+                .put("osArch", osArch)
+                .put("osVersion", osVer)
+                .put("pythonUsed", false)
+                .put("backends", new JSONObject()
+                        .put("metrics", platform.equals("linux") ? "procfs-native" : (platform.equals("windows") ? "pdh" : "sysctl"))
+                        .put("camera", platform.equals("linux") ? "v4l2-sysfs" : (platform.equals("windows") ? "directshow" : "avfoundation"))
+                        .put("display", platform.equals("linux") ? "drm-sysfs" : (platform.equals("windows") ? "dxgi" : "coregraphics")));
+    }
+
+    public JSONObject readMetrics() {
+        String platform = StreamDeckModule.detectPlatform(System.getProperty("os.name", "Linux"));
+        if (not platform.equals("linux")) {
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("platform", platform)
+                    .put("cpuPercent", 0.0)
+                    .put("memTotalMb", 0)
+                    .put("memUsedMb", 0)
+                    .put("memPercent", 0.0)
+                    .put("uptimeSec", 0)
+                    .put("cpuTempC", -1.0);
+        }
+
+        fp64 cpuPct = readLinuxCpuPercent();
+        JSONObject mem = readLinuxMemory();
+        int64 uptimeSec = readLinuxUptimeSec();
+        fp64 tempC = readLinuxThermalC();
+
+        return new JSONObject()
+                .put("ok", true)
+                .put("platform", "linux")
+                .put("cpuPercent", cpuPct)
+                .put("memTotalMb", mem.optInt64("totalMb", 0))
+                .put("memUsedMb", mem.optInt64("usedMb", 0))
+                .put("memAvailableMb", mem.optInt64("availMb", 0))
+                .put("memPercent", mem.optFp64("percent", 0.0))
+                .put("uptimeSec", uptimeSec)
+                .put("cpuTempC", tempC);
+    }
+
+    public JSONObject listCameras() {
+        JSONArray out = new JSONArray();
+        Path v4l = Path.of("/sys/class/video4linux");
+        if (Files.exists(v4l)) {
+            try {
+                List<Path> entries = Files.list(v4l);
+                for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                    Path entry = entries.get(i);
+                    Path fn = entry.getFileName();
+                    if (fn == None) {
+                        continue;
+                    }
+                    String devName = fn.toString();
+                    if (not devName.startsWith("video")) {
+                        continue;
+                    }
+                    String label = readSmallFile(entry.resolve("name")).trim();
+                    if (label.isEmpty()) {
+                        label = devName;
+                    }
+                    out.add(new JSONObject()
+                            .put("id", "/dev/" + devName)
+                            .put("device", devName)
+                            .put("label", label));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new JSONObject().put("ok", true).put("cameras", out);
+    }
+
+    public JSONObject listDisplays() {
+        JSONArray out = new JSONArray();
+        Path drm = Path.of("/sys/class/drm");
+        if (Files.exists(drm)) {
+            try {
+                List<Path> entries = Files.list(drm);
+                for (uint64 i = 0; i < entries.size(); i = i + 1) {
+                    Path entry = entries.get(i);
+                    Path fn = entry.getFileName();
+                    if (fn == None) {
+                        continue;
+                    }
+                    String name = fn.toString();
+                    if ((not name.startsWith("card")) or (not name.contains("-"))) {
+                        continue;
+                    }
+                    String status = readSmallFile(entry.resolve("status")).trim();
+                    if (not status.equals("connected")) {
+                        continue;
+                    }
+                    String modes = readSmallFile(entry.resolve("modes"));
+                    String firstMode = "";
+                    (boolean nlFound, uint64 nlIdx) = modes.indexOf("\n");
+                    if (nlFound) {
+                        firstMode = modes.substring(0, nlIdx).trim();
+                    } else {
+                        firstMode = modes.trim();
+                    }
+                    out.add(new JSONObject()
+                            .put("connector", name)
+                            .put("status", status)
+                            .put("mode", firstMode));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return new JSONObject().put("ok", true).put("displays", out);
+    }
+
+    private fp64 readLinuxCpuPercent() {
+        String text = readSmallFile(Path.of("/proc/stat"));
+        if (text.isEmpty()) {
+            return 0.0;
+        }
+        (boolean nlFound, uint64 nlIdx) = text.indexOf("\n");
+        String firstLine = nlFound ? text.substring(0, nlIdx) : text;
+        if (not firstLine.startsWith("cpu ")) {
+            return 0.0;
+        }
+        int64[] vals = parseNumbersFromLine(firstLine, 8);
+        int64 idle = vals[3] + vals[4];
+        int64 total = 0;
+        for (uint64 i = 0; i < vals.length; i = i + 1) {
+            total = total + vals[i];
+        }
+        synchronized (this.cpuLock) {
+            int64 dTotal = total - this.prevCpuTotal;
+            int64 dIdle = idle - this.prevCpuIdle;
+            this.prevCpuTotal = total;
+            this.prevCpuIdle = idle;
+            if (dTotal <= 0 or this.prevCpuTotal == dTotal) {
+                return 0.0;
+            }
+            fp64 pct = (100.0 * (fp64) (dTotal - dIdle)) / (fp64) dTotal;
+            if (pct < 0.0) {
+                return 0.0;
+            }
+            if (pct > 100.0) {
+                return 100.0;
+            }
+            return pct;
+        }
+    }
+
+    private static JSONObject readLinuxMemory() {
+        String text = readSmallFile(Path.of("/proc/meminfo"));
+        int64 totalKb = 0;
+        int64 availKb = 0;
+        uint64 pos = 0;
+        uint64 len = text.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and text.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            String line = text.substring(pos, end);
+            if (line.startsWith("MemTotal:")) {
+                totalKb = parseNumbersFromLine(line, 1)[0];
+            } else if (line.startsWith("MemAvailable:")) {
+                availKb = parseNumbersFromLine(line, 1)[0];
+            }
+            pos = end + 1;
+        }
+        int64 totalMb = totalKb / 1024;
+        int64 availMb = availKb / 1024;
+        int64 usedMb = totalMb > availMb ? (totalMb - availMb) : 0;
+        fp64 pct = totalMb > 0 ? ((100.0 * (fp64) usedMb) / (fp64) totalMb) : 0.0;
+        return new JSONObject()
+                .put("totalMb", totalMb)
+                .put("usedMb", usedMb)
+                .put("availMb", availMb)
+                .put("percent", pct);
+    }
+
+    private static int64 readLinuxUptimeSec() {
+        String text = readSmallFile(Path.of("/proc/uptime")).trim();
+        if (text.isEmpty()) {
+            return 0;
+        }
+        int64 sec = 0;
+        for (uint64 i = 0; i < text.length(); i = i + 1) {
+            char c = text.charAt(i);
+            if (c < '0' or c > '9') {
+                break;
+            }
+            sec = sec * 10 + (int64) (((int32) c) - 48);
+        }
+        return sec;
+    }
+
+    private static fp64 readLinuxThermalC() {
+        Path tz0 = Path.of("/sys/class/thermal/thermal_zone0/temp");
+        if (not Files.exists(tz0)) {
+            return -1.0;
+        }
+        int64 milli = parseNumbersFromLine(readSmallFile(tz0), 1)[0];
+        if (milli <= 0) {
+            return -1.0;
+        }
+        return (fp64) milli / 1000.0;
+    }
+
+    private static int64[] parseNumbersFromLine(String line, int32 maxCount) {
+        int64[] out = new int64[(uint64) maxCount];
+        uint64 idx = 0;
+        uint64 i = 0;
+        uint64 n = line.length();
+        while (i < n and idx < (uint64) maxCount) {
+            while (i < n and (line.charAt(i) < '0' or line.charAt(i) > '9')) {
+                i = i + 1;
+            }
+            if (i >= n) {
+                break;
+            }
+            int64 val = 0;
+            while (i < n and line.charAt(i) >= '0' and line.charAt(i) <= '9') {
+                val = val * 10 + (int64) (((int32) line.charAt(i)) - 48);
+                i = i + 1;
+            }
+            out[idx] = val;
+            idx = idx + 1;
+        }
+        return out;
+    }
+
+    private static String readSmallFile(Path p) {
+        if (p == None or (not Files.exists(p))) {
+            return "";
+        }
+        try {
+            return new String(Files.readAllBytes(p), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+}

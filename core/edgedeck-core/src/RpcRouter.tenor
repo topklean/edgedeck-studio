@@ -23,6 +23,9 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
     private final TwitchModule twitch;
     private final FileBrowserModule fs;
     private final MacroModule macros;
+    private final MusicDspModule musicDsp;
+    private final StreamDeckModule streamDeck;
+    private final SystemHalModule hal;
     private volatile StdioSink stdioSink = None;
 
     public RpcRouter(WeatherModule weather, PluginSandbox plugins, ProfileModule profiles, TwitchModule twitch, FileBrowserModule fs) {
@@ -33,6 +36,9 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         this.fs = fs;
         this.obs = new ObsWsClient(this);
         this.macros = new MacroModule(this);
+        this.musicDsp = new MusicDspModule();
+        this.streamDeck = new StreamDeckModule();
+        this.hal = new SystemHalModule();
     }
 
     public MacroModule getMacros() {
@@ -65,7 +71,7 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         return new JSONObject()
                 .put("ok", true)
                 .put("service", "edgedeck-core")
-                .put("version", "0.2.0-j1")
+                .put("version", "0.5.0-tenor")
                 .put("engine", "tenor")
                 .put("uptimeMs", uptimeMs())
                 .put("wsClients", clientCount())
@@ -349,6 +355,44 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         if (method.equals("macros.cancel")) {
             boolean cancelled = this.macros.cancelActive(params.optString("runId", ""));
             return okResp(id, new JSONObject().put("cancelled", cancelled));
+        }
+        if (method.equals("music.dsp.bench")) {
+            return okResp(id, this.musicDsp.benchmarkSimd(readInt32(params, "samples", 262144)));
+        }
+        if (method.equals("music.dsp.analyze")) {
+            JSONObject r = this.musicDsp.analyzeFile(params.optString("path", ""), readInt32(params, "bins", 160));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "dsp_analyze_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("sd.sys.info")) {
+            return okResp(id, this.streamDeck.osActionsInfo());
+        }
+        if (method.equals("sd.renderKeySvg")) {
+            return okResp(id, this.streamDeck.renderKeySvg(params));
+        }
+        if (method.equals("sd.renderTouchstripSvg")) {
+            return okResp(id, this.streamDeck.renderTouchstripSvg(params));
+        }
+        if (method.equals("sd.sys.open")) {
+            JSONObject r = this.streamDeck.openTarget(params.optString("target", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "open_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.info")) {
+            return okResp(id, this.hal.halInfo());
+        }
+        if (method.equals("hal.metrics")) {
+            return okResp(id, this.hal.readMetrics());
+        }
+        if (method.equals("hal.camera.list")) {
+            return okResp(id, this.hal.listCameras());
+        }
+        if (method.equals("hal.display.list")) {
+            return okResp(id, this.hal.listDisplays());
         }
         return errResp(id, "unknown_method: " + method);
     }

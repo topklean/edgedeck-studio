@@ -33,6 +33,11 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once "{\"id\":9,\"method\":\"macros.load\",\"params\":{\"path\":\"$TMP_CFG/macros.json\"}}"
 "$BIN" --config-dir "$TMP_CFG" --once "{\"id\":10,\"method\":\"twitch.favorites.save\",\"params\":{\"path\":\"$TMP_CFG/favorites-test.json\",\"favorites\":{\"channels\":[\"test\"]}}}"
 "$BIN" --config-dir "$TMP_CFG" --once "{\"id\":11,\"method\":\"twitch.favorites.load\",\"params\":{\"path\":\"$TMP_CFG/favorites-test.json\"}}"
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":12,"method":"music.dsp.bench","params":{"samples":262144}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":13,"method":"sd.renderKeySvg","params":{"size":96,"title":"LIVE","subtitle":"OBS","active":true}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":14,"method":"hal.info"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":15,"method":"hal.metrics"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":16,"method":"hal.display.list"}'
 rm -rf "$TMP_CFG"
 
 echo ""

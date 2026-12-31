@@ -127,6 +127,8 @@ public class EdgeDeckCore {
             Router webRouter = new Router();
             webRouter.get("/", EdgeDeckCore::handleRoot);
             webRouter.get("/health", EdgeDeckCore::handleHealth);
+            webRouter.get("/deck", EdgeDeckCore::handleDeckHtml);
+            webRouter.get("/deck/manifest.json", EdgeDeckCore::handleDeckManifest);
             webRouter.get("/ws", EdgeDeckCore::handleWsUpgrade);
 
             try (Server server = new Server(webRouter)) {
@@ -171,6 +173,14 @@ public class EdgeDeckCore {
 
     private static Response handleHealth(Request req) {
         return Response.json(activeRouter.healthSnapshot());
+    }
+
+    private static Response handleDeckHtml(Request req) {
+        return WebDeckModule.serveDeckHtml();
+    }
+
+    private static Response handleDeckManifest(Request req) {
+        return WebDeckModule.serveManifest();
     }
 
     private static Response handleWsUpgrade(Request req) {

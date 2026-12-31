@@ -1,0 +1,58 @@
+import tenor.net.http.Response;
+
+/**
+ * EdgeDeck Core (Jalon 5) — Built-in responsive Web / PWA Deck client (Lot 17).
+ * Served directly by `edgedeck-core` on `GET /deck` & `GET /deck/manifest.json`,
+ * communicating live over the native WebSocket JSON-RPC bus (`ws://<host>:<port>/ws`).
+ */
+public final class WebDeckModule {
+    public static Response serveManifest() {
+        String json = "{\"name\":\"EdgeDeck Studio\",\"short_name\":\"EdgeDeck\",\"start_url\":\"/deck\",\"display\":\"standalone\",\"background_color\":\"#0c0f18\",\"theme_color\":\"#6366f1\"}";
+        return Response.bytes(json.toUtf8(), "application/manifest+json; charset=utf-8");
+    }
+
+    public static Response serveDeckHtml() {
+        String html = "<!doctype html><html lang='fr'><head><meta charset='utf-8'>"
+            + "<meta name='viewport' content='width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no'>"
+            + "<link rel='manifest' href='/deck/manifest.json'>"
+            + "<title>EdgeDeck Web</title>"
+            + "<style>"
+            + ":root{--bg:#0c0f18;--panel:#141926;--card:#1b2234;--accent:#6366f1;--ok:#22c55e;--txt:#f1f5f9;--mut:#94a3b8;--bd:#2a334a}"
+            + "*{box-sizing:border-box;font-family:system-ui,-apple-system,sans-serif}"
+            + "body{margin:0;background:var(--bg);color:var(--txt);padding:14px}"
+            + "header{display:flex;align-items:center;justify-content:space-between;background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:12px 16px;margin-bottom:14px}"
+            + ".badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700;background:#1e293b;border:1px solid var(--bd)}"
+            + ".dot{width:8px;height:8px;border-radius:50%;background:#ef4444}.dot.on{background:var(--ok)}"
+            + ".grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}"
+            + ".card{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:14px}"
+            + "h2{margin:0 0 10px;font-size:14px;color:var(--mut);text-transform:uppercase;letter-spacing:.05em}"
+            + ".kpi{font-size:24px;font-weight:800;margin:4px 0}"
+            + ".row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}"
+            + "button{background:var(--card);color:var(--txt);border:1px solid var(--bd);border-radius:10px;padding:12px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:44px}"
+            + "button.primary{background:var(--accent);border-color:var(--accent);color:#fff}"
+            + "button:active{transform:scale(.97)}"
+            + "pre{background:#090c14;border:1px solid var(--bd);border-radius:8px;padding:8px;font-size:11px;color:#cbd5e1;overflow:auto;max-height:140px;margin:8px 0 0}"
+            + "</style></head><body>"
+            + "<header><div><strong>EdgeDeck Studio</strong> <span style='color:var(--mut);font-size:12px'>Tenor PWA</span></div>"
+            + "<div class='badge'><span id='dot' class='dot'></span><span id='st'>Connexion…</span></div></header>"
+            + "<div class='grid'>"
+            + "<div class='card'><h2>Système (HAL Tenor)</h2><div id='cpu' class='kpi'>-- %</div><div id='ram' style='color:var(--mut);font-size:13px'>RAM --</div></div>"
+            + "<div class='card'><h2>Plugin M07 Sandbox</h2><div class='row'><button class='primary' onclick='triggerPlugin()'>▶ HelloCounter</button><button onclick='benchSimd()'>⚡ Bench SIMD</button></div><pre id='out'>Prêt.</pre></div>"
+            + "<div class='card'><h2>OBS Studio</h2><div id='obs' style='font-size:13px;color:var(--mut)'>Déconnecté</div><div id='scenes' class='row'></div></div>"
+            + "</div>"
+            + "<script>"
+            + "let ws,seq=1,pend={};"
+            + "function rpc(m,p,cb){const id=seq++;if(cb)pend[id]=cb;if(ws&&ws.readyState===1)ws.send(JSON.stringify({id,method:m,params:p||{}}));}"
+            + "function connect(){const proto=location.protocol==='https:'?'wss':'ws';ws=new WebSocket(proto+'://'+location.host+'/ws');"
+            + "ws.onopen=()=>{document.getElementById('dot').classList.add('on');document.getElementById('st').textContent='Connecté';poll();};"
+            + "ws.onclose=()=>{document.getElementById('dot').classList.remove('on');document.getElementById('st').textContent='Reconnexion…';setTimeout(connect,1500);};"
+            + "ws.onmessage=(ev)=>{const m=JSON.parse(ev.data);if(m.id&&pend[m.id]){pend[m.id](m);delete pend[m.id];}if(m.event==='obs.state')renderObs(m.data);};}"
+            + "function poll(){rpc('hal.metrics',{},r=>{if(r.ok&&r.result){document.getElementById('cpu').textContent=r.result.cpuPercent.toFixed(1)+' % CPU';document.getElementById('ram').textContent='RAM '+r.result.memUsedMb+' / '+r.result.memTotalMb+' Mo ('+r.result.memPercent.toFixed(0)+'%) · Temp '+r.result.cpuTempC.toFixed(1)+'°C';}});rpc('obs.status',{},r=>{if(r.ok&&r.result)renderObs(r.result);});}"
+            + "function renderObs(d){document.getElementById('obs').textContent=d.connected?('Connecté · Scène : '+d.currentScene):'OBS non connecté';const el=document.getElementById('scenes');el.innerHTML='';(d.scenes||[]).forEach(sc=>{const b=document.createElement('button');b.textContent=sc;if(sc===d.currentScene)b.className='primary';b.onclick=()=>rpc('obs.switchScene',{sceneName:sc});el.appendChild(b);});}"
+            + "function triggerPlugin(){rpc('plugin.call',{plugin:'hello_counter',method:'onTrigger',arg:'WebDeck'},r=>{document.getElementById('out').textContent=JSON.stringify(r.result||r,null,2);});}"
+            + "function benchSimd(){rpc('music.dsp.bench',{samples:262144},r=>{document.getElementById('out').textContent=JSON.stringify(r.result||r,null,2);});}"
+            + "connect();setInterval(poll,2000);"
+            + "</script></body></html>";
+        return Response.html(html);
+    }
+}

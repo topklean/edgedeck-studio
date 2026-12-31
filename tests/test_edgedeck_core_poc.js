@@ -24,6 +24,10 @@ test("Jalon 0/1 edgedeck-core source layout and build/bench scripts exist", () =
         "src/TwitchModule.tenor",
         "src/FileBrowserModule.tenor",
         "src/MacroModule.tenor",
+        "src/MusicDspModule.tenor",
+        "src/StreamDeckModule.tenor",
+        "src/SystemHalModule.tenor",
+        "src/WebDeckModule.tenor",
         "plugins/hello_counter.tenor",
         "build.sh",
         "bench.sh",
@@ -71,6 +75,18 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     const sdRt = fs.readFileSync(path.join(ROOT, "modules/streamdeck/runtime/StreamDeckRuntime.qml"), "utf8");
     assert.ok(sdRt.includes("coreDaemonReady"));
     assert.ok(sdRt.includes('"macros.run"'));
+
+    // Jalons 2-5 verification
+    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"hal.info"', '"hal.metrics"', '"hal.camera.list"', '"hal.display.list"']) {
+        assert.ok(rpcSrc.includes(m), "Missing Jalon 2-4 RPC method: " + m);
+    }
+    const dspSrc = fs.readFileSync(path.join(CORE_DIR, "src/MusicDspModule.tenor"), "utf8");
+    assert.ok(dspSrc.includes("vector<8, fp32>"));
+    assert.ok(mainSrc.includes('"/deck"'));
+    assert.ok(mainSrc.includes('"/deck/manifest.json"'));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/CMakeLists.txt")));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/main.cpp")));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/DesktopHost.qml")));
 });
 
 test("EdgeDeckCore wires HTTP /health, WS /ws, Weather, OBS v5 and PluginSandbox", () => {

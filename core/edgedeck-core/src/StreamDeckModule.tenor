@@ -1,0 +1,219 @@
+import tenor.json.JSONArray;
+import tenor.json.JSONObject;
+import tenor.lang.ProcessBuilder;
+import tenor.security.MessageDigest;
+
+/**
+ * EdgeDeck Core (Jalon 3) — Native Stream Deck SVG LCD renderer & multi-OS Actions HAL.
+ *
+ * Replaces Python/Pillow/rsvg-convert tile generation and `streamdeck_sysaction.py`
+ * with portable Tenor SVG generation + OS-dispatched actions (Linux / Windows / macOS).
+ */
+public final class StreamDeckModule {
+    public JSONObject osActionsInfo() {
+        String osName = System.getProperty("os.name", "Linux");
+        String osArch = System.getProperty("os.arch", "amd64");
+        String platform = detectPlatform(osName);
+        return new JSONObject()
+                .put("ok", true)
+                .put("osName", osName)
+                .put("osArch", osArch)
+                .put("platform", platform)
+                .put("svgRenderer", "tenor-native")
+                .put("supportsOpenUrl", true)
+                .put("supportsOpenPath", true)
+                .put("supportsRunCommand", true);
+    }
+
+    public JSONObject renderKeySvg(JSONObject params) {
+        int32 size = params.optInt32("size", 96);
+        if (size < 48) {
+            size = 48;
+        }
+        if (size > 256) {
+            size = 256;
+        }
+        String title = xmlEscape(params.optString("title", "").trim());
+        String subtitle = xmlEscape(params.optString("subtitle", "").trim());
+        String bg = sanitizeColor(params.optString("bgColor", "#141824"), "#141824");
+        String fg = sanitizeColor(params.optString("textColor", "#f8fafc"), "#f8fafc");
+        String accent = sanitizeColor(params.optString("accentColor", "#6366f1"), "#6366f1");
+        boolean active = params.optBoolean("active", false);
+
+        int32 cx = size / 2;
+        int32 titleY = subtitle.isEmpty() ? (size / 2 + 5) : (size / 2 - 4);
+        int32 subY = size / 2 + 16;
+        int32 fontSize = size >= 110 ? 18 : (size >= 88 ? 15 : 13);
+        int32 subFontSize = size >= 110 ? 13 : 11;
+        String borderStroke = active ? accent : "#2a3245";
+        int32 borderW = active ? 4 : 2;
+
+        StringBuilder svg = new StringBuilder(512);
+        svg.append("<svg xmlns='http://www.w3.org/2000/svg' width='").append(size)
+           .append("' height='").append(size).append("' viewBox='0 0 ").append(size).append(" ").append(size).append("'>");
+        svg.append("<rect x='2' y='2' width='").append(size - 4).append("' height='").append(size - 4)
+           .append("' rx='12' fill='").append(bg).append("' stroke='").append(borderStroke)
+           .append("' stroke-width='").append(borderW).append("'/>");
+        if (not title.isEmpty()) {
+            svg.append("<text x='").append(cx).append("' y='").append(titleY)
+               .append("' text-anchor='middle' font-family='sans-serif' font-weight='700' font-size='")
+               .append(fontSize).append("' fill='").append(fg).append("'>").append(title).append("</text>");
+        }
+        if (not subtitle.isEmpty()) {
+            svg.append("<text x='").append(cx).append("' y='").append(subY)
+               .append("' text-anchor='middle' font-family='sans-serif' font-weight='600' font-size='")
+               .append(subFontSize).append("' fill='").append(accent).append("'>").append(subtitle).append("</text>");
+        }
+        svg.append("</svg>");
+
+        String svgText = svg.toString();
+        return new JSONObject()
+                .put("ok", true)
+                .put("size", size)
+                .put("sha1", sha1Hex(svgText))
+                .put("svg", svgText);
+    }
+
+    public JSONObject renderTouchstripSvg(JSONObject params) {
+        JSONArray zones = params.optJSONArray("zones");
+        StringBuilder svg = new StringBuilder(1024);
+        svg.append("<svg xmlns='http://www.w3.org/2000/svg' width='800' height='100' viewBox='0 0 800 100'>");
+        svg.append("<rect x='0' y='0' width='800' height='100' fill='#000000'/>");
+        for (uint64 i = 0; i < 4; i = i + 1) {
+            int32 x0 = (int32) (i * 200);
+            JSONObject z = (zones != None and i < zones.size()) ? zones.optJSONObject(i) : None;
+            if (z == None) {
+                continue;
+            }
+            String title = xmlEscape(z.optString("title", "").trim());
+            String valText = xmlEscape(z.optString("valueText", "").trim());
+            int32 pct = z.optInt32("percent", -1);
+            String accent = sanitizeColor(z.optString("accentColor", "#6366f1"), "#6366f1");
+            if (title.isEmpty() and valText.isEmpty() and pct < 0) {
+                continue;
+            }
+            svg.append("<rect x='").append(x0 + 6).append("' y='6' width='188' height='88' rx='10' fill='#111520' stroke='#232a3b' stroke-width='1.5'/>");
+            if (not title.isEmpty()) {
+                svg.append("<text x='").append(x0 + 18).append("' y='30' font-family='sans-serif' font-weight='700' font-size='14' fill='#e2e8f0'>")
+                   .append(title).append("</text>");
+            }
+            if (not valText.isEmpty()) {
+                svg.append("<text x='").append(x0 + 182).append("' y='30' text-anchor='end' font-family='sans-serif' font-weight='700' font-size='14' fill='")
+                   .append(accent).append("'>").append(valText).append("</text>");
+            }
+            if (pct >= 0) {
+                int32 clamped = pct > 100 ? 100 : pct;
+                int32 barW = (164 * clamped) / 100;
+                svg.append("<rect x='").append(x0 + 18).append("' y='62' width='164' height='12' rx='6' fill='#1e2433'/>");
+                if (barW > 0) {
+                    svg.append("<rect x='").append(x0 + 18).append("' y='62' width='").append(barW)
+                       .append("' height='12' rx='6' fill='").append(accent).append("'/>");
+                }
+            }
+        }
+        svg.append("</svg>");
+        String svgText = svg.toString();
+        return new JSONObject()
+                .put("ok", true)
+                .put("width", 800)
+                .put("height", 100)
+                .put("sha1", sha1Hex(svgText))
+                .put("svg", svgText);
+    }
+
+    public JSONObject openTarget(String rawTarget) {
+        String target = rawTarget != None ? rawTarget.trim() : "";
+        if (target.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_target");
+        }
+        String platform = detectPlatform(System.getProperty("os.name", "Linux"));
+        String[] cmd;
+        if (platform.equals("windows")) {
+            cmd = new String[] ["cmd", "/c", "start", "", target];
+        } else if (platform.equals("macos")) {
+            cmd = new String[] ["open", target];
+        } else {
+            cmd = new String[] ["xdg-open", target];
+        }
+        try {
+            new ProcessBuilder(cmd).start();
+            return new JSONObject().put("ok", true).put("platform", platform).put("target", target);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public static String detectPlatform(String osName) {
+        String low = osName != None ? osName.toLowerCase() : "linux";
+        if (low.contains("win")) {
+            return "windows";
+        }
+        if (low.contains("mac") or low.contains("darwin")) {
+            return "macos";
+        }
+        return "linux";
+    }
+
+    private static String sanitizeColor(String raw, String fallback) {
+        if (raw == None) {
+            return fallback;
+        }
+        String s = raw.trim();
+        if (s.length() == 7 and s.startsWith("#")) {
+            return s;
+        }
+        return fallback;
+    }
+
+    private static String xmlEscape(String s) {
+        if (s == None or s.isEmpty()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder(s.length());
+        for (uint64 i = 0; i < s.length(); i = i + 1) {
+            char c = s.charAt(i);
+            if (c == '&') {
+                sb.append("&amp;");
+            } else if (c == '<') {
+                sb.append("&lt;");
+            } else if (c == '>') {
+                sb.append("&gt;");
+            } else if (c == '\'') {
+                sb.append("&apos;");
+            } else if (c == '"') {
+                sb.append("&quot;");
+            } else {
+                sb.append(c);
+            }
+        }
+        return sb.toString();
+    }
+
+    private static String sha1Hex(String text) {
+        try {
+            MessageDigest md = MessageDigest.getInstance("SHA-1");
+            uint8[] digest = md.digest(text.toUtf8());
+            StringBuilder sb = new StringBuilder(40);
+            for (uint64 i = 0; i < digest.length; i = i + 1) {
+                int32 v = (int32) digest[i];
+                sb.append(hexNibble((v >> 4) & 0xF));
+                sb.append(hexNibble(v & 0xF));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static char hexNibble(int32 n) {
+        return n < 10 ? (char) (48 + n) : (char) (97 + (n - 10));
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
+    }
+}
