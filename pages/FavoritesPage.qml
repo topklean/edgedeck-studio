@@ -428,6 +428,7 @@ Item {
     }
     Twitch.TwitchChatController {
         id: chat
+        coreDaemon: page.service ? page.service.coreDaemon : null
         i18n: page.i18n
         selected: page.chatChannel
         ownChatChannel: page.ownChatChannel

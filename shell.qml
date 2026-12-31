@@ -515,14 +515,31 @@ ShellRoot {
     property alias coreDaemon: coreDaemonClient
     CoreDaemonClient {
         id: coreDaemonClient
+        onReadyChanged: if (ready) root.syncOwnChat()
         onCoreEvent: (eventName, data) => {
-            if (eventName !== "deck.command" || !data) return
-            const act = String(data.action || "")
-            if (act === "prev") dashboard.nextPage(-1)
-            else if (act === "next") dashboard.nextPage(1)
-            else if (act === "overview") root.overviewOpen = !root.overviewOpen
-            else if (act === "toggle_studio") root.studioOpen = !root.studioOpen
-            else if (act === "page" && typeof data.pageId === "string" && data.pageId.length > 0) dashboard.choosePage(data.pageId)
+            if (eventName === "deck.command" && data) {
+                const act = String(data.action || "")
+                if (act === "prev") dashboard.nextPage(-1)
+                else if (act === "next") dashboard.nextPage(1)
+                else if (act === "overview") root.overviewOpen = !root.overviewOpen
+                else if (act === "toggle_studio") root.studioOpen = !root.studioOpen
+                else if (act === "page" && typeof data.pageId === "string" && data.pageId.length > 0) dashboard.choosePage(data.pageId)
+            } else if (eventName === "twitch.chat.message" && data && root.chatChannel && String(data.channel || "").toLowerCase() === root.chatChannel.toLowerCase()) {
+                const now = new Date()
+                const hh = String(now.getHours()).padStart(2, "0")
+                const mm = String(now.getMinutes()).padStart(2, "0")
+                messages.append({
+                    messageId: "",
+                    replySender: "",
+                    sender: String(data.user || "viewer"),
+                    body: String(data.text || ""),
+                    stamp: hh + ":" + mm,
+                    nameColor: String(data.color || "#b7a0ff"),
+                    fragmentsJson: "[]",
+                    badgesJson: "[]"
+                })
+                if (messages.count > 100) messages.remove(0)
+            }
         }
     }
     property alias musicService: musicPlayerService
@@ -620,6 +637,26 @@ ShellRoot {
         if (!chatProc) return
         if (twitchAccount.changing) { chatProc.running = false; messages.clear(); root.chatStatus = i18nService.t("shell.accountSwitching", null, "Changement de compte…") }
         else {
+            const useCoreChat = !!(coreDaemonClient && coreDaemonClient.ready && Quickshell.env("EDGE_LEGACY_CHAT") !== "1")
+            if (useCoreChat) {
+                if (chatProc.running) chatProc.running = false
+                const primaryAcc = twitchAccount.accounts && twitchAccount.accounts.length > 0 ? twitchAccount.accounts[0] : null
+                const login = primaryAcc ? String(primaryAcc.login || "").toLowerCase() : ""
+                if (needsChat && login) {
+                    if (root.chatChannel !== login) {
+                        messages.clear()
+                        root.chatChannel = login
+                        root.chatStatus = i18nService.t("shell.chatConnecting", null, "Connexion au chat…")
+                        coreDaemonClient.rpcCall("twitch.chat.connect", { channel: login }, function(r) {
+                            if (r && r.ok) root.chatStatus = "#" + login
+                        })
+                    }
+                } else if (!needsChat && root.chatChannel) {
+                    root.chatChannel = ""
+                    coreDaemonClient.rpcCall("twitch.chat.disconnect", {}, function() {})
+                }
+                return
+            }
             const primaryId = twitchAccount.accounts && twitchAccount.accounts.length > 0 ? twitchAccount.accounts[0].user_id : ""
             if (chatProc.accountId !== primaryId) {
                 chatProc.running = false

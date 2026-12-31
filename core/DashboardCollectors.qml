@@ -152,6 +152,11 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true || obs.current_scene === sceneName)
             return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.switchScene", { sceneName: sceneName }, function() {})
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
@@ -284,10 +289,59 @@ QtObject {
     }
 
     readonly property bool useCoreHal: !!(coreDaemon && coreDaemon.ready)
+    readonly property bool useCoreMonitor: useCoreHal && Quickshell.env("EDGE_LEGACY_MONITOR") !== "1"
+    readonly property bool useCoreObs: useCoreHal && Quickshell.env("EDGE_LEGACY_OBS") !== "1"
+    property bool _obsCoreConnected: false
 
-    onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem
+    function _connectCoreObs() {
+        if (!useCoreObs || !needsObs || _obsCoreConnected || !coreDaemon) return
+        _obsCoreConnected = true
+        coreDaemon.rpcCall("obs.config.load", {}, function(resp) {
+            if (!resp || !resp.ok || !resp.result || !resp.result.exists || !resp.result.config) return
+            const cfg = resp.result.config
+            const host = String(cfg.host || "127.0.0.1")
+            const port = Number(cfg.port) || 4455
+            const pw = String(cfg.password || "")
+            coreDaemon.rpcCall("obs.connect", { host: host, port: port, password: pw }, function() {})
+        })
+    }
+
+    Connections {
+        target: collectors.coreDaemon
+        enabled: collectors.useCoreObs
+        function onObsStateUpdated(st) {
+            if (!st) return
+            const prev = collectors.obs && typeof collectors.obs === "object" ? collectors.obs : ({})
+            collectors.obs = Object.assign({}, prev, {
+                status: st.connected ? "connected" : "disconnected",
+                obs_connected: !!st.connected,
+                streaming: !!st.streaming,
+                recording: !!st.recording,
+                scenes: Array.isArray(st.scenes) ? st.scenes : (prev.scenes || []),
+                current_scene: typeof st.currentScene === "string" ? st.currentScene : (prev.current_scene || ""),
+                message: st.connected ? "" : (st.lastError || tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
+            })
+        }
+        function onCoreEvent(ev, data) {
+            if (ev === "obs.screenshot" && data && data.ok && typeof data.imageData === "string") {
+                collectors.obsScreenshotData = data.imageData
+                collectors.obsScreenshotRevision += 1
+                collectors.obsScreenshotReady(collectors.obsScreenshotSource, data.imageData)
+            }
+        }
+    }
+
+    onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem && !useCoreMonitor
+    onUseCoreMonitorChanged: if (sysProc) sysProc.running = needsSystem && !useCoreMonitor
     onNeedsTwitchChanged: if (twitchProc) twitchProc.running = needsTwitch
-    onNeedsObsChanged: if (obsProc) obsProc.running = needsObs
+    onNeedsObsChanged: {
+        if (obsProc) obsProc.running = needsObs && !useCoreObs
+        if (needsObs && useCoreObs) _connectCoreObs()
+    }
+    onUseCoreObsChanged: {
+        if (obsProc) obsProc.running = needsObs && !useCoreObs
+        if (needsObs && useCoreObs) _connectCoreObs()
+    }
 
     function restartProfileCollectors() {
         if (twitchProc && twitchProc.running) twitchProc.running = false
@@ -301,9 +355,14 @@ QtObject {
 
     // Called at shell startup and periodically. Chat has a separate retry policy.
     function checkCollectors() {
-        if (needsSystem && !sysProc.running) sysProc.running = true
+        if (needsSystem && !useCoreMonitor && !sysProc.running) sysProc.running = true
+        else if (useCoreMonitor && sysProc && sysProc.running) sysProc.running = false
         if (needsTwitch && !twitchProc.running) twitchProc.running = true
-        if (needsObs && !obsProc.running) obsProc.running = true
+        if (needsObs && !useCoreObs && !obsProc.running) obsProc.running = true
+        else if (useCoreObs) {
+            if (obsProc && obsProc.running) obsProc.running = false
+            if (needsObs) _connectCoreObs()
+        }
     }
     readonly property Timer coreHalTimer: Timer {
         interval: 2000

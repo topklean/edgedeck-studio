@@ -169,6 +169,7 @@ Item {
         Item {
             Twitch.TwitchChatController {
                 id: secondaryChat
+                coreDaemon: host.service ? host.service.coreDaemon : null
                 i18n: host.i18n
                 selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
                 ownChatChannel: ""
@@ -257,6 +258,7 @@ Item {
         Item {
             Twitch.TwitchChatController {
                 id: secondaryTwitchChat
+                coreDaemon: host.service ? host.service.coreDaemon : null
                 i18n: host.i18n
                 selected: host.usesSecondaryOwnChat && host.resolvedTwitchAccount ? host.resolvedTwitchAccount.login : ""
                 ownChatChannel: ""
