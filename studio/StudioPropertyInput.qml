@@ -7,18 +7,20 @@ import "../core/PropertyEdit.js" as EditLogic
 TextField {
     id: editor
     readonly property var editorColors: StudioPalette.forItem(editor)
-    required property var win
-    property string roleName
+    property var win: null
+    property string roleName: ""
     property bool numeric: false
     property int low: 0
     property int high: 64
     property string editingId: ""
     property bool dirty: false
+    readonly property bool boundToWidget: !!(win && win.store && roleName)
     readonly property var modelValue: {
+        if (!boundToWidget) return undefined
         win.store.revision
         return win.selected ? win.selected[roleName] : numeric ? low : ""
     }
-    enabled: !!win.selected
+    enabled: boundToWidget ? !!win.selected : true
     readOnly: false
     selectByMouse: true
     activeFocusOnPress: true
@@ -37,10 +39,11 @@ TextField {
         radius: 8
     }
     function restore() {
+        if (!boundToWidget) return
         text = modelValue === undefined || modelValue === null ? "" : String(modelValue)
     }
     function finish() {
-        if (!dirty) return
+        if (!boundToWidget || !dirty) return
         dirty = false
         const id = editingId
         const w = win.store.widget(id)
@@ -65,9 +68,10 @@ TextField {
         // Reflect the actual accepted geometry, including clamping or collision refusal.
         restore()
     }
-    Component.onCompleted: restore()
-    onModelValueChanged: if (!dirty) restore()
+    Component.onCompleted: if (boundToWidget) restore()
+    onModelValueChanged: if (boundToWidget && !dirty) restore()
     onActiveFocusChanged: {
+        if (!boundToWidget) return
         if (activeFocus) {
             editingId = win.store.selectedWidget
             dirty = false
@@ -76,22 +80,25 @@ TextField {
         } else finish()
     }
     onTextEdited: {
+        if (!boundToWidget) return
         editingId = win.store.selectedWidget
         dirty = true
         if (typeof win.store.markPendingSave === "function") win.store.markPendingSave()
     }
     onEditingFinished: finish()
     Keys.onEscapePressed: {
+        if (!boundToWidget) return
         dirty = false
         if (typeof win.store.clearPendingSave === "function") win.store.clearPendingSave()
         restore()
         if (numeric) selectAll()
     }
     Connections {
-        target: win.store
+        target: (editor.win && editor.win.store) ? editor.win.store : null
         function onSelectedWidgetChanged() {
+            if (!editor.boundToWidget) return
             editor.dirty = false
-            editor.editingId = win.store.selectedWidget
+            editor.editingId = editor.win.store.selectedWidget
             editor.restore()
         }
     }
