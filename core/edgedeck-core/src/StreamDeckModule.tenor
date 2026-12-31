@@ -1,3 +1,8 @@
+import tenor.io.charset.StandardCharsets;
+import tenor.io.file.Files;
+import tenor.io.file.Path;
+import tenor.io.file.StandardCopyOption;
+import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
 import tenor.lang.ProcessBuilder;
@@ -119,6 +124,104 @@ public final class StreamDeckModule {
                 .put("height", 100)
                 .put("sha1", sha1Hex(svgText))
                 .put("svg", svgText);
+    }
+
+    public JSONObject loadConfig(String profileDir) {
+        if (profileDir == None or profileDir.trim().isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_profile_dir");
+        }
+        Path cfgPath = Path.of(profileDir.trim()).resolve("streamdeck.json");
+        if (not Files.exists(cfgPath)) {
+            return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
+        }
+        try {
+            String raw = Files.readString(cfgPath, StandardCharsets.UTF_8);
+            JSONObject parsed = JSON.parse(raw).asObject();
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("exists", true)
+                    .put("path", cfgPath.toString())
+                    .put("config", parsed);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject saveConfig(String profileDir, JSONObject config) {
+        if (profileDir == None or profileDir.trim().isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_profile_dir");
+        }
+        if (config == None) {
+            return new JSONObject().put("ok", false).put("error", "missing_config");
+        }
+        try {
+            Path dir = Path.of(profileDir.trim());
+            Files.createDirectories(dir);
+            Path cfgPath = dir.resolve("streamdeck.json");
+            Path tmpPath = dir.resolve("streamdeck.json.tmp");
+            Files.writeString(tmpPath, config.toString(), StandardCharsets.UTF_8);
+            Files.move(tmpPath, cfgPath, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
+            return new JSONObject().put("ok", true).put("path", cfgPath.toString());
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject execSysAction(String rawKind, JSONObject params) {
+        String kind = rawKind != None ? rawKind.trim().toLowerCase() : "";
+        JSONObject p = params != None ? params : new JSONObject();
+        String platform = detectPlatform(System.getProperty("os.name", "Linux"));
+        if (kind.equals("url")) {
+            return openTarget(p.optString("url", ""));
+        }
+        if (kind.equals("open")) {
+            String t = p.optString("target", p.optString("path", p.optString("app", "")));
+            return openTarget(t);
+        }
+        if (kind.equals("command") or kind.equals("shell")) {
+            String cmdStr = p.optString("command", p.optString("cmd", "")).trim();
+            if (cmdStr.isEmpty()) {
+                return new JSONObject().put("ok", false).put("error", "missing_command");
+            }
+            String[] cmd = platform.equals("windows")
+                    ? new String[] ["cmd", "/c", cmdStr]
+                    : new String[] ["sh", "-c", cmdStr];
+            try {
+                new ProcessBuilder(cmd).start();
+                return new JSONObject().put("ok", true).put("kind", kind);
+            } catch (Exception e) {
+                return new JSONObject().put("ok", false).put("error", safeMsg(e));
+            }
+        }
+        if (kind.equals("text")) {
+            String txt = p.optString("text", "");
+            if (txt.isEmpty()) {
+                return new JSONObject().put("ok", false).put("error", "missing_text");
+            }
+            try {
+                if (Files.exists(Path.of("/usr/bin/wtype"))) {
+                    new ProcessBuilder(new String[] ["wtype", txt]).start();
+                } else {
+                    new ProcessBuilder(new String[] ["xdotool", "type", "--clearmodifiers", txt]).start();
+                }
+                return new JSONObject().put("ok", true).put("kind", "text");
+            } catch (Exception e) {
+                return new JSONObject().put("ok", false).put("error", safeMsg(e));
+            }
+        }
+        if (kind.equals("hotkey")) {
+            String spec = p.optString("hotkey", p.optString("keys", "")).trim();
+            if (spec.isEmpty()) {
+                return new JSONObject().put("ok", false).put("error", "missing_hotkey");
+            }
+            try {
+                new ProcessBuilder(new String[] ["xdotool", "key", "--clearmodifiers", spec]).start();
+                return new JSONObject().put("ok", true).put("kind", "hotkey");
+            } catch (Exception e) {
+                return new JSONObject().put("ok", false).put("error", safeMsg(e));
+            }
+        }
+        return new JSONObject().put("ok", false).put("error", "unsupported_sysaction: " + kind);
     }
 
     public JSONObject openTarget(String rawTarget) {

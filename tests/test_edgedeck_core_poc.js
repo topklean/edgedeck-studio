@@ -77,7 +77,7 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     assert.ok(sdRt.includes('"macros.run"'));
 
     // Jalons 2-5 verification
-    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"hal.info"', '"hal.metrics"', '"hal.camera.list"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
+    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"sd.config.load"', '"sd.config.save"', '"sd.sys.exec"', '"hal.info"', '"hal.metrics"', '"hal.camera.list"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
         assert.ok(rpcSrc.includes(m), "Missing Jalon 2-4 RPC method: " + m);
     }
     for (const ep of ['"/api/audio"', '"/api/audio/volume"', '"/api/audio/mute"', '"/api/media"', '"/api/media/action"']) {

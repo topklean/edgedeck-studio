@@ -32,6 +32,17 @@ public final class ProfileModule {
         return this.configDir != None ? this.configDir.toString() : "";
     }
 
+    public String activeProfileDirString() {
+        synchronized (this.lock) {
+            JSONObject idx = loadIndexLocked();
+            String activeId = readActiveId(idx);
+            if (activeId.isEmpty()) {
+                activeId = "principal";
+            }
+            return this.configDir.resolve("profiles").resolve(activeId).toString();
+        }
+    }
+
     public JSONObject listProfiles() {
         synchronized (this.lock) {
             JSONObject idx = loadIndexLocked();

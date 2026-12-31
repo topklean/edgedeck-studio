@@ -283,7 +283,10 @@ QtObject {
         }
     }
 
-    onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem
+    readonly property bool useCoreHal: !!(coreDaemon && coreDaemon.ready)
+
+    onNeedsSystemChanged: if (sysProc) sysProc.running = needsSystem && !useCoreHal
+    onUseCoreHalChanged: if (sysProc) sysProc.running = needsSystem && !useCoreHal
     onNeedsTwitchChanged: if (twitchProc) twitchProc.running = needsTwitch
     onNeedsObsChanged: if (obsProc) obsProc.running = needsObs
 
@@ -299,14 +302,16 @@ QtObject {
 
     // Called at shell startup and periodically. Chat has a separate retry policy.
     function checkCollectors() {
-        if (needsSystem && !sysProc.running) sysProc.running = true
+        if (needsSystem && !useCoreHal && !sysProc.running) sysProc.running = true
+        else if (useCoreHal && sysProc && sysProc.running) sysProc.running = false
         if (needsTwitch && !twitchProc.running) twitchProc.running = true
         if (needsObs && !obsProc.running) obsProc.running = true
     }
     readonly property Timer coreHalTimer: Timer {
-        interval: 1500
+        interval: 2000
         repeat: true
-        running: collectors.needsSystem && !!(collectors.coreDaemon && collectors.coreDaemon.ready)
+        triggeredOnStart: true
+        running: collectors.needsSystem && collectors.useCoreHal
         onTriggered: {
             if (!collectors.coreDaemon || !collectors.coreDaemon.ready) return
             collectors.coreDaemon.rpcCall("hal.metrics", {}, function(resp) {

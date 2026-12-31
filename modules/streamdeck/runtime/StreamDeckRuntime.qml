@@ -123,6 +123,12 @@ Singleton {
 
     function _ensureMacroWorker() {
         if (lab) return
+        if (coreDaemonReady) {
+            if (macroWorker.running) macroWorker.running = false
+            const p = _macrosFilePath()
+            if (p && !macrosDirty) _loadMacrosViaTenor(p)
+            return
+        }
         if (!macroWorker.running && !macroWorkerBuilding) {
             macroWorker.running = true
             _sendMacroRpc({ cmd: "ping" }, function(resp) {
@@ -132,6 +138,12 @@ Singleton {
                     if (p && !macrosDirty) _loadMacrosViaTenor(p)
                 }
             })
+        }
+    }
+
+    onCoreDaemonReadyChanged: {
+        if (coreDaemonReady && macroWorker.running) {
+            macroWorker.running = false
         }
     }
 
@@ -200,8 +212,24 @@ Singleton {
         macrosDirty = false
         _undoStack = []
         _redoStack = []
-        configLoader.running = false
-        configLoader.running = true
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("sd.config.load", {}, function(resp) {
+                if (resp && resp.ok && resp.result && resp.result.exists && resp.result.config) {
+                    runtime.config = SD.normalizeConfig(resp.result.config)
+                    runtime.configLoaded = true
+                    runtime.configRevision += 1
+                    runtime._ensureWeatherKeysFetched(false)
+                    runtime.scheduleSyncKeys()
+                } else {
+                    runtime.configLoaded = true
+                    runtime._ensureWeatherKeysFetched(false)
+                    runtime.scheduleSyncKeys()
+                }
+            })
+        } else {
+            configLoader.running = false
+            configLoader.running = true
+        }
         const mPath = _macrosFilePath()
         if ((coreDaemonReady || macroWorkerReady) && mPath) {
             _loadMacrosViaTenor(mPath)
@@ -413,6 +441,10 @@ Singleton {
     function _runSave() {
         if (!configDirty || lab) return
         configDirty = false
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("sd.config.save", { config: config }, function() {})
+            return
+        }
         configSaver.payload = JSON.stringify(config) + "\n"
         configSaver.running = false
         configSaver.running = true
@@ -1400,6 +1432,12 @@ Singleton {
         const q = _sysQueue.slice()
         const next = q.shift()
         _sysQueue = q
+        if (coreDaemonReady && host && host.coreDaemon && typeof host.coreDaemon.rpcCall === "function") {
+            host.coreDaemon.rpcCall("sd.sys.exec", next, function() {
+                Qt.callLater(() => runtime._drainSysQueue())
+            })
+            return
+        }
         sysActionRunner.payload = JSON.stringify(next) + "\n"
         sysActionRunner.running = true
     }

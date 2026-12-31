@@ -40,6 +40,8 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":16,"method":"hal.display.list"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":17,"method":"hal.audio.list"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":18,"method":"hal.media.list"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":19,"method":"sd.config.save","params":{"config":{"schemaVersion":1,"devices":{}}}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":20,"method":"sd.config.load"}'
 rm -rf "$TMP_CFG"
 
 echo ""

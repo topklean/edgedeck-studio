@@ -386,6 +386,35 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
             }
             return okResp(id, r);
         }
+        if (method.equals("sd.config.load")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.streamDeck.loadConfig(pDir);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "sd_config_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("sd.config.save")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.streamDeck.saveConfig(pDir, params.optJSONObject("config"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "sd_config_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("sd.sys.exec")) {
+            JSONObject r = this.streamDeck.execSysAction(params.optString("kind", ""), params.optJSONObject("params"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "sd_sys_exec_failed"));
+            }
+            return okResp(id, r);
+        }
         if (method.equals("hal.info")) {
             return okResp(id, this.hal.halInfo());
         }
