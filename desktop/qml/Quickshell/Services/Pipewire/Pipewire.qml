@@ -88,8 +88,8 @@ QtObject {
         const list = []
         let defSink = null
         let defSource = null
-        const defSinkName = typeof data.defaultSink === "string" ? data.defaultSink : ""
-        const defSourceName = typeof data.defaultSource === "string" ? data.defaultSource : ""
+        const defSinkName = typeof data.defaultSinkName === "string" ? data.defaultSinkName : (typeof data.defaultSink === "string" ? data.defaultSink : "")
+        const defSourceName = typeof data.defaultSourceName === "string" ? data.defaultSourceName : (typeof data.defaultSource === "string" ? data.defaultSource : "")
 
         for (let i = 0; i < data.nodes.length; i++) {
             const raw = data.nodes[i]

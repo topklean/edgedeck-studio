@@ -275,6 +275,9 @@ public final class SystemHalModule {
 
     public JSONObject mediaAction(String rawPlayer, String rawAction) {
         String act = rawAction != None ? rawAction.trim().toLowerCase() : "";
+        if (act.equals("toggle")) {
+            act = "play-pause";
+        }
         if (not (act.equals("play-pause") or act.equals("play") or act.equals("pause")
                 or act.equals("next") or act.equals("previous") or act.equals("stop"))) {
             return new JSONObject().put("ok", false).put("error", "invalid_media_action");
@@ -469,11 +472,19 @@ public final class SystemHalModule {
                 break;
             }
         }
+        if (busy < 0.0) {
+            String nv = runCmdText(new String[] ["nvidia-smi", "--query-gpu=utilization.gpu,temperature.gpu", "--format=csv,noheader,nounits"], 2).trim();
+            if (not nv.isEmpty()) {
+                int64[] nvNums = parseNumbersFromLine(nv, 2);
+                busy = (fp64) nvNums[0];
+                tempC = (fp64) nvNums[1];
+            }
+        }
         return new JSONObject().put("busyPercent", busy).put("tempC", tempC);
     }
 
     private static JSONObject readLinuxRootDisk() {
-        String out = runCmdText(new String[] ["df", "-B1", "/"], 2);
+        String out = runCmdText(new String[] ["df", "-P", "-B1", "--output=size,used", "/"], 2);
         if (out.isEmpty()) {
             return new JSONObject().put("usedGb", 0.0).put("totalGb", 0.0).put("percent", -1.0);
         }
