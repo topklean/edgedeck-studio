@@ -41,6 +41,10 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         this.hal = new SystemHalModule();
     }
 
+    public SystemHalModule getHal() {
+        return this.hal;
+    }
+
     public MacroModule getMacros() {
         return this.macros;
     }
@@ -387,6 +391,41 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         }
         if (method.equals("hal.metrics")) {
             return okResp(id, this.hal.readMetrics());
+        }
+        if (method.equals("hal.audio.list")) {
+            return okResp(id, this.hal.listAudioNodes());
+        }
+        if (method.equals("hal.audio.setVolume")) {
+            JSONObject r = this.hal.setAudioVolume(
+                    params.optString("kind", ""),
+                    readInt32(params, "id", -1),
+                    params.optFp64("volume", 1.0));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "audio_volume_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.audio.setMute")) {
+            JSONObject r = this.hal.setAudioMute(
+                    params.optString("kind", ""),
+                    readInt32(params, "id", -1),
+                    params.optBoolean("muted", false));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "audio_mute_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.media.list")) {
+            return okResp(id, this.hal.listMediaPlayers());
+        }
+        if (method.equals("hal.media.action")) {
+            JSONObject r = this.hal.mediaAction(
+                    params.optString("player", ""),
+                    params.optString("action", ""));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "media_action_failed"));
+            }
+            return okResp(id, r);
         }
         if (method.equals("hal.camera.list")) {
             return okResp(id, this.hal.listCameras());

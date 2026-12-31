@@ -7,3 +7,4 @@ PanelAnchors 1.0 PanelAnchors.qml
 PanelWindow 1.0 PanelWindow.qml
 Variants 1.0 Variants.qml
 singleton ExclusionMode 1.0 ExclusionMode.qml
+singleton DesktopEntries 1.0 DesktopEntries.qml

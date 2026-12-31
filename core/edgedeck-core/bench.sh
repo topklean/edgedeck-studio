@@ -38,6 +38,8 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":14,"method":"hal.info"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":15,"method":"hal.metrics"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":16,"method":"hal.display.list"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":17,"method":"hal.audio.list"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":18,"method":"hal.media.list"}'
 rm -rf "$TMP_CFG"
 
 echo ""

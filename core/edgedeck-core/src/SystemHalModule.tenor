@@ -1,21 +1,30 @@
 import tenor.io.charset.StandardCharsets;
 import tenor.io.file.Files;
 import tenor.io.file.Path;
+import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
+import tenor.lang.ProcessBuilder;
+import tenor.lang.ProcessOutput;
+import tenor.time.Duration;
 import tenor.util.List;
 
 /**
- * EdgeDeck Core (Jalon 4) — Multi-OS Hardware & System HAL module (0% Python).
+ * EdgeDeck Core (Jalon 4) — Multi-OS Hardware, Audio (PipeWire), Media (MPRIS) & System HAL module (0% Python).
  *
- * Native zero-subprocess Linux collectors (`/proc/stat`, `/proc/meminfo`, `/proc/uptime`,
- * `/sys/class/thermal`, `/sys/class/video4linux`, `/sys/class/drm`) with OS abstraction
- * layer prepared for Windows (PDH/WASAPI/DirectShow) and macOS (sysctl/CoreAudio/AVFoundation).
+ * Native Linux collectors:
+ *   - Metrics: `/proc/stat`, `/proc/meminfo`, `/proc/uptime`, `/proc/net/dev`, `/sys/class/thermal`, `/sys/class/drm` GPU
+ *   - Audio: PipeWire via `pactl -f json` (`listAudioNodes`, `setAudioVolume`, `setAudioMute`)
+ *   - Media: MPRIS via `playerctl` (`listMediaPlayers`, `mediaAction`)
+ *   - Devices: `/sys/class/video4linux` cameras, `/sys/class/drm` displays
  */
 public final class SystemHalModule {
-    private final Object cpuLock = new Object();
+    private final Object metricsLock = new Object();
     private int64 prevCpuTotal = 0;
     private int64 prevCpuIdle = 0;
+    private int64 prevNetRx = 0;
+    private int64 prevNetTx = 0;
+    private int64 prevNetMs = 0;
 
     public JSONObject halInfo() {
         String osName = System.getProperty("os.name", "Linux");
@@ -30,7 +39,9 @@ public final class SystemHalModule {
                 .put("osVersion", osVer)
                 .put("pythonUsed", false)
                 .put("backends", new JSONObject()
-                        .put("metrics", platform.equals("linux") ? "procfs-native" : (platform.equals("windows") ? "pdh" : "sysctl"))
+                        .put("metrics", platform.equals("linux") ? "procfs-sysfs-native" : (platform.equals("windows") ? "pdh" : "sysctl"))
+                        .put("audio", platform.equals("linux") ? "pipewire-pactl" : (platform.equals("windows") ? "wasapi" : "coreaudio"))
+                        .put("media", platform.equals("linux") ? "mpris-playerctl" : "native")
                         .put("camera", platform.equals("linux") ? "v4l2-sysfs" : (platform.equals("windows") ? "directshow" : "avfoundation"))
                         .put("display", platform.equals("linux") ? "drm-sysfs" : (platform.equals("windows") ? "dxgi" : "coregraphics")));
     }
@@ -46,13 +57,21 @@ public final class SystemHalModule {
                     .put("memUsedMb", 0)
                     .put("memPercent", 0.0)
                     .put("uptimeSec", 0)
-                    .put("cpuTempC", -1.0);
+                    .put("cpuTempC", -1.0)
+                    .put("netRxKbps", 0.0)
+                    .put("netTxKbps", 0.0)
+                    .put("gpuPercent", -1.0)
+                    .put("gpuTempC", -1.0)
+                    .put("diskPercent", -1.0);
         }
 
         fp64 cpuPct = readLinuxCpuPercent();
         JSONObject mem = readLinuxMemory();
         int64 uptimeSec = readLinuxUptimeSec();
         fp64 tempC = readLinuxThermalC();
+        JSONObject net = readLinuxNetRates();
+        JSONObject gpu = readLinuxGpu();
+        JSONObject disk = readLinuxRootDisk();
 
         return new JSONObject()
                 .put("ok", true)
@@ -63,9 +82,218 @@ public final class SystemHalModule {
                 .put("memAvailableMb", mem.optInt64("availMb", 0))
                 .put("memPercent", mem.optFp64("percent", 0.0))
                 .put("uptimeSec", uptimeSec)
-                .put("cpuTempC", tempC);
+                .put("cpuTempC", tempC)
+                .put("netRxKbps", net.optFp64("rxKbps", 0.0))
+                .put("netTxKbps", net.optFp64("txKbps", 0.0))
+                .put("gpuPercent", gpu.optFp64("busyPercent", -1.0))
+                .put("gpuTempC", gpu.optFp64("tempC", -1.0))
+                .put("diskUsedGb", disk.optFp64("usedGb", 0.0))
+                .put("diskTotalGb", disk.optFp64("totalGb", 0.0))
+                .put("diskPercent", disk.optFp64("percent", -1.0));
     }
 
+    // =========================================================================
+    // AUDIO HAL (PipeWire via pactl -f json)
+    // =========================================================================
+    public JSONObject listAudioNodes() {
+        JSONArray nodes = new JSONArray();
+        String defSink = runCmdText(new String[] ["pactl", "get-default-sink"], 2).trim();
+        String defSource = runCmdText(new String[] ["pactl", "get-default-source"], 2).trim();
+
+        appendPactlNodes(nodes, "sink", false, true, runCmdText(new String[] ["pactl", "-f", "json", "list", "sinks"], 3));
+        appendPactlNodes(nodes, "source", false, false, runCmdText(new String[] ["pactl", "-f", "json", "list", "sources"], 3));
+        appendPactlNodes(nodes, "sink-input", true, false, runCmdText(new String[] ["pactl", "-f", "json", "list", "sink-inputs"], 3));
+
+        return new JSONObject()
+                .put("ok", true)
+                .put("defaultSinkName", defSink)
+                .put("defaultSourceName", defSource)
+                .put("nodes", nodes);
+    }
+
+    public JSONObject setAudioVolume(String rawKind, int32 id, fp64 rawVol) {
+        String kind = rawKind != None ? rawKind.trim() : "";
+        fp64 clamped = rawVol < 0.0 ? 0.0 : (rawVol > 1.5 ? 1.5 : rawVol);
+        int32 pct = (int32) (clamped * 100.0 + 0.5);
+        String verb = kind.equals("sink") ? "set-sink-volume"
+                : (kind.equals("source") ? "set-source-volume"
+                : (kind.equals("sink-input") ? "set-sink-input-volume" : ""));
+        if (verb.isEmpty() or id < 0) {
+            return new JSONObject().put("ok", false).put("error", "invalid_audio_target");
+        }
+        try {
+            ProcessOutput po = new ProcessBuilder(new String[] ["pactl", verb, "" + id, pct + "%"]).run(Duration.ofSeconds(2));
+            return new JSONObject().put("ok", po.getStatus() == 0).put("percent", pct);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject setAudioMute(String rawKind, int32 id, boolean muted) {
+        String kind = rawKind != None ? rawKind.trim() : "";
+        String verb = kind.equals("sink") ? "set-sink-mute"
+                : (kind.equals("source") ? "set-source-mute"
+                : (kind.equals("sink-input") ? "set-sink-input-mute" : ""));
+        if (verb.isEmpty() or id < 0) {
+            return new JSONObject().put("ok", false).put("error", "invalid_audio_target");
+        }
+        try {
+            ProcessOutput po = new ProcessBuilder(new String[] ["pactl", verb, "" + id, muted ? "1" : "0"]).run(Duration.ofSeconds(2));
+            return new JSONObject().put("ok", po.getStatus() == 0).put("muted", muted);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    private static void appendPactlNodes(JSONArray out, String kind, boolean isStream, boolean isSink, String rawJson) {
+        if (rawJson == None or rawJson.trim().isEmpty()) {
+            return;
+        }
+        try {
+            JSONArray arr = JSON.parse(rawJson).asArray();
+            for (uint64 i = 0; i < arr.size(); i = i + 1) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == None) {
+                    continue;
+                }
+                int32 idx = item.optInt32("index", -1);
+                String name = item.optString("name", "");
+                // Skip virtual monitor sources of sinks
+                if (kind.equals("source") and name.endsWith(".monitor")) {
+                    continue;
+                }
+                String desc = item.optString("description", "");
+                JSONObject props = item.optJSONObject("properties");
+                String appName = "";
+                String mediaName = "";
+                String nick = "";
+                if (props != None) {
+                    appName = props.optString("application.name", "");
+                    mediaName = props.optString("media.name", "");
+                    nick = props.optString("node.nick", "");
+                    if (name.isEmpty()) {
+                        name = props.optString("node.name", appName);
+                    }
+                    if (desc.isEmpty()) {
+                        desc = not appName.isEmpty() ? appName : mediaName;
+                    }
+                }
+                if (desc.isEmpty()) {
+                    desc = name;
+                }
+                fp64 vol = extractPactlVolume(item.optJSONObject("volume"));
+                boolean muted = item.optBoolean("mute", false);
+                JSONObject propOut = new JSONObject();
+                if (not appName.isEmpty()) {
+                    propOut.put("application.name", appName);
+                }
+                if (not mediaName.isEmpty()) {
+                    propOut.put("media.name", mediaName);
+                }
+                out.add(new JSONObject()
+                        .put("id", idx)
+                        .put("kind", kind)
+                        .put("name", not name.isEmpty() ? name : (kind + "-" + idx))
+                        .put("description", desc)
+                        .put("nickname", not nick.isEmpty() ? nick : desc)
+                        .put("isSink", isSink)
+                        .put("isStream", isStream)
+                        .put("volume", vol)
+                        .put("muted", muted)
+                        .put("properties", propOut));
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private static fp64 extractPactlVolume(JSONObject volObj) {
+        if (volObj == None or volObj.length() == 0) {
+            return 1.0;
+        }
+        fp64 sum = 0.0;
+        int32 count = 0;
+        for (uint64 i = 0; i < volObj.length(); i = i + 1) {
+            try {
+                JSONObject ch = volObj.valueAt(i).asObject();
+                String pctStr = ch.optString("value_percent", "").trim();
+                if (not pctStr.isEmpty()) {
+                    int64 p = parseNumbersFromLine(pctStr, 1)[0];
+                    sum = sum + ((fp64) p / 100.0);
+                    count = count + 1;
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        if (count == 0) {
+            return 1.0;
+        }
+        fp64 avg = sum / (fp64) count;
+        return avg < 0.0 ? 0.0 : (avg > 1.5 ? 1.5 : avg);
+    }
+
+    // =========================================================================
+    // MEDIA HAL (MPRIS via playerctl)
+    // =========================================================================
+    public JSONObject listMediaPlayers() {
+        JSONArray out = new JSONArray();
+        String fmt = "{{playerInstance}}\t{{playerName}}\t{{status}}\t{{xesam:title}}\t{{xesam:artist}}\t{{xesam:album}}\t{{mpris:artUrl}}";
+        String text = runCmdText(new String[] ["playerctl", "-a", "metadata", "--format", fmt], 2);
+        if (not text.isEmpty()) {
+            uint64 pos = 0;
+            uint64 len = text.length();
+            while (pos < len) {
+                uint64 end = pos;
+                while (end < len and text.charAt(end) != '\n') {
+                    end = end + 1;
+                }
+                String line = text.substring(pos, end).trim();
+                pos = end + 1;
+                if (line.isEmpty()) {
+                    continue;
+                }
+                String[] parts = splitTab(line, 7);
+                String instance = parts[0];
+                String identity = not parts[1].isEmpty() ? parts[1] : instance;
+                String status = parts[2];
+                if (instance.isEmpty()) {
+                    continue;
+                }
+                out.add(new JSONObject()
+                        .put("dbusName", instance)
+                        .put("identity", identity)
+                        .put("desktopEntry", parts[1].toLowerCase())
+                        .put("status", status)
+                        .put("isPlaying", status.equals("Playing"))
+                        .put("trackTitle", parts[3])
+                        .put("trackArtist", parts[4])
+                        .put("trackAlbum", parts[5])
+                        .put("trackArtUrl", parts[6]));
+            }
+        }
+        return new JSONObject().put("ok", true).put("players", out);
+    }
+
+    public JSONObject mediaAction(String rawPlayer, String rawAction) {
+        String act = rawAction != None ? rawAction.trim().toLowerCase() : "";
+        if (not (act.equals("play-pause") or act.equals("play") or act.equals("pause")
+                or act.equals("next") or act.equals("previous") or act.equals("stop"))) {
+            return new JSONObject().put("ok", false).put("error", "invalid_media_action");
+        }
+        String player = rawPlayer != None ? rawPlayer.trim() : "";
+        String[] cmd = player.isEmpty()
+                ? new String[] ["playerctl", act]
+                : new String[] ["playerctl", "-p", player, act];
+        try {
+            ProcessOutput po = new ProcessBuilder(cmd).run(Duration.ofSeconds(2));
+            return new JSONObject().put("ok", po.getStatus() == 0).put("action", act);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    // =========================================================================
+    // CAMERAS & DISPLAYS (sysfs native)
+    // =========================================================================
     public JSONObject listCameras() {
         JSONArray out = new JSONArray();
         Path v4l = Path.of("/sys/class/video4linux");
@@ -136,6 +364,9 @@ public final class SystemHalModule {
         return new JSONObject().put("ok", true).put("displays", out);
     }
 
+    // =========================================================================
+    // LINUX PROCFS / SYSFS COLLECTORS
+    // =========================================================================
     private fp64 readLinuxCpuPercent() {
         String text = readSmallFile(Path.of("/proc/stat"));
         if (text.isEmpty()) {
@@ -152,7 +383,7 @@ public final class SystemHalModule {
         for (uint64 i = 0; i < vals.length; i = i + 1) {
             total = total + vals[i];
         }
-        synchronized (this.cpuLock) {
+        synchronized (this.metricsLock) {
             int64 dTotal = total - this.prevCpuTotal;
             int64 dIdle = idle - this.prevCpuIdle;
             this.prevCpuTotal = total;
@@ -161,14 +392,103 @@ public final class SystemHalModule {
                 return 0.0;
             }
             fp64 pct = (100.0 * (fp64) (dTotal - dIdle)) / (fp64) dTotal;
-            if (pct < 0.0) {
-                return 0.0;
-            }
-            if (pct > 100.0) {
-                return 100.0;
-            }
-            return pct;
+            return pct < 0.0 ? 0.0 : (pct > 100.0 ? 100.0 : pct);
         }
+    }
+
+    private JSONObject readLinuxNetRates() {
+        String text = readSmallFile(Path.of("/proc/net/dev"));
+        int64 rxTotal = 0;
+        int64 txTotal = 0;
+        uint64 pos = 0;
+        uint64 len = text.length();
+        while (pos < len) {
+            uint64 end = pos;
+            while (end < len and text.charAt(end) != '\n') {
+                end = end + 1;
+            }
+            String line = text.substring(pos, end).trim();
+            pos = end + 1;
+            (boolean colFound, uint64 colIdx) = line.indexOf(":");
+            if (not colFound) {
+                continue;
+            }
+            String iface = line.substring(0, colIdx).trim();
+            if (iface.equals("lo") or iface.isEmpty()) {
+                continue;
+            }
+            int64[] nums = parseNumbersFromLine(line.substring(colIdx + 1, line.length()), 10);
+            rxTotal = rxTotal + nums[0];
+            txTotal = txTotal + nums[8];
+        }
+        int64 nowMs = System.currentTimeMillis();
+        fp64 rxKbps = 0.0;
+        fp64 txKbps = 0.0;
+        synchronized (this.metricsLock) {
+            if (this.prevNetMs > 0 and nowMs > this.prevNetMs) {
+                fp64 dtSec = (fp64) (nowMs - this.prevNetMs) / 1000.0;
+                int64 dRx = rxTotal - this.prevNetRx;
+                int64 dTx = txTotal - this.prevNetTx;
+                if (dRx > 0) {
+                    rxKbps = ((fp64) dRx / 1024.0) / dtSec;
+                }
+                if (dTx > 0) {
+                    txKbps = ((fp64) dTx / 1024.0) / dtSec;
+                }
+            }
+            this.prevNetRx = rxTotal;
+            this.prevNetTx = txTotal;
+            this.prevNetMs = nowMs;
+        }
+        return new JSONObject().put("rxKbps", rxKbps).put("txKbps", txKbps);
+    }
+
+    private static JSONObject readLinuxGpu() {
+        fp64 busy = -1.0;
+        fp64 tempC = -1.0;
+        for (int32 c = 0; c < 4; c = c + 1) {
+            Path pBusy = Path.of("/sys/class/drm/card" + c + "/device/gpu_busy_percent");
+            if (Files.exists(pBusy)) {
+                busy = (fp64) parseNumbersFromLine(readSmallFile(pBusy), 1)[0];
+                Path hw = Path.of("/sys/class/drm/card" + c + "/device/hwmon");
+                if (Files.exists(hw)) {
+                    try {
+                        List<Path> hms = Files.list(hw);
+                        if (hms.size() > 0) {
+                            Path t1 = hms.get(0).resolve("temp1_input");
+                            if (Files.exists(t1)) {
+                                int64 m = parseNumbersFromLine(readSmallFile(t1), 1)[0];
+                                if (m > 0) {
+                                    tempC = (fp64) m / 1000.0;
+                                }
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+                break;
+            }
+        }
+        return new JSONObject().put("busyPercent", busy).put("tempC", tempC);
+    }
+
+    private static JSONObject readLinuxRootDisk() {
+        String out = runCmdText(new String[] ["df", "-B1", "/"], 2);
+        if (out.isEmpty()) {
+            return new JSONObject().put("usedGb", 0.0).put("totalGb", 0.0).put("percent", -1.0);
+        }
+        (boolean nlFound, uint64 nlIdx) = out.indexOf("\n");
+        if (not nlFound) {
+            return new JSONObject().put("usedGb", 0.0).put("totalGb", 0.0).put("percent", -1.0);
+        }
+        String secondLine = out.substring(nlIdx + 1, out.length()).trim();
+        int64[] nums = parseNumbersFromLine(secondLine, 4);
+        int64 totalB = nums[0];
+        int64 usedB = nums[1];
+        fp64 totalGb = (fp64) totalB / 1073741824.0;
+        fp64 usedGb = (fp64) usedB / 1073741824.0;
+        fp64 pct = totalB > 0 ? ((100.0 * (fp64) usedB) / (fp64) totalB) : -1.0;
+        return new JSONObject().put("usedGb", usedGb).put("totalGb", totalGb).put("percent", pct);
     }
 
     private static JSONObject readLinuxMemory() {
@@ -223,10 +543,37 @@ public final class SystemHalModule {
             return -1.0;
         }
         int64 milli = parseNumbersFromLine(readSmallFile(tz0), 1)[0];
-        if (milli <= 0) {
-            return -1.0;
+        return milli > 0 ? ((fp64) milli / 1000.0) : -1.0;
+    }
+
+    private static String runCmdText(String[] cmd, int32 timeoutSec) {
+        try {
+            ProcessOutput po = new ProcessBuilder(cmd).run(Duration.ofSeconds((int64) timeoutSec));
+            if (po.getStatus() != 0) {
+                return "";
+            }
+            return po.getOutput();
+        } catch (Exception e) {
+            return "";
         }
-        return (fp64) milli / 1000.0;
+    }
+
+    private static String[] splitTab(String line, int32 partsCount) {
+        String[] out = new String[(uint64) partsCount];
+        for (uint64 k = 0; k < out.length; k = k + 1) {
+            out[k] = "";
+        }
+        uint64 idx = 0;
+        uint64 start = 0;
+        uint64 n = line.length();
+        for (uint64 i = 0; i <= n and idx < out.length; i = i + 1) {
+            if (i == n or line.charAt(i) == '\t') {
+                out[idx] = line.substring(start, i).trim();
+                idx = idx + 1;
+                start = i + 1;
+            }
+        }
+        return out;
     }
 
     private static int64[] parseNumbersFromLine(String line, int32 maxCount) {
@@ -261,5 +608,13 @@ public final class SystemHalModule {
         } catch (Exception e) {
             return "";
         }
+    }
+
+    private static String safeMsg(Exception e) {
+        if (e == None) {
+            return "error";
+        }
+        String m = e.getMessage();
+        return (m != None and (not m.isEmpty())) ? m : "error";
     }
 }

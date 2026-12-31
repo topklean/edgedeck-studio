@@ -2,6 +2,7 @@ import tenor.io.BufferedReader;
 import tenor.io.InputStreamReader;
 import tenor.io.charset.StandardCharsets;
 import tenor.io.file.Path;
+import tenor.json.JSON;
 import tenor.json.JSONObject;
 import tenor.net.InetAddress;
 import tenor.net.http.HttpClient;
@@ -129,6 +130,11 @@ public class EdgeDeckCore {
             webRouter.get("/health", EdgeDeckCore::handleHealth);
             webRouter.get("/deck", EdgeDeckCore::handleDeckHtml);
             webRouter.get("/deck/manifest.json", EdgeDeckCore::handleDeckManifest);
+            webRouter.get("/api/audio", EdgeDeckCore::handleApiAudioList);
+            webRouter.post("/api/audio/volume", EdgeDeckCore::handleApiAudioVolume);
+            webRouter.post("/api/audio/mute", EdgeDeckCore::handleApiAudioMute);
+            webRouter.get("/api/media", EdgeDeckCore::handleApiMediaList);
+            webRouter.post("/api/media/action", EdgeDeckCore::handleApiMediaAction);
             webRouter.get("/ws", EdgeDeckCore::handleWsUpgrade);
 
             try (Server server = new Server(webRouter)) {
@@ -181,6 +187,49 @@ public class EdgeDeckCore {
 
     private static Response handleDeckManifest(Request req) {
         return WebDeckModule.serveManifest();
+    }
+
+    private static Response handleApiAudioList(Request req) {
+        return Response.json(activeRouter.getHal().listAudioNodes());
+    }
+
+    private static Response handleApiAudioVolume(Request req) {
+        try {
+            JSONObject body = JSON.parse(req.getBody().getText()).asObject();
+            return Response.json(activeRouter.getHal().setAudioVolume(
+                    body.optString("kind", ""),
+                    body.optInt32("id", -1),
+                    body.optFp64("volume", 1.0)));
+        } catch (Exception e) {
+            return Response.json(new JSONObject().put("ok", false).put("error", "bad_json"));
+        }
+    }
+
+    private static Response handleApiAudioMute(Request req) {
+        try {
+            JSONObject body = JSON.parse(req.getBody().getText()).asObject();
+            return Response.json(activeRouter.getHal().setAudioMute(
+                    body.optString("kind", ""),
+                    body.optInt32("id", -1),
+                    body.optBoolean("muted", false)));
+        } catch (Exception e) {
+            return Response.json(new JSONObject().put("ok", false).put("error", "bad_json"));
+        }
+    }
+
+    private static Response handleApiMediaList(Request req) {
+        return Response.json(activeRouter.getHal().listMediaPlayers());
+    }
+
+    private static Response handleApiMediaAction(Request req) {
+        try {
+            JSONObject body = JSON.parse(req.getBody().getText()).asObject();
+            return Response.json(activeRouter.getHal().mediaAction(
+                    body.optString("player", ""),
+                    body.optString("action", "")));
+        } catch (Exception e) {
+            return Response.json(new JSONObject().put("ok", false).put("error", "bad_json"));
+        }
     }
 
     private static Response handleWsUpgrade(Request req) {

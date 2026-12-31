@@ -321,6 +321,13 @@ QtObject {
                     uptime_sec: typeof r.uptimeSec === "number" ? r.uptimeSec : prev.uptime_sec
                 })
                 if (typeof r.cpuTempC === "number" && r.cpuTempC > 0) merged.cpu_temp = Math.round(r.cpuTempC * 10) / 10
+                if (typeof r.netRxKbps === "number" && r.netRxKbps >= 0) merged.net_down_kbps = Math.round(r.netRxKbps * 10) / 10
+                if (typeof r.netTxKbps === "number" && r.netTxKbps >= 0) merged.net_up_kbps = Math.round(r.netTxKbps * 10) / 10
+                if (typeof r.gpuPercent === "number" && r.gpuPercent >= 0) merged.gpu = Math.round(r.gpuPercent * 10) / 10
+                if (typeof r.gpuTempC === "number" && r.gpuTempC > 0) merged.gpu_temp = Math.round(r.gpuTempC * 10) / 10
+                if (typeof r.diskPercent === "number" && r.diskPercent >= 0) merged.disk_pct = Math.round(r.diskPercent * 10) / 10
+                if (typeof r.diskUsedGb === "number" && r.diskUsedGb >= 0) merged.disk_used_gb = Math.round(r.diskUsedGb * 10) / 10
+                if (typeof r.diskTotalGb === "number" && r.diskTotalGb > 0) merged.disk_total_gb = Math.round(r.diskTotalGb * 10) / 10
                 collectors.metrics = merged
                 if (typeof merged.cpu === "number")
                     collectors.cpuHistory = collectors.cpuHistory.concat([merged.cpu]).slice(-60)

@@ -77,9 +77,17 @@ test("Jalon 1 ProfileModule, TwitchModule, stdio-bridge & QML CoreDaemonClient a
     assert.ok(sdRt.includes('"macros.run"'));
 
     // Jalons 2-5 verification
-    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"hal.info"', '"hal.metrics"', '"hal.camera.list"', '"hal.display.list"']) {
+    for (const m of ['"music.dsp.bench"', '"music.dsp.analyze"', '"sd.renderKeySvg"', '"sd.renderTouchstripSvg"', '"hal.info"', '"hal.metrics"', '"hal.camera.list"', '"hal.display.list"', '"hal.audio.list"', '"hal.audio.setVolume"', '"hal.audio.setMute"', '"hal.media.list"', '"hal.media.action"']) {
         assert.ok(rpcSrc.includes(m), "Missing Jalon 2-4 RPC method: " + m);
     }
+    for (const ep of ['"/api/audio"', '"/api/audio/volume"', '"/api/audio/mute"', '"/api/media"', '"/api/media/action"']) {
+        assert.ok(mainSrc.includes(ep), "Missing HAL REST endpoint: " + ep);
+    }
+    const pwShim = fs.readFileSync(path.join(ROOT, "desktop/qml/Quickshell/Services/Pipewire/Pipewire.qml"), "utf8");
+    assert.ok(pwShim.includes("/api/audio") && pwShim.includes("/api/audio/volume"));
+    const mprisShim = fs.readFileSync(path.join(ROOT, "desktop/qml/Quickshell/Services/Mpris/Mpris.qml"), "utf8");
+    assert.ok(mprisShim.includes("/api/media") && mprisShim.includes("/api/media/action"));
+    assert.ok(fs.existsSync(path.join(ROOT, "desktop/qml/Quickshell/DesktopEntries.qml")));
     const dspSrc = fs.readFileSync(path.join(CORE_DIR, "src/MusicDspModule.tenor"), "utf8");
     assert.ok(dspSrc.includes("vector<8, fp32>"));
     assert.ok(mainSrc.includes('"/deck"'));
