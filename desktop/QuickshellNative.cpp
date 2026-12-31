@@ -73,6 +73,9 @@ void NativeStdioCollector::finish() {
 }
 
 NativeProcess::NativeProcess(QObject *parent) : QObject(parent) {
+    connect(&m_proc, &QProcess::started, this, [this]() {
+        emit started();
+    });
     connect(&m_proc, &QProcess::readyReadStandardOutput, this, [this]() {
         dispatchOut(m_stdout, m_proc.readAllStandardOutput());
     });
@@ -110,6 +113,13 @@ void NativeProcess::setCommand(const QStringList &cmd) {
     if (m_command != cmd) {
         m_command = cmd;
         emit commandChanged();
+    }
+}
+
+void NativeProcess::setWorkingDirectory(const QString &d) {
+    if (m_workingDir != d) {
+        m_workingDir = d;
+        emit workingDirectoryChanged();
     }
 }
 
@@ -162,6 +172,10 @@ void NativeProcess::startProcess() {
             pe.insert(it.key(), it.value().toString());
         }
         m_proc.setProcessEnvironment(pe);
+    }
+
+    if (!m_workingDir.isEmpty()) {
+        m_proc.setWorkingDirectory(m_workingDir);
     }
 
     const QString prog = m_command.first();

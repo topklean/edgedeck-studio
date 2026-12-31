@@ -91,6 +91,7 @@ private:
 class NativeProcess : public QObject {
     Q_OBJECT
     Q_PROPERTY(QStringList command READ command WRITE setCommand NOTIFY commandChanged)
+    Q_PROPERTY(QString workingDirectory READ workingDirectory WRITE setWorkingDirectory NOTIFY workingDirectoryChanged)
     Q_PROPERTY(bool running READ running WRITE setRunning NOTIFY runningChanged)
     Q_PROPERTY(bool stdinEnabled READ stdinEnabled WRITE setStdinEnabled NOTIFY stdinEnabledChanged)
     Q_PROPERTY(QVariantMap environment READ environment WRITE setEnvironment NOTIFY environmentChanged)
@@ -102,6 +103,9 @@ public:
 
     QStringList command() const { return m_command; }
     void setCommand(const QStringList &cmd);
+
+    QString workingDirectory() const { return m_workingDir; }
+    void setWorkingDirectory(const QString &d);
 
     bool running() const { return m_running; }
     void setRunning(bool on);
@@ -122,11 +126,13 @@ public:
 
 signals:
     void commandChanged();
+    void workingDirectoryChanged();
     void runningChanged();
     void stdinEnabledChanged();
     void environmentChanged();
     void stdoutTargetChanged();
     void stderrTargetChanged();
+    void started();
     void exited(int exitCode, int exitStatus);
 
 private:
@@ -137,6 +143,7 @@ private:
 
     QProcess m_proc;
     QStringList m_command;
+    QString m_workingDir;
     bool m_running = false;
     bool m_stdinEnabled = false;
     QVariantMap m_env;
@@ -182,6 +189,7 @@ signals:
     void watchChangesChanged();
     void loaded();
     void saved();
+    void fileChanged();
     void loadFailed(const QString &error);
     void saveFailed(const QString &error);
 
