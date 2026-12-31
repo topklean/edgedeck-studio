@@ -65,6 +65,26 @@ NativePwPeakMonitor::NativePwPeakMonitor(QObject *parent)
 {
     m_uiTimer.setInterval(33); // ~30 fps smooth VU meter updates
     connect(&m_uiTimer, &QTimer::timeout, this, &NativePwPeakMonitor::onUiTick);
+
+    // Defer PipeWire stream creation past the 230 ms page-slide animation so
+    // swiping onto an AudioMixer page never stalls the UI thread.
+    m_connectTimer.setSingleShot(true);
+    m_connectTimer.setInterval(260);
+    connect(&m_connectTimer, &QTimer::timeout, this, [this]() {
+        if (m_enabled && !m_pendingTarget.isEmpty()) {
+            startStream(m_pendingTarget, m_pendingCaptureSink);
+        }
+    });
+
+    // Also defer teardown past the page-slide animation so swiping away from an
+    // AudioMixer page never acquires the PipeWire loop lock mid-transition.
+    m_disconnectTimer.setSingleShot(true);
+    m_disconnectTimer.setInterval(260);
+    connect(&m_disconnectTimer, &QTimer::timeout, this, [this]() {
+        if (!m_enabled) {
+            stopStream();
+        }
+    });
 }
 
 NativePwPeakMonitor::~NativePwPeakMonitor() {
@@ -92,10 +112,16 @@ void NativePwPeakMonitor::setEnabled(bool enabled) {
 void NativePwPeakMonitor::updateStream() {
     QObject *nodeObj = m_node.value<QObject *>();
     if (!m_enabled || !nodeObj) {
-        stopStream();
+        m_connectTimer.stop();
+        m_pendingTarget.clear();
+        m_uiTimer.stop();
+        if (m_active && !m_disconnectTimer.isActive()) {
+            m_disconnectTimer.start();
+        }
         return;
     }
 
+    m_disconnectTimer.stop();
     const QString nodeName = nodeObj->property("name").toString().trimmed();
     const bool isSink = nodeObj->property("isSink").toBool();
     const bool isStream = nodeObj->property("isStream").toBool();
@@ -110,10 +136,13 @@ void NativePwPeakMonitor::updateStream() {
     const bool captureSink = isSink && !isStream;
 
     if (target == m_currentTarget && captureSink == m_currentCaptureSink && m_active) {
+        if (!m_uiTimer.isActive()) m_uiTimer.start();
         return;
     }
     stopStream();
-    startStream(target, captureSink);
+    m_pendingTarget = target;
+    m_pendingCaptureSink = captureSink;
+    m_connectTimer.start();
 }
 
 void NativePwPeakMonitor::startStream(const QString &targetObject, bool captureSink) {
@@ -202,6 +231,9 @@ void NativePwPeakMonitor::startStream(const QString &targetObject, bool captureS
 }
 
 void NativePwPeakMonitor::stopStream() {
+    m_connectTimer.stop();
+    m_disconnectTimer.stop();
+    m_pendingTarget.clear();
     m_uiTimer.stop();
 #ifdef EDGEDECK_HAS_PIPEWIRE
     if (m_stream) {

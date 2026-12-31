@@ -61,6 +61,8 @@ private:
     QVariant m_node;
     bool m_enabled = false;
     bool m_active = false;
+    QString m_pendingTarget;
+    bool m_pendingCaptureSink = false;
     QString m_currentTarget;
     bool m_currentCaptureSink = false;
     QVariantList m_channels;
@@ -71,4 +73,6 @@ private:
     std::atomic<float> m_rtPeakR{0.0f};
     std::atomic<bool> m_rtStreaming{false};
     QTimer m_uiTimer;
+    QTimer m_connectTimer;
+    QTimer m_disconnectTimer;
 };
