@@ -167,10 +167,12 @@ public final class SystemHalModule {
                 String appName = "";
                 String mediaName = "";
                 String nick = "";
+                String objSerial = "";
                 if (props != None) {
                     appName = props.optString("application.name", "");
                     mediaName = props.optString("media.name", "");
                     nick = props.optString("node.nick", "");
+                    objSerial = props.optString("object.serial", "");
                     if (name.isEmpty()) {
                         name = props.optString("node.name", appName);
                     }
@@ -189,6 +191,9 @@ public final class SystemHalModule {
                 }
                 if (not mediaName.isEmpty()) {
                     propOut.put("media.name", mediaName);
+                }
+                if (not objSerial.isEmpty()) {
+                    propOut.put("object.serial", objSerial);
                 }
                 out.add(new JSONObject()
                         .put("id", idx)

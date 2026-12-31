@@ -7,6 +7,7 @@ QtObject {
     property string apiBase: "http://127.0.0.1:47620"
     property var _pool: ({})
     property bool _fetching: false
+    property string _lastJson: ""
 
     readonly property Component _playerComp: Component {
         QtObject {
@@ -55,6 +56,8 @@ QtObject {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             mprisRoot._fetching = false
             if (xhr.status !== 200) return
+            if (xhr.responseText === mprisRoot._lastJson) return
+            mprisRoot._lastJson = xhr.responseText
             try {
                 const data = JSON.parse(xhr.responseText)
                 if (!data || !data.ok || !Array.isArray(data.players)) return
@@ -118,7 +121,7 @@ QtObject {
     }
 
     readonly property Timer _pollTimer: Timer {
-        interval: 1500
+        interval: 2500
         repeat: true
         running: true
         onTriggered: mprisRoot.refresh()

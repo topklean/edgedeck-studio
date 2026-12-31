@@ -9,6 +9,7 @@ QtObject {
     property string apiBase: "http://127.0.0.1:47620"
     property var _nodePool: ({})
     property bool _fetching: false
+    property string _lastJson: ""
 
     readonly property Component _nodeComp: Component {
         QtObject {
@@ -73,6 +74,8 @@ QtObject {
             if (xhr.readyState !== XMLHttpRequest.DONE) return
             pwRoot._fetching = false
             if (xhr.status !== 200) return
+            if (xhr.responseText === pwRoot._lastJson) return
+            pwRoot._lastJson = xhr.responseText
             try {
                 const data = JSON.parse(xhr.responseText)
                 if (!data || !data.ok || !Array.isArray(data.nodes)) return
@@ -148,7 +151,7 @@ QtObject {
     }
 
     readonly property Timer _pollTimer: Timer {
-        interval: 1500
+        interval: 2500
         repeat: true
         running: true
         onTriggered: pwRoot.refresh()

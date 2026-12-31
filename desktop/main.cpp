@@ -1,4 +1,5 @@
 #include "QuickshellNative.h"
+#include "PipewirePeakMonitor.h"
 
 #include <QCoreApplication>
 #include <QDir>
@@ -12,6 +13,9 @@
 // Registers the native Qt 6 compatibility layer for Quickshell / Quickshell.Io / Wayland / Mpris
 // and loads `shell.qml` directly with all menus, pages, widgets, Studio & Tenor Core daemon.
 int main(int argc, char *argv[]) {
+    if (!qEnvironmentVariableIsSet("QSG_RENDER_LOOP")) {
+        qputenv("QSG_RENDER_LOOP", "threaded");
+    }
     QGuiApplication app(argc, argv);
     app.setApplicationName(QStringLiteral("EdgeDeck Studio"));
     app.setOrganizationName(QStringLiteral("EdgeDeck"));
@@ -31,6 +35,7 @@ int main(int argc, char *argv[]) {
     qmlRegisterType<NativeSplitParser>("Quickshell.Io", 1, 0, "SplitParser");
     qmlRegisterType<NativeStdioCollector>("Quickshell.Io", 1, 0, "StdioCollector");
     qmlRegisterUncreatableType<NativeWlrLayershell>("Quickshell.Wayland", 1, 0, "WlrLayershell", QStringLiteral("Attached only"));
+    qmlRegisterType<NativePwPeakMonitor>("Quickshell.Services.Pipewire", 1, 0, "PwNodePeakMonitor");
 
     QQmlApplicationEngine engine;
     engine.addImportPath(rootDir + QStringLiteral("/desktop/qml"));
