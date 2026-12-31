@@ -234,9 +234,14 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        const w = Math.max(160, Math.min(960, Math.round(Number(width) || 480)))
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsScreenshotSource = sourceName.trim()
+            coreDaemon.rpcCall("obs.screenshot", { sourceName: obsScreenshotSource, width: w }, function() {})
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
-        const w = Math.max(160, Math.min(960, Math.round(Number(width) || 480)))
         obsProc.write(JSON.stringify({ action: "get_source_screenshot", sourceName: sourceName.trim(), imageWidth: w }) + "\n")
         return true
     }
@@ -246,17 +251,32 @@ QtObject {
             return false
         if (!obs || obs.obs_connected !== true)
             return false
+        const msg = Object.assign({}, (payload && typeof payload === "object") ? payload : {}, { action: action })
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            obsCommandError = ""
+            coreDaemon.rpcCall("obs.action", msg, function(resp) {
+                const ok = !!(resp && resp.ok)
+                obsCommandFinished(ok, ok ? "" : ((resp && resp.error) || ""))
+            })
+            return true
+        }
         if (!obsProc || !obsProc.running)
             return false
         obsBusy = true
         obsCommandError = ""
-        const msg = Object.assign({}, (payload && typeof payload === "object") ? payload : {}, { action: action })
         obsProc.write(JSON.stringify(msg) + "\n")
         return true
     }
 
     function reconnectObs() {
-        if (!needsObs || !obsProc)
+        if (!needsObs)
+            return false
+        if (useCoreObs && coreDaemon && coreDaemon.ready) {
+            _obsCoreConnected = false
+            _connectCoreObs()
+            return true
+        }
+        if (!obsProc)
             return false
         if (!obsProc.running) {
             obsProc.running = true
@@ -290,7 +310,7 @@ QtObject {
 
     readonly property bool useCoreHal: !!(coreDaemon && coreDaemon.ready)
     readonly property bool useCoreMonitor: useCoreHal && Quickshell.env("EDGE_LEGACY_MONITOR") !== "1"
-    readonly property bool useCoreObs: useCoreHal && Quickshell.env("EDGE_CORE_OBS") === "1"
+    readonly property bool useCoreObs: useCoreHal && Quickshell.env("EDGE_LEGACY_OBS") !== "1"
     property bool _obsCoreConnected: false
 
     function _connectCoreObs() {
@@ -317,8 +337,13 @@ QtObject {
                 obs_connected: !!st.connected,
                 streaming: !!st.streaming,
                 recording: !!st.recording,
+                studio_mode: !!st.studioMode,
                 scenes: Array.isArray(st.scenes) ? st.scenes : (prev.scenes || []),
+                inputs: Array.isArray(st.inputs) ? st.inputs : (prev.inputs || []),
+                collections: Array.isArray(st.collections) ? st.collections : (prev.collections || []),
+                profiles: Array.isArray(st.profiles) ? st.profiles : (prev.profiles || []),
                 current_scene: typeof st.currentScene === "string" ? st.currentScene : (prev.current_scene || ""),
+                preview_scene: typeof st.previewScene === "string" ? st.previewScene : (prev.preview_scene || ""),
                 message: st.connected ? "" : (st.lastError || tr("collectors.obsDisconnected", "OBS Studio déconnecté."))
             })
         }

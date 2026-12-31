@@ -149,11 +149,130 @@ public final class MusicLibraryModule {
                 artist = grand.getFileName().toString();
             }
         }
+        String low = fileName.toLowerCase();
+        if (low.endsWith(".mp3")) {
+            JSONObject tags = readId3v2BasicTags(file);
+            String tTitle = tags.optString("title", "");
+            String tArtist = tags.optString("artist", "");
+            String tAlbum = tags.optString("album", "");
+            if (not tTitle.isEmpty()) {
+                title = tTitle;
+            }
+            if (not tArtist.isEmpty()) {
+                artist = tArtist;
+            }
+            if (not tAlbum.isEmpty()) {
+                album = tAlbum;
+            }
+        }
         return new JSONObject()
                 .put("path", file.toString())
                 .put("title", title)
                 .put("artist", artist)
                 .put("album", album);
+    }
+
+    // Native lightweight ID3v2.3/v2.4 header parser (TIT2, TPE1, TALB) — zero Python/Mutagen.
+    private static JSONObject readId3v2BasicTags(Path file) {
+        JSONObject out = new JSONObject();
+        try {
+            uint8[] data = Files.readAllBytes(file);
+            if (data.length < 10) {
+                return out;
+            }
+            if (data[0] != (uint8) 73 or data[1] != (uint8) 68 or data[2] != (uint8) 51) {
+                return out; // Not "ID3"
+            }
+            int32 ver = (int32) data[3];
+            uint64 tagSize = (uint64) ((((int32) data[6] & 0x7F) << 21)
+                    | (((int32) data[7] & 0x7F) << 14)
+                    | (((int32) data[8] & 0x7F) << 7)
+                    | ((int32) data[9] & 0x7F));
+            uint64 limit = 10 + tagSize;
+            if (limit > data.length) {
+                limit = data.length;
+            }
+            uint64 pos = 10;
+            while (pos + 10 <= limit) {
+                if (data[pos] == (uint8) 0) {
+                    break;
+                }
+                String fid = ascii4(data, pos);
+                uint64 fSize = 0;
+                if (ver == 4) {
+                    fSize = (uint64) ((((int32) data[pos + 4] & 0x7F) << 21)
+                            | (((int32) data[pos + 5] & 0x7F) << 14)
+                            | (((int32) data[pos + 6] & 0x7F) << 7)
+                            | ((int32) data[pos + 7] & 0x7F));
+                } else {
+                    fSize = (uint64) ((((int32) data[pos + 4] & 0xFF) << 24)
+                            | (((int32) data[pos + 5] & 0xFF) << 16)
+                            | (((int32) data[pos + 6] & 0xFF) << 8)
+                            | ((int32) data[pos + 7] & 0xFF));
+                }
+                pos = pos + 10;
+                if (fSize == 0 or pos + fSize > limit) {
+                    break;
+                }
+                if (fid.equals("TIT2") or fid.equals("TPE1") or fid.equals("TALB")) {
+                    String val = decodeId3Text(data, pos, fSize);
+                    if (not val.isEmpty()) {
+                        if (fid.equals("TIT2")) {
+                            out.put("title", val);
+                        } else if (fid.equals("TPE1")) {
+                            out.put("artist", val);
+                        } else if (fid.equals("TALB")) {
+                            out.put("album", val);
+                        }
+                    }
+                }
+                pos = pos + fSize;
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
+    }
+
+    private static String ascii4(uint8[] data, uint64 pos) {
+        StringBuilder sb = new StringBuilder(4);
+        for (uint64 i = 0; i < 4; i = i + 1) {
+            sb.append((char) ((int32) data[pos + i] & 0xFF));
+        }
+        return sb.toString();
+    }
+
+    private static String decodeId3Text(uint8[] data, uint64 pos, uint64 len) {
+        if (len <= 1) {
+            return "";
+        }
+        int32 enc = (int32) data[pos] & 0xFF;
+        uint64 start = pos + 1;
+        uint64 end = pos + len;
+        if (enc == 0 or enc == 3) {
+            // ISO-8859-1 or UTF-8
+            uint64 n = end - start;
+            uint8[] slice = new uint8[n];
+            uint64 w = 0;
+            for (uint64 i = start; i < end; i = i + 1) {
+                if (data[i] == (uint8) 0) {
+                    break;
+                }
+                slice[w] = data[i];
+                w = w + 1;
+            }
+            if (w == 0) {
+                return "";
+            }
+            if (w < n) {
+                uint8[] trimmed = new uint8[w];
+                for (uint64 j = 0; j < w; j = j + 1) {
+                    trimmed[j] = slice[j];
+                }
+                return new String(trimmed, StandardCharsets.UTF_8).trim();
+            }
+            return new String(slice, StandardCharsets.UTF_8).trim();
+        }
+        return "";
     }
 
     private static boolean isAudioFile(String name) {

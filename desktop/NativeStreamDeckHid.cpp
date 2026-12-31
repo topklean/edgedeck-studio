@@ -1,8 +1,15 @@
 #include "NativeStreamDeckHid.h"
 
+#include <QBuffer>
+#include <QImage>
+#include <QPainter>
 #include <QVariantMap>
 #include <algorithm>
 #include <cstring>
+
+#ifdef EDGEDECK_HAS_QTSVG
+#include <QSvgRenderer>
+#endif
 
 #ifdef EDGEDECK_HAS_HIDAPI
 #include <hidapi/hidapi.h>
@@ -224,6 +231,33 @@ bool NativeStreamDeckHid::setKeyImageBase64(const QString &serial, int keyIndex,
     Q_UNUSED(serial);
     Q_UNUSED(keyIndex);
     Q_UNUSED(base64Bytes);
+    return false;
+#endif
+}
+
+bool NativeStreamDeckHid::setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size) const {
+#ifdef EDGEDECK_HAS_QTSVG
+    const int dim = std::clamp(size, 48, 256);
+    QSvgRenderer renderer(svgText.toUtf8());
+    if (!renderer.isValid()) return false;
+    QImage img(dim, dim, QImage::Format_RGB32);
+    img.fill(Qt::black);
+    QPainter painter(&img);
+    renderer.render(&painter);
+    painter.end();
+
+    // Gen2 Stream Decks expect 180-deg rotated JPEG bytes
+    QImage rotated = img.transformed(QTransform().rotate(180));
+    QByteArray jpegBytes;
+    QBuffer buf(&jpegBytes);
+    buf.open(QIODevice::WriteOnly);
+    if (!rotated.save(&buf, "JPEG", 90)) return false;
+    return setKeyImageBase64(serial, keyIndex, QString::fromLatin1(jpegBytes.toBase64()));
+#else
+    Q_UNUSED(serial);
+    Q_UNUSED(keyIndex);
+    Q_UNUSED(svgText);
+    Q_UNUSED(size);
     return false;
 #endif
 }

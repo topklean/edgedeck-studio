@@ -19,6 +19,7 @@ public:
     bool setBrightness(const QString &serial, int percent) const;
     bool resetDevice(const QString &serial) const;
     bool setKeyImageBase64(const QString &serial, int keyIndex, const QString &base64Bytes) const;
+    bool setKeySvg(const QString &serial, int keyIndex, const QString &svgText, int size = 96) const;
     bool clearKey(const QString &serial, int keyIndex) const;
 
 private:

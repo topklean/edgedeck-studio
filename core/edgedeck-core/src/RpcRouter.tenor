@@ -272,10 +272,14 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
             return okResp(id, r);
         }
         if (method.equals("obs.config.load")) {
-            return okResp(id, this.obs.loadConfig(this.profiles.getConfigDirString()));
+            String accDir = this.profiles.activeProfileDirString() + "/accounts";
+            return okResp(id, this.obs.loadConfig(accDir, this.profiles.getConfigDirString()));
         }
         if (method.equals("obs.config.save")) {
             return okResp(id, this.obs.saveConfig(this.profiles.getConfigDirString(), params.optJSONObject("config")));
+        }
+        if (method.equals("obs.action")) {
+            return okResp(id, this.obs.dispatchAction(params.optString("action", ""), params));
         }
         if (method.equals("obs.setSceneItem")) {
             return okResp(id, this.obs.setSceneItemEnabled(

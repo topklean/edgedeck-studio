@@ -38,9 +38,14 @@ public final class ObsWsClient {
     private String password = "";
     private String lastError = "";
     private String currentScene = "";
+    private String previewScene = "";
     private boolean streaming = false;
     private boolean recording = false;
+    private boolean studioMode = false;
     private JSONArray scenes = new JSONArray();
+    private JSONArray inputs = new JSONArray();
+    private JSONArray collections = new JSONArray();
+    private JSONArray profiles = new JSONArray();
     private int64 nextReqSeq = 1;
 
     public ObsWsClient(ObsEventSink sink) {
@@ -59,9 +64,14 @@ public final class ObsWsClient {
                     .put("host", this.host)
                     .put("port", this.port)
                     .put("currentScene", this.currentScene)
+                    .put("previewScene", this.previewScene)
                     .put("streaming", this.streaming)
                     .put("recording", this.recording)
+                    .put("studioMode", this.studioMode)
                     .put("scenes", cloneArray(this.scenes))
+                    .put("inputs", cloneArray(this.inputs))
+                    .put("collections", cloneArray(this.collections))
+                    .put("profiles", cloneArray(this.profiles))
                     .put("lastError", this.lastError);
         }
     }
@@ -246,6 +256,10 @@ public final class ObsWsClient {
             sendRequest("GetSceneList", None);
             sendRequest("GetStreamStatus", None);
             sendRequest("GetRecordStatus", None);
+            sendRequest("GetInputList", None);
+            sendRequest("GetSceneCollectionList", None);
+            sendRequest("GetProfileList", None);
+            sendRequest("GetStudioModeEnabled", None);
             sendRequest("GetStats", None);
             return;
         }
@@ -272,6 +286,16 @@ public final class ObsWsClient {
                     this.recording = evData.optBoolean("outputActive", this.recording);
                 }
                 emitState();
+            } else if (evType.equals("CurrentPreviewSceneChanged")) {
+                synchronized (this.lock) {
+                    this.previewScene = evData.optString("sceneName", this.previewScene);
+                }
+                emitState();
+            } else if (evType.equals("StudioModeStateChanged")) {
+                synchronized (this.lock) {
+                    this.studioMode = evData.optBoolean("studioModeEnabled", this.studioMode);
+                }
+                emitState();
             } else if (evType.equals("SceneListChanged")) {
                 updateScenesFromPayload(evData);
                 emitState();
@@ -292,8 +316,48 @@ public final class ObsWsClient {
                 if (rType.equals("GetSceneList")) {
                     synchronized (this.lock) {
                         this.currentScene = respData.optString("currentProgramSceneName", this.currentScene);
+                        this.previewScene = respData.optString("currentPreviewSceneName", this.previewScene);
                     }
                     updateScenesFromPayload(respData);
+                    emitState();
+                } else if (rType.equals("GetInputList")) {
+                    JSONArray rawIn = respData.optJSONArray("inputs");
+                    JSONArray names = new JSONArray();
+                    if (rawIn != None) {
+                        for (uint64 i = 0; i < rawIn.size(); i = i + 1) {
+                            JSONObject it = rawIn.optJSONObject(i);
+                            if (it != None) {
+                                String nm = it.optString("inputName", "");
+                                if (not nm.isEmpty()) {
+                                    names.add(nm);
+                                }
+                            }
+                        }
+                    }
+                    synchronized (this.lock) {
+                        this.inputs = names;
+                    }
+                    emitState();
+                } else if (rType.equals("GetSceneCollectionList")) {
+                    JSONArray cols = respData.optJSONArray("sceneCollections");
+                    if (cols != None) {
+                        synchronized (this.lock) {
+                            this.collections = cols;
+                        }
+                        emitState();
+                    }
+                } else if (rType.equals("GetProfileList")) {
+                    JSONArray profs = respData.optJSONArray("profiles");
+                    if (profs != None) {
+                        synchronized (this.lock) {
+                            this.profiles = profs;
+                        }
+                        emitState();
+                    }
+                } else if (rType.equals("GetStudioModeEnabled")) {
+                    synchronized (this.lock) {
+                        this.studioMode = respData.optBoolean("studioModeEnabled", false);
+                    }
                     emitState();
                 } else if (rType.equals("GetStreamStatus")) {
                     synchronized (this.lock) {
@@ -321,20 +385,129 @@ public final class ObsWsClient {
         }
     }
 
-    public JSONObject loadConfig(String configDir) {
-        if (configDir == None or configDir.trim().isEmpty()) {
-            return new JSONObject().put("ok", false).put("error", "missing_config_dir");
+    public JSONObject loadConfig(String accountsDir, String fallbackConfigDir) {
+        Path found = None;
+        if (accountsDir != None and (not accountsDir.trim().isEmpty())) {
+            Path p1 = Path.of(accountsDir.trim()).resolve("obs.json");
+            if (Files.exists(p1)) {
+                found = p1;
+            }
         }
-        Path p = Path.of(configDir.trim()).resolve("obs.json");
-        if (not Files.exists(p)) {
-            return new JSONObject().put("ok", true).put("exists", false).put("path", p.toString());
+        if (found == None and fallbackConfigDir != None and (not fallbackConfigDir.trim().isEmpty())) {
+            Path p2 = Path.of(fallbackConfigDir.trim()).resolve("obs.json");
+            if (Files.exists(p2)) {
+                found = p2;
+            }
+        }
+        if (found == None) {
+            String home = System.getProperty("user.home", "");
+            if (not home.isEmpty()) {
+                Path p3 = Path.of(home).resolve(".config").resolve("edge-deck").resolve("obs.json");
+                if (Files.exists(p3)) {
+                    found = p3;
+                }
+            }
+        }
+        if (found == None) {
+            return new JSONObject().put("ok", true).put("exists", false);
         }
         try {
-            JSONObject obj = JSON.parse(Files.readString(p, StandardCharsets.UTF_8)).asObject();
-            return new JSONObject().put("ok", true).put("exists", true).put("path", p.toString()).put("config", obj);
+            JSONObject obj = JSON.parse(Files.readString(found, StandardCharsets.UTF_8)).asObject();
+            return new JSONObject().put("ok", true).put("exists", true).put("path", found.toString()).put("config", obj);
         } catch (Exception e) {
             return new JSONObject().put("ok", false).put("error", safeMsg(e));
         }
+    }
+
+    public JSONObject dispatchAction(String rawAction, JSONObject payload) {
+        String act = rawAction != None ? rawAction.trim() : "";
+        JSONObject p = payload != None ? payload : new JSONObject();
+        if (act.equals("toggle_stream")) {
+            return sendRequest("ToggleStream", None);
+        }
+        if (act.equals("toggle_record")) {
+            return sendRequest("ToggleRecord", None);
+        }
+        if (act.equals("toggle_record_pause")) {
+            return sendRequest("ToggleRecordPause", None);
+        }
+        if (act.equals("toggle_replay_buffer")) {
+            return sendRequest("ToggleReplayBuffer", None);
+        }
+        if (act.equals("save_replay_buffer")) {
+            return sendRequest("SaveReplayBuffer", None);
+        }
+        if (act.equals("toggle_virtualcam")) {
+            return sendRequest("ToggleVirtualCam", None);
+        }
+        if (act.equals("toggle_studio_mode")) {
+            boolean next;
+            synchronized (this.lock) {
+                next = not this.studioMode;
+            }
+            return sendRequest("SetStudioModeEnabled", new JSONObject().put("studioModeEnabled", next));
+        }
+        if (act.equals("trigger_transition")) {
+            return sendRequest("TriggerStudioModeTransition", None);
+        }
+        if (act.equals("set_preview_scene")) {
+            return sendRequest("SetCurrentPreviewScene", new JSONObject().put("sceneName", p.optString("sceneName", "")));
+        }
+        if (act.equals("set_scene_collection")) {
+            return sendRequest("SetCurrentSceneCollection", new JSONObject().put("sceneCollectionName", p.optString("collectionName", "")));
+        }
+        if (act.equals("set_profile")) {
+            return sendRequest("SetCurrentProfile", new JSONObject().put("profileName", p.optString("profileName", "")));
+        }
+        if (act.equals("toggle_input_mute")) {
+            return sendRequest("ToggleInputMute", new JSONObject().put("inputName", p.optString("inputName", "")));
+        }
+        if (act.equals("set_input_volume")) {
+            return sendRequest("SetInputVolume", new JSONObject()
+                    .put("inputName", p.optString("inputName", ""))
+                    .put("inputVolumeDb", (fp64) p.optInt32("volumeDb", 0)));
+        }
+        if (act.equals("media_action")) {
+            String ma = p.optString("mediaAction", "PLAY_PAUSE");
+            String obsMa = ma.equals("RESTART") ? "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_RESTART"
+                    : (ma.equals("STOP") ? "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_STOP"
+                    : "OBS_WEBSOCKET_MEDIA_INPUT_ACTION_PLAY_PAUSE");
+            return sendRequest("TriggerMediaInputAction", new JSONObject()
+                    .put("inputName", p.optString("inputName", ""))
+                    .put("mediaAction", obsMa));
+        }
+        if (act.equals("create_record_chapter")) {
+            String chName = p.optString("chapterName", "");
+            JSONObject d = new JSONObject();
+            if (not chName.isEmpty()) {
+                d.put("chapterName", chName);
+            }
+            return sendRequest("CreateRecordChapter", d);
+        }
+        if (act.equals("save_screenshot")) {
+            String src = p.optString("sourceName", "");
+            if (src.isEmpty()) {
+                synchronized (this.lock) {
+                    src = this.currentScene;
+                }
+            }
+            return sendRequest("SaveSourceScreenshot", new JSONObject()
+                    .put("sourceName", src)
+                    .put("imageFormat", "png")
+                    .put("imageFilePath", p.optString("filePath", "")));
+        }
+        if (act.equals("reconnect")) {
+            String h;
+            int32 pt;
+            String pw;
+            synchronized (this.lock) {
+                h = this.host;
+                pt = this.port;
+                pw = this.password;
+            }
+            return connect(h, pt, pw);
+        }
+        return new JSONObject().put("ok", false).put("error", "unsupported_obs_action: " + act);
     }
 
     public JSONObject saveConfig(String configDir, JSONObject cfg) {

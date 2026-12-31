@@ -63,6 +63,7 @@ public:
     Q_INVOKABLE bool setStreamDeckBrightness(const QString &serial, int percent) const { return m_hid ? m_hid->setBrightness(serial, percent) : false; }
     Q_INVOKABLE bool resetStreamDeck(const QString &serial) const { return m_hid ? m_hid->resetDevice(serial) : false; }
     Q_INVOKABLE bool setStreamDeckKeyImageBase64(const QString &serial, int keyIndex, const QString &b64) const { return m_hid ? m_hid->setKeyImageBase64(serial, keyIndex, b64) : false; }
+    Q_INVOKABLE bool setStreamDeckKeySvg(const QString &serial, int keyIndex, const QString &svg, int size = 96) const { return m_hid ? m_hid->setKeySvg(serial, keyIndex, svg, size) : false; }
     Q_INVOKABLE bool clearStreamDeckKey(const QString &serial, int keyIndex) const { return m_hid ? m_hid->clearKey(serial, keyIndex) : false; }
 
 signals:
