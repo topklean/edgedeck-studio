@@ -2,6 +2,18 @@
 
 > Historique détaillé archivé : [v0.6.10 – v0.7.6 (`docs/history/v0.8.1/CHANGELOG.md`)](docs/history/v0.8.1/CHANGELOG.md) · [v0.1.x – v0.6.10 (`docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md`)](docs/history/v0.6.10-full-2026-12-26/CHANGELOG.md).
 
+## `0.8.30` (2026-12-31)
+
+### Web Deck PWA interactif 4 onglets (`/deck`), pilotage distant & correctifs Devices / Stream Deck
+- **Web Deck PWA (`/deck`, `core/edgedeck-core/src/WebDeckModule.tenor`)** :
+  - **4 onglets tactiles temps réel** via WebSocket JSON-RPC (`/ws`) : **🎛️ Deck** (navigation distante EdgeDeck `Précédente / Vue d'ensemble / Suivante / Studio`, accès direct aux pages du profil, macros tactiles, scènes OBS, profils), **🎚️ Audio** (mixeur PipeWire faders + mute), **🎵 Média** (contrôle MPRIS Précédent/Lecture-Pause/Suivant), **📊 Système** (barres live CPU/Temp, RAM, GPU/VRAM, Disque/Réseau + Plugin M07 & Bench SIMD).
+  - **RPC `deck.command` & `core.webdeckInfo`** (`RpcRouter.tenor`, `SystemHalModule.tenor`, `shell.qml`) : pilotage direct du Xeneon Edge depuis le navigateur et détection des URLs LAN locales ; accès réseau local opt-in via `EDGE_WEBDECK_LAN=1` (`127.0.0.1` par défaut).
+  - **Studio (`studio/GlobalSettings.qml`, EN/FR)** : bouton **Ouvrir /deck ↗** dans *Paramètres globaux → Général*.
+- **Correctifs matériels** :
+  - `desktop/NativeStreamDeckHid.cpp` : accepte tous les périphériques Elgato (`VID 0x0fd9`) quel que soit le PID.
+  - `plugins/devices/device_probe.py` + `DeviceProbe.qml` : option `--skip-ddc` activée par défaut (réactivable via `EDGE_PROBE_DDC=1`) pour éviter les requêtes DDC/CI invasives lors du scan écrans.
+- **Validation** : `bench.sh` (`26/26` PASS sur machine cible, `VmRSS 9,7 Mo`, WS `0,061 ms`, plugin `15 µs`), `test_edgedeck_core_poc`, `test_i18n`, `test_streamdeck` (`140`), `test_global_settings` (`347 425`), `test_device_probe` (`9/9`) et `test_devices` **PASS**.
+
 ## `0.8.29` (2026-12-31)
 
 ### Roadmap Tenor — Socle `edgedeck-core` (14 modules) & Hôte natif Qt 6 `edgedeck-desktop` sans Quickshell
