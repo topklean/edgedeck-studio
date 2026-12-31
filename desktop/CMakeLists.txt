@@ -7,7 +7,7 @@ set(CMAKE_AUTOMOC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Gui Quick Qml QuickControls2)
 
-qt_add_executable(edgedeck-desktop
+add_executable(edgedeck-desktop
     main.cpp
     QuickshellNative.h
     QuickshellNative.cpp
