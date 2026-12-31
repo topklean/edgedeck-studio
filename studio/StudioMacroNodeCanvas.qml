@@ -36,6 +36,7 @@ Rectangle {
     signal selectionChangedRequested(var nodeIds, string edgeId)
     signal moveNodesRequested(var positionsMap)
     signal connectEdgeRequested(string fromId, string toId)
+    signal connectSelectedNodesRequested(var nodeIds)
     signal disconnectEdgeRequested(string edgeId)
     signal removeNodesRequested(var nodeIds)
     signal duplicateNodesRequested(var nodeIds)
@@ -275,6 +276,11 @@ Rectangle {
         } else if (event.key === Qt.Key_F && !(event.modifiers & Qt.ControlModifier)) {
             frameAll()
             event.accepted = true
+        } else if (event.key === Qt.Key_L && !(event.modifiers & Qt.AltModifier)) {
+            if (Array.isArray(selectedNodeIds) && selectedNodeIds.length >= 2) {
+                connectSelectedNodesRequested(selectedNodeIds.slice())
+                event.accepted = true
+            }
         }
     }
 
@@ -357,16 +363,17 @@ Rectangle {
                 const by1 = (Math.min(canvasRoot.boxStartY, canvasRoot.boxCurY) - canvasRoot.panY) / canvasRoot.canvasZoom
                 const bx2 = (Math.max(canvasRoot.boxStartX, canvasRoot.boxCurX) - canvasRoot.panX) / canvasRoot.canvasZoom
                 const by2 = (Math.max(canvasRoot.boxStartY, canvasRoot.boxCurY) - canvasRoot.panY) / canvasRoot.canvasZoom
-                const hits = []
+                const hitObjs = []
                 for (let i = 0; i < canvasRoot.nodesList.length; ++i) {
                     const n = canvasRoot.nodesList[i]
                     const nx = canvasRoot.nodeVisualX(n.id)
                     const ny = canvasRoot.nodeVisualY(n.id)
                     const nh = canvasRoot.nodeHeight(n.id)
                     if (nx + canvasRoot.nodeWidth >= bx1 && nx <= bx2 && ny + nh >= by1 && ny <= by2)
-                        hits.push(n.id)
+                        hitObjs.push({ id: n.id, x: nx, y: ny })
                 }
-                canvasRoot.selectionChangedRequested(hits, "")
+                hitObjs.sort((a, b) => (a.x !== b.x) ? (a.x - b.x) : (a.y - b.y))
+                canvasRoot.selectionChangedRequested(hitObjs.map(h => h.id), "")
             }
         }
 
@@ -445,6 +452,8 @@ Rectangle {
                     : Qt.rgba(canvasRoot.colors.text.r, canvasRoot.colors.text.g, canvasRoot.colors.text.b, 0.5)
 
                 Shape {
+                    width: 1
+                    height: 1
                     antialiasing: true
                     ShapePath {
                         fillColor: "transparent"
@@ -537,33 +546,46 @@ Rectangle {
             }
         }
 
-        // GPU Interactive Linking Preview Cable
+        // GPU Interactive Linking Preview Cable (uses explicit id, never parent inside PathCubic!)
         Shape {
+            id: linkPreviewShape
             visible: canvasRoot.linkingActive && canvasRoot.linkSourceId !== ""
+            width: 1
+            height: 1
             z: 25
             antialiasing: true
-            readonly property real x1: canvasRoot.outPortX(canvasRoot.linkSourceId)
-            readonly property real y1: canvasRoot.outPortY(canvasRoot.linkSourceId)
+            readonly property real x1: canvasRoot.linkSourceId ? canvasRoot.outPortX(canvasRoot.linkSourceId) : 0
+            readonly property real y1: canvasRoot.linkSourceId ? canvasRoot.outPortY(canvasRoot.linkSourceId) : 0
             readonly property real x2: canvasRoot.linkHoverTargetId ? canvasRoot.inPortX(canvasRoot.linkHoverTargetId) : canvasRoot.linkCursorWorldX
             readonly property real y2: canvasRoot.linkHoverTargetId ? canvasRoot.inPortY(canvasRoot.linkHoverTargetId) : canvasRoot.linkCursorWorldY
             readonly property real ctrl: x2 >= x1 ? Math.max(48, Math.abs(x2 - x1) * 0.45) : Math.max(96, Math.abs(x2 - x1) * 0.35)
+            readonly property color cableCol: canvasRoot.linkWouldCycle ? "#ef4444"
+                : (canvasRoot.linkHoverTargetId ? "#22c55e" : canvasRoot.colors.accent)
             ShapePath {
                 fillColor: "transparent"
-                strokeColor: canvasRoot.linkWouldCycle ? "#ef4444"
-                    : (canvasRoot.linkHoverTargetId ? "#22c55e" : canvasRoot.colors.accent)
+                strokeColor: linkPreviewShape.cableCol
                 strokeWidth: 2.5
                 strokeStyle: ShapePath.DashLine
                 capStyle: ShapePath.RoundCap
-                startX: parent.x1
-                startY: parent.y1
+                startX: linkPreviewShape.x1
+                startY: linkPreviewShape.y1
                 PathCubic {
-                    x: parent.x2
-                    y: parent.y2
-                    control1X: parent.x1 + parent.ctrl
-                    control1Y: parent.y1
-                    control2X: parent.x2 - parent.ctrl
-                    control2Y: parent.y2
+                    x: linkPreviewShape.x2
+                    y: linkPreviewShape.y2
+                    control1X: linkPreviewShape.x1 + linkPreviewShape.ctrl
+                    control1Y: linkPreviewShape.y1
+                    control2X: linkPreviewShape.x2 - linkPreviewShape.ctrl
+                    control2Y: linkPreviewShape.y2
                 }
+            }
+            ShapePath {
+                fillColor: linkPreviewShape.cableCol
+                strokeColor: "transparent"
+                startX: linkPreviewShape.x2
+                startY: linkPreviewShape.y2
+                PathLine { x: linkPreviewShape.x2 - 9; y: linkPreviewShape.y2 - 4.5 }
+                PathLine { x: linkPreviewShape.x2 - 9; y: linkPreviewShape.y2 + 4.5 }
+                PathLine { x: linkPreviewShape.x2; y: linkPreviewShape.y2 }
             }
         }
 
@@ -1086,6 +1108,13 @@ Rectangle {
                 font.pixelSize: 11
                 font.bold: true
                 textFormat: Text.PlainText
+            }
+            StudioButton {
+                objectName: "macroNodeConnectSelectedBtn"
+                implicitHeight: 24; font.pixelSize: 11
+                highlighted: true
+                text: "⛓ " + canvasRoot.tr("macroEditor.node.connectSelected", null, "Relier (L)")
+                onClicked: canvasRoot.connectSelectedNodesRequested(canvasRoot.selectedNodeIds.slice())
             }
             StudioButton {
                 implicitHeight: 24; font.pixelSize: 11

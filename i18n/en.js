@@ -3045,5 +3045,6 @@ var data = {
   "macroEditor.node.resetView": "Center",
   "macroEditor.node.dragTip": "Title = move · Left-drag bg = multi-select · Right/Middle-drag = pan · Click cable = cut",
   "macroEditor.node.unlinkedTag": "Unlinked",
-  "macroEditor.node.multiSelected": "{count} cards"
+  "macroEditor.node.multiSelected": "{count} cards",
+  "macroEditor.node.connectSelected": "Link (L)"
 }

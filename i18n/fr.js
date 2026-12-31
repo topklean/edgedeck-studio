@@ -3045,5 +3045,6 @@ var data = {
   "macroEditor.node.resetView": "Centrer",
   "macroEditor.node.dragTip": "Titre = déplacer · Fond gauche = sélection multiple · Clic droit/milieu = panoramique · Clic câble = couper",
   "macroEditor.node.unlinkedTag": "Non reliée",
-  "macroEditor.node.multiSelected": "{count} cartes"
+  "macroEditor.node.multiSelected": "{count} cartes",
+  "macroEditor.node.connectSelected": "Relier (L)"
 }

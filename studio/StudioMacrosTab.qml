@@ -266,6 +266,15 @@ Item {
         commitGraph(MacroReg.connectEdge(currentGraph, fromId, toId))
     }
 
+    function connectSelectedNodes(nodeIds) {
+        if (!activeMacro || !Array.isArray(nodeIds) || nodeIds.length < 2) return
+        let g = MacroReg.normalizeGraph(currentGraph, [])
+        for (let i = 0; i < nodeIds.length - 1; ++i) {
+            g = MacroReg.connectEdge(g, String(nodeIds[i]), String(nodeIds[i + 1]))
+        }
+        commitGraph(g)
+    }
+
     function disconnectGraphEdge(edgeId) {
         if (!activeMacro || !edgeId) return
         commitGraph(MacroReg.disconnectEdge(currentGraph, edgeId))
@@ -983,6 +992,7 @@ Item {
                     }
                     onMoveNodesRequested: posMap => root.moveNodesByMap(posMap)
                     onConnectEdgeRequested: (fromId, toId) => root.connectGraphEdge(fromId, toId)
+                    onConnectSelectedNodesRequested: ids => root.connectSelectedNodes(ids)
                     onDisconnectEdgeRequested: edgeId => root.disconnectGraphEdge(edgeId)
                     onRemoveNodesRequested: ids => root.removeGraphNodes(ids)
                     onDuplicateNodesRequested: ids => root.duplicateGraphNodes(ids)

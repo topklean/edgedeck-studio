@@ -148,6 +148,8 @@ test("Studio Macros tab, contextual links and OBS conversion are wired", () => {
     assert.ok(canvas.includes("import QtQuick.Shapes"));
     assert.ok(canvas.includes("PathCubic"));
     assert.ok(canvas.includes("disconnectEdgeRequested"));
+    assert.ok(canvas.includes("connectSelectedNodesRequested"));
+    assert.ok(canvas.includes("linkPreviewShape.x2"));
     assert.ok(canvas.includes("moveNodesRequested"));
     assert.ok(canvas.includes("boxSelecting"));
 });
