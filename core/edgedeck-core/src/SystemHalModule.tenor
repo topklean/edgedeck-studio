@@ -1,6 +1,7 @@
 import tenor.io.charset.StandardCharsets;
 import tenor.io.file.Files;
 import tenor.io.file.Path;
+import tenor.io.file.StandardCopyOption;
 import tenor.json.JSON;
 import tenor.json.JSONArray;
 import tenor.json.JSONObject;
@@ -302,6 +303,73 @@ public final class SystemHalModule {
     // =========================================================================
     // CAMERAS & DISPLAYS (sysfs native)
     // =========================================================================
+    public JSONObject loadCameraConfig(String profileDir) {
+        if (profileDir == None or profileDir.trim().isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_profile_dir");
+        }
+        Path cfgPath = Path.of(profileDir.trim()).resolve("camera.json");
+        if (not Files.exists(cfgPath)) {
+            return new JSONObject().put("ok", true).put("exists", false).put("path", cfgPath.toString());
+        }
+        try {
+            String raw = Files.readString(cfgPath, StandardCharsets.UTF_8);
+            JSONObject parsed = JSON.parse(raw).asObject();
+            return new JSONObject()
+                    .put("ok", true)
+                    .put("exists", true)
+                    .put("path", cfgPath.toString())
+                    .put("config", parsed);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject saveCameraConfig(String profileDir, JSONObject config) {
+        if (profileDir == None or profileDir.trim().isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "missing_profile_dir");
+        }
+        if (config == None) {
+            return new JSONObject().put("ok", false).put("error", "missing_config");
+        }
+        try {
+            Path dir = Path.of(profileDir.trim());
+            Files.createDirectories(dir);
+            Path cfgPath = dir.resolve("camera.json");
+            Path tmpPath = dir.resolve("camera.json.tmp");
+            Files.writeString(tmpPath, config.toString(), StandardCharsets.UTF_8);
+            Files.move(tmpPath, cfgPath, new StandardCopyOption[] [StandardCopyOption.REPLACE_EXISTING]);
+            return new JSONObject().put("ok", true).put("path", cfgPath.toString());
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
+    public JSONObject cameraSetControl(String rawDev, String rawCtrl, int32 value) {
+        String dev = rawDev != None ? rawDev.trim() : "";
+        String ctrl = rawCtrl != None ? rawCtrl.trim() : "";
+        if ((not dev.startsWith("/dev/video")) or ctrl.isEmpty()) {
+            return new JSONObject().put("ok", false).put("error", "invalid_camera_control");
+        }
+        for (uint64 i = 0; i < ctrl.length(); i = i + 1) {
+            char c = ctrl.charAt(i);
+            boolean okChar = (c >= 'a' and c <= 'z') or (c >= '0' and c <= '9') or c == '_';
+            if (not okChar) {
+                return new JSONObject().put("ok", false).put("error", "invalid_control_name");
+            }
+        }
+        try {
+            ProcessOutput po = new ProcessBuilder(new String[] ["v4l2-ctl", "-d", dev, "--set-ctrl=" + ctrl + "=" + value])
+                    .run(Duration.ofSeconds(2));
+            return new JSONObject()
+                    .put("ok", po.getStatus() == 0)
+                    .put("device", dev)
+                    .put("control", ctrl)
+                    .put("value", value);
+        } catch (Exception e) {
+            return new JSONObject().put("ok", false).put("error", safeMsg(e));
+        }
+    }
+
     public JSONObject listCameras() {
         JSONArray out = new JSONArray();
         Path v4l = Path.of("/sys/class/video4linux");
@@ -489,7 +557,7 @@ public final class SystemHalModule {
     }
 
     private static JSONObject readLinuxRootDisk() {
-        String out = runCmdText(new String[] ["df", "-P", "-B1", "--output=size,used", "/"], 2);
+        String out = runCmdText(new String[] ["df", "-B1", "--output=size,used", "/"], 2);
         if (out.isEmpty()) {
             return new JSONObject().put("usedGb", 0.0).put("totalGb", 0.0).put("percent", -1.0);
         }
@@ -554,6 +622,26 @@ public final class SystemHalModule {
     }
 
     private static fp64 readLinuxThermalC() {
+        Path hwRoot = Path.of("/sys/class/hwmon");
+        if (Files.exists(hwRoot)) {
+            try {
+                List<Path> hms = Files.list(hwRoot);
+                for (uint64 i = 0; i < hms.size(); i = i + 1) {
+                    Path hm = hms.get(i);
+                    String name = readSmallFile(hm.resolve("name")).trim();
+                    if (name.equals("k10temp") or name.equals("coretemp") or name.equals("zenpower") or name.equals("cpu_thermal")) {
+                        Path t1 = hm.resolve("temp1_input");
+                        if (Files.exists(t1)) {
+                            int64 m = parseNumbersFromLine(readSmallFile(t1), 1)[0];
+                            if (m > 0) {
+                                return (fp64) m / 1000.0;
+                            }
+                        }
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+        }
         Path tz0 = Path.of("/sys/class/thermal/thermal_zone0/temp");
         if (not Files.exists(tz0)) {
             return -1.0;

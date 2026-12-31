@@ -459,6 +459,38 @@ public final class RpcRouter implements ObsWsClient.ObsEventSink, ProfileModule.
         if (method.equals("hal.camera.list")) {
             return okResp(id, this.hal.listCameras());
         }
+        if (method.equals("hal.camera.config.load")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.hal.loadCameraConfig(pDir);
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "camera_config_load_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.camera.config.save")) {
+            String pDir = params.optString("profileDir", "").trim();
+            if (pDir.isEmpty()) {
+                pDir = this.profiles.activeProfileDirString();
+            }
+            JSONObject r = this.hal.saveCameraConfig(pDir, params.optJSONObject("config"));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "camera_config_save_failed"));
+            }
+            return okResp(id, r);
+        }
+        if (method.equals("hal.camera.setControl")) {
+            JSONObject r = this.hal.cameraSetControl(
+                    params.optString("device", ""),
+                    params.optString("control", ""),
+                    params.optInt32("value", 0));
+            if (not r.optBoolean("ok", false)) {
+                return errResp(id, r.optString("error", "camera_set_control_failed"));
+            }
+            return okResp(id, r);
+        }
         if (method.equals("hal.display.list")) {
             return okResp(id, this.hal.listDisplays());
         }

@@ -42,6 +42,8 @@ TMP_CFG="$(mktemp -d)"
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":18,"method":"hal.media.list"}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":19,"method":"sd.config.save","params":{"config":{"schemaVersion":1,"devices":{}}}}'
 "$BIN" --config-dir "$TMP_CFG" --once '{"id":20,"method":"sd.config.load"}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":21,"method":"hal.camera.config.save","params":{"config":{"schemaVersion":1,"presets":[]}}}'
+"$BIN" --config-dir "$TMP_CFG" --once '{"id":22,"method":"hal.camera.config.load"}'
 rm -rf "$TMP_CFG"
 
 echo ""
