@@ -1,0 +1,5 @@
+module Quickshell.Services.Pipewire
+singleton Pipewire 1.0 Pipewire.qml
+singleton PwAudioChannel 1.0 PwAudioChannel.qml
+PwObjectTracker 1.0 PwObjectTracker.qml
+PwNodePeakMonitor 1.0 PwNodePeakMonitor.qml
