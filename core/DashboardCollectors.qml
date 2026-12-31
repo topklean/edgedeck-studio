@@ -290,7 +290,7 @@ QtObject {
 
     readonly property bool useCoreHal: !!(coreDaemon && coreDaemon.ready)
     readonly property bool useCoreMonitor: useCoreHal && Quickshell.env("EDGE_LEGACY_MONITOR") !== "1"
-    readonly property bool useCoreObs: useCoreHal && Quickshell.env("EDGE_LEGACY_OBS") !== "1"
+    readonly property bool useCoreObs: useCoreHal && Quickshell.env("EDGE_CORE_OBS") === "1"
     property bool _obsCoreConnected: false
 
     function _connectCoreObs() {
