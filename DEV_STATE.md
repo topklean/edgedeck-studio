@@ -1,17 +1,18 @@
-# État de développement — v0.8.26
+# État de développement — v0.8.27
 
 > Archives détaillées : [v0.8.1 (`0.6.10–0.8.1`)](docs/history/v0.8.1/DEV_STATE.md) · [v0.6.10 intégral (53 fichiers)](docs/history/v0.6.10-full-2026-12-26/README.md).
 
 ## Référence active
-- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.26` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
-- **`main`** : release patch `0.8.26` — éditeur de macros nodal 3 colonnes dans Studio (`StudioMacrosTab.qml` + `StudioMacroNodeCanvas.qml`) propulsé par le worker natif **Tenor** (`core/tenor-macro/MacroWorker.tenor`), modèle de graphe `nodes`/`edges` rétro-compatible, rappels contextuels Deck/Stream Deck, conversion `Macro OBS` → macro partagée, localisation EN/FR.
+- **Dépôt** : `topklean/edgedeck-studio` · **`VERSION`** : `0.8.27` · **Dernier tag release** : `v0.7.4` (`cf559d0`) · **Dérogations actives** : aucune.
+- **`main`** : release patch `0.8.27` — éditeur de macros nodal Lot B (`StudioMacroNodeCanvas.qml` + `StudioMacrosTab.qml` + `MacroRegistry.js`) : menu contextuel clic droit, Copier/Coller (`Ctrl+C`/`Ctrl+V`) avec liens internes, mini-carte (*Minimap*) interactive, et cadres visuels de regroupement (`graph.frames[]`) persistés dans `macros.json`.
 
-## Dernier lot livré — Éditeur de macros nodal & backend Tenor (`0.8.26`)
-- **Core / Studio / Stream Deck (`feat/macro-editor-tenor` → `main`)** :
-  - `core/tenor-macro/MacroWorker.tenor`, `core/build-tenor.sh`, `core/MacroRegistry.js`, `modules/streamdeck/runtime/StreamDeckRuntime.qml`, `modules/streamdeck/streamdeck_config.py`, `studio/StudioMacrosTab.qml`, `studio/StudioMacroNodeCanvas.qml`, `studio/StudioHeader.qml`, `studio/StudioWindow.qml`, `studio/StudioMacroEditor.qml`, `studio/StudioObsMacroProperties.qml`, `studio/StudioPluginActionProperties.qml`, `studio/StudioPages.qml`, `studio/StudioTabs.js`, `modules/streamdeck/StreamDeckPagesEditor.qml`, `shell.qml`, `i18n/en.js`, `i18n/fr.js`, `tests/test_macro_editor.js`, `AGENTS.md`.
-  - Validation : `test_macro_editor.js` (`9`), `test_streamdeck.js` (`140`), `test_i18n.js`, `scripts/test-qml.py lint`, `tenorc --fast --emit-ll-only core/tenor-macro` **PASS**.
+## Dernier lot livré — Éditeur de macros nodal Lot B (`0.8.27`)
+- **Core / Studio (`feat/macro-node-lot-b` → `main`)** :
+  - `core/MacroRegistry.js`, `studio/StudioMacroNodeCanvas.qml`, `studio/StudioMacrosTab.qml`, `i18n/en.js`, `i18n/fr.js`, `tests/test_macro_editor.js`, `.gitignore`.
+  - Validation : `test_macro_editor.js` (`10`), `test_streamdeck.js` (`140`), `test_i18n.js`, `qmllint` **PASS**.
 
-## Lots précédents — `0.8.25` à `0.8.2`
+## Lots précédents — `0.8.26` à `0.8.2`
+- **`0.8.26`** : éditeur de macros nodal 3 colonnes dans Studio (`StudioMacrosTab.qml` + `StudioMacroNodeCanvas.qml`) propulsé par le worker natif **Tenor** (`core/tenor-macro/MacroWorker.tenor`), modèle de graphe `nodes`/`edges` rétro-compatible, rappels contextuels Deck/Stream Deck, conversion `Macro OBS` → macro partagée, localisation EN/FR.
 - **`0.8.25`** : explorateur de fichiers/dossiers Core natif **Tenor** (`FileBrowserWorker.tenor`, `FileBrowserService.qml`, `FileBrowserOverlay.qml`) unifié sur le Deck tactile plein écran et dans tout Studio (Grille/Liste/Détails triable, raccourcis clavier `Esc`/`Entrée`/`Ctrl+L`/`Alt+←→`, drag & drop dialogue, filtre par type selon contexte, EN/FR).
 - **`0.8.24`** : correctifs résiduels du lecteur musical (miniatures JPEG/PNG natives Qt6, changement de jaquette sur piste en cours, reprise de session album/dossier/artiste/playlist, menu contextuel, surlignage Pistes, artistes accentués, états vides & i18n EN/FR).
 - **`0.8.23`** : pilule de zoom global **`− XXX % +`** déplacée dans la barre d'en-tête globale Studio (`StudioHeader.qml`) à gauche du badge de sauvegarde, accessible en permanence sur tous les onglets.
