@@ -3046,5 +3046,16 @@ var data = {
   "macroEditor.node.dragTip": "Title = move · Left-drag bg = multi-select · Right/Middle-drag = pan · Click cable = cut",
   "macroEditor.node.unlinkedTag": "Unlinked",
   "macroEditor.node.multiSelected": "{count} cards",
-  "macroEditor.node.connectSelected": "Link (L)"
+  "macroEditor.node.connectSelected": "Link (L)",
+  "macroEditor.node.groupSelected": "Group",
+  "macroEditor.node.copy": "Copy",
+  "macroEditor.node.minimapBtn": "Map",
+  "macroEditor.node.defaultFrameTitle": "Group {index}",
+  "macroEditor.node.ctxAddDelay": "Delay (1 s) here",
+  "macroEditor.node.ctxAddPulse": "OBS pulse here",
+  "macroEditor.node.ctxOpenCatalog": "Open catalog…",
+  "macroEditor.node.ctxPasteHere": "Paste here (Ctrl+V)",
+  "macroEditor.node.ctxGroupSelection": "Group selection",
+  "macroEditor.node.ctxAddFrame": "New group here",
+  "macroEditor.node.ctxSelectAll": "Select all (Ctrl+A)"
 }

@@ -31,6 +31,7 @@ Item {
     property bool editingStateB: false
     property var selectedNodeIds: []
     property string selectedEdgeId: ""
+    property var nodeClipboard: null
     property string rightPanelTab: "catalog"   // "inspector" | "catalog"
     property string librarySearch: ""
     property string libraryModeFilter: "all"   // "all" | "sequence" | "switch"
@@ -240,16 +241,74 @@ Item {
         if (existingOut && existingOut.to) {
             nextEdges.push({ id: "e-" + newId + "-" + existingOut.to, from: newId, to: existingOut.to })
         }
-        commitGraph({ nodes: nextNodes, edges: nextEdges })
+        commitGraph({ nodes: nextNodes, edges: nextEdges, frames: base.frames || [] })
         selectedNodeIds = [newId]
         selectedEdgeId = ""
         rightPanelTab = "inspector"
     }
 
+    function insertStepAt(actionType, defaultParams, worldX, worldY) {
+        if (!activeMacro || currentGraph.nodes.length >= MacroReg.MAX_STEPS) return
+        const base = MacroReg.normalizeGraph(currentGraph, [])
+        const newId = MacroReg.nextNodeId(base)
+        const ux = Number.isFinite(Number(worldX)) ? Math.max(0, Math.round(Number(worldX) / 16) * 16) : 224
+        const uy = Number.isFinite(Number(worldY)) ? Math.max(0, Math.round(Number(worldY) / 16) * 16) : 72
+        const newNode = {
+            id: newId,
+            actionType: String(actionType || "macro_delay"),
+            params: defaultParams ? Object.assign({}, defaultParams) : ({}),
+            delayMs: 0,
+            enabled: true,
+            ui: { x: ux, y: uy }
+        }
+        commitGraph({ nodes: base.nodes.concat([newNode]), edges: base.edges, frames: base.frames || [] })
+        selectedNodeIds = [newId]
+        selectedEdgeId = ""
+        rightPanelTab = "inspector"
+    }
+
+    function copyGraphNodes(nodeIds) {
+        if (!activeMacro || !Array.isArray(nodeIds) || nodeIds.length === 0) return
+        const clip = MacroReg.extractClipboardFromGraph(currentGraph, nodeIds)
+        if (clip) nodeClipboard = clip
+    }
+
+    function pasteGraphNodes(worldX, worldY) {
+        if (!activeMacro || !nodeClipboard) return
+        const res = MacroReg.pasteClipboardIntoGraph(currentGraph, nodeClipboard, worldX, worldY)
+        commitGraph(res.graph)
+        selectedNodeIds = res.createdIds
+        selectedEdgeId = ""
+    }
+
+    function createGraphFrame(nodeIds, worldX, worldY) {
+        if (!activeMacro) return
+        const res = MacroReg.createFrameAroundNodes(
+            currentGraph,
+            nodeIds,
+            root.tr("macroEditor.node.defaultFrameTitle", { index: (currentGraph.frames ? currentGraph.frames.length : 0) + 1 },
+                "Groupe " + ((currentGraph.frames ? currentGraph.frames.length : 0) + 1)),
+            "",
+            worldX,
+            worldY
+        )
+        if (res && res.frame) commitGraph(res.graph)
+    }
+
+    function updateGraphFrame(frameId, patch) {
+        if (!activeMacro || !frameId) return
+        commitGraph(MacroReg.updateFrameInGraph(currentGraph, frameId, patch))
+    }
+
+    function removeGraphFrame(frameId) {
+        if (!activeMacro || !frameId) return
+        commitGraph(MacroReg.removeFrameFromGraph(currentGraph, frameId))
+    }
+
     function updateNodeById(nid, patch) {
         if (!activeMacro || !nid) return
         const nextNodes = currentGraph.nodes.map(n => n.id === nid ? Object.assign({}, n, patch) : n)
-        commitGraph({ nodes: nextNodes, edges: currentGraph.edges })
+        commitGraph({ nodes: nextNodes, edges: currentGraph.edges, frames: currentGraph.frames || [] })
     }
 
     function moveNodesByMap(positionsMap) {
@@ -258,7 +317,7 @@ Item {
             const pos = positionsMap[n.id]
             return pos ? Object.assign({}, n, { ui: { x: Math.round(pos.x), y: Math.round(pos.y) } }) : n
         })
-        commitGraph({ nodes: nextNodes, edges: currentGraph.edges })
+        commitGraph({ nodes: nextNodes, edges: currentGraph.edges, frames: currentGraph.frames || [] })
     }
 
     function connectGraphEdge(fromId, toId) {
@@ -301,7 +360,7 @@ Item {
         const set = Object.create(null)
         for (let i = 0; i < nodeIds.length; ++i) set[nodeIds[i]] = true
         const nextNodes = currentGraph.nodes.map(n => set[n.id] ? Object.assign({}, n, { enabled: !!enabled }) : n)
-        commitGraph({ nodes: nextNodes, edges: currentGraph.edges })
+        commitGraph({ nodes: nextNodes, edges: currentGraph.edges, frames: currentGraph.frames || [] })
     }
 
     function autoLayoutGraph() {
@@ -977,6 +1036,7 @@ Item {
                     allCandidates: root.allCandidates
                     selectedNodeIds: root.selectedNodeIds
                     selectedEdgeId: root.selectedEdgeId
+                    canPaste: root.nodeClipboard !== null
                     isSwitchMode: !!(root.activeMacro && root.activeMacro.mode === "switch")
                     editingStateB: root.editingStateB
                     activeMacroRunning: root.activeMacroRunning
@@ -996,6 +1056,12 @@ Item {
                     onDisconnectEdgeRequested: edgeId => root.disconnectGraphEdge(edgeId)
                     onRemoveNodesRequested: ids => root.removeGraphNodes(ids)
                     onDuplicateNodesRequested: ids => root.duplicateGraphNodes(ids)
+                    onCopyNodesRequested: ids => root.copyGraphNodes(ids)
+                    onPasteNodesRequested: (wx, wy) => root.pasteGraphNodes(wx, wy)
+                    onAddNodeAtRequested: (act, p, wx, wy) => root.insertStepAt(act, p, wx, wy)
+                    onCreateFrameRequested: (ids, wx, wy) => root.createGraphFrame(ids, wx, wy)
+                    onUpdateFrameRequested: (fid, patch) => root.updateGraphFrame(fid, patch)
+                    onRemoveFrameRequested: fid => root.removeGraphFrame(fid)
                     onToggleNodesEnabledRequested: (ids, en) => root.toggleGraphNodesEnabled(ids, en)
                     onUpdateNodeParamsRequested: (nid, p) => root.updateNodeById(nid, { params: p })
                     onAutoLayoutRequested: root.autoLayoutGraph()

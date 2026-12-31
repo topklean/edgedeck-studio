@@ -205,4 +205,35 @@ test("graph model compiles connected path, preserves unlinked nodes and prevents
     assert.strictEqual(gRemoved.edges.some(e => e.to === "n3" || e.from === "n3"), false);
 });
 
+test("Lot B: clipboard copy/paste preserves internal edges & frames CRUD works", () => {
+    const g0 = MacroReg.graphFromSteps([
+        { actionType: "obs_scene", params: { sceneName: "Intro" }, ui: { x: 200, y: 80 } },
+        { actionType: "macro_delay", params: { ms: 1000 }, ui: { x: 500, y: 80 } }
+    ]);
+    const clip = MacroReg.extractClipboardFromGraph(g0, ["n1", "n2"]);
+    assert.ok(clip && clip.nodes.length === 2 && clip.edges.length === 1);
+
+    const pasted = MacroReg.pasteClipboardIntoGraph(g0, clip, 640, 240);
+    assert.strictEqual(pasted.createdIds.length, 2);
+    assert.strictEqual(pasted.graph.nodes.length, 4);
+    assert.ok(pasted.graph.edges.some(e => e.from === pasted.createdIds[0] && e.to === pasted.createdIds[1]));
+
+    const framed = MacroReg.createFrameAroundNodes(pasted.graph, ["n1", "n2"], "Intro", "#10b981", 100, 100);
+    assert.ok(framed.frame && framed.graph.frames.length === 1);
+    assert.strictEqual(framed.frame.title, "Intro");
+    const updated = MacroReg.updateFrameInGraph(framed.graph, framed.frame.id, { title: "Début Live", width: 640 });
+    assert.strictEqual(updated.frames[0].title, "Début Live");
+    assert.strictEqual(updated.frames[0].width, 640);
+    const removed = MacroReg.removeFrameFromGraph(updated, framed.frame.id);
+    assert.strictEqual(removed.frames.length, 0);
+    assert.strictEqual(removed.nodes.length, 4);
+
+    const canvas = fs.readFileSync(path.join(ROOT, "studio/StudioMacroNodeCanvas.qml"), "utf8");
+    assert.ok(canvas.includes("macroNodeMinimap"));
+    assert.ok(canvas.includes("macroNodeContextMenu"));
+    assert.ok(canvas.includes("framesLayer"));
+    assert.ok(canvas.includes("copyNodesRequested"));
+    assert.ok(canvas.includes("pasteNodesRequested"));
+});
+
 console.log(`PASS test_macro_editor (${passed} tests)`);

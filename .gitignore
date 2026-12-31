@@ -17,5 +17,6 @@ dashboard.json
 dashboard.*.json
 /tenor/
 /tenor-sdk-*/
+/.worktrees/
 modules/weather/bin/
 core/bin/

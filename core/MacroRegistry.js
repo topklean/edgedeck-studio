@@ -116,6 +116,160 @@ function defaultNodePos(index) {
     return { x: 224 + col * 288, y: 72 + row * 168 }
 }
 
+var MAX_FRAMES = 32
+
+function normalizeFrames(rawFrames) {
+    if (!Array.isArray(rawFrames)) return []
+    const out = []
+    const seen = Object.create(null)
+    for (let i = 0; i < rawFrames.length && out.length < MAX_FRAMES; ++i) {
+        const rf = rawFrames[i]
+        if (!rf || typeof rf !== "object" || Array.isArray(rf)) continue
+        let fid = (typeof rf.id === "string" && rf.id.trim()) ? rf.id.trim().slice(0, 48) : ("f" + (i + 1))
+        if (seen[fid]) fid = "f" + (out.length + 1)
+        while (seen[fid]) fid = fid + "_"
+        seen[fid] = true
+        const title = (typeof rf.title === "string" && rf.title.trim()) ? rf.title.trim().slice(0, 64) : ("Groupe " + (out.length + 1))
+        const color = (typeof rf.color === "string" && rf.color.trim()) ? rf.color.trim().slice(0, 16) : "#6366f1"
+        const x = Number.isFinite(Number(rf.x)) ? Math.max(-4000, Math.min(12000, Math.round(Number(rf.x)))) : 180
+        const y = Number.isFinite(Number(rf.y)) ? Math.max(-4000, Math.min(12000, Math.round(Number(rf.y)))) : 40
+        const w = Number.isFinite(Number(rf.width)) ? Math.max(200, Math.min(4000, Math.round(Number(rf.width)))) : 340
+        const h = Number.isFinite(Number(rf.height)) ? Math.max(140, Math.min(3000, Math.round(Number(rf.height)))) : 220
+        out.push({ id: fid, title: title, color: color, x: x, y: y, width: w, height: h })
+    }
+    return out
+}
+
+function nextFrameId(graph) {
+    const frames = graph && Array.isArray(graph.frames) ? graph.frames : []
+    const used = Object.create(null)
+    for (let i = 0; i < frames.length; ++i) {
+        if (frames[i] && frames[i].id) used[frames[i].id] = true
+    }
+    let n = frames.length + 1
+    while (used["f" + n]) n += 1
+    return "f" + n
+}
+
+function createFrameAroundNodes(graph, nodeIds, title, color, fallbackX, fallbackY) {
+    const base = normalizeGraph(graph, [])
+    const frames = Array.isArray(base.frames) ? base.frames.slice() : []
+    if (frames.length >= MAX_FRAMES) return { graph: base, frame: null }
+    const pick = Object.create(null)
+    if (Array.isArray(nodeIds)) {
+        for (let i = 0; i < nodeIds.length; ++i) pick[String(nodeIds[i])] = true
+    }
+    let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity
+    let count = 0
+    for (let i = 0; i < base.nodes.length; ++i) {
+        const n = base.nodes[i]
+        if (!pick[n.id]) continue
+        const nx = (n.ui && typeof n.ui.x === "number") ? n.ui.x : 224
+        const ny = (n.ui && typeof n.ui.y === "number") ? n.ui.y : 72
+        if (nx < minX) minX = nx
+        if (ny < minY) minY = ny
+        if (nx + 232 > maxX) maxX = nx + 232
+        if (ny + 112 > maxY) maxY = ny + 112
+        count += 1
+    }
+    const fid = nextFrameId(base)
+    const fx = count > 0 ? Math.max(0, Math.round((minX - 24) / 16) * 16) : Math.max(0, Math.round((Number(fallbackX) || 200) / 16) * 16)
+    const fy = count > 0 ? Math.max(0, Math.round((minY - 44) / 16) * 16) : Math.max(0, Math.round((Number(fallbackY) || 64) / 16) * 16)
+    const fw = count > 0 ? Math.max(280, Math.round(((maxX - minX) + 48) / 16) * 16) : 340
+    const fh = count > 0 ? Math.max(180, Math.round(((maxY - minY) + 68) / 16) * 16) : 220
+    const frame = {
+        id: fid,
+        title: (typeof title === "string" && title.trim()) ? title.trim().slice(0, 64) : ("Groupe " + (frames.length + 1)),
+        color: (typeof color === "string" && color.trim()) ? color.trim().slice(0, 16) : DEFAULT_MACRO_COLORS[frames.length % DEFAULT_MACRO_COLORS.length],
+        x: fx,
+        y: fy,
+        width: fw,
+        height: fh
+    }
+    frames.push(frame)
+    return { graph: { nodes: base.nodes, edges: base.edges, frames: frames }, frame: frame }
+}
+
+function updateFrameInGraph(graph, frameId, patch) {
+    const base = normalizeGraph(graph, [])
+    const id = String(frameId || "")
+    const frames = (base.frames || []).map(f => f.id === id ? Object.assign({}, f, patch) : f)
+    return { nodes: base.nodes, edges: base.edges, frames: normalizeFrames(frames) }
+}
+
+function removeFrameFromGraph(graph, frameId) {
+    const base = normalizeGraph(graph, [])
+    const id = String(frameId || "")
+    return { nodes: base.nodes, edges: base.edges, frames: (base.frames || []).filter(f => f.id !== id) }
+}
+
+function extractClipboardFromGraph(graph, nodeIds) {
+    const base = normalizeGraph(graph, [])
+    const pick = Object.create(null)
+    if (Array.isArray(nodeIds)) {
+        for (let i = 0; i < nodeIds.length; ++i) pick[String(nodeIds[i])] = true
+    }
+    const nodes = []
+    for (let i = 0; i < base.nodes.length; ++i) {
+        if (pick[base.nodes[i].id]) nodes.push(JSON.parse(JSON.stringify(base.nodes[i])))
+    }
+    if (nodes.length === 0) return null
+    const edges = []
+    for (let j = 0; j < base.edges.length; ++j) {
+        const e = base.edges[j]
+        if (pick[e.from] && pick[e.to]) edges.push({ from: e.from, to: e.to })
+    }
+    return { nodes: nodes, edges: edges }
+}
+
+function pasteClipboardIntoGraph(graph, clipboard, targetWorldX, targetWorldY) {
+    const base = normalizeGraph(graph, [])
+    if (!clipboard || !Array.isArray(clipboard.nodes) || clipboard.nodes.length === 0)
+        return { graph: base, createdIds: [] }
+    let minX = Infinity, minY = Infinity
+    for (let i = 0; i < clipboard.nodes.length; ++i) {
+        const n = clipboard.nodes[i]
+        const nx = (n.ui && typeof n.ui.x === "number") ? n.ui.x : 224
+        const ny = (n.ui && typeof n.ui.y === "number") ? n.ui.y : 72
+        if (nx < minX) minX = nx
+        if (ny < minY) minY = ny
+    }
+    const useTarget = Number.isFinite(Number(targetWorldX)) && Number.isFinite(Number(targetWorldY))
+    const dx = useTarget ? (Math.round(Number(targetWorldX) / 16) * 16 - minX) : 48
+    const dy = useTarget ? (Math.round(Number(targetWorldY) / 16) * 16 - minY) : 48
+    const nextNodes = base.nodes.slice()
+    const idMap = Object.create(null)
+    const createdIds = []
+    for (let i = 0; i < clipboard.nodes.length && nextNodes.length < MAX_STEPS; ++i) {
+        const orig = clipboard.nodes[i]
+        const newId = nextNodeId({ nodes: nextNodes })
+        idMap[orig.id] = newId
+        createdIds.push(newId)
+        const clone = JSON.parse(JSON.stringify(orig))
+        clone.id = newId
+        const ox = (orig.ui && typeof orig.ui.x === "number") ? orig.ui.x : 224
+        const oy = (orig.ui && typeof orig.ui.y === "number") ? orig.ui.y : 72
+        clone.ui = {
+            x: Math.max(0, Math.round((ox + dx) / 16) * 16),
+            y: Math.max(0, Math.round((oy + dy) / 16) * 16)
+        }
+        nextNodes.push(clone)
+    }
+    const nextEdges = base.edges.slice()
+    const clipEdges = Array.isArray(clipboard.edges) ? clipboard.edges : []
+    for (let j = 0; j < clipEdges.length; ++j) {
+        const e = clipEdges[j]
+        if (idMap[e.from] && idMap[e.to]) {
+            nextEdges.push({
+                id: "e-" + idMap[e.from] + "-" + idMap[e.to],
+                from: idMap[e.from],
+                to: idMap[e.to]
+            })
+        }
+    }
+    return { graph: { nodes: nextNodes, edges: nextEdges, frames: base.frames || [] }, createdIds: createdIds }
+}
+
 function graphFromSteps(steps) {
     const list = normalizeSteps(steps)
     const nodes = []
@@ -139,7 +293,7 @@ function graphFromSteps(steps) {
         edges.push({ id: "e-" + prevId + "-" + nid, from: prevId, to: nid })
         prevId = nid
     }
-    return { nodes: nodes, edges: edges }
+    return { nodes: nodes, edges: edges, frames: [] }
 }
 
 function normalizeGraph(rawGraph, fallbackSteps) {
@@ -187,7 +341,7 @@ function normalizeGraph(rawGraph, fallbackSteps) {
         const eid = (typeof re.id === "string" && re.id.trim()) ? re.id.trim().slice(0, 64) : ("e-" + from + "-" + to)
         edges.push({ id: eid, from: from, to: to })
     }
-    return { nodes: nodes, edges: edges }
+    return { nodes: nodes, edges: edges, frames: normalizeFrames(rawGraph.frames) }
 }
 
 function wouldCreateCycle(edges, fromId, toId) {
@@ -231,13 +385,13 @@ function connectEdge(graph, fromId, toId) {
     const filtered = base.edges.filter(e => e.from !== fromId && e.to !== toId)
     if (wouldCreateCycle(filtered, fromId, toId)) return base
     filtered.push({ id: "e-" + fromId + "-" + toId, from: fromId, to: toId })
-    return { nodes: base.nodes, edges: filtered }
+    return { nodes: base.nodes, edges: filtered, frames: base.frames || [] }
 }
 
 function disconnectEdge(graph, edgeId) {
     const base = normalizeGraph(graph, [])
     const id = String(edgeId || "")
-    return { nodes: base.nodes, edges: base.edges.filter(e => e.id !== id) }
+    return { nodes: base.nodes, edges: base.edges.filter(e => e.id !== id), frames: base.frames || [] }
 }
 
 function removeNodesFromGraph(graph, nodeIds) {
@@ -248,7 +402,8 @@ function removeNodesFromGraph(graph, nodeIds) {
     }
     return {
         nodes: base.nodes.filter(n => !drop[n.id]),
-        edges: base.edges.filter(e => !drop[e.from] && !drop[e.to])
+        edges: base.edges.filter(e => !drop[e.from] && !drop[e.to]),
+        frames: base.frames || []
     }
 }
 
@@ -288,7 +443,7 @@ function duplicateNodesInGraph(graph, nodeIds, offsetX, offsetY) {
             })
         }
     }
-    return { graph: { nodes: nextNodes, edges: nextEdges }, createdIds: createdIds }
+    return { graph: { nodes: nextNodes, edges: nextEdges, frames: base.frames || [] }, createdIds: createdIds }
 }
 
 function connectedNodeOrder(graph) {
