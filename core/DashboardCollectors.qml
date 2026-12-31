@@ -306,7 +306,7 @@ QtObject {
         })
     }
 
-    Connections {
+    readonly property Connections obsCoreConn: Connections {
         target: collectors.coreDaemon
         enabled: collectors.useCoreObs
         function onObsStateUpdated(st) {
