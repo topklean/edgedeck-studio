@@ -34,6 +34,11 @@ public:
     QVariantList channels() const { return m_channels; }
     QVariantList peaks() const { return m_peaks; }
 
+#ifdef EDGEDECK_HAS_PIPEWIRE
+    static void onProcess(void *userdata);
+    static void onStateChanged(void *userdata, enum pw_stream_state oldState, enum pw_stream_state state, const char *error);
+#endif
+
 signals:
     void nodeChanged();
     void enabledChanged();
@@ -50,9 +55,6 @@ private:
     void stopStream();
 
 #ifdef EDGEDECK_HAS_PIPEWIRE
-    static void onProcess(void *userdata);
-    static void onStateChanged(void *userdata, enum pw_stream_state oldState, enum pw_stream_state state, const char *error);
-
     pw_stream *m_stream = nullptr;
 #endif
 
